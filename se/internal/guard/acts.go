@@ -101,7 +101,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		switch tag, isTag := strings.CutPrefix(ref, "refs/tags/"); {
 		case onDev:
 			add(devRule, "a push writes "+branch+", the default branch, by hand", "")
-			add("git.flow-merge", "a push into "+branch+", the default branch, past the flow", "")
+			add(mergeRule, "a push into "+branch+", the default branch, past the flow", "")
 		case isTag:
 			add(relRule, "a push of the tag "+tag+" by hand", "")
 		case isBranch && at.Release != nil && branch == at.Release():
@@ -123,6 +123,7 @@ func records() map[string]string {
 }
 
 const (
-	devRule = "git.dev-branch"
-	relRule = "git.push-release"
+	devRule   = "git.dev-branch"
+	relRule   = "git.push-release"
+	mergeRule = "git.flow-merge"
 )

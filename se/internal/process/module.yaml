@@ -74,13 +74,14 @@ sentinel:
     remedy: se push
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
   - name: git.flow-merge
-    help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+    help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. A tool of a GitHub connector that does it gets a warning, for you may have asked for it. The rule is off in any other project.
     level: off
     match:
       - {pattern: "git push {dev}", cause: a push into the default branch past the flow}
       - {pattern: gh pr merge, cause: gh pr merge merges past the flow}
       - {pattern: "gh api */merge", cause: the API merges past the flow}
       - {pattern: "gh api */merges", cause: the API merges past the flow}
+      - {pattern: mcp__github__merge_pull_request, cause: the tool merges past the flow}
     expectation: a project without se-flow merges as it wants
     remedy: se push
     flow:
