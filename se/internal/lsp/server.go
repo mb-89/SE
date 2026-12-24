@@ -20,6 +20,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
+	"se/internal/sentinel"
 	"se/std"
 )
 
@@ -235,7 +236,7 @@ const findings = "findings/*"
 
 // start reads the findings and follows them until stop.
 func (sp *space) start() {
-	port, err := sp.place.Hub.Port(ModuleName)
+	port, err := sp.place.Hub.Port(sentinel.ModuleName)
 	if err != nil {
 		return
 	}

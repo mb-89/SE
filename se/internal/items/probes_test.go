@@ -70,6 +70,12 @@ func (x *Index) Known(ids []string) (known []string, twice map[string][]string) 
 	return got.Known, got.Twice
 }
 
+// Hash gives the hash of the bytes of the item at path.
+func (x *Index) Hash(p string) (string, bool) {
+	e, ok := x.Get(p)
+	return e.Hash, ok
+}
+
 // Len gives the number of items.
 func (x *Index) Len() int {
 	x.mu.RLock()

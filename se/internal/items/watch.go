@@ -115,12 +115,12 @@ func (w *Watcher) Fresh() error {
 	n, got := w.last, make(chan error, 1)
 	w.waits[n] = got
 	w.marks.Unlock()
+	defer func() {
+		w.marks.Lock()
+		delete(w.waits, n)
+		w.marks.Unlock()
+	}()
 	if src != nil {
-		defer func() {
-			w.marks.Lock()
-			delete(w.waits, n)
-			w.marks.Unlock()
-		}()
 		if src.Mark(n) == nil {
 			select {
 			case err := <-got:
@@ -156,22 +156,20 @@ func (w *Watcher) run() {
 	defer close(w.done)
 	src := w.o.Source
 	for {
-		if src != nil {
-			w.follow(src)
-			if w.o.Moved != nil && !w.stopped() && !src.Here() {
-				w.moved.Store(true)
-				w.use(nil)
-				_ = src.Close()
-				go w.o.Moved()
-				return
-			}
-		}
+		ended := src != nil && w.follow(src)
 		if w.o.Open == nil {
 			return
+		}
+		if ended && w.o.Moved != nil && !src.Here() {
+			w.moved.Store(true)
 		}
 		w.use(nil)
 		if src != nil {
 			_ = src.Close()
+		}
+		if w.moved.Load() && w.o.Moved != nil {
+			go w.o.Moved()
+			return
 		}
 		select {
 		case <-w.stop:
@@ -183,16 +181,6 @@ func (w *Watcher) run() {
 		if b := w.flush(nil, true, false); w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
-	}
-}
-
-// stopped says whether Close was called.
-func (w *Watcher) stopped() bool {
-	select {
-	case <-w.stop:
-		return true
-	default:
-		return false
 	}
 }
 
@@ -211,8 +199,8 @@ func (w *Watcher) use(src sio.Watcher) {
 	w.src = src
 }
 
-// follow takes the changes of src in until Close, or until src ends.
-func (w *Watcher) follow(source sio.Watcher) {
+// follow takes the changes of src in until Close, or until src ends: then it says so.
+func (w *Watcher) follow(source sio.Watcher) (ended bool) {
 	pending, lost, failed := map[string]bool{}, false, false
 	var timer <-chan time.Time
 	arm := func(d time.Duration) {
@@ -252,10 +240,10 @@ func (w *Watcher) follow(source sio.Watcher) {
 	for {
 		select {
 		case <-w.stop:
-			return
+			return false
 		case c, ok := <-src:
 			if !ok {
-				return
+				return true
 			}
 			if c.Mark > 0 { // a Fresh waits: the burst ends now
 				w.reached(c.Mark, flush(true))
@@ -268,16 +256,14 @@ func (w *Watcher) follow(source sio.Watcher) {
 			}
 		case <-timer:
 			// The events that are queued now belong to this burst.
-		drain:
-			for {
+			for more := true; more; {
 				select {
 				case c, ok := <-src:
-					if !ok {
-						break drain
+					if more = ok; ok {
+						add(c)
 					}
-					add(c)
 				default:
-					break drain
+					more = false
 				}
 			}
 			err := flush(len(marks) > 0)
@@ -323,16 +309,17 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	working := slices.Collect(maps.Keys(w.x.working))
 	known := slices.Collect(maps.Keys(w.x.journal.paths))
 	w.x.mu.RUnlock()
-	var moved map[string]bool // the paths that differ from the base; asked once per burst at most
-	changedAtBase := func() map[string]bool {
-		if moved == nil {
-			moved = w.c.pathSet("changed", at(base), fail)
+	// The paths that differ from the base, and those at the base: each is asked once per burst at most.
+	moved := sync.OnceValue(func() map[string]bool { return w.c.pathSet("changed", at(base), fail) })
+	atBase := sync.OnceValue(func() map[string]bool {
+		if base == "" { // the first commit can come with the file in one burst, or there is none yet
+			return w.c.pathSet("files", at(base), func(error) {})
 		}
-		return moved
-	}
+		return w.c.pathSet("files", base, fail)
+	})
 	if lost {
 		b.Rescan = true
-		for p := range changedAtBase() {
+		for p := range moved() {
 			take(p, true)
 		}
 		for _, p := range append(working, known...) {
@@ -345,11 +332,11 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 		}
 	}
 
-	var put []Entry
-	var fresh []Entry // paths not in the index: Git decides whether they are items (not ignored)
+	var apply []Entry
+	var items []msg.Message
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		data, err := tree.Read(p)
-		_, known := w.x.Get(p)
+		was, known := w.x.Get(p)
 		if errors.Is(err, sio.ErrNotFound) {
 			if known {
 				b.Gone = append(b.Gone, p)
@@ -365,42 +352,18 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			continue
 		}
 		b.Read++
+		if !known && !moved()[p] && !atBase()[p] {
+			continue // Git ignores it: it is no item
+		}
 		e := itemkit.Parse(p, data)
-		if known {
-			put = append(put, e)
-		} else {
-			fresh = append(fresh, e)
-		}
-	}
-	if len(fresh) > 0 {
-		ok := changedAtBase()
-		var atBase map[string]bool
-		for _, e := range fresh {
-			if !ok[e.Path] && atBase == nil {
-				said := fail
-				if base == "" { // the first commit can come with the file in one burst, or there is none yet
-					said = func(error) {}
-				}
-				atBase = w.c.pathSet("files", at(base), said)
-			}
-			if ok[e.Path] || atBase[e.Path] {
-				put = append(put, e)
-			}
-		}
-	}
-
-	var apply []Entry
-	var items []msg.Message
-	for _, e := range put {
-		if h, ok := w.x.Hash(e.Path); !ok || h != e.Hash {
+		if was.Hash != e.Hash {
 			apply = append(apply, e)
 		}
-		if w.seen[e.Path] == e.Hash {
-			continue
+		if w.seen[p] != e.Hash {
+			w.seen[p] = e.Hash
+			b.Changed = append(b.Changed, p)
+			items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 		}
-		w.seen[e.Path] = e.Hash
-		b.Changed = append(b.Changed, e.Path)
-		items = append(items, answer(e)) // a file with no template is an item too (IT3.2)
 	}
 	for _, p := range slices.Sorted(maps.Keys(also)) {
 		data, err := tree.Read(p) // a file that is gone has the hash of no bytes

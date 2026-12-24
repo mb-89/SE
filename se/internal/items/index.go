@@ -36,7 +36,7 @@ type Entry = itemkit.Entry
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 9
+const Version = 10
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -491,12 +491,6 @@ func (x *Index) All() []Entry {
 		out = append(out, *x.entries[p])
 	}
 	return out
-}
-
-// Hash gives the hash of the bytes of the item at path: the input of a step state (WQ1).
-func (x *Index) Hash(p string) (string, bool) {
-	e, ok := x.Get(p)
-	return e.Hash, ok
 }
 
 // resolve gives the path a link target reaches: the path as written, the path with .md, an id, then a file name
