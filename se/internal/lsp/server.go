@@ -6,6 +6,7 @@ package lsp
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -171,7 +172,7 @@ func (s *Server) Close() {
 	}
 	s.closed = true
 	close(s.end)
-	all := s.sessions
+	all := slices.Collect(maps.Values(s.sessions)) // a post that ends its session changes the map meanwhile
 	s.mu.Unlock()
 	for _, ses := range all {
 		s.drop(ses)
