@@ -20,7 +20,7 @@ GONE = {
 # walk-over.md asks these, by the names in its brackets.
 ASKED = (r"\((#2574|#2622|#2516|#2985|#2528|#2572|#2632|#2606|#2560|#2575|#2568)\)|Provisional (IN1\.6|no-big-files|2574|PG12|PG15|PG8|PG2\.3|PS5\.2|"
          r"BM1\.3|LN2\.4|LN2\.11)|earlier versions of the templates|CK5\.9: a push stops|six sessions|SE_PAID|person's own terminal is never stopped|"
-         r"names the features before the start|F37\.c names|A note stays open until|agent may close a note|follows what SE does since stories-4")
+         r"names the features before the start|F37\.c names|no compiled program|A note stays open until|agent may close a note|follows what SE does since stories-4")
 
 
 def git(*args):
