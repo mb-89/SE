@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
@@ -36,12 +36,12 @@ func End(x sio.IO, ev sio.Event) cli.Answer {
 // 20 Dec): its front matter names the commit it was written at (head:), so se next can tell whether a checkpoint
 // followed it. In a foreign project it does nothing (C13).
 func Handover(x sio.IO) cli.Answer {
-	if Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return cli.Result("")
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+ModelPath+", then se state")
+		return unreadable(err, "check "+place.ModelPath+", then se state")
 	}
 	head := ""
 	if c, err := x.VCS.Head("HEAD"); err == nil {
@@ -55,16 +55,6 @@ func Handover(x sio.IO) cli.Answer {
 		return cli.Fail(errid.StateWrite, "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
 	}
 	return cli.Result("handover written: " + handoverPath + " (local, not committed)").Report(st.Found...)
-}
-
-// IsHandoverFile says whether p is a handover file that must never be committed (HND1): docs/handover.md, or a
-// file named HANDOVER.md or handover.md (any case) in any folder. SE's local note in .se/ is none: Git ignores it.
-func IsHandoverFile(p string) bool {
-	p = path.Clean(strings.ReplaceAll(p, "\\", "/"))
-	if strings.HasPrefix(p, ".se/") {
-		return false
-	}
-	return strings.EqualFold(path.Base(p), "handover.md")
 }
 
 // before heads the text of the note that somebody wrote in the place of SE's own. It stays until a start has shown it (shown), or for as

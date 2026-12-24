@@ -16,6 +16,7 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/resolve/spelling"
+	"se/internal/state/place"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -44,7 +45,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	}
 	var mine, left []string // a file of another step or of the person stays as it is, and the answer names it
 	for _, p := range changed {
-		if step.owned(p) || elementOnly(model, p) {
+		if step.Owned(p) || elementOnly(model, p) {
 			mine = append(mine, p)
 		} else {
 			left = append(left, p)
@@ -54,7 +55,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if cause, remedy := derived.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
-	if !slices.ContainsFunc(changed, step.owned) {
+	if !slices.ContainsFunc(changed, step.Owned) {
 		held, err := held(x.VCS, step)
 		switch {
 		case err != nil:
@@ -120,14 +121,14 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 }
 
 // notMine names the changed files that a checkpoint left, with what commits them: their own step, or git.
-func notMine(model []Step, left []string) string {
+func notMine(model []place.Step, left []string) string {
 	if len(left) == 0 {
 		return ""
 	}
 	by := map[string][]string{}
 	for _, p := range left {
 		how := "git"
-		if s, ok := Owner(model, p); ok {
+		if s, ok := place.Owner(model, p); ok {
 			how = "se " + s.ID
 		}
 		by[how] = append(by[how], p)
@@ -145,7 +146,7 @@ func notMine(model []Step, left []string) string {
 
 // says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
 // is missing. nil: the output says it.
-func says(x sio.IO, model []Step, step Step) *cli.Answer {
+func says(x sio.IO, model []place.Step, step place.Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
 	if err == nil {
 		var points []string
@@ -175,7 +176,7 @@ const testLines = 12
 
 // runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
 // build must pass. It gives the trailer that records the run, or the refusal.
-func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
+func runTests(x sio.IO, step place.Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
 		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
 		return nil, &a
@@ -225,7 +226,7 @@ var (
 )
 
 // commandFile gives the file that names the test command of a step.
-func commandFile(step Step) string {
+func commandFile(step place.Step) string {
 	for _, h := range step.Holds {
 		if h.Tests != "" {
 			return h.Command
@@ -279,7 +280,7 @@ func changeLine(st Status) string {
 }
 
 // Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
-func Places(s Step) string {
+func Places(s place.Step) string {
 	if len(s.Owns) <= 3 {
 		return strings.Join(s.Owns, ", ")
 	}
@@ -287,7 +288,7 @@ func Places(s Step) string {
 }
 
 // HoldLines gives what the output of the step must hold, a line per thing.
-func HoldLines(s Step) []string {
+func HoldLines(s place.Step) []string {
 	var out []string
 	for _, h := range s.Holds {
 		out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
@@ -317,24 +318,24 @@ func changes(g sio.VersionControl) ([]string, error) {
 
 // trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
 // which a copy of the checkpoint in the message of a squash is known to be of the text there.
-func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
+func trailers(x sio.IO, model []place.Step, s place.Step) (sio.Trailers, error) {
 	f := wstate.InGit(x.VCS, x.Files)
 	_, in, err := Inputs(f, model, s)
 	if err != nil {
 		return nil, err
 	}
-	out, err := wstate.OutputHash(workStep(s), f)
+	out, err := wstate.OutputHash(s.Step, f)
 	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: releases.This()}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
 }
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
 // process model. It gives the model and the step, or the answer to return; again names the command to type again.
-func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
-	refuse := func(a cli.Answer) ([]Step, Step, *cli.Answer) { return nil, Step{}, &a }
-	if Mode(x) != "SE" {
-		return refuse(Foreign(x, "SE does not commit here", "commit with git"))
+func stepFor(x sio.IO, id, again string) ([]place.Step, place.Step, *cli.Answer) {
+	refuse := func(a cli.Answer) ([]place.Step, place.Step, *cli.Answer) { return nil, place.Step{}, &a }
+	if place.Mode(x) != "SE" {
+		return refuse(place.Foreign(x, "SE does not commit here", "commit with git"))
 	}
-	u, ok, err := ReadUnderWay(x.Files)
+	u, ok, err := place.ReadUnderWay(x.Files)
 	if err != nil {
 		return refuse(cli.Fail(errid.StateRead, err.Error(), again))
 	}
@@ -345,28 +346,19 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	if cause, fix, ok := OnDefault(x.VCS); ok {
 		return refuse(cli.Refuse(errid.VcBranchDefault, cause, fix+", then "+again))
 	}
-	model, err := Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
-		return refuse(unreadable(err, "check "+ModelPath))
+		return refuse(unreadable(err, "check "+place.ModelPath))
 	}
-	step, ok := findStep(model, id)
+	step, ok := place.Find(model, id)
 	if !ok {
 		return refuse(noStep(model, id))
 	}
 	return model, step, nil
 }
 
-// findStep gives the step id of the model, or false.
-func findStep(model []Step, id string) (Step, bool) {
-	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
-	if i < 0 {
-		return Step{}, false
-	}
-	return model[i], true
-}
-
 // noStep is the refusal of a step id the process model does not have, with the closest ids.
-func noStep(model []Step, id string) cli.Answer {
+func noStep(model []place.Step, id string) cli.Answer {
 	return cli.Refuse(errid.StateStepUnknown, "no step "+id+" in the process model", "use "+strings.Join(spelling.Closest(id, ids(model)), " or "))
 }
 
@@ -398,8 +390,8 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
 	case cur == def:
 		by, to := "se push", work
-		if flow, _ := Flow(g); flow { // the words of the refusal alone
-			by, to = "the merge of the flow", ToCard
+		if flow, _ := place.Flow(g); flow { // the words of the refusal alone
+			by, to = "the merge of the flow", place.ToCard
 		}
 		return def + " is the default branch; only " + by + " writes it", to, true
 	}
@@ -414,13 +406,13 @@ const GateNotes = "docs/gates/"
 // in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/ and docs/decisions/. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: the person set it, and commits it (C04).
-func elementOnly(model []Step, p string) bool {
+func elementOnly(model []place.Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided
 		!strings.HasPrefix(p, ".se/frozen/") { // the template versions of the documents (PS2.3)
 		return false
 	}
-	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
+	return !slices.ContainsFunc(model, func(s place.Step) bool { return s.Owned(p) })
 }
 
 // trailerReason holds why a person or an agent set something by hand.

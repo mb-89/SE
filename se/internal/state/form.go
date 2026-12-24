@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
@@ -18,7 +19,7 @@ import (
 // the gate of the documents whether the form is complete. A step that has a file already goes on with it, form or not.
 
 // ToForm says whether the step s makes its file from a form now: it has a form, and nothing is written in its folder.
-func ToForm(f sio.Files, s Step) bool {
+func ToForm(f sio.Files, s place.Step) bool {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return false
 	}
@@ -27,7 +28,7 @@ func ToForm(f sio.Files, s Step) bool {
 }
 
 // MakeForm makes the file of the step s from its form, as a draft. It gives the path and what the form asks, a line each.
-func MakeForm(x sio.IO, s Step) (file string, asks []string, err error) {
+func MakeForm(x sio.IO, s place.Step) (file string, asks []string, err error) {
 	tp, err := sedoc.Standard(s.Form)
 	if err != nil {
 		return "", nil, err
@@ -60,7 +61,7 @@ func MakeForm(x sio.IO, s Step) (file string, asks []string, err error) {
 }
 
 // Traces gives what the output of the step must have beside its form: the items that it names, and its tests.
-func Traces(s Step) []string {
+func Traces(s place.Step) []string {
 	var left []msg.Hold
 	for i, h := range s.Holds {
 		if i == 0 {
@@ -76,7 +77,7 @@ func Traces(s Step) []string {
 
 // closeForms asks the gate for each form of the step whether it is complete, and closes a draft that is. It gives what the
 // gate refuses, a sentence each.
-func closeForms(x sio.IO, s Step) (refused []string, err error) {
+func closeForms(x sio.IO, s place.Step) (refused []string, err error) {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return nil, nil
 	}
@@ -127,7 +128,7 @@ func closeForm(x sio.IO, p string) error {
 }
 
 // formFaults refuses the end of a step whose form is not complete, or nil.
-func formFaults(x sio.IO, step Step) *cli.Answer {
+func formFaults(x sio.IO, step place.Step) *cli.Answer {
 	refused, err := closeForms(x, step)
 	var a cli.Answer
 	switch {

@@ -11,6 +11,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/state/place"
 	"se/internal/testkit/faults"
 )
 
@@ -139,12 +140,12 @@ func TestNoFaultTellsThatAllIsPushed(t *testing.T) {
 		if _, err := g.CommitAll("work", false); err != nil {
 			t.Fatal(err)
 		}
-		_ = tree.Seed(UnderWayPath, []byte("branch: work\n"))
+		_ = tree.Seed(place.UnderWayPath, []byte("branch: work\n"))
 		st, err := ReadStatus(d.Wrap(x))
-		if _, _, broken := ReadUnderWay(d.Wrap(x).Files); err == nil && (st.Local == "" || broken != nil && !strings.Contains(st.Local, faults.Err.Error())) {
+		if _, _, broken := place.ReadUnderWay(d.Wrap(x).Files); err == nil && (st.Local == "" || broken != nil && !strings.Contains(st.Local, faults.Err.Error())) {
 			t.Errorf("%s fails, and the state says %q of the push", d.Last, st.Local)
 		}
-		tree.Delete(UnderWayPath)
+		tree.Delete(place.UnderWayPath)
 		if st, err := ReadStatus(d.Wrap(x)); err == nil && st.Local == "" && !strings.HasSuffix(d.Last, "Branch") {
 			t.Errorf("%s fails, and the state says nothing of the push", d.Last)
 		}

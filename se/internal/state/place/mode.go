@@ -1,9 +1,11 @@
-// Package state is E2 Session and state.
-package state
+// Package place is what SE knows of the place where a command runs: whether it is a project of SE, its settings and its steps, who calls,
+// and which push has the working tree. The parts of SE that only ask this need no more of the state.
+package place
 
 import (
 	"cmp"
 	"errors"
+	"path"
 	"strings"
 
 	"se/internal/cli"
@@ -27,10 +29,6 @@ func InRepo(g sio.VersionControl) bool {
 	_, err := g.Branch()
 	return !errors.Is(err, gitwords.ErrNoRepo)
 }
-
-// Theirs says whether the call stands in a repository with work in it that is no SE project: its own rules count there. An
-// empty folder is a place for a new project.
-func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x.Files) }
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
 const FlowTool = wstate.FlowTool
@@ -85,4 +83,18 @@ func Foreign(x sio.IO, cause, instead string) cli.Answer {
 		remedy = instead + "; " + remedy
 	}
 	return cli.Refuse(errid.StateForeign, "foreign project: "+cause, remedy)
+}
+
+// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (chk-027):
+// a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
+const (
+	LookLine = "SE-Looks-From"
+	Here     = "this commit"
+)
+
+// IsHandoverFile says whether p is a handover file that must never be committed (HND1): docs/handover.md, or a
+// file named HANDOVER.md or handover.md (any case) in any folder. SE's local note in .se/ is none: Git ignores it.
+func IsHandoverFile(p string) bool {
+	p = path.Clean(strings.ReplaceAll(p, "\\", "/"))
+	return !strings.HasPrefix(p, ".se/") && strings.EqualFold(path.Base(p), "handover.md")
 }

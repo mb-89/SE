@@ -3,7 +3,6 @@ package state
 import (
 	"cmp"
 	"encoding/json"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -16,39 +15,9 @@ import (
 	"se/internal/learn"
 	"se/internal/process"
 	"se/internal/process/foreign"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
-
-// entry is a setting of a layer that differs from its default, or a key the schema does not know.
-type entry struct{ key, text, note string }
-
-// entries lists the settings in force that differ from their defaults, by key; each comes from the first layer
-// that holds it, with who set it and why, or else its default.
-func (s Schema) entries(ls []layer) []entry {
-	var out []entry
-	seen := map[string]bool{}
-	for _, l := range ls {
-		for k, text := range l.keys {
-			if seen[k] {
-				continue
-			}
-			seen[k] = true
-			v, err := s.value(k, text, l.whys[k])
-			switch {
-			case err != nil:
-				out = append(out, entry{k, text, err.Error()})
-			case v != s[k]:
-				note := fmt.Sprintf("default %v", s[k])
-				if l.whys[k] != "" {
-					note = "by the person: " + l.whys[k]
-				}
-				out = append(out, entry{k, fmt.Sprint(v), note})
-			}
-		}
-	}
-	slices.SortFunc(out, func(a, b entry) int { return strings.Compare(a.key, b.key) })
-	return out
-}
 
 // Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
 // new or resumed session gets no identity, no mode line and no state (AB5.5). The start gives: a critical line where
@@ -58,11 +27,11 @@ func (s Schema) entries(ls []layer) []entry {
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
 // does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
-func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
+func Start(x sio.IO, schema place.Schema, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
-	if Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		lines := shell
-		if !InRepo(x.VCS) { // se new needs a name here
+		if !place.InRepo(x.VCS) { // se new needs a name here
 			lines = append(lines, "mode: no project here yet: not a Git repository. What the person wants to build is a new project: "+
 				"SE's process counts, and it begins with your questions",
 				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"))
@@ -94,7 +63,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	var handover string
 	switch Source(ev) {
 	default: // the agent has its context, or needs none: the start says only that the process cannot be read
-		_, err = Model(x.Files, x.VCS)
+		_, err = place.Model(x.Files, x.VCS)
 	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
 		if st, err = ReadStatus(x); st.Model != nil {
 			lines = append(lines, st.Lines()...)
@@ -106,7 +75,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 			tellShown(x.Files, note)
 		}
 	}
-	if u, ok, _ := ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
+	if u, ok, _ := place.ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
 		cause, fix := u.Said()
 		lines = append(lines, cause+"; remedy: "+fix)
 	}
@@ -119,7 +88,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
-		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
+		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+place.ModelPath+", then se state")
 	}
 	if herr != nil {
 		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
@@ -137,7 +106,7 @@ const sizeSaid = ".se/size.said.txt"
 // SizeNote says once on each machine, at the first start, that the project goes on with the full process though it sets
 // no size; "" else. A project with a process of its own has no size.
 func SizeNote(x sio.IO) string {
-	if Mode(x) != "SE" {
+	if place.Mode(x) != "SE" {
 		return ""
 	}
 	if _, err := x.Files.Read(sizeSaid); err == nil {
@@ -219,14 +188,4 @@ func osSuiteKept(x sio.IO, name string) bool {
 	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
 	kept, _ := r.([]api.Finding)
 	return err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name })
-}
-
-// OffDefault lists the project settings that differ from their defaults, each with who set it and why (C32, Q9: a release reads the project layer and the defaults only), with the findings of the
-// read for the caller to report.
-func OffDefault(x sio.IO, schema Schema) []string {
-	var out []string
-	for _, e := range schema.entries(Read(x, schema, "").ls) {
-		out = append(out, fmt.Sprintf("%s = %s (%s)", e.key, e.text, e.note))
-	}
-	return out
 }

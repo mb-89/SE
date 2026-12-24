@@ -1,7 +1,6 @@
 package state
 
 import (
-	"errors"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/state/place"
 )
 
 // Finding 4 of the wave 1 review: the local files of C41 are not in the step's owned-path check and never
@@ -232,7 +232,7 @@ func TestHalfWayIsNamed(t *testing.T) {
 	if err := g.Checkout(l[0].ID); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed(UnderWayPath, []byte("branch: work\nat: "+l[0].ID+"\naside: [a.md]\n"))
+	_ = tree.Seed(place.UnderWayPath, []byte("branch: work\nat: "+l[0].ID+"\naside: [a.md]\n"))
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the uncommitted changes of work are put aside") ||
 		!strings.Contains(a.Note.Remedy, "se push") {
@@ -247,34 +247,3 @@ func TestHalfWayIsNamed(t *testing.T) {
 		}
 	}
 }
-
-// A push has a commit of its own checked out while its record is there and no branch is. The record is read again only after
-// a change of it.
-func TestMerges(t *testing.T) {
-	tree := files.NewFake(files.Rules{})
-	on := errors.New("no branch")
-	m := &Merges{Files: tree, Git: branchFunc(func() error { return on })}
-	if m.Now() {
-		t.Error("with no record a push has the tree")
-	}
-	_ = tree.Seed(UnderWayPath, []byte("branch: work\n"))
-	if m.Now() {
-		t.Error("the record is read with no word of a change")
-	}
-	m.Heard("a.md")
-	m.Heard(UnderWayPath)
-	if !m.Now() {
-		t.Error("with the record and no branch no push has the tree")
-	}
-	if on = nil; m.Now() {
-		t.Error("a person checked a branch out after a push that was ended half way, and the push still has the tree")
-	}
-	tree.Delete(UnderWayPath)
-	if on = errors.New("no branch"); m.Now() {
-		t.Error("the push ended, and it still has the tree")
-	}
-}
-
-type branchFunc func() error
-
-func (f branchFunc) Branch() (string, error) { return "", f() }

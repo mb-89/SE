@@ -16,10 +16,11 @@ import (
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/state/place"
 )
 
 // schema is the key schema of the tests.
-var schema = Schema{"rule.chk-031.level": "error", "rule.chk-035.level": "error", "learn.retro_every": 20}
+var schema = place.Schema{"rule.chk-031.level": "error", "rule.chk-035.level": "error", "learn.retro_every": 20}
 
 // project is an SE project whose se.yaml at HEAD sets rule.chk-031.level, on the branch.
 func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
@@ -210,7 +211,7 @@ func TestStartLogsTheHarnessVersion(t *testing.T) {
 func TestStartLeavesOutTheProjectsName(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("project:\n  name: SE\n  se: "+releases.This()+"\n"))
-	s := NewSchema(schema, map[string]any{"project.name": "", "project.se": ""})
+	s := place.NewSchema(schema, map[string]any{"project.name": "", "project.se": ""})
 	if a := Start(x, s, startEvent("startup")); a.Result != "" {
 		t.Errorf("got %q; want no text", a.Result)
 	}
@@ -220,8 +221,8 @@ func TestStartLeavesOutTheProjectsName(t *testing.T) {
 func TestOldPlaceNotRead(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("release.branch: old\n"))
-	s := NewSchema(schema, Schema{"release.branch": "release"})
-	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "release" {
+	s := place.NewSchema(schema, place.Schema{"release.branch": "release"})
+	if v, _ := place.Read(x, s, "").Get("release.branch"); v.Value != "release" {
 		t.Errorf("read %v; want the default release", v.Value)
 	}
 }
@@ -230,10 +231,10 @@ func TestOldPlaceNotRead(t *testing.T) {
 // it (settings.take), so this reader applies none either. The two give one value.
 func TestALevelNeedsItsReason(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	schema := NewSchema(schema, map[string]any{"rule.chk-122.level": "block"})
+	schema := place.NewSchema(schema, map[string]any{"rule.chk-122.level": "block"})
 	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {process: {rule.chk-122.level: {value: warning, why: r}}}}}\n"))
 	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-122.level: \"off\"\n"))
-	if v, err := Read(x, schema, "c1").Get("rule.chk-122.level"); v.Value != "warning" || err == nil {
+	if v, err := place.Read(x, schema, "c1").Get("rule.chk-122.level"); v.Value != "warning" || err == nil {
 		t.Errorf("a value with no reason: %+v %v; want the project's, and an error", v, err)
 	}
 }
@@ -244,15 +245,15 @@ func TestSettingsAreYAML(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("'rule':\n  chk-031.level: info\n  chk-035:\n    level: {value: warning, why: old book}\n"))
 	for key, want := range map[string]string{"rule.chk-031.level": "info", "rule.chk-035.level": "warning"} {
-		if v, err := Read(x, schema, "").Get(key); err != nil || v != (Value{want, "project"}) {
+		if v, err := place.Read(x, schema, "").Get(key); err != nil || v != (place.Value{Value: want, Scope: "project"}) {
 			t.Errorf("%s: %+v %v, want %s", key, v, err, want)
 		}
 	}
-	if got := OffDefault(x, schema); !slices.Equal(got, []string{"rule.chk-031.level = info (default error)", "rule.chk-035.level = warning (by the person: old book)"}) {
+	if got := place.OffDefault(x, schema); !slices.Equal(got, []string{"rule.chk-031.level = info (default error)", "rule.chk-035.level = warning (by the person: old book)"}) {
 		t.Errorf("a release names %q", got)
 	}
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: [\n"))
-	if _, err := Read(x, schema, "").Get("learn.retro_every"); err == nil || !strings.Contains(err.Error(), "se.yaml is no settings YAML") {
+	if _, err := place.Read(x, schema, "").Get("learn.retro_every"); err == nil || !strings.Contains(err.Error(), "se.yaml is no settings YAML") {
 		t.Errorf("a broken file: %v", err)
 	}
 }

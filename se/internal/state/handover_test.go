@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
+	"se/internal/state/place"
 )
 
 // E2 behaviour 13 (F5), HND1 (the person's decision of 20 Dec): a clear writes the handover note (handover/1) to the
@@ -69,7 +70,7 @@ func TestHandoverOnTheDefaultBranch(t *testing.T) {
 func TestIsHandoverFile(t *testing.T) {
 	for p, want := range map[string]bool{"docs/handover.md": true, "HANDOVER.md": true, "handover.md": true,
 		"a/b/Handover.md": true, ".se/handover.md": false, "docs/handover.txt": false, "handovers.md": false} {
-		if got := IsHandoverFile(p); got != want {
+		if got := place.IsHandoverFile(p); got != want {
 			t.Errorf("%s: %v, want %v", p, got, want)
 		}
 	}
@@ -164,17 +165,6 @@ func TestStartLeavesOutAHandoverThatRepeatsTheState(t *testing.T) {
 	a := Start(x, schema, startEvent("compact"))
 	if a.Kind != cli.Done || strings.Contains(a.Result, "last handover") || !strings.Contains(a.Result, "next: kickoff") {
 		t.Fatalf("%+v", a)
-	}
-}
-
-// C42 use 2: the gates are the steps with gate = true, in model order.
-func TestGates(t *testing.T) {
-	model := []Step{{ID: "G1", Gate: true}, {ID: "S1"}, {ID: "G2", Gate: true}}
-	if got := Gates(model); !slices.Equal(got, []string{"G1", "G2"}) {
-		t.Fatalf("%v", got)
-	}
-	if got := Gates(nil); got == nil || len(got) != 0 {
-		t.Fatalf("no gates: %#v", got)
 	}
 }
 

@@ -14,6 +14,7 @@ import (
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/state/place"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -21,55 +22,41 @@ import (
 // unknownRule is the rule of the warning finding of a trailer that names a step the model does not know (C42).
 const unknownRule = string(errid.TrailerStep)
 
-// Status is the project state (C03): read from the `SE-Step:` trailers of HEAD's history (DEC3) and the process
-// model (C42). There is no state file. Each step is green, unknown or out of date (C42); a repeatable step is
-// listed only when green.
+// Status is the project state (C03): the state of each step (C42), as the Work queue derives it from the `SE-Step:` trailers of HEAD's
+// history (DEC3) and the process model, with what a reader of the project needs beside it. There is no state file.
 type Status struct {
-	Model     []Step
-	Done      []string // steps with a checkpoint, in model order
-	Green     []string // in model order
-	OutOfDate []string
-	Unknown   []string
-	Open      []string            // steps with changed owned files after their checkpoint, in model order
-	Changed   map[string][]string // the changed owned files of each open step
-	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
-	Early     []string            // "5.3 done before its input 5.2"
-	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
-	HandIn    []string            // the gates whose report is ready for the person
-	Blessed   map[string]wstate.Bless
-	Gate      map[string]string // the state of each gate
-	Size      string            // the size of the installed process: small or full
-	Next      *Step             // the earliest out-of-date step; nil: the work is done
-	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
-	Behind    string            // what the remote's default branch had more at the last fetch; "" for nothing
-	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
-	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
+	wstate.States
+	Model  []place.Step
+	Early  []string      // "5.3 done before its input 5.2"
+	Size   string        // the size of the installed process: small or full
+	Next   *place.Step   // the earliest out-of-date step; nil: the work is done
+	Local  string        // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Behind string        // what the remote's default branch had more at the last fetch; "" for nothing
+	Flow   bool          // se-flow manages the project: it has the next step (wstate.HasFlow)
+	Found  []api.Finding // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
 // Work queue derives the states (WQ1.1, se/internal/work/state); a trailer that names a step the model does not know
 // is not counted, and Found holds the warning finding that names it. It writes nothing.
 func ReadStatus(x sio.IO) (Status, error) {
-	model, err := Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		return Status{}, err
 	}
-	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
+	st := Status{Model: model}
 	var g sio.VersionControl
-	if Mode(x) == "SE" {
+	if place.Mode(x) == "SE" {
 		g, st.Flow = x.VCS, wstate.HasFlow(x.Files)
 	}
 	ws, err := wstate.Read(workSteps(model), g, x.Files)
 	if err != nil {
-		return st, err
+		return st, err // with no states: half of them would read as all
 	}
-	st.Done, st.Green, st.OutOfDate, st.Unknown, st.Open = ws.Done, ws.Green, ws.OutOfDate, ws.Unknown, ws.Open
-	st.Changed, st.Inputs = ws.Changed, ws.Inputs
-	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
-		st.Next = &st.Model[i]
+	st.States = ws
+	if next, ok := place.Find(model, ws.Next); ok && !st.Flow {
+		st.Next = &next
 	}
-	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate
 	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
@@ -83,7 +70,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 			return st, err
 		}
 		for _, s := range model {
-			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.owned(p) }); len(mine) > 0 {
+			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.Owned(p) }); len(mine) > 0 {
 				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
 			}
 		}
@@ -94,38 +81,33 @@ func ReadStatus(x sio.IO) (Status, error) {
 			return st, err
 		}
 	}
-	if u, ok, err := ReadUnderWay(x.Files); err != nil {
+	if u, ok, err := place.ReadUnderWay(x.Files); err != nil {
 		st.Local = err.Error() + "; remedy: se push says how to go on"
 	} else if ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
 	}
-	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
+	st.Found = append([]api.Finding{unknownFinding(st.Strange)}, outputFindings(st)...)
 	return st, nil
 }
 
 // workSteps gives the steps as the Work queue's derivation takes them.
-func workSteps(model []Step) []wstate.Step {
+func workSteps(model []place.Step) []wstate.Step {
 	out := make([]wstate.Step, len(model))
 	for i, s := range model {
-		out[i] = workStep(s)
+		out[i] = s.Step
 	}
 	return out
 }
 
-func workStep(s Step) wstate.Step {
-	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
-		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate}
-}
-
 // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
 // InputHash, which covers the step's definition hash too).
-func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err error) {
-	return wstate.InputHash(workSteps(model), workStep(s), f)
+func Inputs(f sio.Files, model []place.Step, s place.Step) (paths []string, hash string, err error) {
+	return wstate.InputHash(workSteps(model), s.Step, f)
 }
 
 // held says whether HEAD holds an owned path of the step (C42).
-func held(g sio.VersionControl, s Step) (bool, error) {
+func held(g sio.VersionControl, s place.Step) (bool, error) {
 	c, err := g.Head("HEAD")
 	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return false, nil
@@ -133,7 +115,7 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return wstate.Holds(g, c.ID, workStep(s))
+	return wstate.Holds(g, c.ID, s.Step)
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has, or that Git does not say it.
@@ -159,18 +141,18 @@ func unpushed(g sio.VersionControl) string {
 
 // Is says whether the step id is in the state ("green", "unknown" or "out of date").
 func (st Status) Is(id, state string) bool {
-	return slices.Contains(map[string][]string{"green": st.Green, "unknown": st.Unknown, "out of date": st.OutOfDate}[state], id)
+	return st.Of[id] == state
 }
 
 // unknownFinding is the one warning finding that names the unknown steps, or with none the one that closes it (C05).
 func unknownFinding(unknown []string) api.Finding {
 	if len(unknown) == 0 {
-		return api.Closed(unknownRule, ModelPath)
+		return api.Closed(unknownRule, place.ModelPath)
 	}
-	return api.Finding{Rule: unknownRule, Path: ModelPath, Severity: "warning",
+	return api.Finding{Rule: unknownRule, Path: place.ModelPath, Severity: "warning",
 		Cause: "SE-Step trailers name steps the process model does not know: " + strings.Join(unknown, ", ") +
 			"; those commits are not counted",
-		Remedy: "add each id to renamed_from of its step in " + ModelPath + ", or mark the step with se step done <id> --reason <why>"}
+		Remedy: "add each id to renamed_from of its step in " + place.ModelPath + ", or mark the step with se step done <id> --reason <why>"}
 }
 
 // OutputRule is the rule of the finding of a step whose output does not say what the step must hold (F61.i).
@@ -210,7 +192,7 @@ const (
 
 // Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
 func Grown(f sio.Files, st Status) string {
-	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s Step) bool { return s.ID == "need" }) {
+	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s place.Step) bool { return s.ID == "need" }) {
 		return ""
 	}
 	why := ""
@@ -284,7 +266,7 @@ func (st Status) withYou() string {
 	if len(st.OutOfDate) == 0 || st.Size != process.Full { // Next is nil in a project of the flow
 		return ""
 	}
-	next, _ := findStep(st.Model, st.OutOfDate[0])
+	next, _ := place.Find(st.Model, st.OutOfDate[0])
 	if next.End != process.EndYes {
 		return ""
 	}
@@ -331,6 +313,12 @@ func (st Status) ranges(ids []string) string {
 // mayJoin is what SE still recommends in a project that is not its own: the choice of the person, and no next step.
 const mayJoin = "se new makes it an SE project, when the person wants that"
 
+// Theirs says whether the call stands in a repository with work in it that is no SE project: its own rules count there. An
+// empty folder is a place for a new project.
+func Theirs(x sio.IO) bool {
+	return place.Mode(x) != "SE" && place.InRepo(x.VCS) && !empty(x.Files)
+}
+
 // State is `se state` (C03); with --json the state as JSON. SE's own failures (E6's open critical findings, such
 // as "op-log not written since <time>", C06 error 1) come as warnings.
 func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
@@ -343,7 +331,7 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 	}
 	st, err := ReadStatus(x)
 	if err != nil {
-		return unreadable(err, "check "+ModelPath)
+		return unreadable(err, "check "+place.ModelPath)
 	}
 	var a cli.Answer
 	if len(args) == 1 {
@@ -370,4 +358,13 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return a.Report(st.Found...)
+}
+
+// unreadable answers a stored file that cannot be read: a newer major or content SE cannot read is a refusal (C41
+// use 2, C43 use 2), anything else SE's failure with the remedy.
+func unreadable(err error, remedy string) cli.Answer {
+	if id, cause, r, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(id, cause, r)
+	}
+	return cli.Fail(errid.StateRead, err.Error(), remedy)
 }

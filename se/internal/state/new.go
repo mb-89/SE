@@ -19,6 +19,7 @@ import (
 	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings/settingsfile"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
@@ -38,7 +39,7 @@ type Starter func(f sio.Files) ([]string, error)
 // person's ask (Q3, CR-9 K3).
 func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
-		if !InRepo(x.VCS) && empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
+		if !place.InRepo(x.VCS) && empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
 			return Make(x, projectName(x), true, starters...)
 		}
 		return here(x, starters)
@@ -46,7 +47,7 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) != 1 || strings.HasPrefix(args[0], "-") {
 		return cli.Refuse(errid.CliUsage, "se new takes one name", "se new <name>")
 	}
-	inRepo := InRepo(x.VCS)
+	inRepo := place.InRepo(x.VCS)
 	if sentence(args[0]) {
 		if inRepo || !empty(x.Files) {
 			return cli.Refuse(errid.StateNewName, "this says what the project is for, and is no name: "+args[0], "se new <a short name>; then say to the agent what you want to build")
@@ -122,7 +123,7 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 		message += "\n\nThe goal: " + goal
 		says = "\nThe goal: " + goal + ". It goes into the need."
 	}
-	id, err := g.Commit(message, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: LookLine, Value: Here}}, paths)
+	id, err := g.Commit(message, sio.Trailers{{Key: "SE-Version", Value: releases.This()}, {Key: place.LookLine, Value: place.Here}}, paths)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit the files of "+name+" ("+err.Error()+")", "commit "+strings.Join(paths, ", "))
 	}
@@ -132,18 +133,11 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 	}
 	a := cli.Result("new SE project " + name + " " + where + ": " + strings.Join(paths, ", ") + ", first commit " + id[:min(7, len(id))] +
 		next + says + "\n" + Choice(fs, g) + "\nThe work stays on this machine; " + RemoteOffer)
-	if !here && InRepo(x.VCS) {
+	if !here && place.InRepo(x.VCS) {
 		a = a.Warn(name+" is a repository inside this one, which does not hold its files", "add "+name+"/ to .gitignore here, or move it out")
 	}
 	return a
 }
-
-// LookLine is the commit trailer that records from where a project looks again at what rests on a changed text (chk-027):
-// a commit, or Here for the commit that says it. Git keeps the first one, so a later one moves nothing.
-const (
-	LookLine = "SE-Looks-From"
-	Here     = "this commit"
-)
 
 // empty says whether the folder of f holds nothing of the person: no file, but for hidden ones such as the harness's own
 // folder.
@@ -154,7 +148,7 @@ func empty(f sio.Files) bool {
 
 // Choice says in one sentence which process the project has, and when the larger one comes.
 func Choice(f sio.Files, g wstate.Git) string {
-	model, err := Model(f, g)
+	model, err := place.Model(f, g)
 	if err != nil || len(model) == 0 {
 		return ""
 	}
@@ -166,7 +160,7 @@ func Choice(f sio.Files, g wstate.Git) string {
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call. A file that is there stays as it is, but for the lines that it lacks.
 func here(x sio.IO, starters []Starter) cli.Answer {
-	if !InRepo(x.VCS) {
+	if !place.InRepo(x.VCS) {
 		return cli.Refuse(errid.VcNoRepository, "not in a Git repository, and this folder is not empty", "se new <name> makes a new project in a new folder")
 	}
 	name := projectName(x)
@@ -221,15 +215,15 @@ func marked(old []byte, name string) ([]byte, error) {
 // ignores what a test run makes too. It gives the paths it wrote.
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
-	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
+	if b, err := f.Read(sio.ProjectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
 		now, err := marked(b, name)
 		if err == nil {
-			err = keep.Replace(f, projectFile, settingsfile.ModuleName, b, now)
+			err = keep.Replace(f, sio.ProjectFile, settingsfile.ModuleName, b, now)
 		}
 		if err != nil {
 			return nil, err
 		}
-		paths = append(paths, projectFile)
+		paths = append(paths, sio.ProjectFile)
 	} else if err != nil {
 		return nil, err
 	}
@@ -275,7 +269,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 }
 
 // ids gives the ids of the steps.
-func ids(model []Step) []string {
+func ids(model []place.Step) []string {
 	out := make([]string, len(model))
 	for i, s := range model {
 		out[i] = s.ID

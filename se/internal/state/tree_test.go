@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"se/internal/keep"
+	"se/internal/state/place"
 	wstate "se/internal/work/state"
 )
 
@@ -19,7 +20,7 @@ func TestEveryPageOutlivesAStep(t *testing.T) {
 	for _, p := range []string{"docs/need.md", "docs/other.md"} {
 		_ = tree.Seed(p, []byte("x"))
 	}
-	step := Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
+	step := place.Step{Step: wstate.Step{ID: "need", Owns: []string{"docs/need.md"}}, Name: "Need and checks"}
 	n := 0
 	err := fs.WalkDir(os.DirFS("../../.."), ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -45,7 +46,7 @@ func TestEveryPageOutlivesAStep(t *testing.T) {
 			_ = tree.Seed(manifestPath, []byte(text))
 			var runs []string
 			for range 3 {
-				if _, err := list(x, []Step{step}, step, nil); err != nil {
+				if _, err := list(x, []place.Step{step}, step, nil); err != nil {
 					t.Fatal(err)
 				}
 				b, _ := tree.Read(manifestPath)

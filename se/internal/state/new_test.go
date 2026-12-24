@@ -12,6 +12,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/state/place"
 )
 
 // identityUnknown is git as it is on a host whose Git has no identity: a commit fails with git's own text.
@@ -43,7 +44,7 @@ func TestNewAsksForTheIdentityFirst(t *testing.T) {
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git config --global user.name") {
 		t.Fatalf("%+v; want a refusal with the commands that set the identity", a)
 	}
-	if len(fs.Snapshot()) != 0 || InRepo(x.VCS) {
+	if len(fs.Snapshot()) != 0 || place.InRepo(x.VCS) {
 		t.Errorf("a refused se new wrote %v", fs.Snapshot())
 	}
 }

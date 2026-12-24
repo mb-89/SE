@@ -9,6 +9,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/state/place"
 	"se/internal/testkit/fivesteps"
 )
 
@@ -80,7 +81,7 @@ func TestTheYesStandsInTheCommitOfTheStep(t *testing.T) {
 	if a := CommitStep(x, "1.1", Ending{Said: said}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	model, err := Model(x.Files, x.VCS)
+	model, err := place.Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}

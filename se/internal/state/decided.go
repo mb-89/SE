@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/process"
+	"se/internal/state/place"
 	"se/internal/vc"
 )
 
@@ -36,10 +37,10 @@ const (
 )
 
 // decidedPath is the file of the decisions of the step s, beside the notes of its gate: SE writes no file of an output.
-func decidedPath(s Step) string { return GateNotes + "decided-" + s.ID + ".md" }
+func decidedPath(s place.Step) string { return GateNotes + "decided-" + s.ID + ".md" }
 
 // Decided gives what the person decided with the step s, oldest first.
-func Decided(x sio.IO, s Step) ([]Decision, error) {
+func Decided(x sio.IO, s place.Step) ([]Decision, error) {
 	b, err := x.Files.Read(decidedPath(s))
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
@@ -66,7 +67,7 @@ func Decided(x sio.IO, s Step) ([]Decision, error) {
 
 // decidedThis says whether the person decided on the output of the step as it is committed now: it is what it was when the step ended
 // with their yes.
-func decidedThis(x sio.IO, s Step) (bool, error) {
+func decidedThis(x sio.IO, s place.Step) (bool, error) {
 	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
 		return false, err
 	}
@@ -79,11 +80,11 @@ func decidedThis(x sio.IO, s Step) (bool, error) {
 		return false, nil
 	}
 	since, err := x.VCS.Changed(ends[i].ID + "..HEAD")
-	return err == nil && !slices.ContainsFunc(since, s.owned), err
+	return err == nil && !slices.ContainsFunc(since, s.Owned), err
 }
 
 // yes checks the end of the step against who ends it: a step with the person needs their yes, and any other takes none.
-func yes(s Step, with Ending) *cli.Answer {
+func yes(s place.Step, with Ending) *cli.Answer {
 	switch {
 	case s.End != process.EndYes && len(with.Said) > 0:
 		a := cli.Refuse(errid.CliUsage, "step "+s.ID+" does not end with a yes in the chat; nothing committed", "se "+s.ID)
@@ -97,10 +98,10 @@ func yes(s Step, with Ending) *cli.Answer {
 }
 
 // YesForm is the command that ends a step with the yes of the person.
-func YesForm(s Step) string { return "se " + s.ID + ` --decided "<what>" --yes "<their words>"` }
+func YesForm(s place.Step) string { return "se " + s.ID + ` --decided "<what>" --yes "<their words>"` }
 
 // WithYou says how a step that the person ends is done, for the agent; "" for any other step.
-func WithYou(s Step) string {
+func WithYou(s place.Step) string {
 	if s.End != process.EndYes {
 		return ""
 	}
@@ -109,7 +110,7 @@ func WithYou(s Step) string {
 
 // decide adds the decisions to the file of the step and gives its path; "" for a step that the person does not end. undo puts the
 // file back when the commit fails.
-func decide(x sio.IO, s Step, with Ending) (p string, undo func() error, err error) {
+func decide(x sio.IO, s place.Step, with Ending) (p string, undo func() error, err error) {
 	undo = func() error { return nil }
 	if s.End != process.EndYes {
 		return "", undo, nil

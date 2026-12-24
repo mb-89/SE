@@ -6,6 +6,8 @@ import (
 
 	"se/internal/testkit/wild"
 	wstate "se/internal/work/state"
+
+	"se/internal/state/place"
 )
 
 // Any note: what a person wrote in it, at any line, is in the next note, in its order; the next note after that is the same.
@@ -60,7 +62,7 @@ func TestAnyListKeepsItsText(t *testing.T) {
 	for _, p := range []string{"docs/need.md", "docs/other.md"} {
 		_ = tree.Seed(p, []byte("x"))
 	}
-	step := Step{ID: "need", Name: "Need and checks", Owns: []string{"docs/need.md"}}
+	step := place.Step{Step: wstate.Step{ID: "need", Owns: []string{"docs/need.md"}}, Name: "Need and checks"}
 	own := []string{"- [[need|My @]]\n", "- [[need]] @\n", "- [[@#a]] words\n", "- ```\n  - [[gone|x]]\n  ```\n", "```\n- [[need|Need and checks]]\n```\n", "  - [[other|@]]\n"}
 	for i := range 1500 {
 		m.Begin()
@@ -72,7 +74,7 @@ func TestAnyListKeepsItsText(t *testing.T) {
 		_ = tree.Seed(manifestPath, []byte(text))
 		var runs []string
 		for range 2 {
-			if _, err := list(x, []Step{step}, step, nil); err != nil {
+			if _, err := list(x, []place.Step{step}, step, nil); err != nil {
 				t.Fatal(err)
 			}
 			b, _ := tree.Read(manifestPath)

@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/state/place"
 	"se/internal/vc"
 )
 
@@ -37,7 +38,7 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
-	if err := KeepYes(x, lines); err != nil {
+	if err := place.KeepYes(x, lines); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot keep the yes in the settings of Git ("+err.Error()+")", "run se "+id+" again")
 	}
 	c, err := x.VCS.CommitEmpty(id+" is blessed", lines)
