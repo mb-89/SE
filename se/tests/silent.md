@@ -6,47 +6,48 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 
 | Place | What a person would believe | Why it stands |
 | --- | --- | --- |
-| `checks/ahead.go ahead: t.x.Files.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
+| `checks/ahead.go ahead: t.Read` | it was not read ahead | The check of the file reads it in its turn, and tells the error. |
 | `checks/before.go NewIn: x.Files.Read` | the file has no break yet | It is the strict side: each break of the new text counts as new. |
-| `checks/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
-| `checks/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
-| `checks/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.VCS.Object` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
-| `checks/big.go path: h.x.VCS.Files` | each file is new | It is the strict side: a large file is refused. |
+| `checks/takes/big.go AllowedIn: ls.Get, 2 times` | the default size counts | The default is the usual one, and se push stops at settings that do not read. |
+| `checks/takes/big.go AtPush: Get` | the rule has its usual level | A large file stops the push then, and many small ones warn. |
+| `checks/takes/big.go filtered: x.Files.Read` | Git keeps the content itself | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.Files.Look` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.Files.Read` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.VCS.Object` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go holds: h.x.VCS.Show` | Git does not hold the text yet | It is the strict side: a large file is refused. |
+| `checks/takes/big.go path: h.x.VCS.Files` | each file is new | It is the strict side: a large file is refused. |
 | `checks/check.go Check: x.Files.Read` | the file is there | The check of the file says why it does not read. |
 | `checks/check.go exists: f.Read` | the file is there | It is the strict side: it is checked, and the check says why it does not read. |
 | `checks/check.go gone: x.Files.Read` | the file is there | It is the strict side: its findings stay open. |
-| `checks/check.go Late: Open` | what the look found is told | It was open a moment before. |
-| `checks/check.go level: in.Get` | the default level counts | se push and se release stop at settings that do not read. A check says it as a finding of the settings. |
+| `checks/check.go Late: store.Open` | what the look found is told | It was open a moment before. |
+| `checks/store/levels.go Level: in.Get` | the default level counts | se push and se release stop at settings that do not read. A check says it as a finding of the settings. |
 | `checks/check.go nearest: x.Files.List` | there is no file of a like name | Only the hint of a refusal rests on it. |
 | `checks/check.go nearest: x.Files.Rel` | there is no file of a like name | Only the hint of a refusal rests on it. |
-| `checks/errs.go doorsIn: t.read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
-| `checks/errs.go doorsIn: t.x.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
-| `checks/findings.go Blocking: x.Files.Read` | the file is there | It is the strict side: its findings stop the push. |
-| `checks/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
-| `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
-| `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
+| `checks/errs.go doorsIn: t.Read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
+| `checks/errs.go doorsIn: t.X.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
+| `checks/takes/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
+| `checks/takes/handover.go private: x.Files.Read` | the file is there | It is the strict side: a handover or a retro that does not read is refused. |
+| `checks/store/levels.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
+| `checks/store/levels.go LevelsOf: PortOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |
 | `checks/links.go isDir: f.List` | the link leads nowhere | It is the strict side: a link is called broken. |
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
 | `checks/olds.go List: f.Read` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
-| `checks/olds.go old: run.read` | the place is new | It is the strict side: a new place has the level of the rule. |
-| `checks/owner.go Begun: items.AskRecord[Result]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
+| `checks/olds.go old: run.Read` | the place is new | It is the strict side: a new place has the level of the rule. |
+| `checks/owner.go Begun: items.AskRecord[trace.Told]` | the owner did not begin | se state and se findings show ? and "not known" then, and no number. |
 | `checks/owner.go askOwner: items.AskRecord[Result]` | the owner did not answer | The caller checks the files itself. |
+| `checks/trace/run.go AskOwner: items.AskRecord[Told]` | the owner did not answer | The caller reads the trace itself, and a prompt says nothing. |
 | `checks/owner.go history: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go look: o.x.VCS.Tip` | no commit came | The next look asks again. |
 | `checks/owner.go sum: o.x.Files.Read` | the file is gone | The file is due again, and its check says why it does not read. |
-| `checks/owner.go tell: Apply` | the owner said it | It is tried again with the next change. |
-| `checks/rules.go document: t.read` | the document names no such file | It is the strict side: the file has a finding. |
-| `checks/run.go element: t.x.Files.Read` | the folder is no module | It is the strict side: its files belong to no module, and have a finding. |
-| `checks/run.go gather: t.read` | nothing wrong | The check of the same file reads it again and says why. |
-| `checks/run.go same: t.x.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
-| `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
-| `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
-| `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
+| `checks/owner.go tell: store.Apply` | the owner said it | It is tried again with the next change. |
+| `checks/trace/run.go Document: t.Read` | the document names no such file | It is the strict side: the file has a finding. |
+| `checks/run.go element: t.X.Files.Read` | the folder is no module | It is the strict side: its files belong to no module, and have a finding. |
+| `checks/run.go gather: t.Read` | nothing wrong | The check of the same file reads it again and says why. |
+| `checks/run.go same: t.X.Files.Read` | nothing wrong | It looks at the past, where another file can have had the ID. |
+| `checks/run.go serves: t.Read` | no code serves the use | It is the strict side: the use has a finding. |
+| `checks/trace/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
+| `checks/trace/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
 | `items/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
 | `items/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
@@ -111,7 +112,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
 | `sentinel/part/sentinel.go Sentinel: Get, 2 times` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
-| `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
+| `sentinel/part/sentinel.go Sentinel: takes.Views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `sentinel/part/sentinel.go Sentinel: uncommitted` | nothing wrong | The rule of the commit says that it was not checked. |
 | `sentinel/part/sentinel.go Sentinel: x.VCS.Branch` | the call is on no branch of a card | It is the strict side: the rules of the default branch hold. |
@@ -231,7 +232,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/tables.go goFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/tables.go reads: r.x.Files.Read` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/testsel.go AfterChange: k.afterChange` | no line on the tests | A tree in the middle of an edit often does not list. It only tells the agent early: se push runs the tests itself. |
-| `testsel/testsel.go Test: checks.Open` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
+| `testsel/testsel.go Test: store.Open` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.Hub.Port` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.VCS.Tip` | there is a commit | It is refused, with the error of the question before. |
 | `testsel/testsel.go added: x.VCS.Show` | the test is an old one | It is the strict side: the test counts as not run. |

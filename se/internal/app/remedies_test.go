@@ -152,9 +152,9 @@ func (s source) rules() []string {
 				switch x := n.(type) {
 				case *ast.BasicLit:
 					links = links || x.Value == `"se help "`
-				case *ast.SelectorExpr: // checks.New writes the link
+				case *ast.SelectorExpr: // store.New of the checks writes the link
 					on, ok := x.X.(*ast.Ident)
-					links = links || ok && on.Name == "checks" && x.Sel.Name == "New"
+					links = links || ok && on.Name == "store" && x.Sel.Name == "New"
 				case *ast.ValueSpec:
 					for i, e := range x.Values {
 						if l, ok := e.(*ast.BasicLit); ok && l.Kind == token.STRING && named.MatchString(x.Names[i].Name) {
