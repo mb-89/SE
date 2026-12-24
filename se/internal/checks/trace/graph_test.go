@@ -1,6 +1,7 @@
-package checks
+package trace
 
 import (
+	"se/internal/checks/finds"
 	"se/internal/items"
 	"slices"
 	"strings"
@@ -8,19 +9,19 @@ import (
 )
 
 // graphOf gives the graph of the files.
-func graphOf(fs map[string]string) *graph {
+func graphOf(fs map[string]string) *Graph {
 	var ns []Node
 	for p, s := range fs {
-		ns = append(ns, nodesOf(p, []byte(s), nil)...)
+		ns = append(ns, NodesOf(p, []byte(s), nil)...)
 	}
-	return newGraph(ns)
+	return NewGraph(ns)
 }
 
 // foundBy gives "path:line cause" of each finding.
-func foundBy(fs []Finding) string {
+func foundBy(fs []finds.Finding) string {
 	var out []string
 	for _, f := range fs {
-		out = append(out, f.Path+":"+itoa(f.Line)+" "+f.Cause)
+		out = append(out, f.Path+":"+Itoa(f.Line)+" "+f.Cause)
 	}
 	return strings.Join(out, "; ")
 }
@@ -81,7 +82,7 @@ func TestARequirementThatNothingServes(t *testing.T) {
 			"docs/more-requirements.md:1 docs/more-requirements.md: 4 requirements have no design, no code and no test: R3, R4, R5 and 1 more"},
 	} {
 		c.fs["docs/requirements.md"] = pageOfAll
-		if got := foundBy(unserved(graphOf(c.fs))); got != c.want {
+		if got := foundBy(Unserved(graphOf(c.fs))); got != c.want {
 			t.Errorf("%s\n got  %s\n want %s", c.name, got, c.want)
 		}
 	}
@@ -96,11 +97,11 @@ func TestAModuleIsTheTraceOfItsTests(t *testing.T) {
 	if got := testsWithoutRequirement(g); len(got) != 1 {
 		t.Errorf("outside a module: %+v; want TestB", got)
 	}
-	g.inModule = func(p string) bool { return strings.HasPrefix(p, "m/") }
+	g.InModule = func(p string) bool { return strings.HasPrefix(p, "m/") }
 	if got := testsWithoutRequirement(g); len(got) != 0 {
 		t.Errorf("in a module: %+v; want none", got)
 	}
-	g = newGraph(append(g.nodes, Node{ID: "R1", Kind: items.KindDesign, Path: "ch6/contracts.md"}))
+	g = NewGraph(append(g.Nodes, Node{ID: "R1", Kind: items.KindDesign, Path: "ch6/contracts.md"}))
 	if got := testsWithoutRequirement(g); len(got) != 1 || strings.Contains(got[0].Cause, "TestA") {
 		t.Errorf("an ID of two items: %+v; want TestB alone", got)
 	}
@@ -110,8 +111,8 @@ func TestAModuleIsTheTraceOfItsTests(t *testing.T) {
 func TestTheItemWithItsOwnFileWins(t *testing.T) {
 	g := graphOf(map[string]string{"a/design/note.md": "---\nid: N1\n---\n\n## Requirements\n\n- C10: JSON only where a protocol requires it\n",
 		"requirements/C10.md": "---\nid: C10\ntemplate: requirement\nkind: constraint\ntitle: One data language\n---\n"})
-	if i, _, ok := g.find("C10"); !ok || g.nodes[i].Path != "requirements/C10.md" {
-		t.Errorf("C10 is at %+v", g.nodes)
+	if i, _, ok := g.Find("C10"); !ok || g.Nodes[i].Path != "requirements/C10.md" {
+		t.Errorf("C10 is at %+v", g.Nodes)
 	}
 }
 
@@ -146,7 +147,7 @@ func TestWhatNothingNeedsAnyMore(t *testing.T) {
 			"DEC-1 (d/D1.md:7) names R4, which is gone; the file stays"},
 	} {
 		c.fs["docs/requirements.md"] = "- R1: one\n"
-		got := unneededLines(unneeded(goneGraph(c.fs, "R4", "R5")))
+		got := UnneededLines(Leftovers(goneGraph(c.fs, "R4", "R5")))
 		if len(got) > 0 {
 			got = got[1:]
 		}
@@ -157,20 +158,20 @@ func TestWhatNothingNeedsAnyMore(t *testing.T) {
 }
 
 // goneGraph gives the graph of the files where the IDs gone are gone.
-func goneGraph(fs map[string]string, gone ...string) *graph {
+func goneGraph(fs map[string]string, gone ...string) *Graph {
 	var all []Node
 	for p, s := range fs {
-		ns := nodesOf(p, []byte(s), nil)
+		ns := NodesOf(p, []byte(s), nil)
 		for i := range ns {
-			for _, id := range ns[i].names() {
-				if canGo(ns[i].Kind) && slices.Contains(gone, id) {
+			for _, id := range ns[i].Names() {
+				if CanGo(ns[i].Kind) && slices.Contains(gone, id) {
 					ns[i].Gone = append(ns[i].Gone, id)
 				}
 			}
 		}
 		all = append(all, ns...)
 	}
-	return newGraph(all)
+	return NewGraph(all)
 }
 
 func design(id, serves string) string {

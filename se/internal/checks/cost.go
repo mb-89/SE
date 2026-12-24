@@ -6,6 +6,9 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/wording"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -26,7 +29,7 @@ type costs struct {
 }
 
 // timed gives what find gives, and counts its time for the rule on one file.
-func (c *costs) timed(rule string, find func() []Finding) []Finding {
+func (c *costs) timed(rule string, find func() []finds.Finding) []finds.Finding {
 	if c == nil {
 		return find()
 	}
@@ -50,26 +53,26 @@ const (
 )
 
 // proseGroup names the prose rules together: they read a text in one go.
-func proseGroup() string { return strings.Join(proseRules(), " ") }
+func proseGroup() string { return strings.Join(wording.ProseRules(), " ") }
 
 // Costs is `se check --cost`: it checks the whole tree in this process, keeps nothing, and gives the time of each rule
 // with what it found, the dearest first. With the refusals and overrides of the retro it says whether a rule earns its keep.
 func Costs(x sio.IO) cli.Answer {
-	ps, err := Tree(x.VCS)
+	ps, err := worktree.Tree(x.VCS)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check --cost")
 	}
 	t := newRun(x)
 	t.costs = &costs{clock: x.Clock, of: map[string]*ruleCost{}}
 	start := x.Clock.Now()
-	t.costs.timed(readsFiles, func() []Finding { t.gather(ps); return nil })
+	t.costs.timed(readsFiles, func() []finds.Finding { t.gather(ps); return nil })
 	chat := x.Harness.Caller(x.Env).Chat
 	for _, p := range ps {
 		if _, err := t.check(chat, p, true); err != nil {
 			return cli.Fail(errid.ChecksFailed, "cannot check "+p+" ("+err.Error()+")", "se check "+p)
 		}
 	}
-	t.costs.timed(looksAgain, func() []Finding {
+	t.costs.timed(looksAgain, func() []finds.Finding {
 		var res Result
 		_, err = t.looked(chat, &res)
 		return res.Found

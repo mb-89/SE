@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/checks/finds"
 	"se/internal/errid"
 )
 
@@ -37,7 +38,7 @@ func (s *Said) Forget(chat string) {
 }
 
 // sift gives the findings of the changed file p that the chat did not hear yet, and one line on the others; "" for none.
-func (s *Said) sift(chat, p string, found []Finding) (fresh []Finding, open string) {
+func (s *Said) sift(chat, p string, found []finds.Finding) (fresh []finds.Finding, open string) {
 	if s == nil || chat == "" {
 		return found, ""
 	}
@@ -81,7 +82,7 @@ func (s *Said) sift(chat, p string, found []Finding) (fresh []Finding, open stri
 
 // ofProject gives what a finding says of the project and not of its file: the project holds no item, or not the one that a code file
 // serves. "" for any other finding: a document that names a wrong item is repaired there.
-func ofProject(f Finding) string {
+func ofProject(f finds.Finding) string {
 	if f.Rule != string(errid.TraceNothing) {
 		return ""
 	}

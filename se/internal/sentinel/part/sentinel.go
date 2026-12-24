@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"se/internal/checks"
+	"se/internal/checks/takes"
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -77,14 +78,14 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				if err != nil {
 					return []line.Entry{unseen("commit", err, "git show --stat")}
 				}
-				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
+				return takes.LineTakes(x, o.untracked, o.changed, rd, a.Session)
 			}
 			p.Home = func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
 				if err != nil {
 					return "", ""
 				}
-				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				cause, remedy, _ = takes.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
 				return cause, remedy
 			}
 		}
@@ -94,7 +95,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 
 // unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
 func unseen(act string, err error, look string) line.Entry {
-	return line.Entry{Rule: checks.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
+	return line.Entry{Rule: takes.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
 		Remedy: "look at what it takes: " + look}
 }
 

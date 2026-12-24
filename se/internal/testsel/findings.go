@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -100,7 +100,7 @@ func AllPass(x sio.IO, code string) (*cli.Note, error) {
 	if err := holdAll(x, code); err != nil {
 		return nil, err
 	}
-	open, err := checks.Open(x)
+	open, err := finds.Open(x)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func AllPass(x sio.IO, code string) (*cli.Note, error) {
 	if len(closed) == 0 {
 		return nil, nil
 	}
-	return nil, checks.Apply(x, closed)
+	return nil, finds.Apply(x, closed)
 }
 
 // holdAll keeps for the files as they are now, whose code has the hash code, that each test which serves a requirement passed
@@ -200,7 +200,7 @@ func leveled(x sio.IO, fs []api.Finding) []api.Finding {
 		return nil
 	}
 	var out []api.Finding
-	level := checks.LevelsOf(x)
+	level := finds.LevelsOf(x)
 	for _, f := range fs {
 		if on := true; f.Severity != "" && f.Rule != TestRule {
 			if f.Severity, on = level(f.Rule, f.Severity); !on {

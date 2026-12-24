@@ -8,7 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/finds"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -38,7 +39,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: checks.IsTest})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: trace.IsTest})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -224,8 +225,8 @@ func droppable(x sio.IO) []learn.Command {
 // switchable gives the ids of the rules a person may switch off: the project's rules, not SE's own failures (se-...).
 func switchable() []string {
 	var rules []string
-	for k := range checks.Settings() {
-		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !checks.OwnFault(id) {
+	for k := range finds.Settings() {
+		if id := strings.TrimSuffix(strings.TrimPrefix(k, "rule."), ".level"); !finds.OwnFault(id) {
 			rules = append(rules, id)
 		}
 	}

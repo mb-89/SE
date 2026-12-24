@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
 	"slices"
 	"strings"
 )
@@ -25,19 +27,19 @@ const noItem = "write the first item: "
 const storyPage = "a page such as docs/stories/S1.md with the front matter id: S1 and kind: story, which says what somebody wants"
 
 // firstOf says whether f is one of the findings for the code of a project that holds no item.
-func firstOf(f Finding) bool { return strings.HasPrefix(f.Remedy, noItem) }
+func firstOf(f finds.Finding) bool { return strings.HasPrefix(f.Remedy, noItem) }
 
 // fold makes the findings of the code of a project with no item one finding, with their count: they have one cause and one
 // remedy, and each file with a finding of its own would hide the rest.
 func (r *Result) fold() {
-	var one *Finding
+	var one *finds.Finding
 	n := 0
-	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f Finding) bool {
-		if !firstOf(f) || f.Path == codePath {
-			return f.Path == codePath
+	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f finds.Finding) bool {
+		if !firstOf(f) || f.Path == looks.CodePath {
+			return f.Path == looks.CodePath
 		}
 		if n++; one == nil {
-			one = &Finding{Rule: f.Rule, Severity: f.Severity, Path: codePath, Remedy: f.Remedy, Cause: f.Path}
+			one = &finds.Finding{Rule: f.Rule, Severity: f.Severity, Path: looks.CodePath, Remedy: f.Remedy, Cause: f.Path}
 		}
 		return true
 	})
@@ -53,22 +55,22 @@ func (r *Result) fold() {
 }
 
 // folded gives the one finding of the code as it is kept; with none, what was kept goes.
-func (r Result) folded() (keptFile, error) {
+func (r Result) folded() (finds.KeptFile, error) {
 	r.fold()
-	fs, err := ShapeAll(slices.DeleteFunc(r.Found, func(f Finding) bool { return f.Path != codePath }))
-	return keptFile{p: codePath, shaped: fs}, err
+	fs, err := finds.ShapeAll(slices.DeleteFunc(r.Found, func(f finds.Finding) bool { return f.Path != looks.CodePath }))
+	return finds.KeptFile{Path: looks.CodePath, Shaped: fs}, err
 }
 
 // alone gives the findings that are kept with their own file.
-func alone(fs []Finding) []Finding {
+func alone(fs []finds.Finding) []finds.Finding {
 	return slices.DeleteFunc(slices.Clone(fs), firstOf)
 }
 
 // grouped gives the findings by rule, the most frequent first: the count, some examples, the folders with the most, and how
 // to work them off. "" when they are few, or all of one file: then a list says more.
-func grouped(found []Finding) string {
+func grouped(found []finds.Finding) string {
 	type kind struct{ rule, severity string } // the old places of a rule can be warnings beside its errors
-	by := map[kind][]Finding{}
+	by := map[kind][]finds.Finding{}
 	files := map[string]bool{}
 	for _, f := range found {
 		k := kind{f.Rule, f.Severity}
@@ -85,7 +87,7 @@ func grouped(found []Finding) string {
 	for _, k := range rules {
 		id, fs := k.rule, by[k]
 		in := map[string]bool{}
-		var examples []Finding
+		var examples []finds.Finding
 		for _, f := range fs {
 			if !in[f.Path] && len(examples) < maxExamples {
 				examples = append(examples, f)
@@ -130,7 +132,7 @@ type placeCount struct {
 }
 
 // folders gives the places below the folder that holds all of fs, those with the most findings first.
-func folders(fs []Finding) []placeCount {
+func folders(fs []finds.Finding) []placeCount {
 	top := path.Dir(fs[0].Path)
 	for _, f := range fs {
 		for top != "." && !strings.HasPrefix(f.Path, top+"/") {

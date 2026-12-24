@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/help"
@@ -139,7 +139,7 @@ func (s source) remedies() []string {
 func (s source) rules() []string {
 	named := regexp.MustCompile(`^[rR]ule[A-Z]|[a-z]Rule$`)
 	out := []string{errid.HubPortNone.String(), errid.HubPortTaken.String(), errid.HubPortConfig.String()}
-	for k := range checks.Settings() {
+	for k := range finds.Settings() {
 		if id, ok := strings.CutPrefix(k, "rule."); ok {
 			out = append(out, strings.TrimSuffix(id, ".level"))
 		}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -74,7 +75,7 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: kvHub(t)}
-	if err := Apply(x, []Finding{
+	if err := finds.Apply(x, []finds.Finding{
 		{Rule: "chk-029", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"},
 		{Rule: "chk-038", Path: "docs/decisions/0001-b.md", Severity: "error", Cause: "c", Remedy: "r"},
 		{Rule: "chk-035", Path: "x/y.py", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
@@ -83,7 +84,7 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 	if a := Check(x, []string{"--all"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	o, _ := Open(x)
+	o, _ := finds.Open(x)
 	open := o.Findings
 	if len(open) != 1 || open[0].Path != "x/y.py" {
 		t.Fatalf("open: %+v", open)
@@ -122,7 +123,7 @@ func TestCheckRelativePaths(t *testing.T) {
 	if a := Check(x, []string{"contracts.json"}); a.Kind != cli.Done || a.Result != "0 findings" {
 		t.Errorf("a gone file with findings: %+v", a)
 	}
-	if open, _ := Open(x); len(open.Findings) != 0 {
+	if open, _ := finds.Open(x); len(open.Findings) != 0 {
 		t.Errorf("open: %+v", open)
 	}
 }
@@ -153,8 +154,8 @@ func TestARiskAgainstItsTemplate(t *testing.T) {
 		if a.Kind != cli.Done || c.want != "" && !strings.Contains(a.Result, "\n"+c.want) || c.want == "" && strings.Contains(a.Result, "chk-116") {
 			t.Errorf("%+v; want %q", a, c.want)
 		}
-		o, _ := Open(x)
-		if slices.ContainsFunc(o.Findings, func(f Finding) bool { return f.Rule == "chk-116" }) != (c.want != "") {
+		o, _ := finds.Open(x)
+		if slices.ContainsFunc(o.Findings, func(f finds.Finding) bool { return f.Rule == "chk-116" }) != (c.want != "") {
 			t.Errorf("open: %+v; want them to follow the file", o.Findings)
 		}
 	}

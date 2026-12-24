@@ -8,6 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/wording"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/vc"
 )
@@ -24,10 +27,10 @@ var percentCode = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 // has addresses of its own: a page with no ending, or a place from the top of the site (elsewhere). A page that says how
 // its site shows it (vc.SitePage) names a file from the top of the site too, which is one of the folders above it, and any
 // other address there; only the site can tell a dead address.
-func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
-	var out []Finding
+func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
+	var out []finds.Finding
 	site := vc.SitePage(b)
-	lines, _ := codeless(b, false)
+	lines, _ := wording.Codeless(b, false)
 	for i, l := range lines {
 		for _, m := range link.FindAllStringSubmatch(l, -1) {
 			target := m[1] + m[2]
@@ -50,16 +53,16 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 				if to = path.Join(path.Dir(p), n); strings.HasPrefix(n, "/") {
 					to = strings.TrimPrefix(path.Clean(n), "/")
 				}
-				t.rests.links = append(t.rests.links, to)
-				if found = exists(x.Files, to) || isDir(x.Files, to) || elsewhere(x.Files, n); found {
+				t.Rests.Links = append(t.Rests.Links, to)
+				if found = worktree.Exists(x.Files, to) || worktree.IsDir(x.Files, to) || elsewhere(x.Files, n); found {
 					break
 				}
 				for _, e := range []string{".md", ".mdx"} {
 					if page(target) {
 						break
 					}
-					t.rests.links = append(t.rests.links, to+e)
-					found = found || exists(x.Files, to+e)
+					t.Rests.Links = append(t.Rests.Links, to+e)
+					found = found || worktree.Exists(x.Files, to+e)
 				}
 				if found {
 					break
@@ -69,7 +72,7 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 				found = !page(target) || above(x.Files, t, p, target)
 			}
 			if !found {
-				out = append(out, Finding{Line: i + 1, Cause: fmt.Sprintf("the link %s does not resolve: no %s", m[1]+m[2], to),
+				out = append(out, finds.Finding{Line: i + 1, Cause: fmt.Sprintf("the link %s does not resolve: no %s", m[1]+m[2], to),
 					Remedy: "fix the link, or add " + to})
 			}
 		}
@@ -81,7 +84,7 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 // repository does not have.
 func elsewhere(f sio.Files, target string) bool {
 	first, _, deep := strings.Cut(strings.Trim(target, "/"), "/")
-	return strings.HasPrefix(target, "/") && !page(target) && (deep || path.Ext(first) == "") && !isDir(f, first)
+	return strings.HasPrefix(target, "/") && !page(target) && (deep || path.Ext(first) == "") && !worktree.IsDir(f, first)
 }
 
 // page says whether the target is a page by its ending.
@@ -91,8 +94,8 @@ func page(target string) bool { return path.Ext(target) == ".md" || path.Ext(tar
 func above(f sio.Files, t *checkRun, p, target string) bool {
 	for dir := path.Dir(p); ; dir = path.Dir(dir) {
 		to := path.Join(dir, target)
-		t.rests.links = append(t.rests.links, to)
-		if exists(f, to) {
+		t.Rests.Links = append(t.Rests.Links, to)
+		if worktree.Exists(f, to) {
 			return true
 		}
 		if dir == "." || dir == "/" {

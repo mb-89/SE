@@ -12,6 +12,9 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/finds"
+	"se/internal/checks/joinloss"
+	"se/internal/checks/takes"
 	"se/internal/cli"
 	"se/internal/errid"
 	doors "se/internal/gate"
@@ -277,18 +280,18 @@ func over(g sio.VersionControl, base, work, message string, trailers sio.Trailer
 
 // inCommits adds to taken, which is about the merged tree, what the commits of work send: a file that a later commit takes out goes too. Where
 // both speak of a rule only the second is told: its way out takes the file out of the commit too.
-func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat string) (checks.Sends, error) {
+func inCommits(x sio.IO, work string, to target, taken []takes.Taken, chat string) (takes.Sends, error) {
 	id, err := x.VCS.Tip(work)
 	if err != nil {
-		return checks.Sends{}, err
+		return takes.Sends{}, err
 	}
-	s, err := checks.PushTakes(x, to.remote, id, "", chat)
+	s, err := takes.PushTakes(x, to.remote, id, "", chat)
 	if err != nil {
 		return s, err
 	}
 	s.Taken, s.Maybe = append(s.Taken, s.Maybe...), nil // the push has just asked the remote
 	for _, e := range taken {
-		if !slices.ContainsFunc(s.Taken, func(o checks.Taken) bool { return o.Rule == e.Rule }) {
+		if !slices.ContainsFunc(s.Taken, func(o takes.Taken) bool { return o.Rule == e.Rule }) {
 			s.Taken = append(s.Taken, e)
 		}
 	}
@@ -296,13 +299,13 @@ func inCommits(x sio.IO, work string, to target, taken []checks.Taken, chat stri
 }
 
 // goesOut gives what the look at the files of a push stops, and what it only tells, by the level of each rule. then ends each remedy.
-func goesOut(x sio.IO, s checks.Sends, chat, then string) (stop, warns []cli.Note) {
+func goesOut(x sio.IO, s takes.Sends, chat, then string) (stop, warns []cli.Note) {
 	if cause, remedy := s.Doubt(); cause != "" {
 		warns = append(warns, cli.Note{Cause: cause, Remedy: remedy})
 	}
 	for i, e := range slices.Concat(s.Taken, s.Maybe) {
 		n := cli.Note{Cause: e.Cause, Remedy: e.Remedy + then}
-		switch level := checks.AtPush(x, e.Rule, chat); {
+		switch level := takes.AtPush(x, e.Rule, chat); {
 		case level == "off" || level == "info":
 		case level == "warning" || i >= len(s.Taken):
 			warns = append(warns, n)
@@ -328,14 +331,14 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	var details []string
 	changed = slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) })
 	chat := x.Harness.Caller(x.Env).Chat
-	taken, err := checks.Takes(x, base, changed, checks.AllowedIn(x, chat)) // a commit that no rule saw
+	taken, err := takes.Added(x, base, changed, takes.AllowedIn(x, chat)) // a commit that no rule saw
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files of the merge ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	for i := range taken {
 		taken[i].Remedy += "; commit"
 	}
-	look := checks.Sends{Taken: taken, All: true}
+	look := takes.Sends{Taken: taken, All: true}
 	if to.remote != "" { // else nothing goes out
 		if look, err = inCommits(x, work, to, taken, chat); err != nil {
 			return cli.Fail(errid.VcGit, "cannot list the files of the commits ("+gitwords.Line(err)+")", "se push again"), ""
@@ -343,7 +346,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
-	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
+	lost, unseen, err := joinloss.LostInJoins(x, joinloss.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
 	}
@@ -363,14 +366,14 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	notes = append(notes, warns...)
 	stop = append(stop, blocking(lost)...)
 	if unseen > 0 {
-		cause, remedy := checks.NotCompared(unseen, to.remote)
+		cause, remedy := joinloss.NotCompared(unseen, to.remote)
 		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
 	}
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
-	if slices.ContainsFunc(taken, func(e checks.Taken) bool { return e.Rule == checks.RetroName }) { // one word for a retro is enough
-		r.Blocking = slices.DeleteFunc(r.Blocking, func(f checks.Finding) bool { return f.Rule == string(errid.RetroTracked) })
+	if slices.ContainsFunc(taken, func(e takes.Taken) bool { return e.Rule == takes.RetroName }) { // one word for a retro is enough
+		r.Blocking = slices.DeleteFunc(r.Blocking, func(f finds.Finding) bool { return f.Rule == string(errid.RetroTracked) })
 	}
 	if len(r.Blocking) > 0 {
 		stop = append(stop, blocking(r.Blocking)...)
@@ -412,9 +415,9 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 
 // chatRules gives the settings of the rules that hold for this chat only, each with who set it and why.
 func chatRules(x sio.IO) []string {
-	in := state.Read(x, checks.Settings(), x.Harness.Caller(x.Env).Chat)
+	in := state.Read(x, finds.Settings(), x.Harness.Caller(x.Env).Chat)
 	var out []string
-	for _, key := range slices.Sorted(maps.Keys(checks.Settings())) {
+	for _, key := range slices.Sorted(maps.Keys(finds.Settings())) {
 		scope, by, why := in.Who(key)
 		if scope != "chat" {
 			continue
@@ -445,13 +448,13 @@ func (c compared) Changed(base string) ([]string, error) {
 
 // still gives the findings without those of a test that the run of this push closed: a test that passes in this very push
 // does not stop it. The checks ran before the tests, so the finding was open then.
-func still(x sio.IO, fs []checks.Finding) ([]checks.Finding, error) {
-	if !slices.ContainsFunc(fs, func(f checks.Finding) bool { return testsel.Judged(f.Rule) }) {
+func still(x sio.IO, fs []finds.Finding) ([]finds.Finding, error) {
+	if !slices.ContainsFunc(fs, func(f finds.Finding) bool { return testsel.Judged(f.Rule) }) {
 		return fs, nil
 	}
-	open, err := checks.Open(x)
-	return slices.DeleteFunc(fs, func(f checks.Finding) bool {
-		return testsel.Judged(f.Rule) && !slices.ContainsFunc(open.Findings, func(o checks.Finding) bool {
+	open, err := finds.Open(x)
+	return slices.DeleteFunc(fs, func(f finds.Finding) bool {
+		return testsel.Judged(f.Rule) && !slices.ContainsFunc(open.Findings, func(o finds.Finding) bool {
 			return o.Rule == f.Rule && o.Path == f.Path && o.Cause == f.Cause
 		})
 	}), err
@@ -582,7 +585,7 @@ func local(g sio.VersionControl) (untracked, dirty []string, err error) {
 }
 
 // at is where a finding is: its path, and its line when it has one.
-func at(f checks.Finding) string {
+func at(f finds.Finding) string {
 	if f.Line > 0 {
 		return f.Path + ":" + strconv.Itoa(f.Line)
 	}
@@ -601,7 +604,7 @@ func number(pushes []sio.Commit) int {
 }
 
 // blocking gives each finding that stops a push (F26) with its own remedy, the critical ones first.
-func blocking(found []checks.Finding) []cli.Note {
+func blocking(found []finds.Finding) []cli.Note {
 	var out []cli.Note
 	for _, sev := range []string{"critical", "error"} {
 		for _, f := range found {
@@ -614,7 +617,7 @@ func blocking(found []checks.Finding) []cli.Note {
 }
 
 // remedies gives the remedy of each finding, each once.
-func remedies(fs []checks.Finding) []string {
+func remedies(fs []finds.Finding) []string {
 	var out []string
 	for _, f := range fs {
 		if !slices.Contains(out, f.Remedy) {

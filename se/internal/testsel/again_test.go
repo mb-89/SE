@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -23,7 +23,7 @@ import (
 // openTests gives the open errors of tests, "<file>: <cause>" each.
 func openTests(t *testing.T, x sio.IO) string {
 	t.Helper()
-	open, err := checks.Open(x)
+	open, err := finds.Open(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 		if a := Test(x, nil, nil); a.Kind != cli.Done || openTests(t, x) != "" {
 			t.Errorf("%+v, open: %q", a, openTests(t, x))
 		}
-		if err := checks.Apply(x, []api.Finding{{Rule: TestRule, Path: "gone/g_test.go", Severity: "error", Cause: "TestG failed", Remedy: "fix it, then se test"}}); err != nil {
+		if err := finds.Apply(x, []api.Finding{{Rule: TestRule, Path: "gone/g_test.go", Severity: "error", Cause: "TestG failed", Remedy: "fix it, then se test"}}); err != nil {
 			t.Fatal(err)
 		}
 		if a := Test(x, nil, nil); a.Kind != cli.Done || openTests(t, x) != "" {
@@ -123,7 +123,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 		x, tree, _, fail := broken(t)
 		clear(fail)
 		_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))
-		if err := checks.Apply(x, pending(new(Kept), x, "b/b.go")); err != nil {
+		if err := finds.Apply(x, pending(new(Kept), x, "b/b.go")); err != nil {
 			t.Fatal(err)
 		}
 		if got := openTests(t, x); !strings.Contains(got, "TestB has no pass") {
@@ -163,7 +163,7 @@ func TestTheRepairOfABuildClosesItsFinding(t *testing.T) {
 		p.TeachProgram("go", goPasses(&runs, nil))
 		dir := "m/" + file[:1]
 		p.Teach("go "+strings.Join(goBuildArgs([]string{dir}), " "), sio.Result{Stdout: `{"ImportPath": "` + dir + `"}`})
-		if err := checks.Apply(x, []api.Finding{{Rule: TestRule, Path: file, Line: 3, Severity: "error", Cause: "build failed", Remedy: "fix it, then se test"}}); err != nil {
+		if err := finds.Apply(x, []api.Finding{{Rule: TestRule, Path: file, Line: 3, Severity: "error", Cause: "build failed", Remedy: "fix it, then se test"}}); err != nil {
 			t.Fatal(err)
 		}
 		if a := Test(x, nil, nil); a.Kind != cli.Done || openTests(t, x) != "" {
@@ -210,7 +210,7 @@ func (inside) Changed(string) ([]string, error) { return []string{"other/"}, nil
 // notRun gives the open findings of the rule chk-042, "<file>: <cause>; <remedy>" each.
 func notRun(t *testing.T, x sio.IO) string {
 	t.Helper()
-	open, err := checks.Open(x)
+	open, err := finds.Open(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +254,7 @@ func TestAMeasurementThatDidNotRunIsKept(t *testing.T) {
 	if got := notRun(t, x); a.Kind != cli.Done || got != want {
 		t.Fatalf("open: %q\nwant: %q\n%+v", got, want, a)
 	}
-	open, _ := checks.Open(x)
+	open, _ := finds.Open(x)
 	if got := open.Findings[0]; got.Severity != "info" || got.Line != 5 {
 		t.Errorf("%+v; want an information on the line of the test", got)
 	}
@@ -308,7 +308,7 @@ func TestAMeasurementClosesOnlyItsOwnFinding(t *testing.T) {
 		return api.Finding{Rule: NotRunRule, Path: "a/a_test.go", Line: line, Severity: "warning", Cause: name + " not measured: valgrind is missing", Remedy: "install it"}
 	}
 	language := api.Finding{Rule: NotRunRule, Path: "a/a_test.go", Severity: "warning", Cause: "tests not run: go is not installed", Remedy: "install go"}
-	if err := checks.Apply(x, []api.Finding{of("TestA", 5), of("TestA2", 7), of("TestGone", 9), language}); err != nil {
+	if err := finds.Apply(x, []api.Finding{of("TestA", 5), of("TestA2", 7), of("TestGone", 9), language}); err != nil {
 		t.Fatal(err)
 	}
 	Test(x, []string{"a/a_test.go::TestA"}, nil)

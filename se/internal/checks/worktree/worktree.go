@@ -1,4 +1,4 @@
-package checks
+package worktree
 
 import (
 	"errors"
@@ -13,12 +13,12 @@ import (
 )
 
 const (
-	modulesPath   = "modules.yaml"
+	ModulesPath   = "modules.yaml"
 	modulesFormat = "modules/1"
 )
 
 // manifestName is the file name of an element's manifest (manifest/1).
-const manifestName = "module.yaml"
+const ManifestName = "module.yaml"
 
 // SuitesPath is the file of the passes of the I/O modules' suites, which chk-036 rests on.
 const SuitesPath = ".se/io-suites.yaml"
@@ -26,7 +26,7 @@ const SuitesPath = ".se/io-suites.yaml"
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
 // since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
 func Tree(g sio.VersionControl) ([]string, error) {
-	changed, first, err := sinceHead(g)
+	changed, first, err := SinceHead(g)
 	if err != nil || first {
 		return changed, err
 	}
@@ -39,7 +39,7 @@ func Tree(g sio.VersionControl) ([]string, error) {
 
 // sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
 // file Git would track. A folder with no repository gives sio.NotChecked.
-func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
+func SinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 	changed, err = g.Changed("HEAD")
 	if err == nil {
 		return changed, false, nil
@@ -57,13 +57,13 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 }
 
 // exists says whether the file p is there.
-func exists(f sio.Files, p string) bool {
+func Exists(f sio.Files, p string) bool {
 	_, err := f.Read(p)
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
 // isDir says whether the folder p holds files.
-func isDir(f sio.Files, p string) bool {
+func IsDir(f sio.Files, p string) bool {
 	names, err := f.List(p)
 	return err == nil && len(names) > 0
 }
@@ -82,8 +82,8 @@ type Module struct {
 // not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none. Other tools
 // have a modules.yaml too: a file that reads and has neither key is theirs, and SE's own is missing.
 func Modules(f sio.Files) ([]Module, error) {
-	not := sio.NotChecked{Input: modulesPath, Remedy: "list the project's modules in " + modulesPath + " (format: " + modulesFormat + ")"}
-	b, err := f.Read(modulesPath)
+	not := sio.NotChecked{Input: ModulesPath, Remedy: "list the project's modules in " + ModulesPath + " (format: " + modulesFormat + ")"}
+	b, err := f.Read(ModulesPath)
 	if err != nil {
 		not.Err = err
 		return nil, not
@@ -92,9 +92,9 @@ func Modules(f sio.Files) ([]Module, error) {
 		Format string   `yaml:"format"`
 		Module []Module `yaml:"module"`
 	}
-	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
-		if otherModules(b) {
-			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
+	if not.Err = api.YAML(ModulesPath, modulesFormat, b, &file); not.Err != nil {
+		if OtherModules(b) {
+			return nil, sio.NotChecked{Input: "SE's list of the modules (" + ModulesPath + " is of another tool)",
 				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (/se:cfg set rule.<id>.level off --project --why <why>)"}
 		}
 		return nil, not
@@ -103,7 +103,7 @@ func Modules(f sio.Files) ([]Module, error) {
 }
 
 // otherModules says whether b is the modules.yaml of another tool: it reads, and has neither key of SE's list.
-func otherModules(b []byte) bool {
+func OtherModules(b []byte) bool {
 	var top any
 	err := yaml.Unmarshal(b, &top)
 	keys, _ := top.(map[string]any)

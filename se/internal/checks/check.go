@@ -13,7 +13,12 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/finds"
 	"se/internal/checks/issuerefs"
+	"se/internal/checks/looks"
+	"se/internal/checks/wording"
+	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -35,7 +40,7 @@ import (
 func Check(x sio.IO, args []string) cli.Answer {
 	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release], se check --trace or se check --cost"
 	if len(args) > 0 && args[0] == "--trace" {
-		return traceCheck(x, args[1:])
+		return looks.TraceCheck(x, args[1:])
 	}
 	if len(args) == 1 && args[0] == "--cost" {
 		return Costs(x)
@@ -54,7 +59,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			if strings.HasPrefix(a, "-") {
 				return cli.Refuse(errid.CliUsage, "unknown option "+a, usage)
 			}
-			if levels()[a] != "" { // the ID of a rule: only its findings
+			if finds.Levels()[a] != "" { // the ID of a rule: only its findings
 				rules = append(rules, a)
 				continue
 			}
@@ -74,8 +79,8 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if unread == nil {
 			continue
 		}
-		if isDir(x.Files, p) {
-			tree, err := Tree(x.VCS)
+		if worktree.IsDir(x.Files, p) {
+			tree, err := worktree.Tree(x.VCS)
 			if err != nil {
 				return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
 			}
@@ -91,7 +96,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		if !errors.Is(unread, sio.ErrNotFound) {
 			continue
 		}
-		o, err := openAt(x, "", p)
+		o, err := finds.OpenAt(x, "", p)
 		if err != nil {
 			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
 		}
@@ -104,7 +109,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 	case changed:
 		paths, err = sinceCheckpoint(x)
 	case all:
-		paths, err = Tree(x.VCS)
+		paths, err = worktree.Tree(x.VCS)
 	}
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check <path>")
@@ -122,13 +127,13 @@ func Check(x sio.IO, args []string) cli.Answer {
 		res, err = run(x, chat, paths)
 	}
 	if err == nil && len(paths) > 0 && !all && !changed { // named files: what the rules of the whole trace find in them too
-		var more []Finding
+		var more []finds.Finding
 		more, err = onTrace(x, chat, paths)
 		res.Found = append(slices.Clone(res.Found), more...)
 	}
 	var nw state.Newer
 	switch {
-	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
+	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && worktree.Exists(x.Files, paths[0]):
 		return cli.Stub()
 	case errors.As(err, &nw):
 		id, cause, remedy := nw.Refusal()
@@ -143,11 +148,11 @@ func Check(x sio.IO, args []string) cli.Answer {
 	if changed || all || folder {
 		a = cli.Result(fmt.Sprintf("checked %d files: ", res.Read) + res.summary())
 	}
-	if unread := slices.DeleteFunc(slices.Clone(rules), func(id string) bool { return all || !slices.Contains(graphIDs(), id) }); len(unread) > 0 {
+	if unread := slices.DeleteFunc(slices.Clone(rules), func(id string) bool { return all || !slices.Contains(trace.GraphIDs(), id) }); len(unread) > 0 {
 		a.Result += "\nnot checked here, for it reads the whole project: " + strings.Join(unread, ", ") + "; se check " + strings.Join(unread, " ") + " does"
 	}
 	if all && len(rules) == 0 {
-		fs, err := Beside(x)
+		fs, err := finds.Beside(x)
 		if err != nil {
 			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check --all again")
 		}
@@ -160,12 +165,12 @@ func Check(x sio.IO, args []string) cli.Answer {
 
 // of gives the part of r that the rules made.
 func (r Result) of(rules []string) Result {
-	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f Finding) bool { return !slices.Contains(rules, f.Rule) })
+	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f finds.Finding) bool { return !slices.Contains(rules, f.Rule) })
 	r.Missed = slices.Clone(r.Missed)
 	for i := range r.Missed {
 		r.Missed[i].Rules = slices.DeleteFunc(slices.Clone(r.Missed[i].Rules), func(id string) bool { return !slices.Contains(rules, id) })
 	}
-	r.Missed = slices.DeleteFunc(r.Missed, func(m Missed) bool { return len(m.Rules) == 0 })
+	r.Missed = slices.DeleteFunc(r.Missed, func(m looks.Missed) bool { return len(m.Rules) == 0 })
 	return r
 }
 
@@ -197,7 +202,7 @@ func nearest(x sio.IO, p, usage string) string {
 // the findings of its rules there (C05: a checker closes its own finding when the cause is gone). A whole-tree
 // check (--all, the release) adds them.
 func gone(x sio.IO, paths []string) ([]string, error) {
-	open, err := Open(x)
+	open, err := finds.Open(x)
 	var out []string
 	for _, f := range open.Findings {
 		if _, err := x.Files.Read(f.Path); errors.Is(err, sio.ErrNotFound) && !slices.Contains(paths, f.Path) && !slices.Contains(out, f.Path) {
@@ -217,11 +222,11 @@ func sinceCheckpoint(x sio.IO) ([]string, error) {
 	base := ""
 	if len(cs) > 0 {
 		base = cs[0].ID
-	} else if base, _, err = lastPush(x); err != nil {
+	} else if base, _, err = looks.LastPush(x); err != nil {
 		return nil, err
 	}
 	if base == "" { // no commit yet
-		return Tree(x.VCS)
+		return worktree.Tree(x.VCS)
 	}
 	return x.VCS.Changed(base)
 }
@@ -229,19 +234,19 @@ func sinceCheckpoint(x sio.IO) ([]string, error) {
 // Result is what a run of the checks found: Read counts the paths a check read, and Missed names the rules that did not
 // check because an input is missing.
 type Result struct {
-	Found  []Finding `json:"found"`
-	Read   int       `json:"read"`
-	Missed []Missed  `json:"missed"`
-	Reply
+	Found  []finds.Finding `json:"found"`
+	Read   int             `json:"read"`
+	Missed []looks.Missed  `json:"missed"`
+	looks.Reply
 }
 
 // add adds what a run found on other files.
 func (r *Result) add(more Result) {
 	r.Found, r.Read = append(r.Found, more.Found...), r.Read+more.Read
 	for _, m := range more.Missed {
-		i := slices.IndexFunc(r.Missed, func(o Missed) bool { return o.Input == m.Input })
+		i := slices.IndexFunc(r.Missed, func(o looks.Missed) bool { return o.Input == m.Input })
 		if i < 0 {
-			r.Missed = append(r.Missed, Missed{NotChecked: m.NotChecked, Rules: slices.Clone(m.Rules)})
+			r.Missed = append(r.Missed, looks.Missed{NotChecked: m.NotChecked, Rules: slices.Clone(m.Rules)})
 			continue
 		}
 		for _, id := range m.Rules {
@@ -253,11 +258,11 @@ func (r *Result) add(more Result) {
 }
 
 // left gives the rules that a check of the whole tree left out, in place of those of the check before.
-func (r Result) left() keptFile {
-	k := keptFile{p: TreePath}
+func (r Result) left() finds.KeptFile {
+	k := finds.KeptFile{Path: finds.TreePath}
 	for _, m := range r.Missed {
 		for _, id := range m.Rules {
-			k.shaped = append(k.shaped, New(id, "info", TreePath, 0, "", m.Error(), "each rule checks the whole tree", m.Remedy))
+			k.Shaped = append(k.Shaped, finds.New(id, "info", finds.TreePath, 0, "", m.Error(), "each rule checks the whole tree", m.Remedy))
 		}
 	}
 	return k
@@ -312,9 +317,9 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 	if x.Hub != nil && len(ps) > 0 {
 		// Without an answer there is no owner, and one that comes later reads each file after this run.
 		var r *msg.Refusal
-		_, no := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+		_, no := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, looks.RunName, map[string]any{"paths": ps, "kept": true})
 		if errors.As(no, &r) && !(r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder")) {
-			res.Missed = append(res.Missed, Missed{NotChecked: sio.NotChecked{Input: "the word of the owner of the findings (" + r.Cause + ")", Remedy: "se check --all"}, Rules: []string{"the open findings"}})
+			res.Missed = append(res.Missed, looks.Missed{NotChecked: sio.NotChecked{Input: "the word of the owner of the findings (" + r.Cause + ")", Remedy: "se check --all"}, Rules: []string{"the open findings"}})
 		}
 	}
 	res.fold()
@@ -329,7 +334,7 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 	if err != nil {
 		return Result{}, errors.Join(err, t.flush(false))
 	}
-	if whole = whole && t.se(); whole { // only an SE project keeps findings (C13)
+	if whole = whole && t.IsSE(); whole { // only an SE project keeps findings (C13)
 		fs, err := t.looked(chat, &res)
 		if err != nil {
 			return Result{}, errors.Join(err, t.flush(false))
@@ -345,46 +350,46 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 
 // looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
 // what to keep of them: those of each file, and none of a file that had one.
-func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
-	rules := append(graphIDs(), lookRule)
+func (t *checkRun) looked(chat string, res *Result) ([]finds.KeptFile, error) {
+	rules := append(trace.GraphIDs(), finds.LookRule)
 	now, err := t.onTrace(chat, rules)
 	if err != nil {
 		return nil, err
 	}
-	fs, err := graphChanges(t.x, rules, now)
+	fs, err := finds.GraphChanges(t.X, rules, now)
 	if err != nil {
 		return nil, err
 	}
 	res.Found = append(res.Found, now...)
-	return keptGraph(rules, fs)
+	return finds.KeptGraph(rules, fs)
 }
 
 // onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.
-func (t *checkRun) onTrace(chat string, rules []string) ([]Finding, error) {
-	in, now := t.layers(chat), []Finding{}
-	if !slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
+func (t *checkRun) onTrace(chat string, rules []string) ([]finds.Finding, error) {
+	in, now := t.Layers(chat), []finds.Finding{}
+	if !slices.ContainsFunc(rules, func(id string) bool { _, on := finds.Level(in, id, ""); return on }) {
 		return now, nil
 	}
-	g := t.graph()
-	g.inModule = t.inModule
-	if _, on := level(in, lookRule, ""); on {
-		open, _, err := looks(t.trail, g)
+	g := t.Graph()
+	g.InModule = t.inModule
+	if _, on := finds.Level(in, finds.LookRule, ""); on {
+		open, _, err := looks.OpenIn(t.Trail, g)
 		if err != nil {
 			return nil, err
 		}
-		now = lookFound(open)
+		now = looks.LookFound(open)
 	}
-	return atLevel(in, append(now, g.judged()...)), nil
+	return finds.AtLevel(in, append(now, g.Judged()...)), nil
 }
 
 // onTrace gives what looked finds in the files ps, and keeps nothing: a check of these files alone does not see the whole trace.
-func onTrace(x sio.IO, chat string, ps []string) ([]Finding, error) {
+func onTrace(x sio.IO, chat string, ps []string) ([]finds.Finding, error) {
 	t := newRun(x)
-	if !t.se() {
+	if !t.IsSE() {
 		return nil, nil
 	}
-	fs, err := t.onTrace(chat, append(graphIDs(), lookRule))
-	return slices.DeleteFunc(fs, func(f Finding) bool { return !slices.Contains(ps, f.Path) }), err
+	fs, err := t.onTrace(chat, append(trace.GraphIDs(), finds.LookRule))
+	return slices.DeleteFunc(fs, func(f finds.Finding) bool { return !slices.Contains(ps, f.Path) }), err
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.
@@ -404,26 +409,26 @@ func (t *checkRun) checkAll(chat string, ps []string, tree bool) (res Result, er
 
 // check runs the rules that read p, and notes in t.rests what their findings rest on.
 func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
-	t.missed, t.rests = nil, rests{}
-	prosed := isProse(t.x, p)
+	t.Missed, t.Rests = nil, looks.Rests{}
+	prosed := isProse(t.X, p)
 	if prosed {
 		res.Found, err = t.prose(chat, p)
 	}
 	ok := false
 	if err == nil {
-		var more []Finding
+		var more []finds.Finding
 		more, ok, err = t.checkFile(chat, p, tree)
 		res.Found = append(res.Found, more...)
 	}
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
 		return Result{}, nil
-	case err != nil || t.broken != nil:
-		return Result{}, cmp.Or(err, t.broken)
+	case err != nil || t.Broken != nil:
+		return Result{}, cmp.Or(err, t.Broken)
 	case ok || prosed:
 		res.Read = 1
 	}
-	res.Missed = t.missed
+	res.Missed = t.Missed
 	return res, nil
 }
 
@@ -444,7 +449,7 @@ const maxMore = 5
 // with no pass, F27, and their background run, F30).
 //
 // said remembers what the chat heard: each finding is told whole once, and again when it was gone in between (nil: at each change).
-func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
+func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p string) ([]finds.Finding, string)) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
@@ -461,7 +466,7 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 	}
 	found, line := res.Found, ""
 	if more != nil && err == nil {
-		var fs []Finding
+		var fs []finds.Finding
 		fs, line = more(x, ev.Chat, p)
 		fs, line, err = others(x, ev.Chat, fs, line)
 		found = append(found, fs...)
@@ -484,28 +489,28 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 }
 
 // others keeps the findings fs of another element, and gives those that the answer names, with the line that counts the rest.
-func others(x sio.IO, chat string, fs []Finding, line string) ([]Finding, string, error) {
+func others(x sio.IO, chat string, fs []finds.Finding, line string) ([]finds.Finding, string, error) {
 	if len(fs) > maxMore {
 		line = more(fs, line)
 	}
-	return fs[:min(len(fs), maxMore)], line, apply(x, chat, fs)
+	return fs[:min(len(fs), maxMore)], line, finds.ApplyIn(x, chat, fs)
 }
 
 // more gives the line that counts the findings fs beyond those that an answer names, before line.
-func more(fs []Finding, line string) string {
+func more(fs []finds.Finding, line string) string {
 	return strings.TrimSuffix(fmt.Sprintf("and %d more of %s; remedy: %s\n%s", len(fs)-maxMore, fs[0].Rule, fs[maxMore].Remedy, line), "\n")
 }
 
 // Late keeps the findings fs of a check that ended after the answer to the change of the file p (After), and gives the text for the agent,
 // which waits for it: so it speaks with no finding too. The text is made when it is told. The agent can have repaired what the check found
 // meanwhile, so it names only what is open then.
-func Late(x sio.IO, chat, p string, fs []Finding, line string) (tell func() string) {
-	kept := apply(x, chat, fs)
+func Late(x sio.IO, chat, p string, fs []finds.Finding, line string) (tell func() string) {
+	kept := finds.ApplyIn(x, chat, fs)
 	return func() string {
 		now, line := fs, line
-		if o, err := Open(x); err == nil && kept == nil {
-			now = slices.DeleteFunc(slices.Clone(fs), func(f Finding) bool {
-				return !slices.ContainsFunc(o.Findings, func(g Finding) bool { return g.Rule == f.Rule && g.Path == f.Path && g.Cause == f.Cause })
+		if o, err := finds.Open(x); err == nil && kept == nil {
+			now = slices.DeleteFunc(slices.Clone(fs), func(f finds.Finding) bool {
+				return !slices.ContainsFunc(o.Findings, func(g finds.Finding) bool { return g.Rule == f.Rule && g.Path == f.Path && g.Cause == f.Cause })
 			})
 			if len(now) < len(fs) { // it counts those of then
 				line = ""
@@ -532,29 +537,29 @@ func Late(x sio.IO, chat, p string, fs []Finding, line string) (tell func() stri
 // finding of its rule at the level in force (warnings now). They replace the file's earlier findings of these rules, and
 // of chk-037 (Vale's, CR-13 #829: no tool runs); a deleted file's findings are removed, and the error is
 // sio.ErrNotFound. Only an SE project keeps them (C13).
-func (t *checkRun) prose(chat, p string) ([]Finding, error) {
-	b, err := t.read(p)
+func (t *checkRun) prose(chat, p string) ([]finds.Finding, error) {
+	b, err := t.Read(p)
 	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) && t.se() {
+		if errors.Is(err, sio.ErrNotFound) && t.IsSE() {
 			err = cmp.Or(t.keep(p, nil, nil), err) // a deleted file has no findings
 		}
 		return nil, err
 	}
-	in := t.layers(chat)
-	found := []Finding{}
-	for _, f := range t.costs.timed(proseGroup(), func() []Finding {
+	in := t.Layers(chat)
+	found := []finds.Finding{}
+	for _, f := range t.costs.timed(proseGroup(), func() []finds.Finding {
 		if a := t.told(p, b); a != nil {
 			return a.prose
 		}
-		return Prose(b)
+		return wording.Check(b)
 	}) {
-		if severity, on := level(in, f.Rule, ""); on {
+		if severity, on := finds.Level(in, f.Rule, ""); on {
 			f.Path, f.Severity = p, severity
 			found = append(found, f)
 		}
 	}
-	if t.se() {
-		if err := t.keep(p, append(proseRules(), toolRule), found); err != nil {
+	if t.IsSE() {
+		if err := t.keep(p, append(wording.ProseRules(), toolRule), found); err != nil {
 			return nil, fmt.Errorf("cannot keep the findings of %s (%w)", p, err)
 		}
 	}
@@ -567,14 +572,14 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding
+	find  func(x sio.IO, t *checkRun, p string, b []byte) []finds.Finding
 	tree  bool // it asks the item index, or reads the tree
 	whole bool // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
 	// places says what each finding of find is about, in the same order: the place without its line. What stood in the project
 	// at the last push is a warning then, and what is new or changed has the level of the rule (olds.go). A rule that comes
 	// into a project with work in it has it: else its first push stops for what nobody touched. nil: each finding has the
 	// level of the rule.
-	places func(t *checkRun, p string, b []byte, found []Finding) []string
+	places func(t *checkRun, p string, b []byte, found []finds.Finding) []string
 	late   bool // it needs another module, or looks at the commit: it cannot look before the write
 }
 
@@ -588,18 +593,18 @@ func fileRules(formats map[string]string) []rule {
 	return []rule{
 		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, places: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []finds.Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: string(errid.FileForm), reads: isText, find: otherForm, places: byFile},
 		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecordForm), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []finds.Finding { return ReleaseProblems(p, b) }, places: byCause},
 		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause, late: true},
-		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
-		{id: string(errid.TestRealOld), reads: isCode, find: staleSuite, places: byFile, late: true},
-		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || isCode(p) }, find: untraced, tree: true},
+		{id: string(errid.ModuleBlock), reads: trace.IsCode, find: blockUse, places: byText},
+		{id: string(errid.TestRealOld), reads: trace.IsCode, find: staleSuite, places: byFile, late: true},
+		{id: string(errid.TraceNothing), reads: func(p string) bool { return md(p) || trace.IsCode(p) }, find: untraced, tree: true},
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
@@ -621,7 +626,7 @@ const FailRule = string(errid.SeFailed)
 // checkFile runs the rules that read p, at the levels in force in the chat, and keeps their findings in an SE
 // project. ok is false when no rule reads p. A deleted file has no findings of these rules: they are removed, and the
 // error is sio.ErrNotFound.
-func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok bool, err error) {
+func (t *checkRun) checkFile(chat, p string, tree bool) (found []finds.Finding, ok bool, err error) {
 	var rules []rule
 	var ids []string
 	for _, r := range fileRules(t.formats) {
@@ -632,33 +637,33 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 	if len(rules) == 0 {
 		return nil, false, nil
 	}
-	in := t.layers(chat)
-	b, err := t.read(p)
-	if errors.Is(err, sio.ErrNotFound) && t.se() {
+	in := t.Layers(chat)
+	b, err := t.Read(p)
+	if errors.Is(err, sio.ErrNotFound) && t.IsSE() {
 		err = cmp.Or(t.keep(p, ids, nil), err)
 	}
 	if err != nil {
 		return nil, true, err
 	}
 	for _, r := range rules {
-		severity, on := level(in, r.id, "")
+		severity, on := finds.Level(in, r.id, "")
 		if on && r.id == ExampleRule {
 			severity, on = t.level(r.id, severity)
 		}
 		if !on {
 			continue
 		}
-		fs := t.costs.timed(r.id, func() []Finding { return r.find(t.x, t, p, b) })
+		fs := t.costs.timed(r.id, func() []finds.Finding { return r.find(t.X, t, p, b) })
 		old := t.old(r, severity, p, b, fs)
 		for i, f := range fs {
 			f.Rule, f.Path, f.Severity = r.id, p, severity
 			if old != nil && old[i] {
-				f.Severity, _ = level(in, r.id, "warning") // a level that the person set stands
+				f.Severity, _ = finds.Level(in, r.id, "warning") // a level that the person set stands
 			}
 			found = append(found, f)
 		}
 	}
-	if t.se() { // what a rule that did not check found before stays open
+	if t.IsSE() { // what a rule that did not check found before stays open
 		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
@@ -666,8 +671,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown
 // file p. The package reads no issue and no forge.
-func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	return func(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []finds.Finding {
+	return func(_ sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
 		if t.refs.path != p || !bytes.Equal(t.refs.text, b) { // the two rules read the file in one go
 			t.refs.path, t.refs.text = p, b
 			if a := t.told(p, b); a != nil {
@@ -676,10 +681,10 @@ func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Fi
 				t.refs.found = issuerefs.Check(p, b)
 			}
 		}
-		var out []Finding
+		var out []finds.Finding
 		for _, f := range t.refs.found {
 			if f.Rule == rule {
-				out = append(out, Finding{Line: f.Line, Cause: f.Cause, Remedy: f.Remedy})
+				out = append(out, finds.Finding{Line: f.Line, Cause: f.Cause, Remedy: f.Remedy})
 			}
 		}
 		return out
@@ -687,7 +692,7 @@ func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Fi
 }
 
 // noUsers is chk-029: a contract that no element uses.
-func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
+func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []finds.Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`
@@ -696,10 +701,10 @@ func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
 	if json.Unmarshal(b, &doc) != nil {
 		return nil
 	}
-	var out []Finding
+	var out []finds.Finding
 	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
 		if len(doc.Contracts[id].Users) == 0 {
-			out = append(out, Finding{Line: lineOf(b, `"`+id+`"`), Cause: id + " has no users",
+			out = append(out, finds.Finding{Line: trace.LineOf(b, `"`+id+`"`), Cause: id + " has no users",
 				Remedy: "name the elements that use " + id + " in its users, or remove " + id})
 		}
 	}
@@ -736,7 +741,7 @@ func leftOut(n int) string {
 }
 
 // summary is the answer of a check (C17): the count, then one line per finding with its remedy.
-func summary(found []Finding) string {
+func summary(found []finds.Finding) string {
 	head := fmt.Sprintf("%d findings", len(found))
 	if len(found) == 1 {
 		head = "1 finding"
@@ -745,7 +750,7 @@ func summary(found []Finding) string {
 }
 
 // lines gives one line per finding with its remedy.
-func lines(fs []Finding) []string {
+func lines(fs []finds.Finding) []string {
 	var out []string
 	for _, f := range fs {
 		cause := ""

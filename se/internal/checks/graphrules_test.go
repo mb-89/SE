@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -20,7 +23,7 @@ func TestTheWarningGoesWithItsCause(t *testing.T) {
 	const bare = "# serves: R1\ndef test_a():\n    pass\n\n\ndef test_b():\n    pass\n"
 	w := newOwned(t, map[string]string{"docs/requirements.md": page, "docs/end.md": "A.\n", "tests/test_a.py": bare,
 		"modules.yaml": "format: modules/1\nmodule: []\n"})
-	both := []string{testRule + " tests/test_a.py", servedRule + " docs/requirements.md"}
+	both := []string{trace.TestRule + " tests/test_a.py", trace.ServedRule + " docs/requirements.md"}
 	want := func(when string, want ...string) {
 		t.Helper()
 		if got := w.open(); !slices.Equal(got, want) {
@@ -29,7 +32,7 @@ func TestTheWarningGoesWithItsCause(t *testing.T) {
 		if got := w.tree(); !slices.Equal(got, want) {
 			t.Errorf("%s: a check of the tree gives %v; want %v", when, got, want)
 		}
-		if a := Check(w.x, []string{"--all"}); strings.Contains(a.Result, testRule) != slices.Contains(want, both[0]) || strings.Contains(a.Result, servedRule) != slices.Contains(want, both[1]) {
+		if a := Check(w.x, []string{"--all"}); strings.Contains(a.Result, trace.TestRule) != slices.Contains(want, both[0]) || strings.Contains(a.Result, trace.ServedRule) != slices.Contains(want, both[1]) {
 			t.Errorf("%s: se check --all\n%s\nwant %v", when, a.Result, want)
 		}
 	}
@@ -38,9 +41,9 @@ func TestTheWarningGoesWithItsCause(t *testing.T) {
 	want("the ID is there")
 	w.edit("tests/test_a.py", bare)
 	want("and goes", both...)
-	w.edit("se.yaml", "rule."+testRule+".level: \"off\"\nrule."+servedRule+".level: error\n")
+	w.edit("se.yaml", "rule."+trace.TestRule+".level: \"off\"\nrule."+trace.ServedRule+".level: error\n")
 	want("one rule off", both[1])
-	if o, _ := Open(w.x); len(o.Findings) != 1 || o.Findings[0].Severity != "error" {
+	if o, _ := finds.Open(w.x); len(o.Findings) != 1 || o.Findings[0].Severity != "error" {
 		t.Errorf("the level of the project: %+v", o.Findings)
 	}
 	w.edit("se.yaml", "{}\n")
@@ -84,8 +87,8 @@ func TestEachUnknownIDIsNamed(t *testing.T) {
 		{"R1, C01.u7", ""},
 		{"R1, the pump", ""},
 	} {
-		p := "design/D" + itoa(i+1) + ".md"
-		seed[p] = "---\nid: D" + itoa(i+1) + "\nkind: element\nserves: [" + c.serves + "]\n---\n"
+		p := "design/D" + trace.Itoa(i+1) + ".md"
+		seed[p] = "---\nid: D" + trace.Itoa(i+1) + "\nkind: element\nserves: [" + c.serves + "]\n---\n"
 		x := ruleWorld(t, seed)
 		want := c.want
 		if want != "" {
@@ -136,7 +139,7 @@ func TestASampleProjectShowsBothBranches(t *testing.T) {
 	x, _ := sampleProject(t)
 	var got strings.Builder
 	for _, id := range []string{"R1", "R2", "R3"} {
-		a := Trace(x, []string{id})
+		a := looks.Trace(x, []string{id})
 		if a.Kind != cli.Done {
 			t.Fatalf("%s: %+v", id, a)
 		}
@@ -226,8 +229,8 @@ func TestWhatEveryPackageMeets(t *testing.T) {
 	const plan = "groups: {}\ncross_cutting: [C5, C12]\n"
 	w := newOwned(t, map[string]string{"docs/requirements.md": "- R1: one\n- C5: two\n- C12: three\n", "a.py": "# serves: R1\n", "plan/packages.yaml": plan,
 		"modules.yaml": "format: modules/1\nmodule: []\n"})
-	for _, c := range []struct{ text, want string }{{"", ""}, {"cross_cutting: [C5]\n", servedRule + " docs/requirements.md"},
-		{"cross_cutting: [\n", servedRule + " docs/requirements.md"}, {plan, ""}} {
+	for _, c := range []struct{ text, want string }{{"", ""}, {"cross_cutting: [C5]\n", trace.ServedRule + " docs/requirements.md"},
+		{"cross_cutting: [\n", trace.ServedRule + " docs/requirements.md"}, {plan, ""}} {
 		if c.text != "" {
 			w.edit("plan/packages.yaml", c.text)
 		}
@@ -238,7 +241,7 @@ func TestWhatEveryPackageMeets(t *testing.T) {
 			t.Errorf("%q: a check of the tree gives %q; want %q", c.text, got, c.want)
 		}
 	}
-	if a := Trace(w.x, []string{"C12"}).Result; !strings.Contains(a, "plan        plan/packages.yaml: serves C12") {
+	if a := looks.Trace(w.x, []string{"C12"}).Result; !strings.Contains(a, "plan        plan/packages.yaml: serves C12") {
 		t.Errorf("se trace C12:\n%s", a)
 	}
 }
@@ -253,7 +256,7 @@ func TestWhatIsNoRequirementForTheGraph(t *testing.T) {
 		"docs/pugh.md":         "# Matrix\n\n```pugh\noptions: []\n```\n\n## Requirements\n\n| # | Requirement |\n|---|---|\n| R1 | Hot swap |\n",
 		"pump.py":              "# serves: F1\n",
 	}
-	if got := unserved(graphFrom(fs)); len(got) != 1 || got[0].Path != "docs/requirements.md" || got[0].Line != 5 ||
+	if got := trace.Unserved(graphFrom(fs)); len(got) != 1 || got[0].Path != "docs/requirements.md" || got[0].Line != 5 ||
 		got[0].Cause != "docs/requirements.md: 1 requirement has no design, no code and no test: F3" {
 		t.Error(got)
 	}

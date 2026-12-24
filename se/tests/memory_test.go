@@ -19,7 +19,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/app"
-	"se/internal/checks"
+	"se/internal/checks/finds"
 	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -470,7 +470,7 @@ func (m *memory) state() *state {
 			st.Files[p] = string(b)
 		}
 	}
-	if o, err := checks.Open(sio.IO{Hub: m.hub}); err == nil && (o.Known || len(o.Findings) > 0) {
+	if o, err := finds.Open(sio.IO{Hub: m.hub}); err == nil && (o.Known || len(o.Findings) > 0) {
 		b, _ := json.Marshal(o.Findings)
 		st.Files[hubFindings] = string(b)
 	}

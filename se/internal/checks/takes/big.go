@@ -1,4 +1,4 @@
-package checks
+package takes
 
 import (
 	"bytes"
@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -160,7 +161,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 			large = append(large, f)
 		case f.size > allowed.Size:
 			large = append(large, f)
-		case Made(start), zero, !opened && binary[ext]:
+		case worktree.Made(start), zero, !opened && binary[ext]:
 			made = append(made, f)
 		}
 	}

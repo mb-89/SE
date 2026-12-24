@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -231,7 +231,7 @@ func TestFindingOfATestThatDidNotRunStays(t *testing.T) {
 	p.TeachProgram("go", goPasses(&runs, fail))
 	causes := func(args ...string) (out []string) {
 		Test(x, args, nil)
-		o, err := checks.Open(x)
+		o, err := finds.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}

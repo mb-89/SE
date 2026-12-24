@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"cmp"
@@ -33,27 +33,27 @@ type Node struct {
 	List  bool     `json:"list,omitempty"`  // its place says what it is: it wins from another place that names its ID
 	// Facets are those of a requirement in front matter. Any other item has its facets in its text alone.
 	Facets []items.Facet `json:"facets,omitempty"`
-	part   string        // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
+	Part   string        `json:"-"` // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
 // says is what the text of the node says, of the named facets alone.
-func (n Node) says() string { return n.facetsOf(n.Text) }
+func (n Node) Says() string { return n.facetsOf(n.Text) }
 
 // facetsOf gives of a text of the node, of today or of before, the part that says() gives.
-func (n Node) facetsOf(text string) string { return facets(text, n.part, n.Facets) }
+func (n Node) facetsOf(text string) string { return facets(text, n.Part, n.Facets) }
 
 // as gives the node as the edge names it.
-func (n Node) as(e edge) Node {
-	n.part = e.part
+func (n Node) As(e Edge) Node {
+	n.Part = e.Part
 	return n
 }
 
 // name is the ID with the named facets: R1.a, R1.c.
-func (n Node) name() string {
-	if n.part == "" {
+func (n Node) NameOf() string {
+	if n.Part == "" {
 		return n.ID
 	}
-	return n.ID + "." + strings.Join(strings.Split(n.part, ""), ", "+n.ID+".")
+	return n.ID + "." + strings.Join(strings.Split(n.Part, ""), ", "+n.ID+".")
 }
 
 // facetMark is the start of a facet in the text of an item: "a. Merge: ...".
@@ -126,7 +126,7 @@ func (n Node) letters() string {
 
 // facet gives the facet of the letter part; ok is false for a letter that the item does not have. One that the text alone
 // names has no On.
-func (n Node) facet(part string) (f items.Facet, ok bool) {
+func (n Node) Facet(part string) (f items.Facet, ok bool) {
 	if len(n.Facets) > 0 {
 		i := slices.IndexFunc(n.Facets, func(f items.Facet) bool { return f.Letter == part })
 		if i < 0 {
@@ -141,7 +141,7 @@ func (n Node) facet(part string) (f items.Facet, ok bool) {
 const noWord = ".,;:!?()[]{}\"'`*_|–—-…"
 
 // plain gives the words of the text: a comma, a wrap, a capital or a mark-up that changes is no change of what it says.
-func plain(text string) string {
+func Plain(text string) string {
 	var out []string
 	for _, w := range strings.Fields(strings.ReplaceAll(text, "<br>", " ")) {
 		end := strings.TrimRight(w, noWord)
@@ -163,8 +163,8 @@ type Link struct {
 }
 
 const (
-	kindCode = "code"
-	kindTest = "test"
+	KindCode = "code"
+	KindTest = "test"
 	kindPlan = "plan"
 )
 
@@ -173,8 +173,8 @@ const (
 const planFile = "packages.yaml"
 
 // hasNodes says whether the file p can give nodes to the trace.
-func hasNodes(p string) bool {
-	return path.Ext(p) == ".md" || isCode(p) || holdsCases(p) || path.Base(p) == planFile
+func HasNodes(p string) bool {
+	return path.Ext(p) == ".md" || IsCode(p) || HoldsCases(p) || path.Base(p) == planFile
 }
 
 // planOf gives the plan at p as a node that serves the requirements that every package meets; none for a file with no such
@@ -186,18 +186,18 @@ func planOf(p string, b []byte) []Node {
 	if yaml.Unmarshal(b, &plan) != nil || len(plan.Every) == 0 {
 		return nil
 	}
-	n := Node{ID: p, Kind: kindPlan, Path: p, Line: lineOf(b, "cross_cutting:"), Title: "every package", Hash: hashOf(strings.Join(plan.Every, ","))}
+	n := Node{ID: p, Kind: kindPlan, Path: p, Line: LineOf(b, "cross_cutting:"), Title: "every package", Hash: HashOf(strings.Join(plan.Every, ","))}
 	for _, id := range plan.Every {
-		n.rests(id, whyServes)
+		n.Rests(id, WhyServes)
 	}
 	return []Node{n}
 }
 
 // whyServes is the Why of a link that the node itself names.
-const whyServes = "serves"
+const WhyServes = "serves"
 
 // stage is the place of a kind in the order of work: what a person wants first, then what says how, then what does it.
-func stage(kind string) int {
+func Stage(kind string) int {
 	switch kind {
 	case items.KindStory:
 		return 0
@@ -205,16 +205,16 @@ func stage(kind string) int {
 		return 1
 	case items.KindRequirement:
 		return 2
-	case kindCode:
+	case KindCode:
 		return 4
-	case kindTest:
+	case KindTest:
 		return 5
 	}
 	return 3
 }
 
 // kindName is the kind as a person reads it.
-func kindName(kind string) string {
+func KindName(kind string) string {
 	switch kind {
 	case items.KindUseCase:
 		return "use case"
@@ -225,7 +225,7 @@ func kindName(kind string) string {
 }
 
 // nodesOf gives the nodes of the file p. needs are the places of the requirements (checkRun.needs).
-func nodesOf(p string, b []byte, needs []string) []Node {
+func NodesOf(p string, b []byte, needs []string) []Node {
 	if items.Planted(p) {
 		return nil
 	}
@@ -235,44 +235,44 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			n := Node{ID: r.ID, Kind: r.Kind, Later: r.Later, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own,
 				Own: r.Own, Facets: r.Facets}
 			for _, id := range r.On {
-				n.rests(id, whyServes)
+				n.Rests(id, WhyServes)
 			}
-			n.rests(r.Under, "stands under")
-			n.Hash = hashOf(plain(r.Text) + "\n" + strings.Join(r.On, ","))
+			n.Rests(r.Under, "stands under")
+			n.Hash = HashOf(Plain(r.Text) + "\n" + strings.Join(r.On, ","))
 			out = append(out, n)
 		}
 		return out
 	}
-	if holdsCases(p) {
+	if HoldsCases(p) {
 		return casesIn(p, b)
 	}
 	if path.Base(p) == planFile {
 		return planOf(p, b)
 	}
-	if !isCode(p) {
+	if !IsCode(p) {
 		return nil
 	}
-	named := comments(b, "serves", "traces")
+	named := Comments(b, "serves", "traces")
 	if len(named) == 0 {
 		return nil
 	}
 	var out []Node
 	if IsTest(p) {
 		for _, s := range testsIn(p, b) {
-			n := Node{ID: s.ID, Kind: kindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
+			n := Node{ID: s.ID, Kind: KindTest, Path: p, Line: s.Line, Hash: s.Hash, Name: s.Name}
 			for _, id := range s.Serves {
-				n.rests(id, whyServes)
+				n.Rests(id, WhyServes)
 			}
-			if len(n.On) > 0 || n.Name != "" || testAt(p) == nil { // a file with no test in it, such as a helper, is none
+			if len(n.On) > 0 || n.Name != "" || TestAt(p) == nil { // a file with no test in it, such as a helper, is none
 				out = append(out, n)
 			}
 		}
 	}
-	n := Node{ID: p, Kind: kindCode, Path: p, Hash: hashOf(string(b))} // of a test file: what no test of it names
+	n := Node{ID: p, Kind: KindCode, Path: p, Hash: HashOf(string(b))} // of a test file: what no test of it names
 	for _, l := range named {
-		for _, id := range ids(l) {
+		for _, id := range IDs(l) {
 			if !slices.ContainsFunc(out, func(t Node) bool { return slices.ContainsFunc(t.On, func(l Link) bool { return l.ID == id }) }) {
-				n.rests(id, whyServes)
+				n.Rests(id, WhyServes)
 			}
 		}
 	}
@@ -283,7 +283,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 }
 
 // rests adds what the node rests on, once.
-func (n *Node) rests(id, why string) {
+func (n *Node) Rests(id, why string) {
 	if id != "" && id != n.ID && !slices.ContainsFunc(n.On, func(l Link) bool { return l.ID == id }) {
 		n.On = append(n.On, Link{id, why})
 	}
@@ -293,9 +293,9 @@ func (n *Node) rests(id, why string) {
 func (n Node) label() string {
 	at := n.Path
 	if n.Line > 0 {
-		at += ":" + itoa(n.Line)
+		at += ":" + Itoa(n.Line)
 	}
-	if n.ID == n.Path || n.Kind == kindTest {
+	if n.ID == n.Path || n.Kind == KindTest {
 		return n.ID
 	}
 	return strings.TrimSpace(n.ID+" "+n.called()) + " (" + at + ")"
@@ -311,104 +311,104 @@ func (n Node) called() string {
 }
 
 // graph is the nodes of a project, with the links in both directions.
-type graph struct {
-	nodes []Node
+type Graph struct {
+	Nodes []Node
 	held  map[string]int // the number of nodes of each file, also of those that another place defines
-	at    map[string]int
-	above [][]edge // of a node: what it rests on
-	below [][]edge // of a node: what rests on it
+	At    map[string]int
+	Above [][]Edge // of a node: what it rests on
+	Below [][]Edge // of a node: what rests on it
 
-	inModule func(p string) bool // whether a module holds the file p, which is then the trace of its tests; nil: no module
+	InModule func(p string) bool // whether a module holds the file p, which is then the trace of its tests; nil: no module
 	// clipped are the IDs of what is in the backlog, and of what hangs on it alone: they are no nodes (F53.b)
-	clipped []string
+	Clipped []string
 	// hangs gives, for each of them with a mark of its own, those that left with it
-	hangs map[string][]string
+	Hangs map[string][]string
 }
 
 // edge is a link that reaches a node.
-type edge struct {
-	to        int
-	why, part string
+type Edge struct {
+	To        int
+	Why, Part string
 }
 
 // beats says whether the node is the one that its ID means, and not o, which has the same ID at another place.
-func (n Node) beats(o Node) bool { return n.Own && !o.Own || n.Own == o.Own && n.List && !o.List }
+func (n Node) Beats(o Node) bool { return n.Own && !o.Own || n.Own == o.Own && n.List && !o.List }
 
 // newGraph gives the graph of the nodes. An ID that stands at two places is the item of a page of its own, then the one whose
 // place says what it is, then the first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
 // left out: chk-028 tells it.
 // What is in the backlog is clipped before the links are drawn, so nothing that asks the graph meets it.
-func newGraph(all []Node) *graph {
+func NewGraph(all []Node) *Graph {
 	all = slices.Clone(all)
 	slices.SortStableFunc(all, func(a, b Node) int { return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line)) })
-	g := &graph{at: map[string]int{}, held: map[string]int{}}
+	g := &Graph{At: map[string]int{}, held: map[string]int{}}
 	for _, n := range all {
 		g.held[n.Path]++
-		i, ok := g.at[n.ID]
+		i, ok := g.At[n.ID]
 		switch {
 		case !ok:
-			g.at[n.ID], g.nodes = len(g.nodes), append(g.nodes, n)
-		case n.beats(g.nodes[i]):
-			g.nodes[i] = n
+			g.At[n.ID], g.Nodes = len(g.Nodes), append(g.Nodes, n)
+		case n.Beats(g.Nodes[i]):
+			g.Nodes[i] = n
 		}
 	}
-	slices.SortStableFunc(g.nodes, func(a, b Node) int {
-		return cmp.Or(cmp.Compare(stage(a.Kind), stage(b.Kind)), strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line))
+	slices.SortStableFunc(g.Nodes, func(a, b Node) int {
+		return cmp.Or(cmp.Compare(Stage(a.Kind), Stage(b.Kind)), strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line))
 	})
 	g.clip()
-	g.above, g.below = make([][]edge, len(g.nodes)), make([][]edge, len(g.nodes))
-	for i, n := range g.nodes {
+	g.Above, g.Below = make([][]Edge, len(g.Nodes)), make([][]Edge, len(g.Nodes))
+	for i, n := range g.Nodes {
 		for _, l := range n.On {
-			to, part, ok := g.find(l.ID)
+			to, part, ok := g.Find(l.ID)
 			if !ok || to == i {
 				continue
 			}
-			k := slices.IndexFunc(g.above[i], func(e edge) bool { return e.to == to })
+			k := slices.IndexFunc(g.Above[i], func(e Edge) bool { return e.To == to })
 			if k < 0 {
-				g.above[i] = append(g.above[i], edge{to, l.Why, part})
+				g.Above[i] = append(g.Above[i], Edge{to, l.Why, part})
 				continue
 			}
-			switch e := &g.above[i][k]; { // two facets of one item, or a facet and the whole
-			case part == "" || e.part == "":
-				e.part = ""
-			case !strings.Contains(e.part, part):
-				e.part += part
+			switch e := &g.Above[i][k]; { // two facets of one item, or a facet and the whole
+			case part == "" || e.Part == "":
+				e.Part = ""
+			case !strings.Contains(e.Part, part):
+				e.Part += part
 			}
 		}
 	}
-	for i := range g.nodes {
-		for _, e := range g.above[i] {
-			g.below[e.to] = append(g.below[e.to], edge{i, e.why, e.part})
+	for i := range g.Nodes {
+		for _, e := range g.Above[i] {
+			g.Below[e.To] = append(g.Below[e.To], Edge{i, e.Why, e.Part})
 		}
 	}
 	return g
 }
 
 // clip takes the nodes in the backlog out of the graph, and each node whose links all go to one that is out (F53.b).
-func (g *graph) clip() {
+func (g *Graph) clip() {
 	index := func() {
-		clear(g.at)
-		for i, n := range g.nodes {
-			g.at[n.ID] = i
+		clear(g.At)
+		for i, n := range g.Nodes {
+			g.At[n.ID] = i
 		}
 	}
 	index()
-	out := make([]bool, len(g.nodes))
+	out := make([]bool, len(g.Nodes))
 	rests := map[int][]int{} // of a node that left: the nodes that it hangs on
 	some := false
-	for i, n := range g.nodes {
+	for i, n := range g.Nodes {
 		out[i], some = n.Later, some || n.Later
 	}
 	for grew := some; grew; {
 		grew = false
-		for i, n := range g.nodes {
+		for i, n := range g.Nodes {
 			if out[i] {
 				continue
 			}
 			var on []int
 			all := true
 			for _, l := range n.On {
-				if to, _, ok := g.find(l.ID); ok && to != i {
+				if to, _, ok := g.Find(l.ID); ok && to != i {
 					on, all = append(on, to), all && out[to]
 				}
 			}
@@ -421,27 +421,27 @@ func (g *graph) clip() {
 	if !some {
 		return
 	}
-	g.hangs = map[string][]string{}
-	for i, n := range g.nodes {
+	g.Hangs = map[string][]string{}
+	for i, n := range g.Nodes {
 		if n.Later {
-			g.hangs[n.ID] = g.leaves(i, rests)
+			g.Hangs[n.ID] = g.leaves(i, rests)
 		}
 	}
 	var stay []Node
-	for i, n := range g.nodes {
+	for i, n := range g.Nodes {
 		if out[i] {
-			g.clipped = append(g.clipped, n.ID)
+			g.Clipped = append(g.Clipped, n.ID)
 		} else {
 			stay = append(stay, n)
 		}
 	}
-	g.nodes = stay
-	slices.Sort(g.clipped)
+	g.Nodes = stay
+	slices.Sort(g.Clipped)
 	index()
 }
 
 // leaves gives the IDs of what left because the node with the mark did: what hangs on it, step by step, sorted.
-func (g *graph) leaves(marked int, rests map[int][]int) []string {
+func (g *Graph) leaves(marked int, rests map[int][]int) []string {
 	with := map[int]bool{marked: true}
 	var ids []string
 	for grew := true; grew; {
@@ -449,7 +449,7 @@ func (g *graph) leaves(marked int, rests map[int][]int) []string {
 		for i, on := range rests {
 			if !with[i] && slices.ContainsFunc(on, func(to int) bool { return with[to] }) {
 				with[i], grew = true, true
-				ids = append(ids, g.nodes[i].ID)
+				ids = append(ids, g.Nodes[i].ID)
 			}
 		}
 	}
@@ -458,38 +458,38 @@ func (g *graph) leaves(marked int, rests map[int][]int) []string {
 }
 
 // inBacklog says whether the ID names something that is clipped, or a facet of it.
-func (g *graph) inBacklog(id string) bool {
-	if slices.Contains(g.clipped, id) {
+func (g *Graph) InBacklog(id string) bool {
+	if slices.Contains(g.Clipped, id) {
 		return true
 	}
 	m := facetOf.FindStringSubmatch(id)
-	return m != nil && (slices.Contains(g.clipped, m[1]+"."+m[2]) || slices.Contains(g.clipped, m[1]))
+	return m != nil && (slices.Contains(g.Clipped, m[1]+"."+m[2]) || slices.Contains(g.Clipped, m[1]))
 }
 
 // find gives the node that the ID names: its own, or the whole of a facet and the letter of the facet.
-func (g *graph) find(id string) (i int, part string, ok bool) {
-	if i, ok = g.at[id]; ok {
+func (g *Graph) Find(id string) (i int, part string, ok bool) {
+	if i, ok = g.At[id]; ok {
 		return i, "", true
 	}
 	if m := facetOf.FindStringSubmatch(id); m != nil {
-		if i, ok = g.at[m[1]+"."+m[2]]; ok {
+		if i, ok = g.At[m[1]+"."+m[2]]; ok {
 			return i, "", true
 		}
-		i, ok = g.at[m[1]]
+		i, ok = g.At[m[1]]
 		return i, m[2], ok
 	}
 	return 0, "", false
 }
 
 // reach gives every node from i along the links next, each once, in the order of the graph; i is not in it.
-func (g *graph) reach(i int, next [][]edge) []int {
+func (g *Graph) Reach(i int, next [][]Edge) []int {
 	seen := map[int]bool{i: true}
 	var out []int
 	for q := []int{i}; len(q) > 0; q = q[1:] {
 		for _, e := range next[q[0]] {
-			if !seen[e.to] {
-				seen[e.to] = true
-				out, q = append(out, e.to), append(q, e.to)
+			if !seen[e.To] {
+				seen[e.To] = true
+				out, q = append(out, e.To), append(q, e.To)
 			}
 		}
 	}
@@ -498,7 +498,7 @@ func (g *graph) reach(i int, next [][]edge) []int {
 }
 
 // alone gives those of below, what hangs on i, that hang on nothing else: without i, nothing needs them.
-func (g *graph) alone(i int, below []int) []int {
+func (g *Graph) Alone(i int, below []int) []int {
 	in := map[int]bool{i: true}
 	for _, b := range below {
 		in[b] = true
@@ -506,10 +506,19 @@ func (g *graph) alone(i int, below []int) []int {
 	for grew := true; grew; { // take out what also hangs on something outside
 		grew = false
 		for _, b := range below {
-			if in[b] && slices.ContainsFunc(g.above[b], func(e edge) bool { return !in[e.to] }) {
+			if in[b] && slices.ContainsFunc(g.Above[b], func(e Edge) bool { return !in[e.To] }) {
 				in[b], grew = false, true
 			}
 		}
 	}
 	return slices.DeleteFunc(slices.Clone(below), func(b int) bool { return !in[b] })
 }
+
+// wants says whether the node says what a person wants: a story, a use case or a requirement.
+func (n Node) Wants() bool { return Stage(n.Kind) < Stage(items.KindDesign) }
+
+// looked says whether the node takes part in the looks: what a person wants, in each form of it, and its tests.
+func (n Node) Looked() bool { return n.Wants() || n.Kind == KindTest }
+
+// sameTest is what a test keeps when it moves to another file: its name and its lines.
+func (n Node) SameTest() string { return n.Name + "\n" + n.Hash }

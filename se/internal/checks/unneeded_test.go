@@ -5,6 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -24,8 +27,8 @@ func TestOrphansAreListed(t *testing.T) {
 		"reqs/R8.md": "---\nid: R8\nkind: requirement\nstate: backlogged\n---\n", "late.py": "# serves: R8\n"})
 	w.x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	orphans := func() string {
-		p, _ := w.x.Hub.Port(Instance)
-		v, err := p.Read(TraceName)
+		p, _ := w.x.Hub.Port(finds.Instance)
+		v, err := p.Read(looks.TraceName)
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatalf("the trace on the hub: %+v %v", v, err)
 		}
@@ -76,7 +79,7 @@ func TestWhatADocumentDefinesIsNeeded(t *testing.T) {
 	left := func() string {
 		r := newRun(x)
 		var out []string
-		for _, u := range unneeded(r.graph()) {
+		for _, u := range trace.Leftovers(r.Graph()) {
 			out = append(out, u.Node.ID)
 		}
 		return strings.Join(out, " ")

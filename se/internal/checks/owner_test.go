@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -84,7 +87,7 @@ func (g *comparing) Changed(base string) ([]string, error) {
 // start starts an owner on x.
 func (w *owned) start(x sio.IO) {
 	w.t.Helper()
-	p, err := daemonOf(x.Hub).Port(Instance)
+	p, err := daemonOf(x.Hub).Port(finds.Instance)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -136,7 +139,7 @@ func (w *owned) edit(p, text string) []string {
 	return w.wait()
 }
 
-func words(fs []Finding) []string {
+func words(fs []finds.Finding) []string {
 	var out []string
 	for _, f := range fs {
 		out = append(out, f.Rule+" "+f.Path)
@@ -148,7 +151,7 @@ func words(fs []Finding) []string {
 // open gives the open findings on the hub as "rule path", sorted.
 func (w *owned) open() []string {
 	w.t.Helper()
-	o, err := Open(w.x)
+	o, err := finds.Open(w.x)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -177,7 +180,7 @@ func TestOwnerFollowsAFile(t *testing.T) {
 		}
 		delete(w.reads.reads, "reqs/gone.md")  // the target of the link: it is not there
 		delete(w.reads.reads, ".se/ids.local") // the IDs that this machine took
-		delete(w.reads.reads, lineFile)        // from where the looks begin
+		delete(w.reads.reads, looks.LineFile)  // from where the looks begin
 		if got := w.reads.reads; len(got) != 1 || got["reqs/R7.md"] != 1 {
 			t.Errorf("the owner read %v; want the changed file, once", got)
 		}
@@ -207,7 +210,7 @@ func TestAPromptDoesNotWaitForTheFirstCheck(t *testing.T) {
 	w.o.mu.Lock() // the first check runs
 	w.o.begun.Store(false)
 	told := make(chan string, 1)
-	go func() { told <- LookText(w.x) }()
+	go func() { told <- looks.LookText(w.x) }()
 	select {
 	case got := <-told:
 		if got != "" {
@@ -218,7 +221,7 @@ func TestAPromptDoesNotWaitForTheFirstCheck(t *testing.T) {
 	}
 	w.o.mu.Unlock()
 	w.o.nudge()
-	for end := time.Now().Add(5 * time.Second); LookText(w.x) == ""; time.Sleep(time.Millisecond) {
+	for end := time.Now().Add(5 * time.Second); looks.LookText(w.x) == ""; time.Sleep(time.Millisecond) {
 		if time.Now().After(end) {
 			t.Fatal("no prompt after the first check tells of the open look")
 		}
@@ -246,7 +249,7 @@ func TestOwnerComparesForAChangedText(t *testing.T) {
 		if got := w.git.n.Load() != was; got != c.compares {
 			t.Errorf("%s with %q: it compares the files: %v; want %v", c.file, c.text, got, c.compares)
 		}
-		if got := LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
+		if got := looks.LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
 			t.Errorf("%s with %q: the open looks are %q; want %q", c.file, c.text, got, c.look)
 		}
 	}
@@ -352,7 +355,7 @@ func (w *owned) tree() []string {
 	y := w.x
 	y.Hub = nil
 	y = withIndex(w.t, y)
-	tree, err := Tree(y.VCS)
+	tree, err := worktree.Tree(y.VCS)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -479,7 +482,7 @@ func TestOwnerAnswersAtTheLevelsOfTheChat(t *testing.T) {
 		if res, ok := asked(w.x, chat, []string{"docs/a.md"}, false); !ok || len(res.Found) != 1 || res.Found[0].Severity != want {
 			t.Errorf("in the chat %s: %+v %v; want one finding, %s", chat, res, ok, want)
 		}
-		if o, err := Open(w.x); err != nil || len(o.Findings) != 1 || o.Findings[0].Severity != "warning" {
+		if o, err := finds.Open(w.x); err != nil || len(o.Findings) != 1 || o.Findings[0].Severity != "warning" {
 			t.Errorf("after the ask of the chat %s: %+v %v; want the finding at the level of the project", chat, o.Findings, err)
 		}
 	}
@@ -489,7 +492,7 @@ func TestOwnerAnswersAtTheLevelsOfTheChat(t *testing.T) {
 // it finds nothing. A rule with no input says so in the answer of the owner too.
 func TestOwnerKnowsTheTree(t *testing.T) {
 	w := newOwned(t, map[string]string{"src/f.go": "// traces: B\npackage src\n", "docs/b.md": "---\nid: B\nkind: story\n---\n"})
-	if o, err := Open(w.x); err != nil || !o.Known || len(o.Findings) != 0 {
+	if o, err := finds.Open(w.x); err != nil || !o.Known || len(o.Findings) != 0 {
 		t.Errorf("after the first check: %+v %v; want it known, with no finding", o, err)
 	}
 	a := Check(w.x, []string{"--all"})
@@ -514,7 +517,7 @@ func TestOwnerFollowsTheRulesItLeftOut(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/a.md": "# A\n"})
 	left := func(what string, want int) {
 		t.Helper()
-		if o, err := Open(w.x); err != nil || !o.Known || len(o.Left) != want {
+		if o, err := finds.Open(w.x); err != nil || !o.Known || len(o.Left) != want {
 			t.Errorf("%s: %+v %v; want %d rules left out", what, o, err, want)
 		}
 	}
@@ -543,7 +546,7 @@ func TestWholeCheckNotesTheRulesItLeftOut(t *testing.T) {
 		if a := Check(x, []string{"--all"}); a.Kind != cli.Done {
 			t.Fatalf("%+v", a)
 		}
-		o, err := Open(x)
+		o, err := finds.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -650,7 +653,7 @@ func TestARunBesideTheOwnerLeavesNoOldFinding(t *testing.T) {
 // failing gives the cause of the owner's own finding, "" for none.
 func (w *owned) failing() string {
 	w.t.Helper()
-	o, err := Open(w.x)
+	o, err := finds.Open(w.x)
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -675,7 +678,7 @@ func TestOwnerTellsItsFailure(t *testing.T) {
 		w.x.Clock.(*clock.Fake).Advance(items.Window)
 		time.Sleep(time.Millisecond)
 	}
-	if err := Resolve(w.x, FailRule, "se check"); err != nil { // what the command does at its good end
+	if err := finds.Resolve(w.x, FailRule, "se check"); err != nil { // what the command does at its good end
 		t.Fatal(err)
 	}
 	if got := w.failing(); !strings.Contains(got, "modules.yaml") {
@@ -735,13 +738,13 @@ func TestContractRun(t *testing.T) {
 	}
 	_, err := (&Owner{}).answer(&msg.Answer{Type: "answer", V: 1, Text: "x"})
 	kit.Refused(t, err)
-	_, err = (&Owner{}).answer(&msg.Request{Type: "request", V: 1, Kind: RunName, Args: map[string]any{}})
+	_, err = (&Owner{}).answer(&msg.Request{Type: "request", V: 1, Kind: looks.RunName, Args: map[string]any{}})
 	kit.Refused(t, err)
 }
 
 // checks/run, refuses error case "the item index does not answer": the caller then checks the files itself.
 func TestContractRunRefuses(t *testing.T) {
-	h := hubkit.New(t, Instance)
+	h := hubkit.New(t, finds.Instance)
 	refused := hubkit.Call{Name: items.SinceName, Reply: json.RawMessage(
 		`{"refused": {"cause": "the index starts", "expectation": "an index that runs", "remedy": "ask again"}}`)}
 	h.Script(refused, refused) // to the owner at its start, and for the ask
@@ -752,8 +755,8 @@ func TestContractRunRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	_, err = h.Ask(RunName, kit.Load(t, runFixture)[0])
+	_, err = h.Ask(looks.RunName, kit.Load(t, runFixture)[0])
 	kit.Refused(t, err)
-	_, err = h.AskRaw(RunName, kit.Newer(t, runFixture))
+	_, err = h.AskRaw(looks.RunName, kit.Newer(t, runFixture))
 	kit.Refused(t, err)
 }

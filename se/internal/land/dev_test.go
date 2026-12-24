@@ -3,6 +3,7 @@ package land
 import (
 	"fmt"
 	"maps"
+	"se/internal/checks/finds"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
@@ -28,7 +29,7 @@ import (
 
 // schema is the key schema of a push and a release.
 func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), state.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
+	return state.NewSchema(finds.Settings(), state.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
 }
 
 // noUsers is a contracts file with one contract that no element uses: a chk-029 error finding.
@@ -98,7 +99,7 @@ func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
 // given makes fs open findings.
 func given(t *testing.T, x sio.IO, fs ...api.Finding) {
 	t.Helper()
-	if err := checks.Apply(x, fs); err != nil {
+	if err := finds.Apply(x, fs); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -217,7 +218,7 @@ func TestFindingsOfThePush(t *testing.T) {
 	if a := next("work2", func() { tree.Delete("b.md") }); a.Kind != cli.Done {
 		t.Fatalf("a finding on a deleted file blocked: %+v", a)
 	}
-	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+	if o, _ := finds.Open(x); len(o.Findings) != 0 {
 		t.Fatalf("the finding of the deleted file is still open: %+v", o)
 	}
 	a := next("work3", func() { _ = tree.Seed("ch6/contracts.json", []byte(noUsers)) })
@@ -396,7 +397,7 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	if a := Push(x, schema(), ""); a.Kind != cli.Done {
 		t.Errorf("%+v; want the push", a)
 	}
-	if o, err := checks.Open(x); err != nil || !o.Known {
+	if o, err := finds.Open(x); err != nil || !o.Known {
 		t.Errorf("after the push: %+v %v; want the open findings known", o, err)
 	}
 }

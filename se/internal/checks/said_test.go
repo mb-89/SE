@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
 	sio "se/internal/io"
 	"se/internal/io/files"
 )
@@ -51,23 +52,23 @@ func TestAFindingIsToldWholeOnce(t *testing.T) {
 // serves: C29
 func TestWhatTheProjectLacksIsToldOnce(t *testing.T) {
 	var said Said
-	lacks := func(p string) Finding {
-		return Finding{Rule: "chk-028", Path: p, Severity: "warning", Cause: p + " serves nothing (no item R1)", Remedy: "name an existing item"}
+	lacks := func(p string) finds.Finding {
+		return finds.Finding{Rule: "chk-028", Path: p, Severity: "warning", Cause: p + " serves nothing (no item R1)", Remedy: "name an existing item"}
 	}
-	first := Finding{Rule: "chk-028", Path: "c.go", Severity: "warning", Cause: "c.go has no serves line", Remedy: noItem}
+	first := finds.Finding{Rule: "chk-028", Path: "c.go", Severity: "warning", Cause: "c.go has no serves line", Remedy: noItem}
 	for _, c := range []struct {
-		f    Finding
+		f    finds.Finding
 		want int
 	}{{lacks("a.go"), 1}, {lacks("a.go"), 0}, {lacks("b.go"), 0}, {first, 1}, {first, 0},
-		{Finding{Rule: "chk-028", Path: "a.go", Cause: "a.go serves nothing (no item R2)"}, 1},
-		{Finding{Rule: "chk-028", Path: "a.go", Cause: "a.go has no serves line", Remedy: "add the comment line"}, 1},
-		{Finding{Rule: "chk-028", Path: "b.go", Cause: "b.go has no serves line", Remedy: "add the comment line"}, 1}} {
-		if fresh, open := said.sift("c1", c.f.Path, []Finding{c.f}); len(fresh) != c.want || open != "" {
+		{finds.Finding{Rule: "chk-028", Path: "a.go", Cause: "a.go serves nothing (no item R2)"}, 1},
+		{finds.Finding{Rule: "chk-028", Path: "a.go", Cause: "a.go has no serves line", Remedy: "add the comment line"}, 1},
+		{finds.Finding{Rule: "chk-028", Path: "b.go", Cause: "b.go has no serves line", Remedy: "add the comment line"}, 1}} {
+		if fresh, open := said.sift("c1", c.f.Path, []finds.Finding{c.f}); len(fresh) != c.want || open != "" {
 			t.Errorf("%+v: %d told, %q; want %d", c.f, len(fresh), open, c.want)
 		}
 	}
 	for _, short := range []bool{false, true} { // the author of a document can repair what it names
-		if fresh, open := said.sift("c1", "docs/a.md", []Finding{lacks("docs/a.md")}); (len(fresh) == 0) != short || (open != "") != short {
+		if fresh, open := said.sift("c1", "docs/a.md", []finds.Finding{lacks("docs/a.md")}); (len(fresh) == 0) != short || (open != "") != short {
 			t.Errorf("a document that names no item: %d told, %q; in short: %v", len(fresh), open, short)
 		}
 	}

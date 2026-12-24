@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -26,7 +27,7 @@ func repo(tree *files.Fake) *vcs.Fake {
 // Finding 5 of the wave 1 review: the open findings of a deleted file are removed when a check meets it.
 func TestDeletedFileHasNoFindings(t *testing.T) {
 	x, _ := kvIO(t, kvHub(t))
-	if err := Apply(x, []Finding{
+	if err := finds.Apply(x, []finds.Finding{
 		{Rule: "chk-029", Path: "ch6/contracts.json", Severity: "error", Cause: "c", Remedy: "r"},
 		{Rule: "chk-029", Path: "other/contracts.json", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
@@ -53,7 +54,7 @@ func TestProseInForeignProject(t *testing.T) {
 	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "chk-011 warning") {
 		t.Fatalf("%+v", a)
 	}
-	if o, err := Open(x); err != nil || o.Known {
+	if o, err := finds.Open(x); err != nil || o.Known {
 		t.Fatalf("kept a finding in a foreign project: %+v %v", o, err)
 	}
 }
@@ -146,36 +147,36 @@ func TestSettingsReadOnce(t *testing.T) {
 // `se findings --open` counts.
 func TestReportFinding(t *testing.T) {
 	x, _ := kvIO(t, kvHub(t))
-	w := Finding{Rule: "chk-043", Path: "se.yaml", Severity: "critical", Cause: "changed", Remedy: "r"}
-	_ = ReportFinding(x, w)
+	w := finds.Finding{Rule: "chk-043", Path: "se.yaml", Severity: "critical", Cause: "changed", Remedy: "r"}
+	_ = finds.ReportFinding(x, w)
 	w.Severity, w.Cause = "warning", "committed"
-	if err := ReportFinding(x, w); err != nil || len(Critical(x)) != 0 {
-		t.Fatalf("another severity: %v %+v", err, Critical(x))
+	if err := finds.ReportFinding(x, w); err != nil || len(finds.Critical(x)) != 0 {
+		t.Fatalf("another severity: %v %+v", err, finds.Critical(x))
 	}
-	_ = Resolve(x, "chk-043", "se.yaml")
-	f := Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical", Cause: "first", Remedy: "r"}
+	_ = finds.Resolve(x, "chk-043", "se.yaml")
+	f := finds.Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical", Cause: "first", Remedy: "r"}
 	for _, cause := range []string{"first", "second"} {
 		f.Cause = cause
-		if err := ReportFinding(x, f); err != nil {
+		if err := finds.ReportFinding(x, f); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if n := Critical(x); len(n) != 1 || n[0].Cause != "first" {
+	if n := finds.Critical(x); len(n) != 1 || n[0].Cause != "first" {
 		t.Fatalf("%+v", n)
 	}
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open: not checked: a check of the whole tree is missing; run se check --all") ||
 		!strings.Contains(a.Result, "chk-039 critical") {
 		t.Fatalf("%q", a.Result)
 	}
-	if err := Resolve(x, "chk-039", ".se/op.log"); err != nil || len(Critical(x)) != 0 {
+	if err := finds.Resolve(x, "chk-039", ".se/op.log"); err != nil || len(finds.Critical(x)) != 0 {
 		t.Fatal(err)
 	}
 	f.Severity = "fatal"
-	if err := ReportFinding(x, f); err == nil {
+	if err := finds.ReportFinding(x, f); err == nil {
 		t.Fatal("a fifth severity passed")
 	}
 	f.Rule, f.Severity = "zz-001", "error" // a rule with no expectation is refused (CK1.1)
-	if err := ReportFinding(x, f); err == nil {
+	if err := finds.ReportFinding(x, f); err == nil {
 		t.Fatal("a rule with no expectation passed")
 	}
 }
@@ -191,12 +192,12 @@ func TestParallelFindings(t *testing.T) {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
-			errs <- ReportFinding(x, Finding{Rule: "chk-038", Path: fmt.Sprintf("docs/decisions/c%d.md", i),
+			errs <- finds.ReportFinding(x, finds.Finding{Rule: "chk-038", Path: fmt.Sprintf("docs/decisions/c%d.md", i),
 				Severity: "error", Cause: "no format line", Remedy: "add it"})
 		}()
 		go func() {
 			defer wg.Done()
-			_, err := Open(x)
+			_, err := finds.Open(x)
 			errs <- err
 		}()
 	}
@@ -207,7 +208,7 @@ func TestParallelFindings(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if o, err := Open(x); err != nil || len(o.Findings) != n {
+	if o, err := finds.Open(x); err != nil || len(o.Findings) != n {
 		t.Fatalf("%d findings kept of %d (%v)", len(o.Findings), n, err)
 	}
 }
@@ -249,10 +250,10 @@ func TestOpenFindingsAreCounted(t *testing.T) {
 	if a := Findings(x, []string{"--open"}); a.Result != "0 open" {
 		t.Errorf("none: %q", a.Result)
 	}
-	f := func(rule, path, severity string) Finding {
-		return Finding{Rule: rule, Path: path, Severity: severity, Cause: "c", Remedy: "r"}
+	f := func(rule, path, severity string) finds.Finding {
+		return finds.Finding{Rule: rule, Path: path, Severity: severity, Cause: "c", Remedy: "r"}
 	}
-	if err := Apply(x, []Finding{f("chk-031", "a.md", "warning"), f("chk-031", "b.md", "warning"), f("chk-029", "c.json", "error")}); err != nil {
+	if err := finds.Apply(x, []finds.Finding{f("chk-031", "a.md", "warning"), f("chk-031", "b.md", "warning"), f("chk-029", "c.json", "error")}); err != nil {
 		t.Fatal(err)
 	}
 	if head, _, _ := strings.Cut(Findings(x, nil).Result, "\n"); head != "3 open (1 error, 2 warning)" {

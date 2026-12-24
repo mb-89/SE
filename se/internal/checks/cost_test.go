@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -25,9 +26,9 @@ func TestCostOfTheRules(t *testing.T) {
 		t.Errorf("it kept %+v", open)
 	}
 	k := &costs{clock: c, of: map[string]*ruleCost{}}
-	k.timed("cheap", func() []Finding { c.Advance(time.Millisecond); return nil })
+	k.timed("cheap", func() []finds.Finding { c.Advance(time.Millisecond); return nil })
 	for range 2 {
-		k.timed("dear", func() []Finding { c.Advance(20 * time.Millisecond); return []Finding{{}} })
+		k.timed("dear", func() []finds.Finding { c.Advance(20 * time.Millisecond); return []finds.Finding{{}} })
 	}
 	want := "a check of 3 files took 50 ms; nothing was kept\n    40 ms  80 %      2 files    2 found  dear\n     1 ms   2 %      1 files    0 found  cheap"
 	if got := k.table(3, 50*time.Millisecond); got != want {

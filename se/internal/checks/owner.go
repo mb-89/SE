@@ -17,6 +17,10 @@ import (
 	"time"
 
 	"se/internal/api"
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
+	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -52,13 +56,13 @@ type Owner struct {
 	suites  map[string]bool              // the I/O modules, by name: whether the suite of each is stale
 	head    string                       // the commit at which findings that rest on the history were made
 	due     map[string]bool              // the files to check: true also when their bytes are the same
-	left    []keptFile                   // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
+	left    []finds.KeptFile             // the rules that the tree leaves out, as kept last; nil: a check of the whole tree goes
 	bad     map[string]error             // the files whose last check failed
 	said    string                       // the cause in the owner's finding, "" for none
-	trace   *graph                       // the trace of the files; nil: a file with a node changed
-	judged  []Finding                    // what the rules of the graph find in trace, at no level
-	kept    []Finding                    // those as kept last, at the levels of the project; nil: none was kept yet
-	open    []Look                       // the open looks of trace, as kept last
+	trace   *trace.Graph                 // the trace of the files; nil: a file with a node changed
+	judged  []finds.Finding              // what the rules of the graph find in trace, at no level
+	kept    []finds.Finding              // those as kept last, at the levels of the project; nil: none was kept yet
+	open    []looks.Look                 // the open looks of trace, as kept last
 	looked  string                       // the commits and the runs that open rests on; "" for looks that are to be made
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
@@ -78,9 +82,9 @@ type Owner struct {
 type followed struct {
 	sum    [sha256.Size]byte // of the bytes
 	res    Result
-	rests  rests
-	serves []string // the contract uses that a code file names in `serves:` lines
-	nodes  []Node   // what the file gives to the trace
+	rests  looks.Rests
+	serves []string     // the contract uses that a code file names in `serves:` lines
+	nodes  []trace.Node // what the file gives to the trace
 }
 
 // Own starts the owner of the workspace of x on the port p of the checks. It returns at once: the owner checks the tree
@@ -102,7 +106,7 @@ func own(o *Owner, p sio.HubPort) (func(), error) {
 	if err != nil {
 		return nil, err
 	}
-	unanswer, err := p.Answer(RunName, o.answer)
+	unanswer, err := p.Answer(looks.RunName, o.answer)
 	if err != nil {
 		unwatch()
 		return nil, err
@@ -200,7 +204,7 @@ func (o *Owner) ahead() {
 		return
 	}
 	t := runOn(o.x, o.project)
-	needs := t.needs()
+	needs := t.Needs()
 	o.mu.Unlock()
 	got := t.ahead(ps, needs)
 	o.mu.Lock()
@@ -221,7 +225,7 @@ func (o *Owner) after() {
 		return
 	}
 	for _, p := range ps {
-		if _, held := o.files[p]; held || !exists(o.x.Files, p) {
+		if _, held := o.files[p]; held || !worktree.Exists(o.x.Files, p) {
 			o.due[p] = true
 		}
 	}
@@ -261,17 +265,17 @@ func (o *Owner) leave() error {
 	var res Result
 	for _, p := range slices.Sorted(maps.Keys(o.files)) {
 		one := o.files[p].res
-		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f Finding) bool { return !firstOf(f) })})
+		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f finds.Finding) bool { return !firstOf(f) })})
 	}
 	code, err := res.folded()
 	if err != nil {
 		return err
 	}
-	now := []keptFile{res.left(), code}
+	now := []finds.KeptFile{res.left(), code}
 	if o.left != nil && reflect.DeepEqual(o.left, now) {
 		return nil
 	}
-	if err = keepAll(o.x, now, o.left == nil); err == nil {
+	if err = finds.KeepAll(o.x, now, o.left == nil); err == nil {
 		o.left = now
 	}
 	return err
@@ -279,7 +283,7 @@ func (o *Owner) leave() error {
 
 // layers gives the settings in force in the project, as the owner read them last.
 func (o *Owner) layers() state.Layers {
-	return runOn(o.x, o.project).layers("")
+	return runOn(o.x, o.project).Layers("")
 }
 
 // judge makes the trace again when a node changed, and keeps what the rules of the graph find in it, when that is not what
@@ -288,18 +292,18 @@ func (o *Owner) judge() error {
 	if len(o.due) > 0 || len(o.bad) > 0 || !o.se || o.trace != nil {
 		return nil
 	}
-	g := newGraph(o.nodes())
-	g.inModule = runOn(o.x, o.project).inModule
-	found := g.judged()
-	now := atLevel(o.layers(), found)
+	g := trace.NewGraph(o.nodes())
+	g.InModule = runOn(o.x, o.project).inModule
+	found := g.Judged()
+	now := finds.AtLevel(o.layers(), found)
 	if o.kept == nil || !slices.Equal(o.kept, now) {
-		fs, err := graphChanges(o.x, graphIDs(), now)
+		fs, err := finds.GraphChanges(o.x, trace.GraphIDs(), now)
 		if err != nil {
 			return err
 		}
-		ks, err := keptGraph(graphIDs(), fs)
+		ks, err := finds.KeptGraph(trace.GraphIDs(), fs)
 		if err == nil && len(ks) > 0 {
-			err = keepAll(o.x, ks, false)
+			err = finds.KeepAll(o.x, ks, false)
 		}
 		if err != nil {
 			return err
@@ -321,7 +325,7 @@ func (o *Owner) look() error {
 	if err := o.judge(); err != nil {
 		return err
 	}
-	base, _, err := lastPush(o.x)
+	base, _, err := looks.LastPush(o.x)
 	if err != nil {
 		return err
 	}
@@ -331,33 +335,33 @@ func (o *Owner) look() error {
 		return nil
 	}
 	g := o.trace
-	wants, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
-	texts := revs + " " + hashOf(string(wants))
-	open, still := []Look(nil), true
+	wants, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.Nodes), func(n trace.Node) bool { return !n.Wants() }))
+	texts := revs + " " + trace.HashOf(string(wants))
+	open, still := []looks.Look(nil), true
 	if o.still != texts {
-		if open, still, err = looks(trailOn(o.x, o.ground), g); err != nil {
+		if open, still, err = looks.OpenIn(looks.TrailOn(o.x, o.ground), g); err != nil {
 			return err
 		}
 	}
 	if o.still = ""; still {
 		o.still = texts
 	}
-	var now []Finding
+	var now []finds.Finding
 	if len(open) > 0 {
-		if now = atLevel(o.layers(), lookFound(open)); len(now) == 0 {
+		if now = finds.AtLevel(o.layers(), looks.LookFound(open)); len(now) == 0 {
 			open = nil
 		}
 	}
-	fs, err := graphChanges(o.x, []string{lookRule}, now)
+	fs, err := finds.GraphChanges(o.x, []string{finds.LookRule}, now)
 	if err != nil {
 		return err
 	}
-	ks, err := keptGraph([]string{lookRule}, fs)
+	ks, err := finds.KeptGraph([]string{finds.LookRule}, fs)
 	if err == nil && len(ks) > 0 {
-		err = keepAll(o.x, ks, false)
+		err = finds.KeepAll(o.x, ks, false)
 	}
 	if err == nil {
-		err = publishTrace(o.x, g, open)
+		err = looks.PublishTrace(o.x, g, open)
 	}
 	if err == nil {
 		o.open, o.looked = open, revs
@@ -367,12 +371,12 @@ func (o *Owner) look() error {
 
 // bare says whether the file of the result traces to nothing.
 func (r Result) bare() bool {
-	return slices.ContainsFunc(r.Found, func(f Finding) bool { return f.Rule == string(errid.TraceNothing) })
+	return slices.ContainsFunc(r.Found, func(f finds.Finding) bool { return f.Rule == string(errid.TraceNothing) })
 }
 
 // nodes gives the nodes of every file. The caller holds o.mu.
-func (o *Owner) nodes() []Node {
-	var out []Node
+func (o *Owner) nodes() []trace.Node {
+	var out []trace.Node
 	for _, f := range o.files {
 		out = append(out, f.nodes...)
 	}
@@ -383,13 +387,13 @@ func (o *Owner) nodes() []Node {
 // the modules, the process with its templates, and what Git ignores.
 func restsOn(p string) bool {
 	dir, base := path.Dir(p)+"/", path.Base(p)
-	return !items.Planted(p) && (p == settings.ProjectFile || p == modulesPath || base == manifestName || base == ".gitignore" ||
+	return !items.Planted(p) && (p == settings.ProjectFile || p == worktree.ModulesPath || base == worktree.ManifestName || base == ".gitignore" ||
 		dir == state.ModelPath && path.Ext(p) == ".cue" || dir == templatesDir && path.Ext(p) == ".md")
 }
 
 // reads says whether a rule or the trace reads p.
 func (o *Owner) reads(p string) bool {
-	return !items.Planted(p) && (hasNodes(p) || slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) }))
+	return !items.Planted(p) && (trace.HasNodes(p) || slices.ContainsFunc(fileRules(o.formats), func(r rule) bool { return r.reads(p) }))
 }
 
 // pull asks what changed since the last time, and notes the files that are due for it. The caller holds o.mu.
@@ -404,7 +408,7 @@ func (o *Owner) pull() error {
 		if tree != nil {
 			return tree, nil
 		}
-		ps, err := Tree(o.x.VCS)
+		ps, err := worktree.Tree(o.x.VCS)
 		if err != nil {
 			return nil, err
 		}
@@ -450,12 +454,12 @@ func (o *Owner) pull() error {
 		return nil
 	}
 	for _, p := range ch.Paths {
-		if p == SuitesPath {
-			o.dueWhere(func(f followed) bool { return f.rests.suite != "" })
+		if p == worktree.SuitesPath {
+			o.dueWhere(func(f followed) bool { return f.rests.Suite != "" })
 		}
 		if _, held := o.files[p]; !held { // it may have come or gone
 			o.linked(p)
-			if !o.reads(p) || o.outside[p] || !exists(o.x.Files, p) {
+			if !o.reads(p) || o.outside[p] || !worktree.Exists(o.x.Files, p) {
 				continue
 			}
 			if _, err := inTree(); err != nil {
@@ -465,8 +469,8 @@ func (o *Owner) pull() error {
 				o.outside[p] = true
 				continue
 			}
-			if isCode(p) {
-				o.dueWhere(func(f followed) bool { return f.rests.uses })
+			if trace.IsCode(p) {
+				o.dueWhere(func(f followed) bool { return f.rests.Uses })
 			}
 		}
 		o.due[p] = o.due[p]
@@ -478,7 +482,7 @@ func (o *Owner) pull() error {
 		}
 		if some := n > 0; some != *o.project.some {
 			o.project.some = &some
-			o.dueWhere(func(f followed) bool { return f.rests.none })
+			o.dueWhere(func(f followed) bool { return f.rests.None })
 		}
 	}
 	ids, twice, kinds := setOfAll(ch.IDs), setOfAll(ch.Twice), map[string]bool{}
@@ -486,11 +490,11 @@ func (o *Owner) pull() error {
 		kinds[items.Letters(id)] = true
 	}
 	o.dueWhere(func(f followed) bool {
-		return twice[f.rests.twice] || slices.ContainsFunc(f.rests.kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.rests.ids, func(id string) bool { return ids[id] })
+		return twice[f.rests.Twice] || slices.ContainsFunc(f.rests.Kinds, func(k string) bool { return kinds[k] }) || slices.ContainsFunc(f.rests.IDs, func(id string) bool { return ids[id] })
 	})
 	if head := o.history(); head != o.head {
 		o.head = head
-		o.dueWhere(func(f followed) bool { return f.rests.git })
+		o.dueWhere(func(f followed) bool { return f.rests.Git })
 	}
 	o.mark = ch.Mark
 	return nil
@@ -517,7 +521,7 @@ func (o *Owner) sum(p string) [sha256.Size]byte {
 // history gives the head commit when findings rest on the history, else the one noted last.
 func (o *Owner) history() string {
 	for _, f := range o.files {
-		if f.rests.git {
+		if f.rests.Git {
 			id, _ := o.x.VCS.Tip("HEAD")
 			return id
 		}
@@ -561,7 +565,7 @@ func (o *Owner) dueWhere(fn func(f followed) bool) {
 // linked makes the files due that link to p or to a folder that holds it.
 func (o *Owner) linked(p string) {
 	o.dueWhere(func(f followed) bool {
-		return slices.ContainsFunc(f.rests.links, func(l string) bool { return l == p || strings.HasPrefix(p, l+"/") })
+		return slices.ContainsFunc(f.rests.Links, func(l string) bool { return l == p || strings.HasPrefix(p, l+"/") })
 	})
 }
 
@@ -594,28 +598,28 @@ func (o *Owner) check(ps []string) error {
 			if held && !o.due[p] && f.sum == was.sum {
 				continue
 			}
-			if isCode(p) {
+			if trace.IsCode(p) {
 				f.serves = servedBy(b)
 			}
-			t.texts[p], now[p] = b, f
+			t.Texts[p], now[p] = b, f
 		}
 		run = append(run, p)
 	}
 	t.gather(run)
-	of := map[string][]Node{}
+	of := map[string][]trace.Node{}
 	for p, f := range now {
-		f.nodes = t.nodesIn(p, t.texts[p])
+		f.nodes = t.nodesIn(p, t.Texts[p])
 		of[p], now[p] = f.nodes, f
 	}
-	t.lookFor(of)
+	t.LookFor(of)
 	for _, p := range run {
 		res, err := t.check("", p, true)
-		if err = errors.Join(err, t.index); err != nil {
+		if err = errors.Join(err, t.Index); err != nil {
 			return err
 		}
 		if f, there := now[p]; there {
-			t.marks(p, t.texts[p], f.nodes)
-			f.res, f.rests = res, t.rests
+			t.Marks(p, t.Texts[p], f.nodes)
+			f.res, f.rests = res, t.Rests
 			now[p] = f
 		}
 	}
@@ -629,10 +633,10 @@ func (o *Owner) check(ps []string) error {
 		was, held := o.files[p]
 		f, there := now[p]
 		if held && !slices.Equal(was.serves, f.serves) {
-			o.dueWhere(func(f followed) bool { return f.rests.uses })
+			o.dueWhere(func(f followed) bool { return f.rests.Uses })
 		}
-		if isGo(p) && o.doorsChanged(p, t.doorsOf(p, t.texts[p])) {
-			o.dueWhere(func(f followed) bool { return f.rests.doors == path.Dir(p) })
+		if isGo(p) && o.doorsChanged(p, t.doorsOf(p, t.Texts[p])) {
+			o.dueWhere(func(f followed) bool { return f.rests.Doors == path.Dir(p) })
 		}
 		if !reflect.DeepEqual(was.nodes, f.nodes) || was.res.bare() != f.res.bare() {
 			o.trace = nil
@@ -647,7 +651,7 @@ func (o *Owner) check(ps []string) error {
 	}
 	for m, stale := range t.stale {
 		if was, known := o.suites[m]; known && was != stale {
-			o.dueWhere(func(f followed) bool { return f.rests.suite == m })
+			o.dueWhere(func(f followed) bool { return f.rests.Suite == m })
 		}
 		o.suites[m] = stale
 	}
@@ -670,12 +674,12 @@ func (o *Owner) failure() error {
 // run of the command se check closes the findings on its path. The caller holds o.mu.
 func (o *Owner) tell(err error) {
 	const at = "the background checks"
-	cause, fs := "", []Finding{api.Closed(FailRule, at)}
+	cause, fs := "", []finds.Finding{api.Closed(FailRule, at)}
 	if err != nil {
 		cause = at + " failed (" + err.Error() + ")"
-		fs = append(fs, Finding{Rule: FailRule, Severity: "warning", Path: at, Cause: cause, Remedy: "run se check --all"})
+		fs = append(fs, finds.Finding{Rule: FailRule, Severity: "warning", Path: at, Cause: cause, Remedy: "run se check --all"})
 	}
-	if cause != o.said && Apply(o.x, fs) == nil { // a failed write is tried again with the next change
+	if cause != o.said && finds.Apply(o.x, fs) == nil { // a failed write is tried again with the next change
 		o.said = cause
 	}
 }
@@ -685,7 +689,7 @@ func (o *Owner) tell(err error) {
 func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	r, ok := ask.(*msg.Request)
 	if !ok {
-		return nil, msg.Refuse(errid.MsgType, RunName+" got a "+msg.NameOf(ask), "a request with paths",
+		return nil, msg.Refuse(errid.MsgType, looks.RunName+" got a "+msg.NameOf(ask), "a request with paths",
 			"send a request message")
 	}
 	all, _ := r.Args["all"].(bool)
@@ -704,7 +708,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		o.theirs = append(o.theirs, ps...)
 		o.besides.Unlock()
 		o.nudge()
-		return items.Record(RunName, Reply{})
+		return items.Record(looks.RunName, looks.Reply{})
 	}
 	if len(ps) == 0 && !all && !trace && !open {
 		return nil, msg.Refuse(errid.ChecksAsk, "the ask names no file", "paths: at least one path of the repository",
@@ -714,7 +718,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	if open {
 		if !o.begun.Load() { // a prompt does not wait for the first check of the project
 			lost, _ := o.lost.Load().(string)
-			return items.Record(RunName, Reply{Due: 1, Lost: lost})
+			return items.Record(looks.RunName, looks.Reply{Due: 1, Lost: lost})
 		}
 		wait = lookWait
 	}
@@ -740,7 +744,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		until := o.x.Clock.Now().Add(wait)
 		for len(o.due) > 0 {
 			if !o.x.Clock.Now().Before(until) {
-				return items.Record(RunName, Reply{Due: len(o.due)})
+				return items.Record(looks.RunName, looks.Reply{Due: len(o.due)})
 			}
 			if _, err := o.step(true); err != nil {
 				return nil, err
@@ -753,14 +757,14 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			if err := o.judge(); err != nil { // who asks for the trace reads the findings of its rules too
 				return nil, err
 			}
-			return items.Record(RunName, Reply{Nodes: o.nodes()})
+			return items.Record(looks.RunName, looks.Reply{Nodes: o.nodes()})
 		}
 		if err := o.look(); err != nil {
 			return nil, err
 		}
 		o.begun.Store(true)
 		if open {
-			return items.Record(RunName, Reply{Looks: o.open})
+			return items.Record(looks.RunName, looks.Reply{Looks: o.open})
 		}
 		ps = slices.Sorted(maps.Keys(o.files))
 	}
@@ -769,15 +773,15 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 		return nil, err
 	}
 	if all {
-		res.Found = append(res.Found, atLevel(state.Read(o.x, Settings(), r.Session), append(lookFound(o.open), o.judged...))...)
+		res.Found = append(res.Found, finds.AtLevel(state.Read(o.x, finds.Settings(), r.Session), append(looks.LookFound(o.open), o.judged...))...)
 	}
-	return items.Record(RunName, res)
+	return items.Record(looks.RunName, res)
 }
 
 // findings gives the findings of ps at the levels in force in the chat. The caller holds o.mu.
 func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 	t := runOn(o.x, o.project)
-	if !maps.Equal(levelsIn(t.layers(chat)), levelsIn(t.layers(""))) { // in this order: the project keeps its own levels
+	if !maps.Equal(levelsIn(t.Layers(chat)), levelsIn(t.Layers(""))) { // in this order: the project keeps its own levels
 		res, err = t.checkAll(chat, ps, true) // for this answer: the findings that SE keeps are at the levels of the project
 		res.fold()
 		return res, err
@@ -813,8 +817,8 @@ func (o *Owner) findings(chat string, ps []string) (res Result, err error) {
 // levelsIn gives the level of each rule in force in in; none for a rule that is off.
 func levelsIn(in state.Layers) map[string]string {
 	out := map[string]string{}
-	for id := range levels() {
-		if l, on := level(in, id, ""); on {
+	for id := range finds.Levels() {
+		if l, on := finds.Level(in, id, ""); on {
 			out[id] = l
 		}
 	}
@@ -831,5 +835,5 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 	if whole {
 		args = map[string]any{"all": true}
 	}
-	return askOwner[Result](x, chat, args)
+	return looks.AskOwner[Result](x, chat, args)
 }

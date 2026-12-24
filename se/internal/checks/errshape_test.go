@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/trace"
 	"se/internal/resolve"
 )
 
@@ -35,8 +37,8 @@ func errsOf(fs []string) string {
 // ER1.0 T9, new 6.5 sentence: err.shape is a rule at level error, with its help entry. It reads no test and no test data,
 // and it does not run after a tool call.
 func TestErrShapeIsARule(t *testing.T) {
-	if levels()[ErrRule] != "error" {
-		t.Errorf("the level %q", levels()[ErrRule])
+	if finds.Levels()[ErrRule] != "error" {
+		t.Errorf("the level %q", finds.Levels()[ErrRule])
 	}
 	items, err := resolve.Value(resolve.Builtin())
 	if err != nil {
@@ -88,12 +90,12 @@ func TestErrShapeFollowsItsIDs(t *testing.T) {
 
 // Many findings of one rule are told by severity: an error does not hide behind the warnings of the old places.
 func TestGroupedTellsTheErrors(t *testing.T) {
-	var fs []Finding
+	var fs []finds.Finding
 	for i := range maxListed + 1 {
-		fs = append(fs, Finding{Rule: ErrRule, Severity: "warning", Path: "a" + itoa(i) + ".go"})
+		fs = append(fs, finds.Finding{Rule: ErrRule, Severity: "warning", Path: "a" + trace.Itoa(i) + ".go"})
 	}
-	got := grouped(append(fs, Finding{Rule: ErrRule, Severity: "error", Path: "b.go"}))
-	if !strings.Contains(got, itoa(maxListed+1)+" chk-023 warning") || !strings.Contains(got, "1 chk-023 error") {
+	got := grouped(append(fs, finds.Finding{Rule: ErrRule, Severity: "error", Path: "b.go"}))
+	if !strings.Contains(got, trace.Itoa(maxListed+1)+" chk-023 warning") || !strings.Contains(got, "1 chk-023 error") {
 		t.Errorf("%s", got)
 	}
 }

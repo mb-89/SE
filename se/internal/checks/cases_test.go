@@ -1,6 +1,8 @@
 package checks
 
 import (
+	"se/internal/checks/looks"
+	"se/internal/checks/trace"
 	"slices"
 	"strings"
 	"testing"
@@ -30,7 +32,7 @@ func TestTheTraceReadsCases(t *testing.T) {
 	if strings.Contains(a, "nothing in the project defines") { // the case S1.r1 defines the row of its story
 		t.Error(a)
 	}
-	if got := Trace(x, []string{"fee.max"}).Result; !strings.HasPrefix(got, "tests/cases/fee.yaml::fee.max (test)") || !strings.Contains(got, "requirement R1") {
+	if got := looks.Trace(x, []string{"fee.max"}).Result; !strings.HasPrefix(got, "tests/cases/fee.yaml::fee.max (test)") || !strings.Contains(got, "requirement R1") {
 		t.Error(got)
 	}
 	// the text of a requirement changed after its case was written
@@ -64,11 +66,11 @@ func TestUnknownIDsAreOneLine(t *testing.T) {
 // serves: F31.b
 func TestOwnerFollowsCases(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/requirements.md": feeReq, "tests/cases/fee.yaml": feeCases})
-	if got := Trace(w.x, []string{"R1"}).Result; !strings.Contains(got, "fee.max") {
+	if got := looks.Trace(w.x, []string{"R1"}).Result; !strings.Contains(got, "fee.max") {
 		t.Fatal(got)
 	}
 	w.edit("tests/cases/fee.yaml", strings.Replace(feeCases, `["R1"]`, `["R2"]`, 1))
-	if got := Trace(w.x, []string{"R1"}).Result; strings.Contains(got, "fee.max") {
+	if got := looks.Trace(w.x, []string{"R1"}).Result; strings.Contains(got, "fee.max") {
 		t.Error(got)
 	}
 }
@@ -77,15 +79,15 @@ func TestOwnerFollowsCases(t *testing.T) {
 // matrix, and a row in the backlog.
 // serves: F31.b
 func TestWhatIsNoRequirement(t *testing.T) {
-	var all []Node
+	var all []trace.Node
 	for p, s := range map[string]string{
 		"docs/requirements.md": "| ID | Requirement |\n|---|---|\n| F1 | It pumps. |\n| F2 | Backlogged: not defined yet. |\n| F3 | A backlogged: word inside. |\n",
 		"docs/records.md":      "# Records\n\n### DEC-U38 Time in the requirements\n\n- **Change:** none.\n",
 		"docs/pugh.md":         "# Matrix\n\n```pugh\noptions: []\n```\n\n## Requirements\n\n| # | Requirement |\n|---|---|\n| R1 | Hot swap |\n",
 	} {
-		all = append(all, nodesOf(p, []byte(s), nil)...)
+		all = append(all, trace.NodesOf(p, []byte(s), nil)...)
 	}
-	vs, _ := verdicts(newGraph(all), nil)
+	vs, _ := looks.Verdicts(trace.NewGraph(all), nil)
 	var got []string
 	for _, v := range vs {
 		got = append(got, v.Req.ID)
@@ -116,15 +118,15 @@ func TestOtherYAMLIsNoCase(t *testing.T) {
 		"still to do":               {"tests/a.yaml", one + `, "todo": "later"}]`, 0},
 		"no YAML":                   {"tests/a.yaml", one, 0},
 	} {
-		if got := nodesOf(c.p, []byte(c.text), nil); len(got) != c.n {
+		if got := trace.NodesOf(c.p, []byte(c.text), nil); len(got) != c.n {
 			t.Errorf("%s: %+v", name, got)
 		}
 	}
-	ns := nodesOf("tests/a.yaml", []byte(feeCases), nil)
+	ns := trace.NodesOf("tests/a.yaml", []byte(feeCases), nil)
 	if len(ns) != 2 || ns[0].Line != 2 || ns[1].Line != 7 {
 		t.Errorf("the lines: %+v", ns)
 	}
-	if other := nodesOf("tests/a.yaml", []byte(strings.ReplaceAll(feeCases, "\n  ", "\n      ")), nil); len(other) != 2 || other[0].Hash != ns[0].Hash {
+	if other := trace.NodesOf("tests/a.yaml", []byte(strings.ReplaceAll(feeCases, "\n  ", "\n      ")), nil); len(other) != 2 || other[0].Hash != ns[0].Hash {
 		t.Error("another indent is no change of a case")
 	}
 }

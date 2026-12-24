@@ -1,4 +1,4 @@
-package checks
+package takes
 
 import (
 	"errors"
@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/worktree"
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro"
@@ -37,7 +38,7 @@ func Retros(x sio.IO, changed []string, base string) ([]string, error) {
 func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
 	var out []string
 	for _, p := range changed {
-		if is(p) && exists(x.Files, p) {
+		if is(p) && worktree.Exists(x.Files, p) {
 			out = append(out, p)
 		}
 	}
@@ -303,7 +304,7 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 }
 
 // Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.
-func Takes(x sio.IO, base string, files []string, allowed Allowed) ([]Taken, error) {
+func Added(x sio.IO, base string, files []string, allowed Allowed) ([]Taken, error) {
 	var bases []string
 	if base != "" {
 		bases = []string{base}

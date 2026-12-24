@@ -8,7 +8,7 @@ import (
 
 	"se/internal/agent/bridgehead"
 	"se/internal/api"
-	"se/internal/checks"
+	"se/internal/checks/finds"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -144,12 +144,12 @@ func TestTheLateFindingReachesTheAgentAtItsNextCall(t *testing.T) {
 func TestTheLateTextIsOfTheMomentWhenItIsTold(t *testing.T) {
 	x, says, ready := lateWorld(t, "")
 	ready()
-	o, err := checks.Open(x)
+	o, err := finds.Open(x)
 	if err != nil || len(o.Findings) == 0 {
 		t.Fatalf("%+v, %v", o, err)
 	}
 	for _, f := range o.Findings {
-		if err := checks.Apply(x, []checks.Finding{api.Closed(f.Rule, f.Path)}); err != nil {
+		if err := finds.Apply(x, []finds.Finding{api.Closed(f.Rule, f.Path)}); err != nil {
 			t.Fatal(err)
 		}
 	}

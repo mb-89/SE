@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"fmt"
@@ -22,10 +22,10 @@ type Unneeded struct {
 }
 
 // names gives the IDs that the node itself names.
-func (n Node) names() []string {
+func (n Node) Names() []string {
 	var out []string
 	for _, l := range n.On {
-		if l.Why == whyServes {
+		if l.Why == WhyServes {
 			out = append(out, l.ID)
 		}
 	}
@@ -34,34 +34,34 @@ func (n Node) names() []string {
 
 // canGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
 // and a requirement are what a person wants, a plan has more than its list, and an item of no kind can be one of these.
-func canGo(kind string) bool {
-	return kind != "" && kind != kindPlan && stage(kind) >= stage(items.KindDesign)
+func CanGo(kind string) bool {
+	return kind != "" && kind != kindPlan && Stage(kind) >= Stage(items.KindDesign)
 }
 
 // unneeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
 // or is in the list itself. So the list grows down the chain from what is gone; two items that name only each other are
 // not in it. One live link keeps a thing out: also one to a module, to a use of a contract or into the backlog.
-func unneeded(g *graph) []Unneeded {
+func Leftovers(g *Graph) []Unneeded {
 	in := map[int]*Unneeded{}
 	for grew := true; grew; {
 		grew = false
-		for i, n := range g.nodes {
-			if in[i] != nil || !canGo(n.Kind) {
+		for i, n := range g.Nodes {
+			if in[i] != nil || !CanGo(n.Kind) {
 				continue
 			}
 			u, live, names := Unneeded{Node: n}, false, 0
 			var under []string
 			for _, l := range n.On {
-				to, _, ok := g.find(l.ID)
+				to, _, ok := g.Find(l.ID)
 				dead := ok && in[to] != nil
 				switch {
-				case l.Why != whyServes:
+				case l.Why != WhyServes:
 					if dead {
-						under = append(under, g.nodes[to].ID)
+						under = append(under, g.Nodes[to].ID)
 					}
 					continue
 				case dead:
-					u.On = append(u.On, g.nodes[to].ID)
+					u.On = append(u.On, g.Nodes[to].ID)
 				case !ok && slices.Contains(n.Gone, l.ID):
 					u.Gone = append(u.Gone, l.ID)
 				default:
@@ -80,10 +80,10 @@ func unneeded(g *graph) []Unneeded {
 	listed, own := map[string]int{}, map[string]bool{} // of a page, the item that it is must be in the list too: a page has more than its rows
 	for _, u := range in {
 		listed[u.Node.Path]++
-		own[u.Node.Path] = own[u.Node.Path] || u.Node.Own || isCode(u.Node.Path)
+		own[u.Node.Path] = own[u.Node.Path] || u.Node.Own || IsCode(u.Node.Path)
 	}
 	var out []Unneeded
-	for i := range g.nodes {
+	for i := range g.Nodes {
 		if u := in[i]; u != nil {
 			u.Whole = own[u.Node.Path] && listed[u.Node.Path] == g.held[u.Node.Path]
 			out = append(out, *u)
@@ -105,7 +105,7 @@ func (u Unneeded) why() string {
 		case 1:
 			parts = append(parts, ids[0]+", "+one)
 		default:
-			parts = append(parts, few(ids)+", "+more)
+			parts = append(parts, Few(ids)+", "+more)
 		}
 	}
 	are(u.Gone, "which is gone", "which are gone")
@@ -115,17 +115,17 @@ func (u Unneeded) why() string {
 
 // unneededLines gives the list for se check --trace: each thing with its place and what it names that is gone. Only a line
 // that does not say that the file stays is about the whole file, and such a file has one line.
-func unneededLines(us []Unneeded) []string {
+func UnneededLines(us []Unneeded) []string {
 	var out []string
 	done := map[string]bool{}
 	for _, u := range us {
 		n := u.Node
 		if !u.Whole {
 			name := n.ID
-			if n.Kind == kindTest && n.Name != "" {
+			if n.Kind == KindTest && n.Name != "" {
 				name = n.Name
 			}
-			out = append(out, "  "+name+" ("+place(api.Finding{Path: n.Path, Line: n.Line})+") "+u.why()+"; the file stays")
+			out = append(out, "  "+name+" ("+Place(api.Finding{Path: n.Path, Line: n.Line})+") "+u.why()+"; the file stays")
 			continue
 		}
 		if done[n.Path] {
@@ -147,8 +147,8 @@ func unneededLines(us []Unneeded) []string {
 	if len(out) == 0 {
 		return nil
 	}
-	if n := len(out) - shownReqs; n > 0 {
-		out = append(out[:shownReqs], fmt.Sprintf("  %d more", n))
+	if n := len(out) - ShownReqs; n > 0 {
+		out = append(out[:ShownReqs], fmt.Sprintf("  %d more", n))
 	}
 	return append([]string{"no requirement needs any more:"}, out...)
 }

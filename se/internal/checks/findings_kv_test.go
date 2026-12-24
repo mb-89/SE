@@ -2,6 +2,7 @@ package checks
 
 import (
 	"errors"
+	"se/internal/checks/finds"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
@@ -68,20 +69,20 @@ func kvIO(t *testing.T, h sio.Hub) (sio.IO, *files.Fake) {
 	return sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
 }
 
-func opLog(cause string) Finding {
-	return Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical", Cause: cause, Remedy: "r"}
+func opLog(cause string) finds.Finding {
+	return finds.Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical", Cause: cause, Remedy: "r"}
 }
 
 // F-T1 (card): a finding outlives its writer.
 func TestFindingOutlivesItsWriter(t *testing.T) {
 	h := kvHub(t)
 	x, _ := kvIO(t, h)
-	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
+	if err := finds.Apply(x, []finds.Finding{opLog("no op log")}); err != nil {
 		t.Fatal(err)
 	}
 	h.Close()          // the writer's bus ends; the next read opens a new one
 	y, _ := kvIO(t, h) // another project tree: the hub holds the finding, no file
-	o, err := Open(y)
+	o, err := finds.Open(y)
 	if err != nil || len(o.Findings) != 1 || o.Findings[0].Cause != "no op log" {
 		t.Fatalf("after the writer closed: %+v %v", o, err)
 	}
@@ -101,7 +102,7 @@ func TestWatcherGetsTheCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []int
-	stop, err := p.Watch(FaultsName, func(v sio.Value) {
+	stop, err := p.Watch(finds.FaultsName, func(v sio.Value) {
 		if len(v.Messages) > 0 {
 			t.Errorf("the watcher got %d findings; want the counts only", len(v.Messages))
 		}
@@ -116,9 +117,9 @@ func TestWatcherGetsTheCounts(t *testing.T) {
 		do   func() error
 		want []int
 	}{
-		{"a new finding", func() error { return Apply(x, []Finding{opLog("no op log")}) }, []int{1}},
-		{"the same finding again", func() error { return Apply(x, []Finding{opLog("no op log")}) }, []int{1}},
-		{"the finding closed", func() error { return Resolve(x, "chk-039", ".se/op.log") }, []int{1, 0}},
+		{"a new finding", func() error { return finds.Apply(x, []finds.Finding{opLog("no op log")}) }, []int{1}},
+		{"the same finding again", func() error { return finds.Apply(x, []finds.Finding{opLog("no op log")}) }, []int{1}},
+		{"the finding closed", func() error { return finds.Resolve(x, "chk-039", ".se/op.log") }, []int{1, 0}},
 	} {
 		if err := errors.Join(c.do(), b.Settle()); err != nil || !slices.Equal(got, c.want) {
 			t.Fatalf("%s: the watcher got %v, %v; want %v", c.what, got, err, c.want)
@@ -129,27 +130,27 @@ func TestWatcherGetsTheCounts(t *testing.T) {
 // F-T3: before any write the value is unknown: Open says so, and se findings shows "?", never "0 open".
 func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	x, _ := kvIO(t, kvHub(t))
-	o, err := Open(x)
+	o, err := finds.Open(x)
 	if err != nil || o.Known || len(o.Findings) != 0 {
 		t.Fatalf("before a write: %+v %v; want unknown", o, err)
 	}
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
 		t.Fatalf("se findings: %q; want ? open", a.Result)
 	}
-	one := Finding{Rule: "chk-030", Path: "docs/a.md", Severity: "warning", Cause: "c", Remedy: "r"}
-	if err := Apply(x, []Finding{one}); err != nil { // one file was checked: it says nothing about the others
+	one := finds.Finding{Rule: "chk-030", Path: "docs/a.md", Severity: "warning", Cause: "c", Remedy: "r"}
+	if err := finds.Apply(x, []finds.Finding{one}); err != nil { // one file was checked: it says nothing about the others
 		t.Fatal(err)
 	}
-	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
+	if o, err := finds.Open(x); err != nil || o.Known || len(o.Findings) != 1 {
 		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
 	}
-	if err := Resolve(x, one.Rule, one.Path); err != nil {
+	if err := finds.Resolve(x, one.Rule, one.Path); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Whole(x, "", nil); err != nil { // a tree with no finding: only now 0 is known
 		t.Fatal(err)
 	}
-	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 0 {
+	if o, err := finds.Open(x); err != nil || !o.Known || len(o.Findings) != 0 {
 		t.Fatalf("after a check of the whole tree: %+v %v; want a known empty set", o, err)
 	}
 }
@@ -165,7 +166,7 @@ func TestOneCheckedFileIsNotTheTree(t *testing.T) {
 		}
 	}
 	check()
-	if o, err := Open(x); err != nil || o.Known || len(o.Findings) != 1 {
+	if o, err := finds.Open(x); err != nil || o.Known || len(o.Findings) != 1 {
 		t.Fatalf("after a check of one file: %+v %v; want its finding, and the rest unknown", o, err)
 	}
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") || !strings.Contains(a.Result, "docs/a.md") {
@@ -174,12 +175,12 @@ func TestOneCheckedFileIsNotTheTree(t *testing.T) {
 	if _, err := Whole(x, "", []string{"docs/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
+	if o, err := finds.Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
 		t.Fatalf("after a check of the whole tree: %+v %v; want the finding, known", o, err)
 	}
 	_ = tree.Seed("docs/a.md", []byte("They leverage it.\n"))
 	check()
-	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
+	if o, err := finds.Open(x); err != nil || !o.Known || len(o.Findings) != 1 {
 		t.Errorf("one file checked after the whole tree: %+v %v; want its finding, still known", o, err)
 	}
 
@@ -203,7 +204,7 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	if err != nil || len(r.Found) != 1 || r.Found[0].Path != "docs/a.md" {
 		t.Errorf("%+v %v; want the finding of the changed file", r, err)
 	}
-	if o, err := Open(x); err != nil || !o.Known || len(o.Findings) != 2 {
+	if o, err := finds.Open(x); err != nil || !o.Known || len(o.Findings) != 2 {
 		t.Errorf("after the push: %+v %v; want the findings of the whole tree, known", o, err)
 	}
 
@@ -218,7 +219,7 @@ func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 func TestBlockingReadsTheValue(t *testing.T) {
 	x, tree := kvIO(t, kvHub(t))
 	_ = tree.Seed("docs/a.md", []byte("---\nformat: x/1\n---\n# A\n"))
-	if err := Apply(x, []Finding{opLog("no op log")}); err != nil {
+	if err := finds.Apply(x, []finds.Finding{opLog("no op log")}); err != nil {
 		t.Fatal(err)
 	}
 	r, err := Blocking(x, []string{"docs/a.md"})
@@ -246,7 +247,7 @@ func TestTheLevelDecidesWhatStopsAPush(t *testing.T) {
 // F-T5: no findings file is written.
 func TestNoFindingsFile(t *testing.T) {
 	x, tree := kvIO(t, kvHub(t))
-	if err := ReportFinding(x, opLog("no op log")); err != nil {
+	if err := finds.ReportFinding(x, opLog("no op log")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tree.Read(".se/findings.json"); err == nil {
@@ -255,8 +256,8 @@ func TestNoFindingsFile(t *testing.T) {
 }
 
 // openOf gives the open findings of x; none when they cannot be read.
-func openOf(x sio.IO) []Finding {
-	o, _ := Open(x)
+func openOf(x sio.IO) []finds.Finding {
+	o, _ := finds.Open(x)
 	return o.Findings
 }
 

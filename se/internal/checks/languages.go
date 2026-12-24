@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/finds"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
@@ -43,7 +44,7 @@ func languagesOf(p string) []string {
 // languages gives the languages that the project names, read once for a run; a value of a chat does not count.
 func (t *checkRun) languages() []string {
 	if t.project.languages == nil {
-		v, _ := state.Read(t.x, state.Schema{languagesKey: ""}, "").Get(languagesKey)
+		v, _ := state.Read(t.X, state.Schema{languagesKey: ""}, "").Get(languagesKey)
 		text, _ := v.Value.(string)
 		t.project.languages = append([]string{}, strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return r == ',' || r == ' ' })...)
 	}
@@ -54,13 +55,13 @@ func (t *checkRun) languages() []string {
 var needsC = regexp.MustCompile(`(?m)^(?:import\s+|\s+)"C"\s*(?://.*|/\*.*)?$`)
 
 // newLanguage gives the finding of a file whose language the project does not name.
-func newLanguage(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func newLanguage(_ sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
 	named := t.languages()
 	if len(named) == 0 || items.Planted(p) {
 		return nil
 	}
-	is := func(l, why string) []Finding {
-		return []Finding{{Line: 1, Cause: why + ", and the languages of this project are " + strings.Join(named, ", "),
+	is := func(l, why string) []finds.Finding {
+		return []finds.Finding{{Line: 1, Cause: why + ", and the languages of this project are " + strings.Join(named, ", "),
 			Remedy: "write it in one of these; or let the person decide, record the decision and add " + l + " to the setting " + languagesKey}}
 	}
 	ls := languagesOf(p)

@@ -8,6 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -19,12 +22,12 @@ import (
 // finding wherever it sits, for SE is down (C25, CR-6 E1).
 type Report struct {
 	Result
-	Blocking []Finding
+	Blocking []finds.Finding
 	Waits    string // the looks that wait for the yes of the person, with what the agent says of each; "" for none
 }
 
 // Count gives the number of findings of the severity.
-func Count(fs []Finding, severity string) int {
+func Count(fs []finds.Finding, severity string) int {
 	n := 0
 	for _, f := range fs {
 		if f.Severity == severity {
@@ -48,7 +51,7 @@ func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (
 		if err != nil {
 			return res, err
 		}
-		i := slices.IndexFunc(res.Missed, func(m Missed) bool { return m.Later && slices.ContainsFunc(m.Rules, counts) })
+		i := slices.IndexFunc(res.Missed, func(m looks.Missed) bool { return m.Later && slices.ContainsFunc(m.Rules, counts) })
 		if i < 0 {
 			return res, nil
 		}
@@ -74,8 +77,8 @@ func Release(x sio.IO) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	in := state.Read(x, Settings(), "")
-	return sure(x, func() (Result, error) { return anew(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
+	in := state.Read(x, finds.Settings(), "")
+	return sure(x, func() (Result, error) { return anew(x, "", files) }, func(id string) bool { l, on := finds.Level(in, id, ""); return on && l != "info" })
 }
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise
@@ -85,12 +88,12 @@ func Release(x sio.IO) (Result, error) {
 func Blocking(x sio.IO, changed []string) (Report, error) {
 	var r Report
 	chat := x.Harness.Caller(x.Env).Chat
-	ok, err := checked(x)
+	ok, err := finds.Checked(x)
 	if err != nil {
 		return r, err
 	}
 	if !ok {
-		tree, err := Tree(x.VCS)
+		tree, err := worktree.Tree(x.VCS)
 		if err != nil {
 			return r, err
 		}
@@ -98,37 +101,37 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 			return r, err
 		}
 	}
-	in := state.Read(x, Settings(), chat)
+	in := state.Read(x, finds.Settings(), chat)
 	if r.Result, err = sure(x, func() (Result, error) { return Paths(x, chat, changed) }, func(id string) bool {
-		l, on := level(in, id, "")
+		l, on := finds.Level(in, id, "")
 		return on && (l == "error" || l == "critical")
 	}); err != nil {
 		return r, err
 	}
-	var o OpenFindings
+	var o finds.OpenFindings
 	if len(changed) > 0 { // no path stands for every path
-		if o, err = openAt(x, "", changed...); err != nil {
+		if o, err = finds.OpenAt(x, "", changed...); err != nil {
 			return r, err
 		}
-		o.Findings = InForce(x, o.Findings) // they were kept at the levels of whoever ran the check: here those of this chat count (F11)
+		o.Findings = finds.InForce(x, o.Findings) // they were kept at the levels of whoever ran the check: here those of this chat count (F11)
 	}
-	stop, err := critical(x)
+	stop, err := finds.Worst(x)
 	if err != nil {
 		return r, err
 	}
 	// Every open look stops a push, also on a file that the push does not hold: it is open because of this push. The kept
 	// findings of the rule can be of the tree before the merge.
-	o.Findings = slices.DeleteFunc(o.Findings, func(f Finding) bool { return f.Rule == lookRule })
-	open, err := Looks(x)
+	o.Findings = slices.DeleteFunc(o.Findings, func(f finds.Finding) bool { return f.Rule == finds.LookRule })
+	open, err := looks.Looks(x)
 	if err != nil {
 		return r, err
 	}
-	if head, rows := preparedLines(open); len(rows) > 0 {
+	if head, rows := looks.PreparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
-	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
+	if severity, on := finds.Level(state.Read(x, finds.Settings(), chat), finds.LookRule, ""); on {
 		for _, l := range open {
-			f := l.finding()
+			f := l.Finding()
 			if l.Prepared != "" { // it waits for the person, who reads it with the work
 				r.Found = append(r.Found, f)
 				continue
@@ -141,18 +144,18 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 		}
 	}
 	for _, f := range r.Found { // the code of a project with no item, when a person made that an error: it is kept for the whole tree
-		if f.Path == codePath && (f.Severity == "error" || f.Severity == "critical") {
+		if f.Path == looks.CodePath && (f.Severity == "error" || f.Severity == "critical") {
 			r.Blocking = append(r.Blocking, f)
 		}
 	}
-	stop = slices.DeleteFunc(stop, func(f Finding) bool { return slices.Contains(changed, f.Path) })
+	stop = slices.DeleteFunc(stop, func(f finds.Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
 		mine := slices.Contains(changed, f.Path)
 		if f.Severity != "critical" && f.Severity != "error" {
 			continue
 		}
 		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
-			if err := keepFindings(x, f.Path, nil, nil); err != nil {
+			if err := finds.KeepFindings(x, f.Path, nil, nil); err != nil {
 				return r, err
 			}
 			continue
@@ -167,29 +170,29 @@ func Findings(x sio.IO, args []string) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--open" { // the open findings are the only list (C05)
 		return cli.Refuse(errid.CliUsage, "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
-	o, err := Open(x)
+	o, err := finds.Open(x)
 	if err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 	}
 	n := unknown()
 	lacks := n.Error() + "; " + n.Remedy
 	if !o.Known { // the first command after a start of the hub
-		begun, why := Begun(x)
+		begun, why := looks.Begun(x)
 		if begun {
-			if o, err = Open(x); err != nil {
+			if o, err = finds.Open(x); err != nil {
 				return cli.Fail(errid.ChecksFindings, "cannot read the findings ("+err.Error()+")", "run se findings --open again: se starts the hub")
 			}
 		}
 		lacks = cmp.Or(why, lacks)
 	}
-	in, off := split(x, o.Findings)
+	in, off := finds.Split(x, o.Findings)
 	o.Findings = in
 	head := fmt.Sprintf("%d open", len(o.Findings))
 	if !o.Known { // SE's own faults are known before any check ran
 		head = "? open: " + lacks
 	}
 	var counts []string
-	for _, s := range severities() {
+	for _, s := range finds.Severities() {
 		if n := Count(o.Findings, s); n > 0 {
 			counts = append(counts, fmt.Sprintf("%d %s", n, s))
 		}
@@ -206,7 +209,7 @@ func Findings(x sio.IO, args []string) cli.Answer {
 }
 
 // leftLines gives one line per rule that the check of the whole tree left out.
-func leftLines(fs []Finding) []string {
+func leftLines(fs []finds.Finding) []string {
 	var out []string
 	for _, f := range fs {
 		out = append(out, f.Rule+" "+f.Cause+"; remedy: "+f.Remedy)
@@ -229,10 +232,10 @@ func First(x sio.IO, most int) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
-	if ok, err := checked(x); ok || err != nil {
+	if ok, err := finds.Checked(x); ok || err != nil {
 		return err
 	}
-	ps, err := Tree(x.VCS)
+	ps, err := worktree.Tree(x.VCS)
 	if err != nil || most > 0 && len(ps) > most {
 		return err
 	}

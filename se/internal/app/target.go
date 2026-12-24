@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/checks/looks"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -126,7 +128,7 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 	if err != nil {
 		return "", nil
 	}
-	clipped, cut, err := checks.Clipped(x)
+	clipped, cut, err := looks.Clipped(x)
 	if err != nil {
 		return "", err
 	}
@@ -146,7 +148,7 @@ const cutPages = ".se/review/"
 // withoutBacklog gives what of the files of the brief is in the backlog, and writes a copy of each page that holds some of it.
 // The report of the gate stays whole: the reviewer writes in it.
 func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string, []byte) ([]byte, bool)) (gone []string, copies []process.Copy, err error) {
-	files, err := checks.Tree(x.VCS)
+	files, err := worktree.Tree(x.VCS)
 	if err != nil {
 		return nil, nil, err
 	}

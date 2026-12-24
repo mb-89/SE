@@ -5,6 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
+	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
 )
@@ -25,12 +29,12 @@ func branch(f12 string) map[string]string {
 }
 
 // graphFrom gives the graph of the files.
-func graphFrom(fs map[string]string) *graph {
-	var ns []Node
+func graphFrom(fs map[string]string) *trace.Graph {
+	var ns []trace.Node
 	for p, s := range fs {
-		ns = append(ns, nodesOf(p, []byte(s), nil)...)
+		ns = append(ns, trace.NodesOf(p, []byte(s), nil)...)
 	}
-	return newGraph(ns)
+	return trace.NewGraph(ns)
 }
 
 const backlogged = "state: backlogged\nreason: not for the first customer\n"
@@ -40,7 +44,7 @@ const backlogged = "state: backlogged\nreason: not for the first customer\n"
 func TestClipRemovesBranch(t *testing.T) {
 	g := graphFrom(branch(backlogged))
 	want := []string{"D4", "D5", "F12", "lamp.py", "tests/test_lamp.py::test_lamp"}
-	tr := traceOf(g, nil)
+	tr := looks.TraceOf(g, nil)
 	if !slices.Equal(tr.Clipped, want) {
 		t.Errorf("clipped %v; want %v", tr.Clipped, want)
 	}
@@ -53,10 +57,10 @@ func TestClipRemovesBranch(t *testing.T) {
 		t.Errorf("the rest: %v", tr.Links)
 	}
 	x := ruleWorld(t, branch(backlogged))
-	if a := Trace(x, []string{"F12"}); a.Kind != cli.Done || a.Result != "F12 is in the backlog, and out of the trace; with it: D4, D5, lamp.py, tests/test_lamp.py::test_lamp" {
+	if a := looks.Trace(x, []string{"F12"}); a.Kind != cli.Done || a.Result != "F12 is in the backlog, and out of the trace; with it: D4, D5, lamp.py, tests/test_lamp.py::test_lamp" {
 		t.Errorf("se trace F12: %+v", a)
 	}
-	if a := Trace(x, []string{"D4"}); a.Result != "D4 is in the backlog, and out of the trace" { // no mark of its own
+	if a := looks.Trace(x, []string{"D4"}); a.Result != "D4 is in the backlog, and out of the trace" { // no mark of its own
 		t.Errorf("se trace D4: %+v", a)
 	}
 	a := Check(x, []string{"--trace"}).Result
@@ -65,7 +69,7 @@ func TestClipRemovesBranch(t *testing.T) {
 			t.Errorf("se check --trace names %s:\n%s", id, a)
 		}
 	}
-	if got := traceOf(graphFrom(branch("")), nil).Clipped; len(got) != 0 {
+	if got := looks.TraceOf(graphFrom(branch("")), nil).Clipped; len(got) != 0 {
 		t.Errorf("nothing is in the backlog: %v", got)
 	}
 }
@@ -77,7 +81,7 @@ func TestLinkInIsError(t *testing.T) {
 	fs["docs/design/D6.md"] = "---\nid: D6\nkind: element\nserves: [F13, F12]\n---\n\nThe switch.\n"
 	fs["both.py"] = "# serves: D7, D4\n"
 	var got []string
-	for _, f := range linksIntoBacklog(graphFrom(fs)) {
+	for _, f := range trace.LinksIntoBacklog(graphFrom(fs)) {
 		got = append(got, f.Cause+"; "+f.Remedy)
 	}
 	want := []string{
@@ -87,11 +91,11 @@ func TestLinkInIsError(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if levels()[string(errid.TraceClipped)] != "error" {
-		t.Errorf("the level is %s", levels()[string(errid.TraceClipped)])
+	if finds.Levels()[string(errid.TraceClipped)] != "error" {
+		t.Errorf("the level is %s", finds.Levels()[string(errid.TraceClipped)])
 	}
 	x := ruleWorld(t, fs)
-	tree, err := Tree(x.VCS)
+	tree, err := worktree.Tree(x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +109,7 @@ func TestLinkInIsError(t *testing.T) {
 }
 
 func TestLinkOutIsIgnored(t *testing.T) {
-	if got := linksIntoBacklog(graphFrom(branch(backlogged))); len(got) != 0 {
+	if got := trace.LinksIntoBacklog(graphFrom(branch(backlogged))); len(got) != 0 {
 		t.Errorf("%+v", got)
 	}
 }
@@ -115,10 +119,10 @@ func TestUnbacklogAParentKeepsTheChild(t *testing.T) {
 	fs := branch("")
 	fs["docs/design/D5.md"] = strings.Replace(fs["docs/design/D5.md"], "serves:", backlogged+"serves:", 1)
 	g := graphFrom(fs)
-	if got := g.clipped; !slices.Equal(got, []string{"D5", "lamp.py"}) {
+	if got := g.Clipped; !slices.Equal(got, []string{"D5", "lamp.py"}) {
 		t.Errorf("clipped %v", got)
 	}
-	if _, _, ok := g.find("D4"); !ok {
+	if _, _, ok := g.Find("D4"); !ok {
 		t.Error("D4 is not back")
 	}
 }
@@ -130,7 +134,7 @@ func TestClipOfACircle(t *testing.T) {
 	}
 	g := graphFrom(map[string]string{"docs/F12.md": "---\nid: F12\nkind: requirement\n" + backlogged + "---\n",
 		"docs/A1.md": item("A1", "A2, F12"), "docs/A2.md": item("A2", "A1"), "docs/B1.md": item("B1", "B2"), "docs/B2.md": item("B2", "B1")})
-	if got := g.clipped; !slices.Equal(got, []string{"F12"}) {
+	if got := g.Clipped; !slices.Equal(got, []string{"F12"}) {
 		t.Errorf("clipped %v; want F12 alone: A1 and A2 hold each other", got)
 	}
 }
@@ -148,7 +152,7 @@ func TestBacklogAndBackOpensNoLook(t *testing.T) {
 	pushed(t, x)
 	for _, m := range []string{"", backlogged, ""} {
 		mark(m)
-		if ls, err := Looks(x); err != nil || len(ls) != 0 {
+		if ls, err := looks.Looks(x); err != nil || len(ls) != 0 {
 			t.Errorf("mark %q: %v %v", m, ls, err)
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
 	"se/internal/cli"
 )
 
@@ -17,7 +18,7 @@ func TestAReleaseLooksAnew(t *testing.T) {
 		t.Fatalf("se check --all: %+v; want what the hub keeps, else this test shows nothing", a)
 	}
 	r, err := Release(w.x)
-	if err != nil || !slices.ContainsFunc(r.Found, func(f Finding) bool { return f.Rule == "chk-030" && f.Path == "docs/a.md" }) {
+	if err != nil || !slices.ContainsFunc(r.Found, func(f finds.Finding) bool { return f.Rule == "chk-030" && f.Path == "docs/a.md" }) {
 		t.Errorf("a release finds %+v, %v; want the link that goes nowhere", r.Found, err)
 	}
 	if got := w.open(); !slices.Equal(got, []string{"chk-030 docs/a.md"}) {
@@ -30,7 +31,7 @@ func TestAReleaseFindsWhatAFileThatWentBreaks(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/a.md": "See [it](b.md).\n", "docs/b.md": "B.\n"})
 	w.disk().Delete("docs/b.md") // and the watcher misses it
 	r, err := Release(w.x)
-	if err != nil || !slices.ContainsFunc(r.Found, func(f Finding) bool { return f.Rule == "chk-030" && f.Path == "docs/a.md" }) {
+	if err != nil || !slices.ContainsFunc(r.Found, func(f finds.Finding) bool { return f.Rule == "chk-030" && f.Path == "docs/a.md" }) {
 		t.Errorf("a release finds %+v, %v; want the link that goes nowhere", r.Found, err)
 	}
 	if got := w.open(); !slices.Equal(got, []string{"chk-030 docs/a.md"}) {

@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"strings"
@@ -78,7 +78,7 @@ func TestWhatIsAChangeOfAText(t *testing.T) {
 		{"< 5 ms", "> 5 ms", false},
 		{"the door opens", "the door never opens", false},
 	} {
-		if got := plain(c.was) == plain(c.now); got != c.same {
+		if got := Plain(c.was) == Plain(c.now); got != c.same {
 			t.Errorf("%q and %q: the same %v; want %v", c.was, c.now, got, c.same)
 		}
 	}

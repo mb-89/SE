@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/finds"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -67,7 +68,7 @@ func TestProseFindings(t *testing.T) {
 // CR-13 #829: a finding of chk-037 that Vale left on a prose file closes at the next check: no tool runs.
 func TestProseClosesToolFinding(t *testing.T) {
 	x, _ := proseWorld(t, "", "# A\n")
-	if err := Apply(x, []Finding{{Rule: "chk-037", Path: "docs/a.md", Severity: "warning", Cause: "Vale is not installed", Remedy: "r"}}); err != nil {
+	if err := finds.Apply(x, []finds.Finding{{Rule: "chk-037", Path: "docs/a.md", Severity: "warning", Cause: "Vale is not installed", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
 	if a := Check(x, []string{"docs/a.md"}); a.Result != "0 findings" {

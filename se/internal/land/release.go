@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"se/internal/checks/finds"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/sentinel/sentinelname"
 	"slices"
@@ -220,7 +221,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	settings := state.OffDefault(x, schema)
 	var found []api.Finding
-	o, err := checks.Open(x)
+	o, err := finds.Open(x)
 	if err != nil {
 		return stopped(err, "read the open findings")
 	}
@@ -229,17 +230,17 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			found = append(found, api.Closed(f.Rule, f.Path))
 		}
 	}
-	if err := checks.Apply(x, append(found, suite.Found...)); err != nil {
+	if err := finds.Apply(x, append(found, suite.Found...)); err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot keep the findings of the settings ("+err.Error()+")", "se release again")
 	}
-	if o, err = checks.Open(x); err != nil {
+	if o, err = finds.Open(x); err != nil {
 		return stopped(err, "read the open findings")
 	}
-	open := slices.DeleteFunc(o.Findings, func(f checks.Finding) bool {
+	open := slices.DeleteFunc(o.Findings, func(f finds.Finding) bool {
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})
-	others, err := checks.Beside(x) // such as a setting that SE does not know: the project meant something, and the release would not do it
+	others, err := finds.Beside(x) // such as a setting that SE does not know: the project meant something, and the release would not do it
 	if err != nil {
 		return stopped(err, "read the open findings")
 	}
@@ -454,7 +455,7 @@ func stopped(err error, what string) cli.Answer {
 }
 
 // findingsCause names the open findings that stop a release (F16): their count, then each with its cause.
-func findingsCause(fs []checks.Finding) string {
+func findingsCause(fs []finds.Finding) string {
 	var each []string
 	for _, f := range fs {
 		s := f.Rule + " " + f.Severity + " in " + at(f)
@@ -544,7 +545,7 @@ func bump(a, b [3]int) string {
 // release branch with the pushes to dev since the last tag, what passed, the tests run and reused, the languages
 // whose tests did not run (chk-042 switched off), the tests that skipped themselves, the project settings off their
 // defaults, the pushes to dev under chat settings and the open high risks.
-func report(version, kind, branch, main string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []checks.Finding) []string {
+func report(version, kind, branch, main string, since []sio.Commit, suite testsel.Outcome, settings, risks []string, open []finds.Finding) []string {
 	pushes := 0
 	var chat []string
 	for _, c := range since {
@@ -634,7 +635,7 @@ func orNone(items []string, sep string) string {
 
 // refuseRelease refuses a release with open findings, or a suite that failed or did not end, else answers Done. Failed suite-only tests
 // are logged as suite-only=<ids> on either refusal, so the next se retro is an overhaul (C32 use 5, F25).
-func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
+func refuseRelease(open []finds.Finding, suite testsel.Outcome) cli.Answer {
 	var a cli.Answer
 	ids := suite.FailedIDs()
 	switch {

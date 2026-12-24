@@ -3,6 +3,8 @@ package checks
 import (
 	"encoding/json"
 	"reflect"
+	"se/internal/checks/finds"
+	"se/internal/checks/trace"
 	"se/internal/errid"
 	"slices"
 	"strings"
@@ -257,11 +259,11 @@ func TestARetroReportInTheRepository(t *testing.T) {
 func TestRulesTakeWindowsLineEnds(t *testing.T) {
 	page := "---\nid: R1\nkind: requirement\nstate: done\nserves: [F1, F2]\n---\n# T\n"
 	win := strings.ReplaceAll(page, "\n", "\r\n")
-	was, ok := itemOf([]byte(page))
-	if now, here := itemOf([]byte(win)); !ok || !here || !reflect.DeepEqual(now, was) {
+	was, ok := trace.ItemOf([]byte(page))
+	if now, here := trace.ItemOf([]byte(win)); !ok || !here || !reflect.DeepEqual(now, was) {
 		t.Errorf("the item is %+v %v; want %+v", now, here, was)
 	}
-	found := []Finding{{Cause: "old"}}
+	found := []finds.Finding{{Cause: "old"}}
 	if a, b := byFile(nil, "", []byte(page), found), byFile(nil, "", []byte(win), found); !slices.Equal(a, b) {
 		t.Errorf("another checkout makes the finding a new one: %q and %q", a, b)
 	}

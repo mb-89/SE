@@ -1,4 +1,4 @@
-package checks
+package joinloss
 
 import (
 	"strings"

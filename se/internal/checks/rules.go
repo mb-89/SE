@@ -11,6 +11,9 @@ import (
 	"strings"
 
 	"se/internal/api"
+	"se/internal/checks/finds"
+	"se/internal/checks/trace"
+	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
@@ -26,23 +29,23 @@ const templatesDir = "templates/"
 // untraced is chk-028 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
 // backlogged item is clipped from it (F53.b). A code file in a module's folder traces to its module: a module of
 // modules.yaml, or an element with a manifest.
-func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
-	name, to := tracesOf(p, b)
+func untraced(_ sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
+	name, to := trace.TracesOf(p, b)
 	if name == "" {
 		return nil
 	}
 	code := path.Ext(p) != ".md"
 	inModule := func() bool { return t.inModule(p) }
-	bare := func() []Finding { // no line of the code names an item
+	bare := func() []finds.Finding { // no line of the code names an item
 		if inModule() {
 			return nil
 		}
-		doc, ok := t.shaped(p, b)
+		doc, ok := t.Shaped(p, b)
 		if ok {
 			return nil
 		}
 		if doc != "" {
-			return []Finding{{Cause: p + " serves no requirement that a document names",
+			return []finds.Finding{{Cause: p + " serves no requirement that a document names",
 				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it; a script for once goes into .se/scratch/"}}
 		}
 		remedy := "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"
@@ -54,27 +57,27 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 				remedy = t.firstItem()
 			}
 		}
-		return []Finding{{Cause: p + " has no serves line", Remedy: remedy}}
+		return []finds.Finding{{Cause: p + " has no serves line", Remedy: remedy}}
 	}
 	if code && to == nil {
 		return bare()
 	}
-	module := slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) })
+	module := slices.ContainsFunc(t.modules(""), func(m worktree.Module) bool { return slices.Contains(to, m.Name) })
 	if module && !slices.ContainsFunc(to, vc.ItemForm) {
 		return nil
 	}
-	switch one, ok := t.holds(string(errid.TraceNothing), traceIDs(to)); {
+	switch one, ok := t.holds(string(errid.TraceNothing), trace.TraceIDs(to)); {
 	case !ok:
 		return nil
 	case one || module:
 		return t.unknown(p, to)
 	}
-	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
+	if code && len(trace.Comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
 		return nil
 	}
 	if code {
-		read := t.document
-		if _, ok := t.shaped(p, b); ok || slices.ContainsFunc(to, func(id string) bool { return wstate.Defines(t.outputs(), id, read) }) {
+		read := t.Document
+		if _, ok := t.Shaped(p, b); ok || slices.ContainsFunc(to, func(id string) bool { return wstate.Defines(t.Outputs(), id, read) }) {
 			return t.unknown(p, to) // R1 of docs/need.md: a line in a document, and no item of its own
 		}
 	}
@@ -88,18 +91,18 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	if len(to) > 0 {
 		cause += " (no item " + strings.Join(to, ", ") + ")"
 	}
-	return []Finding{{Cause: cause, Remedy: remedy}}
+	return []finds.Finding{{Cause: cause, Remedy: remedy}}
 }
 
 // aRetro is the rule retro.tracked: a file that is a retro report is a finding.
-func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
-	return []Finding{{Cause: "a retro report is in the repository", Remedy: retro.Out}}
+func aRetro(sio.IO, *checkRun, string, []byte) []finds.Finding {
+	return []finds.Finding{{Cause: "a retro report is in the repository", Remedy: retro.Out}}
 }
 
 // firstItem gives the remedy of the code of a project with no item: a line in the document of the process that defines its
 // items, else a page.
 func (t *checkRun) firstItem() string {
-	for _, h := range t.outputs() {
+	for _, h := range t.Outputs() {
 		for _, n := range h.Names {
 			if strings.HasSuffix(n.From, "/") { // the items of the full process are pages
 				continue
@@ -112,17 +115,17 @@ func (t *checkRun) firstItem() string {
 
 // inModule says whether a module of the project holds the file p: it is the trace of its files.
 func (t *checkRun) inModule(p string) bool {
-	_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
+	_, in := worktree.ModuleOf(append(t.modules(""), t.elements()...), p)
 	return in
 }
 
 // unknown is the part of chk-028 for a file that serves something: the IDs of its line to that no item has (gone). An ID is
 // silent while the project holds none of its kind, for nothing tells then that it is wrong.
-func (t *checkRun) unknown(p string, to []string) []Finding {
+func (t *checkRun) unknown(p string, to []string) []finds.Finding {
 	var out []string
-	for _, id := range t.gone(to) {
-		t.rests.kinds = append(t.rests.kinds, items.Letters(id))
-		if t.kinds[items.Letters(id)] {
+	for _, id := range t.Gone(to) {
+		t.Rests.Kinds = append(t.Rests.Kinds, items.Letters(id))
+		if t.Kinds[items.Letters(id)] {
 			out = append(out, id)
 		}
 	}
@@ -138,7 +141,7 @@ func (t *checkRun) unknown(p string, to []string) []Finding {
 		s = "s"
 	}
 	list := strings.Join(out, ", ")
-	return []Finding{{Cause: p + ":" + word + list + noItemHas + s + " " + list,
+	return []finds.Finding{{Cause: p + ":" + word + list + trace.NoItemHas + s + " " + list,
 		Remedy: "write the ID of the item it serves; or drop the link"}}
 }
 
@@ -157,20 +160,20 @@ func headings(b []byte) []string {
 func isModel(p string) bool { return path.Dir(p)+"/" == state.ModelPath && path.Ext(p) == ".cue" }
 
 // modelFault is prc-002: the place at which the process model does not load. The other rules check all the same.
-func modelFault(_ sio.IO, t *checkRun, p string, _ []byte) []Finding {
-	if t.steps(); t.fault.Path != p && (t.fault.Path == "" || isModel(t.fault.Path)) { // a fault of no one file stands at each
+func modelFault(_ sio.IO, t *checkRun, p string, _ []byte) []finds.Finding {
+	if t.Steps(); t.Fault.Path != p && (t.Fault.Path == "" || isModel(t.Fault.Path)) { // a fault of no one file stands at each
 		return nil
 	}
-	return []Finding{{Line: t.fault.Line, Cause: t.fault.Cause, Remedy: t.fault.Remedy}}
+	return []finds.Finding{{Line: t.Fault.Line, Cause: t.Fault.Cause, Remedy: t.Fault.Remedy}}
 }
 
 // templateGap is chk-032 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
-func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
-	if !t.se() {
+func templateGap(x sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
+	if !t.IsSE() {
 		return nil
 	}
-	s, ok := state.Owner(t.steps(), p)
+	s, ok := state.Owner(t.Steps(), p)
 	if !ok || s.Template == "" {
 		return nil
 	}
@@ -178,14 +181,14 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	template, err := x.Files.Read(tp)
 	if err != nil {
 		if !errors.Is(err, sio.ErrNotFound) {
-			t.miss(string(errid.StepHeading), err)
+			t.Miss(string(errid.StepHeading), err)
 		}
 		return nil
 	}
-	var out []Finding
+	var out []finds.Finding
 	for _, h := range headings(template) {
 		if !slices.Contains(headings(b), h) {
-			out = append(out, Finding{Cause: fmt.Sprintf("heading %q of %s is missing", h, tp),
+			out = append(out, finds.Finding{Cause: fmt.Sprintf("heading %q of %s is missing", h, tp),
 				Remedy: "add the heading " + h + " to " + p})
 		}
 	}
@@ -193,10 +196,10 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 }
 
 // blockUse is chk-033 (C17, F38): each line of a code file with an entry of another module's block list.
-func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
 	ms := t.modules(string(errid.ModuleBlock))
-	own, _ := ModuleOf(ms, p)
-	var out []Finding
+	own, _ := worktree.ModuleOf(ms, p)
+	var out []finds.Finding
 	for _, m := range ms {
 		for _, e := range m.Blocks {
 			if m.Name == own.Name || e == "" {
@@ -213,7 +216,7 @@ func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 				} else {
 					continue // the same line holds it twice
 				}
-				out = append(out, Finding{Line: line, Cause: "holds " + e + " of " + m.Name + "'s block list",
+				out = append(out, finds.Finding{Line: line, Cause: "holds " + e + " of " + m.Name + "'s block list",
 					Remedy: "call the module " + m.Name + " instead"})
 			}
 		}
@@ -223,17 +226,17 @@ func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 
 // staleSuite is chk-036 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
 // passed against the real module (E7 keeps that pass).
-func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
-	m, ok := ModuleOf(t.modules(string(errid.TestRealOld)), p)
+func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []finds.Finding {
+	m, ok := worktree.ModuleOf(t.modules(string(errid.TestRealOld)), p)
 	if !ok || !m.IO {
 		return nil
 	}
-	t.rests.suite = m.Name
+	t.Rests.Suite = m.Name
 	stale, asked := t.stale[m.Name]
 	if !asked {
 		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
 		v, err := api.Call(x, "E7.io_stale", args)
-		t.miss(string(errid.TestRealOld), err)
+		t.Miss(string(errid.TestRealOld), err)
 		stale = v == true
 		if err == nil { // else the next file of the module tells it too
 			t.stale[m.Name] = stale
@@ -242,13 +245,13 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	if !stale {
 		return nil
 	}
-	return []Finding{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",
+	return []finds.Finding{{Cause: "module " + m.Name + " changed since its suite last passed against the real module",
 		Remedy: "run " + m.Suite + " against the real module"}}
 }
 
 // untested is chk-035 (C17, F39): each contract use and error of the project's contracts that no test names in a
 // comment line `serves: <C..>.u<n>`.
-func untested(_ sio.IO, t *checkRun, _ string, b []byte) []Finding {
+func untested(_ sio.IO, t *checkRun, _ string, b []byte) []finds.Finding {
 	var doc struct {
 		Contracts map[string]struct{ Uses, Errors []string } `json:"contracts"`
 	}
@@ -256,7 +259,7 @@ func untested(_ sio.IO, t *checkRun, _ string, b []byte) []Finding {
 		return nil
 	}
 	served := t.serves()
-	var out []Finding
+	var out []finds.Finding
 	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
 		c := doc.Contracts[id]
 		for _, l := range []struct {
@@ -265,7 +268,7 @@ func untested(_ sio.IO, t *checkRun, _ string, b []byte) []Finding {
 		}{{"u", len(c.Uses)}, {"e", len(c.Errors)}} {
 			for n := 1; n <= l.n; n++ {
 				if u := fmt.Sprintf("%s.%s%d", id, l.kind, n); !served[u] {
-					out = append(out, Finding{Line: lineOf(b, `"`+id+`"`), Cause: u + " has no test",
+					out = append(out, finds.Finding{Line: trace.LineOf(b, `"`+id+`"`), Cause: u + " has no test",
 						Remedy: "add a test with the comment line serves: " + u})
 				}
 			}

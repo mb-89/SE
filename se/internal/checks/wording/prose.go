@@ -1,4 +1,4 @@
-package checks
+package wording
 
 import (
 	"fmt"
@@ -18,7 +18,7 @@ import (
 // header row (F32.d).
 
 // proseRules are the prose rules (F32), each with its own level.
-func proseRules() []string {
+func ProseRules() []string {
 	return []string{string(errid.ProseSentence), string(errid.ProseWords), string(errid.ProseTable), string(errid.ReportAnswer)}
 }
 
@@ -80,7 +80,7 @@ func blank(re *regexp.Regexp, s string) string {
 
 // codeless gives the lines of a Markdown text with its code spans blanked; a line of a fenced code block, and with
 // front one of the front matter, is "" and ok false.
-func codeless(b []byte, front bool) (lines []string, ok []bool) {
+func Codeless(b []byte, front bool) (lines []string, ok []bool) {
 	lines = strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	ok = make([]bool, len(lines))
 	fence, inFront := "", front && strings.TrimSpace(lines[0]) == "---" // the marks that began the code block
@@ -126,8 +126,8 @@ type at struct {
 // Prose gives the breaks of the prose rules in a Markdown text, by line: a sentence of more than 25 words (on the
 // line where it starts), each word of SE's list, a table without its header row (on its first line), and a research report
 // that does not answer first. Code is not prose. The findings have their rule and no severity (the level in force sets it).
-func Prose(b []byte) []api.Finding {
-	lines, ok := codeless(b, true)
+func Check(b []byte) []api.Finding {
+	lines, ok := Codeless(b, true)
 	found := tables(strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n"), lines, ok)
 	words := compileWords()
 	for i, l := range lines {

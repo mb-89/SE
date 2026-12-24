@@ -1,6 +1,7 @@
-package checks
+package wording
 
 import (
+	"se/internal/checks/finds"
 	"se/internal/errid"
 	"slices"
 	"strconv"
@@ -35,7 +36,7 @@ func TestProseWords(t *testing.T) {
 		{"See [the file](leverage.md).", ""},
 		{"Our leverages and canonicals.", `replace "leverages" with "use"`},
 	} {
-		found := Prose([]byte(c.text))
+		found := Check([]byte(c.text))
 		var got []string
 		for _, f := range found {
 			got = append(got, f.Remedy)
@@ -93,7 +94,7 @@ func TestProseSentences(t *testing.T) {
 		{"(It ran.) " + short, nil},
 	} {
 		var got []int
-		for _, f := range Prose([]byte(c.text)) {
+		for _, f := range Check([]byte(c.text)) {
 			if strings.HasPrefix(f.Cause, "SE.Sentences") {
 				got = append(got, f.Line)
 			}
@@ -136,8 +137,8 @@ func TestProseTables(t *testing.T) {
 		"a fenced table":       {"```\n| port | 80 |\n| host | a |\n```\n", "", "", 0},
 		"no table":             {"|x| is the size of x.\n", "", "", 0},
 	} {
-		var found []Finding
-		for _, f := range Prose([]byte(c.text)) {
+		var found []finds.Finding
+		for _, f := range Check([]byte(c.text)) {
 			if strings.HasPrefix(f.Cause, "SE.Tables") {
 				found = append(found, f)
 			}
@@ -152,7 +153,7 @@ func TestProseTables(t *testing.T) {
 			t.Errorf("%s: %+v; want line %d, %s, %s", name, found, c.line, c.cause, c.remedy)
 		}
 	}
-	if e, _ := Expectation("chk-031"); !strings.HasSuffix(e, "each table has a header row (Key and Value on a key-value table)") {
+	if e, _ := finds.Expectation("chk-031"); !strings.HasSuffix(e, "each table has a header row (Key and Value on a key-value table)") {
 		t.Errorf("the expectation of the prose rule is %q", e)
 	}
 }
@@ -177,7 +178,7 @@ func TestResearchReportAnswersFirst(t *testing.T) {
 		"the end of the file is one": {report + "Shall we take B?", []string{"6 opens"}},
 	} {
 		var got []string
-		for _, f := range Prose([]byte(c.text)) {
+		for _, f := range Check([]byte(c.text)) {
 			if f.Rule == string(errid.ReportAnswer) {
 				word := "opens"
 				if strings.Contains(f.Cause, "asks") {

@@ -2,6 +2,7 @@ package checks
 
 import (
 	"maps"
+	"se/internal/checks/finds"
 	"slices"
 	"strings"
 	"testing"
@@ -56,17 +57,19 @@ func TestEachRemedyEnds(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			now := maps.Clone(c.start)
-			open := func() []Finding {
+			open := func() []finds.Finding {
 				r := ruleWorld(t, now)
 				a := Check(r, []string{"--all"})
-				fs, err := Open(r)
+				fs, err := finds.Open(r)
 				if err != nil {
 					t.Fatalf("%v %+v", err, a)
 				}
-				return slices.DeleteFunc(fs.Findings, func(f Finding) bool { return f.Severity == "info" || f.Rule == toolRule || f.Path == TreePath })
+				return slices.DeleteFunc(fs.Findings, func(f finds.Finding) bool {
+					return f.Severity == "info" || f.Rule == toolRule || f.Path == finds.TreePath
+				})
 			}
 			for _, turn := range c.turns {
-				if fs := open(); !slices.ContainsFunc(fs, func(f Finding) bool { return strings.Contains(f.Remedy, turn.says) }) {
+				if fs := open(); !slices.ContainsFunc(fs, func(f finds.Finding) bool { return strings.Contains(f.Remedy, turn.says) }) {
 					t.Fatalf("no remedy says %q: %+v", turn.says, fs)
 				}
 				maps.Copy(now, turn.files)

@@ -1,4 +1,4 @@
-package checks
+package trace
 
 import (
 	"cmp"
@@ -28,7 +28,7 @@ type ServingTest struct {
 	Hash           string
 }
 
-func hashOf(s string) string {
+func HashOf(s string) string {
 	h := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(h[:])
 }
@@ -46,11 +46,11 @@ var (
 )
 
 // IsTest says whether the code file p holds tests, by its name or its folder.
-func IsTest(p string) bool { return isCode(p) && (testPath.MatchString(p) || namedEnd.MatchString(p)) }
+func IsTest(p string) bool { return IsCode(p) && (testPath.MatchString(p) || namedEnd.MatchString(p)) }
 
 // testAt gives the reading of a test's first line for the language of p: the indent and the name; nil for a language
 // whose tests SE cannot tell apart.
-func testAt(p string) *regexp.Regexp {
+func TestAt(p string) *regexp.Regexp {
 	switch path.Ext(p) {
 	case ".go":
 		return goTestAt
@@ -77,11 +77,11 @@ func testsIn(p string, b []byte) []ServingTest {
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	marked := map[int][]string{} // line -> the ids it names
 	for i, l := range lines {
-		for _, v := range comments([]byte(l), "serves", "traces") {
-			marked[i] = append(marked[i], ids(v)...)
+		for _, v := range Comments([]byte(l), "serves", "traces") {
+			marked[i] = append(marked[i], IDs(v)...)
 		}
 	}
-	at := testAt(p)
+	at := TestAt(p)
 	var tests []span
 	for i := 0; at != nil && i < len(lines); i++ {
 		if m := at.FindStringSubmatch(lines[i]); m != nil {
@@ -95,7 +95,7 @@ func testsIn(p string, b []byte) []ServingTest {
 		for _, i := range sortedKeys(marked) {
 			all = append(all, marked[i]...)
 		}
-		return []ServingTest{{ID: p, File: p, Serves: all, Hash: hashOf(string(b))}}
+		return []ServingTest{{ID: p, File: p, Serves: all, Hash: HashOf(string(b))}}
 	}
 	inTest := func(i int) bool {
 		return slices.ContainsFunc(tests, func(s span) bool { return i >= s.from && i < s.end })
@@ -123,7 +123,7 @@ func testsIn(p string, b []byte) []ServingTest {
 				own += "\n" + c.text
 			}
 		}
-		t.Hash = hashOf(own + "\n" + strings.Join(file, ","))
+		t.Hash = HashOf(own + "\n" + strings.Join(file, ","))
 		out = append(out, t)
 	}
 	return out
@@ -253,12 +253,12 @@ func sortedKeys(m map[int][]string) []int {
 
 // ran says whether the result of the test id belongs to t: its id, a case of it (pytest: "[...]"), or a name of Jest,
 // which puts the names of the describe blocks before it and fills the marks of a table test.
-func (t Node) ran(id string) bool {
+func (t Node) Ran(id string) bool {
 	if id == t.ID || strings.HasPrefix(id, t.ID+"[") {
 		return true
 	}
 	name, ok := strings.CutPrefix(id, t.Path+"::")
-	if !ok || testAt(t.Path) != jsTestAt {
+	if !ok || TestAt(t.Path) != jsTestAt {
 		return ok && t.Name == "" // a file that is one test: each result of the file
 	}
 	if name == t.Name || strings.HasSuffix(name, " "+t.Name) {
@@ -276,6 +276,6 @@ func (t Node) ran(id string) bool {
 }
 
 var (
-	reqID       = regexp.MustCompile(`^` + items.IDText + `$`)
-	contractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (chk-035)
+	ReqID       = regexp.MustCompile(`^` + items.IDText + `$`)
+	ContractUse = regexp.MustCompile(`\.[ue]\d+$`) // C19.u5, an entry of contracts.json (chk-035)
 )

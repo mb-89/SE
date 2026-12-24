@@ -6,6 +6,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks/finds"
 	"se/internal/errid"
 	"se/internal/sedoc"
 	"se/std"
@@ -13,9 +14,9 @@ import (
 
 // ReleaseProblems is chk-106 (F44.d): each place where b, the record of a release at p, is not what its template allows.
 // The version is the name of the file, which the template cannot see.
-func ReleaseProblems(p string, b []byte) []Finding {
-	bad := func(cause, remedy string) []Finding {
-		return []Finding{{Rule: string(errid.ReleaseRecordForm), Path: p, Line: 1, Cause: cause, Remedy: remedy}}
+func ReleaseProblems(p string, b []byte) []finds.Finding {
+	bad := func(cause, remedy string) []finds.Finding {
+		return []finds.Finding{{Rule: string(errid.ReleaseRecordForm), Path: p, Line: 1, Cause: cause, Remedy: remedy}}
 	}
 	tp, err := sedoc.Load(std.FS, "release")
 	if err != nil {
@@ -31,15 +32,15 @@ func ReleaseProblems(p string, b []byte) []Finding {
 		lines[k.Value] = k.Line
 		inst[k.Value] = textsOf(v)
 	}
-	var out []Finding
+	var out []finds.Finding
 	for _, e := range tp.Check(inst, sedoc.Complete) {
 		field, _, _ := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
-		out = append(out, Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: max(lines[field], 1),
+		out = append(out, finds.Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: max(lines[field], 1),
 			Cause: e.Path + " is " + e.Observed + "; the template allows " + e.Allowed, Remedy: e.Remedy})
 	}
 	name := strings.TrimSuffix(path.Base(p), path.Ext(p))
 	if v, ok := inst["version"].(string); ok && v != name {
-		out = append(out, Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: lines["version"],
+		out = append(out, finds.Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: lines["version"],
 			Cause: "the version is " + v + "; the file is named " + name, Remedy: "restore " + p + " from Git"})
 	}
 	return out

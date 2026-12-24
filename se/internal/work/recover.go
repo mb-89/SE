@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/trace"
 	sio "se/internal/io"
 	"se/internal/keep"
 	"se/internal/process"
@@ -169,7 +169,7 @@ func marker(b []byte) bool {
 // whole says whether the text of the file p holds a conflict as Git writes it: its three marks in their order, each at the
 // start of a line. A test file and a code block of a Markdown file hold examples: there it says no.
 func whole(p string, b []byte) bool {
-	if checks.IsTest(p) {
+	if trace.IsTest(p) {
 		return false
 	}
 	md, code, fence, seen := path.Ext(p) == ".md", false, keep.Fence{}, 0

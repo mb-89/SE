@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/checks"
+	"se/internal/checks/finds"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/process"
@@ -253,14 +254,14 @@ func TestRedAndGreen(t *testing.T) {
 		t.Errorf("build with red tests: %d %q", code, errs)
 	}
 	// an edit marks each test it touches as one with no pass; the green tests of the build close that
-	open := func() []checks.Finding {
-		o, err := checks.Open(x)
+	open := func() []finds.Finding {
+		o, err := finds.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return !testsel.Waits(f.Rule) })
+		return slices.DeleteFunc(o.Findings, func(f finds.Finding) bool { return !testsel.Waits(f.Rule) })
 	}
-	if err := checks.ReportFinding(x, checks.Finding{Rule: testsel.AffectedRule, Path: "tests/test_dupes.py", Severity: "error",
+	if err := finds.ReportFinding(x, finds.Finding{Rule: testsel.AffectedRule, Path: "tests/test_dupes.py", Severity: "error",
 		Cause: "Dupes has no pass since a change it builds from", Remedy: "fix it, then se test"}); err != nil || len(open()) != 1 {
 		t.Fatalf("the finding of the edit: %v %v", err, open())
 	}
@@ -630,7 +631,7 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 		if code, _, errs := run(x, "", "check", "docs/need.md"); code != 0 {
 			t.Fatalf("se check: %d %q", code, errs)
 		}
-		o, err := checks.Open(x)
+		o, err := finds.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -666,8 +667,8 @@ func TestTheEndOfAStepNamesAMissingExample(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "R3 has no example") || !strings.Contains(out, "docs/need.md:") {
 		t.Errorf("se need: %d %q %q; want the finding in the answer", code, out, errs)
 	}
-	o, err := checks.Open(x)
-	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == checks.ExampleRule }) {
+	o, err := finds.Open(x)
+	if err != nil || !slices.ContainsFunc(o.Findings, func(f finds.Finding) bool { return f.Rule == checks.ExampleRule }) {
 		t.Errorf("open findings %v %v; want the one of R3", o.Findings, err)
 	}
 	if strings.Contains(out, "chk-028") { // a rule of the whole tree is for the push and se check
@@ -711,7 +712,7 @@ func TestTheShapeIsTheTraceOfASmallProject(t *testing.T) {
 	if code, _, errs := run(x, "", "check", "--all"); code != 0 {
 		t.Fatal(errs)
 	}
-	o, err := checks.Open(x)
+	o, err := finds.Open(x)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/checks/finds"
+	"se/internal/checks/looks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -79,20 +81,20 @@ func TestACommandLeavesAnOwnerThatComesToNoEnd(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			x := ruleWorld(t, map[string]string{"docs/a.md": "[gone](gone.md)\n"})
-			p, err := daemonOf(x.Hub).Port(Instance)
+			p, err := daemonOf(x.Hub).Port(finds.Instance)
 			if err != nil {
 				t.Fatal(err)
 			}
 			n := 0
-			stop, err := p.Answer(RunName, func(ask msg.Message) ([]msg.Message, error) {
+			stop, err := p.Answer(looks.RunName, func(ask msg.Message) ([]msg.Message, error) {
 				if all, _ := ask.(*msg.Request).Args["all"].(bool); !all {
-					return items.Record(RunName, Result{})
+					return items.Record(looks.RunName, Result{})
 				}
 				if n++; n > 1000 {
-					return items.Record(RunName, Result{}) // else the test would hang
+					return items.Record(looks.RunName, Result{}) // else the test would hang
 				}
 				x.Clock.(*clock.Fake).Advance(allWait)
-				return items.Record(RunName, Result{Reply: Reply{Due: c.due(n)}})
+				return items.Record(looks.RunName, Result{Reply: looks.Reply{Due: c.due(n)}})
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -133,7 +135,7 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 	}{
 		{"soon", func(n int) int { return max(3-n, 0) }, nil, true, "", time.Second},
 		{"at once", func(int) int { return 0 }, nil, true, "", time.Second},
-		{"never", func(int) int { return 1 }, nil, false, "SE still checks the project", begunMost + begunPause},
+		{"never", func(int) int { return 1 }, nil, false, "SE still checks the project", looks.BegunMost + looks.BegunPause},
 		{"nobody", nil, nil, false, "", 0},
 		{"it fails", func(int) int { return 1 }, func(int) string { return "no Git repository" }, false, "SE cannot check the project (no Git repository)", time.Second},
 		{"it fails once", func(n int) int { return max(9-n, 0) }, func(n int) string { return strings.Repeat("the index starts", max(3-n, 0)) }, true, "", time.Second},
@@ -143,17 +145,17 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 			x.Hub = kvHub(t)
 			n := 0
 			if c.due != nil {
-				p, err := daemonOf(x.Hub).Port(Instance)
+				p, err := daemonOf(x.Hub).Port(finds.Instance)
 				if err != nil {
 					t.Fatal(err)
 				}
-				stop, err := p.Answer(RunName, func(msg.Message) ([]msg.Message, error) {
+				stop, err := p.Answer(looks.RunName, func(msg.Message) ([]msg.Message, error) {
 					n++
-					res := Result{Reply: Reply{Due: c.due(n)}}
+					res := Result{Reply: looks.Reply{Due: c.due(n)}}
 					if c.lost != nil {
 						res.Lost = c.lost(n)
 					}
-					return items.Record(RunName, res)
+					return items.Record(looks.RunName, res)
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -161,7 +163,7 @@ func TestBegunWaitsForTheFirstLook(t *testing.T) {
 				defer stop()
 			}
 			from := x.Clock.Now()
-			if got, why := Begun(x); got != c.begun || !strings.HasPrefix(why, c.why) || (why == "") != (c.why == "") {
+			if got, why := looks.Begun(x); got != c.begun || !strings.HasPrefix(why, c.why) || (why == "") != (c.why == "") {
 				t.Errorf("begun: %v, %q after %d asks; want %v, %q", got, why, n, c.begun, c.why)
 			}
 			if took := x.Clock.Now().Sub(from); took > c.most {
@@ -199,13 +201,13 @@ func twoOfOneID(t *testing.T) (x sio.IO, serve func()) {
 // A rule that did not check says nothing of a file: what it found there before stays open.
 func TestARuleThatDidNotCheckKeepsItsFindings(t *testing.T) {
 	x, _ := twoOfOneID(t)
-	if err := Apply(x, []Finding{{Rule: "chk-025", Path: "docs/b.md", Severity: "error", Cause: "two items have the ID", Remedy: "a new ID"}}); err != nil {
+	if err := finds.Apply(x, []finds.Finding{{Rule: "chk-025", Path: "docs/b.md", Severity: "error", Cause: "two items have the ID", Remedy: "a new ID"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Paths(x, "", []string{"docs/b.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if o, err := openAt(x, "chk-025"); err != nil || len(o.Findings) != 1 {
+	if o, err := finds.OpenAt(x, "chk-025"); err != nil || len(o.Findings) != 1 {
 		t.Errorf("open: %+v %v; want the finding that nobody looked at again", o.Findings, err)
 	}
 }

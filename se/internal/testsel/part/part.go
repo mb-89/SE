@@ -4,6 +4,7 @@ package part
 
 import (
 	"se/internal/checks"
+	"se/internal/checks/finds"
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -64,7 +65,7 @@ func startChecks(_ string, x sio.IO, h sio.Hub) func() {
 			stopOwner = nil
 		}
 	}
-	stop, err := b.Start(p, func(fs []checks.Finding) { _ = checks.Apply(x, fs) })
+	stop, err := b.Start(p, func(fs []finds.Finding) { _ = finds.Apply(x, fs) })
 	if err != nil {
 		return func() {}
 	}
