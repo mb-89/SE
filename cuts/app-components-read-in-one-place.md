@@ -3,7 +3,7 @@
 **What is different.** `askedIn` reads the entries under `components:`. What a project needs and which tool files it uses had a reader each, with half of the keys.
 
 **For whom.** Somebody whose se.yaml has a wrong type in an entry, such as a list as `version`. `RUNME setup list` then names neither the tool files nor the missing components. Before, only the
-one of the two whose keys were wrong was silent. `se check` names such an entry as before.
+one of the two whose keys were wrong was silent.
 
 - **The harm it prevents:** the setup says nothing of a component that is missing.
 - **The one rule:** one reader for one part of a file.

@@ -16,7 +16,6 @@ A user would not notice any of them. Each answer, exit code and help is the same
 - **The state folder of the item index** is opened once by `sync.OnceValues`.
 - **The IDs that were given** are kept from the start of the program on, not from the start of the part. The part starts once.
 - **Helpers with one caller** stand where they are used: `releaseBranch`, `manifestSettings`, `holdText`, `takesFiles`, `worse`, `letter`, `version`.
-- **`count`** is `say.Counted`, which was there.
 
 **Doors.** The file of the notes that were read: one that cannot be read stopped the end of the step, and still does. The settings and the findings of `se status`: an error of either stopped the line, and still
 does. The remote, the files of a commit and the sentinel in a hook of Git: a failed answer still gives the code 2, "nobody judged".
