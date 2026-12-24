@@ -173,15 +173,20 @@ func plan(ds []device, w wish, mic, call string) (s setup, err error) {
 		if s.into, err = choose(ds, false, w.into, "", "playback device", "--into"); err != nil {
 			return s, err
 		}
-		if !ok || s.into.card != rec.card { // a cable from its output to an input
-			kind, rec = loopCable, device{}
+		if kind, rec, err = end(s.into, ds); err != nil {
+			return s, err
+		}
+		if kind == loopCable { // a cable from its output to an input
 			s.records = "the input where the cable of \"" + s.into.name + "\" ends"
 		}
 	case !ok:
 		return s, fault{errNoRoute, "this computer has no way that is ready to bring the call into a recording device", "run se tool call-listener check, which says what to do for each way"}
 	default:
 		if s.into, ok = pair(rec, ds); !ok {
-			return s, fault{errNoRoute, "no playback device belongs to \"" + rec.name + "\"", "name it with --into, as the sound settings show it"}
+			return s, fault{errNoRoute, "no playback device that is on belongs to \"" + rec.name + "\"", "run se tool call-listener check, which says what to do for it"}
+		}
+		if kind == stereoMix && s.call.card == rec.card { // your voice goes where the call plays: headphones, not the speaker beside the microphone
+			s.into = s.call
 		}
 	}
 	if s.records == "" {
@@ -196,25 +201,69 @@ func plan(ds []device, w wish, mic, call string) (s setup, err error) {
 			"let the call app play on your headset or speaker"}
 	case kind == stereoMix && s.call.card == s.into.card:
 		s.nearOnly = true
-		s.say = append(s.say, "The call plays on the same sound card, so you will hear your own voice. A headset that is not on this card, or a virtual cable, avoids that.")
+		s.say = append(s.say, "The call plays on the same sound card, so you will hear your own voice; on a speaker your microphone hears it again, and the others hear an echo. A headset that is not on this card, or a virtual cable, avoids both.")
 	case kind == stereoMix:
 		s.say = append(s.say, "\""+s.into.name+"\" plays the call aloud. Plug something into the headphone jack of this computer, or mute that speaker in Windows; when Stereo Mix is silent then, use the jack.")
 	}
 	return s, nil
 }
 
-// route gives the way that start takes: a virtual cable that is ready before Stereo Mix, for it makes no sound.
+// route gives the way that start takes: a virtual cable that is ready before Stereo Mix, for it makes no sound. With none
+// that is ready it gives one whose recording device alone is on.
 func route(ds []device) (kind string, rec device, ok bool) {
 	for _, k := range []string{cable, stereoMix} {
-		if d, ok := find(k, ds); ok && d.state == isOn {
+		d, there := find(k, ds)
+		if !there || d.state != isOn {
+			continue
+		}
+		if _, plays := pair(d, ds); plays {
 			return k, d, true
 		}
+		if !ok {
+			kind, rec, ok = k, d, true
+		}
 	}
-	return "", device{}, false
+	return kind, rec, ok
+}
+
+// end gives the recording device where the sound of the playback device into comes in: the other end of a virtual cable, or
+// Stereo Mix of its card. It is a loop cable when Windows shows none.
+func end(into device, ds []device) (kind string, rec device, err error) {
+	for _, k := range []string{cable, stereoMix} {
+		var ends []device
+		for _, d := range ds {
+			if d.records && d.card != "" && d.card == into.card && marked(k, d) != "" {
+				ends = append(ends, d)
+			}
+		}
+		if len(ends) == 0 {
+			continue
+		}
+		// one with the same name before all others, for a driver can give each of its cables one card; then one that is on
+		slices.SortStableFunc(ends, func(a, b device) int {
+			rank := func(d device) int {
+				switch {
+				case d.name == into.name:
+					return 0
+				case d.state == isOn:
+					return 1
+				}
+				return 2
+			}
+			return rank(a) - rank(b)
+		})
+		switch rec := ends[0]; {
+		case rec.state == isOn:
+			return k, rec, nil
+		case k == cable:
+			return "", device{}, fault{errNoRoute, "\"" + rec.name + "\", the other end of the cable, is not on", "switch it on in the sound settings, on the page Recording"}
+		}
+	}
+	return loopCable, device{}, nil
 }
 
 // pair gives the playback device whose sound comes in at the recording device rec: one that is on, of the same card. Of
-// several it takes the input of a cable, or the speaker, before a digital output.
+// several it takes the one with the same name, then the input of a cable, or the speaker, before a digital output.
 func pair(rec device, ds []device) (device, bool) {
 	rank := func(d device) int {
 		name := strings.ToLower(d.name)
@@ -222,6 +271,8 @@ func pair(rec device, ds []device) (device, bool) {
 			return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(name, w) })
 		}
 		switch {
+		case d.name == rec.name:
+			return -1
 		case has("digital", "spdif", "s/pdif", "hdmi", "optical", "16ch"):
 			return 2
 		case has("input", "speaker", "lautsprecher", "haut-parleur", "headphone", "kopfhörer", "altavoz"):
