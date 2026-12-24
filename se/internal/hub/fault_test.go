@@ -175,7 +175,12 @@ func TestAStuckResponderIsTold(t *testing.T) {
 	}
 	waits(t, c)
 	c.Advance(time.Hour) // the machine slept: that is one of the waits, and the part did not run
-	for range pauses - 1 {
+	waits(t, c)          // the watch goes on after the sleep, however many waits there are
+	if len(told) != 0 {
+		t.Error("told as stuck after a sleep alone")
+	}
+	c.Advance(30 * time.Second / pauses)
+	for range pauses - 2 {
 		waits(t, c)
 		if len(told) != 0 {
 			t.Error("told as stuck before its limit")
