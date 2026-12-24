@@ -18,7 +18,6 @@ import (
 	pstate "se/internal/state"
 	"se/internal/tally"
 	"se/internal/vc"
-	"se/internal/work/known"
 	"se/internal/work/state"
 )
 
@@ -43,8 +42,8 @@ type Module struct {
 	Files sio.Files   // the working tree: the input files of the steps, and the items that the person marks (Backlog)
 	// Folder is the base name of the repository's top folder: the name of a foreign project (WQ1.6).
 	Folder string
-	// Queue reads the person's queue; nil: not known. It is one read of a small file (savedQueue).
-	Queue func() known.Waiting
+	// Queue reads the person's queue; nil: not  It is one read of a small file (savedQueue).
+	Queue func() Waiting
 	// Behind gives what the remote's default branch had more at the last fetch; nil: not asked.
 	Behind func() (string, error)
 	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
@@ -166,7 +165,7 @@ func (m *Module) takeQueue() {
 		m.setQ("?", w)
 	}
 	m.mu.Unlock()
-	if same || m.foreign() || m.Port.Write(known.PackagesName, w.Packages...) != nil {
+	if same || m.foreign() || m.Port.Write(PackagesName, w.Packages...) != nil {
 		return
 	}
 	m.mu.Lock()
@@ -176,7 +175,7 @@ func (m *Module) takeQueue() {
 
 // setQ writes work/state with Q and the time of the queue w; the next minute writes it again. The caller holds the lock.
 // The watch does not bring this Q when work/packages holds the same as before.
-func (m *Module) setQ(q any, w known.Waiting) {
+func (m *Module) setQ(q any, w Waiting) {
 	m.saved, m.queued = w.File, w.Read
 	if m.counts != nil { // else refresh reads them
 		m.counts["Q"] = q
@@ -444,7 +443,7 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 				a.Behind, _ = m.Behind() // Git that does not answer is named where the steps are read
 			}
 		}
-		names, _ := known.UnneededOn(m.Port) // while nobody knows the trace or the notes, none is named
+		names, _ := unneeded(m.Port) // while nobody knows the trace or the notes, none is named
 		a.Unneeded = m.unneededText(names)
 		v, _ := m.Port.Read("notes/open")
 		a.Comments = api.CommentsWait(each[*msg.Note](v))

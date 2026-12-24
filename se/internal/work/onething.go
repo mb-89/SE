@@ -9,7 +9,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/tally"
-	"se/internal/work/known"
 )
 
 // Need is the one decision that waits for the person (F7.e). Its zero value says that SE does not know.
@@ -72,7 +71,7 @@ func (n Need) Line() string {
 // need gives the need of now. While Q is "?", work/packages can hold the queue of the repository that the origin named
 // before: that is no need here.
 func (m *Module) need() Need {
-	v, err := m.Port.Read(known.PackagesName)
+	v, err := m.Port.Read(PackagesName)
 	if err != nil {
 		return unknown(err)
 	}

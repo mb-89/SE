@@ -20,7 +20,7 @@ import (
 	"se/internal/state"
 	"se/internal/vc"
 	"se/internal/vc/toperson"
-	"se/internal/work/known"
+	"se/internal/work"
 	wstate "se/internal/work/state"
 )
 
@@ -28,7 +28,7 @@ import (
 // runs se release; the checks pass, and SE writes the text of the issue. After the bless, se release on the same content
 // releases with no other question. A person in a terminal gets the question there, always.
 //
-// The commits only name the issue. Whether the person said yes stands on GitHub, and SE reads it there (known.AskIssue): an agent
+// The commits only name the issue. Whether the person said yes stands on GitHub, and SE reads it there (work.AskIssue): an agent
 // can write each word of a commit, and each file here.
 
 // question gives the lines of the issue on which the person decides, as SE writes them: which version, of which commit, and what the
@@ -106,8 +106,8 @@ func questionOf(body, version, branch string, lines []string) (from string, whol
 // confirmed gives who blessed on GitHub the release of the version, for the content that the dev branch has at the commit dev: the
 // answer of the owner. The merge of the issue is a commit of its own, so the content counts and not the commit. no is why a
 // named issue is no yes; both nil: no issue is named, or the content or the report (lines) is another one now, so the person is asked.
-func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes *known.SavedComment, no *cli.Answer) {
-	refuse := func(id errid.ID, cause, remedy string) (*known.SavedComment, *cli.Answer) {
+func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes *work.SavedComment, no *cli.Answer) {
+	refuse := func(id errid.ID, cause, remedy string) (*work.SavedComment, *cli.Answer) {
 		a := cli.Refuse(id, "no tag: "+cause, remedy)
 		return nil, &a
 	}
@@ -124,7 +124,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 	if i < 0 {
 		return nil, nil
 	}
-	issue, err := known.AskIssue(x, repo, marks[i].Trailers.Get(vc.TrailerIssue))
+	issue, err := work.AskIssue(x, repo, marks[i].Trailers.Get(vc.TrailerIssue))
 	if err != nil {
 		return refuse(errid.LandRemoteSilent, "GitHub did not say who blessed "+version+" ("+err.Error()+")", "se release again when it answers, or "+terminal)
 	}
@@ -204,7 +204,7 @@ func askID(f sio.Files, step, dev string) (string, error) {
 }
 
 // asks says whether the project can take the yes of the person from an issue of the repository.
-func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && known.CanAsk(x, repo) }
+func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && work.CanAsk(x, repo) }
 
 // repoOf gives owner/name on GitHub of the remote that a release goes to; "" for none.
 func repoOf(x sio.IO, remote string) string {

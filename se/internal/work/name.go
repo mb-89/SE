@@ -1,6 +1,5 @@
 package work
 
-import "se/internal/work/known"
-
-// ModuleName is the module's own name (known.ModuleName).
-const ModuleName = known.ModuleName
+// ModuleName is the module's own name, the element of its module.yaml (MOD1.8). Its packages open their hub port by it
+// and write as it; no other package names it.
+const ModuleName = "work"

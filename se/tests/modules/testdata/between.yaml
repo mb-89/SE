@@ -13,7 +13,7 @@ imports:
     - internal/sentinel/line
     - internal/settings
     - internal/state
-    - internal/work/known
+    - internal/work
     - internal/work/state
   help:
     - internal/cli
@@ -66,7 +66,7 @@ imports:
     - internal/vc
     - internal/vc/serve
     - internal/vc/toperson
-    - internal/work/known
+    - internal/work
     - internal/work/state
     - std
   settings:
@@ -110,7 +110,6 @@ imports:
     - internal/vc/serve
     - internal/vc/toperson
     - internal/work
-    - internal/work/known
     - internal/work/state
   work:
     - internal/checks
