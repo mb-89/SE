@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Senders are the tools that send a prompt into a session or start a session with one (T6, SP7 finding 1). A command of

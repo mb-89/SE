@@ -13,7 +13,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/releases"
-	"se/internal/learn"
+	"se/internal/learn/oplog"
 	"se/internal/process"
 	"se/internal/process/foreign"
 	wstate "se/internal/work/state"
@@ -113,9 +113,9 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	v := cmp.Or(x.Harness.Version(x.Env, ev.Chat, ev.Transcript), "unknown")
 	details := []string{"se_version=" + releases.This(), "harness=" + ev.Dialect, "harness_version=" + v}
 	if ev.Transcript != "" {
-		details = append(details, learn.TranscriptDetail(ev.Transcript))
+		details = append(details, oplog.TranscriptDetail(ev.Transcript))
 	}
-	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
+	found, _ := oplog.Log(x, "hook", "session start", "ok", details...)
 	found = append(found, osSuite(x)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
@@ -205,7 +205,7 @@ func osSuite(x sio.IO) []api.Finding {
 		return nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
-	if f, err := api.Call(x, "E7.os_suite", args); err == nil {
+	if f, err := x.Call("E7.os_suite", args); err == nil {
 		if f, ok := f.(api.Finding); ok {
 			return []api.Finding{f}
 		}
@@ -216,7 +216,7 @@ func osSuite(x sio.IO) []api.Finding {
 // osSuiteKept tells whether the result of the OS door's suite on that system is kept: its chk-044 (E6). The next
 // start does not run the suite again.
 func osSuiteKept(x sio.IO, name string) bool {
-	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
+	r, err := x.Call("E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
 	kept, _ := r.([]api.Finding)
 	return err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name })
 }

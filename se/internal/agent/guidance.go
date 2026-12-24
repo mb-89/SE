@@ -13,7 +13,7 @@ import (
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/cuecontext"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 

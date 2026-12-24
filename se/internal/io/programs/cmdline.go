@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // WindowsCommandLine builds the command line that Windows gives to the program: the program path, then each
@@ -98,13 +98,17 @@ func ChildEnv(base []string, hub map[string]string) []string {
 	if len(hub) == 0 {
 		return base
 	}
-	out := slices.DeleteFunc(slices.Clone(base), func(kv string) bool {
-		k, _, _ := strings.Cut(kv, "=")
-		_, ok := hub[k]
-		return ok
-	})
+	out := without(base, func(k string) bool { _, ok := hub[k]; return ok })
 	for _, k := range slices.Sorted(maps.Keys(hub)) {
 		out = append(out, k+"="+hub[k])
 	}
 	return out
+}
+
+// without gives a copy of the environment env with no variable whose name drop says yes to.
+func without(env []string, drop func(name string) bool) []string {
+	return slices.DeleteFunc(slices.Clone(env), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return drop(k)
+	})
 }

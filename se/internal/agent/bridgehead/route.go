@@ -14,9 +14,9 @@ import (
 	"se/internal/agent/doors"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
-	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -102,8 +102,8 @@ type Bridge struct {
 }
 
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
-// (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
-func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200*time.Millisecond }
+// (talk.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
+func answerWait(event string) time.Duration { return talk.Wait(event) - 200*time.Millisecond }
 
 // Route answers one hook post of the harness (route): {} when SE has nothing to say, and to a harness that it does not read; that is
 // each one but Claude Code. A tool call whose answer does not come, because something in
@@ -113,7 +113,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	if harness != "claude" {
 		return []byte(`{}`)
 	}
-	hook := localdoor.Event(body)
+	hook := talk.Event(body)
 	if hook == "" && len(body) > 0 {
 		return httpForm("PreToolUse", unjudged("the call cannot be read: it is no JSON that names its event, or it is nested too deep"))
 	}
@@ -254,17 +254,17 @@ func (b Bridge) route(hook string, ev sio.Event, header func(key string) string,
 	}
 	env := map[string]string{}
 	maps.Copy(env, b.Env)
-	for hd, v := range localdoor.Headers() {
-		if hd != localdoor.PathHeader { // every other one is of the session that started the daemon
+	for hd, v := range talk.Headers() {
+		if hd != talk.PathHeader { // every other one is of the session that started the daemon
 			delete(env, v)
 		}
 		if s := header(hd); s != "" && !strings.HasPrefix(s, "$") { // "$SE_ROLE": the variable was not set
-			set(env, v, localdoor.Unescape(s))
+			set(env, v, talk.Unescape(s))
 		}
 	}
 	if b.Paths != nil {
-		if path := header(localdoor.PathHeader); path != "" {
-			b.Paths.Store(ev.Chat, localdoor.Unescape(path))
+		if path := header(talk.PathHeader); path != "" {
+			b.Paths.Store(ev.Chat, talk.Unescape(path))
 		} else if path, ok := b.Paths.Load(ev.Chat); ok {
 			set(env, "PATH", path.(string))
 		}

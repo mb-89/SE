@@ -7,7 +7,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/errid/register"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/resolve"
 )
 

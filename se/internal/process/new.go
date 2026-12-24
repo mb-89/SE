@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
 	registry "se/internal/resolve"

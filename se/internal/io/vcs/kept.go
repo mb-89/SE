@@ -19,7 +19,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
 )
 
 // kept is the one `git cat-file --batch-command` process of a Real module (SP10, VC1.1 B7). It answers the object
@@ -333,7 +333,7 @@ func (r *Real) Files(ref string) (out []string, err error) {
 				}
 				continue
 			}
-			if p := prefix + name; !files.IsLocal(r.Local, p) {
+			if p := prefix + name; !owns.IsLocal(r.Local, p) {
 				out = append(out, p)
 			}
 		}

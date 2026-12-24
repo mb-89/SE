@@ -15,7 +15,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/module"
 	"se/internal/resolve"
 )
@@ -214,6 +214,20 @@ func (r Real) handing() bool {
 	b, err := r.files(r.Dir).Read(claimFile)
 	line := strings.TrimSpace(string(b))
 	return err == nil && strings.HasSuffix(line, handMark) && r.fresh(line)
+}
+
+// Starting says whether a hub starts now and does not stand yet: a client claimed the start, or the hub has its lock. This takes the lock for
+// a moment, and a hub that wants it then tries again (waitLock).
+func (r Real) Starting() bool {
+	b, err := r.files(r.Dir).Read(claimFile)
+	if err == nil && r.fresh(strings.TrimSpace(string(b))) {
+		return true
+	}
+	unlock, err := lockHub(r.Lock, r.Dir)
+	if err == nil {
+		unlock()
+	}
+	return HubRuns(err)
 }
 
 func (r Real) Release() { _ = r.files(r.Dir).Remove(claimFile, owner) }

@@ -19,7 +19,7 @@ import (
 	"se/internal/hub"
 	"se/internal/io/clock"
 	"se/internal/io/files"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/testkit/real"
@@ -68,7 +68,7 @@ func newFaultRig(t *testing.T) *faultRig {
 	port := l.Addr().(*net.TCPAddr).Port
 	_ = l.Close()
 	r.url = "http://" + l.Addr().String() + "/hook/claude"
-	if err := os.WriteFile(filepath.Join(tmp, "cfg/se/hook.json"), localdoor.Config{Port: port, Token: r.token}.Bytes(), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(tmp, "cfg/se/hook.json"), talk.Config{Port: port, Token: r.token}.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, kv := range os.Environ() {
@@ -429,4 +429,36 @@ func TestRealTheFirstAnswerAfterTheHubEndedIsWhole(t *testing.T) {
 			t.Errorf("the first se %s: %q; want %q", c.first, out, c.want)
 		}
 	}
+}
+
+// crashed kills the hub four times, as soon as it stands again: then the starts of this minute are used up.
+func (r *faultRig) crashed() {
+	r.t.Helper()
+	for last, n := 0, 0; n < 4; n++ {
+		r.until("a hub stands", 20*time.Second, func() bool { p := r.pid(); return p != 0 && p != last && r.hook() == "deny" })
+		last = r.pid()
+		kill(r.t, last)
+	}
+	time.Sleep(2 * time.Second)
+}
+
+// A hub that crashes again and again comes back all the same, a minute later at most, with only hooks open. While it is away, each
+// call hears that nobody checked it, and none waits long for that.
+func TestRealAHubThatCrashesAgainAndAgainComesBack(t *testing.T) {
+	r := newFaultRig(t)
+	r.crashed()
+	for range 3 {
+		if got := r.forced(r.proj); !strings.Contains(got, "not checked") {
+			t.Errorf("a call with no hub: %q; want a word in time that nobody checked it", got)
+		}
+	}
+	r.until("the hub is back", 75*time.Second, func() bool { return r.hook() == "deny" })
+}
+
+// A command that starts a hub in the wait, as the MCP server of a session does, gets the port of the hooks for it: the open session is checked again.
+func TestRealAHubThatIsStartedInTheWaitGetsThePort(t *testing.T) {
+	r := newFaultRig(t)
+	r.crashed()
+	r.run("status")
+	r.until("the calls at the old port are checked", 5*time.Second, func() bool { return r.hook() == "deny" })
 }

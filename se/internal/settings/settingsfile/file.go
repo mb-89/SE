@@ -14,7 +14,7 @@ import (
 	"se/internal/api/phrase"
 	"se/internal/errid"
 	"se/internal/errid/register"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )

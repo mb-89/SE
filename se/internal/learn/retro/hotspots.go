@@ -15,7 +15,7 @@ import (
 	"strings"
 	"unicode"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The hotspots of the repository (LN2.8, F22.g): files that one change carries too far, copies and old names, all by
@@ -144,33 +144,38 @@ func Generated(b []byte) bool { return generatedLine.Match(b) }
 // Reach gives, for each file a package builds from, the share of the packages of its Go module that rebuild when it
 // changes.
 func Reach(ps []Package) map[string]float64 {
-	dependents := map[string]map[string]bool{}
+	dependents, rebuilt := sets{}, sets{}
 	in := map[string]int{}  // the packages of each module
 	all := map[string]int{} // for each file, those of its module
 	for _, p := range ps {
 		in[p.Module]++
 		for _, d := range append([]string{p.Path}, p.Deps...) {
-			if dependents[d] == nil {
-				dependents[d] = map[string]bool{}
-			}
-			dependents[d][p.Path] = true
+			dependents.add(d, p.Path)
 		}
 	}
-	sets := map[string]map[string]bool{}
 	for _, p := range ps {
 		for _, f := range p.Files {
-			if sets[f] == nil {
-				sets[f] = map[string]bool{}
+			for d := range dependents[p.Path] {
+				rebuilt.add(f, d)
 			}
-			maps.Copy(sets[f], dependents[p.Path])
 			all[f] = in[p.Module]
 		}
 	}
 	out := map[string]float64{}
-	for f, s := range sets {
+	for f, s := range rebuilt {
 		out[f] = float64(len(s)) / float64(all[f])
 	}
 	return out
+}
+
+// sets holds a set of names for each key.
+type sets map[string]map[string]bool
+
+func (s sets) add(key, name string) {
+	if s[key] == nil {
+		s[key] = map[string]bool{}
+	}
+	s[key][name] = true
 }
 
 var (
@@ -195,18 +200,15 @@ func CardOf(c Change) string {
 }
 
 // churn gives the commits and the distinct cards of each file. A bulk change counts for no file.
-func churn(cs []Change) (commits map[string]int, cards map[string]map[string]bool) {
-	commits, cards = map[string]int{}, map[string]map[string]bool{}
+func churn(cs []Change) (commits map[string]int, cards sets) {
+	commits, cards = map[string]int{}, sets{}
 	for _, c := range cs {
 		if len(c.Files) >= Bulk {
 			continue
 		}
 		for _, f := range c.Files {
 			commits[f]++
-			if cards[f] == nil {
-				cards[f] = map[string]bool{}
-			}
-			cards[f][CardOf(c)] = true
+			cards.add(f, CardOf(c))
 		}
 	}
 	return commits, cards
@@ -262,7 +264,7 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 			own[k.Path] = true
 		}
 	}
-	users := map[string]map[string]bool{} // part -> the folders that use it
+	users := sets{} // part -> the folders that use it
 	for f, a := range parsed {
 		if strings.HasSuffix(f, "_test.go") || path.Dir(f) == path.Dir(p) {
 			continue
@@ -273,11 +275,11 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 			if !own[at] {
 				continue
 			}
+			name := path.Base(at)
 			if im.Name != nil {
-				alias[im.Name.Name] = true
-			} else {
-				alias[path.Base(at)] = true
+				name = im.Name.Name
 			}
+			alias[name] = true
 		}
 		if len(alias) == 0 {
 			continue
@@ -288,10 +290,7 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 				return true
 			}
 			if x, ok := s.X.(*ast.Ident); ok && alias[x.Name] {
-				if users[s.Sel.Name] == nil {
-					users[s.Sel.Name] = map[string]bool{}
-				}
-				users[s.Sel.Name][path.Dir(f)] = true
+				users.add(s.Sel.Name, path.Dir(f))
 			}
 			return true
 		})
@@ -313,13 +312,9 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 	dirs := slices.Collect(maps.Keys(by))
 	slices.SortFunc(dirs, func(a, b string) int { return cmp.Or(len(by[b])-len(by[a]), cmp.Compare(a, b)) })
 	var out []string
-	for _, d := range dirs[:min(4, len(dirs))] {
+	for _, d := range first(4, dirs) {
 		ns := by[d]
-		more := ""
-		if len(ns) > 3 {
-			ns, more = ns[:3], fmt.Sprintf(" and %d more", len(ns)-3)
-		}
-		out = append(out, near(d, p)+": "+strings.Join(ns, ", ")+more)
+		out = append(out, near(d, p)+": "+strings.Join(first(3, ns), ", ")+more(len(ns)-3))
 	}
 	if n := len(dirs) - 4; n > 0 {
 		out = append(out, fmt.Sprintf("%d more owners", n))
@@ -329,6 +324,14 @@ func owners(p string, b []byte, parsed map[string]*ast.File, ps []Package) strin
 		return "no part has one owner: " + rest
 	}
 	return "split by owner: " + strings.Join(out, "; ") + ". " + strings.ToUpper(rest[:1]) + rest[1:]
+}
+
+// more says how many stand beside those that are named; "" for none.
+func more(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return fmt.Sprintf(" and %d more", n)
 }
 
 // near gives the folder d without the part that it shares with the folder of p's package.
@@ -369,26 +372,21 @@ func copies(files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]
 		kept[p] = slices.DeleteFunc(kept[p], func(l string) bool { return len(in[l]) >= commonFrom })
 	}
 	g := groups{}
-	pair := func(a, b, how string, both, fewer int) {
-		if share := float64(both) / float64(fewer); share*100 >= float64(pct) {
-			g.join(a, b, fmt.Sprintf("%s %.0f %%", how, math.Floor(share*100)))
-		}
-	}
-	count := func(sets map[string][]string, least int, how string) {
+	count := func(has map[string][]string, least int, how string) {
 		holds := map[string][]string{}
 		for _, p := range order {
-			if len(sets[p]) >= least {
-				for _, l := range sets[p] {
+			if len(has[p]) >= least {
+				for _, l := range has[p] {
 					holds[l] = append(holds[l], p)
 				}
 			}
 		}
 		for _, a := range order {
-			if len(sets[a]) < least {
+			if len(has[a]) < least {
 				continue
 			}
 			both := map[string]int{}
-			for _, l := range sets[a] {
+			for _, l := range has[a] {
 				if len(holds[l]) >= commonFrom { // a name that many files have, such as main
 					continue
 				}
@@ -399,7 +397,9 @@ func copies(files map[string][]byte, parsed map[string]*ast.File, pct int) [][2]
 				}
 			}
 			for _, b := range slices.Sorted(maps.Keys(both)) {
-				pair(a, b, how, both[b], min(len(sets[a]), len(sets[b])))
+				if share := float64(both[b]) / float64(min(len(has[a]), len(has[b]))); share*100 >= float64(pct) {
+					g.join(a, b, fmt.Sprintf("%s %.0f %%", how, math.Floor(share*100)))
+				}
 			}
 		}
 	}
@@ -423,16 +423,13 @@ type group struct {
 }
 
 func (g groups) join(a, b, how string) {
+	for _, f := range []string{a, b} {
+		if g[f] == nil {
+			g[f] = &group{files: []string{f}}
+		}
+	}
 	x, y := g[a], g[b]
-	switch {
-	case x == nil && y == nil:
-		n := &group{[]string{a, b}, how}
-		g[a], g[b] = n, n
-	case x == nil:
-		y.files, g[a] = append(y.files, a), y
-	case y == nil:
-		x.files, g[b] = append(x.files, b), x
-	case x != y:
+	if x.how = cmp.Or(x.how, y.how, how); x != y {
 		x.files = append(x.files, y.files...)
 		for _, f := range y.files {
 			g[f] = x
@@ -448,15 +445,8 @@ func (g groups) rows() [][2]string {
 		if fs[0] != p {
 			continue
 		}
-		var others []string
-		for _, f := range fs[1:min(4, len(fs))] {
-			others = append(others, "`"+f+"`")
-		}
-		more := ""
-		if n := len(fs) - 4; n > 0 {
-			more = fmt.Sprintf(" and %d more", n)
-		}
-		out = append(out, [2]string{p, "same as " + strings.Join(others, ", ") + more + " (" + g[p].how + ")"})
+		others := Each(fs[1:min(4, len(fs))], func(f string) string { return "`" + f + "`" })
+		out = append(out, [2]string{p, "same as " + strings.Join(others, ", ") + more(len(fs)-4) + " (" + g[p].how + ")"})
 	}
 	return out
 }

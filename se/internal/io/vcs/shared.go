@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 )
 
 // This file shares what git said of a repository between the parts of one process: each has a Real of its own, and each
@@ -180,7 +181,7 @@ func listKey(asked string, local []string) string {
 // about gives those of the local paths that hold the path below or are in it.
 func about(local []string, below string) []string {
 	return slices.DeleteFunc(slices.Clone(local), func(p string) bool {
-		return !files.IsLocal([]string{p}, below) && !strings.HasPrefix(p, below+"/")
+		return !owns.IsLocal([]string{p}, below) && !strings.HasPrefix(p, below+"/")
 	})
 }
 

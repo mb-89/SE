@@ -8,7 +8,7 @@
   - `tally.StateOf` gives the state in the value `work/state`, for the band, `se status` and the steps.
   - The table `kinds` of the MCP server says of each type of an input what the schema and the check need.
   - The two CUE rules are shorter. A random test gave the old and the new form 400 inputs each, and the lines were the same.
-  - The folder of the plugin comes from `localdoor.HooksPath`, by which the install writes it.
+  - The folder of the plugin comes from `talk.HooksPath`, by which the install writes it.
 - **For whom:** a developer. A person sees two things:
   - A typed command that is refused shows the refusal line, as the shell does. Before, it showed the verdict as raw JSON.
   - When the pipe of the MCP server breaks, the one text is "the connection to the MCP client broke", with the cause. Before, there was one text for

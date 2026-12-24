@@ -17,7 +17,8 @@ import (
 	"se/internal/errid"
 	"se/internal/hub/known"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
+	"se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -29,12 +30,12 @@ import (
 // Tags is what the setup asks about the editable tags of the clone, which the settings keep. Its caller brings it, for the
 // setup runs with no hub that it could ask.
 type Tags struct {
-	Read    func(x sio.IO) (map[string]string, []*msg.Refusal)                         // each tagged component, with its folder as written
-	Folders func(x sio.IO, root string) ([]Folder, []*msg.Refusal)                     // those that the project uses, sorted by name
-	Set     func(x sio.IO, root, path, written string) (name string, r *msg.Refusal)   // tags the component in the folder path
-	Drop    func(x sio.IO, name string) (had bool, r *msg.Refusal)                     // takes the tag away
-	Run     func(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) // the program that starts the component in dir
-	On      func(x sio.IO, name string) bool                                           // the setting component.<name>
+	Read    func(in port.InRepo) (map[string]string, []*msg.Refusal)                         // each tagged component, with its folder as written
+	Folders func(x sio.IO, root string) ([]Folder, []*msg.Refusal)                           // those that the project uses, sorted by name
+	Set     func(in port.InRepo, root, path, written string) (name string, r *msg.Refusal)   // tags the component in the folder path
+	Drop    func(in port.InRepo, name string) (had bool, r *msg.Refusal)                     // takes the tag away
+	Run     func(in port.InRepo, dir string) (words []string, ok bool, refused *msg.Refusal) // the program that starts the component in dir
+	On      func(in port.InRepo, name string) bool                                           // the setting component.<name>
 }
 
 // Folder is an editable component and the folder it comes from, absolute.
@@ -203,7 +204,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 	if x.At != nil {
 		y := x.At(dir)
 		if ps, ok := tracked(y, dir); ok {
-			return files.TreeHash(y.Files.Read, ps)
+			return owns.TreeHash(y.Files.Read, ps)
 		}
 	}
 	ps, err := below(x, dir+"/")
@@ -212,7 +213,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 	}
 	ps = slices.DeleteFunc(ps, func(p string) bool { return strings.HasPrefix(p, ".git/") })
 	slices.Sort(ps)
-	return files.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
+	return owns.TreeHash(func(p string) ([]byte, error) { return x.Files.Read(dir + "/" + p) }, ps)
 }
 
 // tracked gives the files of the folder dir that Git tracks or would track, as the repository of y names them; false with
@@ -336,13 +337,13 @@ func writeRecord(x sio.IO, r known.Record) error {
 		if errors.Is(err, sio.ErrNotFound) {
 			return nil
 		}
-		return x.Files.Remove(recordPath, files.Installer)
+		return x.Files.Remove(recordPath, owns.Installer)
 	}
 	b, _ := json.MarshalIndent(r, "", " ")
 	if b = append(b, '\n'); err == nil && bytes.Equal(old, b) {
 		return nil
 	}
-	return x.Files.Write(recordPath, b, files.Installer)
+	return x.Files.Write(recordPath, b, owns.Installer)
 }
 
 // editable is `RUNME setup install --editable <folder>`: it tags the component of the folder and gets it ready.

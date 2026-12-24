@@ -11,7 +11,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/hub/known"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -39,7 +39,7 @@ func Records(workspace string) sio.RecordNames {
 }
 
 // flat keeps one entry on one line: a tab or a line break in a field is written as its escape (ported from
-// learn/oplog.go, op-log/1). A backslash is escaped too, so a read gives back the text it was given (LOG1.2).
+// learn/oplog/oplog.go, op-log/1). A backslash is escaped too, so a read gives back the text it was given (LOG1.2).
 var flat = strings.NewReplacer(`\`, `\\`, "\t", `\t`, "\n", `\n`, "\r", `\r`)
 
 // Log is the Log element's append: it turns each log message into one line, one entry of its session's subject.

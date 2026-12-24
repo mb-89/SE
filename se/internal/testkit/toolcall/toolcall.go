@@ -17,7 +17,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
 	"se/internal/items"
 	selog "se/internal/log"
 	"se/internal/msg"
@@ -125,7 +125,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	place := bridgehead.Place{Hub: bus{b}, Files: x.Files, InRepo: func() bool { return state.InRepo(x.VCS) }, Foreign: sentinelpart.Foreign(x), Mark: items.Mark}
 	bridge := bridgehead.Bridge{Env: x.Env, At: func(string) (bridgehead.Place, bool) { return place, true },
 		Missed: &bridgehead.Missed{Tell: func(int) { t.Errorf("the sentinel gave no verdict on %s", event) }}}
-	header := func(key string) string { return url.PathEscape(x.Env[localdoor.Headers()[key]]) } // what the harness sends of the session
+	header := func(key string) string { return url.PathEscape(x.Env[talk.Headers()[key]]) } // what the harness sends of the session
 	answer := bridge.Route("claude", []byte(event), header)
 	var a struct {
 		Spec struct {

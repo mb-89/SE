@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
-	"se/internal/io/localdoor"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 )
 
 // Reader reads a file through the files port (sio.Files).
@@ -45,7 +45,7 @@ func BarShows(dialect string, env map[string]string, fs Reader) bool {
 	if dialect != "claude" || headless(env["CLAUDE_CODE_ENTRYPOINT"]) {
 		return false
 	}
-	dir := strings.TrimSuffix(localdoor.HooksPath(env, sio.Home(env)), "hooks/hooks.json")
+	dir := strings.TrimSuffix(talk.HooksPath(env, sio.Home(env)), "hooks/hooks.json")
 	var manifest struct {
 		Name string `json:"name"`
 	}

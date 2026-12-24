@@ -20,7 +20,7 @@ import (
 	"unicode/utf8"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -227,10 +227,10 @@ func Load(c Config, home string, read func(string) ([]byte, error)) (*List, erro
 }
 
 // LoadFrom is Load with the I/O parts x. The daemon knows the home folder of the person by the environment only.
-func LoadFrom(x sio.IO, c Config) (*List, error) {
-	home := cmp.Or(x.Home, sio.Home(x.Env))
+func LoadFrom(x interface{ Person() (string, sio.Files) }, c Config) (*List, error) {
+	home, files := x.Person()
 	l, err := Load(c, home, func(p string) ([]byte, error) {
-		b, err := x.Files.Read(p)
+		b, err := files.Read(p)
 		if errors.Is(err, sio.ErrNotFound) {
 			return nil, fs.ErrNotExist
 		}

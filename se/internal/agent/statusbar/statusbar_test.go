@@ -11,6 +11,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -191,7 +192,7 @@ func TestFeedIsLocal(t *testing.T) {
 	if o := files.Owners(resolve.BuiltinTable().Owners).Owner(File); o != Owner {
 		t.Errorf("owner of %s: %q; want %q", File, o, Owner)
 	}
-	if !files.IsLocal(resolve.BuiltinTable().Local, File) {
+	if !owns.IsLocal(resolve.BuiltinTable().Local, File) {
 		t.Errorf("%s is not machine-local", File)
 	}
 }

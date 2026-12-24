@@ -15,7 +15,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/errid/register"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -722,7 +722,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		fmt.Fprint(stdout, counts(s, fs, sel, f, age))
 	}
 	if !v.Provided {
-		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
+		fmt.Fprintln(stderr, "se: warning: not checked: "+v.Name+" is missing, so ? marks what is unknown; remedy: se next writes it")
 	}
 	return 0
 }

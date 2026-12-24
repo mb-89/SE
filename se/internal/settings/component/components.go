@@ -20,7 +20,7 @@ import (
 
 	"se/internal/api/phrase"
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/settings/settingsfile"
 )
@@ -69,7 +69,8 @@ type Plan struct {
 
 // Components gives the install plan of the clone at root (absolute): se.lock where it meets the pins, else a new
 // choice, and each editable component from its working copy. It writes nothing.
-func Components(x sio.IO, root string) Plan {
+func Components(in sio.InRepo, root string) Plan {
+	x := in.Repo()
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}
@@ -79,7 +80,9 @@ func Components(x sio.IO, root string) Plan {
 
 // Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
 // the project, or of another editable component, names. It asks no remote.
-func Editable(x sio.IO, root string) Plan { return (&resolver{x: x, root: root, here: true}).tagged() }
+func Editable(in sio.InRepo, root string) Plan {
+	return (&resolver{x: in.Repo(), root: root, here: true}).tagged()
+}
 
 // tagged resolves the root's list with the editable tags.
 func (r *resolver) tagged() Plan {
@@ -95,7 +98,8 @@ func (r *resolver) tagged() Plan {
 
 // Pin resolves the pins that se.lock does not meet and writes se.lock, then gives the install plan. The editable
 // tags have no effect on se.lock (C12). A tree with a refusal writes no lock.
-func Pin(x sio.IO, root string) (Plan, error) {
+func Pin(in sio.InRepo, root string) (Plan, error) {
+	x := in.Repo()
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}, nil
@@ -184,7 +188,8 @@ func ReadList(data []byte, where string) (out []Spec, probs []*msg.Refusal) {
 }
 
 // Tags reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
-func Tags(x sio.IO) (map[string]string, []*msg.Refusal) {
+func Tags(in sio.InRepo) (map[string]string, []*msg.Refusal) {
+	x := in.Repo()
 	data, err := x.Files.Read(LocalFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
@@ -255,7 +260,7 @@ type choice struct {
 
 // resolver resolves one tree. A run starts again when a name needs a release that every pin admits (C5).
 type resolver struct {
-	x        sio.IO
+	x        sio.Repo
 	root     string
 	remotes  []sio.Remote // origin first, then the others in Git's order
 	lock     Lock
@@ -272,7 +277,7 @@ type tagsOf struct {
 	err  error
 }
 
-func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
+func newResolver(x sio.Repo, root string) (*resolver, *msg.Refusal) {
 	rs, err := x.VCS.Remotes()
 	if err != nil {
 		return nil, msg.Refuse(errid.SettingsComponentRemotes, "the remotes cannot be read: "+firstLine(err),

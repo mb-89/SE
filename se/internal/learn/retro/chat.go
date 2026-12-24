@@ -15,7 +15,6 @@ type Chat struct {
 	ID, Version string
 	Entries     int   // without those that another chat holds, too
 	Bad         []int // the lines that are not JSON
-	Start, End  time.Time
 	Calls       []Call
 	Think, Wait time.Duration // the agent thinks and writes; nothing runs until the next message
 }
@@ -42,23 +41,20 @@ func (c Chat) Work() time.Duration {
 
 // entry is what the measure reads of one transcript line (Claude Code, JSONL).
 type entry struct {
-	Type      string    `json:"type"`
-	Timestamp time.Time `json:"timestamp"`
-	Version   string    `json:"version"`
-	Meta      bool      `json:"isMeta"`
-	Message   struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
+	Type, Version, UUID string
+	Timestamp           time.Time
+	Meta                bool     `json:"isMeta"`
+	From                struct { // a forked session starts with the entries of the first session, under their ids
+		Entry string `json:"messageUuid"`
+	} `json:"forkedFrom"`
+	Message struct{ Content json.RawMessage }
 }
 
 type block struct {
-	Type    string          `json:"type"`
-	ID      string          `json:"id"`
-	Name    string          `json:"name"`
-	Input   json.RawMessage `json:"input"`
-	For     string          `json:"tool_use_id"`
-	Error   bool            `json:"is_error"`
-	Content json.RawMessage `json:"content"`
+	Type, ID, Name string
+	Input, Content json.RawMessage
+	For            string `json:"tool_use_id"`
+	Error          bool   `json:"is_error"`
 }
 
 // The kinds of a moment of a session.
@@ -78,18 +74,6 @@ type moment struct {
 // Sub says whether the chat is a subagent's.
 func (c Chat) Sub() bool { return strings.Contains(c.ID, "/") }
 
-// origin is what tells an entry of a transcript from its copy in another one: a forked session starts with the
-// entries of the first session, under their ids.
-type origin struct {
-	UUID string `json:"uuid"`
-	From struct {
-		Entry string `json:"messageUuid"`
-	} `json:"forkedFrom"`
-	Message struct {
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
-}
-
 // ReadChats measures the transcripts, by chat. An entry that several chats hold counts once, for the chat it comes
 // from; a chat with no entry of its own is left out. clean takes private data out of each text that the report may
 // show, before any cut of it.
@@ -98,17 +82,12 @@ func ReadChats(chats map[string][]string, clean func(string) string) []Chat {
 	keys := map[string][][]string{}
 	for id, ls := range chats {
 		for _, l := range ls {
-			var o origin
+			var e entry
 			var bs []block
-			_ = json.Unmarshal([]byte(l), &o)
-			_ = json.Unmarshal(o.Message.Content, &bs)
-			var ks []string
-			for _, k := range []string{o.UUID, o.From.Entry} {
-				if k != "" {
-					ks = append(ks, k)
-				}
-			}
-			if o.From.Entry != "" {
+			_ = json.Unmarshal([]byte(l), &e)
+			_ = json.Unmarshal(e.Message.Content, &bs)
+			ks := Those([]string{e.UUID, e.From.Entry}, func(k string) bool { return k != "" }) // what tells an entry from its copy in another transcript
+			if e.From.Entry != "" {
 				copied[id]++
 			}
 			for _, b := range bs {
@@ -244,9 +223,7 @@ func readChat(id string, lines []string, clean func(string) string) Chat {
 func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 	var open []int
 	for i, m := range ms {
-		if i == 0 {
-			c.Start = m.at
-		} else if d := m.at.Sub(ms[i-1].at); d > 0 {
+		if d := m.at.Sub(ms[max(i-1, 0)].at); d > 0 {
 			switch {
 			case len(open) > 0:
 				c.Calls[open[0]].Share += d
@@ -256,7 +233,6 @@ func (c *Chat) divide(ms []moment, done map[int]time.Time) {
 				c.Think += d
 			}
 		}
-		c.End = m.at
 		switch m.kind {
 		case atStart:
 			if _, ok := done[m.call]; ok {
@@ -276,11 +252,7 @@ func resultText(raw json.RawMessage) string {
 	}
 	var bs []struct{ Text string }
 	_ = json.Unmarshal(raw, &bs)
-	var out []string
-	for _, b := range bs {
-		out = append(out, b.Text)
-	}
-	return strings.Join(out, "\n")
+	return strings.Join(Each(bs, func(b struct{ Text string }) string { return b.Text }), "\n")
 }
 
 // hookError is the head of a hook's refusal in Claude Code: "PreToolUse:Bash hook error: <rule>: <cause>".

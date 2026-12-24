@@ -406,7 +406,7 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	stale, asked := t.stale[m.Name]
 	if !asked {
 		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-		v, err := api.Call(x, "E7.io_stale", args)
+		v, err := x.Call("E7.io_stale", args)
 		t.miss(string(errid.TestRealOld), err)
 		stale = v == true
 		if err == nil { // else the next file of the module tells it too

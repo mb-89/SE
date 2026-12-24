@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"se/internal/api"
 	sio "se/internal/io"
 )
 
@@ -26,7 +25,7 @@ func Delegate(x sio.IO, o Order) (any, error) {
 	if d, setting := x.Harness.SpawnDepth(x.Env); d < NeedDepth {
 		return nil, fmt.Errorf("subagent depth is %d; SE needs %d (%s)", d, NeedDepth, setting)
 	}
-	return nil, fmt.Errorf("E5.delegate: %w", api.ErrNotImplemented)
+	return nil, fmt.Errorf("E5.delegate: %w", sio.ErrNoCall)
 }
 
 // DelegateCall is the call E5.delegate {order} (C20).

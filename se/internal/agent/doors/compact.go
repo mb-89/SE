@@ -11,7 +11,7 @@ import (
 	"cuelang.org/go/cue/cuecontext"
 
 	"se/internal/agent"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/tally"
 )

@@ -9,6 +9,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/lsp"
@@ -51,7 +52,7 @@ func placeAt(h host.Host, top string, known bool) (p lsp.Place, ok, again bool) 
 	if !known || top == "" {
 		return p, false, !known
 	}
-	fs := gate.Files(agent.ModuleName, h.Env, world.Disk(h.Memory, h.Env, top), h.Refused)
+	fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(h.Memory), h.Env, top), h.Refused)
 	if !sio.IsProject(fs) { // SE keeps no findings there (C13)
 		return p, false, false
 	}

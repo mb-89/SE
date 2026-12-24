@@ -52,8 +52,10 @@ imports:
     - internal/agent/bridgehead
     - internal/cli
     - internal/items
-    - internal/learn
-    - internal/learn/retro
+    - internal/items/index
+    - internal/learn/privacy
+    - internal/learn/raid
+    - internal/learn/retro/tracked
     - internal/log
     - internal/pages/frame
     - internal/private
@@ -69,7 +71,7 @@ imports:
     - internal/cli
     - internal/install
     - internal/items/filter
-    - internal/learn
+    - internal/learn/oplog
     - internal/process
     - internal/process/foreign
     - internal/sedoc
@@ -82,10 +84,12 @@ imports:
     - internal/help
     - internal/install
     - internal/items
+    - internal/items/index
     - internal/items/filter
     - internal/land
     - internal/learn
     - internal/learn/notes
+    - internal/learn/oplog
     - internal/learn/retro
     - internal/log
     - internal/mcp
@@ -95,7 +99,7 @@ imports:
     - internal/process
     - internal/process/part
     - internal/release
-    - internal/sedoc
+    - internal/sedoc/part
     - internal/sentinel/part
     - internal/settings
     - internal/state
