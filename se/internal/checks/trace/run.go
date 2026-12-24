@@ -343,8 +343,7 @@ func Publish(x sio.IO, g *Graph, open []Look) error {
 	for _, f := range bare.Findings {
 		tr.Bare = append(tr.Bare, f.Path)
 	}
-	slices.Sort(tr.Bare)
-	tr.Bare = slices.Compact(tr.Bare)
+	tr.Bare = slices.Compact(slices.Sorted(slices.Values(tr.Bare)))
 	return p.Write(TraceName, tr)
 }
 

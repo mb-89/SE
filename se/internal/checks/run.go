@@ -254,12 +254,9 @@ func (t *checkRun) element(p string) []trace.Module {
 	}
 	dir := path.Dir(p)
 	out := []trace.Module{{Name: m.Element, Folder: dir}}
-	for _, c := range m.Code {
-		if root, ok := strings.CutSuffix(dir, c); ok {
-			for _, c := range m.Code {
-				out = append(out, trace.Module{Name: m.Element, Folder: root + c})
-			}
-			break
+	if i := slices.IndexFunc(m.Code, func(c string) bool { return strings.HasSuffix(dir, c) }); i >= 0 {
+		for _, c := range m.Code {
+			out = append(out, trace.Module{Name: m.Element, Folder: strings.TrimSuffix(dir, m.Code[i]) + c})
 		}
 	}
 	return out

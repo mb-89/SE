@@ -196,19 +196,16 @@ func PushTakes(x sio.IO, remote, id, far, chat string) (Sends, error) {
 		}
 	}
 	for _, rule := range []string{HandoverName, RetroName, BigName} {
-		var fresh, maybe []sio.Carried
+		by := map[bool][]sio.Carried{} // whether it is new there
 		for _, f := range hit[rule] {
-			if c.Known || rule != BigName && !f.Elsewhere { // a private text that no remote has is new wherever it goes
-				fresh = append(fresh, f)
-			} else {
-				maybe = append(maybe, f)
-			}
+			sure := c.Known || rule != BigName && !f.Elsewhere // a private text that no remote has is new wherever it goes
+			by[sure] = append(by[sure], f)
 		}
-		if len(fresh) > 0 {
-			out.Taken = append(out.Taken, inHistory(rule, fresh, c, allowed))
+		if len(by[true]) > 0 {
+			out.Taken = append(out.Taken, inHistory(rule, by[true], c, allowed))
 		}
-		if len(maybe) > 0 {
-			out.Maybe = append(out.Maybe, inHistory(rule, maybe, c, allowed))
+		if len(by[false]) > 0 {
+			out.Maybe = append(out.Maybe, inHistory(rule, by[false], c, allowed))
 		}
 	}
 	at := &out.Taken
