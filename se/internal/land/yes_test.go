@@ -106,3 +106,25 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 		})
 	}
 }
+
+// The y of an agent releases nothing, also in a terminal that it made itself, with the marks of its session or without them. That of the person
+// does.
+//
+// serves: F15.e, F64.a
+func TestAnAgentReleasesNothing(t *testing.T) {
+	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
+	for name, c := range map[string]struct {
+		own    map[string]string
+		above  []map[string]string
+		person bool
+	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []map[string]string{{}, mark}, false}, "the person": {nil, []map[string]string{{"TERM": "xterm"}}, true}} {
+		x, tree, g, p := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		x.Env, p.Over = c.own, c.above
+		a, said := release(x, "y\n")
+		tags, err := g.Tags()
+		if err != nil || (len(tags) == 1) != c.person || strings.Contains(said, "Push and tag?") != c.person {
+			t.Errorf("%s: %+v, tags %v, asked %q; want a release: %v", name, a, tags, said, c.person)
+		}
+	}
+}
