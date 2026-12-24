@@ -48,7 +48,7 @@ func skipped() []string { return []string{"steps", "template", "components", "ru
 type Param struct {
 	Key    string
 	Schema string
-	Guard  bool // a sentinel rule's key guard.<name>: a value above the default needs a reason
+	Rule   bool // the level of a rule at block: a value above the default needs a reason
 	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
 	Module string
 	Core   bool
@@ -387,7 +387,7 @@ func Closest(keys []string, name string) []string {
 const setCommand = "se cfg set"
 
 // take checks a value of a layer against the parameter's schema and gives it in its type, or a refusal that names
-// what the schema allows. A guard away from its default needs a reason.
+// what the schema allows. A rule away from its default needs a reason.
 func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	p, r := p.compile(resolve.NewCompiler())
 	if r != nil {
@@ -405,10 +405,10 @@ func (p Param) take(v any, why, where string) (any, *msg.Refusal) {
 	}
 	if NeedsReason(got, sc.Default(), why) {
 		return nil, msg.Refuse(errid.SettingsNoReason,
-			where+" sets the guard "+p.Key+" to "+fmt.Sprint(got)+" with no reason",
-			"a guard away from its default comes with a reason (why)",
+			where+" sets the sentinel "+p.Key+" to "+fmt.Sprint(got)+" with no reason",
+			"a rule away from its default comes with a reason (why)",
 			"write it as "+p.Key+": {value: "+fmt.Sprint(got)+", why: <the reason>} in "+ProjectFile+
-				", or give --why to se cfg set; until then the guard stays "+fmt.Sprint(sc.Default()))
+				", or give --why to se cfg set; until then the sentinel stays "+fmt.Sprint(sc.Default()))
 	}
 	return got, nil
 }

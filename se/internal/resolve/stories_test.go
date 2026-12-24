@@ -203,7 +203,7 @@ func TestStoryCommandsAreInOneManifest(t *testing.T) {
 	}
 }
 
-// S2: the key of every cfg line of the stories is a parameter or a guard of one manifest; a pattern matches one.
+// S2: the key of every cfg line of the stories is a parameter or a rule of one manifest; a pattern matches one.
 func TestStoryParametersAreInOneManifest(t *testing.T) {
 	lines, _ := storyLines(t)
 	ms, d := builtinManifests(t)
@@ -214,7 +214,7 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 		}
 		for _, e := range m.Rules {
 			if len(e.Doors) > 0 { // a person can name it by its name too (settings.Match)
-				owners["guard."+e.Name[strings.Index(e.Name, ".")+1:]] = []string{m.Element}
+				owners["sentinel."+e.Name[strings.Index(e.Name, ".")+1:]] = []string{m.Element}
 			}
 			if e.Fixed == "" {
 				owners["rule."+e.ID+".level"] = append(owners["rule."+e.ID+".level"], m.Element)
@@ -235,7 +235,7 @@ func TestStoryParametersAreInOneManifest(t *testing.T) {
 			}
 			re := regexp.MustCompile("^" + strings.ReplaceAll(regexp.QuoteMeta(key), `\*`, ".*") + "$")
 			if !slices.ContainsFunc(keys(owners), re.MatchString) {
-				t.Errorf("%s: the pattern %q matches no parameter or guard of a manifest", l, key)
+				t.Errorf("%s: the pattern %q matches no parameter or rule of a manifest", l, key)
 			}
 			continue
 		}

@@ -7,15 +7,15 @@ import (
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro"
-	"se/internal/process/guards/line"
+	"se/internal/sentinel/line"
 	"se/internal/state"
 )
 
-// The rules of the guard for the private files that no commit adds.
+// The rules of the sentinel for the private files that no commit adds.
 const (
-	GuardHandover = "git.handover"
-	GuardRetro    = "git.retro"
-	GuardHome     = "templates.home"
+	RuleHandover = "git.handover"
+	RuleRetro    = "git.retro"
+	RuleHome     = "templates.home"
 )
 
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
@@ -81,7 +81,7 @@ func CommitTakes(x sio.IO, files []string, merge bool, chat string) []line.Entry
 	allowed.Quick = true
 	out := takes(x, files, files, allowed)
 	if cause, remedy := derived.Home(x.Files, files); cause != "" {
-		out = append(out, line.Entry{Rule: GuardHome, Cause: cause, Remedy: remedy})
+		out = append(out, line.Entry{Rule: RuleHome, Cause: cause, Remedy: remedy})
 	}
 	return out
 }
@@ -104,18 +104,18 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 func takes(x sio.IO, files, all []string, allowed Allowed) (out []line.Entry) {
 	if ps, err := Handovers(x, files, "HEAD"); err == nil && len(ps) > 0 {
 		cause, _ := HandoverRefusal(ps)
-		out = append(out, line.Entry{Rule: GuardHandover, Cause: cause})
+		out = append(out, line.Entry{Rule: RuleHandover, Cause: cause})
 	}
 	if ps, err := Retros(x, files, "HEAD"); err == nil && len(ps) > 0 {
 		cause, _ := RetroRefusal(ps)
-		out = append(out, line.Entry{Rule: GuardRetro, Cause: cause})
+		out = append(out, line.Entry{Rule: RuleRetro, Cause: cause})
 	}
 	big, many := Big(x, all, "HEAD", allowed)
 	if big.Cause != "" {
-		out = append(out, line.Entry{Rule: GuardBig, Cause: big.Cause, Remedy: big.Remedy})
+		out = append(out, line.Entry{Rule: RuleBig, Cause: big.Cause, Remedy: big.Remedy})
 	}
 	if many.Cause != "" {
-		out = append(out, line.Entry{Rule: GuardMany, Cause: many.Cause, Remedy: many.Remedy})
+		out = append(out, line.Entry{Rule: RuleMany, Cause: many.Cause, Remedy: many.Remedy})
 	}
 	return out
 }

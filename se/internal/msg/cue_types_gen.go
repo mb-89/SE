@@ -87,7 +87,7 @@ type Verdict struct {
 
 	Reason string `json:"reason"`
 
-	Guard string `json:"guard,omitzero"`
+	Rule string `json:"rule,omitzero"`
 
 	Override string `json:"override,omitzero"`
 }

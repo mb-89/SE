@@ -6,6 +6,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/sentinel"
 )
 
 // Answerer is one element's answers, given once per workspace: the module that must be installed, and
@@ -19,7 +20,7 @@ type Answerer struct {
 // the terminal of the caller, the caller's own process answers (here). The program that runs the parts adds the answers
 // of the other modules: the command line names no module that only answers requests (MOD1.9.3).
 func Answerers() []Answerer {
-	return []Answerer{On(process.ModuleName, serveNew), {checks.ModuleName, serveFirst}}
+	return []Answerer{On(process.ModuleName, serveNew), {sentinel.ModuleName, serveFirst}}
 }
 
 // On gives the answers of module that serve gives on the module's port. A run with no hub has none.

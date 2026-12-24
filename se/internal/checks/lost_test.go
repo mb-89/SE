@@ -8,6 +8,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/sentinel"
 )
 
 const ruleOf = "template: manifest/1\nelement: a\nrules:\n  - id: a-001\n    name: git.one\n"
@@ -16,7 +17,7 @@ const ruleOf = "template: manifest/1\nelement: a\nrules:\n  - id: a-001\n    nam
 // A file with the text "-" is not there. later is the message of a commit after the join, "" for none.
 func joined(t *testing.T, ours, theirs, result map[string]string, message, later string) (sio.IO, string) {
 	t.Helper()
-	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: ModuleName}})
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: sentinel.ModuleName}})
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil)}

@@ -230,7 +230,7 @@ func TestManifestErrors(t *testing.T) {
 }
 
 // M5: the item of a manifest carries its path, template, hash and fields, and one help entry per command,
-// parameter and guard before the extra entries.
+// parameter and rule before the extra entries.
 func TestItemCarriesTheManifest(t *testing.T) {
 	data := example(t)
 	fsys := fstest.MapFS{"sample.yaml": {Data: data}}

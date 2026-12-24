@@ -16,6 +16,7 @@ import (
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/sentinel"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -242,7 +243,7 @@ func (t *checkRun) look(ids []string) {
 		if t.index != nil {
 			return
 		}
-		got, err := items.AskIDs(t.x.Hub, ModuleName, part)
+		got, err := items.AskIDs(t.x.Hub, sentinel.ModuleName, part)
 		if err != nil {
 			t.index = t.noIndex(err)
 			return
@@ -307,7 +308,7 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 	}
 	if t.some == nil {
 		if t.index == nil {
-			n, err := items.AskItems(t.x.Hub, ModuleName)
+			n, err := items.AskItems(t.x.Hub, sentinel.ModuleName)
 			if err == nil {
 				some = n > 0
 				t.some = &some

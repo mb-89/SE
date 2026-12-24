@@ -115,7 +115,7 @@ func (r *faultRig) pid() int {
 	return st.Pid
 }
 
-// hook posts a force push, as the harness does: "deny" is the guard's answer, "" no answer.
+// hook posts a force push, as the harness does: "deny" is the sentinel's answer, "" no answer.
 func (r *faultRig) hook() string {
 	return r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"})
 }
@@ -231,7 +231,7 @@ func TestRealASessionBringsItsHubBack(t *testing.T) {
 	t.Cleanup(func() { _ = in.Close(); _ = c.Wait() }) // before the hub of the test ends, for it would come back
 	time.Sleep(3 * time.Second)                        // the server knows the hub
 	old := r.pid()
-	kill(t, real.ChildWith(old, "se", "checks"))
+	kill(t, real.ChildWith(old, "se", "sentinel"))
 	kill(t, old)
 	r.until("a hook is checked again", 30*time.Second, func() bool { return r.hook() == "deny" })
 	if r.pid() == old {
@@ -239,7 +239,7 @@ func TestRealASessionBringsItsHubBack(t *testing.T) {
 	}
 }
 
-// A new build takes over while sessions work: each hook gets the guard's answer, also in the gap, and the values stay,
+// A new build takes over while sessions work: each hook gets the sentinel's answer, also in the gap, and the values stay,
 // also over a second handover with nobody at work.
 func TestRealANewBuildLosesNothing(t *testing.T) {
 	r := newFaultRig(t)
@@ -255,7 +255,7 @@ func TestRealANewBuildLosesNothing(t *testing.T) {
 	checked := func() {
 		t.Helper()
 		if got := r.hook(); got != "deny" {
-			t.Fatalf("hook %d in the handover: %q; want the guard's answer", n, got)
+			t.Fatalf("hook %d in the handover: %q; want the sentinel's answer", n, got)
 		}
 		n++
 	}
@@ -369,7 +369,7 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 	r.until("the counts are there", 20*time.Second, func() bool { return strings.Contains(r.run("status"), " C 0") })
 	for last, n := 0, 0; n < 3; n++ {
 		r.until("a module host runs", 5*time.Second, func() bool {
-			p := real.ChildWith(r.pid(), "se", "checks")
+			p := real.ChildWith(r.pid(), "se", "sentinel")
 			if p == 0 || p == last {
 				return false
 			}
@@ -390,12 +390,12 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	r := newFaultRig(t)
 	answered := func() bool { return strings.Contains(r.run("doc", "get", "nope.md"), "nope.md") }
 	r.until("the documents part answers", 10*time.Second, answered)
-	host := real.ChildWith(r.pid(), "se", "checks")
+	host := real.ChildWith(r.pid(), "se", "sentinel")
 	if host == 0 {
 		t.Fatal("no module host under the daemon")
 	}
 	kill(t, host)
-	r.until("another module host runs", 5*time.Second, func() bool { p := real.ChildWith(r.pid(), "se", "checks"); return p != 0 && p != host })
+	r.until("another module host runs", 5*time.Second, func() bool { p := real.ChildWith(r.pid(), "se", "sentinel"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
 }
 
@@ -407,7 +407,7 @@ func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
 	r.env = append(r.env, hub.TokenEnv+"="+r.token, hub.WorkspaceEnv+"=another-1a2b3c4d")
 	r.run("status")
 	host := 0
-	r.until("a module host runs", 10*time.Second, func() bool { host = real.ChildWith(r.pid(), "se", "checks"); return host != 0 })
+	r.until("a module host runs", 10*time.Second, func() bool { host = real.ChildWith(r.pid(), "se", "sentinel"); return host != 0 })
 	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(host), "environ"))
 	if err != nil {
 		t.Skip("the system does not show the environment of a process")

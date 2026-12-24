@@ -61,20 +61,20 @@ package msg
 		answer: "rule.chk-001.level": {value: "warning", source: "project", by: "person", why: "the old requirements have no examples yet"}
 		writes: "settings/effective": "rule.chk-001.level": {value: "warning", source: "project", why: "the old requirements have no examples yet"}
 	}
-	examples: "every guard off for the chat": {
-		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set guard.* off --batch --why \"spike, thrown away tomorrow\""}
-		given: "registry/manifests": #Fixture & {fixture: "item/registry-guards.yaml"}
+	examples: "every rule off for the chat": {
+		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set sentinel.* off --batch --why \"spike, thrown away tomorrow\""}
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-rules.yaml"}
 		calls: [{name: "log/append", ask: {kind: "override"}, reply: answer: {text: "", needs_person: false}}]
-		ask:   {args: {key: "guard.*", value: "off", scope: "session", batch: true, why: "spike, thrown away tomorrow"}, actor: "person", proof: "typed command", session: "s-41"}
+		ask:   {args: {key: "sentinel.*", value: "off", scope: "session", batch: true, why: "spike, thrown away tomorrow"}, actor: "person", proof: "typed command", session: "s-41"}
 		acts:  true
-		answer: [=~"^guard\\."]: {value: "off", source: "session", by: "person", why: "spike, thrown away tomorrow"}
-		writes: "settings/effective": [=~"^guard\\."]: {value: "off", source: "session"}
+		answer: [=~"^sentinel\\."]: {value: "off", source: "session", by: "person", why: "spike, thrown away tomorrow"}
+		writes: "settings/effective": [=~"^sentinel\\."]: {value: "off", source: "session"}
 	}
-	examples: "a guard off for the project": {
-		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set guard.no-example off --project --why \"the old requirements have no examples yet\""}
-		given: "registry/manifests": #Fixture & {fixture: "item/registry-guards.yaml"}
+	examples: "a rule off for the project": {
+		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set sentinel.no-example off --project --why \"the old requirements have no examples yet\""}
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-rules.yaml"}
 		calls: [{name: "log/append", ask: {kind: "override"}, reply: answer: {text: "", needs_person: false}}]
-		ask:   {args: {key: "guard.no-example", value: "off", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
+		ask:   {args: {key: "sentinel.no-example", value: "off", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
 		acts:  true
 		answer: "rule.chk-120.level": {value: "off", source: "project", by: "person", why: "the old requirements have no examples yet"}
 		writes: "settings/effective": "rule.chk-120.level": {value: "off", source: "project"}

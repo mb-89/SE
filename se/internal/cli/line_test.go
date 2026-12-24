@@ -358,7 +358,7 @@ func TestShellShowsAVerdict(t *testing.T) {
 		out, errs string
 	}{
 		{&msg.Verdict{Allow: true, Reason: "pushed 1a2b3c4 to origin/main"}, 0, "pushed 1a2b3c4 to origin/main\n", ""},
-		{&msg.Verdict{Cause: "outside", Expectation: "inside", Remedy: "move it", Guard: "files.outside"}, 2, "", // ER1.5: the guard is the ID
+		{&msg.Verdict{Cause: "outside", Expectation: "inside", Remedy: "move it", Rule: "files.outside"}, 2, "", // ER1.5: the rule is the ID
 			"se: refused: chk-122: outside; expected: inside; remedy: move it\n"},
 		{&msg.Verdict{Cause: "one open error", Expectation: "no open error", Remedy: "fix it"}, 2, "",
 			"se: refused: prc-009: one open error; expected: no open error; remedy: fix it\n"},
@@ -462,7 +462,7 @@ func TestStatusFilter(t *testing.T) {
 	reg := tools(t)
 	h := hubkit.New(t, "shell")
 	h.Given("work/state", "state/se-status.yaml") // Q 0 N 2 S 0 I 1 W 1 E 0 C 0
-	h.GivenMessages("findings/checks", &msg.Finding{ID: "f-1", Rule: "chk-002", Severity: "warning",
+	h.GivenMessages("findings/sentinel", &msg.Finding{ID: "f-1", Rule: "chk-002", Severity: "warning",
 		Path: "docs/plan.md", Line: 14, Cause: "a link has no target", Expectation: "each link has a target",
 		Remedy: "fix the link", Link: "se help chk-002"})
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
@@ -674,7 +674,7 @@ func TestRefusedStartShowsEveryError(t *testing.T) {
 
 // warn is a verdict that lets the action through with a cause: a sentinel rule at warn (PS3.1 R10).
 func warn() *msg.Verdict {
-	return &msg.Verdict{Type: "verdict", V: 1, Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+	return &msg.Verdict{Type: "verdict", V: 1, Allow: true, Rule: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
 		Expectation: "every push runs the pre-push checks", Remedy: "call se push", Reason: "sentinel rule git.no-verify warns"}
 }
 
@@ -684,11 +684,11 @@ func TestWarningLine(t *testing.T) {
 		t.Errorf("a warn verdict gives %q, want %q", got, want)
 	}
 	if got, want := cli.Warning(&msg.Verdict{Allow: true, Cause: "a cause"}), "warning: a cause"; got != want {
-		t.Errorf("a warn verdict with no guard gives %q, want %q", got, want)
+		t.Errorf("a warn verdict with no rule gives %q, want %q", got, want)
 	}
 	for name, v := range map[string]*msg.Verdict{
-		"a refusal":     {Allow: false, Guard: "git.force-push", Cause: "no"},
-		"a plain allow": {Allow: true, Reason: "no guard objects"},
+		"a refusal":     {Allow: false, Rule: "git.force-push", Cause: "no"},
+		"a plain allow": {Allow: true, Reason: "no rule objects"},
 		"nil":           nil,
 	} {
 		if got := cli.Warning(v); got != "" {
@@ -731,9 +731,9 @@ func TestShowNamesTheSetterItKnows(t *testing.T) {
 		}
 	}
 	for want, s := range map[string]*msg.Settings{
-		"guard.a = off (project, person: why)": {Key: "guard.a", Value: "off", Source: "project", By: "person", Why: "why"},
-		"guard.a = off (project: why)":         {Key: "guard.a", Value: "off", Source: "project", By: "project", Why: "why"},
-		"guard.a = block (default, se)":        {Key: "guard.a", Value: "block", Source: "default", By: "se"},
+		"sentinel.a = off (project, person: why)": {Key: "sentinel.a", Value: "off", Source: "project", By: "person", Why: "why"},
+		"sentinel.a = off (project: why)":         {Key: "sentinel.a", Value: "off", Source: "project", By: "project", Why: "why"},
+		"sentinel.a = block (default, se)":        {Key: "sentinel.a", Value: "block", Source: "default", By: "se"},
 	} {
 		if got := cli.Show(s); got != want {
 			t.Errorf("%q; want %q", got, want)
@@ -846,7 +846,7 @@ func TestAListFoldsTheLevelsNobodySet(t *testing.T) {
 	}
 }
 
-// F11: se status says how many guards the person switched off for the chat that asks.
+// F11: se status says how many rules the person switched off for the chat that asks.
 //
 // serves: F11
 func TestStatusNamesTheGuardsThatAreOff(t *testing.T) {
@@ -869,7 +869,7 @@ func TestStatusNamesTheGuardsThatAreOff(t *testing.T) {
 func TestStatusCountsAtTheLevelsOfTheChat(t *testing.T) {
 	h := hubkit.New(t, "shell")
 	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"Q": 0, "N": 0, "S": 0, "I": 0, "W": 2, "E": 0, "C": 0}})
-	h.GivenMessages("findings/checks", &msg.Finding{ID: "1", Rule: "chk-030", Severity: "warning", Cause: "a", Expectation: "b", Remedy: "c", Link: "d"},
+	h.GivenMessages("findings/sentinel", &msg.Finding{ID: "1", Rule: "chk-030", Severity: "warning", Cause: "a", Expectation: "b", Remedy: "c", Link: "d"},
 		&msg.Finding{ID: "2", Rule: "chk-031", Severity: "warning", Cause: "a", Expectation: "b", Remedy: "c", Link: "d"})
 	h.GivenMessages("settings/effective", &msg.Settings{Key: "rule.chk-030.level", Value: "error", Source: "session", By: "person", Session: "s-1"},
 		&msg.Settings{Key: "rule.chk-031.level", Value: "off", Source: "session", By: "person", Session: "s-1"})

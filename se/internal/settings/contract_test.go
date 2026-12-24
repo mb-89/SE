@@ -177,7 +177,7 @@ func TestContractWritesWithinTheInvariant(t *testing.T) {
 	}
 }
 
-// invariant is the invariant of settings/effective: a set keyed by key and chat; a guard away from the default has a why.
+// invariant is the invariant of settings/effective: a set keyed by key and chat; a rule away from the default has a why.
 func invariant(t *testing.T, ss []*msg.Settings) {
 	t.Helper()
 	seen := map[string]bool{}
@@ -189,7 +189,7 @@ func invariant(t *testing.T, ss []*msg.Settings) {
 		if err := kit.Check(t, s); err != nil {
 			t.Errorf("%s: %v", s.Key, err)
 		}
-		if len(s.Key) > 6 && s.Key[:6] == "guard." && s.Source != "default" && s.Why == "" {
+		if len(s.Key) > 6 && s.Key[:6] == "sentinel." && s.Source != "default" && s.Why == "" {
 			t.Errorf("%s is %v from %s with no why", s.Key, s.Value, s.Source)
 		}
 	}

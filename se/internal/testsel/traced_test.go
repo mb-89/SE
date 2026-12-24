@@ -195,7 +195,7 @@ func TestEveryTestRunsTheTestCommand(t *testing.T) {
 		{"make check", 1, 1, ""},
 		{"make check", 0, 1, "the project's tests pass: make check"},
 	} {
-		write("se.yaml", "components: {se: {config: {checks: {tests.command: \""+c.command+"\"}}}}\n")
+		write("se.yaml", "components: {se: {config: {sentinel: {tests.command: \""+c.command+"\"}}}}\n")
 		runs, exit = 0, c.exit
 		a := Test(x, []string{"--all"}, nil)
 		red := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "the project's tests fail: make check") })
@@ -285,7 +285,7 @@ func TestASkippedTestIsNotPassedByTheCommand(t *testing.T) {
 // serves: F31.b
 func TestAnEditDuringTheTestsKeepsNoPass(t *testing.T) {
 	x, write, _ := feeWorld(t)
-	write("se.yaml", "components: {se: {config: {checks: {tests.command: \"make check\"}}}}\n")
+	write("se.yaml", "components: {se: {config: {sentinel: {tests.command: \"make check\"}}}}\n")
 	edit := true
 	p := programs.NewFake()
 	p.Missing("pytest")
@@ -325,7 +325,7 @@ func TestAnEditDuringTheTestsKeepsNoPass(t *testing.T) {
 // serves: F31.b
 func TestTheCommandStandsForAMissingRunner(t *testing.T) {
 	x, write, _ := feeWorld(t)
-	write("se.yaml", "components: {se: {config: {checks: {tests.command: \"make check\"}}}}\n")
+	write("se.yaml", "components: {se: {config: {sentinel: {tests.command: \"make check\"}}}}\n")
 	p, exit := programs.NewFake(), 1
 	p.Missing("pytest")
 	p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{Exit: exit, Stdout: "done\n"} })

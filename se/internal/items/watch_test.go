@@ -53,7 +53,7 @@ func watchAgain(t *testing.T, w *world, x *Index, rep *Reporter, open func() (si
 	r := &rig{world: w, x: x, src: watch.NewFake(), clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
 		armed: make(chan struct{}, 64), bursts: make(chan Burst, 64)}
 	var err error
-	if r.reader, err = w.bus.Port("checks"); err != nil {
+	if r.reader, err = w.bus.Port("sentinel"); err != nil {
 		t.Fatal(err)
 	}
 	r.w, err = Watch(x, WatchOptions{Port: w.port, Tree: w.tree, Session: "s-41", Source: r.src, Open: open, Clock: r.clock,

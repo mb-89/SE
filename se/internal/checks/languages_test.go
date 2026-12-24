@@ -13,7 +13,7 @@ func TestTheLanguagesOfAProject(t *testing.T) {
 		"g.go": "package a\n\nimport \"C\" // cgo\n", "h.go": "package a\n\nimport (\n\t\"C\" /* cgo */\n)\n", "i/Cargo.toml": "[package]\n", "j.h": "int j;\n",
 		"k/build.gradle.kts": "plugins {}\n"}
 	of := func(set, p string) string {
-		all := map[string]string{"se.yaml": "components: {se: {config: {checks: {checks.languages: \"" + set + "\"}}}}\n"}
+		all := map[string]string{"se.yaml": "components: {se: {config: {sentinel: {checks.languages: \"" + set + "\"}}}}\n"}
 		for k, v := range files {
 			all[k] = v
 		}

@@ -119,7 +119,7 @@ import (
 }
 
 #Parameter: {
-	key!:    #Key & !~"^guard\\." @remedy("write key as words joined by dots, like workers.cap; a guard goes under sentinel, without guard.")
+	key!:    #Key & !~"^sentinel\\." @remedy("write key as words joined by dots, like workers.cap; the level of a rule is rule.<id>.level")
 	schema!: string               @remedy("give the schema as one CUE expression with a * default, like int & >=1 & <=120 | *5")
 	help!:   #Text                @remedy("give help a text")
 	core?:   bool

@@ -109,7 +109,7 @@ func TestRealGitStopsWhatADeadSentinelLetsPass(t *testing.T) {
 			case <-end:
 				return
 			default:
-				crash(real.ChildWith(hub, "se", "sentinel"))
+				crash(real.ChildWith(hub, "se", "judge"))
 				time.Sleep(time.Millisecond)
 			}
 		}

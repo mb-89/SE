@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/process/guards/shell"
+	"se/internal/sentinel/shell"
 )
 
 // Script is one ad hoc script (F22.i): one that came into the repository since the last retro, or one that a session ran again and

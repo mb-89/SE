@@ -220,7 +220,7 @@ func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
 	})
 	t.Run("the test command of the project passes", func(t *testing.T) {
 		x, g := start(t, "STOPPED")
-		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("components: {se: {config: {checks: {tests.command: make check}}}}\n"))
+		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("components: {se: {config: {sentinel: {tests.command: make check}}}}\n"))
 		if _, err := g.Commit("command", nil, []string{"se.yaml"}); err != nil {
 			t.Fatal(err)
 		}
@@ -454,7 +454,7 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	work(map[string]string{"src/a.rs": "// traces: app\nfn a() { b() }\n", "docs/handover.md": "Next.\n",
-		"se.yaml": "components: {se: {config: {checks: {tests.command: make check}}}}\n"})
+		"se.yaml": "components: {se: {config: {sentinel: {tests.command: make check}}}}\n"})
 	a = Push(x, schema(), "")
 	if a.Kind != cli.Refusal || len(a.Each) != 2 || !strings.HasPrefix(a.Each[1].Cause, "the project's tests fail: make check ended with exit 1: 1 failed: total") {
 		t.Errorf("it fails: %+v", a)

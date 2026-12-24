@@ -22,7 +22,7 @@ import (
 func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t *testing.T, f sio.Files, link, target string)) {
 	t.Run("write then read", func(t *testing.T) {
 		f, _ := make(t)
-		if err := f.Write("modules.yaml", []byte(`[]`), "checks"); err != nil {
+		if err := f.Write("modules.yaml", []byte(`[]`), "sentinel"); err != nil {
 			t.Fatal(err)
 		}
 		if b, err := f.Read("modules.yaml"); err != nil || string(b) != "[]" {
@@ -101,7 +101,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("write to a path no element owns is refused", func(t *testing.T) {
 		f, _ := make(t)
-		err := f.Write("main.go", nil, "checks")
+		err := f.Write("main.go", nil, "sentinel")
 		if err == nil || err.Error() != "main.go is owned by no element" {
 			t.Fatalf("got %v", err)
 		}
@@ -203,7 +203,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if l, err := in.List("."); err != nil || len(l) != 1 || l[0] != "se.yaml" {
 			t.Fatalf("%v %v", l, err)
 		}
-		if err := in.Write("main.go", nil, "checks"); err == nil {
+		if err := in.Write("main.go", nil, "sentinel"); err == nil {
 			t.Fatal("a write no element owns passed")
 		}
 		for _, dir := range []string{"..", ".", "/etc"} {
@@ -220,7 +220,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		if b, err := f.Read("se.yaml"); err != nil || string(b) != "s" {
 			t.Fatalf("%q %v", b, err)
 		}
-		if err := f.Write(r.Repo+"/main.go", nil, "checks"); err == nil || err.Error() != "main.go is owned by no element" {
+		if err := f.Write(r.Repo+"/main.go", nil, "sentinel"); err == nil || err.Error() != "main.go is owned by no element" {
 			t.Fatalf("owner check: %v", err)
 		}
 		for p, want := range map[string]string{r.Repo + "/docs/a.md": "docs/a.md", "a/../se.yaml": "se.yaml", r.Repo: "."} {
@@ -339,7 +339,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				errs[i] = f.Update("modules.yaml", "checks", func(old []byte) ([]byte, error) {
+				errs[i] = f.Update("modules.yaml", "sentinel", func(old []byte) ([]byte, error) {
 					return fmt.Appendf(old, "%d\n", i), nil
 				})
 			}()
@@ -356,10 +356,10 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Fatalf("update by another element: %v", err)
 		}
 		stop := errors.New("stop")
-		if err := f.Update("modules.yaml", "checks", func([]byte) ([]byte, error) { return []byte("x"), stop }); err != stop {
+		if err := f.Update("modules.yaml", "sentinel", func([]byte) ([]byte, error) { return []byte("x"), stop }); err != stop {
 			t.Fatalf("a failed change: %v", err)
 		}
-		if err := f.Update("modules.yaml", "checks", func([]byte) ([]byte, error) { return nil, nil }); err != nil {
+		if err := f.Update("modules.yaml", "sentinel", func([]byte) ([]byte, error) { return nil, nil }); err != nil {
 			t.Fatal(err)
 		}
 		if b, _ := f.Read("modules.yaml"); strings.Count(string(b), "\n") != n {
@@ -413,7 +413,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 	})
 	t.Run("temp folder is open to every element", func(t *testing.T) {
 		f, r := make(t)
-		if err := f.Write(r.Temp+"/x", []byte("t"), "checks"); err != nil {
+		if err := f.Write(r.Temp+"/x", []byte("t"), "sentinel"); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -470,7 +470,7 @@ func TestRealPrivateModes(t *testing.T) {
 		t.Error("a file nobody owns was written")
 	}
 	open := Real{Root: filepath.Join(filepath.Dir(dir), "project"), Rules: Rules{Owners: owned()}} // a file of the project is for all
-	if err := open.Write("modules.yaml", nil, "checks"); err != nil {
+	if err := open.Write("modules.yaml", nil, "sentinel"); err != nil {
 		t.Fatal(err)
 	}
 	if st, err := os.Stat(filepath.Join(open.Root, "modules.yaml")); err != nil || st.Mode().Perm() != 0o644 {
@@ -495,13 +495,13 @@ func TestRealWriteIsWhole(t *testing.T) {
 	}
 	f := Real{Root: t.TempDir(), Rules: Rules{Owners: owned()}}
 	a, b := []byte(strings.Repeat("a", 1<<16)), []byte(strings.Repeat("b", 1<<17))
-	if err := f.Write("modules.yaml", a, "checks"); err != nil {
+	if err := f.Write("modules.yaml", a, "sentinel"); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error)
 	go func() {
 		for i := range 200 {
-			if err := f.Write("modules.yaml", [][]byte{a, b}[i%2], "checks"); err != nil {
+			if err := f.Write("modules.yaml", [][]byte{a, b}[i%2], "sentinel"); err != nil {
 				done <- err
 				return
 			}

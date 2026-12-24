@@ -133,7 +133,7 @@ func TestSendsFailsAFieldTheTypeLacks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	extra := strings.Replace(string(data), "{", `{"blame":"checks",`, 1)
+	extra := strings.Replace(string(data), "{", `{"blame":"sentinel",`, 1)
 	fails(t, run(func(k T) { Sends(k, []byte(extra), p) }), "blame", "lacks")
 }
 

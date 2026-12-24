@@ -16,7 +16,7 @@ commands:
     needs-agent: true # AB6 T1: the typed /se:next needs the agent's judgement or context
   - name: push
     purpose: push the committed work, once the checks pass
-    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The guard refuses a raw push of an agent to the default branch.
+    help: A project's work goes to its default branch on the remote. In a project that se-flow manages, the work of a card goes to the card's branch work/<id>, never to the default branch. SE checks the branch merged with the remote's default branch, pushes the branch as it is, and names the hand-in of the flow. When the remote's branch has other commits, it refuses and names the merge. The sentinel refuses a raw push of an agent to the default branch.
     by-hand: {refused-by: [git.push-dev]}
     places:
       shell: checks the committed work and pushes it to the remote
@@ -121,7 +121,7 @@ ports:
   bless: {port: answer request verdict, name: work/bless}
   send-back: {port: answer request answer, name: work/send-back}
   plan-bless: {port: answer request verdict, name: plan/bless}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
   start: {port: call request session, name: session/start}
   collect: {port: call request answer, name: notes/collect}
   query: {port: call request item, name: items/query}

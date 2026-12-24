@@ -16,7 +16,7 @@ import (
 const sampleProject = `components:
   se:
     config:
-      checks:
+      sentinel:
         tests:
           quiet: 7
           background: "on"

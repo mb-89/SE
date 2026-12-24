@@ -88,7 +88,7 @@ func sample(t *testing.T) []Entry {
 	return es
 }
 
-// E1 (card): each command, parameter, guard, term, topic and rule of the built-in manifests is found by its topic.
+// E1 (card): each command, parameter, term, topic and rule of the built-in manifests is found by its topic.
 func TestEveryEntryIsFound(t *testing.T) {
 	es := builtin(t)
 	kinds := map[string]int{}

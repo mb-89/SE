@@ -81,9 +81,9 @@ func judged(x sio.IO, args []string, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "se: "+err.Error())
 		return NoVerdict
 	case !v.Allow:
-		fmt.Fprintln(stderr, "se: "+v.Guard+": "+v.Cause+"; expected: "+v.Expectation+"; remedy: "+v.Remedy)
+		fmt.Fprintln(stderr, "se: "+v.Rule+": "+v.Cause+"; expected: "+v.Expectation+"; remedy: "+v.Remedy)
 		return 1
-	case v.Guard != "" && v.Cause != "":
+	case v.Rule != "" && v.Cause != "":
 		fmt.Fprintln(stderr, "se: warning: "+v.Reason)
 	}
 	return 0
@@ -98,7 +98,7 @@ func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
 	if err != nil {
 		return nil, err
 	}
-	ms, err := p.Call(guardCheck, a)
+	ms, err := p.Call(sentinelCheck, a)
 	if err != nil {
 		return nil, err
 	}
@@ -107,8 +107,8 @@ func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
 			return v, nil
 		}
 	}
-	return nil, errors.New(guardCheck + " gave no verdict")
+	return nil, errors.New(sentinelCheck + " gave no verdict")
 }
 
-// guardCheck is the request that the sentinel answers.
-const guardCheck = "guard/check"
+// sentinelCheck is the request that the sentinel answers.
+const sentinelCheck = "sentinel/check"

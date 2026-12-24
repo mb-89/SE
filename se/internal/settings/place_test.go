@@ -55,8 +55,8 @@ func TestTheLevelOfARuleThatIsGone(t *testing.T) {
 // a key of the core stays at the top.
 func TestOldPlaceRefused(t *testing.T) {
 	ss, probs := placeOf(t, "tests.exit: \"on\"\nproject.name: demo\n")
-	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.checks") {
-		t.Fatalf("problems %v; want one %s naming components.se.config.checks", probs, errid.SettingsKeyMoved)
+	if len(probs) != 1 || probs[0].ID != errid.SettingsKeyMoved || !strings.Contains(probs[0].Remedy, "write tests.exit: <value> under components.se.config.sentinel") {
+		t.Fatalf("problems %v; want one %s naming components.se.config.sentinel", probs, errid.SettingsKeyMoved)
 	}
 	if s := find(t, ss, "tests.exit"); s.Source != "default" {
 		t.Errorf("the moved value applies: %+v", s)

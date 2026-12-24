@@ -58,7 +58,7 @@ func TestTheUsersRunnerPassesWhereSeTestCannotRun(t *testing.T) {
 	} {
 		x, write := c.world(t)
 		if c.strict != "" {
-			write(c.strict, "components: {se: {config: {checks: {rule.chk-121.level: block}}}}\n")
+			write(c.strict, "components: {se: {config: {sentinel: {rule.chk-121.level: block}}}}\n")
 		}
 		match := "go test"
 		if strings.HasPrefix(c.line, "pytest") {

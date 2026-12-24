@@ -328,7 +328,7 @@ rules:
     fixed: SE cannot read what it needs
   - id: hub-053
     name: resolve.declared-twice
-    description: Two modules declare the same command, setting, guard, error or name.
+    description: Two modules declare the same command, setting, rule, error or name.
     remedy: keep it in one of the two files that the line names
     level: error
     fixed: the command stopped here, and nothing after it ran

@@ -9,7 +9,7 @@ import (
 	"golang.org/x/net/publicsuffix"
 )
 
-// This file tells an invented value from one that can be real, for a check that stops a send (Send). A guard that stops for
+// This file tells an invented value from one that can be real, for a check that stops a send (Send). A rule that stops for
 // invented names gets switched off. A report loses nothing when an invented name goes too, so Scrub does not ask here.
 
 // judge says whether a match counts. Its groups are those of the match, and soft is a text of a test or an example.

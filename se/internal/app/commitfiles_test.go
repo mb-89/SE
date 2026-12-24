@@ -2,19 +2,19 @@ package app
 
 import (
 	"errors"
+	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
 
 	"se/internal/checks"
 	views "se/internal/derived"
-	"se/internal/guard"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/msg"
-	processpart "se/internal/process/part"
 	"se/internal/resolve"
+	"se/internal/sentinel"
 	"se/internal/settings"
 )
 
@@ -50,11 +50,11 @@ func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fa
 	looks = new(int)
 	x.Files, x.VCS, x.Install, x.Dir = tree, walks{git, looks}, "/se", "/r"
 	x.Env = map[string]string{harness.SessionVar: "c1"}
-	port, err := x.Hub.Port(guard.Instance)
+	port, err := x.Hub.Port(sentinel.Instance)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := processpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestTheSentinelWalksNoTreeWhereTheHookLooks(t *testing.T) {
 			git.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n")
 		}
 		v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: "bash", Args: []string{"git add -A && git commit -m x"}, Paths: []string{}, Cwd: "/r", Session: "c1"})
-		if err != nil || v.Allow == own || own && v.Guard != checks.GuardHandover || (*looks > 0) != own {
+		if err != nil || v.Allow == own || own && v.Rule != checks.RuleHandover || (*looks > 0) != own {
 			t.Errorf("a hook of the project: %v: %+v, %v, %d walks of the tree", own, v, err, *looks)
 		}
 	}

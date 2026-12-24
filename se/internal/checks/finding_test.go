@@ -150,10 +150,10 @@ func TestAWriteRefusesABrokenFinding(t *testing.T) {
 		"no expectation":  {good, noExpectation},
 		"two with one id": {good, good},
 	} {
-		h := hubkit.New(t, "checks")
+		h := hubkit.New(t, "sentinel")
 		kit.Refused(t, publish(h.Port(), fs))
 		if v := h.Read(FindingsName); v.Provided {
-			t.Errorf("%s: findings/checks is written", name)
+			t.Errorf("%s: findings/sentinel is written", name)
 		}
 	}
 }

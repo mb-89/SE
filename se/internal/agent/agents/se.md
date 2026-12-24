@@ -90,7 +90,7 @@ How you use SE:
 - A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
 - In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
-  command to enter: `/se:cfg set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--why "<why>"`.
+  command to enter: `/se:cfg set <key> <value>`. A rule, `sentinel.<name>` (off, warning or block), also needs `--why "<why>"`.
   A rule has the key `rule.<id>.level`; off drops its findings. `/se:cfg reset <key>` takes a value back, and `se cfg get '*'` lists the keys.
 
 How you work, in every project:

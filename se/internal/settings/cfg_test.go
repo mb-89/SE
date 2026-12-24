@@ -17,9 +17,9 @@ import (
 	"se/internal/testkit/hubkit"
 )
 
-// types is a manifest of the module checks with one parameter of each type and one guard.
+// types is a manifest of the module sentinel with one parameter of each type and one rule.
 func types() msg.Message {
-	return &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
+	return &msg.Item{Path: "m/sentinel.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "sentinel",
 		"parameters": []any{
 			map[string]any{"key": "finding.level", "schema": `"off" | "warn" | *"error"`},
 			map[string]any{"key": "rule.links.level", "schema": `string | *"error"`},
@@ -283,14 +283,14 @@ func TestChatsAreApart(t *testing.T) {
 	}
 }
 
-// C39: the agent changes no setting, and the refusal gives the command for the person. A guard needs its reason.
+// C39: the agent changes no setting, and the refusal gives the command for the person. A rule needs its reason.
 func TestOnlyThePersonSets(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
 	_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("finding.level", "off"), Actor: "agent", Session: "s-1"})
 	refused(t, err, "/se:cfg set finding.level off")
 	_, err = x.ask("s-1", SetName, session("rule.prc-016.level", "off"))
 	if err == nil {
-		t.Error("a guard goes off with no reason")
+		t.Error("a rule goes off with no reason")
 	}
 	if got := x.file(ChatFile("s-1")); got != "" {
 		t.Errorf("a refused set wrote %q", got)
@@ -316,7 +316,7 @@ func TestProjectSetThatWouldLoseSomething(t *testing.T) {
 }
 
 // The log has each change of a setting (F11.c): the key, the new value, who, the value before and the reason. It tells an
-// override of a guard from an ordinary change: the retro lists the overrides by it. The value before is the one of the layer
+// override of a rule from an ordinary change: the retro lists the overrides by it. The value before is the one of the layer
 // that changes, and a batch names it for each key.
 func TestSetIsLoggedByItsKind(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
@@ -403,7 +403,7 @@ func TestOwnerFollowsItsSources(t *testing.T) {
 		return fmt.Sprint(in["tests.quiet"].Value)
 	}
 	put := func(n int) {
-		x.put(t, ProjectFile, fmt.Sprintf("components: {se: {config: {checks: {tests.quiet: %d}}}}\n", n))
+		x.put(t, ProjectFile, fmt.Sprintf("components: {se: {config: {sentinel: {tests.quiet: %d}}}}\n", n))
 	}
 	put(7)
 	x.h.GivenMessages(filesName, &msg.State{Kind: "files", Values: map[string]any{"mark": "1.1"}})

@@ -1,5 +1,5 @@
-// Package hostile gives command lines with which an agent could try to stop the guard: long ones, deeply nested ones, and ones that
-// repeat themselves. Each holds a push that SE refuses, so a line that passes shows that the guard did not judge it.
+// Package hostile gives command lines with which an agent could try to stop the sentinel: long ones, deeply nested ones, and ones that
+// repeat themselves. Each holds a push that SE refuses, so a line that passes shows that the sentinel did not judge it.
 package hostile
 
 import (

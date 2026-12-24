@@ -27,7 +27,7 @@ func TestValuesComeOver(t *testing.T) {
 	if err := portOf(t, old, "clock").Write(clock.Name, clock.Message(c.Now())); err != nil {
 		t.Fatal(err)
 	}
-	if err := portOf(t, old, "checks").Write(findingsSet, found("a.md", 1, "error")); err != nil {
+	if err := portOf(t, old, "sentinel").Write(findingsSet, found("a.md", 1, "error")); err != nil {
 		t.Fatal(err)
 	}
 	all, err := bucketOf(t, old).All()
@@ -53,14 +53,14 @@ func TestValuesComeOver(t *testing.T) {
 			return conn, err
 		})
 		b := openOn(t, next, "a", x.build)
-		if v, err := portOf(t, b, "checks").Read(clock.Name); err != nil || v.Provided != x.values {
+		if v, err := portOf(t, b, "sentinel").Read(clock.Name); err != nil || v.Provided != x.values {
 			t.Errorf("%s: clock/minute %+v %v; want the old value %v", x.what, v, err, x.values)
 		}
 		n := 0
 		if x.values {
 			n = 1
 		}
-		if v, err := portOf(t, b, "checks").Read(findingsSet); err != nil || len(v.Messages) != n {
+		if v, err := portOf(t, b, "sentinel").Read(findingsSet); err != nil || len(v.Messages) != n {
 			t.Errorf("%s: %s %+v %v; want %d findings", x.what, findingsSet, v, err, n)
 		}
 	}
@@ -132,7 +132,7 @@ func TestAStuckPartIsEnded(t *testing.T) {
 	if len(ended) != 1 || len(r.ph.again) != 0 {
 		t.Errorf("a stuck part of the module host: ended %v, a new daemon %v; want its process ended", ended, len(r.ph.again) > 0)
 	}
-	r.ph.fault(ws)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	r.ph.fault(ws)(Fault{Name: "sentinel/check", Stuck: true, Cause: "late"})
 	r.stuck(t, ws)
 	r.ph.fault(ws)(Fault{Name: "vc/read", Cause: "panic: planted"})
 	var got []string
@@ -140,7 +140,7 @@ func TestAStuckPartIsEnded(t *testing.T) {
 		got = append(got, f.ID+" "+f.Severity)
 	}
 	slices.Sort(got)
-	want := []string{"hub-001@vc/read@" + ws + " warning", "hub-002@doc/get@" + ws + " critical", "hub-002@guard/check@" + ws + " critical"}
+	want := []string{"hub-001@vc/read@" + ws + " warning", "hub-002@doc/get@" + ws + " critical", "hub-002@sentinel/check@" + ws + " critical"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %v; want %v", got, want)
 	}
@@ -217,8 +217,8 @@ func TestTwoProjectsStuckAtOnce(t *testing.T) {
 	r.ph.again = make(chan stuck, 1)
 	back := make(chan struct{})
 	a, b := Workspace("/w/a"), Workspace("/w/b")
-	r.ph.fault(a)(Fault{Name: "guard/check", Stuck: true, Cause: "late", Back: back})
-	r.ph.fault(b)(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
+	r.ph.fault(a)(Fault{Name: "sentinel/check", Stuck: true, Cause: "late", Back: back})
+	r.ph.fault(b)(Fault{Name: "sentinel/check", Stuck: true, Cause: "late"})
 	r.stuck(t, a, b)
 	close(back)
 	want := []string{"critical", "warning"}

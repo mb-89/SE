@@ -119,7 +119,7 @@ func TestAgentCoversEachRule(t *testing.T) {
 // PR-5: each rule that only the reviewer judges is in the register, and the person can set its level.
 func TestJudgedRulesRegistered(t *testing.T) {
 	fsys, _ := resolve.Builtin()
-	b, err := fs.ReadFile(fsys, "internal/checks/module.yaml")
+	b, err := fs.ReadFile(fsys, "internal/sentinel/module.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}

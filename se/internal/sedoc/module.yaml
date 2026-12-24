@@ -264,7 +264,7 @@ ports:
   render: {port: answer request answer, name: doc/render}
   trust: {port: answer request answer, name: doc/trust}
   vc-read: {port: call request item, name: vc/read}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
 
 # The paths the module owns (MOD1.5): the kept versions of the templates of the project's documents (PS2.3). Git holds them.
 owns:

@@ -172,14 +172,14 @@
     remedy: se vet-build
     unchanged: [.se]
   status: ready
-  note: 'The tool is an installed module that se.yaml names. Its manifest states the command it replaces (C28.u6); guard.tools.replaced is at its default, block.'
+  note: 'The tool is an installed module that se.yaml names. Its manifest states the command it replaces (C28.u6); sentinel.tools.replaced is at its default, block.'
   wave: 2
 - id: S7.r3c
   source: S7.r3
   text: 'you: Answer the decisions of the retro on its issue | SE: Writes one issue for each decision that you bless, and that waits for your bless. Then it builds the tool and runs that step through it from then on'
   serves: [S7.r3, C28.u6, F28.v]
   claims:
-    - 'S7.r3: with guard.tools.replaced = warning, the hand command passes with a warning that names the tool (C28.u6)'
+    - 'S7.r3: with sentinel.tools.replaced = warning, the hand command passes with a warning that names the tool (C28.u6)'
   level: system
   reqs: [F24, F28]
   needs: [E4, E6]

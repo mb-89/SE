@@ -160,7 +160,7 @@ func TestOffersFollowTheText(t *testing.T) {
 	if got := labels(answered(t, e.post(true, false, text("didChange", uri, empty, 2), asks(uri, at)))); !slices.Contains(got, "work/state") {
 		t.Errorf("the text of now: %v", got)
 	}
-	w.finds("/w", "findings/checks", finding("doc-001", "warning", "se.yaml", 1, "a"))
+	w.finds("/w", "findings/sentinel", finding("doc-001", "warning", "se.yaml", 1, "a"))
 	w.want("a finding beside it", told(e.post(true, false)), uri+": 2 0 doc-001")
 	if got := answered(t, e.post(true, false, asks("file:///w/b/se.yaml", at))); len(got) != 0 {
 		t.Errorf("a file that is not open: %v", labels(got))

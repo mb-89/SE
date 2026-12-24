@@ -40,7 +40,7 @@ func kind(b []byte) string {
 	return m.Hook
 }
 
-// reply gives the scripted reply of guard/check with the verdict v.
+// reply gives the scripted reply of sentinel/check with the verdict v.
 func reply(v *msg.Verdict) json.RawMessage {
 	v.Type, v.V = "verdict", 1
 	b, _ := json.Marshal(map[string]any{"answer": v})
@@ -48,7 +48,7 @@ func reply(v *msg.Verdict) json.RawMessage {
 }
 
 // allow is a verdict that lets the call through.
-func allow() *msg.Verdict { return &msg.Verdict{Allow: true, Reason: "no guard objects"} }
+func allow() *msg.Verdict { return &msg.Verdict{Allow: true, Reason: "no rule objects"} }
 
 // pre gives a PreToolUse event of tool with the tool input in.
 func pre(tool string, in map[string]any) []byte {
@@ -75,15 +75,15 @@ type busHub struct{ b *hub.Bus }
 func (h busHub) Port(i string) (sio.HubPort, error) { return h.b.Port(i) }
 func (h busHub) Close()                             {}
 
-// T1 (card): a recorded session passes through: each event passes, the tool calls reach guard/check in order,
+// T1 (card): a recorded session passes through: each event passes, the tool calls reach sentinel/check in order,
 // and session/events reads each session event.
 func TestARecordedSessionPassesThrough(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	h.Script(
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","act":"after the call","session":"s-41"}`), Reply: reply(allow())}, // its end
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
-		hubkit.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","act":"after the call","session":"s-41"}`), Reply: reply(allow())}, // its end
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		hubkit.Call{Name: "sentinel/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
 	var seen []string
 	for _, ev := range events(t) {
@@ -113,7 +113,7 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 func TestARefusalIsTheAnswer(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	v := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
-	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
+	h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(v)})
 	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h.Hub(), barWorld())
 	if code != 2 || out != "" || !strings.Contains(errs, v.Cause) || !strings.Contains(errs, v.Remedy) {
 		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
@@ -125,10 +125,10 @@ func TestARefusalIsTheAnswer(t *testing.T) {
 // context of the tool event.
 func TestAWarningReachesTheAgent(t *testing.T) {
 	h := hubkit.New(t, Instance)
-	v := &msg.Verdict{Allow: true, Guard: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
+	v := &msg.Verdict{Allow: true, Rule: "git.no-verify", Cause: "--no-verify skips the pre-push checks",
 		Expectation: "every push runs the pre-push checks", Remedy: "call se push",
 		Reason: "sentinel rule git.no-verify warns and lets the action through: --no-verify skips the pre-push checks"}
-	h.Script(hubkit.Call{Name: "guard/check", Reply: reply(v)})
+	h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(v)})
 	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --no-verify"}), withBar(nil), h.Hub(), barWorld())
 	var a struct {
 		Spec struct {
@@ -209,7 +209,7 @@ func TestUnderTheBudget(t *testing.T) {
 	})
 }
 
-// allowingBus gives a hub whose guard/check allows every action.
+// allowingBus gives a hub whose sentinel/check allows every action.
 func allowingBus(t *testing.T) sio.Hub {
 	t.Helper()
 	h, b := static(t, Wait)
@@ -217,24 +217,24 @@ func allowingBus(t *testing.T) sio.Hub {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{allow()}, nil }); err != nil {
+	if _, err := p.Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{allow()}, nil }); err != nil {
 		t.Fatal(err)
 	}
 	return h
 }
 
 // T6 (PS3.7, the person): with the sentinel down the call passes, so that a broken SE can be repaired. It never passes
-// in silence: the agent and the person read that nobody checked it. No responder of guard/check, a refusal of the ask,
+// in silence: the agent and the person read that nobody checked it. No responder of sentinel/check, a refusal of the ask,
 // and a workspace that does not open are alike.
 func TestSentinelDownPassesAndSaysSo(t *testing.T) {
 	h, _ := static(t, Wait)
 	f := hubkit.New(t, Instance)
-	no := hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)}
+	no := hubkit.Call{Name: "sentinel/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)}
 	f.Script(no, no) // the second one: a call that does nothing gets no verdict either, so SE is the cause
 	for _, c := range []struct {
 		what, cause string
 		hub         sio.Hub
-	}{{"no responder", "no responder answers guard/check", h}, {"a refusal", "the settings cannot be read", f.Hub()},
+	}{{"no responder", "no responder answers sentinel/check", h}, {"a refusal", "the settings cannot be read", f.Hub()},
 		{"no workspace", "does not open", nil}} {
 		code, out, errs := Run(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), c.hub, barWorld())
 		if code != 0 || errs != "" || strings.Contains(out, "permissionDecision") {
@@ -245,16 +245,16 @@ func TestSentinelDownPassesAndSaysSo(t *testing.T) {
 	f.Done()
 }
 
-// A call that the guard cannot judge while it judges others is refused, whatever breaks: else an agent could write one that passes. So
+// A call that the sentinel cannot judge while it judges others is refused, whatever breaks: else an agent could write one that passes. So
 // is a call that nobody can read.
 func TestACallThatBreaksTheGuardIsRefused(t *testing.T) {
 	f := hubkit.New(t, Instance)
-	f.Script(hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"panic: planted","expectation":"a verdict","remedy":"none"}}`)},
-		hubkit.Call{Name: "guard/check", Reply: reply(allow())})
+	f.Script(hubkit.Call{Name: "sentinel/check", Reply: json.RawMessage(`{"refused":{"cause":"panic: planted","expectation":"a verdict","remedy":"none"}}`)},
+		hubkit.Call{Name: "sentinel/check", Reply: reply(allow())})
 	missed := 0
 	code, _, errs := RunAt(pre("Bash", map[string]any{"command": "git push -f"}), withBar(nil), Place{Hub: f.Hub(), Files: barWorld(), Missed: func() { missed++ }})
 	if code != 2 || !strings.Contains(errs, "panic: planted") || missed != 0 {
-		t.Errorf("a call that breaks the guard: exit %d, %s, %d counted; want a refusal", code, errs, missed)
+		t.Errorf("a call that breaks the sentinel: exit %d, %s, %d counted; want a refusal", code, errs, missed)
 	}
 	f.Done()
 	broken := Bridge{At: func(cwd string) (Place, bool) { return Place{Files: barWorld()}, true }}
@@ -265,12 +265,12 @@ func TestACallThatBreaksTheGuardIsRefused(t *testing.T) {
 	}
 }
 
-// A text that is so long that the guard does not end in time does not pass: else an agent could write one that no rule sees. A short one
+// A text that is so long that the sentinel does not end in time does not pass: else an agent could write one that no rule sees. A short one
 // is not the cause: it passes and says so.
 func TestATextTooLongToJudgeIsRefused(t *testing.T) {
 	for line, refused := range map[string]bool{strings.Repeat("git -C a push;", 100) + "git push -f": true, "git push -f": false} {
 		f := hubkit.New(t, Instance)
-		late := hubkit.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"id":"hub-006","cause":"the responder of guard/check did not answer","expectation":"a verdict","remedy":"none"}}`)}
+		late := hubkit.Call{Name: "sentinel/check", Reply: json.RawMessage(`{"refused":{"id":"hub-006","cause":"the responder of sentinel/check did not answer","expectation":"a verdict","remedy":"none"}}`)}
 		if f.Script(late); !refused {
 			f.Script(late) // a call that does nothing waits behind this one
 		}
@@ -415,7 +415,7 @@ func TestACallWaitsForASentinelThatStarts(t *testing.T) {
 	started := make(chan error, 1)
 	go func() {
 		<-clock.Real{}.After(200 * time.Millisecond)
-		_, err := p.Answer("guard/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{v}, nil })
+		_, err := p.Answer("sentinel/check", func(msg.Message) ([]msg.Message, error) { return []msg.Message{v}, nil })
 		started <- err
 	}()
 	code, out, errs := Run(pre("Bash", map[string]any{"command": "git push --force origin main"}), withBar(nil), h, barWorld())

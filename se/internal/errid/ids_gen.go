@@ -87,7 +87,6 @@ const GitPushDev known = "wrk-003"
 const GitPushRelease known = "chk-118"
 const GitRecord known = "prc-025"
 const GitRetro known = "lrn-026"
-const GuardUnanswered known = "prc-008"
 const HelpQuestion known = "hlp-001"
 const HubAgain known = "hub-004"
 const HubAskInvalid known = "hub-018"
@@ -336,6 +335,7 @@ const RetroReport known = "lrn-025"
 const RetroTracked known = "chk-100"
 const SeFailed known = "chk-041"
 const SeUnexpected known = "cli-001"
+const SentinelUnanswered known = "prc-008"
 const SettingsAgentChange known = "cfg-055"
 const SettingsComponentConflict known = "cfg-026"
 const SettingsComponentCopy known = "cfg-028"
@@ -600,7 +600,7 @@ func Rules() []Entry {
 		{ID: ProcessPin, Name: "process.pin", Level: "warning"},
 		{ID: StepOutputMissing, Name: "step.output-missing", Level: "warning"},
 		{ID: StepOutputTemplate, Name: "step.output-template", Level: "warning"},
-		{ID: GuardUnanswered, Name: "guard.unanswered", Level: "warning"},
+		{ID: SentinelUnanswered, Name: "sentinel.unanswered", Level: "warning"},
 		{ID: GitForcePush, Name: "git.force-push", Level: "block", Doors: []string{"command"}, Expects: "an agent pushes through se push, which merges and checks first"},
 		{ID: GitNoVerify, Name: "git.no-verify", Level: "block", Doors: []string{"command"}, Expects: "every commit and every push runs the hooks of Git"},
 		{ID: GitHooksPath, Name: "git.hooks-path", Level: "block", Doors: []string{"write", "command"}, Expects: "git runs the tracked hooks of the project"},
@@ -622,7 +622,7 @@ func Rules() []Entry {
 		{ID: ActsReserved, Name: "acts.reserved", Level: "block", Doors: []string{"command"}, Expects: "only a person does a reserved act (F64)"},
 		{ID: CardDirectWrite, Name: "card.direct-write", Level: "block", Doors: []string{"command"}, Expects: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"},
 		{ID: PrivateSend, Name: "private.send", Level: "block", Doors: []string{"command"}, Expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"},
-		{ID: ShellUnparsed, Name: "shell.unparsed", Level: "block", Doors: []string{"command"}, Expects: "a command line the guard can read (DEC-U28 rule 5)"},
+		{ID: ShellUnparsed, Name: "shell.unparsed", Level: "block", Doors: []string{"command"}, Expects: "a command line the sentinel can read (DEC-U28 rule 5)"},
 		{ID: GitManyBinaries, Name: "git.many-binaries", Level: "warning", Doors: []string{"command"}, Expects: "a commit adds not more than process.file-limit-kb in all of generated and binary files"},
 		{ID: ToolfileRefused, Name: "toolfile.refused", Level: "warning"},
 		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning"},

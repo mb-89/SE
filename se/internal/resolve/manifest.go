@@ -173,7 +173,7 @@ type Command struct {
 }
 
 // ByHand is a command's part of the block list: the sentinel rules of its module that refuse the act by hand and name the
-// command, or why no act is refused. While the command cannot do the work (guard.Unless), its rules refuse nothing.
+// command, or why no act is refused. While the command cannot do the work (sentinel.Unless), its rules refuse nothing.
 type ByHand struct {
 	RefusedBy []string `yaml:"refused-by,omitempty" json:"refused_by,omitempty"`
 	Free      string   `yaml:"free,omitempty" json:"free,omitempty"`
@@ -251,12 +251,12 @@ type InFlow struct {
 }
 
 // Pattern is one match pattern of a sentinel rule and the cause the verdict gives when it matches. The syntax is
-// that of se/internal/process/guards/line (Match): the program, then its words. The first word is the subcommand (after
+// that of se/internal/sentinel/line (Match): the program, then its words. The first word is the subcommand (after
 // git's own options); each later word comes in that order anywhere after it, case aside. `*` is any word that is no
 // option, `+*` one that starts with +, `*/<word>` one that ends in it. A long option also matches a start of it longer than half of it. `-c <key>`
 // before the subcommand is a setting of git's (-c, --config-env, the GIT_CONFIG_* variables), and `<NAME>=` a variable that the line
 // empties for git. The program `*` is any program but one that only shows or searches its words. {dev} is the default branch and
-// {release} the release branch: the pattern matches when a push names it as its target. What Git itself does to a branch or a tag, its hooks tell (se/internal/guard/acts.go). In a cause or a
+// {release} the release branch: the pattern matches when a push names it as its target. What Git itself does to a branch or a tag, its hooks tell (se/internal/sentinel/acts.go). In a cause or a
 // remedy, {args} stands for the words of the command after those of the match. Remedy is the pattern's own remedy,
 // where the rule's does not fit.
 type Pattern struct {
@@ -269,7 +269,7 @@ type Pattern struct {
 }
 
 // Entry is one help entry: a glossary term, a guidance topic or the help of a finding's rule (topic: the rule id,
-// EX1.1 H7), or (in the published value) a command, a parameter, a guard or an error.
+// EX1.1 H7), or (in the published value) a command, a parameter, a rule or an error.
 type Entry struct {
 	Topic string   `yaml:"topic" json:"topic"`
 	Kind  string   `yaml:"kind" json:"kind"`

@@ -24,7 +24,7 @@ learn:
 components:
   se:
     config:
-      checks:
+      sentinel:
         a.b: 1
 `
 	one := func(s string) *yaml.Node { return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: s} }
@@ -39,8 +39,8 @@ components:
 		{"a nested key", func() ([]byte, error) { return SetKey([]byte(file), "", "learn.x", one("four")) }, "x: 3", "x: four"},
 		{"a value with its reason", func() ([]byte, error) { return SetKey([]byte(file), "", "rule.prc-016.level", one("block")) }, "value: warning", "value: block"},
 		{"a new key of a map", func() ([]byte, error) { return SetKey([]byte(file), "", "learn.y.z", one("new")) }, "  x: 3\n", "  x: 3\n  y.z: new\n"},
-		{"a key of a module", func() ([]byte, error) { return SetKey([]byte(file), "checks", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
-		{"a key of a module that stood at the top", func() ([]byte, error) { return SetKey([]byte(file+"c.d: old\n"), "checks", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
+		{"a key of a module", func() ([]byte, error) { return SetKey([]byte(file), "sentinel", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
+		{"a key of a module that stood at the top", func() ([]byte, error) { return SetKey([]byte(file+"c.d: old\n"), "sentinel", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n        c.d: new\n"},
 		{"the first key of a module", func() ([]byte, error) { return SetKey([]byte(file), "learn", "c.d", one("new")) }, "        a.b: 1\n", "        a.b: 1\n      learn:\n        c.d: new\n"},
 		{"a key taken out", func() ([]byte, error) { return Unset([]byte(file), "", "learn.x") }, "learn:\n  x: 3\n", ""},
 		{"a dotted key taken out", func() ([]byte, error) { return Unset([]byte(file), "", "rule.chk-035") }, "  chk-035: {level: error}\n", ""},

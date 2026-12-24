@@ -26,7 +26,7 @@ func TestRealABuildBesideTheInstalledSE(t *testing.T) {
 		return r.run(args...)
 	}
 	by(installed, "status")
-	r.until("the guard of the installed SE", 10*time.Second, func() bool { return r.hook() == "deny" })
+	r.until("the sentinel of the installed SE", 10*time.Second, func() bool { return r.hook() == "deny" })
 	pid := r.pid()
 	homes := r.homes()
 	for i := range 3 {
@@ -34,7 +34,7 @@ func TestRealABuildBesideTheInstalledSE(t *testing.T) {
 			t.Errorf("the build beside it: %s", out)
 		}
 		if h := r.hook(); h != "deny" || r.pid() != pid {
-			t.Errorf("turn %d: a force push gets %q from the hub %d; want the guard of the installed SE, %d", i, h, r.pid(), pid)
+			t.Errorf("turn %d: a force push gets %q from the hub %d; want the sentinel of the installed SE, %d", i, h, r.pid(), pid)
 		}
 		time.Sleep(time.Second)
 	}
@@ -125,7 +125,7 @@ func TestRealAnInstallAfterABuild(t *testing.T) {
 	}
 	r.se = installed
 	r.run("status")
-	r.until("the guard of the installed SE", 10*time.Second, func() bool { return r.hook() == "deny" })
+	r.until("the sentinel of the installed SE", 10*time.Second, func() bool { return r.hook() == "deny" })
 	pid := r.pid()
 	holds := func(after string) {
 		t.Helper()

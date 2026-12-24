@@ -18,7 +18,7 @@ func TestPlainQuestionsHaveAnAnswer(t *testing.T) {
 		"how do I add a requirement?":             "add requirement",
 		"how do I drop a requirement":             "drop requirement",
 		"how do I reset a setting":                "reset setting",
-		"how do I switch off a guard":             "switch guard",
+		"how do I switch off a rule":              "switch rule",
 		"how do I change the level of a finding?": "finding level",
 		"rules":                    "rules",
 		"how do I add a component": "add component",

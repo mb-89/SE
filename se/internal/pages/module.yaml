@@ -17,7 +17,7 @@ commands:
     purpose: make a page of SE as one file
     replaces: ["write a form with its fields and rules by hand"]
     help: Writes a page of SE as one HTML file, which opens without a network, also on a phone. A Markdown document of the project, for example docs/shape.md, becomes a review copy - whoever gets it writes a comment beside each paragraph, without SE, and se form puts the comments of the returned file at their places. The page docs is the documentation of SE. The page process shows the state of each step and each gate. A page such as form-requirement is the form of a template. Whoever gets a form opens it in a browser, fills it without SE and without a network, and presses Save. SE asks first which item it is for, or new for something that is not there yet; --choices answers that. se form reads the filled file.
-    by-hand: {free: "a page by hand is a file like any other, so the guard cannot tell it"}
+    by-hand: {free: "a page by hand is a file like any other, so the sentinel cannot tell it"}
     places:
       shell: writes the file and prints its path, or what it needs to know first
       tool: writes the file and gives its path for the person, or what to ask them

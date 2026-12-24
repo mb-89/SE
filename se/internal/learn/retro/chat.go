@@ -26,8 +26,8 @@ type Call struct {
 	Verb, Text  string
 	Took, Share time.Duration
 	Failed      bool
-	Refused     string        // the guard that refused it, or ""
-	Cause       string        // what that guard said
+	Refused     string        // the rule that refused it, or ""
+	Cause       string        // what that rule said
 	Lost        time.Duration // of a refused call: its share, and the time of the agent until its next call starts
 }
 
@@ -291,12 +291,12 @@ var ruleName = regexp.MustCompile(`^([a-z][a-z0-9]*(?:[.-][a-z0-9]+)+): `)
 // switchName is the setting that a refusal of SE names at its end: "rule.chk-122.level switches the rule to warning".
 var switchName = regexp.MustCompile(`((?:guard|rule)\.[a-z0-9.-]+) switches the rule`)
 
-// Permission is the guard name of a call that the harness's own permission check, or the person at its prompt,
+// Permission is the rule of a call that the harness's own permission check, or the person at its prompt,
 // refused.
 const Permission = "permission check of the harness"
 
-// refusedBy gives the guard that refused a call with this result and what it said, or "" when the call ran.
-func refusedBy(isError bool, text string) (guard, cause string) {
+// refusedBy gives the rule that refused a call with this result and what it said, or "" when the call ran.
+func refusedBy(isError bool, text string) (rule, cause string) {
 	if !isError {
 		return "", ""
 	}

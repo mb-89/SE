@@ -100,7 +100,7 @@ func oneParam(schema string) sio.Value {
 func TestGuardSchemaFromTheRule(t *testing.T) {
 	n := 0
 	for _, p := range builtinParams(t) {
-		if !p.Guard {
+		if !p.Rule {
 			continue
 		}
 		n++
@@ -112,6 +112,6 @@ func TestGuardSchemaFromTheRule(t *testing.T) {
 		}
 	}
 	if n == 0 {
-		t.Error("no guard parameter")
+		t.Error("no rule parameter")
 	}
 }

@@ -300,7 +300,7 @@ func TestNestedFieldTakesOuterSource(t *testing.T) {
 // key stays a setting.
 func TestTemplateBeatsSettingFirstPart(t *testing.T) {
 	ts := of(t, map[string]string{"templates/module.yaml": "templates:\n  data: [guard]\n",
-		"templates/guard/content.cue": "template: {name: \"guard\", version: \"1.0.0\", ancestry: []}\n\n// A guard item.\n" +
+		"templates/guard/content.cue": "template: {name: \"guard\", version: \"1.0.0\", ancestry: []}\n\n// A rule item.\n" +
 			"#Guard: {\n\t// Its level.\n\tlevel: \"on\" | \"off\"\n}\n",
 		"templates/guard/layout.cue": "layout: #Document & {node: \"document\", title: \"/level\", children: []}\n"})
 	if ts.Get("guard") == nil {

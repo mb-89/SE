@@ -325,7 +325,7 @@ func TestPushDevToANewRemote(t *testing.T) {
 }
 
 // The remote refuses commits that stand in the dev branch from before: only a person may move that branch back, for the
-// guard refuses it to an agent. With no new work the answer names no commit of the work branch.
+// sentinel refuses it to an agent. With no new work the answer names no commit of the work branch.
 func TestPushDevRefusedForCommitsFromBefore(t *testing.T) {
 	x, tree, g := world(t)
 	b := far(t, g)
@@ -368,7 +368,7 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
-// PS2.4 (F44.c): a push refuses a derived page that a commit took with no guard, and one that Git lost passes.
+// PS2.4 (F44.c): a push refuses a derived page that a commit took with no rule, and one that Git lost passes.
 // serves: F44.c
 func TestPushDevRefusesADerivedPage(t *testing.T) {
 	x, tree, g := world(t)

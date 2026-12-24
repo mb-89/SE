@@ -26,7 +26,7 @@ func TestCompleteOffersOnlyMatchingTypes(t *testing.T) {
 			t.Errorf("work.status: offers %s of type %s", v, n.Type)
 		}
 	}
-	if slices.Contains(got, "findings/checks") || slices.Contains(got, "notes/open") {
+	if slices.Contains(got, "findings/sentinel") || slices.Contains(got, "notes/open") {
 		t.Errorf("work.status: offers a name of another type: %v", got)
 	}
 	if got := resolve.Complete(resolve.Project{}, names, ms, "ghost.port"); got != nil {

@@ -67,7 +67,7 @@ kinds: a function gives nothing, a condition is always or never true, or a call 
 with its file and line. First come those that tests reach and still pass, then the places that no test gets to.
 
 - One build holds every break of a package behind a switch. The tests run in a copy of the tree in `.se/`, because a
-  break of a guard can write and delete files. What a test does outside its tree, a break can do there too.
+  break of a rule can write and delete files. What a test does outside its tree, a break can do there too.
 - A break is caught when a test fails with it, and passes again without it.
 - One call tries breaks for 5 minutes, one call at a time. The tries are kept by the content they build from, so the
   same command goes on.

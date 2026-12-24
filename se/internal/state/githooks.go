@@ -9,7 +9,7 @@ import (
 )
 
 // The hooks of Git that SE brings into a project (PS3.4). They ask the sentinel at the moment of an act (se hook <name>); its rules for
-// them stand in se/internal/guard/acts.go.
+// them stand in se/internal/sentinel/acts.go.
 
 // hookText is the one script for all hooks of Git that SE needs: Git gives it the name of the hook.
 //

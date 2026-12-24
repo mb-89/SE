@@ -199,9 +199,9 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 	}
 }
 
-// SE_REAL=1: a session in the folder above its projects works on the one that it is in: the hook decides which, the guard of
+// SE_REAL=1: a session in the folder above its projects works on the one that it is in: the hook decides which, the sentinel of
 // that project judges the call, and se in the shell and the agent's tools do what the hook wrote into the call. Before any
-// work each asks by the names. An agent cannot switch a guard of a project off from there.
+// work each asks by the names. An agent cannot switch a rule of a project off from there.
 func TestRealAnActAboveProjects(t *testing.T) {
 	r, folder := aboveRig(t)
 	in := func(stdin, line string) string { // as the shell of the agent runs it
@@ -259,7 +259,7 @@ func TestRealAnActAboveProjects(t *testing.T) {
 	}
 	for _, n := range []string{"proj", "rig"} {
 		if b, _ := os.ReadFile(filepath.Join(folder, n, "se.yaml")); strings.Contains(string(b), "force-push") {
-			t.Errorf("a guard of %s is off: %s", n, b)
+			t.Errorf("a rule of %s is off: %s", n, b)
 		}
 	}
 	r.until("the prompt has the step of rig", 20*time.Second, func() bool {

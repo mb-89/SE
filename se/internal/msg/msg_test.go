@@ -15,14 +15,14 @@ func intp(i int) *int { return &i }
 
 // samples gives one message per type, with every field set.
 func samples() map[string]Message {
-	const at, src = "2026-12-14T09:12:03.120Z", "checks"
+	const at, src = "2026-12-14T09:12:03.120Z", "sentinel"
 	return map[string]Message{
 		"session": &Session{At: at, Source: src, Event: "start", Session: "s1", Role: "worker", Package: "MSG1.1", Harness: "claude"},
 		"action": &Action{At: at, Source: src, Actor: "agent", Via: "hook", Tool: "Bash", Args: []string{"go", "test"},
 			Paths: []string{"se/"}, Act: "push", Proof: "typed command", Words: true, Text: "a",
 			Cwd: "/w/sub", Session: "s1"},
 		"verdict": &Verdict{At: at, Source: src, Allow: false, Cause: "a shell pipe", Expectation: "a plain command",
-			Remedy: "write a file and run it", Reason: "shell rule 3", Guard: "shell", Override: "o1"},
+			Remedy: "write a file and run it", Reason: "shell rule 3", Rule: "shell", Override: "o1"},
 		"request": &Request{At: at, Source: src, Kind: "cfg/set", Args: map[string]any{"key": "a", "n": 2.0}, Actor: "person",
 			Proof: "page button", Session: "s1"},
 		"answer": &Answer{At: at, Source: src, Text: "done", NeedsPerson: true, Link: "se help x", Choices: []string{"yes", "no"},

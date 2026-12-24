@@ -163,7 +163,7 @@ func TestPrePushWithAFault(t *testing.T) {
 	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) }, inLand)
 }
 
-// The guard lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
+// The sentinel lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
 //
 // serves: F26.d
 func TestAPushThatSePushCannotDo(t *testing.T) {

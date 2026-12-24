@@ -14,7 +14,7 @@ import (
 )
 
 // The instance of the background element in the wiring (checks.settings, checks.clock).
-const instance = "checks"
+const instance = "sentinel"
 
 // sessionSetting is the fixture of example "a session setting" of settings/effective.
 const sessionSetting = "settings/a-session-setting.yaml"
@@ -89,7 +89,7 @@ func TestBackgroundStartOnTheHub(t *testing.T) {
 		if len(args) != 2 || args[1] != "b/b_test.go::TestB" {
 			t.Fatalf("Detach %v", args)
 		}
-	case <-time.After(5 * time.Second): // a guard only: the watch answers at once
+	case <-time.After(5 * time.Second): // a rule only: the watch answers at once
 		t.Fatal("no start after 5 quiet minutes")
 	}
 	if fs := <-reported; len(fs) != 1 || fs[0].Rule != BackgroundRule {
@@ -134,7 +134,7 @@ func TestContractMinuteReadsTheExample(t *testing.T) {
 	h.Given(MinuteName, minuteExample)
 	select {
 	case <-looked:
-	case <-time.After(5 * time.Second): // a guard only
+	case <-time.After(5 * time.Second): // a rule only
 		t.Fatal("the write of the example reached no watcher")
 	}
 	kit.Expects(t, func(msg.Message) error { return nil }, minuteExample)

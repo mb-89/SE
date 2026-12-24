@@ -79,11 +79,11 @@ func TestReadChatCallsSideBySide(t *testing.T) {
 	}
 }
 
-// F22.b: a refusal names its guard; an ordinary error is no refusal.
+// F22.b: a refusal names its rule; an ordinary error is no refusal.
 func TestRefusedBy(t *testing.T) {
 	for text, want := range map[string]string{
 		"PreToolUse:Bash hook error: shell.long-text: a quoted argument holds a line break": "shell.long-text",
-		"PreToolUse:Bash hook error: [se-hook]: guard.force-push: no force":                 "guard.force-push",
+		"PreToolUse:Bash hook error: [se-hook]: sentinel.force-push: no force":              "sentinel.force-push",
 		"PreToolUse:Edit hook error: the file is owned":                                     "hook: the file is owned",
 		"PreToolUse:Bash hook error: [command hook]: se: refused: /x is outside the repository; remedy: write inside; rule.chk-122.level switches the rule to warning or off": "rule.chk-122.level",
 		"PreToolUse:Bash hook error: [command hook]: se: refused: hub-005: no hub in this run; remedy: run it again":                                                          "hub-005", // ER1.5: the ID says what refused
@@ -126,26 +126,26 @@ func TestGuards(t *testing.T) {
 		"2026-01-01T09:00:00Z\tcli\tse push\trefused",
 		"2026-01-01T09:00:01Z\thook\tBash: rm x\trefused\tmodule=git\tentry=rm",
 		"2026-01-01T09:00:02Z\thook\tBash: git push -f\tallowed\tguard.force-push off: a forced push",
-		"2026-01-01T09:00:03Z\thook\tBash: awk\tallowed\tunguarded: awk, the guard cannot see what it writes",
+		"2026-01-01T09:00:03Z\thook\tBash: awk\tallowed\tunguarded: awk, the sentinel cannot see what it writes",
 	}, at)
 	var c chatLines
 	c.run(0, 1, "rm x", "!PreToolUse:Bash hook error: git.rm: no")
-	refusals, overrides, unseen := Guards([]Chat{readChat("c", c.lines, asIs)}, op)
+	refusals, overrides, unseen := Rules([]Chat{readChat("c", c.lines, asIs)}, op)
 	if len(refusals) != 2 || total(refusals) != 2 || refusals[0].Name != "git.rm" || refusals[1].Name != "se push" {
 		t.Errorf("refusals %+v", refusals)
 	}
-	if len(overrides) != 1 || overrides[0].Name != "guard.force-push" || len(unseen) != 1 || unseen[0].Name != "awk" {
+	if len(overrides) != 1 || overrides[0].Name != "sentinel.force-push" || len(unseen) != 1 || unseen[0].Name != "awk" {
 		t.Errorf("overrides %+v, unseen %+v", overrides, unseen)
 	}
-	if refusals, _, _ = Guards(nil, op); total(refusals) != 2 {
+	if refusals, _, _ = Rules(nil, op); total(refusals) != 2 {
 		t.Errorf("with no session log, the operation log shows the hook's refusals: %+v", refusals)
 	}
 }
 
-// F22.b, CK3.5: what the refusals of a guard cost, and whether they changed what the agent did. A guard whose refused
-// calls run later all the same costs more than it saves; the retro says so, and leaves the guard on.
+// F22.b, CK3.5: what the refusals of a rule cost, and whether they changed what the agent did. A rule whose refused
+// calls run later all the same costs more than it saves; the retro says so, and leaves the rule on.
 func TestWorths(t *testing.T) {
-	no := func(guard string) string { return "!PreToolUse:Bash hook error: " + guard + ": no" }
+	no := func(rule string) string { return "!PreToolUse:Bash hook error: " + rule + ": no" }
 	var a, b chatLines
 	a.run(0, 1, "go test ./a", no("tests.direct")) // 1 s of its own, and 9 s until the next call
 	a.run(10, 11, "go test ./a", no("tests.direct"))
@@ -163,14 +163,14 @@ func TestWorths(t *testing.T) {
 		t.Fatalf("got  %+v\nwant %+v", got, want)
 	}
 	if !got[0].Costs() || got[1].Costs() || (Worth{Refusals: 2, Same: 2}).Costs() {
-		t.Error("only the guard whose refused calls ran later costs more than it saves, from three refusals on")
+		t.Error("only the rule whose refused calls ran later costs more than it saves, from three refusals on")
 	}
 	r := Report{Chats: chats, Notes: -1, Overhaul: &Overhaul{OverBudget: []string{"a_test.go: TestA is over its budget: 12, at most 10"}}}
 	v := Vault(r)
 	for page, says := range map[string][]string{
-		"what-we-change.md": {"## Guards that cost more than they save", "3 of 3 refused calls ran later in the same words; 1 min 30 s lost", "leave it on",
+		"what-we-change.md": {"## rules that cost more than they save", "3 of 3 refused calls ran later in the same words; 1 min 30 s lost", "leave it on",
 			"## Budgets that are exceeded", "TestA is over its budget: 12, at most 10"},
-		"guards.md": {"## What the refusals cost", "| `files.outside` | 3 | 1 min 30 s | 3 | 0 |"},
+		"rules.md": {"## What the refusals cost", "| `files.outside` | 3 | 1 min 30 s | 3 | 0 |"},
 	} {
 		for _, s := range says {
 			if !strings.Contains(v[page], s) {

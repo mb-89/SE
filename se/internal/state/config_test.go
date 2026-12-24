@@ -226,7 +226,7 @@ func TestOldPlaceNotRead(t *testing.T) {
 	}
 }
 
-// A guard away from its default needs a reason, in the chat and in the project: the owner of settings/effective applies none without
+// A rule away from its default needs a reason, in the chat and in the project: the owner of settings/effective applies none without
 // it (settings.take), so this reader applies none either. The two give one value.
 func TestGuardNeedsItsReason(t *testing.T) {
 	x, tree, _ := project(t, "work")

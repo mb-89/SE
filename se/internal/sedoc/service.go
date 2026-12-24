@@ -598,7 +598,7 @@ func (s *Service) write(t *Template, p string, was, b []byte, d *Doc, parent, ac
 	return h, s.snapshot(p, *d, h, parent, actor, cause)
 }
 
-// moveMark is the reserved act of putting an item into the backlog or taking it out (F53.a). The sentinel has it as guard.MoveMark.
+// moveMark is the reserved act of putting an item into the backlog or taking it out (F53.a). The sentinel has it as sentinel.MoveMark.
 const moveMark = "item/backlog"
 
 // backlog asks the sentinel before a write moves the mark of the backlog: no hook sees the fields that a request writes.

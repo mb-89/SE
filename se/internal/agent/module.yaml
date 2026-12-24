@@ -81,7 +81,7 @@ ports:
   notes: {port: in note, name: notes/open}
   start: {port: answer request session, name: session/start}
   ask: {port: answer request answer, name: person/ask}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}

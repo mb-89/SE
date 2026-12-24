@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"se/internal/sentinel"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,7 +27,7 @@ import (
 )
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
-const owner = checks.ModuleName
+const owner = sentinel.ModuleName
 
 // releases is the folder of the release records.
 const releases = ".se/releases/"

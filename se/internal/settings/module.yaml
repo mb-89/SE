@@ -22,7 +22,7 @@ commands:
         required: true
   - name: cfg set
     purpose: change a setting for the chat or the project
-    help: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+    help: Changes a setting for this chat, or for the project with --project. A project setting and a rule are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
     by-hand: {refused-by: [settings.files]}
     places:
       shell: changes a project setting; the shell has no chat
@@ -50,14 +50,14 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a guard need it
+        help: the reason; a project setting and a rule need it
     replaces: [edit se.yaml by hand]
-    reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
+    reserved: # F64.a: a project setting and a rule override; the act of cfg/set in contracts.cue
       - scope: project
-      - key: guard.*
+      - key: sentinel.*
   - name: cfg reset
     purpose: take a setting back, for the chat or the project
-    help: Takes the value of the setting out of this chat, or out of se.yaml with --project. The project's value or the default of SE then holds again. A project setting and a guard are reserved acts of a person and need --why. A pattern that matches more than one key needs --batch.
+    help: Takes the value of the setting out of this chat, or out of se.yaml with --project. The project's value or the default of SE then holds again. A project setting and a rule are reserved acts of a person and need --why. A pattern that matches more than one key needs --batch.
     by-hand: {refused-by: [settings.files]}
     places:
       shell: takes a project setting back; the shell has no chat
@@ -79,11 +79,11 @@ commands:
         help: allow a pattern that matches more than one key
       - name: why
         type: text
-        help: the reason; a project setting and a guard need it
+        help: the reason; a project setting and a rule need it
     replaces: [edit se.yaml by hand]
-    reserved: # F64.a: a project setting and a guard override; the act of cfg/reset in contracts.cue
+    reserved: # F64.a: a project setting and a rule override; the act of cfg/reset in contracts.cue
       - scope: project
-      - key: guard.*
+      - key: sentinel.*
   - name: mode
     purpose: say whether this is an SE project
     by-hand: {free: "it only reads"}
@@ -149,7 +149,7 @@ rules:
     fixed: the command stopped here, and nothing after it ran
   - id: cfg-005
     name: settings.no-reason
-    description: A change of a guard or of the project's settings needs a reason, so that others can follow it.
+    description: A change of a rule or of the project's settings needs a reason, so that others can follow it.
     remedy: "give it with --why \"<why>\", or as why: beside the value in se.yaml"
     level: error
     fixed: the request lacks what SE needs to do it
@@ -443,9 +443,9 @@ help:
     kind: topic
     text: "Type /se:cfg reset <key> in the session: the setting of the chat goes, and the one of the project or the default counts again. For the project, type se cfg reset <key> --project --why \"<why>\" in a terminal."
     see: [cfg reset, cfg get, cfg set]
-  - topic: switch guard
+  - topic: switch rule
     kind: topic
-    text: "Type /se:cfg set guard.<name> off --why \"<why>\" in the session. guard.* with --batch takes all guards. It holds for this chat only. Only you can do it."
+    text: "Type /se:cfg set sentinel.<name> off --why \"<why>\" in the session. sentinel.* with --batch takes all rules that look at a command. It holds for this chat only. Only you can do it."
     see: [cfg set, cfg get]
   - topic: finding level
     kind: topic
@@ -497,7 +497,7 @@ ports:
   form-create: {port: call request answer, name: doc/create}
   form-get: {port: call request answer, name: doc/get}
   form-patch: {port: call request answer, name: doc/patch}
-  guard: {port: call action verdict, name: guard/check}
+  sentinel: {port: call action verdict, name: sentinel/check}
   log: {port: call log answer, name: log/append}
 
 # The paths the module owns (MOD1.5): format (C41), local (never committed), items (items/put writes it).

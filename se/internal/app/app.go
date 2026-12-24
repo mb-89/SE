@@ -404,7 +404,7 @@ func Used(x sio.IO, source, name string) {
 	report(x, cli.Answer{Findings: found})
 }
 
-// Passed writes into the op log that n tool calls passed with no verdict of the guard, because of cause: the retro shows each time.
+// Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause: the retro shows each time.
 func Passed(x sio.IO, n int, cause string) {
 	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
@@ -432,7 +432,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	}
 	ev, err := x.Harness.Event(b)
 	if err != nil {
-		// A payload in no dialect SE reads is allowed and logged: a guard that blocks all work is worse (C29).
+		// A payload in no dialect SE reads is allowed and logged: a rule that blocks all work is worse (C29).
 		a := cli.Result("")
 		if state.Mode(x) == "SE" {
 			found, _ := learn.Log(x, "hook", "se "+cmd, err.Error())

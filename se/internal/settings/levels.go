@@ -56,7 +56,7 @@ func levelParams(es []errid.Entry) []Param {
 				alts[i] = "*" + alts[i]
 			}
 		}
-		out = append(out, Param{Key: api.LevelKey(e.ID.String()), Schema: strings.Join(alts, " | "), Core: true, Guard: e.Level == resolve.LevelBlock})
+		out = append(out, Param{Key: api.LevelKey(e.ID.String()), Schema: strings.Join(alts, " | "), Core: true, Rule: e.Level == resolve.LevelBlock})
 	}
 	return out
 }

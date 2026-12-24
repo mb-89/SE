@@ -16,7 +16,7 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 | Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | Changes it at once, logs it, and keeps it until this chat ends |
 | Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when and why. `cfg get` and the settings view show it as long as it differs from the default |
 | Ask what is set | Shows each setting that differs from SE's default, and where it comes from |
-| Change any setting, also to override a guard, or every guard at once | Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
+| Change any setting, also to override a rule, or every rule that stops a command at once | Does it. Only your command changes a setting, never the agent. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
 | Add a component for the project, or switch one off that it does not use | Runs your tool file in the shell and in a session, and loads only the components the project chose. Your own tools stay in your own repository |
 
 ## Usage
@@ -61,18 +61,18 @@ as the person's act.
 ```
 There is no list command: `get *` lists everything.
 
-### Change any setting, also to override a guard, or every guard at once
+### Change any setting, also to override a rule, or every rule that stops a command at once
 ```session
-/se:cfg set guard.* off --batch --why "spike, thrown away tomorrow"
-# expect: with SP7: every guard is off for this chat; the log has who, when, which guards and why
+/se:cfg set sentinel.* off --batch --why "spike, thrown away tomorrow"
+# expect: with SP7: every rule that stops a command is off for this chat; the log has who, when, which rules and why
 # expect: when the agent calls it: refused, and the person is told
 ```
 ```shell
-se cfg set guard.no-example off --project --why "the old requirements have no examples yet"
-# expect: the guard is off for the project; `se.yaml` and the log have who, when and why
+se cfg set sentinel.no-example off --project --why "the old requirements have no examples yet"
+# expect: the rule is off for the project; `se.yaml` and the log have who, when and why
 ```
-A guard is a guarded setting: changing it is a reserved act (F51, F64), and it needs `--why`. The person must be able
-to switch guards off in a live chat. If SP7 fails, that needs another way, to be found then; a project-only override
+The level of a rule is a guarded setting: changing it is a reserved act (F51, F64), and it needs `--why`. The person
+must be able to switch rules off in a live chat. If SP7 fails, that needs another way, to be found then; a project-only override
 is not enough.
 
 ### Add a component for the project, or switch one off that it does not use

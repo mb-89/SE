@@ -78,7 +78,7 @@
         - |-
           - [[time|Where the time went]]
           - [[repeats|What repeated]]
-          - [[guards|Guards]]
+          - [[rules|Rules]]
       .se/retros/retro-3/central-files.md: This is an overhaul because every 3 retros one is an overhaul.
       .se/retros/retro-3/repeats.md: '`go vet` → `go build` → `git status` | 3 |'
   status: ready

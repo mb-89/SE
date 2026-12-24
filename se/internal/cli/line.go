@@ -231,16 +231,16 @@ func (l Line) used(name string) {
 }
 
 // Warning gives the line of a verdict that allows with a cause, a sentinel rule at warn (PS3.1 R10):
-// warning: <guard>: <reason>, without the guard where it has none. It gives "" for any other verdict. Every door
+// warning: <rule>: <reason>, without the rule where it has none. It gives "" for any other verdict. Every door
 // that shows a warning uses it (PS3.6 V1).
 func Warning(v *msg.Verdict) string {
 	if v == nil || !v.Allow || v.Cause == "" {
 		return ""
 	}
-	if v.Guard == "" {
+	if v.Rule == "" {
 		return "warning: " + v.Cause
 	}
-	return "warning: " + v.Guard + ": " + v.Cause
+	return "warning: " + v.Rule + ": " + v.Cause
 }
 
 // Find gives the registered tool that the words start with: the longest run of words that names one, in any place.
@@ -628,8 +628,8 @@ func noHub(name string) *msg.Refusal {
 // VerdictLine gives a verdict that refuses as the refusal line. Its ID is that of its rule, which se help explains.
 func VerdictLine(v *msg.Verdict) string {
 	id := errid.ProcessRefused.String()
-	if v.Guard != "" {
-		id = api.RuleID(v.Guard)
+	if v.Rule != "" {
+		id = api.RuleID(v.Rule)
 	}
 	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }
@@ -941,7 +941,7 @@ func (l Line) chatLevels(p sio.HubPort) (map[string]string, error) {
 	return api.ChatLevels(v, l.Caller().Chat), err
 }
 
-// guardsOff counts the guards that the person switched off for the chat which asks.
+// guardsOff counts the rules that the person switched off for the chat which asks.
 func (l Line) guardsOff(p sio.HubPort) (n int, err error) {
 	if l.Caller == nil || l.Caller().Chat == "" {
 		return 0, nil

@@ -14,7 +14,7 @@ import (
 // serves: F11.b
 func TestASettingOfTheProjectOnlyIsRefusedInAChat(t *testing.T) {
 	x := owner(t, map[string]string{ProjectFile: "", ChatFile("s-2"): "release.branch: mine\n"})
-	x.h.GivenMessages("registry/manifests", &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
+	x.h.GivenMessages("registry/manifests", &msg.Item{Path: "m/sentinel.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "sentinel",
 		"parameters": []any{map[string]any{"key": "release.branch", "schema": `string | *"release"`, "project": true}}}})
 	x.serve(t)
 	_, err := x.ask("s-1", SetName, session("release.branch", "live"))

@@ -8,11 +8,11 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/process/guards/line"
+	"se/internal/sentinel/line"
 )
 
-// moveMark is the act that a tool call does when it moves the mark of the backlog, in or out (F53.a). The guard has it as
-// guard.MoveMark.
+// moveMark is the act that a tool call does when it moves the mark of the backlog, in or out (F53.a). The sentinel has it as
+// sentinel.MoveMark.
 const moveMark = "item/backlog"
 
 // aMark is the line of the mark, as a shell line may write it.
@@ -42,7 +42,7 @@ func Mark(f sio.Files, ev sio.Event, read Reader) string {
 
 // Edit gives the text of the file of the project as the tool call ev will leave it, "" for any other call and for a very long one.
 // words: the edit leaves the data of a document as it is: its front matter and its blocks of SE (```se:). se doc patch changes the
-// data and no word around it, so the guard lets such an edit through.
+// data and no word around it, so the sentinel lets such an edit through.
 func Edit(f sio.Files, ev sio.Event) (text string, words bool) {
 	p, old, text, ok := edited(f, ev)
 	if len(text) > maxText {
@@ -51,7 +51,7 @@ func Edit(f sio.Files, ev sio.Event) (text string, words bool) {
 	return text, ok && strings.HasSuffix(p, ".md") && old != "" && dataIn(old) == dataIn(text)
 }
 
-// maxText bounds the text that goes to the guard.
+// maxText bounds the text that goes to the sentinel.
 const maxText = 1 << 20
 
 // dataIn gives the lines of a document that hold its data, with their fences.

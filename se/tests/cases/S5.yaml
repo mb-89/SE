@@ -31,7 +31,7 @@
       - 'passes: all checks'
       - 'project settings off default: rule.chk-031.level = off'
       - Push and tag? [y/N]
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
     remote:
       origin/release: null
     tags:
@@ -81,7 +81,7 @@
     exit: 2
     stderr_contains: [chk-029]
     remedy: ""
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
     remote:
       origin/release: null
     tags:
@@ -132,7 +132,7 @@
     exit: 2
     stderr_contains: [chk-029]
     remedy: ""
-    unchanged: [refs/heads/release, .se, '{hub}/findings/checks']
+    unchanged: [refs/heads/release, .se, '{hub}/findings/sentinel']
     remote:
       origin/release: null
     tags:
@@ -224,7 +224,7 @@
       - origin/v0.1.0
       - HEAD
       - .se
-      - '{hub}/findings/checks'
+      - '{hub}/findings/sentinel'
     commit_files:
       v0.1.0:
         .se/releases/0.1.0.yaml: [release/1, linux]
@@ -271,7 +271,7 @@
       - origin/v0.1.0
       - HEAD
       - .se
-      - '{hub}/findings/checks'
+      - '{hub}/findings/sentinel'
   status: ready
   note: 'The record of the tag lists the setting off its default (C32 crosses, Q9; lookback-3 #2). The line form is the one the report uses (C32.u1).'
   wave: 2

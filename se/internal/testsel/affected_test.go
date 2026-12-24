@@ -83,7 +83,7 @@ func TestDirectTestCommandRule(t *testing.T) {
 			if r.Name != "tests.direct" {
 				continue
 			}
-			if m.Element != "checks" || r.Remedy != "se test" || r.Expects == "" || r.Level != "block" {
+			if m.Element != "sentinel" || r.Remedy != "se test" || r.Expects == "" || r.Level != "block" {
 				t.Errorf("rule %+v of %s", r, m.Element)
 			}
 			for _, p := range r.Match {

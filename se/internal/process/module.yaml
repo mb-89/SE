@@ -81,7 +81,7 @@ rules:
     remedy: set the template in the front matter, or move the file out of the folder of the step
     level: warning
   - id: prc-008
-    name: guard.unanswered
+    name: sentinel.unanswered
     description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
     remedy: read what the calls changed; se status starts SE when it is down
     level: warning
@@ -304,8 +304,8 @@ rules:
     name: shell.unparsed
     doors: [command]
     level: block
-    description: "The guard cannot see what the line runs."
-    expects: "a command line the guard can read (DEC-U28 rule 5)"
+    description: "The sentinel cannot see what the line runs."
+    expects: "a command line the sentinel can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - id: prc-038
     name: git.many-binaries
@@ -422,7 +422,6 @@ ports:
   install: {port: in item, name: install/record}
   notes: {port: in note, name: notes/open}
   states: {port: in state, name: work/state}
-  guard: {port: answer action verdict, name: guard/check}
   new: {port: answer request answer, name: project/new}
   collect: {port: call request answer, name: notes/collect}
   query: {port: call request item, name: items/query}
@@ -447,13 +446,8 @@ owns:
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/process, internal/guard, process]
+code: [internal/process, process]
 part: true
-apart: [sentinel] # it judges each tool call, so no fault of another part may hold it
 
-# Process's hook duty (MOD1.7): every tool call goes to the sentinel through the door (PS3.7).
-hooks:
-  - {event: PreToolUse, door: true}
-  - {event: PostToolUseFailure, matcher: "Bash|PowerShell|Monitor", door: true}
 # The agent files of the module: the prose check's reviewer (VC2.3).
 agents: [agents/se-prose-review.md]

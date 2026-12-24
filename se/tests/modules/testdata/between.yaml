@@ -5,12 +5,12 @@
 imports:
   agent:
     - internal/cli
-    - internal/guard
+    - internal/sentinel
     - internal/install
     - internal/learn
     - internal/lsp
     - internal/private
-    - internal/process/guards/line
+    - internal/sentinel/line
     - internal/settings
     - internal/state
     - internal/work
@@ -19,7 +19,7 @@ imports:
     - internal/agent
     - internal/agent/bridgehead
     - internal/cli
-    - internal/guard
+    - internal/sentinel
     - internal/items
     - internal/learn
     - internal/learn/retro
@@ -27,7 +27,7 @@ imports:
     - internal/pages/frame
     - internal/private
     - internal/process
-    - internal/process/guards/line
+    - internal/sentinel/line
     - internal/process/part
     - internal/sedoc
     - internal/settings
@@ -55,7 +55,7 @@ imports:
     - internal/cli
     - internal/install
     - internal/private
-    - internal/process/guards/shell
+    - internal/sentinel/shell
   pages:
     - internal/help
     - internal/process

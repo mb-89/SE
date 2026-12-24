@@ -13,7 +13,7 @@ import (
 // findings of the modules.
 func TestCCountHasHubFindings(t *testing.T) {
 	h := hubkit.New(t, instance)
-	h.Given("findings/checks", "finding/i2-w1.yaml")
+	h.Given("findings/sentinel", "finding/i2-w1.yaml")
 	h.GivenMessages("findings/hub", &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: "hub.port.taken",
 		Rule: "hub.port.taken", Severity: "critical", Cause: "the port 27190 of SE's local door is taken",
 		Expectation: "SE's daemon listens on the port of hook.json", Remedy: "RUNME setup install --new-port",
@@ -32,7 +32,7 @@ func TestCountsAreUnknownUntilEachWriterWrote(t *testing.T) {
 	h.GivenMessages("findings/hub", &msg.Finding{Type: "finding", V: msg.Version("finding"), ID: "hub.port.taken",
 		Rule: "hub.port.taken", Severity: "critical", Cause: "port 4222 is taken", Expectation: "the local door has its port",
 		Remedy: "stop the other program on port 4222", Link: "se help hub.port.taken"})
-	writers := []string{"findings/checks", "findings/process", "findings/settings"}
+	writers := []string{"findings/sentinel", "findings/process", "findings/settings"}
 	for i := range len(writers) + 1 {
 		want := any("?")
 		if i == len(writers) {
@@ -68,7 +68,7 @@ func TestEachWriterOfFindingsIsWaitedForOrNot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	known := append(silent(), "findings/hub", "findings/checks", "findings/process", "findings/settings")
+	known := append(silent(), "findings/hub", "findings/sentinel", "findings/process", "findings/settings")
 	n := 0
 	for _, m := range ms {
 		for _, p := range m.Ports {
