@@ -154,7 +154,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check --all again")
 		}
 		if len(fs) > 0 {
-			a.Result += fmt.Sprintf("\nand %d open in the project, which stop no push:\n", len(fs)) + strings.Join(lines(fs), "\n")
+			a.Result += fmt.Sprintf("\nand %d open in the other parts of SE; an error in a document stops the push that changes it:\n", len(fs)) + strings.Join(lines(fs), "\n")
 		}
 	}
 	return res.Tell(a)
@@ -641,7 +641,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecordForm), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
-		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
+		{id: string(errid.StoredEntry), reads: items.IsEntry, find: wrongEntry, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ProcessModel), reads: isModel, find: modelFault, places: byCause, late: true},

@@ -641,6 +641,11 @@ func (c *session) publish(sp *space, p string) {
 		// daemon alone says that a template is unknown.
 		unknown := func(rule string) bool { return rule == items.RuleTemplateUnknown }
 		own = slices.DeleteFunc(own, func(f msg.Finding) bool { return unknown(f.Rule) })
+		for i, f := range own { // what stood in an entry of the register at the last push is a warning (chk-116)
+			if j := slices.IndexFunc(fs, func(o msg.Finding) bool { return f.Rule == items.RuleEntry && o.Rule == f.Rule && o.Cause == f.Cause }); j >= 0 {
+				own[i].Severity = fs[j].Severity
+			}
+		}
 		rules := slices.DeleteFunc(items.TextRules(), unknown)
 		fs = append(slices.DeleteFunc(slices.Clone(fs), func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }), own...)
 		slices.SortStableFunc(fs, cmpFinding)

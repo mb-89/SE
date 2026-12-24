@@ -220,6 +220,37 @@ func TestTextReplacesSavedItemFindings(t *testing.T) {
 	w.want("the same, open", told(e.post(true, false, text("didOpen", uri, good, 1))), both)
 }
 
+// F44.e: a fault in the facets of a requirement is one of its text too: the finding of the saved file goes with its repair, and
+// never stands beside the new one.
+func TestTextReplacesTheSavedFacetFinding(t *testing.T) {
+	w := newWorld(t, "/w")
+	const uri, head = "file:///w/docs/F1.md", "---\nid: F1\ntitle: One\nstatement: 'SE shall:'\nfacets:\n"
+	const tail = "template: requirement\nstatus: done\nkind: functional\nphases: [\"5a\"]\nwhy: So\ntraces: [every]\n---\n"
+	w.finds("/w", "findings/items", finding("itm-025", "error", "docs/F1.md", 5, "the letter b after c"))
+	e, first := w.open("a", "file:///w")
+	w.want("the saved file", first, uri+": 1 4 itm-025")
+	wrong := head + "  - {letter: b, name: B, text: one, verification: {methods: [test], pass: Test}}\n  - {letter: a, name: A, text: two, verification: {methods: [test], pass: Test}}\n" + tail
+	w.want("still wrong", told(e.post(true, false, text("didOpen", uri, wrong, 1))), uri+": 1 4 itm-025")
+	right := head + "  - {letter: a, name: A, text: one, verification: {methods: [test], pass: Test}}\n  - {letter: b, name: B, text: two, verification: {methods: [test], pass: Test}}\n" + tail
+	w.want("repaired", told(e.post(true, false, text("didChange", uri, right, 2))), uri+": ")
+}
+
+// F44.e, chk-116: an entry of the register shows what is wrong while a person writes it. What the project had at its last push stays
+// the warning that the saved file has.
+func TestARiskShowsFindingBeforeSave(t *testing.T) {
+	w := newWorld(t, "/w")
+	const uri, head = "file:///w/raid/R1.md", "---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\n"
+	e, _ := w.open("a", "file:///w")
+	w.want("a field less", told(e.post(true, false, text("didOpen", uri, head+"impact: 5\n---\n\nIt breaks\n", 1))), uri+": 1 0 chk-116")
+	w.want("right", told(e.post(true, false, text("didChange", uri, head+"impact: 5\ntripwire: a sign\n---\n\nIt breaks\n", 2))), uri+": ")
+	w.want("another folder", told(e.post(true, false, text("didOpen", "file:///w/a.md", head+"impact: 9\n---\n", 1),
+		text("didOpen", uri, head+"impact: 9\ntripwire: a sign\n---\n\nIt breaks\n", 3))), uri+": 1 5 chk-116")
+	saved := finding("chk-116", "warning", "raid/R1.md", 6, "the field impact is 9")
+	w.finds("/w", "findings/sentinel", saved)
+	w.want("it stood there at the last push", told(e.post(true, false)), uri+": 2 5 chk-116")
+	w.want("one more", told(e.post(true, false, text("didChange", uri, strings.Replace(head, "2", "7", 1)+"impact: 9\ntripwire: a sign\n---\n\nIt breaks\n", 4))), uri+": 1 4 chk-116, 2 5 chk-116")
+}
+
 // L5: many editors with many folders: each hears of its own workspaces, also from a folder below the top. The end of one
 // leaves the watch of the other.
 func TestManySessionsAndWorkspaces(t *testing.T) {

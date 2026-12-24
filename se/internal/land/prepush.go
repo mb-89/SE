@@ -236,6 +236,11 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 			return unchecked(err)
 		}
 		stop = slices.DeleteFunc(o.Findings, func(f checks.Finding) bool { return f.Severity == "info" })
+		wrong, err := checks.WrongDocuments(x, files)
+		if err != nil {
+			return unchecked(err)
+		}
+		stop = append(stop, wrong...)
 	} else {
 		r, err := checks.Blocking(x, files)
 		if err != nil {

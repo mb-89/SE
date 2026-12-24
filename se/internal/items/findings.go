@@ -10,6 +10,7 @@ package items
 import (
 	"errors"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -193,21 +194,64 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 
 // TextRules are the rules of CheckText: what one text says of itself.
 func TextRules() []string {
-	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing}
+	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing, RuleFacet, RuleEntry}
 }
 
 // CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front
-// matter that is no YAML, and what the template check of the Reporter finds with the templates that docs has.
+// matter that is no YAML, what the template check of the Reporter finds with the templates that docs has, and what is wrong in an
+// entry of the RAID register.
 func CheckText(p string, text []byte, docs *sedoc.Service) []msg.Finding {
 	e := parse(p, text)
 	if e.Problem != "" {
 		return []msg.Finding{unreadable(p, e.Problem)}
 	}
 	if e.Template == "" {
-		return nil
+		return EntryFindings(p, text)
 	}
 	t, err := docs.ItemTemplate(e.Template)
-	return checkItem(docs, e, t, err)
+	return append(EntryFindings(p, text), checkItem(docs, e, t, err)...)
+}
+
+// Wrong gives the findings of this module on the files changed, from the files themselves: what the Reporter keeps can be of a
+// tree before. tree holds the files, and all names each of them. Test data that is wrong on purpose has none.
+func Wrong(tree sio.Files, all, changed []string) ([]msg.Finding, error) {
+	es := map[string]Entry{}
+	for p := range markdownOf(slices.Concat(all, changed)) {
+		es[p] = Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md")} // its name alone: a link can reach it
+	}
+	read := func(ps []string) error {
+		for p := range markdownOf(ps) {
+			b, err := tree.Read(p)
+			if errors.Is(err, sio.ErrNotFound) {
+				delete(es, p)
+			} else if err != nil {
+				return err
+			} else {
+				es[p] = parse(p, b)
+			}
+		}
+		return nil
+	}
+	mine := slices.DeleteFunc(slices.Clone(changed), Planted)
+	if err := read(mine); err != nil {
+		return nil, err
+	}
+	index := func() *Index { return fromEntries(slices.Collect(maps.Values(es))) }
+	of := func(fs []msg.Finding) []msg.Finding {
+		return slices.DeleteFunc(fs, func(f msg.Finding) bool {
+			return !slices.ContainsFunc(mine, func(p string) bool { return p == f.Path || strings.HasPrefix(p, f.Path+"/") })
+		})
+	}
+	x := index()
+	found := of(IndexFindings(x))
+	if slices.ContainsFunc(found, func(f msg.Finding) bool { return f.Rule != RuleUnreadable }) { // the link can name the ID of another file
+		if err := read(all); err != nil {
+			return nil, err
+		}
+		found = of(IndexFindings(index()))
+	}
+	r := &Reporter{docs: &sedoc.Service{Std: std.FS, Files: tree}}
+	return slices.Concat(found, of(r.versionFindings(x)), of(r.templateFindings(x))), nil
 }
 
 // unreadable is the finding of front matter that cannot be read.

@@ -63,6 +63,27 @@ func TestWarningPassesDev(t *testing.T) {
 	}
 }
 
+// F26.a, F44.d: a requirement that does not fit its form stops the push that holds it, of each kind and to each of the two branches.
+func TestAWrongRequirementStopsThePush(t *testing.T) {
+	x, tree, g := world(t)
+	x = withIndex(t, x)
+	const good = "---\nid: F1\ntitle: One\ntemplate: requirement\nstatement: SE shall do it.\nfacets: [{verification: {methods: [test], pass: Test}}]\nstatus: done\nkind: functional\nphases: [\"5a\"]\nwhy: So\ntraces: [every]\n---\n"
+	put(t, tree, g, "docs/F1.md", strings.Replace(good, "title: One\n", "title: One\ncolour: red\n", 1))
+	for name, a := range map[string]cli.Answer{"se push": Push(x, schema(), ""), "to main": asked(x, lineTo(t, x, "main", none)), "to release": asked(x, lineTo(t, x, "release", none))} {
+		said := a.Note.Cause
+		for _, n := range a.Each { // the release branch has a warning more
+			said += "\n" + n.Cause
+		}
+		if a.Kind != cli.Refusal || !strings.Contains(said, "itm-006") || !strings.Contains(said, "docs/F1.md:4") {
+			t.Errorf("%s: %+v", name, a)
+		}
+	}
+	put(t, tree, g, "docs/F1.md", good)
+	if a := asked(x, lineTo(t, x, "main", none)); a.Kind != cli.Done {
+		t.Errorf("repaired: %+v", a)
+	}
+}
+
 // What needs no verdict goes with no word, also while an error is open.
 func TestOtherBranchAsksNothing(t *testing.T) {
 	x, _, _ := world(t)

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -263,7 +265,34 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 		}
 		r.Blocking = append(r.Blocking, f)
 	}
-	return r, nil
+	wrong, err := WrongDocuments(x, changed)
+	r.Blocking = append(r.Blocking, wrong...)
+	return r, err
+}
+
+// WrongDocuments gives the errors in the documents among the files changed of an SE project: a requirement that does not fit its form,
+// or a link to nothing (F44.d). They come from the files as they are in the folder now, and from no finding that was kept before.
+func WrongDocuments(x sio.IO, changed []string) ([]Finding, error) {
+	if state.Mode(x) != "SE" || !slices.ContainsFunc(changed, func(p string) bool { return path.Ext(p) == ".md" }) {
+		return nil, nil
+	}
+	all, err := x.VCS.Files("HEAD") // a file that is in no commit does not go out, so no link reaches it
+	if err != nil {
+		if _, none := x.VCS.Tip("HEAD"); !errors.Is(none, sio.ErrNotFound) { // else no commit is there yet
+			return nil, err
+		}
+	}
+	wrong, err := items.Wrong(x.Files, all, changed)
+	if err != nil {
+		return nil, err
+	}
+	fs := []Finding{}
+	for _, f := range wrong {
+		if f.Rule != items.RuleEntry { // the rules of the checks have it
+			fs = append(fs, old(f))
+		}
+	}
+	return slices.DeleteFunc(InForce(x, fs), func(f Finding) bool { return f.Severity != "error" && f.Severity != "critical" }), nil
 }
 
 // ReportFinding adds a finding to the open findings (C05 report_finding). A finding needs a remedy (Q5). The
@@ -533,7 +562,7 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 }
 
 // Beside gives the open findings of the parts of SE beside the checks, such as the item index and the settings: the status bar counts them, and
-// a release reads those of its files. A push does not read them.
+// a release reads those of its files. A push does not read them: they can be of a tree before (WrongDocuments).
 func Beside(x sio.IO) ([]Finding, error) {
 	p, err := portOf(x)
 	if p == nil || err != nil {
