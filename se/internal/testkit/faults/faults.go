@@ -370,11 +370,11 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 	return g.VersionControl.DefaultBranch()
 }
 
-func (g git) SetHook(name, script string) (r0 string, err error) {
-	if err = g.d.fails("SetHook"); err != nil {
+func (g git) SetHooks(script string, names ...string) (r0 map[string]string, err error) {
+	if err = g.d.fails("SetHooks"); err != nil {
 		return
 	}
-	return g.VersionControl.SetHook(name, script)
+	return g.VersionControl.SetHooks(script, names...)
 }
 
 func (g git) Shallow() (r0 bool, err error) {
