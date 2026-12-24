@@ -24,7 +24,6 @@ const gone Kind = "gone"
 // node is a field with its value in the document.
 type node struct {
 	Field
-	kind  Kind    // the kind it is drawn with: Kind, or gone
 	value any     // what the document holds there
 	has   bool    // whether it holds something there
 	waits bool    // its place comes from an unfinished part of the document
@@ -121,10 +120,10 @@ func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 		if slices.ContainsFunc(out, func(n *node) bool { return n.Name == name }) {
 			continue
 		}
-		n := &node{Field: Field{Name: name, Pointer: sedoc.Pointer(append(slices.Clone(p), name)), Kind: Nothing, Label: name},
-			kind: gone, value: values[name], has: true}
+		n := &node{Field: Field{Name: name, Pointer: sedoc.Pointer(append(slices.Clone(p), name)), Kind: gone, Label: name},
+			value: values[name], has: true}
 		if loosely || open(full) {
-			n.kind, n.waits = Nothing, loosely
+			n.Kind, n.waits = Nothing, loosely
 		}
 		out = append(out, n)
 	}
@@ -142,7 +141,6 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		}
 	}
 	n.Kind, n.Options = kindOf(v)
-	n.kind = n.Kind
 	n.Hint, n.form = hint(v, n.Kind)
 	if d, ok := v.Default(); ok && n.Kind != Group && n.Kind != List && n.Kind != Items {
 		if x, ok := plain(d); ok {
@@ -161,7 +159,7 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		entry := func(i any) *node {
 			e := r.node(append(slices.Clone(p), i), "", v.LookupPath(cue.MakePath(cue.AnyIndex)))
 			if e.Help = ""; e.Kind == Nothing { // its options come from an empty part of the document
-				e.Kind, e.kind = Choice, Choice
+				e.Kind = Choice
 			}
 			return e
 		}
@@ -174,7 +172,7 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 		n.unfit, n.one = n.has && !isList, singular(name)
 		for i := range list {
 			ip := append(slices.Clone(p), i)
-			it := &node{Field: Field{Pointer: sedoc.Pointer(ip), Kind: Group}, kind: Group, value: list[i], has: true}
+			it := &node{Field: Field{Pointer: sedoc.Pointer(ip), Kind: Group}, value: list[i], has: true}
 			if _, isMap := list[i].(map[string]any); !isMap {
 				it.unfit = true
 			} else {
@@ -244,7 +242,7 @@ func (r *reader) loosely(p []any) cue.Value {
 			return v
 		}
 	}
-	lists, items := map[string][]any{}, map[string][]int{}
+	var bad [][]any // the unfinished items of other lists, in the order of the document
 	var find func(v any, q []any)
 	find = func(v any, q []any) {
 		switch x := v.(type) {
@@ -253,45 +251,37 @@ func (r *reader) loosely(p []any) cue.Value {
 				find(x[k], append(slices.Clone(q), k))
 			}
 		case []any:
-			if under(p, q) {
-				return
-			}
 			for i := range x {
-				if sedoc.At(r.whole, append(slices.Clone(q), i)).Validate(cue.Concrete(true)) != nil {
-					lists[sedoc.Pointer(q)], items[sedoc.Pointer(q)] = q, append(items[sedoc.Pointer(q)], i)
+				at := append(slices.Clone(q), i)
+				if !under(p, q) && sedoc.At(r.whole, at).Validate(cue.Concrete(true)) != nil {
+					bad = append(bad, at)
 				}
 			}
 		}
 	}
 	find(r.clean, nil)
-	drop := func(but string, keep int) any {
+	drop := func(keep int) any {
 		doc := r.clean
-		for _, k := range slices.Sorted(maps.Keys(lists)) {
-			held, _ := sedoc.Get(doc, lists[k])
-			var rest []any
-			for i, x := range held.([]any) {
-				if !slices.Contains(items[k], i) || k == but && i == keep {
-					rest = append(rest, x)
-				}
+		for j, at := range slices.Backward(bad) { // the last one first, so that the others keep their index
+			if j != keep {
+				list, i := at[:len(at)-1], at[len(at)-1].(int)
+				held, _ := sedoc.Get(doc, list)
+				doc = sedoc.With(doc, list, slices.Delete(slices.Clone(held.([]any)), i, i+1))
 			}
-			if rest == nil {
-				rest = []any{}
-			}
-			doc = sedoc.With(doc, lists[k], rest)
 		}
 		return doc
 	}
-	if len(lists) == 0 || look(drop("", -1)).IncompleteKind() == cue.BottomKind {
+	if len(bad) == 0 || look(drop(-1)).IncompleteKind() == cue.BottomKind {
 		return cue.Value{}
 	}
-	for _, k := range slices.Sorted(maps.Keys(lists)) { // an item that is not to blame comes back
-		for _, i := range slices.Clone(items[k]) {
-			if look(drop(k, i)).IncompleteKind() != cue.BottomKind {
-				items[k] = slices.DeleteFunc(items[k], func(j int) bool { return j == i })
-			}
+	for j := 0; j < len(bad); { // an item that is not to blame comes back
+		if look(drop(j)).IncompleteKind() == cue.BottomKind {
+			j++
+		} else {
+			bad = slices.Delete(bad, j, j+1)
 		}
 	}
-	doc := drop("", -1)
+	doc := drop(-1)
 	r.loose = append(r.loose, doc)
 	return look(doc)
 }

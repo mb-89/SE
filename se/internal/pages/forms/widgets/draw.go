@@ -60,7 +60,7 @@ func draw(fields []*node, inst map[string]any, problems []Problem, fixed []strin
 func (d *drawer) widget(n *node) {
 	id, texts := d.take(n.Pointer)
 	tag, name, class := "div", "span", "w"
-	if n.kind == Group && !n.unfit {
+	if n.Kind == Group && !n.unfit {
 		tag, name, class = "fieldset", "legend", "w group"
 	}
 	kind := n.drawn()
@@ -106,7 +106,7 @@ func (d *drawer) widget(n *node) {
 
 // control writes the control of n. id names its problems, or is "".
 func (d *drawer) control(n *node, id string) {
-	switch n.kind {
+	switch n.Kind {
 	case Text, Whole, Number, Choice, YesNo:
 		d.single(n, id)
 	case Group:
@@ -134,7 +134,7 @@ func (d *drawer) control(n *node, id string) {
 			d.item(it, n.one)
 		}
 		d.b.WriteString("</div><template>")
-		d.item(&node{Field: Field{Label: "New " + n.one}, kind: Group, sub: n.shape}, n.one)
+		d.item(&node{Field: Field{Label: "New " + n.one, Kind: Group}, sub: n.shape}, n.one)
 		article := "a"
 		if strings.ContainsRune("aeiou", rune(n.one[0])) {
 			article = "an"
@@ -187,10 +187,10 @@ func (d *drawer) single(n *node, id string) {
 	if n.Name == "" {
 		attrs += " aria-label=\"Entry\""
 	}
-	switch n.kind {
+	switch n.Kind {
 	case Whole, Number:
 		mode := "decimal"
-		if n.kind == Whole {
+		if n.Kind == Whole {
 			mode = "numeric"
 		}
 		fmt.Fprintf(&d.b, "<input type=\"text\" autocomplete=\"off\" data-dictate=\"off\" class=\"num\" inputmode=\"%s\" value=\"%s\"%s>", mode, html.EscapeString(text), attrs)
@@ -262,7 +262,7 @@ func (n *node) drawn() Kind {
 	if n.unfit {
 		return gone
 	}
-	return n.kind
+	return n.Kind
 }
 
 // entry writes one entry of the list n.
@@ -336,11 +336,11 @@ func stored(n *node) string {
 	if !n.unfit {
 		switch x := n.value.(type) {
 		case map[string]any:
-			if n.kind == Group && len(x) > 0 {
+			if n.Kind == Group && len(x) > 0 {
 				return ""
 			}
 		case []any:
-			if (n.kind == List || n.kind == Items) && len(x) > 0 {
+			if (n.Kind == List || n.Kind == Items) && len(x) > 0 {
 				return ""
 			}
 		}
