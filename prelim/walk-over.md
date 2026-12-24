@@ -1,6 +1,6 @@
 # The walk-over
 
-You answer 41 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
+You answer 43 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
 
 Under each question stand the reason, what a no costs (or a yes, where the yes changes something), and my advice. The names in brackets are for the agent that writes your answer down.
 
@@ -20,8 +20,8 @@ My advice: yes for designs and results, as long as a release stays with you. [F6
 **2. Ten features of SE were taken out on a trial branch, for nobody was seen using them. Shall we read them to you now, so that you can keep any of them?**  
 Why: SE gets a tenth smaller by that. But only the work on SE itself was looked at, and nobody asked a user.  
 The list, to be read aloud: old test answers of a program that is gone; the scripts of the first plan; moving a project of an older SE to a newer one; design principles counted by a command; notes kept on the web; the list of risks by command; late ideas by command; values that are written once and used in many documents; the benchmark of SE; and the smaller review after a late change.  
-A yes: say "keep it" at a feature, and its one commit is taken back. A no: all ten stay out. Then six of your requirements get other words, among them those on moving a project, on the benchmark and on late ideas.  
-My advice: yes. You once said on the third one: "If we need something old upgraded, we just tell the agent." [prelim/overhaul-2/features.md on provisional/overhaul-2; Q6, Q1, F55, F37, F61, F63]
+A yes: say "keep it" at a feature, and its one commit is taken back. A no: all ten stay out. Then your stories and requirements that name them get other words, among them those on moving a project, on the benchmark and on late ideas. A command to go one step back, which was never built, goes from a story too. A table shows each sentence before and after.  
+My advice: yes. You once said on the third one: "If we need something old upgraded, we just tell the agent." [prelim/overhaul-2/features.md on provisional/overhaul-2; Q6, Q1, F55, F37, F61, F63; the table: prelim/overhaul-2/unfinished.md on provisional/unfinished, 7c4ded041]
 
 **3. You change a requirement. An agent then checks each place that depends on it, and writes down whether it still fits. Must you confirm each of these checks yourself?**  
 You said: "Anything that had no deviations and completely went to plan, I shouldn't bless."  
@@ -191,24 +191,34 @@ You see: such an item in the list of errors, with the way to repair it. In a dra
 A no: SE says it in the editor only, and nothing finds the fault in an item that is saved already.  
 My advice: yes. [provisional/items-check, fe770f8cc]
 
+**38. The flow tool writes the issues on GitHub. SE had code of its own for that, which nothing used, and it is taken out. Do you agree?**  
+You see: nothing. SE still reads your yes to a release on GitHub.  
+A no: the code comes back, and somebody must say what uses it.  
+My advice: yes. [provisional/unfinished, 33b1da525]
+
+**39. Some requirements still say that SE hands out the work and keeps the plan. The flow tool does that now. Shall the requirements say so?**  
+You see: about fifteen sentences with other words, later and for your bless. Nothing is written yet.  
+A no: SE needs a part of its own again that hands out the work.  
+My advice: yes. [prelim/overhaul-2/unfinished.md, decision 3; after #2962 and #2985]
+
 ## C. Costs and money
 
-**38. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
+**40. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
 You see: a release that runs its paid tests only when somebody says so.  
 A no: each run of the real tests can cost money. It is not in yet. [SE_PAID, provisional/test-speed]
 
-**39. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
+**41. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
 Why: only a real agent shows that SE starts cleanly. Nobody has measured the price of the two tasks yet.  
 A no: the report says "not run" there, until you order it. [LN2.13 #2906]
 
-**40. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
+**42. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
 Why: one agent alone took off fifteen to forty percent in an hour, and nobody knows the price in advance. Several agents get the same task, and the best result wins.  
 A no: it starts without an estimate. The other way, one agent after the other, takes about five days.  
 My advice: yes. [prelim/overhaul-2/tournament.md]
 
 ## The last question
 
-**41. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
+**43. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
 Why: else more than a hundred issues come to you once more, one by one. They are in the list of the small ones, and each can be changed later. What you rejected today stays rejected.  
 A no: what is built stays built, and these issues wait for your bless one by one.  
 My advice: yes. [DEC-U76]
