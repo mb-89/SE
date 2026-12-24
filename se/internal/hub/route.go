@@ -187,7 +187,7 @@ type Bus struct {
 
 	mu        sync.Mutex
 	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
-	served    map[string]*Served             // the requests that this bus answered, by name; it keeps those of a stopped responder
+	served    asked                          // the requests that this bus answered; it keeps those of a stopped responder
 	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)
 	working   int                            // the asks that the responders have now
 	closing   sync.Once
@@ -269,7 +269,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		o.Wait = wait
 	}
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, served: map[string]*Served{}, gone: make(chan struct{})}, nil
+		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, gone: make(chan struct{})}, nil
 }
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
@@ -768,7 +768,7 @@ func (p *port) respond(name string, n msg.Name, fn func(msg.Message) ([]msg.Mess
 	var out []msg.Message
 	var err error
 	begin := p.b.clock.Now()
-	defer func() { p.b.count(p.instance, name, p.b.clock.Now().Sub(begin), err != nil) }()
+	defer func() { p.b.served.count(p.instance, name, p.b.clock.Now().Sub(begin), err != nil) }()
 	if broke := p.b.tend(name, n, func() { out, err = fn(ask) }); broke != nil {
 		err = broke
 	}

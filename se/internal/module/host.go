@@ -214,6 +214,14 @@ func (r OpReply) Err() error {
 	return nil
 }
 
+// ReadReply reads a reply, and gives its error.
+func ReadReply(b []byte) (r OpReply, err error) {
+	if err := json.Unmarshal(b, &r); err != nil {
+		return OpReply{}, err
+	}
+	return r, r.Err()
+}
+
 // Remote gives the Host of a module host from its link to its account (P1). env is the process environment.
 func Remote(l Link, env map[string]string) Host {
 	b := make([]byte, 4)
@@ -368,11 +376,7 @@ func (p remotePort) do(op string, o Op) (OpReply, error) {
 	if err != nil {
 		return OpReply{}, err
 	}
-	var r OpReply
-	if err := json.Unmarshal(b, &r); err != nil {
-		return OpReply{}, err
-	}
-	return r, r.Err()
+	return ReadReply(b)
 }
 
 func (p remotePort) Write(name string, ms ...msg.Message) error {

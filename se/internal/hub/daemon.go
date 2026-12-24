@@ -154,11 +154,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	sup := NewSupervisor(SuperviseConfig{Clock: c, Procs: d.Procs, Record: rec,
 		URL: url(), Locks: dir, Read: d.read,
 		Dial: into, Grant: a.grant, Wait: ph.waitOf,
-		Gone: func(name string) {
-			if f := fwd.of(name); f != nil {
-				f.reset()
-			}
-		},
+		Gone: fwd.reset,
 		Down: ph.down,
 		Up: func(name string) {
 			ph.up(name)
