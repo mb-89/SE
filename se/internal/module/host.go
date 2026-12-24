@@ -29,8 +29,8 @@ type (
 	Part = sdk.Part
 )
 
-// Caught is that of package sdk.
-var Caught = sdk.Caught
+// Caught is sdk.Caught.
+func Caught(fn func()) error { return sdk.Caught(fn) }
 
 // HostName is the name of the module host in the install record and in its account (MOD1.9.2).
 const HostName = "modules"

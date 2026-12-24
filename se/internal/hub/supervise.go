@@ -37,11 +37,11 @@ const (
 	OwnModules = record.OwnModules
 )
 
-// ReadRecord and VersionOf are those of package record.
-var (
-	ReadRecord = record.Read
-	VersionOf  = record.VersionOf
-)
+// ReadRecord is record.Read.
+func ReadRecord(b []byte) (Record, error) { return record.Read(b) }
+
+// VersionOf is record.VersionOf.
+func VersionOf(declared string, program []byte) string { return record.VersionOf(declared, program) }
 
 // ModuleAccount gives the account of a module version (S7): MOD_<module>_<version>, with each sign that is no
 // letter, digit, - or _ as _.
