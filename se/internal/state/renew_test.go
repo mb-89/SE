@@ -16,6 +16,8 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/sedoc"
+	"se/internal/settings"
+	"se/internal/testkit/hubkit"
 	"se/std"
 )
 
@@ -174,6 +176,28 @@ func TestUpToDateAsksOnce(t *testing.T) {
 	}
 	if a = New(x, cli.Term{}, false, nil); a.Result != "SE project: nothing is missing" {
 		t.Errorf("the second time: %+v", a)
+	}
+}
+
+// F4.d: the update leaves a setting of an older SE as the person wrote it, and a warning names each key that no longer counts. So a
+// rule that the project made stricter does not fall back in silence.
+func TestTheUpdateNamesAKeyThatNoLongerCounts(t *testing.T) {
+	x, tree, _ := older(t, wide)
+	const old = "project:\n    name: demo\n    se: 7.1.0\nguard.git.dev-branch: block\nrule.chk-009.level: block\n"
+	_ = tree.Seed("se.yaml", []byte(old))
+	if a := New(x, cli.Term{}, true, nil); a.Kind != cli.Done || On(x) != releases.This() || !strings.Contains(textOf(t, tree, "se.yaml"), "guard.git.dev-branch: block") {
+		t.Fatalf("%+v\n%s", a, textOf(t, tree, "se.yaml"))
+	}
+	h := hubkit.New(t, settings.ModuleName)
+	if err := (&settings.Service{Port: h.Port(), Files: tree}).Follow(); err != nil {
+		t.Fatal(err)
+	}
+	fs := h.Read(settings.FindingsName).Messages
+	if len(fs) != 1 {
+		t.Fatalf("%d findings; want one, on the old key", len(fs))
+	}
+	if f := fs[0].(*msg.Finding); f.Severity != "warning" || !strings.Contains(f.Cause, "se.yaml sets guard.git.dev-branch, which no element registers") {
+		t.Errorf("%+v; want a warning that names the old key", f)
 	}
 }
 
