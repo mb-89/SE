@@ -1,10 +1,10 @@
 # The package vc is two packages
 
-- **What is different:** `se/internal/vc` held two things. 26 files read from it the names of the trailers and the form of an ID. Only
+- **What is different:** `se/internal/vc` held two things. About 30 files read from it the names of the trailers and the form of an ID. Only
   the program se and the test kit used the rest. The rest is now `se/internal/vc/serve`: the answers of vc/read, vc/write and ids/take, the
   checkpoint, the gate push, the records and the resume.
 - **For whom:** a developer. `vc.Take` is `serve.Take`, and so are `Serve`, `TakeAsk`, `Workspace`, `IDs`, `BranchIDs`, `Commit`,
-  `Decide`, `ReadDecision`, `PushGate`, `GateFinding`, `Resume` and `Report`. `vc.Marks`, `vc.ItemID`, `vc.Taken`, the trailers and `vc.Ask` stay.
+  `Decide`, `ReadDecision`, `PushGate`, `GateFinding`, `Resume` and `Report`. `vc.Marks`, `vc.ItemID`, `vc.Taken` and the trailers stay.
   `cards/recover.md` and #2804 name the old place. `se/cmd/se/testdata/unreached.yaml` has the new one.
 - **The harm that the one package prevented:** none. Its callers built and tested 1,000 lines that they never call.
 - **The one rule:** what others read stands in `vc`, and what answers stands in `serve`.

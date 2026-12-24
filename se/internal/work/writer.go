@@ -34,7 +34,6 @@ func (w Writer) Write() (*msg.State, error) {
 	}
 	if w.Foreign != "" {
 		v["foreign"] = w.Foreign
-		w.Part, w.States = "", nil
 	}
 	if w.Part != "" {
 		v["part"] = w.Part

@@ -240,21 +240,19 @@ func (m *Module) refresh(derive bool) error {
 	if m.foreign() { // a foreign project: SE keeps no state there, so it derives none (WQ1.6)
 		m.last, m.fault = nil, nil
 		w.Foreign = cmp.Or(m.Folder, "this repository")
-		_, err := w.Write()
-		return err
-	}
-	if derive {
-		if err := m.derive(); err != nil {
+	} else {
+		if derive {
+			if err := m.derive(); err != nil {
+				return err
+			}
+		}
+		part, err := tally.Part(m.Port, m.counts)
+		if err != nil {
 			return err
 		}
+		w.Project, w.Flow, w.Part, w.States = m.project(), m.flow(), part, m.last
 	}
-	w.Project, w.Flow = m.project(), m.flow()
-	var err error
-	if w.Part, err = tally.Part(m.Port, m.counts); err != nil {
-		return err
-	}
-	w.States = m.last
-	_, err = w.Write()
+	_, err := w.Write()
 	return err
 }
 
@@ -327,16 +325,15 @@ type readGit struct {
 
 // upTo gives the checkpoints of now from h, where its history begins, and what is known of its commits.
 func (g readGit) upTo(h HubGit, now tip) (marks []sio.Commit, from []string, held map[string]error, err error) {
-	head := now.head
 	if g.head != "" && g.cut == now.cut { // else older commits came
 		// A merge can bring a checkpoint that is older than one that is known: their order then needs the whole log. So
 		// does the beginning, which counts while there is no checkpoint.
-		more, edge, err := h.Trailed(g.head+".."+head, vc.TrailerStep)
+		more, edge, err := h.Trailed(g.head+".."+now.head, vc.TrailerStep)
 		if err == nil && slices.Contains(edge, g.head) && (len(edge) == 1 || len(more) == 0 && len(g.marks) > 0) {
 			return append(more, g.marks...), g.from, g.held, nil
 		}
 	}
-	marks, from, err = h.Trailed(head, vc.TrailerStep)
+	marks, from, err = h.Trailed(now.head, vc.TrailerStep)
 	return marks, from, map[string]error{}, err
 }
 
