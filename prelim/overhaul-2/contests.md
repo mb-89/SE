@@ -142,7 +142,7 @@ This is what depends on what. In the tournament each group of folders goes throu
 ## 6. Half the time of the check
 
 - **Number:** the median time on GitHub, and one full run without kept results here with 4 cores. At the start 9 minutes on GitHub in SE, one run; on 23 December it was 32. The run here waits
-  for a quiet machine; it was 18. In the flow tool 5.5 and 8.6. The requirement Q11.a asks for 2 minutes, so half is a first step.
+  took 8.5 minutes at the start (2801 tests passed); on an earlier day it was 18. In the flow tool 5.5 and 8.6. The requirement Q11.a asks for 2 minutes, so half is a first step.
 - **Allowed:** what runs at the same time, what is started once in place of often, memory in place of a real program, a real run only
   when its door changed, a pure function whose answer is kept within the run.
 - **Not allowed:** a test that is switched off, a longer time limit, a result of an earlier run, a bigger machine.
