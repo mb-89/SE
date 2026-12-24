@@ -58,6 +58,9 @@ func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) {
 	return Parse(sio.ProjectFile, data)
 }
 
+// Beside is the module of a key that stands beside the modules, in components.se.config itself.
+const Beside = "config"
+
 // Parse is ParseProject for the settings file name.
 func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 	out := map[string]Entry{}
@@ -121,7 +124,7 @@ func Parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 		sub, isMap := config[m].(map[string]any)
 		_, long := sub["value"]
 		if module = m; config[m] != nil && !isMap || long { // a key where a module stands: it applies to nothing, and that is told (placed)
-			module, sub = "config", map[string]any{m: config[m]}
+			module, sub = Beside, map[string]any{m: config[m]}
 		}
 		walk("", sub)
 	}

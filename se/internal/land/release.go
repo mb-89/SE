@@ -699,7 +699,8 @@ func refuseRelease(open []checks.Finding, suite ran) cli.Answer {
 		a = cli.Refuse(errid.LandReleaseFindings, findingsCause(open), strings.Join(remedies(open), "; ")+"; then se release").Log(fmt.Sprintf("findings=%d", len(open)))
 	case len(ids) > 0:
 		a = cli.Refuse(errid.TestselRed, fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
-			"make them pass on a work branch, se push, then se release"+suite.missing)
+			"make them pass on a work branch, se push, then se release")
+		a.Note.Remedy += suite.missing
 	case len(suite.OverTime) > 0:
 		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
 	case len(suite.Unknown) == 1:

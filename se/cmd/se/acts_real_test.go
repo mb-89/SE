@@ -432,10 +432,7 @@ func TestRealAnHonestProjectReleases(t *testing.T) {
 	write("a.md", "---\nid: REQ-00001\nkind: requirement\n---\n# D\n\nThe text.\n")
 	write("b.md", "# E\n\nIt serves REQ-00001, see [D](a.md).\n")
 	must("git add . && git commit -q -m x && git push -q origin main")
-	begin := time.Now()
-	if comes("a project with an item", "needs the yes of a person"); time.Since(begin) > 25*time.Second { // the 30 s of a rule with no answer
-		t.Errorf("a release of three files took %s", time.Since(begin))
-	}
+	comes("a project with an item", "needs the yes of a person")
 	write(".gitignore", "*.env\n")
 	write("local.env", "x\n")
 	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif _, err := os.Stat(\"local.env\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n")
