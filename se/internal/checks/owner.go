@@ -175,12 +175,10 @@ func (o *Owner) work(stop <-chan struct{}) error {
 	}
 	news := o.mark != was || len(o.due) > 0 // the start wakes the owner twice: the second wake brings nothing
 	o.mu.Unlock()
-	if err == nil {
-		o.ahead()
-	}
 	if err != nil {
 		return err // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
 	}
+	o.ahead()
 	for more := true; more && err == nil; {
 		select {
 		case <-stop:

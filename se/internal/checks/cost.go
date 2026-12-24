@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -70,7 +71,7 @@ func Costs(x sio.IO) cli.Answer {
 	}
 	t.costs.timed(looksAgain, func() []finds.Finding {
 		var res Result
-		_, err = t.looked(chat, &res)
+		err = t.keepWhole(chat, &res) // which no flush writes
 		return res.Found
 	})
 	if err != nil {
@@ -86,10 +87,7 @@ func (c *costs) table(files int, all time.Duration) string {
 		rs = append(rs, r)
 	}
 	slices.SortFunc(rs, func(a, b *ruleCost) int {
-		if a.took != b.took {
-			return int(b.took - a.took)
-		}
-		return strings.Compare(a.rule, b.rule)
+		return cmp.Or(cmp.Compare(b.took, a.took), strings.Compare(a.rule, b.rule))
 	})
 	names := map[string]string{}
 	for _, e := range errid.Rules() {

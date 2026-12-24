@@ -101,13 +101,10 @@ func grouped(found []finds.Finding) string {
 		}
 		if most := folders(fs); len(most) > 1 {
 			var each []string
-			for _, m := range most[:min(len(most), maxFolders)] {
+			for _, m := range most {
 				each = append(each, fmt.Sprintf("%s %d", m.path, m.n))
 			}
-			if n := len(most) - maxFolders; n > 0 {
-				each = append(each, fmt.Sprintf("and %d more places", n))
-			}
-			out = append(out, "  where: "+strings.Join(each, ", "))
+			out = append(out, "  where: "+strings.Join(say.First(each, maxFolders, "and %d more places"), ", "))
 			if next == "" {
 				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
 			}

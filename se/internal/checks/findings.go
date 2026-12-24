@@ -2,7 +2,6 @@ package checks
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -36,6 +35,9 @@ func Count(fs []finds.Finding, severity string) int {
 	}
 	return n
 }
+
+// stops says whether a finding of the severity stops a push.
+func stops(severity string) bool { return severity == "error" || severity == "critical" }
 
 // sureFor is how long a gate asks again while a rule that can stop it got no answer: a part of SE that starts on a slow machine
 // comes in it.
@@ -104,7 +106,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	in := state.Read(x, finds.Settings(), chat)
 	if r.Result, err = sure(x, func() (Result, error) { return Paths(x, chat, changed) }, func(id string) bool {
 		l, on := finds.Level(in, id, "")
-		return on && (l == "error" || l == "critical")
+		return on && stops(l)
 	}); err != nil {
 		return r, err
 	}
@@ -132,29 +134,23 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if severity, on := finds.Level(in, finds.LookRule, ""); on {
 		for _, l := range open {
 			f := l.Finding()
-			if l.Prepared != "" { // it waits for the person, who reads it with the work
-				r.Found = append(r.Found, f)
-				continue
-			}
-			f.Severity = severity
-			if severity == "error" || severity == "critical" {
-				r.Blocking = append(r.Blocking, f)
+			if l.Prepared == "" { // else it waits for the person, who reads it with the work
+				f.Severity = severity
 			}
 			r.Found = append(r.Found, f)
 		}
 	}
-	for _, f := range r.Found { // the code of a project with no item, when a person made that an error: it is kept for the whole tree
-		if f.Path == looks.CodePath && (f.Severity == "error" || f.Severity == "critical") {
+	for _, f := range r.Found { // and the code of a project with no item, when a person made that an error: it is kept for the whole tree
+		if stops(f.Severity) && (f.Rule == finds.LookRule || f.Path == looks.CodePath) {
 			r.Blocking = append(r.Blocking, f)
 		}
 	}
 	stop = slices.DeleteFunc(stop, func(f finds.Finding) bool { return slices.Contains(changed, f.Path) })
 	for _, f := range append(o.Findings, stop...) {
-		mine := slices.Contains(changed, f.Path)
-		if f.Severity != "critical" && f.Severity != "error" {
+		if !stops(f.Severity) {
 			continue
 		}
-		if _, err := x.Files.Read(f.Path); mine && errors.Is(err, sio.ErrNotFound) {
+		if slices.Contains(changed, f.Path) && !worktree.Exists(x.Files, f.Path) {
 			if err := finds.KeepAll(x, []finds.KeptFile{{Path: f.Path}}, false); err != nil {
 				return r, err
 			}
@@ -198,17 +194,12 @@ func Findings(x sio.IO, args []string) cli.Answer {
 		head += " (" + strings.Join(counts, ", ") + ")"
 	}
 	head += leftOut(len(o.Left))
-	said := append(append([]string{head}, leftLines(o.Left)...), lines(o.Findings)...)
-	return cli.Result(strings.Join(append(said, off...), "\n"))
-}
-
-// leftLines gives one line per rule that the check of the whole tree left out.
-func leftLines(fs []finds.Finding) []string {
-	var out []string
-	for _, f := range fs {
-		out = append(out, f.Rule+" "+f.Cause+"; remedy: "+f.Remedy)
+	said := []string{head}
+	for _, f := range o.Left { // the rules that the check of the whole tree left out
+		said = append(said, f.Rule+" "+f.Cause+"; remedy: "+f.Remedy)
 	}
-	return out
+	said = append(said, lines(o.Findings)...)
+	return cli.Result(strings.Join(append(said, off...), "\n"))
 }
 
 // unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.

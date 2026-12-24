@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -48,26 +49,18 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
 			if plain != target && utf8.ValidString(plain) {
 				names = append(names, plain)
 			}
-			to, found := "", false
-			for _, n := range names {
+			to := ""
+			found := slices.ContainsFunc(names, func(n string) bool {
 				if to = path.Join(path.Dir(p), n); strings.HasPrefix(n, "/") {
 					to = strings.TrimPrefix(path.Clean(n), "/")
 				}
 				t.Rests.Links = append(t.Rests.Links, to)
-				if found = worktree.Exists(x.Files, to) || worktree.IsDir(x.Files, to) || elsewhere(x.Files, n); found {
-					break
+				if there := worktree.Exists(x.Files, to) || worktree.IsDir(x.Files, to) || elsewhere(x.Files, n); there || page(target) {
+					return there
 				}
-				for _, e := range []string{".md", ".mdx"} {
-					if page(target) {
-						break
-					}
-					t.Rests.Links = append(t.Rests.Links, to+e)
-					found = found || worktree.Exists(x.Files, to+e)
-				}
-				if found {
-					break
-				}
-			}
+				t.Rests.Links = append(t.Rests.Links, to+".md", to+".mdx")
+				return worktree.Exists(x.Files, to+".md") || worktree.Exists(x.Files, to+".mdx")
+			})
 			if site && !found {
 				found = !page(target) || above(x.Files, t, p, target)
 			}

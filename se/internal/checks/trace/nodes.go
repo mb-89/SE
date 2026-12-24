@@ -112,19 +112,6 @@ func facetsAt(text string) (letters string, begin []int) {
 	return letters, begin
 }
 
-// letters gives the letters of the facets of the item: those of its front matter, else those of its text.
-func (n Node) letters() string {
-	if len(n.Facets) == 0 {
-		l, _ := facetsAt(n.Text)
-		return l
-	}
-	out := ""
-	for _, f := range n.Facets {
-		out += f.Letter
-	}
-	return out
-}
-
 // facet gives the facet of the letter part; ok is false for a letter that the item does not have. One that the text alone
 // names has no On.
 func (n Node) Facet(part string) (f items.Facet, ok bool) {
@@ -135,7 +122,8 @@ func (n Node) Facet(part string) (f items.Facet, ok bool) {
 		}
 		return n.Facets[i], true
 	}
-	return f, strings.Contains(n.letters(), part)
+	letters, _ := facetsAt(n.Text)
+	return f, strings.Contains(letters, part)
 }
 
 // noWord are the marks around a word that say nothing of a value.
@@ -391,13 +379,15 @@ func (g *Graph) clip() {
 		}
 	}
 	index()
-	out := make([]bool, len(g.Nodes))
-	rests := map[int][]int{} // of a node that left: the nodes that it hangs on
-	some := false
-	for i, n := range g.Nodes {
-		out[i], some = n.Later, some || n.Later
+	if !slices.ContainsFunc(g.Nodes, func(n Node) bool { return n.Later }) {
+		return
 	}
-	for grew := some; grew; {
+	out := make([]bool, len(g.Nodes))
+	for i, n := range g.Nodes {
+		out[i] = n.Later
+	}
+	rests := map[int][]int{} // of a node that left: the nodes that it hangs on
+	for grew := true; grew; {
 		grew = false
 		for i, n := range g.Nodes {
 			if out[i] {
@@ -415,9 +405,6 @@ func (g *Graph) clip() {
 				rests[i] = on
 			}
 		}
-	}
-	if !some {
-		return
 	}
 	g.Hangs = map[string][]string{}
 	for i, n := range g.Nodes {

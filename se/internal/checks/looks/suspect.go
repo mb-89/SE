@@ -312,10 +312,7 @@ func TraceCheck(x sio.IO, args []string) cli.Answer {
 	}
 	if len(names) == 0 {
 		lines = append(lines, free...)
-		lines = append(lines, strange[:min(len(strange), trace.ShownReqs)]...)
-		if n := len(strange) - trace.ShownReqs; n > 0 {
-			lines = append(lines, fmt.Sprintf("%d more IDs that tests name and nothing defines", n))
-		}
+		lines = append(lines, say.First(strange, trace.ShownReqs, "%d more IDs that tests name and nothing defines")...)
 		if state.Mode(x) == "SE" {
 			head, rows := PreparedLines(open)
 			if len(rows) > 0 {
@@ -348,11 +345,7 @@ func parts(x sio.IO, g *trace.Graph) ([]string, error) {
 		if len(all) == 0 {
 			return nil
 		}
-		out := append([]string{head}, all[:min(len(all), trace.ShownReqs)]...)
-		if n := len(all) - trace.ShownReqs; n > 0 {
-			out = append(out, fmt.Sprintf("  %d more", n))
-		}
-		return out
+		return append([]string{head}, say.First(all, trace.ShownReqs, "  %d more")...)
 	}
 	var design, free, bare []string
 	for i, n := range g.Nodes {
@@ -422,15 +415,12 @@ func lookLines(ls []Look, shown int) []string {
 		on = slices.Compact(on)
 		head = fmt.Sprintf("look again at %d. These changed: %s. In the order of work:", len(ls), strings.Join(on, " "))
 	}
-	out := []string{head}
-	for i, l := range ls {
-		if i == shown {
-			out = append(out, fmt.Sprintf("  %d more; se check --trace names the next ones", len(ls)-i))
-			break
-		}
+	var out []string
+	for _, l := range ls {
 		f := l.Finding()
 		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", trace.KindName(l.At.Kind), trace.Place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
+	out = append([]string{head}, say.First(out, shown, "  %d more; se check --trace names the next ones")...)
 	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
 }
 

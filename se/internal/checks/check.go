@@ -322,33 +322,31 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 	t := newRun(x)
 	t.whole = whole
 	res, err := t.checkAll(chat, ps, tree)
+	if whole = whole && t.IsSE(); whole && err == nil { // only an SE project keeps findings (C13)
+		err = t.keepWhole(chat, &res)
+	}
 	if err != nil {
 		return Result{}, errors.Join(err, t.flush(false))
-	}
-	if whole = whole && t.IsSE(); whole { // only an SE project keeps findings (C13)
-		fs, err := t.looked(chat, &res)
-		if err != nil {
-			return Result{}, errors.Join(err, t.flush(false))
-		}
-		code, err := res.folded()
-		if err != nil {
-			return Result{}, errors.Join(err, t.flush(false))
-		}
-		t.kept = append(append(t.kept, fs...), code, res.left())
 	}
 	return res, t.flush(whole)
 }
 
-// looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
-// what to keep of them: those of each file, and none of a file that had one.
-func (t *checkRun) looked(chat string, res *Result) ([]finds.KeptFile, error) {
+// keepWhole adds the open looks and the findings of the rules of the graph to those of a check of the whole tree. It keeps them, those
+// of each file and none of a file that had one, with the one finding of the code and the rules that did not check.
+func (t *checkRun) keepWhole(chat string, res *Result) error {
 	rules := append(trace.GraphIDs(), finds.LookRule)
 	now, err := t.onTrace(chat, rules)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	res.Found = append(res.Found, now...)
-	return finds.Renewed(t.X, rules, now)
+	fs, err := finds.Renewed(t.X, rules, now)
+	if err != nil {
+		return err
+	}
+	code, err := res.folded()
+	t.kept = append(append(t.kept, fs...), code, res.left())
+	return err
 }
 
 // onTrace gives the open looks and the findings of the rules of the graph, at the levels in force in the chat.

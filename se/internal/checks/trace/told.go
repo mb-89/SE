@@ -1,7 +1,9 @@
 package trace
 
 import (
+	"cmp"
 	"fmt"
+	"se/internal/checks/say"
 	"se/internal/resolve/spelling"
 	"slices"
 	"strings"
@@ -57,10 +59,7 @@ func (g *Graph) Told(i int, part string) string {
 		lines = append(lines, "rests on: nothing")
 	} else {
 		slices.SortStableFunc(up, func(a, b int) int {
-			if d := Stage(g.Nodes[b].Kind) - Stage(g.Nodes[a].Kind); d != 0 {
-				return d
-			}
-			return a - b
+			return cmp.Or(Stage(g.Nodes[b].Kind)-Stage(g.Nodes[a].Kind), a-b)
 		})
 		lines = append(lines, fmt.Sprintf("rests on %d, the nearest first:", len(up)))
 		in := append(slices.Clone(up), i)
@@ -114,14 +113,10 @@ const ShownRows = 8
 // shorts names the nodes, the first 30 of them.
 func (g *Graph) Shorts(is []int) string {
 	var names []string
-	for k, i := range is {
-		if k == 30 {
-			names = append(names, fmt.Sprintf("and %d more", len(is)-k))
-			break
-		}
+	for _, i := range is {
 		names = append(names, g.short(i))
 	}
-	return strings.Join(names, ", ")
+	return strings.Join(say.First(names, 30, "and %d more"), ", ")
 }
 
 // short is the name of a node inside a line.
