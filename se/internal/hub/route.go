@@ -172,8 +172,8 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, err := lastingOver(m, clock, func() (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top, o.Until)
+	conn, err := lastingOver(m, clock, func(until time.Time) (conn Conn, err error) {
+		conn, b.token, err = startAt(m, clock, workspace, "", top, sooner(o.Until, until))
 		return conn, err
 	})
 	if err != nil {
@@ -181,6 +181,14 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	}
 	conn.fill = b.fill
 	return b.connect(conn)
+}
+
+// sooner gives the earlier one of two times; a zero one is never.
+func sooner(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
@@ -954,7 +962,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		b.off = true
 		return b.connect(r.Conn())
 	}
-	conn, err := lastingOver(m, clock, func() (Conn, error) { return Join(m, clock, env, o.Until) })
+	conn, err := lastingOver(m, clock, func(until time.Time) (Conn, error) { return Join(m, clock, env, sooner(o.Until, until)) })
 	if err != nil {
 		return nil, err
 	}
