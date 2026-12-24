@@ -207,7 +207,8 @@ func read(p string, b []byte, h head, needs []string, tell func(id, line string)
 			}
 		}
 	}
-	traced := 0 // how many of what the item rests on its front matter names
+	ends := map[int]int{} // of each section that goes on, an index of out: the level of its heading
+	traced := 0           // how many of what the item rests on its front matter names
 	if item == 0 {
 		traced = len(out[0].On)
 	}
@@ -248,13 +249,18 @@ func read(p string, b []byte, h head, needs []string, tell func(id, line string)
 			if open >= 0 && (level == 0 || n <= level) {
 				open = -1
 			}
+			for k := range out { // the sections that this one ends
+				if ends[k] >= n {
+					out[k].End, ends[k] = i, 0
+				}
+			}
 			if m := reqHeading.FindStringSubmatch(l); m != nil && !noID.MatchString(m[2]) && !recorded() && (listed() || part != nil) {
 				if m[2] == h.id { // the title of the page itself: what stands below it is the text of the item
 					out[item].Title = cmp.Or(out[item].Title, plain(m[3]))
 				} else {
 					add(m[2], i, m[3])
 					open, level, gap = len(out)-1, n, false
-					out[open].Title = plain(m[3])
+					out[open].Title, out[open].End, ends[open] = plain(m[3]), len(lines), n
 				}
 				under[n] = m[2]
 				continue
@@ -343,26 +349,9 @@ func read(p string, b []byte, h head, needs []string, tell func(id, line string)
 		out[i].Later = h.state == Backlogged || later.MatchString(out[i].Text)
 		if out[i].Own { // with no text below its front matter, its line is behind the last one
 			out[i].End = len(lines)
-		} else if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); h != nil {
-			out[i].End = sectionEnd(lines, out[i].Line, len(h[1]))
 		}
 	}
 	return out
-}
-
-// sectionEnd gives the last line of the section that begins with the heading of the level in the line at: the one before the
-// next heading that is no deeper.
-func sectionEnd(lines []string, at, level int) int {
-	var fence keep.Fence
-	for i := at; i < len(lines); i++ {
-		if fence.In(lines[i]) {
-			continue
-		}
-		if h := headingAt.FindStringSubmatch(lines[i]); h != nil && len(h[1]) <= level {
-			return i
-		}
-	}
-	return len(lines)
 }
 
 // Without gives the file p as the reviewer of a gate reads it: without what is in the backlog (F53.b). clipped are the IDs of
