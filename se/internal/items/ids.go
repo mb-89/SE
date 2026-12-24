@@ -128,6 +128,11 @@ func AskRecord[T any](h sio.Hub, by, session, name string, args map[string]any) 
 	if err != nil {
 		return v, err
 	}
+	return Ask[T](p, session, name, args)
+}
+
+// Ask is AskRecord on the port of the element.
+func Ask[T any](p sio.HubPort, session, name string, args map[string]any) (v T, err error) {
 	ms, err := p.Call(name, &msg.Request{Kind: name, Args: args, Actor: "agent", Session: session})
 	if err != nil {
 		return v, err

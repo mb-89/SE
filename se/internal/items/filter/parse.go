@@ -183,8 +183,7 @@ func read(text string, short bool, words func(string) (string, string, bool)) (*
 			err = fail(t.at, "this bracket closes nothing", "a bracket opened before it",
 				"remove it, or open a bracket before it")
 		case short:
-			err = fail(t.at, quote(t.text)+" cannot stand here", "a word, a name: value, or a bracket",
-				"remove it, or put it in quotes")
+			err = misplaced(t)
 		default:
 			err = fail(t.at, "the statement should end here, but goes on with "+quote(t.text),
 				"the end, or an operator such as && or ||", "join the two parts with && or ||")
@@ -197,6 +196,10 @@ func read(text string, short bool, words func(string) (string, string, bool)) (*
 		return nil, err
 	}
 	return n, nil
+}
+
+func misplaced(t token) error {
+	return fail(t.at, quote(t.text)+" cannot stand here", "a word, a name: value, or a bracket", "remove it, or put it in quotes")
 }
 
 type parser struct {
@@ -369,8 +372,7 @@ func (p *parser) primary() (*Node, error) {
 	case p.short && (t.kind == "name" || t.kind == "string" || t.kind == "regexp"):
 		return p.clause(t)
 	case p.short:
-		return nil, fail(t.at, quote(t.text)+" cannot stand here", "a word, a name: value, or a bracket",
-			"remove it, or put it in quotes")
+		return nil, misplaced(t)
 	case t.kind == "name" && (t.text == "true" || t.text == "false"):
 		return node("bool", t.at, t.text), nil
 	case t.kind == "name":

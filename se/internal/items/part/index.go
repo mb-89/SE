@@ -220,24 +220,25 @@ func (c *client) session() string { return cmp.Or(c.o.Session, "se") }
 
 // saved gives the saved index, or an empty one and why it cannot be used.
 func (c *client) saved() (x *Index, reason string) {
-	data, err := c.o.Store.Read(File)
 	var sv saved
+	data, err := c.o.Store.Read(File)
+	if err == nil {
+		err = json.Unmarshal(data, &sv)
+	}
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
-		return newIndex(), "no saved index"
+		reason = "no saved index"
 	case err != nil:
-		return newIndex(), "the saved index cannot be read: " + err.Error()
-	}
-	if err := json.Unmarshal(data, &sv); err != nil {
-		return newIndex(), "the saved index is broken: " + err.Error()
-	}
-	switch {
+		reason = "the saved index cannot be read: " + err.Error()
 	case sv.Version != Version:
-		return newIndex(), fmt.Sprintf("the saved index has format %d, not %d", sv.Version, Version)
+		reason = fmt.Sprintf("the saved index has format %d, not %d", sv.Version, Version)
 	case sv.Root != c.o.Root:
-		return newIndex(), "the saved index is of " + sv.Root + ", not " + c.o.Root
+		reason = "the saved index is of " + sv.Root + ", not " + c.o.Root
 	case sv.Base == "":
-		return newIndex(), "the saved index names no base commit"
+		reason = "the saved index names no base commit"
+	}
+	if reason != "" {
+		return newIndex(), reason
 	}
 	x = fromEntries(sv.Entries)
 	for _, id := range sv.Names {
@@ -290,51 +291,36 @@ func (c *client) save(x *Index) error {
 	return err
 }
 
-// read asks vc/read for op at ref, and gives the field of its item that has the name of op.
-func (c *client) read(op, ref string) (any, error) {
-	ms, err := c.o.Port.Call("vc/read", &msg.Request{Kind: "vc/read", Args: map[string]any{"op": op, "ref": ref}, Actor: "agent", Session: c.session()})
-	if err != nil {
-		return nil, err
-	}
-	if len(ms) == 1 {
-		if it, ok := ms[0].(*msg.Item); ok {
-			return it.Fields[op], nil
-		}
-	}
-	return nil, fmt.Errorf("vc/read %s gave %d messages, not one item", op, len(ms))
+// gitSays is the answer of vc/read to the op of each field.
+type gitSays struct {
+	Head           struct{ ID string }
+	Files, Changed []string
+}
+
+func (c *client) git(op, ref string) (gitSays, error) {
+	return items.Ask[gitSays](c.o.Port, c.session(), "vc/read", map[string]any{"op": op, "ref": ref})
 }
 
 // head gives the id of the head commit (vc/read head, whose cost does not grow with the history).
 func (c *client) head() (string, error) {
-	v, err := c.read("head", "HEAD")
-	if err != nil {
-		return "", err
+	v, err := c.git("head", "HEAD")
+	if err == nil && v.Head.ID == "" {
+		err = errors.New("vc/read head gave a commit with no id")
 	}
-	head, _ := v.(map[string]any)
-	id, _ := head["id"].(string)
-	if id == "" {
-		return "", errors.New("vc/read head gave a commit with no id")
-	}
-	return id, nil
+	return v.Head.ID, err
 }
 
 // list gives the paths of vc/read files or changed at ref.
 func (c *client) list(op, ref string) ([]string, error) {
-	v, err := c.read(op, ref)
-	if err != nil {
-		return nil, err
+	v, err := c.git(op, ref)
+	l := v.Files
+	if op == "changed" {
+		l = v.Changed
 	}
-	raw, ok := v.([]any)
-	if !ok {
-		return nil, fmt.Errorf("vc/read %s gave no list of paths", op)
+	if err == nil && l == nil {
+		err = fmt.Errorf("vc/read %s gave no list of paths", op)
 	}
-	out := make([]string, 0, len(raw))
-	for _, r := range raw {
-		if p, ok := r.(string); ok {
-			out = append(out, p)
-		}
-	}
-	return out, nil
+	return l, err
 }
 
 func markdown(p string) bool { return strings.HasSuffix(p, ".md") }
