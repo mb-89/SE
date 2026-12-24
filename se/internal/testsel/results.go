@@ -31,8 +31,6 @@ type Result struct {
 	Rest string `json:"rest,omitempty"`
 	// Flaky says that the test gave a pass and a fail on these inputs (CK3.4).
 	Flaky bool `json:"flaky,omitempty"`
-	// Part says that a case of the test skipped itself: the pass is of the other cases, and it holds in this checkout alone.
-	Part bool `json:"part,omitempty"`
 	// Cases are the results of the cases that the test ran: "pass", "fail" or "skip". A runner gives them by the name of the
 	// sub-test. Only a case that serves a requirement is kept, by its id "<table>::<case>" (casesOf).
 	Cases map[string]string `json:"cases,omitempty"`

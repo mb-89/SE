@@ -505,7 +505,6 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
 					out.skipped[t.id()+rest] = why
-					r.Part = r.Part || rest != ""
 					if strings.HasPrefix(why, notMeasured) {
 						r.Rest = "" // the pass counts for a change, and never for a run of every test: a release measures
 					}
@@ -525,7 +524,8 @@ func goModuleTests(x sio.IO, s selection, m string, l listing) (Outcome, error) 
 		return out, nil
 	}
 	out.started = out.started || len(build) > 0
-	return out, g.build(s, build, &out)
+	err = g.build(s, build, &out)
+	return out, err
 }
 
 // build compiles the packages, which no test of this call compiles, and adds to out the folder of each one that
