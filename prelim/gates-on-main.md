@@ -2,6 +2,9 @@
 
 They build and are green on main 4205a597e. Each goes over by its own issue, after the yes to it. Nothing here is merged.
 
+**The reader wants repairs before any of them goes in:** the build has to do all that the text of its issue says. It is under way, on the same two branches. The
+counts below are of the state before these repairs.
+
 - `provisional/gates-on-main` f7e55e9db, 17 commits: full suite 2166 passed, 0 failed, 235 not run.
 - `provisional/TL2.3-on-main` 39ccd5b41, 8 commits: full suite 2164 passed, 0 failed, 234 not run. One change of layout came after it.
 - **Before #2516 and #2985 go in, the flow tool that SE uses has to know the kind `step`.** Build 3fa845eae5 on main and d1ec82761, which #3029 (FLOW4) copies into
@@ -11,10 +14,10 @@ They build and are green on main 4205a597e. Each goes over by its own issue, aft
 ## Order
 
 - First #3035, or a newer copy of the flow tool: before #2516 and #2985.
-- Alone: #2515 and #2626.
-- One after the other: #2816, #2516, #2517, #2518, #2519, #2712. One can stop after each. #2816 without #2516 leaves functions that nothing calls.
+- #2515, #2816, then #2516, then #2517, #2518, #2519, #2712. #2816 without #2516 leaves functions that nothing calls.
+- Alone: #2626.
 - #2627 needs #2626, and #2628 needs both.
-- Not tried: another order, and #2816 without #2515.
+- Not tried: another order.
 
 ## Commits
 
