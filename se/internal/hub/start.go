@@ -30,6 +30,9 @@ const (
 	// compilers on its four processors, 11 of 140 took over 4 s, the longest 7.1 s, and each came. It stays below
 	// claimStale: else a slow start counts as left behind. A hook waits less (Options.Until).
 	startWait = 10 * time.Second
+	// hostUpWait is how long a client waits at most for the module host that starts. It is less than startWait: a client
+	// whose module host hangs still gets its answer.
+	hostUpWait = 5 * time.Second
 	// poll is the pause between two looks for the hub.
 	poll = time.Millisecond
 	// IdleStop is how long the daemon runs without a client before it stops (HUB1 D1).
