@@ -291,16 +291,10 @@ func usesOf(f *ast.File) []useSite {
 			continue
 		}
 		for _, e := range st.Elts {
-			uf, ok := e.(*ast.Field)
-			if !ok {
-				continue
+			if uf, ok := e.(*ast.Field); ok && label(uf.Label) != "" { // else a pattern such as [string]: #StepDef
+				p := uf.Pos().Position()
+				out = append(out, useSite{label(uf.Label), stepOf(uf.Value), Pos{p.Filename, p.Line}})
 			}
-			id := label(uf.Label)
-			if id == "" {
-				continue // a pattern such as [string]: #StepDef
-			}
-			p := uf.Pos().Position()
-			out = append(out, useSite{id, stepOf(uf.Value), Pos{p.Filename, p.Line}})
 		}
 	}
 	return out
@@ -312,10 +306,7 @@ func label(l ast.Label) string {
 	case *ast.Ident:
 		return l.Name
 	case *ast.BasicLit:
-		s, err := strconv.Unquote(l.Value)
-		if err != nil {
-			return ""
-		}
+		s, _ := strconv.Unquote(l.Value) // "" with an error
 		return s
 	}
 	return ""

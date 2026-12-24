@@ -157,7 +157,7 @@ func stripVars(c command) (command, map[string]string) {
 		case assignment(c[0]):
 			vars[k], c = v, c[1:]
 		default:
-			ran, ok := prefixed(c, "doas builtin", func(prog string, o Opt) {
+			ran, ok := prefixed(c, func(w word) string { return w.text }, func(s string) word { return word{text: s} }, "doas builtin", func(prog string, o Opt) {
 				switch {
 				case o.Name == "=":
 					k, v, _ := strings.Cut(o.Value, "=")
@@ -182,32 +182,37 @@ func stripVars(c command) (command, map[string]string) {
 // Strip removes the programs that run the rest of a command (env, sudo, xargs) from the start of args, with their options.
 // tell hears each option of the program prog, and each assignment as the value of an option "=".
 func Strip(args []string, tell func(prog string, o Opt)) []string {
-	c := asWords(args)
-	for ran := true; ran && len(c) > 0 && !Looked(wordsOf(c)); {
-		c, ran = prefixed(c, "wsl", tell)
+	same := func(s string) string { return s }
+	for ran := true; ran && len(args) > 0 && !Looked(args); {
+		args, ran = prefixed(args, same, same, "wsl", tell)
 	}
-	return wordsOf(c)
+	return args
 }
 
 // prefixed removes the program at the start of c when it runs the rest of the line, with its options, their values, its
 // assignments and the duration of timeout; ok is false for any other program, and for those of but. The value of env -S holds the words
-// of the command.
-func prefixed(c command, but string, tell func(prog string, o Opt)) (rest command, ok bool) {
-	prog := Program(c[0].text)
+// of the command. text gives the text of a word, and word the word of a text: a line can have a million words, so none is copied.
+func prefixed[W any](c []W, text func(W) string, word func(string) W, but string, tell func(prog string, o Opt)) (rest []W, ok bool) {
+	prog := Program(text(c[0]))
 	g := Grammars()[prog]
 	if !g.Prefix || OneOf(but, prog) {
 		return c, false
 	}
 	timed, ended := prog != "timeout", false // the options end at the duration, and at an assignment that env does not read
 	for c = c[1:]; len(c) > 0; {
-		w := c[0].text
-		opts, n := g.Option(wordsOf(c[:min(2, len(c))]))
+		next := []string{text(c[0])}
+		if len(c) > 1 {
+			next = append(next, text(c[1]))
+		}
+		w := next[0]
+		opts, n := g.Option(next)
+		name, _, set := strings.Cut(w, "=")
 		switch {
 		case n > 0 && !ended:
 			c = c[n:]
 		case !ended && (w == "--" || w == "-" && prog == "env"):
 			opts, c = []Opt{{Name: w}}, c[1:]
-		case assignment(c[0]):
+		case set && varForm.MatchString(name):
 			opts, c, ended = []Opt{{"=", w}}, c[1:], ended || prog != "env"
 		case !timed && (durationForm.MatchString(w) || strings.ContainsAny(w[:min(1, len(w))], "$\x00")):
 			timed, ended, c = true, true, c[1:]
@@ -215,11 +220,15 @@ func prefixed(c command, but string, tell func(prog string, o Opt)) (rest comman
 			return c, true
 		}
 		for _, o := range opts {
-			if o.Name == "S" || o.Name == "split-string" {
-				c = append(asWords(strings.Fields(o.Value)), c...)
+			if o.Name != "S" && o.Name != "split-string" {
+				tell(prog, o)
 				continue
 			}
-			tell(prog, o)
+			var in []W
+			for _, f := range strings.Fields(o.Value) {
+				in = append(in, word(f))
+			}
+			c = append(in, c...)
 		}
 	}
 	return c, true
@@ -227,15 +236,6 @@ func prefixed(c command, but string, tell func(prog string, o Opt)) (rest comman
 
 // durationForm is a duration of timeout (60, 1.5m).
 var durationForm = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
-
-// asWords gives texts as the words of a command.
-func asWords(texts []string) command {
-	c := make(command, len(texts))
-	for i, t := range texts {
-		c[i].text = t
-	}
-	return c
-}
 
 // nested refuses a shell that runs an inline script (DEC-U28 rule 2).
 func nested(prog string, c command) *msg.Verdict {
