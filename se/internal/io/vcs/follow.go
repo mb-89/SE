@@ -44,9 +44,7 @@ type follower struct {
 func (r *Real) Follow(src sio.Watcher) sio.Watcher {
 	w := &follower{Watcher: src, local: r.Local, out: make(chan sio.Change, cap(src.Changes())), end: make(chan struct{}), last: firstMark, waits: map[uint64]chan struct{}{}}
 	f := r.facts()
-	f.mu.Lock()
-	f.watch = w
-	f.mu.Unlock()
+	f.do(func() { f.watch = w })
 	go w.run()
 	return w
 }
@@ -122,10 +120,8 @@ type seenTree struct {
 
 // begin notes what holds now, for a look that starts then; nil: no watcher follows the tree.
 func (r *Real) begin(index string) *seenTree {
-	f := r.facts()
-	f.mu.Lock()
-	w := f.watch
-	f.mu.Unlock()
+	f, w := r.facts(), (*follower)(nil)
+	f.do(func() { w = f.watch })
 	if w == nil || w.over.Load() {
 		return nil
 	}
@@ -140,10 +136,8 @@ func (r *Real) begin(index string) *seenTree {
 
 // again gives the last look for what, when it says how the tree is now.
 func (r *Real) again(index, what string) (tree, bool) {
-	f := r.facts()
-	f.mu.Lock()
-	s := f.last[what]
-	f.mu.Unlock()
+	f, s := r.facts(), (*seenTree)(nil)
+	f.do(func() { s = f.last[what] })
 	if s == nil || time.Since(s.at) > lookLife || !s.watch.still(s.events) {
 		return tree{}, false
 	}

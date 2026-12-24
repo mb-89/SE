@@ -62,9 +62,7 @@ func (r *Real) remembered(asked string, ask func() (string, error)) (string, err
 			}
 		}
 		if err == nil && len(said) <= toldSize {
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
+			k.do(func() { k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said}) })
 		}
 		return said, err
 	})

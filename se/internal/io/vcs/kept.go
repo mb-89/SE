@@ -12,13 +12,14 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/files/owns"
 )
 
@@ -34,38 +35,30 @@ type kept struct {
 	errs *bytes.Buffer // the process's stderr: "not a git repository" ends it at once
 	last time.Time     // the last ask
 	idle time.Duration // how long the process stands with no ask; 0: keptIdle
-	rest *time.Timer   // ends a process that is idle; nil before the first ask
+	rest *time.Timer   // ends the process when it is idle; nil before the first ask
 	at   place         // the repository that the process reads
 	seen string        // the history that it shows (Real.seen): the process reads that once
 }
 
-// place is what tells a repository from another one made later at the same path: its folder, and its config file as it is
-// written; in a linked worktree, its .git file; and the user it belongs to. A person removes a project and starts it again while the daemon runs: the old process would read the old one.
+// place is what tells a repository from another one made later at the same path: its folder, by its number on the disk; the user it
+// belongs to; and its config file as it is written, or in a linked worktree its .git file. A person removes a project and starts it
+// again while the daemon runs: the old process would read the old one.
 type place struct {
-	dir    os.FileInfo
-	owner  uint64
-	config string
+	Folder, Owner uint64 // 0: this system tells none
+	Config        string
 }
 
-func placeOf(dir string) place {
-	p := place{}
-	p.dir, _ = os.Stat(dir)
-	if p.dir != nil {
-		p.owner = owner(p.dir)
+func placeOf(dir string) (p place) {
+	if fi, err := os.Stat(dir); err == nil {
+		p.Folder, p.Owner = files.Number(fi), owner(fi)
 	}
-	fi, err := os.Stat(filepath.Join(dir, ".git", "config"))
-	if err != nil { // a linked worktree: .git is a file that names its repository
-		fi, err = os.Stat(filepath.Join(dir, ".git"))
-	}
-	if err == nil {
-		p.config = fmt.Sprint(fi.Size(), " ", fi.ModTime().UnixNano())
+	if p.Config = stamp(filepath.Join(dir, ".git", "config")); p.Config == "" { // a linked worktree: .git is a file that names its repository
+		p.Config = stamp(filepath.Join(dir, ".git"))
 	}
 	return p
 }
 
-func (p place) same(q place) bool {
-	return p.config == q.config && p.owner == q.owner && (p.dir == nil) == (q.dir == nil) && (p.dir == nil || os.SameFile(p.dir, q.dir))
-}
+func (p place) same(q place) bool { return p == q }
 
 // keptIdle is how long the kept process stands with no ask. It may hold a pack of the repository, and Windows then
 // moves or removes no folder above it: a person could not rename the project while SE's daemon runs. A session asks more
@@ -77,20 +70,16 @@ func (k *kept) used() {
 	idle := cmp.Or(k.idle, keptIdle)
 	k.last = time.Now()
 	if k.rest != nil {
-		return // the timer looks at last
+		k.rest.Reset(idle)
+		return
 	}
-	var end func()
-	end = func() {
+	k.rest = time.AfterFunc(idle, func() {
 		k.mu.Lock()
 		defer k.mu.Unlock()
-		if left := idle - time.Since(k.last); left > 0 && k.cmd != nil {
-			k.rest = time.AfterFunc(left, end)
-			return
+		if time.Since(k.last) >= idle { // else an ask came while this waited for the lock
+			_ = k.stop()
 		}
-		k.rest = nil
-		_ = k.stop()
-	}
-	k.rest = time.AfterFunc(idle, end)
+	})
 }
 
 // stopWait is how long the kept process may take to end once its input is closed.
@@ -284,58 +273,57 @@ func (r *Real) show(ref, p string) ([]byte, error) {
 }
 
 // Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
-// path, as `git ls-tree -r` lists it. The list of the last commit is kept, and for a part of a tree the last list of each
-// ref: no process starts for it again.
+// path, as `git ls-tree -r` lists it. The last list of each ref is kept, with the local paths in it: no process starts for it again.
 func (r *Real) Files(ref string) (out []string, err error) {
 	name, below, part := strings.Cut(ref, ":")
-	below = path.Clean(below)
-	part = part && below != "."
-	asked, local := "", r.Local
-	if part {
-		asked, local = ref, about(local, below)
+	below, asked := path.Clean(below), ""
+	if part = part && below != "."; part {
+		asked = ref
 	}
-	if id, no := r.tip(name); no == nil {
-		if l, ok := r.facts().filesOf(id, asked, below, local); ok {
-			return l.files, l.err
-		}
-		defer func() {
-			if err == nil || errors.Is(err, sio.ErrNotFound) {
-				r.facts().keepFiles(asked, local, listed{id, out, err})
-			}
-		}()
+	id, no := r.tip(name)
+	if no == nil {
 		name = id
 	}
+	k := r.facts()
+	out, known := k.filesOf(name, asked, below)
+	if !known {
+		if out, err = r.walk(ref, name, below, part); err != nil {
+			return nil, err
+		}
+		if no == nil {
+			k.do(func() { k.files[asked] = listed{name, out} })
+		}
+	}
+	if len(out) == 0 && part {
+		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	return slices.DeleteFunc(slices.Clone(out), func(p string) bool { return p != below && owns.IsLocal(r.Local, p) }), nil
+}
+
+// walk gives the files of ref, sorted, which is the commit name or the part below of it: none where that part is not there.
+func (r *Real) walk(ref, name, below string, part bool) (out []string, err error) {
 	var walk func(tree, prefix string) error
 	walk = func(tree, prefix string) error {
 		oid, typ, b, err := r.ask("contents", tree)
-		if errors.Is(err, errMissing) {
+		if errors.Is(err, errMissing) || err == nil && typ != "tree" {
 			return fmt.Errorf("fatal: not a tree object: %s", ref)
 		}
 		if err != nil {
 			return err
 		}
-		if typ != "tree" {
-			return fmt.Errorf("fatal: not a tree object: %s", ref)
-		}
 		size := len(oid) / 2 // the bytes of an ID in a tree: 20, or 32 in a SHA-256 repository
 		for len(b) > 0 {
-			sp := bytes.IndexByte(b, ' ')
-			nul := bytes.IndexByte(b, 0)
+			sp, nul := bytes.IndexByte(b, ' '), bytes.IndexByte(b, 0)
 			if sp < 0 || nul < sp || len(b) < nul+1+size {
 				return fmt.Errorf("cat-file: a tree entry of %s cannot be read", ref)
 			}
-			mode, name := string(b[:sp]), string(b[sp+1:nul])
-			id := hex.EncodeToString(b[nul+1 : nul+1+size])
-			b = b[nul+1+size:]
-			if mode == "40000" {
-				if err := walk(id, prefix+name+"/"); err != nil {
-					return err
-				}
-				continue
-			}
-			if p := prefix + name; !owns.IsLocal(r.Local, p) {
+			p, id := prefix+string(b[sp+1:nul]), hex.EncodeToString(b[nul+1:nul+1+size])
+			if string(b[:sp]) != "40000" {
 				out = append(out, p)
+			} else if err := walk(id, p+"/"); err != nil {
+				return err
 			}
+			b = b[nul+1+size:]
 		}
 		return nil
 	}
@@ -345,7 +333,7 @@ func (r *Real) Files(ref string) (out []string, err error) {
 		_, typ, _, err := r.ask("info", tree)
 		switch {
 		case errors.Is(err, errMissing):
-			return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+			return nil, nil
 		case err != nil:
 			return nil, err
 		case typ == "blob":
@@ -353,6 +341,6 @@ func (r *Real) Files(ref string) (out []string, err error) {
 		}
 	}
 	err = walk(tree, prefix)
-	sort.Strings(out)
+	slices.Sort(out)
 	return out, err
 }

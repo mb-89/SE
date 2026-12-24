@@ -44,23 +44,29 @@ func (r *Real) where() (home, error) {
 	holds := func(h home) bool {
 		ok := h.dir != "" && h.at.same(placeOf(r.Dir)) && h.tree.same(placeOf(h.top))
 		if ok {
-			k.mu.Lock()
-			k.seen = time.Now()
-			k.mu.Unlock()
+			k.do(func() { k.seen = time.Now() })
 		}
 		return ok
 	}
-	k.mu.Lock()
-	h, seen := k.home, k.seen
-	k.mu.Unlock()
-	if h.dir != "" && r.Memory != nil && time.Since(seen) < glance || holds(h) {
+	var h home
+	var seen time.Time
+	k.do(func() { h, seen = k.home, k.seen })
+	if h.dir != "" && r.Memory != nil && time.Since(seen) < glance {
 		return h, nil
 	}
-	h, err := shared(r, "home", r.whereNow)
-	if err == nil && !holds(h) { // the answer to another part, from before the folder was another one
-		h, err = r.whereNow()
+	return holding(r, "home", h, holds, r.whereNow)
+}
+
+// holding gives kept while it holds, else the answer of ask to what, which the parts that ask at the same time share.
+func holding[T any](r *Real, what string, kept T, holds func(T) bool, ask func() (T, error)) (T, error) {
+	if holds(kept) {
+		return kept, nil
 	}
-	return h, err
+	now, err := shared(r, what, ask)
+	if err == nil && !holds(now) { // the answer to another part, from before it was another one
+		now, err = ask()
+	}
+	return now, err
 }
 
 // whereNow is where with no answer of before.
@@ -93,12 +99,7 @@ func (r *Real) whereNow() (home, error) {
 	return h, nil
 }
 
-func (r *Real) keepHome(h home) {
-	k := r.facts()
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.home = h
-}
+func (r *Real) keepHome(h home) { k := r.facts(); k.do(func() { k.home = h }) }
 
 // read gives the bytes of one of git's own files, which it opens when the file changed.
 func (r *Real) read(full string) ([]byte, error) {
@@ -200,18 +201,18 @@ func (r *Real) tip(ref string) (string, error) {
 
 // config are the settings of git: each name as git lists it, with its values, the one that counts last.
 type config struct {
-	values map[string][]string
-	files  map[string]string // each file that a setting came from or can come from, as it was then
+	Values map[string][]string
+	Files  map[string]string // each file that a setting came from or can come from, as it was then
 }
 
 // holds says whether each file that the settings rest on is as it was.
 func (c config) holds() bool {
-	for p, was := range c.files {
+	for p, was := range c.Files {
 		if stamp(p) != was {
 			return false
 		}
 	}
-	return c.files != nil
+	return c.Files != nil
 }
 
 // stamp tells one state of a file from another; "" for no file.
@@ -224,19 +225,10 @@ func stamp(p string) string {
 }
 
 // config gives the settings of the repository: git lists them once, and again when one of their files changed.
-func (r *Real) config() (config, error) {
+func (r *Real) config() (c config, err error) {
 	k := r.facts()
-	k.mu.Lock()
-	c := k.config
-	k.mu.Unlock()
-	if c.holds() {
-		return c, nil
-	}
-	c, err := shared(r, "config", r.configNow)
-	if err == nil && !c.holds() { // the answer to another part, from before the change
-		c, err = r.configNow()
-	}
-	return c, err
+	k.do(func() { c = k.config })
+	return holding(r, "config", c, config.holds, r.configNow)
 }
 
 // environment is what git gets.
@@ -288,7 +280,7 @@ func (r *Real) configNow() (config, error) {
 	} else {
 		kept = ""
 	}
-	c := config{values: map[string][]string{}, files: map[string]string{}}
+	c := config{Values: map[string][]string{}, Files: map[string]string{}}
 	add := func(p, from string) string { // a file that is not there counts too: it can come
 		if below, ok := strings.CutPrefix(p, "~/"); ok {
 			p = filepath.Join(person, below)
@@ -296,8 +288,8 @@ func (r *Real) configNow() (config, error) {
 		if p = filepath.FromSlash(p); !filepath.IsAbs(p) {
 			p = filepath.Join(from, p)
 		}
-		if _, was := c.files[p]; !was {
-			c.files[p] = stamp(p)
+		if _, was := c.Files[p]; !was {
+			c.Files[p] = stamp(p)
 		}
 		return p
 	}
@@ -316,14 +308,14 @@ func (r *Real) configNow() (config, error) {
 			in = add(p, r.Dir)
 		}
 		name, value, _ := strings.Cut(parts[i+1], "\n")
-		c.values[name] = append(c.values[name], value)
+		c.Values[name] = append(c.Values[name], value)
 		if strings.HasPrefix(name, "include") && strings.HasSuffix(name, ".path") {
 			add(value, filepath.Dir(in))
 			own = true
 		}
 		own = own || name == "extensions.worktreeconfig"
 	}
-	if own || c.values["core.repositoryformatversion"] == nil { // git lists the person's settings where it finds no repository
+	if own || c.Values["core.repositoryformatversion"] == nil { // git lists the person's settings where it finds no repository
 		h, err := r.where()
 		if err != nil {
 			return config{}, err
@@ -338,17 +330,12 @@ func (r *Real) configNow() (config, error) {
 	return c, nil
 }
 
-func (r *Real) keepConfig(c config) {
-	k := r.facts()
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	k.config = c
-}
+func (r *Real) keepConfig(c config) { k := r.facts(); k.do(func() { k.config = c }) }
 
 // get gives the value of a setting that counts, or "". The name is written as git lists it: small letters, but for a name
 // between two points.
 func (c config) get(name string) string {
-	if vs := c.values[name]; len(vs) > 0 {
+	if vs := c.Values[name]; len(vs) > 0 {
 		return strings.TrimSpace(vs[len(vs)-1])
 	}
 	return ""
@@ -357,7 +344,7 @@ func (c config) get(name string) string {
 // remotes gives the names of the remotes, sorted.
 func (c config) remotes() []string {
 	var out []string
-	for k := range c.values {
+	for k := range c.Values {
 		k, ok := strings.CutPrefix(k, "remote.")
 		if i := strings.LastIndex(k, "."); ok && i > 0 {
 			out = append(out, k[:i])
@@ -371,7 +358,7 @@ func (c config) remotes() []string {
 // changes that text to <new>.
 func (c config) instead(url string) string {
 	old, now := "", ""
-	for k, vs := range c.values {
+	for k, vs := range c.Values {
 		base, isURL := strings.CutPrefix(k, "url.")
 		base, isOld := strings.CutSuffix(base, ".insteadof")
 		if !isURL || !isOld {

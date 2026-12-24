@@ -41,15 +41,12 @@ func (r *Real) settled(base, tip string) bool {
 
 // treeID gives the ID of the files of the commit id.
 func (r *Real) treeID(id string) (string, error) {
-	_, typ, b, err := r.ask("contents", id)
-	if err != nil {
-		return "", err
+	if ls := r.headLines(id); len(ls) > 0 {
+		if tree, ok := strings.CutPrefix(ls[0], "tree "); ok && isID(tree) {
+			return tree, nil
+		}
 	}
-	tree, ok := strings.CutPrefix(string(b), "tree ")
-	if tree, _, _ = strings.Cut(tree, "\n"); typ != "commit" || !ok || !isID(tree) {
-		return "", errAsk
-	}
-	return tree, nil
+	return "", errAsk
 }
 
 // asksOfAMerge says whether the person or the repository has a hook or a setting that git merge heeds and MergeOver does not.
@@ -59,7 +56,7 @@ func (r *Real) asksOfAMerge() bool {
 	if herr != nil || cerr != nil {
 		return true
 	}
-	for name := range c.values {
+	for name := range c.Values {
 		if slices.Contains([]string{"commit.gpgsign", "merge.verifysignatures", "core.hookspath"}, name) ||
 			strings.HasPrefix(name, "hook.") || strings.HasPrefix(name, "branch.") && strings.HasSuffix(name, ".mergeoptions") {
 			return true

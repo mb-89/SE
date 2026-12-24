@@ -471,13 +471,6 @@ func (r *Real) Meet(a, b string) (string, error) {
 	return ids[0], nil
 }
 
-// childOf says whether the commit id has the parent up, as the commit itself says. Where it does not read, nobody knows.
-func (r *Real) childOf(id, up string) bool {
-	_, _, b, err := r.ask("contents", id)
-	head, _, _ := strings.Cut(string(b), "\n\n")
-	return err == nil && slices.Contains(strings.Split(head, "\n"), "parent "+up)
-}
-
 // bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
 // that the next act of a day reads no commit again: it changes only with the history that Git shows (seen).
 func (r *Real) bases(ids ...string) ([]string, error) {
@@ -491,9 +484,9 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 	none := errors.New("they share none")
 	said, err := r.remembered(asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil), func() (string, error) {
 		switch {
-		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
+		case len(ids) == 2 && r.parent(ids[0], ids[1]):
 			return ids[0], nil
-		case len(ids) == 2 && r.childOf(ids[0], ids[1]):
+		case len(ids) == 2 && r.parent(ids[1], ids[0]):
 			return ids[1], nil
 		}
 		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
@@ -607,39 +600,33 @@ func trailed(out, ref, key string) (cs []sio.Commit, from []string, err error) {
 	return cs, from, nil
 }
 
-// Head gives the newest commit of ref, with no file list: one git log -1 (VC1.5). While ref names the commit of the last
-// call, or a branch that is not there, no process starts.
+// Head gives the newest commit of ref, with no file list (VC1.5): the commit as Git's own files and the kept process tell it, or one
+// git log -1 where that does not say what its trailers are. No process starts for a commit that a part of SE read before.
 func (r *Real) Head(ref string) (sio.Commit, error) {
-	if ref == "" {
-		ref = "HEAD"
-	}
-	k := r.facts()
-	id, err := r.tip(ref)
+	ref = cmp.Or(ref, "HEAD")
+	at, err := r.id(ref)
 	if errors.Is(err, errMissing) {
 		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
-	k.mu.Lock()
-	last, was := k.heads[ref]
-	k.mu.Unlock()
-	if err != nil && was {
-		id, err = r.id(ref)
+	if err != nil || !isID(at) {
+		at = ref
+	} else if o, err := r.object(at); err == nil && o.sure {
+		o.Trailers = slices.Clone(o.Trailers)
+		return o.Commit, nil
 	}
-	if err == nil {
-		if last.ID == id {
-			return last, nil
-		}
-		return shared(r, "head "+id, func() (sio.Commit, error) {
-			c, ok := k.headOf(id)
-			if !ok {
-				return r.head(ref, id)
-			}
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.heads[ref] = c
-			return c, nil
-		})
+	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
+	if err != nil {
+		return sio.Commit{}, noCommit(ref, err)
 	}
-	return r.head(ref, ref)
+	f := strings.Split(out, "\x1f")
+	if len(f) < 5 {
+		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
+	}
+	c, err := commitOf(f)
+	if err == nil && at == c.ID {
+		r.facts().keepObject(object{c, true})
+	}
+	return c, err
 }
 
 // Tip: see sio.VersionControl.
@@ -652,36 +639,6 @@ func (r *Real) Tip(ref string) (string, error) {
 		return "", fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
 	}
 	return id, err
-}
-
-// head asks git for the commit that at names, and keeps it for ref.
-func (r *Real) head(ref, at string) (sio.Commit, error) {
-	if isID(at) {
-		if o, err := r.object(at); err == nil && o.sure {
-			o.Trailers = slices.Clone(o.Trailers)
-			k := r.facts()
-			k.mu.Lock()
-			defer k.mu.Unlock()
-			k.heads[ref] = o.Commit
-			return o.Commit, nil
-		}
-	}
-	out, err := r.said(at, []string{"log", "-1", "--format=" + format}, []string{"--"})
-	if err != nil {
-		return sio.Commit{}, noCommit(ref, err)
-	}
-	f := strings.Split(out, "\x1f")
-	if len(f) < 5 {
-		return sio.Commit{}, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
-	}
-	c, err := commitOf(f)
-	if err == nil {
-		k := r.facts()
-		k.mu.Lock()
-		defer k.mu.Unlock()
-		k.heads[ref] = c
-	}
-	return c, err
 }
 
 // noCommit gives ErrNotFound for the error of a git log that says that ref has no commit; any other error stays.
@@ -932,22 +889,31 @@ func (r *Real) Branch() (string, error) {
 
 // Shallow: see sio.VersionControl.
 func (r *Real) Shallow() (bool, error) {
-	cut, err := r.Cut()
-	return cut != "", err
+	s, err := r.shallow()
+	return s != "", err
 }
 
-// Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
-// worktree, of the main repository.
+// Cut: see sio.VersionControl.
 func (r *Real) Cut() (string, error) {
+	s, err := r.shallow()
+	if s == "" {
+		return "", err
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(s))), err
+}
+
+// shallow gives the commits at which the history is cut, as Git keeps them in the file shallow: in a linked worktree, of the main
+// repository. "" for a whole one.
+func (r *Real) shallow() (string, error) {
 	h, err := r.where()
 	if err != nil {
 		return "", err
 	}
 	b, err := r.read(filepath.Join(h.common, "shallow"))
-	if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
+	if errors.Is(err, os.ErrNotExist) {
 		return "", nil
 	}
-	return fmt.Sprintf("%x", sha256.Sum256(b)), err
+	return string(b), err
 }
 
 // seen gives a mark of what makes Git show another history than its commits tell: where a shallow clone is cut, the objects
@@ -958,33 +924,27 @@ func (r *Real) seen() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var is []string
-	add := func(name string, b []byte, err error) error {
-		if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
-			return nil
-		}
-		is = append(is, name+" "+string(b))
-		return err
-	}
-	for _, name := range []string{"shallow", "info/grafts", "reftable/tables.list"} { // the last one holds the refs, where no files do
-		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
-		if err := add(name, b, err); err != nil {
-			return "", err
-		}
-	}
 	const replaced = "refs/replace/"
+	names := []string{"shallow", "info/grafts", "reftable/tables.list"} // the last one holds the refs, where no files do
 	es, _ := os.ReadDir(filepath.Join(h.common, filepath.FromSlash(replaced)))
 	for _, e := range es {
-		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(replaced), e.Name()))
-		if err := add(replaced+e.Name(), b, err); err != nil {
+		names = append(names, replaced+e.Name())
+	}
+	var is []string
+	for _, name := range names {
+		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
 			return "", err
 		}
+		if len(b) > 0 {
+			is = append(is, name+" "+string(b))
+		}
 	}
-	packed, err := r.read(filepath.Join(h.common, "packed-refs"))
-	if err == nil && bytes.Contains(packed, []byte(replaced)) {
-		for line := range bytes.Lines(packed) {
-			if bytes.Contains(line, []byte(replaced)) {
-				is = append(is, string(line))
+	packed, _ := r.read(filepath.Join(h.common, "packed-refs"))
+	if bytes.Contains(packed, []byte(replaced)) {
+		for line := range strings.Lines(string(packed)) {
+			if strings.Contains(line, replaced) {
+				is = append(is, line)
 			}
 		}
 	}
@@ -1167,7 +1127,7 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 	}
 	rs := []sio.Remote{}
 	for _, n := range c.remotes() {
-		if urls := c.values["remote."+n+".url"]; len(urls) > 0 {
+		if urls := c.Values["remote."+n+".url"]; len(urls) > 0 {
 			rs = append(rs, sio.Remote{Name: n, URL: c.instead(urls[0])})
 		}
 	}

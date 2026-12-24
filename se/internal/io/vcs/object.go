@@ -1,7 +1,9 @@
 package vcs
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,32 +25,45 @@ type object struct {
 }
 
 // object gives the commit id. What it says never changes, so each is read once in a process.
-func (r *Real) object(id string) (object, error) {
-	k := r.facts()
-	k.mu.Lock()
-	o, ok := k.objects[id]
-	k.mu.Unlock()
-	if ok {
+func (r *Real) object(id string) (o object, err error) {
+	k, ok := r.facts(), false
+	if k.do(func() { o, ok = k.objects[id] }); ok {
 		return o, nil
 	}
-	_, typ, b, err := r.ask("contents", id)
-	if err != nil {
-		return object{}, err
-	}
-	if typ != "commit" {
-		return object{}, errAsk
-	}
-	if o, err = objectOf(id, string(b)); err != nil {
-		return object{}, err
-	}
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	if k.objects == nil || len(k.objects) > objectsMost {
-		k.objects = map[string]object{}
-	}
-	k.objects[id] = o
-	return o, nil
+	return shared(r, "object "+id, func() (object, error) {
+		_, typ, b, err := r.ask("contents", id)
+		if err != nil || typ != "commit" {
+			return object{}, cmp.Or(err, errAsk)
+		}
+		o, err := objectOf(id, string(b))
+		if err == nil {
+			k.keepObject(o)
+		}
+		return o, err
+	})
 }
+
+func (f *facts) keepObject(o object) {
+	f.do(func() {
+		if len(f.objects) > objectsMost {
+			clear(f.objects)
+		}
+		f.objects[o.ID] = o
+	})
+}
+
+// headLines gives the lines of the commit id above its message, as the commit itself says; none where it does not read.
+func (r *Real) headLines(id string) []string {
+	_, typ, b, err := r.ask("contents", id)
+	if err != nil || typ != "commit" {
+		return nil
+	}
+	head, _, _ := strings.Cut(string(b), "\n\n")
+	return strings.Split(head, "\n")
+}
+
+// parent says whether the commit id names old as a parent of it. Where it does not read, nobody knows.
+func (r *Real) parent(old, id string) bool { return slices.Contains(r.headLines(id), "parent "+old) }
 
 // objectOf reads the text of a commit: its headers, a blank line and the message.
 func objectOf(id, text string) (object, error) {

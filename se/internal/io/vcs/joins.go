@@ -3,8 +3,6 @@ package vcs
 import (
 	"errors"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -144,16 +142,9 @@ func (r *Real) defined(ref string, of map[string]spot, names sio.Names) (map[str
 
 // cuts gives the commits at which a shallow clone cuts the history; none for a whole repository.
 func (r *Real) cuts() (map[string]bool, error) {
-	h, err := r.where()
-	if err != nil {
-		return nil, err
-	}
-	b, err := r.read(filepath.Join(h.common, "shallow"))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
+	s, err := r.shallow()
 	out := map[string]bool{}
-	for _, id := range strings.Fields(string(b)) {
+	for _, id := range strings.Fields(s) {
 		out[id] = true
 	}
 	return out, err
