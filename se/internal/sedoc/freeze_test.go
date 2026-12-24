@@ -75,9 +75,9 @@ func TestArchiveRoundTrip(t *testing.T) {
 		if _, err := Freeze(f, tp); err != nil {
 			t.Fatal(err)
 		}
-		old, edited := archive{f}.load(tp.Ref(), std.FS)
-		if old == nil || len(edited) > 0 {
-			t.Fatalf("%s is not in the archive (edited: %v)", tp.Ref(), edited)
+		old := archive{f}.load(tp.Ref(), std.FS)
+		if old == nil {
+			t.Fatalf("%s is not in the archive", tp.Ref())
 		}
 		if old.Ref() != tp.Ref() || old.HomeForm != tp.HomeForm || !slices.Equal(old.Ancestry, tp.Ancestry) {
 			t.Errorf("%s came back as %s %s %v", tp.Ref(), old.Ref(), old.HomeForm, old.Ancestry)

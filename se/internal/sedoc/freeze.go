@@ -136,34 +136,23 @@ func (a archive) find(ref string) (set fstest.MapFS, edited []string) {
 	return set, edited
 }
 
-// load gives the template of the version ref as the archive holds it, or nil, and the edited folders (find). std is
-// the se-std of now, where a page looks up the templates of its widgets.
-func (a archive) load(ref string, std fs.FS) (*Template, []string) {
-	set, edited := a.find(ref)
-	if set == nil {
-		return nil, edited
-	}
+// load gives the template of the version ref as the archive holds it, or nil. std is the se-std of now, where a page looks up
+// the templates of its widgets.
+func (a archive) load(ref string, std fs.FS) *Template {
 	mod, name, version := splitRef(ref)
-	old, err := fs.Sub(set, Module)
-	if err != nil {
-		return nil, edited
-	}
+	set, _ := a.find(ref)
 	src, err := fs.Sub(set, mod)
-	if err != nil {
-		return nil, edited
+	if set == nil || err != nil {
+		return nil
 	}
-	var base *Template
-	if ext, ok := strings.CutPrefix(extends(src, name), Module+"/"); ok && mod != Module {
-		if base, err = Load(old, ext); err != nil {
-			return nil, edited
-		}
-	}
-	t, err := load(old, src, mod, name, base)
+	old, _ := fs.Sub(set, Module)
+	reg := &Registry{Std: old, mods: map[string]*Mod{mod: {FS: src, Templates: Templates{Data: []string{name}}}}}
+	t, err := reg.Template(mod, name)
 	if err != nil {
-		return nil, edited
+		return nil
 	}
 	t.Version, t.std = version, std
-	return t, edited
+	return t
 }
 
 // The states of a document's version of its template.

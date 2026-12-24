@@ -57,7 +57,7 @@ func (s *Service) Template(ref string) (*Template, error) {
 		s.readOwn()
 	}
 	if version != "" && version != s.now(mod, name) { // a document stays on the version it started with (PS2.3)
-		if t, _ := (archive{s.Files}).load(ref0(mod, name)+"@"+version, s.Std); t != nil {
+		if t := (archive{s.Files}).load(ref0(mod, name)+"@"+version, s.Std); t != nil {
 			return t, nil
 		}
 		if t := older(name, version, s.Std); t != nil && mod == Module {
