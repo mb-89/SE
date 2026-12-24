@@ -46,7 +46,6 @@ waiting:
   - card: "RD1.8 #2807"
     parts:
       - internal/log.Log.AppendRaw
-      - internal/sedoc.Template.Render
   - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
   - {card: "MOD2 #2863", parts: [internal/module.MainPart]}
   - card: "MOD2 #2863"
@@ -85,8 +84,6 @@ waiting:
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
       - internal/sedoc.Registry.Code
-      - internal/sedoc.SetTrust
-      - internal/sedoc.Template.Accepts
 
 # A request or a value of the hub that a manifest declares and no part of a program gives.
 names:
