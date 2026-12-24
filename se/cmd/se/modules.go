@@ -72,8 +72,8 @@ func merges(f sio.Files, g sio.VersionControl) work.Merges { return &state.Merge
 func agentCommands() agentpart.Commands {
 	top := func(mem *files.Memory, dir string) (string, bool) { g := vcs.In(mem, dir); return g.Dir, g.Known() }
 	return agentpart.Commands{Git: mygit.Of, Top: top, Desk: func() agentpart.Desk {
-		_, soon := part.Tests{}.Edits()
-		return &app.Desk{Soon: soon}
+		_, soon, ahead := part.Tests{}.Edits()
+		return &app.Desk{Soon: soon, Ahead: ahead}
 	}, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
 		ReleaseDue: func() func(x sio.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {

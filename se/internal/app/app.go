@@ -59,8 +59,9 @@ type Tests interface {
 	Command(x sio.IO, command string) (*cli.Note, error)
 	// AllPass closes the findings that wait for a pass, for the test command of the project passed on the code with the hash code.
 	AllPass(x sio.IO, code string) (*cli.Note, error)
-	// Edits gives what the tests say to an edit, at once and for a daemon. What one edit read is kept for the next one.
-	Edits() (afterEdit, SoonAfterEdit)
+	// Edits gives what the tests say to an edit, at once and for a daemon, and what a daemon does at the start of a session, so that the
+	// first edit waits for nothing. What one edit read is kept for the next one.
+	Edits() (after afterEdit, soon SoonAfterEdit, ahead func(x sio.IO))
 }
 
 type (
@@ -214,7 +215,7 @@ func benchUses(ts Tests) []learn.Use {
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
 			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
-				after, _ := ts.Edits()
+				after, _, _ := ts.Edits()
 				answer(x, ev, after, nil) // the answer is timed, not used
 			}
 			return err
@@ -536,7 +537,7 @@ func hook(x sio.IO, ts Tests, cmd string, stdin io.Reader) (cli.Answer, string, 
 	}
 	a := spoken(func(told func(error)) cli.Answer { // the module agent answers a hook event
 		x.Refused = told
-		after, _ := ts.Edits()
+		after, _, _ := ts.Edits()
 		return answer(gate.For("agent", x), ev, after, nil)
 	})
 	if ev.Kind == "session-start" {
@@ -576,7 +577,8 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 // started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
 // end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
 type Desk struct {
-	Soon  SoonAfterEdit // what the tests say to an edit (Tests.Edits); an event of another kind needs none
+	Soon  SoonAfterEdit  // what the tests say to an edit (Tests.Edits); an event of another kind needs none
+	Ahead func(x sio.IO) // what the tests do at the start of a session, in the background (Tests.Edits)
 	turn  host.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	late  later
@@ -682,6 +684,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			hooked(x, session.Handover(x), "hook pre-compact")
 		}
 		out := hooked(x, answer(x, ev, nil, &d.said), "hook "+ev.Kind).Event(ev.Kind)
+		d.Ahead(x)
 		for _, line := range []string{session.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.Trim(out.Notice+"\n"+line, "\n"), strings.Trim(out.Context+"\n"+line, "\n")
 		}

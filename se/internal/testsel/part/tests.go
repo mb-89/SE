@@ -163,11 +163,11 @@ func Told(run testsel.Outcome) cli.Answer {
 	return a
 }
 
-// Edits gives what the tests say to an edit: at once, and for a daemon, which can tell what comes later. Both use again what the edits
-// before them read.
-func (Tests) Edits() (after func(x sio.IO, chat, p string) ([]api.Finding, string), soon func(x sio.IO, p string, late func([]api.Finding, string)) ([]api.Finding, string)) {
+// Edits gives what the tests say to an edit: at once, and for a daemon, which can tell what comes later. A daemon asks go for its settings
+// ahead, at the start of a session. All use again what the edits before them read.
+func (Tests) Edits() (after func(x sio.IO, chat, p string) ([]api.Finding, string), soon func(x sio.IO, p string, late func([]api.Finding, string)) ([]api.Finding, string), ahead func(x sio.IO)) {
 	kept := new(testsel.Kept)
-	return kept.AfterChange, kept.Soon
+	return kept.AfterChange, kept.Soon, kept.Ahead
 }
 
 // Calls are the calls that the tests offer the other elements (package api).

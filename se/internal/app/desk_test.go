@@ -37,7 +37,7 @@ func TestDeskKeepsTheHandover(t *testing.T) {
 	}
 	end := sio.Event{Kind: "session-end", Dialect: "claude", Chat: "c1", Args: "clear"}
 	x, tree := world(t, true)
-	var d Desk
+	d := desk()
 	if a := d.Answer(x, end); a != (sio.Answer{Event: "session-end"}) || !strings.Contains(read(tree, note), "handover/1") {
 		t.Errorf("a clear: %+v, note %q; want the note and no text", a, read(tree, note))
 	}
@@ -85,7 +85,7 @@ func TestDeskGoesOnPastAnEventThatHangs(t *testing.T) {
 	_ = tree.Seed(note, seNote("an old note"))
 	h := hangs{x.VCS, new(atomic.Bool), make(chan bool), make(chan bool)}
 	x.VCS = h
-	var d Desk
+	d := desk()
 	first, next := make(chan bool), make(chan sio.Answer, 1)
 	go func() {
 		defer close(first)

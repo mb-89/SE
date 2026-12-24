@@ -190,6 +190,11 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/golang.go goTests: treeHashes` | nothing wrong | No pass is kept for another run. |
 | `testsel/golang.go goneFiles: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
 | `testsel/golang.go testdata: x.Files.Read` | the file is there | The hash of the inputs reads it again, and says why it cannot. |
+| `testsel/golisted.go Ahead: k.settings` | nothing wrong | The first edit asks go again, and says what is wrong. |
+| `testsel/golisted.go Ahead: x.Files.List` | the project has no module of Go | The first edit asks go for its settings then. |
+| `testsel/golisted.go Ahead: x.Files.Read` | the folder is no module of Go | The first edit asks go for its settings then. |
+| `testsel/golisted.go settings: h.set.state` | the held answer is old | Go is asked again. |
+| `testsel/golisted.go settings: set.state` | nothing wrong | The answer is not held, and go is asked once more after the list. |
 | `testsel/golisted.go holds: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/golang.go testdata: x.Files.List` | nothing wrong | The folder testdata itself is asked for, and its error is told. |
 | `testsel/golisted.go packages: x.VCS.Tip` | nothing wrong | Go is asked again. |
@@ -224,9 +229,10 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/golisted.go told: x.Files.Read` | the file says something else | It is the strict side: go is asked. |
 | `testsel/listkept.go listed: goSettings` | the settings are others | It is the strict side: go is asked. |
 | `testsel/listkept.go listed: listReads` | go would read something else | It is the strict side: go is asked. |
-| `testsel/listkept.go saw: goSettings` | nobody knows the settings any more | No push takes the list then: go is asked. |
-| `testsel/listkept.go watch: goSettings` | nobody knows the settings | No push takes the list then: go is asked. |
-| `testsel/listkept.go watch: listReads` | nobody knows what go read | No push takes the list then: go is asked. |
+| `testsel/listkept.go same: goSettings` | nobody knows the settings any more | No push takes the list then: go is asked. |
+| `testsel/listkept.go same: w.set.state` | nobody knows the settings any more | No push takes the list then: go is asked. |
+| `testsel/listkept.go watchBy: settings` | nobody knows the settings | No push takes the list then: go is asked. |
+| `testsel/listkept.go watchBy: listReads` | nobody knows what go read | No push takes the list then: go is asked. |
 | `testsel/listreads.go agrees: x.Files.List` | the list is not that of the folder | It is the strict side: go is asked. |
 | `testsel/listreads.go goSettings: x.Files.Rel` | the go.work is outside | It is the strict side: go is asked. |
 | `testsel/listreads.go one: r.x.Files.List, 2 times` | it is no folder | It is read as a file then, and an error of that is told. |
