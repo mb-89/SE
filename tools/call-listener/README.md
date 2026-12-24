@@ -45,7 +45,10 @@ editor and put them in. Then "Tasks: Run Task" runs them from any folder.
 
 `se tool call-listener map <items.json> <transcript.txt>` gives each open comment what was said of it, and a draft of the
 answer. The items are a list such as `[{"id": "RC1", "text": "Why a queue?"}]`. The transcript is what the dictation app
-wrote. A passage that names two comments goes to the last one, and `also` names the others. The draft is the last passage of a
+wrote. Keep both files outside your project, such as in a folder `calls` of your home folder: they hold what people said, and a
+file in the project can go to GitHub with your work.
+
+A passage that names two comments goes to the last one, and `also` names the others. The draft is the last passage of a
 comment that is no question and has three words or more; a shorter answer such as "Red." stands in the passages. This word runs
 on every system. An agent words the answers from it, and works in only those that you confirm.
 

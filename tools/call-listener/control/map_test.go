@@ -46,6 +46,36 @@ func TestRecordedTranscriptGivesDrafts(t *testing.T) {
 	}
 }
 
+// Story 15: the agent reads the text while the call goes on. After each line that the dictation app wrote, each passage has its item, and
+// a later line changes none of them. An item that nobody spoke of yet is named.
+func TestTheTextAsItComes(t *testing.T) {
+	items := []Item{{"RC1", "Why a queue between the hub and the log?"}, {"RC2", "The sign-in ends after ten minutes."}, {"RC3", "The export page has no button."}}
+	about := func(text string) (out []string) {
+		m := Map(items, text)
+		for _, s := range m.Items {
+			for _, p := range s.Passages {
+				out = append(out, s.ID+" "+p.Text)
+			}
+		}
+		return append(out, "nobody: "+strings.Join(m.Silent, " "))
+	}
+	text := ""
+	for _, step := range []struct {
+		line string
+		want []string
+	}{
+		{"Hello, can you hear me?", []string{"nobody: RC1 RC2 RC3"}},
+		{"About comment one. We keep it.", []string{"RC1 About comment one.", "RC1 We keep it.", "nobody: RC2 RC3"}},
+		{"The sign-in lasts an hour, not ten minutes.", []string{"RC1 About comment one.", "RC1 We keep it.", "RC2 The sign-in lasts an hour, not ten minutes.", "nobody: RC3"}},
+		{"RC 3: the button goes to the top.", []string{"RC1 About comment one.", "RC1 We keep it.", "RC2 The sign-in lasts an hour, not ten minutes.", "RC3 RC 3: the button goes to the top.", "nobody: "}},
+	} {
+		text += step.line + "\n"
+		if got := about(text); !slices.Equal(got, step.want) {
+			t.Errorf("after %q: %q; want %q", step.line, got, step.want)
+		}
+	}
+}
+
 // T11: where a transcript is cut.
 func TestSplitPassages(t *testing.T) {
 	long := strings.TrimSpace(strings.Repeat("word ", 60))
@@ -87,7 +117,7 @@ func TestAnIDComesBeforeAPlace(t *testing.T) {
 		said  string
 		want  int
 	}{
-		{list("3", "1"), "Comment 1.", 1}, {list("3", "1"), "Comment three, please.", 0}, {list("3", "1"), "Comment 2 stays.", 1},
+		{list("3", "1"), "Comment 1.", 1}, {list("3", "1"), "Comment three, please.", 0}, {list("3", "1"), "Comment 2 stays.", -1},
 		{list("2626", "2627"), "Now 2627.", 1}, {list("2626", "2627"), "Issue 2626 stays.", 0}, {list("2626", "2627"), "Comment 2627.", 1},
 		{list("#2626", "mb-89/SE#2627"), "Look at #2626.", 0}, {list("7", "12"), "Issue 12 stays.", 1}, {list("7", "12"), "Issue 1 is another one.", -1}, {list("7", "12"), "We have 12 of them.", -1},
 		{list("B", "A"), "Comment A stays.", 1}, {list("B", "A"), "It is a day.", -1},
@@ -100,6 +130,46 @@ func TestAnIDComesBeforeAPlace(t *testing.T) {
 	m := Map(list("3", "1"), "Comment 1. Anna takes that from now on. Comment 3. Make it blue please.")
 	if len(m.Items) != 2 || m.Items[0].Draft != "Make it blue please." || m.Items[1].Draft != "Anna takes that from now on." || len(m.Silent) != 0 {
 		t.Errorf("%+v", m)
+	}
+}
+
+// "This" and such words switch off the word "point" alone: "that comment two" names the second item.
+func TestThatCommentTwo(t *testing.T) {
+	items := []Item{{"RC1", "a"}, {"RC2", "b"}}
+	for text, want := range map[string]int{"I think that comment two can go.": 1, "Ich finde bei diesem Kommentar zwei gut.": 1, "This item 2 stays.": 1, "Some comment one.": 0,
+		"At that point two of us left.": -1, "An diesem Punkt zwei Fragen.": -1} {
+		if got, _ := namedItem(items, text); got != want {
+			t.Errorf("%q: %d; want %d", text, got, want)
+		}
+	}
+	m := Map(items, "RC1 stays. I think that comment two can go. Anna does it.")
+	if len(m.Items) != 2 || len(m.Items[1].Passages) != 2 || m.Items[1].Draft != "Anna does it." {
+		t.Errorf("%+v", m)
+	}
+}
+
+// A number inside a larger one is no ID, nothing joins across a comma, and a list whose IDs are all numbers has no places.
+func TestWhatIsNoName(t *testing.T) {
+	list := func(ids ...string) (out []Item) {
+		for _, id := range ids {
+			out = append(out, Item{id, "a"})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		items []Item
+		said  string
+		want  int
+	}{
+		{list("500", "501"), "That costs 1.500 euros.", -1}, {list("500", "501"), "That costs 1,500 or 500,000 euros.", -1}, {list("500", "501"), "Das kostet 1 500 Euro, nicht 500 000.", -1},
+		{list("500", "501"), "Now 500, please.", 0}, {list("500", "501"), "Look at 500 501.", 1}, {list("500", "501"), "It is 500.", 0}, {list("RC1", "500"), "RC 1 500 stays.", 1},
+		{list("RC12", "RC1"), "RC 1, 2 people agree.", 1}, {list("RC12", "RC1"), "RC 1 2 stays.", 0}, {list("RC1", "RC2"), "No comment, two of us left.", -1},
+		{list("1", "2", "5"), "Comment 3 is closed already.", -1}, {list("1", "2", "5"), "Comment five stays.", 2}, {list("#1", "#2", "#5"), "Point three stays.", -1}, {list("1", "2", "OP5"), "Comment 3 stays.", 2},
+		{list("RC1", "RC2"), "Comment 1.2 stays.", -1}, {list("RC1", "RC2"), "RC1.2 stays.", 0},
+	} {
+		if got, _ := namedItem(c.items, c.said); got != c.want {
+			t.Errorf("%q: %d; want %d", c.said, got, c.want)
+		}
 	}
 }
 
