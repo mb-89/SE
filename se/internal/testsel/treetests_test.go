@@ -151,8 +151,8 @@ func TestNoWalkIsKnownWhileGitIsSilent(t *testing.T) {
 	if in, err := goReach(x, []string{"data/new.yaml"}); err == nil {
 		t.Errorf("a file that go can read: %v, and no error", in)
 	}
-	if loose, _, _, _, err := treeHashes(x); err == nil {
-		t.Errorf("a hash of a part of the tree: %s", loose)
+	if sum, err := treeHashes(x); err == nil {
+		t.Errorf("a hash of a part of the tree: %s", sum.loose)
 	}
 }
 

@@ -34,8 +34,8 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.TestselFailed, "cannot select the tests ("+err.Error()+")", "se test")
 	}
-	ids := make([]string, len(r.tests))
-	for i, t := range r.tests {
+	ids := make([]string, len(r.Tests))
+	for i, t := range r.Tests {
 		ids[i] = t.ID
 	}
 	if ask.All { // a test with an open finding runs too, changed or not
@@ -44,7 +44,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 			return cli.Fail(errid.TestselFailed, "cannot read the open findings, whose tests run too ("+err.Error()+")", "se test --dry-run again")
 		}
 		for _, id := range openIDs(open.Findings) {
-			if file, _, _ := strings.Cut(id, "::"); language(file) == "go" && !slices.Contains(ids, id) {
+			if language(fileOf(id)) == "go" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
 		}
@@ -56,8 +56,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	}
 	count := map[string]int{}
 	for _, id := range ids {
-		file, _, _ := strings.Cut(id, "::")
-		count[path.Dir(file)]++
+		count[path.Dir(fileOf(id))]++
 	}
 	folders := slices.SortedFunc(maps.Keys(count), func(a, b string) int { return cmp.Or(count[b]-count[a], strings.Compare(a, b)) })
 	for i, f := range folders {

@@ -168,7 +168,7 @@ func holdAll(x sio.IO, code string) error {
 func findings(tests []Result) []api.Finding {
 	var out []api.Finding
 	for _, t := range tests {
-		if file, _, _ := strings.Cut(t.ID, "::"); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
+		if file := fileOf(t.ID); !slices.ContainsFunc(out, func(f api.Finding) bool { return f.Path == file }) {
 			out = append(out, api.Closed(TestRule, file), api.Closed(AffectedRule, file), api.Closed(FlakyRule, file), api.Closed(BudgetRule, file))
 		}
 	}

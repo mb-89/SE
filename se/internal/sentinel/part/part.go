@@ -15,7 +15,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/state"
-	"se/internal/testsel"
+	"se/internal/testsel/byhand"
 	"slices"
 )
 
@@ -77,7 +77,7 @@ func instead(x sio.IO, rule string, words []string, at sentinel.Place) string {
 	if err != nil {
 		return "" // a folder outside the project
 	}
-	return testsel.Instead(x, dir, words)
+	return byhand.Instead(x, dir, words)
 }
 
 // answered says whether a part of SE answers the request in this workspace now. true where the hub does not say it: a rule

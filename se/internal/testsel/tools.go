@@ -15,7 +15,7 @@ import (
 
 // pyTests is the Python adapter (C19 standard: pytest-testmon 2.x). testmon keeps its own selection key: it runs the
 // tests whose code changed since its last run. Every test runs with plain pytest. The ids are pytest's node ids.
-func pyTests(x sio.IO, s selection) (ran, error) {
+func pyTests(x sio.IO, s selection) (Outcome, error) {
 	args := []string{"-q", "-rA"}
 	if !s.all {
 		args = append([]string{"--testmon"}, args...)
@@ -25,15 +25,15 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	}
 	names, ok := askedFor(s.ask, "python")
 	if !ok || len(s.flags) > 0 && !hasTests(x, s, "python") { // the flags are those of another runner
-		return ran{}, nil
+		return Outcome{}, nil
 	}
 	r, err := x.Programs.Run("pytest", slices.Concat(args, s.flags, names), "")
 	if err := pytestStopped(r, err); err != nil {
-		return ran{}, err
+		return Outcome{}, err
 	}
 	out := pytestRan(r.Stdout)
 	if s.shows() {
-		out.printed = r.Stdout + r.Stderr
+		out.Printed = r.Stdout + r.Stderr
 	}
 	return out, unnamed("pytest", r.Exit, r.Stdout+"\n"+r.Stderr, out)
 }
@@ -60,8 +60,8 @@ var pytestError = regexp.MustCompile(`(?m)^E\s+(\w*(?:Error|Exception)\b.*?)\s*$
 
 // pytestRan reads the short test summary of `pytest -rA`: one line per test ("PASSED tests/test_y.py::test_f",
 // "FAILED ... - why", "SKIPPED [1] tests/test_s.py:3: why"), and the deselected and skipped counts of its last line.
-func pytestRan(stdout string) ran {
-	out := ran{skipped: map[string]string{}}
+func pytestRan(stdout string) Outcome {
+	out := Outcome{skipped: map[string]string{}}
 	results := map[string]string{"PASSED": "pass", "XFAIL": "pass", "XPASS": "pass", "FAILED": "fail", "ERROR": "fail"}
 	for _, l := range strings.Split(stdout, "\n") {
 		word, id, ok := strings.Cut(strings.TrimSpace(l), " ")
@@ -74,25 +74,25 @@ func pytestRan(stdout string) ran {
 			if _, name, ok := strings.Cut(id, "["); ok { // the ID of its parameters: "test_case[empty]"
 				t.Cases = map[string]string{strings.TrimSuffix(name, "]"): res}
 			}
-			out.tests = append(out.tests, t)
+			out.Tests = append(out.Tests, t)
 		} else if word == "SKIPPED" {
 			place, why, _ := strings.Cut(id, ": ")
 			_, place, _ = strings.Cut(place, "] ") // "[1] tests/test_s.py:3"
 			out.skipped[place] = why
 		}
 	}
-	out.total = len(out.tests)
+	out.Total = len(out.Tests)
 	summary := regexp.MustCompile(`(\d+) (deselected|skipped)`) // "1 failed, 2 passed, 3 deselected in 0.03s"
 	for _, m := range summary.FindAllStringSubmatch(LastLine(stdout), -1) {
 		n, _ := strconv.Atoi(m[1])
-		out.total += n
+		out.Total += n
 	}
 	return out
 }
 
 // unnamed is the error of a tool that says by its exit code that a test failed, and names none that SE can read.
-func unnamed(tool string, exit int, printed string, out ran) error {
-	if exit == 1 && !slices.ContainsFunc(out.tests, func(t Result) bool { return t.Result == "fail" }) {
+func unnamed(tool string, exit int, printed string, out Outcome) error {
+	if exit == 1 && !slices.ContainsFunc(out.Tests, func(t Result) bool { return t.Result == "fail" }) {
 		return fmt.Errorf("%s says that it failed (exit 1) and names no failed test: %s", tool, LastLine(printed))
 	}
 	return nil
@@ -100,14 +100,14 @@ func unnamed(tool string, exit int, printed string, out ran) error {
 
 // jestTests is the JavaScript adapter (C19 standard: Jest `--changedSince`): Jest finds the tests related to the
 // files changed since the base commit. The ids are "<test file>::<full name>".
-func jestTests(x sio.IO, s selection) (ran, error) {
+func jestTests(x sio.IO, s selection) (Outcome, error) {
 	args := []string{"--ci", "--json", "--passWithNoTests"}
 	if !s.all {
 		args = append(args, "--changedSince="+s.base)
 	}
 	names, ok := askedFor(s.ask, "javascript")
 	if !ok || len(s.flags) > 0 && !hasTests(x, s, "javascript") { // the flags are those of another runner
-		return ran{}, nil
+		return Outcome{}, nil
 	}
 	for _, n := range names { // Jest takes test path patterns: a file or a folder, not a test name
 		n, _, _ = strings.Cut(n, "::")
@@ -116,15 +116,15 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 	if !s.proves() { // some flags print beside the answer in JSON, so SE reads the exit alone
 		args = slices.DeleteFunc(args, func(a string) bool { return a == "--json" })
 		r, err := runJest(x, slices.Concat(args, s.flags)...)
-		out := ran{printed: r.Stdout + r.Stderr}
+		out := Outcome{Printed: r.Stdout + r.Stderr}
 		if err == nil {
-			out.total, out.tests = 1, []Result{{ID: "jest", Result: map[bool]string{true: "pass", false: "fail"}[r.Exit == 0]}}
+			out.Total, out.Tests = 1, []Result{{ID: "jest", Result: map[bool]string{true: "pass", false: "fail"}[r.Exit == 0]}}
 		}
 		return out, err
 	}
 	r, err := runJest(x, args...)
 	if err != nil {
-		return ran{}, err
+		return Outcome{}, err
 	}
 	var rep struct {
 		NumTotalTests int
@@ -137,11 +137,11 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		}
 	}
 	if err := json.Unmarshal([]byte(r.Stdout), &rep); err != nil {
-		return ran{}, fmt.Errorf("jest stopped with exit %d: %s", r.Exit, LastLine(r.Stderr))
+		return Outcome{}, fmt.Errorf("jest stopped with exit %d: %s", r.Exit, LastLine(r.Stderr))
 	}
-	out := ran{total: rep.NumTotalTests, skipped: map[string]string{}}
+	out := Outcome{Total: rep.NumTotalTests, skipped: map[string]string{}}
 	if s.shows() {
-		out.printed = r.Stderr // what Jest prints for a person
+		out.Printed = r.Stderr // what Jest prints for a person
 	}
 	results := map[string]string{"passed": "pass", "failed": "fail"}
 	for _, f := range rep.TestResults {
@@ -161,11 +161,11 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 			if a.Title != "" {
 				t.Cases = map[string]string{a.Title: res}
 			}
-			out.tests = append(out.tests, t)
+			out.Tests = append(out.Tests, t)
 		}
 		if !named {
-			out.total++
-			out.tests = append(out.tests, Result{ID: name + "::" + buildName, Result: "fail", out: f.Message})
+			out.Total++
+			out.Tests = append(out.Tests, Result{ID: name + "::" + buildName, Result: "fail", out: f.Message})
 		}
 	}
 	return out, unnamed("jest", r.Exit, r.Stderr, out)
@@ -228,10 +228,40 @@ func askedFor(a Ask, lang string) ([]string, bool) {
 	}
 	var out []string
 	for _, n := range a.Names {
-		file, _, _ := strings.Cut(n, "::")
+		file := fileOf(n)
 		if l := language(file); l == lang || l == "" && path.Ext(file) == "" {
 			out = append(out, n)
 		}
 	}
 	return out, len(out) > 0
+}
+
+// Starts says why the test tool of the language does not start in the project with the files tree; nil when it does. No test runs.
+func Starts(x sio.IO, lang string, tree []string) error {
+	switch lang {
+	case "go":
+		mods, err := goModules(x, tree)
+		for _, m := range mods {
+			if err == nil {
+				r, no := x.Programs.Run("go", inModule(m, goListArgs()), "")
+				err = ended(r, no, "go list")
+			}
+		}
+		return err
+	case "python": // with --version twice pytest reads every option, starts no test and tells its plugins
+		return pytestStopped(x.Programs.Run("pytest", []string{"--testmon", "--version", "--version"}, ""))
+	case "javascript":
+		r, err := runJest(x, "--version")
+		return ended(r, err, "jest")
+	}
+	return nil
+}
+
+// ended is nil for a run that ended with 0, else its error or the first line it printed as an error of what.
+func ended(r sio.Result, err error, what string) error {
+	if err != nil || r.Exit == 0 {
+		return err
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(r.Stderr), "\n")
+	return fmt.Errorf("%s: %s", what, line)
 }

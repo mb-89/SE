@@ -141,75 +141,44 @@ func tidy(f sio.Files, dir string, keep map[string][]byte) {
 	}
 }
 
-// frozen is the files door with each file as at its first read: the keys and the copy of the tree hold one content,
-// whatever is edited meanwhile.
-type frozen struct {
-	sio.Files
-	read map[string][]byte
-}
-
-func (f frozen) Read(p string) ([]byte, error) {
-	if b, ok := f.read[p]; ok {
-		return b, nil
-	}
-	b, err := f.Files.Read(p)
-	if err == nil {
-		f.read[p] = b
-	}
-	return b, err
-}
-
 // mutateWorld is what a run knows of one Go module of the repository.
 type mutateWorld struct {
-	x           sio.IO    // its files are frozen
-	disk        sio.Files // the files as they are
-	m, root     string    // the module's folder in the repository; the repository's folder, absolute, with "/"
-	changed     []string
-	copied      map[string][]byte // the copy of the tree: each path in .se/ with its content
-	loose       string            // the hash of the files that are not Go's: only built code holds a break
-	plain       map[string]goPackage
-	dirs        map[string]string
-	deps, built map[string][]string // per package with tests
-	tests, only map[string][]goTest // the tests, and the suite-only ones, which do not run
-	modules     []checks.Module
+	*goModule           // its files are as at their first read; its tests are without the suite-only ones, which do not run
+	disk      sio.Files // the files as they are
+	root      string    // the repository's folder, absolute, with "/"
+	changed   []string
+	copied    map[string][]byte // the copy of the tree: each path in .se/ with its content
+	loose     string            // the hash of the files that are not Go's: only built code holds a break
+	only      map[string][]goTest
 }
 
 func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
-	disk := x.Files
-	x.Files = frozen{disk, map[string][]byte{}}
-	plain, mains, dirs, err := goPackages(x, m)
+	w := &mutateWorld{disk: x.Files, changed: changed, copied: map[string][]byte{}, only: map[string][]goTest{}}
+	x.Files = sio.Still(x.Files) // the keys and the copy of the tree hold one content, whatever is edited meanwhile
+	l, err := goPackages(x, m)
 	if err != nil {
 		return nil, err
 	}
-	modules, err := checks.Modules(x.Files)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if w.goModule, err = moduleOf(x, m, l, changed); err != nil {
 		return nil, err
 	}
-	w := &mutateWorld{x: x, m: m, changed: changed, plain: plain, dirs: dirs, modules: modules,
-		disk: disk, deps: map[string][]string{}, built: map[string][]string{}, tests: map[string][]goTest{}, only: map[string][]goTest{},
-		copied: map[string][]byte{}}
-	data, err := testdata(x, selection{changed: changed}, dirs)
+	sum, err := treeHashes(x)
 	if err != nil {
-		return nil, err
-	}
-	if w.loose, _, _, _, err = treeHashes(x); err != nil {
 		return nil, err
 	}
 	files, err := inTree(x, changed)
 	if err != nil {
 		return nil, err
 	}
-	inTree := slices.Concat(files, moduleFiles(m))
-	for ip, p := range plain {
+	w.loose, files = sum.loose, slices.Concat(files, moduleFiles(m))
+	for ip, p := range l.plain {
 		abs := strings.ReplaceAll(p.Dir, `\`, "/")
-		w.root = strings.TrimSuffix(strings.TrimSuffix(abs, dirs[ip]), "/")
-		if dirs[ip] == "." {
+		w.root = strings.TrimSuffix(strings.TrimSuffix(abs, l.dirs[ip]), "/")
+		if l.dirs[ip] == "." {
 			w.root = abs
 		}
-		all, _, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
-		if err != nil {
-			return nil, err
-		}
+		all := w.tests[ip]
+		w.tests[ip] = nil
 		for _, t := range all {
 			if t.suiteOnly {
 				w.only[ip] = append(w.only[ip], t)
@@ -217,13 +186,9 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 				w.tests[ip] = append(w.tests[ip], t)
 			}
 		}
-		if len(all) > 0 {
-			w.deps[ip] = goDeps(plain, mains, ip)
-			w.built[ip] = buildFiles(plain, dirs, w.deps[ip], data[ip])
-			inTree = append(inTree, w.built[ip]...)
-		}
+		files = append(files, w.built[ip]...)
 	}
-	for _, p := range inTree {
+	for _, p := range files {
 		if b, err := x.Files.Read(p); err == nil && !strings.HasPrefix(p, ".se/") { // else it is gone, or a link to a folder
 			w.copied[mutateTree+p] = b
 		}
@@ -371,7 +336,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 // try runs the breaks todo of the package ip on the tests of the package u, but those with a kept try, and keeps what
 // it finds.
 func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Break, until time.Time) (mutateKept, error) {
-	sum, _, err := goInputs(w.x, w.m, w.dirs[u], w.built[u], nil, nil)
+	sum, _, err := w.inputs(u)
 	if err != nil {
 		return mutateKept{}, err
 	}

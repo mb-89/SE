@@ -42,6 +42,12 @@ type Result struct {
 	over  string            // the budgets of cost that it is over, "; " between them: what it counted, and the budget
 }
 
+// fileOf gives the file in the id of a test, or of its case.
+func fileOf(id string) string {
+	file, _, _ := strings.Cut(id, "::")
+	return file
+}
+
 // Results are the test results of one tree (C10): a result is valid only for the tree it ran on.
 type Results struct {
 	Format            string   `json:"format"`

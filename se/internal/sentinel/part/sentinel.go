@@ -23,7 +23,7 @@ import (
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
 	"se/internal/state"
-	"se/internal/testsel"
+	"se/internal/testsel/byhand"
 	wstate "se/internal/work/state"
 )
 
@@ -124,7 +124,7 @@ func Callers() []string { return []string{"push/package", "release/start", "retr
 // can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
 func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, answered func(request string) bool) string {
 	if s.Rule == "tests.direct" {
-		return testsel.ByHand(x, s.Match)
+		return byhand.ByHand(x, s.Match)
 	}
 	why := ""
 	for _, c := range s.Does {

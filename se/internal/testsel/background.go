@@ -179,7 +179,7 @@ func (b *Background) open(ps []string) []string {
 		return nil
 	}
 	var ids []string
-	for _, t := range r.tests {
+	for _, t := range r.Tests {
 		if t.Result == "pending" {
 			ids = append(ids, t.ID)
 		}

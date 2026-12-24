@@ -249,7 +249,7 @@ func TestTheListOfAFolderSaysWhetherItHasTestdata(t *testing.T) {
 	}
 	asked := &asksOfLists{Files: x.Files, of: map[string]int{}}
 	x.Files = asked
-	got, err := testdata(x, selection{}, map[string]string{"m/a": "a", "m/b": "b", "m": "."})
+	got, err := testdata(x, nil, map[string]string{"m/a": "a", "m/b": "b", "m": "."})
 	if err != nil || len(got["m/a"])+len(got["m"]) != 0 || !slices.Equal(got["m/b"], []string{"b/testdata/in/x.txt"}) {
 		t.Errorf("the files of testdata: %v", got)
 	}

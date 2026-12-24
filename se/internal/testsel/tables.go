@@ -45,7 +45,7 @@ func (r reader) casesOf(t Result, tests map[string]string) map[string]string {
 
 // reads says whether the code of the test names the table, or lies above it.
 func (r reader) reads(test, table string) bool {
-	file, _, _ := strings.Cut(test, "::")
+	file := fileOf(test)
 	dir := path.Dir(file)
 	if dir == "." || strings.HasPrefix(table, dir+"/") {
 		return true

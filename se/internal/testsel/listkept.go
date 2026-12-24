@@ -3,7 +3,6 @@ package testsel
 import (
 	"encoding/json"
 	"errors"
-	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -110,7 +109,7 @@ func fromOutside(x sio.IO, m string) bool {
 // listed is goPackages, from the kept answer when that still holds: the listing says so.
 func (s selection) listed(x sio.IO, m string) (listing, error) {
 	if fromOutside(x, m) {
-		return asked(x, m)
+		return goPackages(x, m)
 	}
 	var k keptListing
 	key, beside := hash([]byte("1 "+m+" "+s.whole)), map[string]string(nil)
@@ -144,7 +143,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 			}
 		}
 	}
-	l, err := asked(x, m)
+	l, err := goPackages(x, m)
 	if err != nil {
 		return l, err
 	}
@@ -158,28 +157,16 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 			}
 		}
 		// Where a file changed while go looked, nobody knows of which tree the answer is, so none is kept: the next command asks go again.
-		if _, whole, _, _, err := treeHashes(after); err == nil && whole == s.whole {
+		if now, err := treeHashes(after); err == nil && now.whole == s.whole {
 			keep(after, l, x.Clock.Now())
 		}
 	}
 	return l, nil
 }
 
-// asked is goPackages as a listing.
-func asked(x sio.IO, m string) (l listing, err error) {
-	l.plain, l.mains, l.dirs, err = goPackages(x, m)
-	return l, err
-}
-
 // asking names the question of go list as x asks it for the module in the folder m.
 func asking(x sio.IO, m string) string {
-	parts := inModule(m, goListArgs())
-	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
-		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
-			parts = append(parts, k+"="+x.Env[k])
-		}
-	}
-	return hash([]byte(strings.Join(parts, "\x00")))
+	return hash([]byte(strings.Join(append(inModule(m, goListArgs()), goSettings(x)...), "\x00")))
 }
 
 // remember keeps the listing for the next start of SE; head is the commit and mark the last change before go was asked. It

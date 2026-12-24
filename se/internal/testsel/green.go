@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -264,8 +265,7 @@ func testID(v string) string {
 
 // there says whether the file of the test id is there, also when it does not read.
 func there(x sio.IO, id string) bool {
-	file, _, _ := strings.Cut(id, "::")
-	_, err := x.Files.Read(file)
+	_, err := x.Files.Read(fileOf(id))
 	return !errors.Is(err, sio.ErrNotFound)
 }
 
@@ -328,18 +328,16 @@ func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
 			return nil, err
 		}
 		for _, m := range mods {
-			plain, _, dirs, err := goPackages(x, m)
+			l, err := goPackages(x, m)
 			if err != nil {
 				return nil, err
 			}
-			listed = append(listed, listing{plain: plain, dirs: dirs})
+			listed = append(listed, l)
 		}
 	}
 	dirs := map[string]string{}
 	for _, l := range listed {
-		for ip, d := range l.dirs {
-			dirs[ip] = d
-		}
+		maps.Copy(dirs, l.dirs)
 	}
 	code := map[string]bool{} // the folders with code to compare
 	for _, f := range files {
