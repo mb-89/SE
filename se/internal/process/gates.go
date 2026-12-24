@@ -177,7 +177,7 @@ func BriefOf(r *Resolution, gate string) (Brief, error) {
 	for _, u := range r.Uses() {
 		if u.Chapter == g.Chapter && u.Kind != "gate" {
 			for _, p := range u.Owns {
-				if strings.HasPrefix(p, fmt.Sprintf("ch%d/", g.Chapter)) || path.Dir(p) != "." || strings.HasSuffix(p, "/") {
+				if path.Dir(p) != "." { // a file at the top is of no chapter alone
 					b.Paths = append(b.Paths, p)
 				}
 			}

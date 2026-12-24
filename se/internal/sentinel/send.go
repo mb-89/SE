@@ -82,7 +82,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		if r.Astray || at.Repo == nil {
 			return nil
 		}
-		return at.Repo(at.Path(cmpDot(r.Dir)))
+		return at.Repo(at.Path(cmp.Or(r.Dir, ".")))
 	}
 	made := false
 	ran := wrote(a, at.Env).Ran
@@ -200,8 +200,6 @@ func together(of map[string][]func() error) error {
 func origin(rs []sio.Remote) sio.Remote {
 	return rs[max(0, slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" }))]
 }
-
-func cmpDot(dir string) string { return cmp.Or(dir, ".") }
 
 // mostFolders is from how many folders one call may send: git starts three times for each, all at the same time.
 const mostFolders = 10
