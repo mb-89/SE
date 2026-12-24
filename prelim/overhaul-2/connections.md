@@ -1,7 +1,7 @@
 # Contracts that force rework, and the blocks of SE
 
 **Bottom line.** Hardly any part of SE can be split off with no work: only three packages hold parts that have no link. The real find is a circle. 16 modules with 60 % of the
-program need each other, so none of them can be changed, built or tested alone. Only 36 uses hold that circle, and 9 of its 12 links are five names or fewer. Do these first:
+program need each other, so none of them can be changed, built or tested alone. Only 36 uses hold that circle, and 11 of its 12 links are five names or fewer. Do these first:
 
 1. **Open the circle.** 12 links, most of them one name in the wrong place. No feature changes.
 2. **Part the three packages** with no link between their halves: `msg`, `io/harness`, `mcp`. Together 0.3 points of reach.
