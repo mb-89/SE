@@ -21,6 +21,7 @@ import (
 	"se/internal/process"
 	processpart "se/internal/process/part"
 	"se/internal/sedoc"
+	"se/internal/state"
 	"se/internal/testsel/part"
 	"se/internal/work"
 )
@@ -33,13 +34,16 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]module.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h module.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedoc.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{})}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, merges)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
 	parts["clock"], parts["judge"] = clockpart.Run, remembers(mem, "judge-"+memoryFile)(sentinelpart.Judge)
 	return parts
 }
+
+// merges says for the work whether a se push has the tree of the project with the files f and the Git g.
+func merges(f sio.Files, g sio.VersionControl) work.Merges { return &state.Merges{Files: f, Git: g} }
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {

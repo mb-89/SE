@@ -15,7 +15,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	pstate "se/internal/state"
 	"se/internal/tally"
 	"se/internal/vc/trail"
 	"se/internal/work/known"
@@ -47,12 +46,11 @@ type Module struct {
 	Queue func() known.Waiting
 	// Behind gives what the remote's default branch had more at the last fetch; nil: not asked.
 	Behind func() (string, error)
-	// Merges knows whether se push has a commit of its own checked out; nil: it never has.
-	Merges Merges
 	// Base is the branch the push merges into the package; "" means main.
 	Base string
 
 	model  Model      // which files are the process model; New sets it
+	merges Merges     // whether se push has a commit of its own checked out; New sets it
 	taking sync.Mutex // one takeQueue at a time: a late one must not write an older queue over a newer one
 	mu     sync.Mutex
 	saved  string         // the file that the queue comes from (Waiting.File)
@@ -67,16 +65,24 @@ type Module struct {
 }
 
 // New gives the module on the port p for the project with the files f. Nothing else makes one: without model there is no answer to a
-// broken process.
-func New(p sio.HubPort, f sio.Files, model Model) *Module {
-	return &Module{Port: p, Files: f, model: model}
+// broken process, and without merges none during a push.
+func New(p sio.HubPort, f sio.Files, model Model, merges Merges) *Module {
+	return &Module{Port: p, Files: f, model: model, merges: merges}
 }
 
-// Merges says whether se push has a commit of its own checked out. It hears of each file that changes (state.Merges).
+// Merges says whether se push has a commit of its own checked out. The program hands it in (state.Merges).
 type Merges interface {
-	Heard(p string)
+	Heard(p string) // the file p changed
+	HeardAny()      // something changed, and nobody says which file
 	Now() bool
 }
+
+// NoMerges is for a process that lives as long as one command: it asks for no push of another.
+type NoMerges struct{}
+
+func (NoMerges) Heard(string) {}
+func (NoMerges) HeardAny()    {}
+func (NoMerges) Now() bool    { return false }
 
 // of gives the messages of v that are a T.
 func of[T msg.Message](v sio.Value) (out []T) {
@@ -88,20 +94,15 @@ func of[T msg.Message](v sio.Value) (out []T) {
 	return out
 }
 
-// heard tells Merges the files of v; a write with none says that any file may have changed.
+// heard tells merges the files of v; a write with none says that any file may have changed.
 func (m *Module) heard(v sio.Value) {
-	if m.Merges == nil {
-		return
-	}
 	if len(v.Messages) == 0 {
-		m.Merges.Heard(pstate.UnderWayPath)
+		m.merges.HeardAny()
 	}
 	for _, it := range of[*msg.Item](v) {
-		m.Merges.Heard(it.Path)
+		m.merges.Heard(it.Path)
 	}
 }
-
-func (m *Module) merging() bool { return m.Merges != nil && m.Merges.Now() }
 
 // Serve answers next/get on the port until stop.
 func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextName, m.Ask) }
@@ -113,7 +114,7 @@ func (m *Module) Serve() (stop func(), err error) { return m.Port.Answer(NextNam
 // push. The start and each minute also take the person's queue. It runs until stop.
 func (m *Module) Run() (stop func(), err error) {
 	derive := func(sio.Value) {
-		if m.late.Store(m.merging()); !m.late.Load() {
+		if m.late.Store(m.merges.Now()); !m.late.Load() {
 			_ = m.Refresh(true)
 		}
 	}
@@ -127,7 +128,7 @@ func (m *Module) Run() (stop func(), err error) {
 		settingsName: func(sio.Value) { _ = m.Refresh(false) },
 		minuteName: func(v sio.Value) {
 			m.takeQueue()
-			if m.late.Load() || m.merging() || m.moved() {
+			if m.late.Load() || m.merges.Now() || m.moved() {
 				derive(v)
 			}
 		}}

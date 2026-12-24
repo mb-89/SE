@@ -83,7 +83,7 @@ func newBus(t *testing.T, r *rig) *bus {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	x.m = New(x.work, r.tree, model)
+	x.m = New(x.work, r.tree, model, NoMerges{})
 	return x
 }
 
@@ -623,6 +623,7 @@ type merges struct {
 
 func (m *merges) Heard(p string) { m.heard = append(m.heard, p) }
 func (m *merges) Now() bool      { return m.now }
+func (m *merges) HeardAny()      { m.heard = append(m.heard, "any") }
 
 // While a se push has its merge checked out, no change and no minute derives the states. The end of the push does, at once.
 func TestTheWriterWaitsForTheEndOfAPush(t *testing.T) {
@@ -631,7 +632,7 @@ func TestTheWriterWaitsForTheEndOfAPush(t *testing.T) {
 	r.checkpoint("3.2", "# 3.2\n")
 	x := newBus(t, r)
 	push := &merges{}
-	x.m.Merges = push
+	x.m.merges = push
 	x.resolved()
 	x.start()
 	push.now, x.vcOps = true, nil
@@ -645,6 +646,10 @@ func TestTheWriterWaitsForTheEndOfAPush(t *testing.T) {
 	x.changed("push.yaml") // a file of no step
 	if got := x.status(); got["3.3"] != state.Green || !slices.Equal(push.heard, []string{"3.1.md", "push.yaml"}) {
 		t.Errorf("after the push: %v; it heard of %v", got, push.heard)
+	}
+	x.write("items", "items/changed") // the index follows the tree again, and names no file
+	if push.heard[len(push.heard)-1] != "any" {
+		t.Errorf("after a change that names no file it heard of %v; want any", push.heard)
 	}
 }
 

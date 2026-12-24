@@ -479,7 +479,7 @@ func (o *Owner) pull() error {
 		o.early = nil
 	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
-		o.merges.Heard(state.UnderWayPath)
+		o.merges.HeardAny()
 		if _, err := inTree(); err != nil {
 			return err
 		}

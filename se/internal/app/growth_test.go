@@ -123,7 +123,7 @@ func TestAStepCostsItsChange(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		stop, err := work.New(p, x.Files, process.Source{}).Run()
+		stop, err := work.New(p, x.Files, process.Source{}, work.NoMerges{}).Run()
 		if err != nil {
 			t.Fatal(err)
 		}

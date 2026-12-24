@@ -24,7 +24,7 @@ func nextAsk(actor, session string) *msg.Request {
 // contract asks next/get on the test hub as caller and checks the guarantee: one answer with a text.
 func contract(t *testing.T, h *hubkit.Hub, caller string, ask *msg.Request) string {
 	t.Helper()
-	m := New(h.Port(), nil, model)
+	m := New(h.Port(), nil, model, NoMerges{})
 	stop, err := m.Serve()
 	if err != nil {
 		t.Fatal(err)
@@ -92,7 +92,7 @@ func TestContractNextRefusesANewerVersion(t *testing.T) {
 	_ = json.Unmarshal(b, &raw)
 	raw["v"] = msg.Version("request") + 1
 	newer, _ := json.Marshal(raw)
-	_, err := New(nil, nil, model).Raw(newer)
+	_, err := New(nil, nil, model, NoMerges{}).Raw(newer)
 	kit.Refused(t, err)
 }
 
@@ -142,7 +142,7 @@ func TestNextNamesTheIssueForWhatNothingNeeds(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		m := New(nil, tree, model)
+		m := New(nil, tree, model, NoMerges{})
 		if got := m.unneededText([]string{"D4", "fee.py"}); got != c.want {
 			t.Errorf("flow %v: %q; want %q", c.flow, got, c.want)
 		}
