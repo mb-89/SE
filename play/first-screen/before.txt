@@ -1,0 +1,211 @@
+=== SCREEN ===
+[Send back] [Park] [Comment] [Bless]
+mb-89/SE #2511 · Implementation: bless the result
+PS3.4 Tools first
+Bottom line
+Implementation: 20% green, 80% yellow, 0% red
+CH8
+The test of tag pushes sets `git.push-dev` to `off`.
+Your last answer: Blessed
+Bless
+Send back
+Comment
+CH9
+The test of the real session stayed out of the repository.
+Bless
+Send back
+Comment
+CH10
+The new guidance stands in `RULES.md` and `se/tests/README.md`.
+Bless
+Send back
+Comment
+CH11
+DV2: a release note now names the new setting, in the `Release-Note` line of a commit of this branch.
+Bless
+Send back
+Comment
+3 grey lines
+Overview: the warning on a raw push to the default branch becomes a refusal that names `se push`.
+Design: one new rule at `block` for a raw push to the default branch, and no hand step that the guard cannot meet.
+Implementation: a raw push of an agent to the default branch is refused with `se push`, and a real agent session has shown it.
+Field report: the proof needed no person, only the story machine and one short real run.
+
+=== SCREEN ===
+[Send back] [Park] [Comment] [Bless]
+mb-89/SE #2524 · Design: bless the plan
+CK2.2 Test branch
+Bottom line
+Design: 35% green, 65% yellow, 0% red
+CH1
+Keep `nodes.go`, delete the package `checks/trace`
+Your last answer: Blessed — Ok. Don't know why but if it serves SPOT ok
+Bless
+Send back
+Comment
+CH2
+A test file with no link at all gets one warning, the one SE has today. The new warning is only for a file that has a link, but not for each test. Example: `test_fee.py` has `serves: R1` above `test_max` and nothing above `test_free`. The new warning names `test_free`. A file `test_other.py` with no `serves:` line gets only the warning of today, `trace.nothing`: "test_other.py has no serves line".
+Your last answer: Sent back — Don't understand. What is trc 001 why is it failed everywhere
+Bless
+Send back
+Comment
+CH3
+One finding per file, and each test is a part of it: a, b, c
+Bless
+Send back
+Comment
+CH4
+Keep the agreed name `trace.test-not-requirement`
+Your last answer: Blessed
+Bless
+Send back
+Comment
+CH5
+A test that names a use case or a story warns
+Your last answer: Blessed — Yes,tests verify reqs not ucs
+Bless
+Send back
+Comment
+CH6
+There is one sample project, not two. It is a tiny invented program that works out the price for parking a car, and it stands only in SE's own tests. R1 there is "a day costs at most 15 euros", D1 is the design of the fee, `fee.py` is the code, and `test_max` tests R1. This issue uses it again and adds one Go test to it. You inspect one text file, with the trace of each requirement. For R1 it says: UC1 above it; D1, `fee.py` and `test_max` below it.
+Your last answer: Sent back — Don't understand. What is the parking fee, why do we need two samples?
+Bless
+Send back
+Comment
+CH7
+CH7: no warning for a requirement that nothing serves yet. The steps before each gate ask for what is due there: done, or in the backlog.
+Bless
+Send back
+Comment
+CH8
+The missing links stand in the list of S, `/se:status S`, in the lines of `/se:status W`. `se check --trace` keeps the verdict per requirement and shows what each design item serves.
+Your last answer: Blessed — I feel like In the bar we already have a command for spec issues, this falls under that. Make it similar to the existing one, but blessed in principlr
+Bless
+Send back
+Comment
+CH9
+A requirement that every package meets stands in the list `cross_cutting` of the plan, and counts as served.
+Your last answer: Blessed
+Bless
+Send back
+Comment
+CH10
+A missing link counts in S and in W
+Bless
+Send back
+Comment
+CH11
+Step 5.6 asks for each quality requirement
+Bless
+Send back
+Comment
+Overview: one trace stays, S lists each link that is missing upwards, and what is missing downwards is asked at the gate.
+Design: delete the unused trace; the one in use warns of each link missing upwards and lists it under S, and the steps before a gate ask for what is due there, done or in the backlog.
+Implementation: not yet
+Field report: not yet
+
+=== SCREEN ===
+[Send back] [Park] [Comment] [Bless]
+mb-89/SE #2597 · Design: bless the plan
+WQ5.6 Fix to a later package
+Bottom line
+Design: 38% green, 63% yellow, -1% red
+CH1
+A line in the text box
+Your last answer: Blessed — I feel every issue has a list o tests/ checks it needs to pass already, this just goes in there. Prose alone is not sufficient. If the feed forward is verify able, add it as test code (red before target is implemented, green after)
+Bless
+Send back
+Comment
+CH2
+A target with a blessed design takes the fix when nothing unblessed is named instead; an agent renews the bless if the change is not substantial
+Your last answer: Sent back — Target that are not blessed should be preferred. If only a blessed design fits, the we need to re bless, which the agent can do itself if the change is not substantial
+Bless
+Send back
+Comment
+CH3
+Works at the bless of a design too
+Your last answer: Blessed
+Bless
+Send back
+Comment
+CH4
+The same fix is known by its issue and its text
+Your last answer: Blessed
+Bless
+Send back
+Comment
+CH5
+The blessed issue names the forward in its answer
+Your last answer: Blessed
+Bless
+Send back
+Comment
+CH6
+The fix becomes a check in row O2
+Bless
+Send back
+Comment
+CH7
+The one who builds the later issue writes the test, first and alone
+Bless
+Send back
+Comment
+CH8
+Substantial means: a choice, an interface, a contract or another check would change, or there is doubt
+Bless
+Send back
+Comment
+CH9
+Another agent than the builder renews the bless
+Bless
+Send back
+Comment
+CH10
+An issue whose build has begun is refused
+Bless
+Send back
+Comment
+Overview: one line at the bless gives a later issue one more check to pass.
+Design: a line of the bless becomes a check of a later issue, a test proves it red and then green, and an agent renews the bless of a design that only gains that check.
+Implementation: not yet
+Field report: not yet
+
+=== SCREEN ===
+[Send back] [Park] [Comment] [Bless]
+mb-89/SE #2759 · Implementation: bless the result
+MOD1.11 Installer outside the system
+Bottom line
+Implementation: 33% green, 33% yellow, 34% red
+F6
+Which tool did you wish for, and where does it belong?
+Bless
+Send back
+Comment
+OP5
+The command line still reads compiled manifests: owned paths, block lists, hook rows, settings, help and commands (`resolve.BuiltinTable`, `resolve.Builtin`). Five parts still run in the daemon's process, not in the module host.
+Bless
+Send back
+Comment
+10 grey lines
+Overview: the installer leaves SE's module, and the hub starts what installed module folders name.
+Design: a second Go module holds the installer, and SE reads installed module folders through doors.
+Implementation: the installer is outside SE, and every module the hub starts is an installed folder that the component list names; the command line's tables follow in MOD1.18.
+Field report: the change was small in the hub and wide in the tests; the command line's tables are the larger half and got their own card.
+
+=== SCREEN ===
+mb-89/SE #3028
+# CK5.9 No two test homes take one port
+
+## Overview
+
+Outcome: a story walk never fails because the home of another test took its port.
+
+The fault: a real-program test fails now and then with "the door refused the hook: 401 Unauthorized wrong token". The work that is checked has no fault.
+
+The evidence: attempt 1 of run 51555476706 failed so in the job "real (ubuntu-latest)", at `stories_test.go:149`, in Story 3 on commit ecec20e6f. Attempt 2 on the same commit passed. The red run cost PG2.1 (#2558) the yes of the person.
+
+The cause, from reading the code: an install takes the first port of 27183 to 27214 on which nobody listens (`localdoor.Choose`). Its hub listens there only later. The lock of the story tests ends before that in Stories 6 and 8, which install and start no hub under the lock. `TestHelpAnswersWithNoHub` stops its hub and frees its port with no lock. A second home can then take the same port with another token. The lock is also a mutex of one test program, so a second program on the machine does not see it.
+
+The repair: one install runs at a time on the machine, under a file lock, until the door of that home answers for its own token. Commit 68b54a50d on `provisional/today` has it. It changes test code only: no test is skipped, weakened or run again until it is green.
+
+

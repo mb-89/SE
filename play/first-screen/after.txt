@@ -1,0 +1,55 @@
+=== SCREEN ===
+mb-89/SE #2511 · the result is ready
+PS3.4 SE refuses an agent's push past the checks
+Today: an agent can push straight to `main` with Git. SE only warns, and the push goes through unchecked.
+After: SE refuses that push and tells the agent to use `se push`, which checks first. Work branches stay free. A project can turn it back into a warning.
+Your yes: puts it into SE. Projects get it with the next release.
+You decide: nothing more. The agent decided 4 details that you would not notice (tap to read).
+Checked: a real agent tried the push and was refused; `main` did not move.
+[Yes] [Send back] [Ask]
+
+=== SCREEN ===
+mb-89/SE #2524 · the plan is ready, after your answer
+CK2.2 The status bar lists what has no requirement
+Today: the status bar counts the specification issues, and no command lists them. A test with no requirement stays unseen when another test in its file has one.
+After: `/se:status S` lists each such test and file, with its repair. A gate opens only when each requirement due there is done or in the backlog.
+Your yes: an agent builds it. You see the result before it goes in.
+You decide: nothing more. The agent decided 11 details (tap to read).
+Since your answer:
+- "What is trc 001, why does it fail everywhere?" It is the old name of the warning "this test file names no requirement". It fails nowhere today.
+- "What is the parking fee, why two samples?" A small invented program in SE's own tests. You never meet it. There is one sample, not two.
+- "A missing part is no error before a gate." Done so: the warning for it is gone, and the gate asks.
+- "Make the list like the existing one." Done so: it stands in `/se:status S`.
+[Yes] [Send back] [Ask]
+
+=== SCREEN ===
+mb-89/SE #2597 · the plan is ready, after your answer
+WQ5.6 You can bless and pass a fix on to a later issue
+Today: a result is good, but one thing should be better later. You bless it and lose the thought, or you send all of it back.
+After: you write one line at your yes, such as `forward to #12: the list needs a search field`. The result is done, and issue 12 must pass that check.
+Your yes: an agent builds it in the cockpit. You see the result before it goes in.
+You decide: nothing more. The agent decided 10 details (tap to read).
+Since your answer:
+- "Prose is not enough, make it a test." Done so: whoever builds issue 12 writes the test first. It is red before the work and green after it.
+- "Prefer an issue that is not blessed yet." Done so: the page names those first.
+- "An agent may renew my yes when the change is small." Done so: small means that only the new check is added. Anything more comes back to you.
+[Yes] [Send back] [Ask]
+
+=== SCREEN ===
+mb-89/SE #2759 · for your information, it waits for nobody
+MOD1.11 The setup installs a part from another repository
+Today: `se.yaml` can list a part from another repository, and the setup does not install it.
+After: the setup installs it, and SE starts it in that project.
+Dropped: the installer as a program of its own. One `RUNME` for all projects replaced it, so that work does not go in.
+Your yes: not needed now. An agent writes a new plan for what is left, and you see that plan.
+You decide: nothing.
+Since your answer:
+- "What do the tests and compiled manifests have to do with it?" Nothing for you. They were rests of the old plan, and they are gone from here.
+
+=== SCREEN ===
+mb-89/SE #3028 · for your information, it waits for nobody
+CK5.9 A check no longer fails when the work is fine
+Today: now and then the check before a merge goes red although the work has no fault. PG2.1 (#2558) lost your yes that way.
+After: this cause is gone. Two test runs on one machine no longer take the same port.
+Your yes: not needed. You would notice nothing, so it goes in when its checks are green.
+You decide: nothing.
