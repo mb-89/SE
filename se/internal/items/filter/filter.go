@@ -1,9 +1,7 @@
 // Package filter reads SE's one filter language into a tree, prints the tree back, and runs it (IT3.1, IT3.2).
 //
-// The language is the Obsidian Bases filter (spike ch5/i2/spikes/filter-bases). Three forms read into the same
-// tree: a Bases statement (Parse), a Bases `filters` YAML value (ParseYAML), and DEC-U5's short form of the search
-// box (Shorthand). Box chooses between the statement and the short form. String prints any tree as a Bases
-// statement, which is the stored form. Run runs a tree over one record.
+// The language is the Obsidian Bases filter (spike ch5/i2/spikes/filter-bases). Two forms read into the same tree: a Bases
+// statement, and DEC-U5's short form of the search box. Box chooses between them. A Runner runs a tree over records.
 package filter
 
 import (

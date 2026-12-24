@@ -233,7 +233,7 @@ type space struct {
 // findings is the family of the findings of every element.
 const findings = "findings/*"
 
-// start reads the findings and follows them until stop.
+// start reads the findings and follows them until the last session of it ends.
 func (sp *space) start() {
 	port, err := sp.place.Hub.Port(ModuleName)
 	if err != nil {
