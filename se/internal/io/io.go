@@ -157,6 +157,10 @@ type Added struct {
 // ErrTooMuch says that there is more to read than the caller wants to read.
 var ErrTooMuch = errors.New("more text than the limit")
 
+// GitHook is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
+// with the ref of the remote, commit and merge with the branch here, record with the line of the message.
+const GitHook = "git hook"
+
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
 // paths of C41 count as ignored, with or without a .gitignore: no answer names them and no commit takes them. Its
 // calls fall in five groups: record, read, branch, combine and exchange (VC1 D1).
@@ -207,9 +211,11 @@ type VersionControl interface {
 	// wanted, 0 for all.
 	Search(ref, line string, most int) ([]Commit, error)
 	// Meet gives the newest commit that both a and b go on from, or ErrNotFound: they share none, also where a shallow clone
-	// is cut before it.
+	// is cut before it. An answer for commits that are named by their IDs may be kept, and then it outlives commits that Git
+	// has removed since (git gc). So it does not tell that a commit is there: Tip does.
 	Meet(a, b string) (id string, err error)
-	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist).
+	// Show gives the bytes of a file as committed at ref, or ErrNotFound (also for a ref that does not exist). The answer for a
+	// commit that is named by its ID may be kept, as in Meet.
 	Show(ref, path string) ([]byte, error)
 	// Files gives the paths of the files committed at ref (the release tree), sorted. A ref "<commit>:<path>" gives
 	// the path itself when it is a file, those below it when it is a folder, and ErrNotFound when it is not there.
@@ -222,6 +228,8 @@ type VersionControl interface {
 	Untracked() ([]string, error)
 	// Staged gives the paths whose staged state differs from HEAD: what a git commit with no path takes.
 	Staged() ([]string, error)
+	// Unstage takes the paths out of what the next commit takes; the files stay as they are.
+	Unstage(paths []string) error
 	// Unmerged gives the files of a merge that Git could not join and that nobody has added since.
 	Unmerged() ([]string, error)
 	// Uncommitted gives what is not committed: the files that Git does not track, and the others that differ from HEAD.
@@ -255,9 +263,9 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
-	// Upstream gives what a pull with no words takes into the local branch b: the remote and the branch there; "" and "":
-	// b has none set.
-	Upstream(b string) (remote, branch string, err error)
+	// PushRemote gives the remote that a push with no words sends the local branch b to; "" when no setting names one, and Git takes
+	// origin.
+	PushRemote(b string) (string, error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
 	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits
@@ -288,6 +296,11 @@ type VersionControl interface {
 
 	// Exchange.
 
+	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
+	// that SE wrote, which its second line tells. other is what the repository has in place of it, and SetHook then
+	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
+	SetHook(name, script string) (other string, err error)
+
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
 	// AddRemote names a remote and its URL. A remote of that name there already is an error (VC1.4).
@@ -313,11 +326,8 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
-	// Hooks gives the folder of hooks that the clone names (core.hooksPath), "" for none, and whether a hook
-	// pre-push stands where Git looks now.
-	Hooks() (folder string, there bool, err error)
-	// SetHooks names the folder of hooks for this clone, and lets Git run the hooks in it.
-	SetHooks(folder string) error
+	// SetConfig writes a setting of Git for this clone; "" takes it away.
+	SetConfig(key, value string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)
 }

@@ -66,28 +66,30 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	return x, tree, g
 }
 
-// indexed gives x with a hub on which the item index of its project answers, as the daemon runs it.
-func indexed(t *testing.T, x sio.IO) sio.IO {
+// testHub gives a hub on a local machine: the open findings live in it (CK1.5).
+func testHub(t *testing.T) sio.Hub { return indexHub(t, nil, nil) }
+
+// withIndex gives x a hub with the item index of its project, for a push of texts that have an ID. The worlds of the other tests
+// do without: a test of faults makes hundreds, and each index stays until its end.
+func withIndex(t *testing.T, x sio.IO) sio.IO {
 	t.Helper()
-	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hubkit.Machine(t, c)
-	b, err := m.Own(c, "test", hubkit.Contracts(t), hub.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(b.Close)
-	itemindex.Serve(t, b, x.Files, x.VCS)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
-	t.Cleanup(h.Close)
-	x.Hub = h
+	x.Hub = indexHub(t, x.Files, x.VCS)
 	return x
 }
 
-// testHub gives a hub on a local machine: the open findings live in it (CK1.5).
-func testHub(t *testing.T) sio.Hub {
+// indexHub is testHub with the item index of the project of tree and g, as the daemon runs it: a push asks it.
+func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hubkit.Machine(t, c)
+	if tree != nil {
+		b, err := m.Own(c, "test", hubkit.Contracts(t), hub.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(b.Close)
+		itemindex.Serve(t, b, tree, g)
+	}
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	return h

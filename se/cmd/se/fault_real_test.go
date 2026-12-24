@@ -74,7 +74,7 @@ func newFaultRig(t *testing.T) *faultRig {
 	for _, kv := range os.Environ() {
 		switch k, _, _ := strings.Cut(strings.ToUpper(kv), "="); {
 		case strings.HasPrefix(k, "XDG_"): // each folder that SE keeps something in is below tmp
-		case slices.Contains([]string{hub.DirEnv, "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE"}, k):
+		case slices.Contains([]string{hub.DirEnv, "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE", "CLAUDECODE"}, k): // the last: its Git is the hand of a person
 		default:
 			r.env = append(r.env, kv)
 		}
@@ -415,6 +415,18 @@ func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
 	for _, k := range hub.ClientEnv() {
 		if bytes.Contains(b, []byte("\x00"+k+"=")) {
 			t.Errorf("the module host has %s of the client that started the hub", k)
+		}
+	}
+}
+
+// SE_REAL=1: the hub ended, as it does overnight, and the first se status starts it again. Its answer has each count that SE
+// can know, and so has the first se findings. Q is none of them: this project has no queue.
+func TestRealTheFirstAnswerAfterTheHubEndedIsWhole(t *testing.T) {
+	r := newFaultRig(t)
+	for _, c := range []struct{ first, want string }{{"status", " S 0 I 0 W 0 E 0 C 0"}, {"findings", "0 open"}, {"status", " S 0 I 0 W 0 E 0 C 0"}} {
+		real.StopHub(r.pid())
+		if out := r.run(c.first); !strings.Contains(out, c.want) || strings.Contains(out, "? open") {
+			t.Errorf("the first se %s: %q; want %q", c.first, out, c.want)
 		}
 	}
 }

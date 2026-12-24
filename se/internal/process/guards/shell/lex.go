@@ -30,16 +30,18 @@ type line struct {
 
 // Simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects that
 // write; Ends gives where each word ends in the line (in runes). A mark of a subshell has no words: Sub is 1 where a
-// subshell starts, -1 where it ends; Block and -Block are the braces of PowerShell. Op is the operator after it, such as && or ;, and "" at the end of the line.
+// subshell starts, -1 where it ends.
 type Simple struct {
 	Words, Redirects []string
 	Ends             []int
 	Sub              int
-	Op               string
 }
 
-// Block marks the start of a block of PowerShell in Simple.Sub.
-const Block = 2
+// Split gives the simple commands of a line as they are written; pwsh: it is one of PowerShell.
+func Split(s string, pwsh bool) ([]Simple, error) {
+	l, err := lex(s, pwsh)
+	return l.simple, err
+}
 
 // errUnparsed is the error of a line with an open quote, substitution or here-string.
 var errUnparsed = errors.New("the command line cannot be parsed")
@@ -82,11 +84,7 @@ func lex(s string, ps bool) (line, error) {
 		}
 		w.text = b.String()
 		number := strings.Trim(w.text, "0123456789-") == ""
-		text := string(rs[start:i])
-		if !strings.Contains(text, "'") {
-			text = strings.ReplaceAll(text, map[bool]string{true: "`\n", false: "\\\n"}[ps], "")
-		}
-		switch {
+		switch text := string(rs[start:i]); {
 		case strings.HasSuffix(op, "&") && len(op) > 1 && number: // `>&1`: the number of a stream is no word
 		case op == "":
 			raw.Words, raw.Ends = append(raw.Words, text), append(raw.Ends, i)
@@ -119,8 +117,6 @@ func lex(s string, ps bool) (line, error) {
 		}
 		r := rs[i]
 		switch {
-		case (!ps && r == '\\' || ps && r == '`') && i+1 < len(rs) && rs[i+1] == '\n': // the line goes on
-			i++
 		case !ps && r == '\\' || ps && r == '`':
 			if i+1 < len(rs) {
 				i++
@@ -142,13 +138,6 @@ func lex(s string, ps bool) (line, error) {
 				return out, errUnparsed
 			}
 			inWord, i = true, j
-		case ps && r == '$' && i+1 < len(rs) && rs[i+1] == '{': // ${env:X}
-			n := slices.Index(rs[i:], '}')
-			if n < 0 {
-				return out, errUnparsed
-			}
-			b.WriteString(string(rs[i : i+n+1]))
-			inWord, i = true, i+n
 		case ps && r == '@' && !inWord && i+1 < len(rs) && (rs[i+1] == '"' || rs[i+1] == '\''):
 			j, ok := hereString(rs, i, &b)
 			if !ok {
@@ -215,14 +204,6 @@ func lex(s string, ps bool) (line, error) {
 			cur = append(cur, word{text: "&"}) // before one: the call operator
 		case r == ';' || r == '&' || r == '|' || r == '\n' || r == '(' || r == ')' || ps && (r == '{' || r == '}'):
 			flush()
-			by := string(r)
-			if strings.ContainsRune("&|;", r) && i+1 < len(rs) && rs[i+1] == r {
-				by += by
-				i++
-			}
-			if n := len(out.simple); n > 0 && (out.simple[n-1].Op == "" || by == ";;") { // not at the start of the line
-				out.simple[n-1].Op = by
-			}
 			switch r {
 			case '\n':
 				i = skipBodies(rs, i, pending)
@@ -231,10 +212,6 @@ func lex(s string, ps bool) (line, error) {
 				out.simple = append(out.simple, Simple{Sub: 1})
 			case ')':
 				out.simple = append(out.simple, Simple{Sub: -1})
-			case '{':
-				out.simple = append(out.simple, Simple{Sub: Block})
-			case '}':
-				out.simple = append(out.simple, Simple{Sub: -Block})
 			}
 		default:
 			b.WriteRune(r)

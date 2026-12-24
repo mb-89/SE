@@ -49,7 +49,7 @@ func (d *Doors) fails(name string, of ...string) error {
 	if len(d.seen) != d.At {
 		return nil
 	}
-	d.Last = fmt.Sprint(name, " (call ", d.At, ")")
+	d.Last = fmt.Sprint(ask, " (call ", d.At, ")")
 	return Err
 }
 
@@ -112,16 +112,17 @@ func Each(t *testing.T, run func(d *Doors), in ...string) {
 
 // Lasting runs the command with no fault, and then once for each thing that it asks a door, with every call that asks it failing: a
 // file that stays closed, a branch that Git cannot read. A second try heals a call that fails once, and not this.
-func Lasting(t *testing.T, run func(d *Doors)) {
+// Each run is a test of its own: the world that it makes is closed at its end, for a hundred open hubs take gigabytes.
+func Lasting(t *testing.T, run func(t *testing.T, d *Doors)) {
 	t.Helper()
 	var good Doors
-	run(&good)
+	run(t, &good)
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
 	var all sync.WaitGroup
 	for _, ask := range slices.Compact(slices.Sorted(slices.Values(good.asks))) {
 		slots <- struct{}{}
 		all.Go(func() {
-			run(&Doors{ask: ask})
+			t.Run(ask, func(t *testing.T) { run(t, &Doors{ask: ask}) })
 			<-slots
 		})
 	}
@@ -147,7 +148,7 @@ func Command(t *testing.T, world func() (x sio.IO, check func(a cli.Answer) erro
 			}
 		}
 		if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, Err.Error()) {
-			t.Errorf("%s fails, and the answer does not say why: %+v", d.Last, a.Note)
+			t.Errorf("%s fails, and the answer does not say why: %+v", d.Last, a)
 		}
 		again := command(x)
 		if err := check(again); err != nil {
@@ -163,6 +164,11 @@ type git struct {
 
 func (g git) Commit(message string, trailers sio.Trailers, paths []string) (r0 string, err error) {
 	if err = g.d.fails("Commit"); err != nil {
+		if f, ok := g.VersionControl.(interface{ Stage(p string) }); ok { // a hook or a key refuses, and git add has run by then
+			for _, p := range paths {
+				f.Stage(p)
+			}
+		}
 		return
 	}
 	return g.VersionControl.Commit(message, trailers, paths)
@@ -308,6 +314,13 @@ func (g git) Staged() (r0 []string, err error) {
 	return g.VersionControl.Staged()
 }
 
+func (g git) Unstage(paths []string) (err error) {
+	if err = g.d.fails("Unstage"); err != nil {
+		return
+	}
+	return g.VersionControl.Unstage(paths)
+}
+
 func (g git) Unmerged() (r0 []string, err error) {
 	if err = g.d.fails("Unmerged"); err != nil {
 		return
@@ -357,11 +370,18 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 	return g.VersionControl.DefaultBranch()
 }
 
-func (g git) Upstream(b string) (r0 string, r1 string, err error) {
-	if err = g.d.fails("Upstream", b); err != nil {
+func (g git) PushRemote(b string) (r0 string, err error) {
+	if err = g.d.fails("PushRemote", b); err != nil {
 		return
 	}
-	return g.VersionControl.Upstream(b)
+	return g.VersionControl.PushRemote(b)
+}
+
+func (g git) SetHook(name, script string) (r0 string, err error) {
+	if err = g.d.fails("SetHook"); err != nil {
+		return
+	}
+	return g.VersionControl.SetHook(name, script)
 }
 
 func (g git) Shallow() (r0 bool, err error) {

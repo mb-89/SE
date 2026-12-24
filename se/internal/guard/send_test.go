@@ -221,7 +221,7 @@ func TestNoFaultLetsAPrivateTextOut(t *testing.T) {
 			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`})
 		},
 	} {
-		faults.Lasting(t, func(d *faults.Doors) {
+		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, tree, g := sending(t, public, false)
 			commit(t, tree, g, "a.md", "by Jane Roe\n", "Fix")
 			_ = tree.Seed("card.md", []byte("# A card\nby Jane Roe\n"))
@@ -244,6 +244,14 @@ func TestCommitAndPushInOneLine(t *testing.T) {
 		far += "git -C /w/r" + strconv.Itoa(i) + " push origin work; "
 	}
 	refusedSend(t, "many folders", call(t, x, far), "fewer folders")
+	many := ""
+	for i := range 40 + 1 {
+		many += "git push origin b" + strconv.Itoa(i) + "; "
+	}
+	refusedSend(t, "many pushes that differ", call(t, x, many), "different pushes")
+	if a := call(t, x, strings.Repeat("git push origin work; ", 100)); a.Kind != cli.Done {
+		t.Errorf("one push many times: %+v; want it read as one", a)
+	}
 	refusedSend(t, "a variable", call(t, x, `git push "$REMOTE" work`), "with no variable")
 	refusedSend(t, "a folder", call(t, x, `cd "$(mktemp -d)" && git push origin work`), "git -C")
 	refusedSend(t, "an address of the call", call(t, x, "git -c remote.origin.pushurl=https://github.com/o/r push origin work"), "no setting of an address")

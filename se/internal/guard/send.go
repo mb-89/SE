@@ -87,10 +87,14 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran
-	from := map[string]bool{} // the folders that something goes out of
+	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran
+	from := map[string]bool{}                          // the folders that something goes out of
+	each, read := map[string]bool{}, map[string]bool{} // the pushes that differ, and those that are read
 	for _, r := range ran {
-		_, pushes := r.Pushed()
+		p, pushes := r.Pushed()
+		if pushes {
+			each[fmt.Sprintf("%q %#v", r.Dir, p)] = true
+		}
 		if _, _, says := r.Says(); pushes || says {
 			from[r.Dir] = true
 		}
@@ -99,11 +103,20 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the line sends from more than %d folders, too much to read before the call", mostFolders), readable,
 			"send from fewer folders in one call"))
 	}
+	if len(each) > mostPushes {
+		return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the line has more than %d different pushes, too much to read before the call", mostPushes), readable,
+			"push several branches with one git push, or make several calls"))
+	}
 	for _, r := range ran {
 		if r.Makes() {
 			made = true
 		}
 		if p, ok := r.Pushed(); ok {
+			key := fmt.Sprintf("%q %#v %t", r.Dir, p, made)
+			if read[key] {
+				continue
+			}
+			read[key] = true
 			if list == nil {
 				given, err := at.Private()
 				if err != nil {
@@ -176,6 +189,9 @@ func cmpDot(dir string) string {
 // mostFolders is from how many folders one call may send: git is asked about each, and the call waits.
 const mostFolders = 10
 
+// mostPushes is how many pushes that differ one call may have: git is asked about each too.
+const mostPushes = 40
+
 // readable is what the guard expects of a send.
 const readable = "the guard reads each text before it goes to a public host"
 
@@ -199,7 +215,7 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 			return nil // git has no place to push to
 		}
 		if branch, no := g.Branch(); no == nil { // as git does: the remote of the branch, else origin
-			if remote, _, err = g.Upstream(branch); err != nil {
+			if remote, err = g.PushRemote(branch); err != nil {
 				return err
 			}
 		}

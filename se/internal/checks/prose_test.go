@@ -231,7 +231,7 @@ func TestProseClosesToolFinding(t *testing.T) {
 func TestAfterRunsProse(t *testing.T) {
 	x, _ := proseWorld(t, "", "# A\n\nThis text leverages the tool.\n"+longSentence+"\n")
 	for _, tool := range []string{"Write", "Edit", "MultiEdit"} {
-		a := After(x, sio.Event{Kind: "post-tool", Name: tool, Args: `{"file_path": "docs/a.md"}`}, nil)
+		a := After(x, sio.Event{Kind: "post-tool", Name: tool, Args: `{"file_path": "docs/a.md"}`}, nil, nil)
 		if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "2 findings\ndocs/a.md:3: chk-011 warning") {
 			t.Fatalf("%s: %+v", tool, a)
 		}

@@ -10,7 +10,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/process/guards/line"
-	"se/internal/process/guards/shell"
 )
 
 // A commit that adds a compiled program, a file over the limit, or more than that in all of generated and binary files, is named
@@ -52,8 +51,7 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		k, _ := shell.KindOf("bash")
-		rd := line.Read(line.Line{Text: c.call, Kind: k}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil, nil)
+		rd := line.Read(line.Line{Text: c.call}, nil, func(p string) (string, bool) { return strings.TrimPrefix(p, "/w/"), true }, nil, nil)
 		files := slices.Concat(slices.DeleteFunc(untracked, func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
 		big, many := Big(x, files, "HEAD", Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
 		cause, remedy := big.Cause+many.Cause, big.Remedy+many.Remedy

@@ -35,11 +35,8 @@ No program called these parts, so nobody sees a change. The commits are on `prov
 | The import of comments by a request of its own, `pages/import`, and by one set of one author; `se form` keeps its import | Comments brought back (#2562), closed | Less weight, 8 |
 | Ways to ask the index of the items beside the filter; a filter from a `.base` file, and a filter written back as text | The index as its own module (#2655), closed | Less weight, 9 |
 
-Two things stay in the code though only tests call them:
-
-- **Work goes on after a stop.** Four functions of `internal/vc`. The open issue on rewriting version control (#2804) decides.
-- **The check of an item against its template when it is written over the hub.** The contract of `items/put` promises it, and no program switches it
-  on. Either a program does, or the promise goes. The editor checks the same items itself.
+One part stays in the code though only tests call it: four functions of `internal/vc`, with which work goes on after a stop. The open issue on
+rewriting version control (#2804) decides.
 
 ## Sentences that no longer hold
 

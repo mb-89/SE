@@ -125,7 +125,7 @@ func benchUses() []learn.Use {
 		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
 			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
-				answer(x, ev, new(testsel.Kept)) // the answer is timed, not used
+				answer(x, ev, new(testsel.Kept), nil) // the answer is timed, not used
 			}
 			return err
 		}},
@@ -231,6 +231,9 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 		}
 		return each(ps, stdin, stdout, stderr, x, alone)
 	}
+	if len(args) > 1 && args[0] == "hook" && state.GitHooks()[args[1]] != "" {
+		return gitHook(x, args[2:], stderr)
+	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
 		return hooked(y, a, strings.Join(args[:min(2, len(args))], " ")).Hook(y.Harness, kind, cmd, stdout, stderr)
@@ -298,7 +301,7 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 		}
 	}
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), Own: own(x),
-		Used: func(name string) { Used(x, "cli", name) }, Theirs: func() bool { return state.Theirs(x) }}
+		Used: func(name string) { Used(x, "cli", name) }, Theirs: func() bool { return state.Theirs(x) }, Begun: func() (bool, string) { return checks.Begun(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
 	}
@@ -450,7 +453,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 	if ev.Cwd != "" {
 		x.Dir = ev.Cwd // a relative path of the event is the event's folder's (C29)
 	}
-	a := answer(x, ev, new(testsel.Kept))
+	a := answer(x, ev, new(testsel.Kept), nil)
 	if ev.Kind == "session-start" {
 		a.Result = strings.Trim(a.Result+"\n"+new(Desk).restored(x, ev).Notice, "\n")
 	}
@@ -458,16 +461,20 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 }
 
 // answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
-func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
+func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		a := state.Start(x, schema(), ev)
+		if line := setHooks(x, ev.Chat); line != "" {
+			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
+		}
+		return a
 	case "session-end":
 		return state.End(x, ev)
 	case "pre-compact":
 		return state.Handover(x) // before a compaction (F5, C39)
 	case "post-tool":
-		return checks.After(x, ev, kept.AfterChange)
+		return checks.After(x, ev, said, kept.AfterChange)
 	}
 	return cli.Result("") // an event with no work for SE: a session keeps the hook rows of the plugin it started with
 }
@@ -487,7 +494,8 @@ type Desk struct {
 	turn  module.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
-	back  sync.Map // the chats whose settings are there, or were restored
+	said  checks.Said // what each chat heard of the findings
+	back  sync.Map    // the chats whose settings are there, or were restored
 }
 
 // restored brings back the settings of a chat before its first prompt or typed command here, for the start of its session can end with no
@@ -520,18 +528,19 @@ const deskTurn = 12 * time.Second
 func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	x = WithCalls(x)
 	if ev.Kind == "post-tool" {
-		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+		return hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "prompt" || ev.Kind == "typed-command" {
 		return d.restored(x, ev)
 	}
 	defer d.turn.Take(x.Clock, deskTurn)()
 	if ev.Kind == "session-start" {
+		d.said.Forget(ev.Chat)
 		if src := state.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
+		out := hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
 		for _, line := range []string{state.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.Trim(out.Notice+"\n"+line, "\n"), strings.Trim(out.Context+"\n"+line, "\n")
 		}
@@ -540,7 +549,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
 	}
-	a := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind)
+	a := hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind)
 	d.noted.Store(a.Kind == cli.Done)
 	a.Result = ""
 	out := a.Event(ev.Kind)

@@ -167,7 +167,7 @@ func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--no-verify", "origin", "work"))
 	r := registered(t, "git.no-verify")
-	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the pre-push checks" ||
+	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the hooks of Git that judge a commit and a push" ||
 		v.Expectation != r.Expectation || v.Remedy != r.Remedy || !strings.Contains(v.Reason, v.Cause) ||
 		!strings.Contains(v.Reason, r.Remedy) || v.Override != `se cfg set guard.git.no-verify off --why "<why>"` {
 		t.Errorf("the verdict: %+v; want let through by git.no-verify with its cause, expectation and remedy", v)
@@ -376,12 +376,48 @@ func TestTheRefusalNamesTheLineOfSE(t *testing.T) {
 		}
 		return ""
 	})
-	for line, want := range map[string]string{"go test -race ./a": "se test a -- -race", "ls; go test -race ./a": "se test a -- -race", "go test ./a": "se test", "git push -f origin work": "push without force"} {
+	for line, want := range map[string]string{"go test -race ./a": "se test a -- -race", "ls; go test -race ./a": "ls; se test a -- -race", "go test ./a": "se test", "git push -f origin work": "push without force"} {
 		ms, err := e.Check(action("agent", "hook", "bash", line))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if v := ms[0].(*msg.Verdict); v.Allow || want != "push without force" && v.Remedy != want || strings.HasPrefix(v.Remedy, "se test") != strings.HasPrefix(want, "se test") {
+		if v := ms[0].(*msg.Verdict); v.Allow || (v.Remedy == want) != (want != "push without force") || want == "push without force" && strings.Contains(v.Remedy, "se test") {
+			t.Errorf("%q: %+v; want the remedy %q", line, v, want)
+		}
+	}
+}
+
+// The remedy is the whole line with the line of SE in it, where the line is plain. Else it is the line of SE alone, and never a line that
+// lost a part.
+// serves: F29.a
+func TestTheRemedyKeepsTheRestOfTheLine(t *testing.T) {
+	e := NewFrom(served(t, "").Port(), Instance, manifests(t)).Instead(func(rule string, words []string, _ Place) string {
+		if rule != "tests.direct" || words[len(words)-1] == "./gone" {
+			return ""
+		}
+		return "se test " + strings.TrimPrefix(words[len(words)-1], "./")
+	})
+	for line, want := range map[string]string{
+		"go vet ./... && go test ./a":                 "go vet ./... && se test a",
+		"go test ./a | tail -8":                       "se test a",
+		"go test ./a 2>&1 | grep -v ok | head -3":     "se test a",
+		"go test ./a | tail -8 && git status":         "se test a && git status",
+		"go test ./a | tee":                           "se test a | tee",
+		"gofmt -l parts;  go vet ./...\ngo test  ./a": "gofmt -l parts; go vet ./...; se test a",
+		"go test ./a && go test ./b;":                 "se test a && se test b",
+		"go test ./a || true":                         "se test a || true",
+		"cd se && go test ./a":                        "cd se && se test a",
+		"go test ./a && echo 'a && b'":                "se test a",
+		"X=1; go test ./a; echo $X":                   "se test a",
+		"go test ./a & ls":                            "se test a",
+		"(go test ./a); ls":                           "se test a",
+		"go test ./a && go test ./gone":               "se test a",
+	} {
+		ms, err := e.Check(action("agent", "hook", "bash", line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v := ms[0].(*msg.Verdict); v.Allow || v.Remedy != want {
 			t.Errorf("%q: %+v; want the remedy %q", line, v, want)
 		}
 	}

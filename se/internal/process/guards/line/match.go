@@ -12,11 +12,10 @@ import (
 // folder ends in "/"), with the rule and the cause and the remedy of its verdict.
 type Entry struct {
 	Rule, Match, Cause, Remedy string
-	// Path is the file that a write names, relative to the repository. Line is the git command that writes the branch or
-	// the tag of the match. "" for any other entry.
+	// Path is the file that a write names, relative to the repository. Line is the git command that writes the branch of the match. "" for
+	// any other entry.
 	Path, Line string
-	Edits      bool   // a path that is guarded against an edit alone (resolve.Pattern)
-	Hint       string // what the remedy says beside: how to write the line plainly
+	Edits      bool // a path that is guarded against an edit alone (resolve.Pattern)
 }
 
 // At gives the entry of a guarded path for a write to the path p that it names.
@@ -25,37 +24,30 @@ func (e Entry) At(p string) Entry {
 	return e
 }
 
-// Hit is an entry a line meets; words are the command. An entry with {dev} or {release} (branch) stands only when
-// the git command writes that branch: names are the branches it writes (as landed gives them), on the branch checked
-// out before it when the line switched (moved). An entry with {tag} stands only when the command writes a tag of the
-// remote: names are what it can write as one (as tagged gives them), and made the tags that the line made before it.
+// Hit is an entry a line meets; words are the command. An entry with a target, {dev} or {release}, stands only when the push
+// names that branch.
 type Hit struct {
 	Entry
 	words  []string
-	branch string
-	names  []string
-	made   []string
-	on     string
-	moved  bool
+	target string
 	Taken  string // the path that the command takes away, with the guarded path in it; "": it writes the guarded path
 }
 
-// The placeholders of a match for the branches a git command writes: the dev branch (the default branch) and the
-// release branch (release.branch); and for any tag that a git push writes.
+// The placeholders of a match for the branch that a git push names as its target: the default branch and the release branch.
 const (
 	devBranch = "{dev}"
 	relBranch = "{release}"
-	anyTag    = "{tag}"
 )
 
 // Match says whether the simple command args, with the variables vars in force, is the command m names: the program,
 // then the first word as the first argument that is no option (git's subcommand after git's own options), then each
-// later word in order anywhere after it. `-c <key>` after git is a setting git gets for the command. branch is the
-// {dev}, {release} or {tag} of m; whether the command writes that is for Standing to find. rest are the arguments
+// later word in order anywhere after it. A program * is each one that does more than show its words (shows). `-c <key>` after git is a
+// setting git gets for the command, and `NAME=` after git a variable that the line empties for it; both do nothing to a command
+// that runs no hook (hookless). target is the {dev} or {release} of m; whether the command writes that is for Standing to find. rest are the arguments
 // after the last word of m: {args} in a cause or a remedy.
-func Match(m string, args []string, vars map[string]string) (ok bool, branch string, rest []string) {
+func Match(m string, args []string, vars map[string]string) (ok bool, target string, rest []string) {
 	words := strings.Fields(m)
-	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] {
+	if len(words) == 0 || len(args) == 0 || shell.Program(args[0]) != words[0] && (words[0] != "*" || shows(args)) {
 		return false, "", nil
 	}
 	rest, words = args[1:], words[1:]
@@ -64,11 +56,21 @@ func Match(m string, args []string, vars map[string]string) (ok bool, branch str
 	}
 	if shell.Program(args[0]) == "git" {
 		sub, after, configs := gitSub(rest)
+		if len(words) > 0 && (words[0] == "-c" || strings.HasSuffix(words[0], "=")) && hookless(sub) {
+			return false, "", nil
+		}
 		for len(words) > 1 && words[0] == "-c" {
 			if !configured(words[1], configs, vars) {
 				return false, "", nil
 			}
 			words = words[2:]
+		}
+		if len(words) == 0 {
+			return true, "", rest
+		}
+		if n, ok := strings.CutSuffix(words[0], "="); ok { // a variable that the line takes away from git
+			v, set := vars[n]
+			return set && v == "", "", rest
 		}
 		rest = after
 		if sub != "" {
@@ -83,8 +85,8 @@ func Match(m string, args []string, vars map[string]string) (ok bool, branch str
 		rest, words = rest[i+1:], words[1:]
 	}
 	for _, w := range words {
-		if w == devBranch || w == relBranch || w == anyTag {
-			branch = w
+		if w == devBranch || w == relBranch {
+			target = w
 			continue
 		}
 		i := slices.IndexFunc(rest, func(a string) bool { return wordIs(w, a) })
@@ -93,15 +95,15 @@ func Match(m string, args []string, vars map[string]string) (ok bool, branch str
 		}
 		rest = rest[i+1:]
 	}
-	return true, branch, rest
+	return true, target, rest
 }
 
 // Meets gives the entry for the simple command args that it matches, with the variables vars in force: {args} in its
 // cause and remedy stands for the arguments after the match, as the person would type them. An entry of a branch meets
-// no command by itself: Standing finds whether the command writes the branch.
+// no command by itself: Standing finds whether the push names it.
 func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
-	ok, branch, rest := Match(e.Match, args, vars)
-	if !ok || branch != "" {
+	ok, target, rest := Match(e.Match, args, vars)
+	if !ok || target != "" {
 		return e, false
 	}
 	r := strings.NewReplacer("{args}", cli.Join(rest))
@@ -109,9 +111,27 @@ func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 	return e, true
 }
 
-// special says whether a word of a match is no plain word: an option, `*`, `+*`, a branch or a tag.
+// hookless says whether the command sub of git runs none of SE's hooks. One that the guard does not know can be an alias of a push.
+func hookless(sub string) bool {
+	return gitReads(sub) || oneOf("add branch checkout fetch remote reset restore switch", sub)
+}
+
+// shows says whether the program of args only shows or searches the words it gets, so that a word there does nothing.
+func shows(args []string) bool {
+	return oneOf("echo printf grep egrep fgrep rg ag ack sed awk cat head tail less gh", shell.Program(args[0])) ||
+		shell.Program(args[0]) == "git" && len(args) > 1 && oneOf("grep log show diff", args[1])
+}
+
+// Harmless says whether the command args changes no file that it names: it shows or searches it, or is SE itself. What it writes
+// all the same (sed -i) the reader of lines knows.
+func Harmless(args []string) bool {
+	return len(args) > 0 && (shows(args) && !oneOf("echo printf gh awk", shell.Program(args[0])) ||
+		oneOf("ls stat wc diff cmp file test [ [[ cd md5sum sha256sum jq cut sort uniq nl bat se", shell.Program(args[0])))
+}
+
+// special says whether a word of a match is no plain word: an option, `*`, `+*` or a branch.
 func special(w string) bool {
-	return strings.HasPrefix(w, "-") || w == "*" || w == "+*" || w == devBranch || w == relBranch || w == anyTag
+	return strings.HasPrefix(w, "-") || w == "*" || w == "+*" || w == devBranch || w == relBranch
 }
 
 // wordIs says whether the argument a is the word w of a match: `*` is any argument that is no option, `+*` one that
@@ -133,15 +153,17 @@ func wordIs(w, a string) bool {
 }
 
 // configured says whether git gets the setting key for the command: by -c or --config-env (configs, as gitSub gives
-// them), or by the variables GIT_CONFIG_KEY_<n> and GIT_CONFIG_PARAMETERS. Keys ignore case.
+// them), or by the variables GIT_CONFIG_KEY_<n> and GIT_CONFIG_PARAMETERS. Keys ignore case. An alias, an included file and
+// another file of settings can hold each key, and the guard opens none of them.
 func configured(key string, configs []string, vars map[string]string) bool {
 	for _, c := range configs {
-		if k, _, _ := strings.Cut(c, "="); strings.EqualFold(k, key) {
+		if k, _, _ := strings.Cut(c, "="); strings.EqualFold(k, key) || oneOf("alias include includeif", strings.ToLower(strings.Split(k, ".")[0])) {
 			return true
 		}
 	}
 	for n, v := range vars {
 		if strings.HasPrefix(n, "GIT_CONFIG_KEY_") && strings.EqualFold(v, key) ||
+			oneOf("GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM", n) && v != "" && v != "/dev/null" ||
 			n == "GIT_CONFIG_PARAMETERS" && strings.Contains(strings.ToLower(v), strings.ToLower(key)) {
 			return true
 		}

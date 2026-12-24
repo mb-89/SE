@@ -40,12 +40,16 @@ type Real struct {
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool
-	alone bool          // a variable that binds git to another repository does not count (Bound)
-	kept  kept          // the kept process of the object reads (kept.go)
-	once  sync.Once     // makes own
-	homes string        // where Keep keeps what git says of a repository, when Memory is not there yet
-	own   *facts        // what git said of the repository, by facts()
-	late  bool          // git did not tell At in time where the repository is
+	alone bool      // a variable that binds git to another repository does not count (Bound)
+	kept  kept      // the kept process of the object reads (kept.go)
+	once  sync.Once // makes own
+	homes string    // where Keep keeps what git says of a repository, when Memory is not there yet
+	own   *facts    // what git said of the repository, by facts()
+	late  bool      // git did not tell At in time where the repository is
+	hooks struct {  // the hooks that r set (SetHook)
+		sync.Mutex
+		set map[string]hook
+	}
 	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
 }
 
@@ -159,10 +163,11 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 			return slices.Contains(Bound(), name)
 		})
 	}
-	if args[0] == "push" { // SE has checked what it pushes: the hook pre-push of the project lets it pass (PS3.3)
+	if args[0] == "push" { // SE has checked what it pushes: the hook pre-push lets it pass (PS3.3)
 		env = append(slices.Clone(env), "SE_PUSH=1")
 	}
-	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
+	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHook).
+	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env, []string{AgentVar + "="})
 	return c
 }
 
@@ -445,7 +450,7 @@ func blob(id string) string {
 }
 
 // Meet: see sio.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
-// A full ID is the one of a commit: Git is asked for it only when it has no answer.
+// A full ID is the one of a commit: Git is asked for it only when it has no answer, and when both are the same one.
 func (r *Real) Meet(a, b string) (string, error) {
 	named := func(ref string) (string, error) {
 		if isID(ref) {
@@ -458,6 +463,9 @@ func (r *Real) Meet(a, b string) (string, error) {
 		return "", err
 	}
 	y, err := named(b)
+	if err == nil && x == y && isID(a) && isID(b) { // nobody has read that it is there
+		return r.Tip(x)
+	}
 	if err != nil || x == y {
 		return x, err
 	}
@@ -484,9 +492,9 @@ func (r *Real) childOf(id, up string) bool {
 }
 
 // bases gives the newest commits that all of ids go on from, the best one first; none where they share none. An answer is kept, so
-// that the next act of a day reads no commit again: it changes only with where the history is cut.
+// that the next act of a day reads no commit again: it changes only with the history that Git shows (seen).
 func (r *Real) bases(ids ...string) ([]string, error) {
-	cut, err := r.Cut()
+	cut, err := r.seen()
 	if err != nil {
 		return nil, err
 	}
@@ -537,7 +545,7 @@ func (r *Real) within(ref string, args []string) (string, bool) {
 	if err != nil || !isRange || a == b {
 		return "", false
 	}
-	cut, err := r.Cut()
+	cut, err := r.seen()
 	if err != nil {
 		return "", false
 	}
@@ -891,6 +899,15 @@ func (r *Real) Staged() ([]string, error) {
 	return names(d), err
 }
 
+func (r *Real) Unstage(paths []string) error {
+	spec := r.pathspec(paths)
+	if spec == nil {
+		return nil
+	}
+	_, err := r.git("", append([]string{"reset", "-q"}, spec...)...)
+	return err
+}
+
 func (r *Real) Unmerged() ([]string, error) {
 	if _, err := r.where(); err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
@@ -957,13 +974,48 @@ func (r *Real) Cut() (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(b)), err
 }
 
-// Upstream: see sio.VersionControl.
-func (r *Real) Upstream(b string) (string, string, error) {
-	c, err := r.config()
+// seen gives a mark of what makes Git show another history than its commits tell: where a shallow clone is cut, the objects
+// that others stand for (git replace), and the older file of grafts. "" for a repository with none of them. What Git says of
+// an ID stands only as long as the mark does.
+func (r *Real) seen() (string, error) {
+	h, err := r.where()
 	if err != nil {
-		return "", "", err
+		return "", err
 	}
-	return c.get("branch." + b + ".remote"), strings.TrimPrefix(c.get("branch."+b+".merge"), "refs/heads/"), nil
+	var is []string
+	add := func(name string, b []byte, err error) error {
+		if errors.Is(err, os.ErrNotExist) || err == nil && len(b) == 0 {
+			return nil
+		}
+		is = append(is, name+" "+string(b))
+		return err
+	}
+	for _, name := range []string{"shallow", "info/grafts", "reftable/tables.list"} { // the last one holds the refs, where no files do
+		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(name)))
+		if err := add(name, b, err); err != nil {
+			return "", err
+		}
+	}
+	const replaced = "refs/replace/"
+	es, _ := os.ReadDir(filepath.Join(h.common, filepath.FromSlash(replaced)))
+	for _, e := range es {
+		b, err := r.read(filepath.Join(h.common, filepath.FromSlash(replaced), e.Name()))
+		if err := add(replaced+e.Name(), b, err); err != nil {
+			return "", err
+		}
+	}
+	packed, err := r.read(filepath.Join(h.common, "packed-refs"))
+	if err == nil && bytes.Contains(packed, []byte(replaced)) {
+		for line := range bytes.Lines(packed) {
+			if bytes.Contains(line, []byte(replaced)) {
+				is = append(is, string(line))
+			}
+		}
+	}
+	if len(is) == 0 {
+		return "", nil
+	}
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(is, "\x00")))), nil
 }
 
 // DefaultBranch: see sio.VersionControl.
@@ -1001,6 +1053,18 @@ func (r *Real) DefaultBranch() (string, string, error) {
 		remote = rs[0]
 	}
 	return branch, remote, nil
+}
+
+// PushRemote: see sio.VersionControl.
+func (r *Real) PushRemote(b string) (string, error) {
+	if _, err := r.where(); err != nil {
+		return "", err
+	}
+	c, err := r.config()
+	if err != nil {
+		return "", err
+	}
+	return cmp.Or(c.get("branch."+b+".pushremote"), c.get("remote.pushdefault"), c.get("branch."+b+".remote")), nil
 }
 
 // New: see sio.VersionControl.

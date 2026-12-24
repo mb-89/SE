@@ -4,7 +4,6 @@ import (
 	"errors"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -21,10 +20,7 @@ import (
 // serves: F15.f, F54.d
 func TestWhereTheFilesOfAReleaseGo(t *testing.T) {
 	const zip, page, pages = "artifacts/v0.1.0/se.zip", "v0.1.0/index.html", "pages v0.1.0 and dev, to "
-	srv := "/srv/down"
-	if runtime.GOOS == "windows" { // there a path without a drive is not absolute
-		srv = "C:/srv/down"
-	}
+	srv := filepath.VolumeName(t.TempDir()) + "/srv/down" // with the drive, where a path without one is not absolute
 	for name, c := range map[string]struct {
 		places, old, now string // release.places, and another setting that is changed
 		says             string // what goes where, or why nothing does
@@ -134,7 +130,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 		if a.Kind != c.kind || !strings.HasPrefix(says, c.says) || c.says == quiet && says != "" {
 			t.Errorf("%s: %+v; want %q", name, a, c.says)
 		}
-		if folder, _, _ := g.Hooks(); folder != "" {
+		if g.Config(OnKey) != "" {
 			t.Errorf("%s: the hook is on", name)
 		}
 	}
@@ -156,13 +152,11 @@ func TestPrePushWithAFault(t *testing.T) {
 		}, inLand)
 	}
 	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
-		x, tree, g := world(t)
-		_ = tree.Seed(attributes, []byte("*.png binary"))
+		x, _, g := world(t)
+		x.Install = "/se"
 		return x, func(cli.Answer) error {
-			b, _ := tree.Read(hookPath)
-			attr, _ := tree.Read(attributes)
-			if folder, _, _ := g.Hooks(); folder != hooksDir || string(b) != hookScript || !strings.HasPrefix(string(attr), "*.png binary\n") || strings.Count(string(attr), hookLine+"\n") != 1 {
-				return errors.New("the hook is not on: " + folder + " " + string(attr))
+			if g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
+				return errors.New("the hook is not on")
 			}
 			return nil
 		}

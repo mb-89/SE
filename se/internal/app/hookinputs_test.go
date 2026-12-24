@@ -59,7 +59,8 @@ func samples() []sample {
 		tool("PreToolUse", "Write", map[string]any{"file_path": "se.yaml", "content": "x"}, nil),
 		tool("PreToolUse", "Read", map[string]any{"file_path": "docs/a.md"}, nil),
 		tool("PreToolUse", "CronCreate", map[string]any{"prompt": "/se:cfg set guard.tests off"}, nil),
-		tool("PostToolUse", "Bash", map[string]any{"command": "ls"}, nil),
+		tool("PostToolUse", "Bash", map[string]any{"command": "python3 set.py se.yaml"}, nil),
+		tool("PostToolUseFailure", "Bash", map[string]any{"command": "python3 set.py se.yaml"}, nil),
 		tool("PostToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
 		start("startup", nil),
 		start("resume", map[string]string{value(checks.FindingsName): restate,
@@ -167,6 +168,12 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 			return new(Desk).Answer(y, ev)
 		}}, true
 	}}
+	if strings.HasPrefix(s.event, "PostToolUse") && s.match == "Bash" { // the sentinel looks for what the call changed since its start
+		b.Route("claude", bytes.Replace(ev, []byte(s.event), []byte("PreToolUse"), 1), func(string) string { return "" })
+		if err := x.Files.Write("se.yaml", []byte("project:\n  name: other\n"), "settings"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out := b.Route("claude", ev, func(string) string { return "" })
 	return m.read, m.wrote || string(out) != "{}"
 }

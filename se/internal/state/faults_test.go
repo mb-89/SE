@@ -112,7 +112,7 @@ uses: {
 
 // Only the merge writes the default branch. While Git does not answer, a step does not either: nobody knows then what is checked out.
 func TestNoFaultLetsAStepWriteTheDefaultBranch(t *testing.T) {
-	faults.Lasting(t, func(d *faults.Doors) {
+	faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 		x, tree, g := project(t, "main")
 		g.InitBare("/far")
 		if err := errors.Join(g.AddRemote("origin", "/far"), g.Push("origin", "main")); err != nil {
@@ -129,7 +129,7 @@ func TestNoFaultLetsAStepWriteTheDefaultBranch(t *testing.T) {
 
 // Work that no remote has is never told as pushed: when Git does not say it, se state fails or says that nobody knows.
 func TestNoFaultTellsThatAllIsPushed(t *testing.T) {
-	faults.Lasting(t, func(d *faults.Doors) {
+	faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 		x, tree, g := project(t, "work")
 		g.InitBare("/far")
 		if err := errors.Join(g.AddRemote("origin", "/far"), g.Push("origin", "main")); err != nil {

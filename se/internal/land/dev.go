@@ -42,7 +42,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
-	if no := unread(x, schema, "se push"); no != nil {
+	if no := unread(x, schema, strings.TrimSuffix("se push --bump "+bump, " --bump ")); no != nil {
 		return *no
 	}
 	work, err := x.VCS.Branch()
@@ -76,11 +76,15 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
 		return stuck(main, err, "se push")
 	}
-	number, stop := raise(x, schema, work, base, bump)
+	file, err := versionFile(x, schema)
+	if err != nil {
+		return *noSettings(err, strings.TrimSuffix("se push --bump "+bump, " --bump "))
+	}
+	number, stop := raise(x, file, work, base, bump)
 	if stop != nil {
 		return *stop
 	}
-	to := target{main: main, remote: remote, far: far, base: base, version: versionFile(x, schema)}
+	to := target{main: main, remote: remote, far: far, base: base, version: file}
 	none, stop := to.leave(x.VCS, work)
 	if none && remote != "" && far != base {
 		if tip, err := x.VCS.Head(base); err != nil {

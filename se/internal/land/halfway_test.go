@@ -14,6 +14,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/state"
 )
 
 // A push or a release can be ended at any moment: Ctrl-C, the time limit of an agent's shell, a full disk, a power loss.
@@ -63,6 +64,11 @@ func (e *ended) Merge(ref, message string, ts sio.Trailers) (id string, conflict
 }
 
 func (e *ended) Commit(message string, ts sio.Trailers, paths []string) (id string, err error) {
+	if e.n+1 == e.at && !e.after { // git add has run when git commit is killed
+		for _, p := range paths {
+			e.Stage(p)
+		}
+	}
 	e.write("commit", func() { id, err = e.Fake.Commit(message, ts, paths) })
 	return id, err
 }
@@ -535,5 +541,56 @@ func TestPushNamesWhatDoesNotComeBack(t *testing.T) {
 		if (a.Kind == cli.Done) == stops || !strings.Contains(said, "; a.md had uncommitted changes that this folder does not show") {
 			t.Errorf("%+v", a)
 		}
+	}
+}
+
+// hooked is a repository whose hook, or whose key, refuses each commit of the program: git add has run by then.
+type hooked struct{ *vcs.Fake }
+
+func (g hooked) Commit(_ string, _ sio.Trailers, paths []string) (string, error) {
+	for _, p := range paths {
+		g.Stage(p)
+	}
+	return "", errors.New("the hook says no")
+}
+
+// A release whose record no commit takes leaves nothing behind: no record that the next commit of the person would take, and the next
+// release does the whole job.
+//
+// serves: F15.e
+func TestAReleaseThatCannotCommitLeavesNoRecord(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	far(t, g)
+	x.VCS = hooked{g}
+	if a, _ := release(x, "y\n"); a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "the hook says no") {
+		t.Fatalf("%+v", a)
+	}
+	untracked, dirty, err := g.Uncommitted()
+	if s, _ := g.Staged(); err != nil || len(untracked)+len(dirty)+len(s) > 0 || fmt.Sprint(g.Branch()) != "main<nil>" {
+		t.Errorf("left behind: %v %v, staged %v, %v", untracked, dirty, s, err)
+	}
+	x.VCS = g
+	a, _ := release(x, "y\n")
+	if err := released("v0.1.0")(x, g, a); err != nil {
+		t.Error(err)
+	}
+}
+
+// A commit that a branch holds is not lost when SE checks out another one, so it stops no release: here a person merged main into release by hand,
+// and SE was ended while it wrote the question.
+//
+// serves: Q19.a
+func TestACommitOfABranchStopsNoRelease(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	if _, _, err := onto(g, "release", "main"); err != nil {
+		t.Fatal(err)
+	}
+	tip, _ := g.Tip("release")
+	dev, _ := g.Tip("main")
+	mustDo(t, mark(x, state.UnderWay{Branch: "main", At: dev, Making: "push main to release"}), g.Checkout(tip))
+	if a, _ := release(x, "y\n"); a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0") {
+		t.Errorf("%+v", a)
 	}
 }

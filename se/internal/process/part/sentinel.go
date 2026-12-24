@@ -16,6 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process/guards/line"
+	"se/internal/process/guards/shell"
 	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/state"
@@ -35,6 +36,13 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
+		unhooked := false
+		if a.Tool != sio.GitHook && a.Act != guard.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
+			// at each call: one can work where no session starts, and a tool can have put its own hook there since
+			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
+			branch, _ := v.Value.(string)
+			unhooked = state.SetHooks(x, branch) != ""
+		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
 			u, c, err := x.VCS.Uncommitted()
@@ -44,25 +52,31 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			is, err := state.Flow(x.VCS)
 			return is || err != nil && wstate.HasFlow(x.Files) // where Git does not say it, the folder does
 		})
-		return guard.Place{IO: x,
+		return guard.Place{IO: x, Unhooked: unhooked,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 				branch, _ := v.Value.(string)
 				return branch
 			},
 			Adds: func(rd line.Reading) (out []line.Entry) {
+				unseen := func(what string, err error) line.Entry {
+					return line.Entry{Rule: checks.GuardMany, Cause: "this commit was not checked for " + what + " (" + vcs.Line(err) + ")", Remedy: "look at what it takes: git show --stat"}
+				}
 				o, err := uncommitted()
 				if err != nil {
-					return []line.Entry{{Rule: checks.GuardMany, Cause: "this commit was not checked for large files, a handover or a retro: Git does not list what changed (" + vcs.Line(err) + ")",
-						Remedy: "look at what it takes: git show --stat"}}
+					return []line.Entry{unseen("large files, a handover or a retro: Git does not list what changed", err)}
 				}
 				// what the commit can take: a file that Git does not track only when the line adds it; the others are staged or known
 				all := slices.Concat(slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), o.changed)
-				if ps, err := checks.Handovers(x, all, "HEAD"); err == nil && len(ps) > 0 {
+				if ps, err := checks.Handovers(x, all, "HEAD"); err != nil {
+					out = append(out, unseen("a handover: Git does not list the last commit", err))
+				} else if len(ps) > 0 {
 					cause, _ := checks.HandoverRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
 				}
-				if ps, err := checks.Retros(x, all, "HEAD"); err == nil && len(ps) > 0 {
+				if ps, err := checks.Retros(x, all, "HEAD"); err != nil {
+					out = append(out, unseen("a retro: Git does not list the last commit", err))
+				} else if len(ps) > 0 {
 					cause, _ := checks.RetroRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
 				}
