@@ -29,7 +29,10 @@ type function struct {
 // on is a function of its receiver and its args alone. The table names it for receivers of the type T; T is any for each type.
 func on[T any](least, most int, run func(x T, a []any) any) function {
 	return function{least, most, func(_ *env, x any, a []any) any {
-		v, _ := x.(T)
+		v, ok := x.(T)
+		if !ok && x != nil { // note and se are objects, and SE runs no method of theirs
+			return errors.New("SE runs no such method of note or se")
+		}
 		return run(v, a)
 	}}
 }
