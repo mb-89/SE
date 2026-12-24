@@ -34,3 +34,12 @@ The tests in `soon_test.go` showed it. The questions of an edit stay in the goro
 **The table of dropped errors** (`se/tests/silent.md`) follows the new names. Its test looks into the new packages too, so no place left its sight.
 Seven places asked in their own words whether a file is gone. They ask `isGone` now, with one row for its reason. So the test names no longer who
 asks it: a new caller of `isGone` gets no row of its own.
+
+**Third part, written new and not joined** (the way of letter b):
+
+- **The line in place of a test command by hand** (`Instead`) had two special cases for the whole project. One rule gives both now.
+- **The breaks:** a value that says nothing is known by its text, `types.ExprString`. The names of the two added files stand where they are written.
+- **A forbidden use** that comes twice is told once, by `slices.Compact` after the sort, and not by a table of its own.
+
+**Fourth part, what stood twice** (the way of letter a): the finding that replaces an open one is closed by `closing`, as every other. `--mutate` with
+`--update` is refused where the other pairs of words are. The words are the same. Outside a Git repository that refusal now comes before the one on Git.

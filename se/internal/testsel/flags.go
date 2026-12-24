@@ -202,16 +202,14 @@ func Instead(x sio.IO, dir string, words []string) string {
 			flags = append([]string{"-run", run}, flags...)
 		}
 	}
-	if len(flags) == 0 && len(names) == 1 && names[0] == "." {
-		return "se test" // what the change touches; the refusal says that se test --all runs every test
-	}
-	if len(names) == 1 && names[0] == "." && len(flags) == 1 && flags[0] == "-v" {
-		return "se test -v"
-	}
-	line := "se test " + cli.Join(names)
+	line, verbose := "se test", ""
 	if i := slices.Index(flags, "-v"); i >= 0 && !slices.Contains(flags, "-args") {
-		line, flags = line+" -v", slices.Delete(flags, i, i+1)
+		verbose, flags = " -v", slices.Delete(flags, i, i+1)
 	}
+	if len(flags) > 0 || !slices.Equal(names, []string{"."}) { // else it takes what the change touches; the refusal says that se test --all runs every test
+		line += " " + cli.Join(names)
+	}
+	line += verbose
 	if len(flags) > 0 {
 		line += " -- " + cli.Join(flags)
 	}

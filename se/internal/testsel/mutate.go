@@ -9,8 +9,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"maps"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -29,11 +29,6 @@ type Break struct {
 	What       string // what the fault does: "gives nothing", "the condition is never true: v > n"
 	id         string // its name in the kept tries: the same as long as the function is the same
 	n          int    // its number in the build
-}
-
-// plainCalls are the calls whose loss is no fault a test can see for certain: locks, waits and test-only marks.
-func plainCalls() []string {
-	return []string{"panic", "Lock", "Unlock", "RLock", "RUnlock", "Done", "Add", "Wait", "Close", "Helper", "Exit", "close"}
 }
 
 // edit inserts text at an offset of a file.
@@ -191,6 +186,9 @@ func writesField(a *ast.AssignStmt) bool {
 	})
 }
 
+// plainCalls are the calls whose loss is no fault a test can see for certain: locks, waits and test-only marks.
+const plainCalls = " panic Lock Unlock RLock RUnlock Done Add Wait Close Helper Exit close "
+
 // calls gives a break for each call among the statements whose results nobody takes, and for each write of a field: it is left out.
 func (b *breaker) calls(list []ast.Stmt) {
 	for _, s := range list {
@@ -201,7 +199,7 @@ func (b *breaker) calls(list []ast.Stmt) {
 				kind, what = "write", "leaves out the write: "
 			}
 		case *ast.ExprStmt:
-			if call, ok := s.X.(*ast.CallExpr); ok && !slices.Contains(plainCalls(), called(call)) {
+			if call, ok := s.X.(*ast.CallExpr); ok && !strings.Contains(plainCalls, " "+called(call)+" ") {
 				kind, what = "call", "leaves out the call: "
 			}
 		}
@@ -228,20 +226,19 @@ func called(c *ast.CallExpr) string {
 // results gives the types of the function's results as written; false when a parameter hides a word of one, so that
 // the body cannot name the type.
 func (b *breaker) results(fn *ast.FuncDecl) ([]string, bool) {
+	if fn.Type.Results == nil {
+		return nil, true
+	}
 	var types []string
 	names := map[string]bool{}
 	for _, l := range []*ast.FieldList{fn.Recv, fn.Type.Params, fn.Type.Results} {
-		if l == nil {
-			continue
-		}
-		for _, f := range l.List {
-			for _, n := range f.Names {
-				names[n.Name] = true
+		if l != nil {
+			for _, f := range l.List {
+				for _, n := range f.Names {
+					names[n.Name] = true
+				}
 			}
 		}
-	}
-	if fn.Type.Results == nil {
-		return nil, true
 	}
 	hidden := false
 	for _, f := range fn.Type.Results.List {
@@ -268,19 +265,14 @@ func givesNothing(body *ast.BlockStmt) bool {
 		return false
 	}
 	return !slices.ContainsFunc(r.Results, func(e ast.Expr) bool {
-		switch e := e.(type) {
-		case *ast.Ident:
-			return e.Name != "nil" && e.Name != "false"
-		case *ast.BasicLit:
-			return e.Value != "0" && e.Value != `""` && e.Value != "``"
-		case *ast.CompositeLit:
-			switch e.Type.(type) {
+		if c, ok := e.(*ast.CompositeLit); ok {
+			switch c.Type.(type) {
 			case *ast.ArrayType, *ast.MapType: // an empty list is not nil
 				return true
 			}
-			return len(e.Elts) > 0
+			return len(c.Elts) > 0
 		}
-		return true
+		return !slices.Contains([]string{"nil", "false", "0", `""`, "``"}, types.ExprString(e))
 	})
 }
 
@@ -290,13 +282,5 @@ func gives(body *ast.BlockStmt, word string) bool {
 		return false
 	}
 	r, ok := body.List[0].(*ast.ReturnStmt)
-	if !ok || len(r.Results) != 1 {
-		return false
-	}
-	id, ok := r.Results[0].(*ast.Ident)
-	return ok && id.Name == word
+	return ok && len(r.Results) == 1 && types.ExprString(r.Results[0]) == word
 }
-
-// switchFile and driverFile are the names of the two files a run adds to a package; no file has them on disk.
-func switchFile(dir string) string { return path.Join(dir, "se_breaks_switch.go") }
-func driverFile(dir string) string { return path.Join(dir, "se_breaks_test.go") }

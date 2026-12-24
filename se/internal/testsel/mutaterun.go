@@ -428,7 +428,8 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 	if err != nil {
 		return ran, nil, err
 	}
-	if err = errors.Join(put(switchFile(w.dirs[ip]), driver.Switch(w.plain[ip].Name, len(all))), put(driverFile(w.dirs[u]), driver.Test(testName, text))); err != nil {
+	if err = errors.Join( // the two files that a run adds to a package; no file has their names on disk
+		put(path.Join(w.dirs[ip], "se_breaks_switch.go"), driver.Switch(w.plain[ip].Name, len(all))), put(path.Join(w.dirs[u], "se_breaks_test.go"), driver.Test(testName, text))); err != nil {
 		return ran, nil, err
 	}
 	leaveOut := map[string]bool{}
@@ -442,11 +443,9 @@ func (w *mutateWorld) drive(ip, u string, files map[string][]byte, all []Break, 
 			return ran, nil, err
 		}
 		for p, b := range broken {
-			if err := put(p, b); err != nil {
-				return ran, nil, err
-			}
+			err = errors.Join(err, put(p, b))
 		}
-		if err := w.overlay(replace); err != nil {
+		if err = errors.Join(err, w.overlay(replace)); err != nil {
 			return ran, nil, err
 		}
 		if r, err = w.goTest(u); err != nil {
@@ -506,10 +505,7 @@ func unbuildable(out string, all []Break, leaveOut map[string]bool) bool {
 }
 
 // mutateAnswer is the answer of `se test --mutate`.
-func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.Writer) cli.Answer {
-	if update {
-		return cli.Refuse(errid.CliUsage, "--mutate and --update do not go together", Usage)
-	}
+func mutateAnswer(x sio.IO, ask Ask, changed []string, progress io.Writer) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no files here, and --mutate needs some in .se/", "run the tests")
 	}

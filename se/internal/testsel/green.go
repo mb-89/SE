@@ -47,15 +47,13 @@ func Departures(step, in string, els []Element, files []string, uses []Use) []ap
 		return api.Finding{Rule: GreenRule, Path: p, Severity: "error", Cause: cause, Remedy: remedy + in + " and run se " + step}
 	}
 	var out []api.Finding
-	said := map[Use]bool{}
 	uses = slices.Clone(uses)
 	slices.SortFunc(uses, func(a, b Use) int { return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.To, b.To)) })
-	for _, u := range uses {
+	for _, u := range slices.Compact(uses) {
 		from, to := ofFolder(els, files, u.From), ofFolder(els, files, u.To)
-		if from == nil || to == nil || from.ID == to.ID || slices.Contains(from.Uses, to.ID) || said[u] {
+		if from == nil || to == nil || from.ID == to.ID || slices.Contains(from.Uses, to.ID) {
 			continue
 		}
-		said[u] = true
 		out = append(out, found(u.From, fmt.Sprintf("forbidden dependency: %s imports %s (%s may not use %s)", u.From, u.To, from.ID, to.ID),
 			"change the code, or change "+from.ID+" in "))
 	}

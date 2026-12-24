@@ -155,11 +155,6 @@ func (o Outcome) suiteOnlyFailed() []string {
 }
 
 // InPlaceOf gives what the suite of a release says of the tests that did not run: its findings take the place of the open ones (C32 error 2).
-func (o Outcome) InPlaceOf(open []api.Finding) (fs []api.Finding) {
-	for _, f := range open {
-		if f.Rule == NotRunRule {
-			fs = append(fs, api.Closed(f.Rule, f.Path))
-		}
-	}
-	return append(fs, o.Found...)
+func (o Outcome) InPlaceOf(open []api.Finding) []api.Finding {
+	return append(closing(open, func(rule string) bool { return rule == NotRunRule }), o.Found...)
 }

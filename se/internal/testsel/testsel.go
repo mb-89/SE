@@ -395,9 +395,10 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		return leg(x, ask.Names, cmp.Or(since, "HEAD"))
 	case dry && (update || mutate):
 		return cli.Refuse(errid.CliUsage, "--dry-run runs nothing, so it does not go with --update or --mutate", Usage)
-	}
-	if update && !ask.named() {
+	case update && !ask.named():
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
+	case update && mutate:
+		return cli.Refuse(errid.CliUsage, "--mutate and --update do not go together", Usage)
 	}
 	live := x.VCS
 	x.VCS = sio.OneLook(live) // until the tests ran
@@ -413,7 +414,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	if mutate {
 		x.VCS = live // it changes files itself
-		return mutateAnswer(x, ask, update, changed, progress)
+		return mutateAnswer(x, ask, changed, progress)
 	}
 	var lines []string
 	if update {
