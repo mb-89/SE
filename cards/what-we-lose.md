@@ -1,8 +1,8 @@
 # What we lose when we delete something
 
 **Bottom line.** SE now says from the trace what a deletion loses, and a push to the default branch stops until a message names the loss.
-Run on the commit that took the web server out, it says: "the part PG1.3 (Save in place: ...) is gone; no program and no test names any more IF5.b
-Fill in: a template form goes out as one HTML file". So it would have named the forms.
+Run on the commit that took the web server out, it says: "the part PG1.3 (Save in place: ...) is gone; people need it for UC15 Build on two fronts, UC17
+Share work for review; no program and no test names any more IF5.b Fill in: a template form goes out as one HTML file". So it would have named the forms.
 That commit went to a branch of work, the trial line. There SE warns and lets the push go. A push to the default branch would have stopped, for the
 message does not name the forms.
 

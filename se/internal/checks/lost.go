@@ -415,7 +415,7 @@ func (s *side) things() []thing {
 	}
 	for _, p := range s.parts {
 		if p.stands {
-			out = append(out, thing{kind: aPart, id: p.ID, title: p.Title + ": " + strings.TrimSuffix(p.Do, "."), serves: p.Serves, programs: p.at, same: p.Title + p.Do})
+			out = append(out, thing{kind: aPart, id: p.ID, title: Node{Text: p.Title + ": " + strings.TrimSuffix(p.Do, ".")}.called(), serves: p.Serves, programs: p.at, same: p.Title + p.Do})
 		}
 	}
 	return append(out, s.registered()...)
@@ -724,8 +724,8 @@ func titled(g *graph, id string) string {
 	return id + " " + n.called()
 }
 
-// says is what the person reads: the thing, who asked for it, what it was for, what is left for that, and the use cases, the stories and the
-// values that counted on it.
+// says is what the person reads: first the thing that is gone, who asked for it, and what people need it for; then what is left for that, the stories
+// and the values.
 func (th thing) says(was, now *side) string {
 	out := th.kind + " " + th.id
 	if th.title != "" {
@@ -767,7 +767,7 @@ func (th thing) says(was, now *side) string {
 	for _, row := range []struct {
 		head string
 		ids  []string
-	}{{"no program and no test names any more ", bare}, {"it served ", left}, {"people need it for ", cases}, {"the stories: ", stories}, {"the values: ", values}} {
+	}{{"people need it for ", cases}, {"no program and no test names any more ", bare}, {"it served ", left}, {"the stories: ", stories}, {"the values: ", values}} {
 		if len(row.ids) > 0 {
 			out += "; " + row.head + few(once(row.ids))
 		}
