@@ -1,17 +1,14 @@
-# One reader of env, sudo, timeout and xargs
+# One table of the options of env, sudo, timeout and xargs
 
-- **What is different:** two tables and two loops took the programs off a line that only run another one. One was for the rules, one for the files. Now
-  `shell.prefixed` does it for both, with the one table of options (`shell.Grammars`, before in `sentinel/line`).
-- **For whom:** an agent, in rare lines:
-  - `env -S'git push --force'` and `env --split-string='git push --force'` are refused now, as `env -S 'git push --force'` was before. They passed.
-  - In a line that such a program itself refuses the reader ends the options elsewhere: `timeout 5 --x ...`, `sudo - ...`, `xargs -k=d {}`. The last one
-    is refused now (`shell.unparsed`) and passed before. A `se` behind `timeout -s 5` with no duration gets the chat.
-- **What stays as it was, on purpose:** the rules do not look behind `doas` and `builtin`, and the reader of files does not look behind `wsl`. See
-  `for-the-owner-sentinel.md`.
-- **The harm** of two readers: a line that one of them reads and the other does not is a way around a rule.
+- **What is different:** two readers take off the programs that only run another one, such as `env` and `sudo`: one for the rules (`stripVars`), one for the files
+  (`strip`). Each had its own list of the options that take a value. Now both ask `shell.Grammars`, which stood in `sentinel/line` before.
+- **For whom:** nobody. No line is judged otherwise.
+- **The two readers stay two.** They differ in lines such as `doas - cp a.txt se.yaml`, `env -S'git push --force'` and `timeout 5 -k 3 cp a.txt se.yaml`. A first
+  version of this branch had one reader: some lines passed that were refused, and others got another rule. The review found it, and it went back.
+- **The harm** of two lists: an option that one of them does not know hides the command behind it from that reader alone.
 - **The one rule:** one table says which options take a value.
 - **What is lost:** nothing.
-- **How it is proved:** 119,353 judgements of the start and of this branch were compared: each line of the tests, each form of `forms_test.go` with
-  each rule, and 45,000 lines made by chance from pieces of shell, Git, gh and the writing programs, in Bash and PowerShell. Two judgements differ, and
-  both are the line with `xargs -k=`.
-- **How it comes back:** `stripVars`, `prefixValues` and `longValue` in `shell.go`, and `strip` in `read.go`, of the start.
+- **How it is proved:** 260,734 judgements of the start and of this branch are the same: the verdict, the rule, the cause, the remedy, the log, the places, the calls of
+  se, `--chat`, and the judgement from a folder of no project. They are each line of the tests, each form of `forms_test.go` with each rule, 45,000 lines made by
+  chance, the lines of the review, and 15 programs such as `env` times 95 forms of their options times 28 acts. The remote was a public one, and one on this computer.
+- **How it comes back:** `prefixValues` and `longValue` in `shell.go` of the start.

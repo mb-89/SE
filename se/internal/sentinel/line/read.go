@@ -526,23 +526,53 @@ func Takes(adds []string, p string) bool {
 }
 
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
-// assignments and the duration of timeout (shell.Strip). The assignments go into vars; `env -u` removes one. chdirs are the folders
-// `env -C` and `sudo -D` (--chdir) move the command to, in their order; outs are the files `time -o` (--output) writes.
+// assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
+// its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
+// command to, in their order; outs are the files `time -o` (--output) writes.
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
-	rest = shell.Strip(args, func(prog string, o shell.Opt) {
-		switch {
-		case o.Name == "=":
-			k, v, _ := strings.Cut(o.Value, "=")
-			vars[k] = v
-		case o.Name == "u" || o.Name == "unset":
-			delete(vars, o.Value)
-		case o.Name == "chdir" || prog == "env" && o.Name == "C" || prog == "sudo" && o.Name == "D":
-			chdirs = append(chdirs, o.Value)
-		case prog == "time" && (o.Name == "o" || o.Name == "output"):
-			outs = append(outs, o.Value)
+	for len(args) > 0 && !shell.Looked(args) {
+		prog := shell.Program(args[0])
+		g := shell.Grammars()[prog]
+		if !g.Prefix {
+			break
 		}
-	})
-	return rest, chdirs, outs
+		args = args[1:]
+		duration := prog == "timeout"
+	options:
+		for len(args) > 0 {
+			opts, n := g.Option(args)
+			if args[0] == "-" || args[0] == "--" {
+				n = 1
+			}
+			if n > 0 {
+				args = args[n:]
+				for _, o := range opts {
+					switch {
+					case o.Name == "u" || o.Name == "unset":
+						delete(vars, o.Value)
+					case o.Name == "S" || o.Name == "split-string":
+						args = append(strings.Fields(o.Value), args...)
+					case o.Name == "chdir" || prog == "env" && o.Name == "C" || prog == "sudo" && o.Name == "D":
+						chdirs = append(chdirs, o.Value)
+					case prog == "time" && (o.Name == "o" || o.Name == "output"):
+						outs = append(outs, o.Value)
+					}
+				}
+				continue
+			}
+			k, v, isSet := assignment(args[0])
+			switch {
+			case isSet:
+				vars[k] = v
+			case duration:
+				duration = false
+			default:
+				break options // the program
+			}
+			args = args[1:]
+		}
+	}
+	return args, chdirs, outs
 }
 
 // unknownDir is the folder of a line after a cd the sentinel cannot follow (cd -, cd with no HOME known).

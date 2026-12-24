@@ -145,10 +145,14 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 		return "", nil, false
 	}
 	c := form.Read(args[2:])
-	for _, o := range c.Opts {
+	for i, o := range c.Opts {
 		k, text, _ := strings.Cut(o.Value, "=") // a field of the API
 		f, file := strings.CutPrefix(text, "@")
 		switch {
+		case o.Name == shell.Word:
+			if args[1] == "gist" && i > 0 { // each word after the verb is a file that it sends
+				texts = append(texts, Said{Name: "file", File: o.Value})
+			}
 		case o.Name == "hostname":
 			host = o.Value
 		case o.Name == "R" || o.Name == "repo":
@@ -166,11 +170,6 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			texts = append(texts, Said{Name: map[bool]string{true: "notes", false: "body"}[o.Name == "notes-file"], File: o.Value})
 		case ghTexts()[o.Name] != "":
 			texts = append(texts, Said{Name: ghTexts()[o.Name], Text: o.Value})
-		}
-	}
-	if args[1] == "gist" { // each word after the verb is a file that it sends
-		for _, w := range c.Plain[min(1, len(c.Plain)):] {
-			texts = append(texts, Said{Name: "file", File: w})
 		}
 	}
 	return host, texts, true

@@ -32,7 +32,7 @@ func Grammars() map[string]Grammar {
 		"builtin": {Long: run, Prefix: true}, "time": {Short: "fo", Long: run, Prefix: true},
 		"sudo": {Short: "ugCDhprtU", Long: run, Prefix: true}, "doas": {Short: "uC", Long: run, Prefix: true},
 		"xargs": {Short: "IndLPsaE", Long: run, Prefix: true}, "stdbuf": {Short: "ioe", Long: run, Prefix: true},
-		"wsl": {Short: "deu", Long: run + " distribution exec", Prefix: true},
+		"wsl": {Short: "deu", Long: run + " distribution exec"}, // the rules alone look behind it (stripVars)
 
 		"cp": {Short: "St", Long: writer}, "mv": {Short: "St", Long: writer}, "ln": {Short: "St", Long: writer},
 		"install": {Short: "gmoSt", Long: writer}, "rsync": {Short: "efBMT", Long: writer + " link-dest"},
@@ -64,6 +64,9 @@ func Grammars() map[string]Grammar {
 
 // Opt is one option as a command gives it: its name (a letter, or a long name without the dashes) and its value.
 type Opt struct{ Name, Value string }
+
+// Word is the name of a plain word among the options of a Single program: gh gist sends its words and its options in their order.
+const Word = " "
 
 // Command is the arguments of a command read by its grammar: its options in order, its plain words, and whether
 // "--" ended the options.
@@ -139,6 +142,9 @@ func (g Grammar) Read(args []string) Command {
 		opts, n := g.Option(args[i:])
 		if n == 0 {
 			c.Plain = append(c.Plain, args[i])
+			if g.Single {
+				c.Opts = append(c.Opts, Opt{Word, args[i]})
+			}
 			continue
 		}
 		c.Opts = append(c.Opts, opts...)
