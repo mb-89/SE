@@ -334,8 +334,11 @@ func (h held) RemoveAll(dir, by string) error {
 // serves: F11.j
 func TestTheListSaysWhatDoesNotRun(t *testing.T) {
 	p := editableWorld(t, echoList)
+	if a := p.done("install"); !warned(a, "echo is missing, and this project needs it") {
+		t.Errorf("the setup, named and not here: %+v", a)
+	}
 	if a := p.done("list"); !warned(a, "echo is missing, and this project needs it") {
-		t.Errorf("named and not here: %+v", a)
+		t.Errorf("the list, named and not here: %+v", a)
 	}
 	p.write("/h/echo/module.yaml", "template: manifest/1\nelement: echo\n")
 	if a := p.done("install", "--editable", "/h/echo"); !warned(a, "echo "+idle, "se help add component") {
@@ -353,7 +356,7 @@ func TestTheListSaysWhatDoesNotRun(t *testing.T) {
 		t.Errorf("off, and not yet: %s", a.Result)
 	}
 	p.done("upgrade")
-	if a := p.done("list"); !strings.HasSuffix(strings.Split(a.Result, "\n")[0], "): off (component.echo)") {
+	if a := p.done("list"); !strings.Contains(a.Result, "): off (component.echo)\n") {
 		t.Errorf("off: %s", a.Result)
 	}
 }
