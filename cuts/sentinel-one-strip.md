@@ -10,5 +10,5 @@
 - **What is lost:** nothing.
 - **How it is proved:** 260,734 judgements of the start and of this branch are the same: the verdict, the rule, the cause, the remedy, the log, the places, the calls of
   se, `--chat`, and the judgement from a folder of no project. They are each line of the tests, each form of `forms_test.go` with each rule, 45,000 lines made by
-  chance, the lines of the review, and 15 programs such as `env` times 95 forms of their options times 28 acts. The remote was a public one, and one on this computer.
+  chance, the lines of the review, and 15 programs such as `env` times 111 forms of their options times 28 acts. The remote was a public one, and one on this computer.
 - **How it comes back:** `prefixValues` and `longValue` in `shell.go` of the start.
