@@ -5,7 +5,7 @@ import (
 )
 
 // This file reads the facets that a requirement item has in its front matter (PS2.7). The ID of a facet is the ID of the
-// requirement, a dot and its letter. The rules between two facets are in the package index.
+// requirement, a dot and its letter. The rules between two facets are in the package part.
 
 // requirementTemplate is the template whose items have facets.
 const requirementTemplate = "requirement"

@@ -1,4 +1,4 @@
-package index
+package part
 
 // This file answers items/query (IT3.2, IF4.e, Q21.b): the items of a template that a filter matches, from the
 // warm index. The filter is the one language of IT3.1, in the short form or in Bases; filter.Run runs it over each

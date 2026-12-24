@@ -37,8 +37,8 @@ func catalog(installed fs.FS) (msg.Names, []*resolve.Manifest, error) {
 const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
-func languageServer(h module.Host) *lsp.Server {
-	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
+func languageServer(h module.Host, check lsp.Check) *lsp.Server {
+	return lsp.New(lsp.Options{Check: check, Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
 			at := vcs.At(dir)
 			if !at.Known() { // git did not say in time

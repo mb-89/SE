@@ -14,7 +14,7 @@ import (
 
 // The tests of a project as its files hold them. A project that SE did not make has them too: a test names the
 // requirement it checks in a comment line `serves: <id>`. The requirements themselves the Items element reads
-// (items.Requirements), which holds the one rule of what defines an ID.
+// (items.Definitions), which holds the one rule of what defines an ID.
 
 // Requirement is one requirement as the Items element reads it.
 type Requirement = items.Requirement

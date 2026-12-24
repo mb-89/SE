@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/lsp"
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/msg"
@@ -37,6 +38,8 @@ type Commands struct {
 	ReleaseDue func() func(x sio.IO) (bool, error)
 	// Mark reads the mark of the backlog on a page (F53.a).
 	Mark doors.Reader
+	// CheckText checks a page that an editor did not save yet.
+	CheckText lsp.Check
 }
 
 // Desk answers the start and the end of a session, a compaction and an edit in one project.

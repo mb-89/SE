@@ -1,4 +1,4 @@
-package index
+package part
 
 // This file answers items/get and items/put (IT1.3): read one item from the warm index, and write an item in a
 // path that the caller owns, or the answer fields of a returned form. The proof of the writer is the hub's stamp
@@ -97,8 +97,8 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 			stop()
 		}
 	}
-	for _, q := range requests() {
-		stop, err := p.Answer(q.name, ask)
+	for _, name := range []string{GetName, items.PutName, items.QueryName, RequirementsName, items.IDsName, items.SinceName} {
+		stop, err := p.Answer(name, ask)
 		if err != nil {
 			stopAll()
 			return nil, err
@@ -170,7 +170,7 @@ func (q request) check(r *msg.Request) error {
 		}
 	}
 	for _, k := range q.texts {
-		if v, err := textArg(r, k); err != nil || v == "" {
+		if v, _ := r.Args[k].(string); v == "" {
 			return noText(r, k)
 		}
 	}

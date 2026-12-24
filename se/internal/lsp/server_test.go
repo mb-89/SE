@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"se/internal/io/clock"
+	"se/internal/items/part"
 	"se/internal/msg"
 	"se/internal/testkit/hubkit"
 )
@@ -44,7 +45,7 @@ func newWorld(t *testing.T, tops ...string) *world {
 	for _, top := range tops {
 		w.hubs[top] = hubkit.New(t, "sentinel")
 	}
-	w.s = New(Options{Version: "9.9", Clock: w.clock, Catalog: names(t),
+	w.s = New(Options{Version: "9.9", Check: part.CheckText, Clock: w.clock, Catalog: names(t),
 		At: func(dir string) (Place, bool, bool) {
 			w.asks = append(w.asks, dir)
 			for top, h := range w.hubs {

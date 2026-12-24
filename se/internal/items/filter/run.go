@@ -338,8 +338,8 @@ func (e *env) call(n *Node) (any, error) {
 	if len(a) < f.least || f.most >= 0 && len(a) > f.most {
 		return nil, runErr(fun.At, "%s() takes %d to %d args, not %d", fun.Text, f.least, f.most, len(a))
 	}
-	v, err := f.run(e, x, a)
-	if err != nil {
+	v := f.run(e, x, a)
+	if err, bad := v.(error); bad {
 		return nil, runErr(fun.At, "%s(): %v", fun.Text, err)
 	}
 	return v, nil

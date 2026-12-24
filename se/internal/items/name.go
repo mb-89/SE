@@ -4,7 +4,7 @@ package items
 // and write as it; no other package names it.
 const ModuleName = "items"
 
-// The requests of the element that a program outside asks by name; what answers them is the package index.
+// The requests of the element that a program outside asks by name; what answers them is the package part.
 const (
 	PutName   = "items/put"
 	QueryName = "items/query" // the items that a filter matches

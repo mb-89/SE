@@ -1,4 +1,4 @@
-package index
+package part
 
 // This file keeps the warm index fresh while SE runs (IT1.2, IT1 D4, Q21.d, Q21.e). A file watcher (the door
 // se/internal/io/watch) reports the paths that change. The first event of a burst arms a timer of Window on the
@@ -227,7 +227,8 @@ func (w *Watcher) use(src sio.Watcher) {
 // follow takes the changes of src in until Close, or until src ends.
 func (w *Watcher) follow(source sio.Watcher) {
 	pending, lost, failed := map[string]bool{}, false, false
-	due := false // the timer fired
+	due := false  // the timer fired
+	var bad error // of the last burst
 	var timer <-chan time.Time
 	arm := func(d time.Duration) {
 		timer = w.o.Clock.After(d)
@@ -235,10 +236,10 @@ func (w *Watcher) follow(source sio.Watcher) {
 			w.o.armed <- struct{}{}
 		}
 	}
-	flush := func(waited bool) error {
-		due = false
+	flush := func(waited bool) {
+		due, bad = false, nil
 		if timer == nil { // nothing came since the last burst
-			return nil
+			return
 		}
 		b := w.flush(pending, lost, waited)
 		// No later event tells what a burst with an error missed: the next one reads all that differs. It comes in a minute at
@@ -251,12 +252,13 @@ func (w *Watcher) follow(source sio.Watcher) {
 		if w.o.OnBurst != nil {
 			w.o.OnBurst(b)
 		}
-		return b.Err
+		bad = b.Err
 	}
 	take := func(c sio.Change) {
 		switch {
 		case c.Mark > 0: // a Fresh waits: the burst ends now
-			w.reached(c.Mark, flush(true))
+			flush(true)
+			w.reached(c.Mark, bad)
 			return
 		case c.Lost:
 			lost = true
@@ -276,7 +278,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 		case c, ok = <-src: // the events that are queued when the timer fires belong to its burst
 		default:
 			if due {
-				_ = flush(false)
+				flush(false)
 			}
 			select {
 			case <-w.stop:

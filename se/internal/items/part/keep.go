@@ -1,4 +1,4 @@
-package index
+package part
 
 // This file runs the element for one workspace: the index, its watcher and the answers. The daemon starts it at once
 // for an SE project, so that the first ask finds the index warm; a process with no daemon starts it at the first ask.

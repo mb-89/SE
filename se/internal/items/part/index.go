@@ -1,6 +1,8 @@
-// Package index is the running part of the Items element (IT1). This file is its warm index (IT1.1, DEC-4a): every Markdown file of the
-// project in memory, read at start through the version control element (vc/read) and kept on disk in the state
-// folder, so that the next start reconciles instead of rebuilding.
+// Package part is the running part of the Items element (IT1). It is a package of its own: the reader of a page is a library of
+// other modules.
+//
+// This file is its warm index (IT1.1, DEC-4a): every Markdown file of the project in memory, read at start through the version
+// control element (vc/read) and kept on disk in the state folder, so that the next start reconciles instead of rebuilding.
 //
 // The index holds the working tree. vc/read names the files at a base commit and the paths that differ from it; the
 // index reads them from the working tree. The saved index keeps the base and the paths that differed. At the next
@@ -8,7 +10,7 @@
 //
 // A change of one file costs that file (put, drop): the lookups change for its own keys only. What needs the whole
 // index, the links to an item and the text of a search, is made at the first query that asks for it (derived.go).
-package index
+package part
 
 import (
 	"cmp"

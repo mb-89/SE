@@ -7,4 +7,4 @@
 - **The harm it prevents:** an editor shows what is no longer true.
 - **The one rule:** what a text alone says of itself comes from the open text; the rest comes from the daemon.
 - **What is lost:** nothing.
-- **How it comes back:** revert `server.go`, and `TextRules` in `findings.go`.
+- **How it comes back:** revert `server.go`, and `CheckText` in `findings.go`.

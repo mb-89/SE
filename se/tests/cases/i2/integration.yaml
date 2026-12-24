@@ -69,7 +69,7 @@
   text: 'IT10 (F44.d): given a requirement item with a wrong type, an unknown field and a missing required field; when the item check runs from the shell, from a hook and from the language server; then each gives the same three errors, one per field, with Q5'
   serves: [IT10, F44.d]
   proof:
-    - internal/items/index::TestItemFindingsPerField
+    - internal/items/part::TestItemFindingsPerField
     - cmd/se::TestRealTheLanguageServer
   note: 'the editor, se status and the hook of a session name the same three faults of one file'
 - id: IT11

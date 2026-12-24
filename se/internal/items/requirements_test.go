@@ -9,6 +9,15 @@ import (
 	"se/internal/vc"
 )
 
+// Requirements gives the requirements of the page p, in their order, and each other thing with an ID that the page defines and
+// that is no item of its own; none for a page in the backlog.
+func Requirements(p string, b []byte) []Requirement {
+	if headOf(b).state == Backlogged {
+		return nil
+	}
+	return slices.DeleteFunc(Definitions(p, b), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
+}
+
 // texts gives "<id>@<line>=<text>" of each requirement of the page.
 func textsOf(md string) string {
 	var out []string

@@ -121,7 +121,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		Clock: clock.Real{}, Session: h.Session, Paths: new(sync.Map), Seen: below(h, above),
 		Missed: &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }},
 		Holder: world.Disk(h.Memory, env, "").Holder, At: at}
-	editors := languageServer(h)
+	editors := languageServer(h, c.CheckText)
 	stop, err := localdoor.OpenReal(env, socket, files.WritePrivate, map[string]localdoor.Route{"hook": b.Route, "lsp": editors.Route}, h.Touch,
 		func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 	return func() { // first the posts that wait for a finding: the door waits for each post in hand

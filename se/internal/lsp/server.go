@@ -1,7 +1,7 @@
 // Package lsp is SE's language server (CK6.1, DEC-8b): an editor shows the findings that the daemon keeps, and what is wrong
 // with the text of an item before it is saved. The editor starts `se lsp`, which forwards its messages to the route of this
 // server in the daemon (localdoor.LSP), so many editors share one daemon. The server checks nothing that the daemon checks:
-// it reads findings/*. Of a text that is not saved it runs the one check of the Items element (index.CheckText).
+// it reads findings/*. Of a text that is not saved it runs the one check of the Items element (Check).
 package lsp
 
 import (
@@ -16,7 +16,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/localdoor"
 	"se/internal/items"
-	"se/internal/items/index"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -39,6 +38,10 @@ type Place struct {
 	Files sio.Files // for the templates of the project and the kept versions; nil: only the templates that SE brings
 }
 
+// Check gives what is wrong with the text of the item at the path p, which is not saved yet, and the rules by which a text alone
+// says that. docs has the templates.
+type Check func(p string, text []byte, docs *sedoc.Service) (found []msg.Finding, rules []string)
+
 // Options are what the server needs of its host.
 type Options struct {
 	// At gives the workspace of a folder of the editor. ok is false when the folder is in none; again says that it may be in
@@ -46,6 +49,7 @@ type Options struct {
 	At func(dir string) (p Place, ok, again bool)
 	// Catalog gives the standard names and the modules of SE, for the offers in se.yaml; nil: no offer.
 	Catalog func() (msg.Names, []*resolve.Manifest, error)
+	Check   Check
 	Version string
 	Clock   sio.Clock
 	// Pause is the time between two reads of the findings: a check of the whole tree writes them many times.
@@ -596,9 +600,10 @@ func (c *session) publish(sp *space, p string) {
 		sp.docs.Own() // a changed template of the project counts from this text on
 		// An item can name a template that nothing reads yet, and se check does not mark it: the daemon alone says that a
 		// template is unknown.
-		said := func(f msg.Finding) bool { return slices.Contains(index.TextRules(), f.Rule) }
+		own, rules := c.s.o.Check(p, []byte(d.text), sp.docs)
+		said := func(f msg.Finding) bool { return slices.Contains(rules, f.Rule) }
 		fs = slices.DeleteFunc(slices.Clone(fs), said)
-		for _, f := range index.CheckText(p, []byte(d.text), sp.docs) {
+		for _, f := range own {
 			if said(f) {
 				fs = append(fs, f)
 			}

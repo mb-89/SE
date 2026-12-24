@@ -1,4 +1,4 @@
-package index
+package part
 
 // This file answers files/since: which files of the project changed after a change that the caller names, and which IDs
 // came or went with them. The index is the one follower of the files. Who keeps something per file asks here, and

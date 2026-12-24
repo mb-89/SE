@@ -1,4 +1,4 @@
-package index
+package part
 
 // This file gives the Items element's own findings: a wiki link that reaches no item, a link by a file name that several
 // files have, and front matter that is not YAML (IT1.5, F31.e); the fields of an item (PS2.2, F44.d); and the version of its
@@ -223,23 +223,20 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	return out
 }
 
-// TextRules are the rules by which one text alone says what is wrong with it. That a template is unknown, the project says.
-func TextRules() []string {
-	return []string{RuleUnreadable, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing, RuleFacet}
-}
-
 // CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front
-// matter that is no YAML, and what the template check of the Reporter finds with the templates that docs has.
-func CheckText(p string, text []byte, docs *sedoc.Service) []msg.Finding {
+// matter that is no YAML, and what the template check of the Reporter finds with the templates that docs has. rules are those by
+// which a text alone says what is wrong with it. That a template is unknown, the project says.
+func CheckText(p string, text []byte, docs *sedoc.Service) (fs []msg.Finding, rules []string) {
+	rules = []string{RuleUnreadable, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing, RuleFacet}
 	e := parse(p, text)
-	if e.Problem != "" {
-		return []msg.Finding{unreadable(p, e.Problem)}
-	}
-	if e.Template == "" {
-		return nil
+	switch {
+	case e.Problem != "":
+		return []msg.Finding{unreadable(p, e.Problem)}, rules
+	case e.Template == "":
+		return nil, rules
 	}
 	t, err := docs.ItemTemplate(e.Template)
-	return checkItem(docs, e, t, err)
+	return checkItem(docs, e, t, err), rules
 }
 
 // unreadable is the finding of front matter that cannot be read.

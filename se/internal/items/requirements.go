@@ -82,16 +82,6 @@ var (
 	noID = regexp.MustCompile(`^(?:UTF|ISO|SHA|RFC|MD|IPv|IP|HTTP|AES|X|WCAG|IEEE|EN|DIN)[-_]?\d`)
 )
 
-// Requirements gives the requirements of the Markdown page p, in their order, and each other thing with an ID that the page
-// defines and that is no item of its own.
-func Requirements(p string, b []byte) []Requirement {
-	h := headOf(b)
-	if h.state == Backlogged {
-		return nil
-	}
-	return slices.DeleteFunc(read(p, b, h, nil, nil), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
-}
-
 // pageKind gives the kind of what a page or a section with the name lists; "" for none.
 func pageKind(name string) string {
 	switch {

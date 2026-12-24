@@ -54,6 +54,7 @@ imports:
     - internal/agent/bridgehead
     - internal/cli
     - internal/items
+    - internal/items/part
     - internal/learn
     - internal/learn/retro
     - internal/log
@@ -85,6 +86,7 @@ imports:
     - internal/install
     - internal/items
     - internal/items/filter
+    - internal/items/part
     - internal/land
     - internal/learn
     - internal/learn/notes

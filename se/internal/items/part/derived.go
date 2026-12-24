@@ -1,4 +1,4 @@
-package index
+package part
 
 // This file holds what a query makes of the whole index on its first use and keeps: a change of an item that no query
 // follows costs nothing here.
