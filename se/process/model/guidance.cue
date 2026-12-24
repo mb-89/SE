@@ -1,6 +1,6 @@
 // Guidance per step (PS1.2, F8.a, DEC-6b, DEC-6e): tags pick a use's notes, CUE orders them and checks the pins.
 // Go fills `uses` (each use's tags), `notes` (keyed by the note's file below guidance/) and `pins`, and reads
-// `resolved`, `orphans` and `names`.
+// `resolved` and `orphans`; it leaves out two notes of one name.
 package model
 
 import (
@@ -43,11 +43,6 @@ notes: [string]~(F,_): #Note & {file: F}
 pins: [string]: [string]: string
 // Go sets pinned when a pins file exists: with none, nothing is pinned yet and nothing drifts.
 pinned: bool | *false
-
-// Two notes of one name conflict here.
-names: {for f, n in notes {
-	(n.name): f
-}}
 
 // A note reaches a use that has all of its tags; general before specific: fewer tags first, then by name. Uses with
 // the same tags get the same notes, so the notes are picked once per tag set.

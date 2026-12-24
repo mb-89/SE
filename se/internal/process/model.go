@@ -9,7 +9,6 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -73,14 +72,9 @@ func (m *StepModel) Rows() map[string][]string {
 	if m == nil {
 		return nil
 	}
-	out := map[string][]string{}
-	for k, v := range map[string][]string{"suppliers": m.Suppliers, "inputs": m.Inputs, "process": m.Process,
-		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why, "skip": m.Skip} {
-		if len(v) > 0 {
-			out[k] = v
-		}
-	}
-	if len(out) == 0 {
+	out := map[string][]string{"suppliers": m.Suppliers, "inputs": m.Inputs, "process": m.Process,
+		"outputs": m.Outputs, "customers": m.Customers, "enablers": m.Enablers, "why": m.Why, "skip": m.Skip}
+	if maps.DeleteFunc(out, func(_ string, lines []string) bool { return len(lines) == 0 }); len(out) == 0 {
 		return nil
 	}
 	return out
@@ -119,51 +113,41 @@ const schemaFile = "model/step.cue"
 // built into SE never changes, so a program loads it once: every caller gets the same model, which nobody changes.
 func Load(fsys fs.FS) (*Model, []msg.Finding) {
 	if fsys == processfiles.Full {
-		m, fs := builtin().full()
+		m, fs := fullProcess()
 		return m, slices.Clone(fs)
 	}
 	return loadAll(fsys)
 }
 
-// builtIn is what is worked out from the processes built into SE, each part once, when somebody asks for it.
-type builtIn struct {
-	full, installed, small func() (*Model, []msg.Finding) // the full process as it is written, and each size as it is installed
-	steps                  func() []string                // the ids of the full process
-}
-
-var builtin = sync.OnceValue(func() *builtIn {
-	b := &builtIn{steps: sync.OnceValue(func() []string { return ids(processfiles.Full) })}
-	b.full = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
-	knows := func(load func() (*Model, []msg.Finding), others func() []string) func() (*Model, []msg.Finding) {
-		return sync.OnceValues(func() (*Model, []msg.Finding) {
-			m, found := load()
-			if !hasError(found) {
-				m = knowsSteps(m, others())
-			}
-			return m, found
-		})
+// What is worked out from the processes built into SE, each part once, when somebody asks for it: the full process as it is written,
+// the ids of its steps, and each size as it is installed.
+var (
+	fullProcess = sync.OnceValues(func() (*Model, []msg.Finding) { return loadAll(processfiles.Full) })
+	fullSteps   = sync.OnceValue(func() []string { return ids(processfiles.Full) })
+	installed   = map[string]func() (*Model, []msg.Finding){
+		Full:  sizes(fullProcess, func() []string { return ids(processfiles.Small) }),
+		Small: sizes(func() (*Model, []msg.Finding) { return loadAll(processfiles.Small) }, fullSteps),
 	}
-	b.installed = knows(b.full, func() []string { return ids(processfiles.Small) })
-	b.small = knows(func() (*Model, []msg.Finding) { return loadAll(processfiles.Small) }, b.steps)
-	return b
-})
+)
+
+// sizes gives the process of load as it is installed: it knows the steps of the other size.
+func sizes(load func() (*Model, []msg.Finding), others func() []string) func() (*Model, []msg.Finding) {
+	return sync.OnceValues(func() (*Model, []msg.Finding) {
+		m, found := load()
+		if !hasError(found) {
+			m = knowsSteps(m, others())
+		}
+		return m, found
+	})
+}
 
 func loadAll(fsys fs.FS) (*Model, []msg.Finding) {
-	files, fs := read(fsys)
-	if fs != nil {
-		return &Model{}, fs
-	}
-	return load(files)
-}
-
-// read gives the process files, or the finding why they cannot be read.
-func read(fsys fs.FS) ([]file, []msg.Finding) {
-	files, err := cueFiles(fsys)
+	files, err := read(fsys)
 	if err != nil {
-		return nil, []msg.Finding{finding(ruleModel, ".", 0, "the process files cannot be read: "+err.Error(),
+		return &Model{}, []msg.Finding{finding(ruleModel, ".", 0, "the process files cannot be read: "+err.Error(),
 			"the process files are readable", "check the process folder")}
 	}
-	return files, nil
+	return load(files)
 }
 
 // file is one process file.
@@ -172,13 +156,8 @@ type file struct {
 	src  []byte
 }
 
-// cueFiles gives the schema and the .cue files of fsys, sorted by path.
-func cueFiles(fsys fs.FS) ([]file, error) {
-	schema, err := fs.ReadFile(processfiles.Schema, schemaFile)
-	if err != nil {
-		return nil, err
-	}
-	var out []file
+// read gives the schema and the .cue files of fsys, sorted by path.
+func read(fsys fs.FS) (out []file, err error) {
 	err = fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".cue" {
 			return err
@@ -187,8 +166,8 @@ func cueFiles(fsys fs.FS) ([]file, error) {
 		out = append(out, file{p, b})
 		return err
 	})
-	sort.Slice(out, func(i, j int) bool { return out[i].name < out[j].name })
-	return append([]file{{"se/process/" + schemaFile, schema}}, out...), err
+	slices.SortFunc(out, func(a, b file) int { return strings.Compare(a.name, b.name) })
+	return append([]file{{"se/process/" + schemaFile, mustRead(schemaFile)}}, out...), err
 }
 
 // useSite is a use as written: the step it names and its place.
@@ -362,19 +341,10 @@ func stepOf(e ast.Expr) string {
 
 // resolve decodes a concrete use.
 func resolve(v cue.Value, s useSite) (Use, error) {
-	var r struct {
-		Kind        string          `json:"kind"`
-		Name        string          `json:"name"`
-		With        map[string]any  `json:"with"`
-		Tags        map[string]bool `json:"tags"`
-		Owns        []string        `json:"owns"`
-		Inputs      []string        `json:"inputs"`
-		Repeatable  bool            `json:"repeatable"`
-		RenamedFrom []string        `json:"renamed_from"`
-		Template    string          `json:"template"`
-		Holds       []msg.Hold      `json:"holds"`
-		Model       *StepModel      `json:"model"`
-	}
+	r := struct {
+		Use
+		Tags map[string]bool `json:"tags"`
+	}{}
 	if err := v.Decode(&r); err != nil {
 		return Use{}, err
 	}
@@ -382,16 +352,18 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 	if err != nil {
 		return Use{}, err
 	}
-	tags := slices.Sorted(maps.Keys(r.Tags))
-	if len(r.Holds) == 0 {
-		r.Holds = nil
+	u := r.Use
+	u.ID, u.Step, u.Pos, u.ResHash = s.id, s.step, s.pos, hash(b)
+	u.Tags = nonNil(slices.Sorted(maps.Keys(r.Tags)))
+	u.Chapter = chapterOf(u.Tags)
+	u.Owns, u.Inputs, u.RenamedFrom = nonNil(u.Owns), nonNil(u.Inputs), nonNil(u.RenamedFrom)
+	if len(u.Holds) == 0 {
+		u.Holds = nil
 	}
-	if r.With == nil {
-		r.With = map[string]any{}
+	if u.With == nil {
+		u.With = map[string]any{}
 	}
-	return Use{ID: s.id, Step: s.step, Kind: r.Kind, Name: r.Name, With: r.With, Tags: nonNil(tags),
-		Owns: nonNil(r.Owns), Inputs: nonNil(r.Inputs), Repeatable: r.Repeatable, RenamedFrom: nonNil(r.RenamedFrom),
-		Template: r.Template, Holds: r.Holds, Chapter: chapterOf(tags), Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
+	return u, nil
 }
 
 func nonNil(s []string) []string {

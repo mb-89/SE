@@ -73,12 +73,8 @@ func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
 func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 	r := &Resolution{uses: map[string]Resolved{}}
 	ctx := cuecontext.New()
-	src, err := fs.ReadFile(processfiles.Schema, guidanceFile)
-	if err != nil {
-		return r, []msg.Finding{finding(ruleGuidance, guidanceFile, 0, "SE's guidance logic cannot be read: "+
-			err.Error(), "the program holds its guidance logic", "install SE again")}
-	}
-	base := ctx.CompileBytes(src, cue.Filename("se/process/"+guidanceFile))
+	base := ctx.CompileBytes(mustRead(guidanceFile), cue.Filename("se/process/"+guidanceFile))
+	schema := base.LookupPath(cue.ParsePath("#Note"))
 	tags := map[string]any{}
 	for _, u := range m.uses {
 		set := map[string]bool{}
@@ -95,39 +91,41 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 		return r, []msg.Finding{finding(rulePin, pinsFile, 0, "the pins cannot be read: "+first(err),
 			"pins: \"<use>\": \"<note>\": \"<digest>\"", "write the pins again")}
 	}
-	notes, out := readNotes(ctx, fsys)
-	v := fillNotes(base, notes)
-	if dups := duplicates(v, notes); len(dups) > 0 {
-		for _, dup := range dups {
-			out = append(out, finding(ruleGuidance, dup, 1, "two notes are named "+notes[dup].name(v),
+	notes, out := readNotes(ctx, schema, fsys)
+	named := map[any]int{}
+	for _, n := range notes {
+		named[n["name"]]++
+	}
+	for _, rel := range slices.Sorted(maps.Keys(notes)) {
+		if name := notes[rel]["name"]; named[name] > 1 {
+			out = append(out, finding(ruleGuidance, rel, 1, fmt.Sprintf("two notes are named %v", name),
 				"each note has its own name", "rename one of the notes"))
-			delete(notes, dup)
+			delete(notes, rel)
 		}
-		v = fillNotes(base, notes)
 	}
-	var all map[string]struct {
-		Note
-		Set map[string]bool `json:"set"`
-	}
-	var dec map[string]struct {
-		Notes []struct {
-			File string `json:"file"`
+	var got struct {
+		Notes map[string]struct {
+			Note
+			Set map[string]bool `json:"set"`
 		} `json:"notes"`
-		Drift []string `json:"drift"`
+		Resolved map[string]struct {
+			Notes []struct {
+				File string `json:"file"`
+			} `json:"notes"`
+			Drift []string `json:"drift"`
+		} `json:"resolved"`
+		Orphans []string `json:"orphans"`
 	}
-	err = v.LookupPath(cue.ParsePath("notes")).Decode(&all)
-	if err == nil {
-		err = v.LookupPath(cue.ParsePath("resolved")).Decode(&dec)
-	}
-	if err != nil {
+	// all notes in one fill: each FillPath evaluates the whole value again
+	if err := base.FillPath(cue.ParsePath("notes"), notes).Decode(&got); err != nil {
 		return r, append(out, finding(ruleGuidance, guidanceDir, 0, "the guidance does not resolve: "+first(err),
 			"each use resolves", "check the notes and the pins"))
 	}
 	for _, u := range m.uses {
-		d := dec[u.ID]
+		d := got.Resolved[u.ID]
 		res := Resolved{Use: u, Notes: []Note{}, Drift: nonNil(d.Drift)}
 		for _, k := range d.Notes {
-			n := all[k.File]
+			n := got.Notes[k.File]
 			n.Tags, n.Path = slices.Sorted(maps.Keys(n.Set)), k.File
 			res.Notes = append(res.Notes, n.Note)
 		}
@@ -141,16 +139,9 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 			out = append(out, f)
 		}
 	}
-	var orphans []string
-	_ = v.LookupPath(cue.ParsePath("orphans")).Decode(&orphans)
-	for _, o := range orphans {
-		set, _ := v.LookupPath(cue.MakePath(cue.Str("notes"), cue.Str(o), cue.Str("set"))).Fields()
-		var ts []string
-		for set.Next() {
-			ts = append(ts, set.Selector().Unquoted())
-		}
-		f := finding(ruleGuidance, o, 1, "the note "+notes[o].name(v)+" reaches no step; its tags: "+
-			strings.Join(ts, ", "), "each note reaches a step that has all of its tags",
+	for _, o := range got.Orphans {
+		f := finding(ruleGuidance, o, 1, "the note "+got.Notes[o].Name+" reaches no step; its tags: "+
+			strings.Join(slices.Sorted(maps.Keys(got.Notes[o].Set)), ", "), "each note reaches a step that has all of its tags",
 			"fix the note's tags, or delete the note")
 		f.Severity = "warning"
 		out = append(out, f)
@@ -158,29 +149,16 @@ func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
 	return r, out
 }
 
-// noteFile is one note as read: its front matter as CUE, and its body.
-type noteFile struct {
-	front cue.Value
-	text  string
-}
-
-// name gives the note's name as CUE has it.
-func (n noteFile) name(v cue.Value) string {
-	s, _ := n.front.LookupPath(cue.ParsePath("name")).String()
-	return s
-}
-
-// readNotes reads the notes below guidance/, keyed by their path below it. A note CUE refuses is left out, with an
-// error finding.
-func readNotes(ctx *cue.Context, fsys fs.FS) (map[string]noteFile, []msg.Finding) {
-	notes := map[string]noteFile{}
+// readNotes reads the notes below guidance/, keyed by their path below it: the front matter of each, with its body as text. A note
+// that the CUE schema refuses is left out, with an error finding.
+func readNotes(ctx *cue.Context, schema cue.Value, fsys fs.FS) (map[string]map[string]any, []msg.Finding) {
+	notes := map[string]map[string]any{}
 	var out []msg.Finding
 	bad := func(rel, cause string) {
 		out = append(out, finding(ruleGuidance, rel, 1, "the note "+rel+" "+cause,
 			"a note is Markdown with front matter: name, description, kind (skill, rule or tool) and tags",
 			"fix the note's front matter"))
 	}
-	schema := ctx.CompileBytes(mustRead(guidanceFile)).LookupPath(cue.ParsePath("#Note"))
 	err := fs.WalkDir(fsys, guidanceDir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || path.Ext(p) != ".md" {
 			return err
@@ -191,12 +169,13 @@ func readNotes(ctx *cue.Context, fsys fs.FS) (map[string]noteFile, []msg.Finding
 			bad(rel, "cannot be read: "+err.Error())
 			return nil
 		}
-		front, body, ok := splitFront(string(b))
+		note, ok := keep.Cut(b)
 		if !ok {
 			bad(rel, "has no front matter")
 			return nil
 		}
-		f, err := yaml.Extract(p, front)
+		body := strings.TrimLeft(keep.LF(note.Body), "\n")
+		f, err := yaml.Extract(p, strings.TrimSuffix(keep.LF(note.Head), "\n"))
 		if err != nil {
 			bad(rel, "has front matter that is no YAML: "+first(err))
 			return nil
@@ -207,53 +186,16 @@ func readNotes(ctx *cue.Context, fsys fs.FS) (map[string]noteFile, []msg.Finding
 			bad(rel, "is refused: "+first(err))
 			return nil
 		}
-		notes[rel] = noteFile{v, body}
+		front := map[string]any{}
+		_ = v.Decode(&front) // the schema has checked it
+		front["text"] = body
+		notes[rel] = front
 		return nil
 	})
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		bad(guidanceDir, "cannot be read: "+err.Error())
 	}
 	return notes, out
-}
-
-// fillNotes gives base with the notes filled in, all in one fill: each FillPath evaluates the whole value again.
-func fillNotes(base cue.Value, notes map[string]noteFile) cue.Value {
-	all := map[string]any{}
-	for rel, n := range notes {
-		var front map[string]any
-		_ = n.front.Decode(&front) // readNotes checked it
-		front["text"] = n.text
-		all[rel] = front
-	}
-	return base.FillPath(cue.ParsePath("notes"), all)
-}
-
-// duplicates gives the files of the notes whose name another note has too: CUE's `names` conflicts there.
-func duplicates(v cue.Value, notes map[string]noteFile) []string {
-	if err := v.LookupPath(cue.ParsePath("names")).Validate(cue.Concrete(true)); err == nil {
-		return nil
-	}
-	by := map[string][]string{}
-	for _, rel := range slices.Sorted(maps.Keys(notes)) {
-		by[notes[rel].name(v)] = append(by[notes[rel].name(v)], rel)
-	}
-	var out []string
-	for _, files := range by {
-		if len(files) > 1 {
-			out = append(out, files...)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
-// splitFront splits a note into its YAML front matter and its body, with the blank lines before the body dropped.
-func splitFront(s string) (front, body string, ok bool) {
-	f, ok := keep.Cut([]byte(s))
-	if !ok {
-		return "", "", false
-	}
-	return strings.TrimSuffix(keep.LF(f.Head), "\n"), strings.TrimLeft(keep.LF(f.Body), "\n"), true
 }
 
 // mustRead gives an embedded file of the schema; the build embeds it, so a miss is a broken build.
