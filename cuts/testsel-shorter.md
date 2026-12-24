@@ -30,3 +30,7 @@
 
 **Found on the way and repaired:** an edit asked for each Go module in a goroutine of its own, so a panic there would have ended the daemon.
 The tests in `soon_test.go` showed it. The questions of an edit stay in the goroutine that catches it.
+
+**The table of dropped errors** (`se/tests/silent.md`) follows the new names. Its test looks into the new packages too, so no place left its sight.
+Seven places asked in their own words whether a file is gone. They ask `isGone` now, with one row for its reason. So the test names no longer who
+asks it: a new caller of `isGone` gets no row of its own.
