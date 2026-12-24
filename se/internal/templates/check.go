@@ -101,7 +101,8 @@ func walk(v, tmpl cue.Value, at []string, add func([]string, string, cue.Value))
 	if v.Validate(cue.Concrete(true)) == nil {
 		return
 	}
-	if k := v.IncompleteKind(); k == cue.StructKind || k == cue.BottomKind {
+	// A value in conflict has no kind, and then the template says it: a list in conflict has no fields to walk.
+	if k := v.IncompleteKind(); k == cue.StructKind || k == cue.BottomKind && tmpl.IncompleteKind() != cue.ListKind {
 		if it, err := v.Fields(cue.Optional(true)); err == nil {
 			for it.Next() {
 				sel := it.Selector()

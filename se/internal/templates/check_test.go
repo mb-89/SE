@@ -159,3 +159,15 @@ func TestItemOfBody(t *testing.T) {
 		t.Errorf("an item of a template without a body got one: %v", item)
 	}
 }
+
+// A wrong element in a list is a finding of the list's field. A list in conflict has no kind, and was read as a struct.
+func TestAWrongElementOfAListIsAFinding(t *testing.T) {
+	set, found := Load(fstest.MapFS{"t.cue": {Data: []byte("package templates\n\n#T: {\n\tuses?: [...\"a\" | \"b\"]\n}\n")}})
+	if len(found) > 0 {
+		t.Fatal(found)
+	}
+	got := Check(set.Get("t"), map[string]any{"uses": []any{"a", "c"}})
+	if len(got) != 1 || !strings.HasPrefix(got[0].Field, "uses") {
+		t.Fatalf("got %+v", got)
+	}
+}

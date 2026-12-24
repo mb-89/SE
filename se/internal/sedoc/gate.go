@@ -17,6 +17,7 @@ import (
 	"cuelang.org/go/cue/errors"
 
 	"se/internal/errid"
+	"se/internal/templates"
 )
 
 // The states of an instance (D5).
@@ -371,6 +372,18 @@ func pointer(p []any) string {
 		}
 	}
 	return b.String()
+}
+
+// Field gives the JSON Schema of one top-level field of the template reference ref, for the readers of items that offer
+// its values. false: SE does not have the template or the field.
+func (s *Service) Field(ref, name string) (map[string]any, bool) {
+	t, err := s.template(ref)
+	if err != nil {
+		return nil, false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock() // CUE's context is not safe for use by several goroutines
+	return templates.Field(t.schema, name)
 }
 
 // CheckOnly gives the errors of the instance inst under the template reference ref in the state complete, and writes

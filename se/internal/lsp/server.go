@@ -511,7 +511,11 @@ func (c *session) request(m message) {
 		err := json.Unmarshal(m.Params, &p)
 		list := []item{}
 		if d := c.docs[p.Doc.URI]; err == nil && d != nil {
-			list, err = c.s.offers.complete(d.uri, d.text, p.Position)
+			if strings.HasSuffix(d.path, ".md") && !items.Planted(d.path) {
+				list = c.fieldOffers(d, p.Position)
+			} else {
+				list, err = c.s.offers.complete(d.uri, d.text, p.Position)
+			}
 		}
 		if err != nil {
 			c.send(message{ID: m.ID, Error: &fault{Code: badParams, Message: m.Method + ": " + err.Error()}})

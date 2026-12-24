@@ -194,6 +194,22 @@ func join(at, name string) string {
 	return at + "." + name
 }
 
+// Field gives the JSON Schema of one top-level field of the evaluated template v, as Schema writes it. false: the
+// template has no such field, or the field is outside the subset that Schema writes.
+func Field(v cue.Value, name string) (map[string]any, bool) {
+	it, err := v.Fields(cue.Optional(true))
+	if err != nil {
+		return nil, false
+	}
+	for it.Next() {
+		if it.Selector().Unquoted() == name {
+			m, why := Schema(it.Value())
+			return m, why == ""
+		}
+	}
+	return nil, false
+}
+
 // openOnly tells whether the value for any field name is top (_), as in an open struct.
 func openOnly(any cue.Value) bool {
 	if any.IncompleteKind() != cue.TopKind {
