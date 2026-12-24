@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +36,46 @@ func refusalOf(t *testing.T, err error) *msg.Refusal {
 		t.Fatalf("want a *msg.Refusal, got %v", err)
 	}
 	return r
+}
+
+// K-1 (the card): each seeded bad message gives the refusal of the golden table. The table was written from
+// check.go before it went (MSG1.4 C9); a row whose refusal CUE words or decides otherwise says why in "changed".
+func TestSameRefusalAsToday(t *testing.T) {
+	c := checker(t)
+	b, err := os.ReadFile("testdata/refusals.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Case    string          `json:"case"`
+		Message json.RawMessage `json:"message"`
+		Refusal *msg.Refusal    `json:"refusal"`
+	}
+	if err := json.Unmarshal(b, &rows); err != nil {
+		t.Fatal(err)
+	}
+	refused := 0
+	for _, r := range rows {
+		err := c.Check(r.Message)
+		if r.Refusal == nil {
+			if err != nil {
+				t.Errorf("%s: want no refusal, got %v", r.Case, err)
+			}
+			continue
+		}
+		refused++
+		got := refusalOf(t, err)
+		if !slices.Contains([]errid.ID{errid.MsgRuleText, errid.MsgRuleEnum, errid.MsgRuleEntry, errid.MsgRuleGiven, errid.MsgRuleBound, errid.MsgRuleMissing, errid.MsgRuleKind, errid.MsgRuleField, errid.MsgRuleAbsent}, got.ID) {
+			t.Errorf("%s: the refusal has no rule ID (DEC-U81): %q", r.Case, got.ID)
+		}
+		got.ID = nil
+		if !reflect.DeepEqual(got, r.Refusal) {
+			t.Errorf("%s:\n got  %+v\n want %+v", r.Case, got, r.Refusal)
+		}
+	}
+	if refused < 150 {
+		t.Errorf("only %d seeded bad messages; the table lost rows", refused)
+	}
 }
 
 // K-2: every recorded fixture of the kit passes; a verdict that allows needs no cause.

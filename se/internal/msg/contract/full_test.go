@@ -44,7 +44,8 @@ func replies(t *testing.T, c *Checker) map[string]string {
 }
 
 // T1 of MOD1.4 (the card): every error case gives the same refusal or answer as before the move. The golden file
-// was first written from the one contracts.cue before the move.
+// was first written from the one contracts.cue before the move. The seeded bad messages are K-1,
+// TestSameRefusalAsToday.
 func TestSameRefusals(t *testing.T) {
 	c, err := Full(root)
 	if err != nil {
