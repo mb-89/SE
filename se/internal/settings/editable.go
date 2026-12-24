@@ -47,6 +47,10 @@ func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
 		} else {
 			_ = writeTag(x, mark.Name, "")
 		}
+		if p.ID == errid.SettingsComponentUnused { // the tag went again, so the refusal does not send anybody to it
+			p = msg.Refuse(p.ID, ProjectFile+" does not name "+mark.Name, "the project names each component that it uses",
+				"write this line under components: in "+ProjectFile+", yourself in an editor, for no agent may:   "+mark.Name+`: {version: "^1.0"}; then the same command again`)
+		}
 		return "", p
 	}
 	return mark.Name, nil

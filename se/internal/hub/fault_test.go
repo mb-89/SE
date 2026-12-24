@@ -309,7 +309,7 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 	m := newMachineRig(t)
 	m.ph.again = make(chan stuck, 1)
 	m.ph.hosted = func(_, name string) string { return map[string]string{"doc/get": "modules"}[name] }
-	m.ph.endHost = func(string) {}
+	m.ph.endHost = func(_ string, _ time.Time, first func()) { first() }
 	m.ph.down("modules", "panic: planted", true)
 	m.ph.fault("a")(Fault{Name: "doc/get", Stuck: true, Cause: "late"})
 	m.ph.fault("a")(Fault{Name: "guard/check", Stuck: true, Cause: "late"})
@@ -320,5 +320,31 @@ func TestAFindingEndsWithItsFault(t *testing.T) {
 		if got := m.ph.machine.list[id].Severity; got != want {
 			t.Errorf("%s is %q after the module host came back; want %s", id, got, want)
 		}
+	}
+}
+
+// serves: Q17.f
+// A module that hangs is stuck in each project that asks it. The first fault ends it; the others got their ask before the next process
+// started, so they leave that one alone. Else three projects would take the module away for a minute.
+func TestOneHangIsOneFault(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	const name = "echo"
+	up := make(chan string, 4)
+	r.tune = func(c *SuperviseConfig) {
+		c.Up = func(n string) {
+			if n == name { // the record holds another module too
+				up <- n
+			}
+		}
+	}
+	r.start()
+	<-up
+	held, told := r.c.Now(), 0
+	r.sup.End(name, held, func() { told++ })
+	<-up
+	r.c.Advance(time.Second)
+	r.sup.End(name, held.Add(-time.Second), func() { told++ })
+	if n := r.sup.Faults(name, testRecord().Components[0].Version); told != 1 || n != 1 {
+		t.Errorf("told %d times, %d faults; want one of each", told, n)
 	}
 }

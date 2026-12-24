@@ -164,7 +164,6 @@ const ItemsTemplateVersionMissing known = "itm-009"
 const ItemsUnknown known = "itm-017"
 const ItemsUnreadable known = "itm-003"
 const JoinLost known = "chk-115"
-const JoinNumber known = "chk-117"
 const LandApart known = "chk-050"
 const LandBranchCard known = "chk-056"
 const LandBranchHeld known = "chk-057"
@@ -521,7 +520,6 @@ func Rules() []Entry {
 		{ID: TestBudget, Name: "test.budget", Level: "info", Expects: "each operation with a budget of cost stays within it"},
 		{ID: JoinLost, Name: "join.lost", Level: "error", Expects: "a join has what each parent added, or a message of the push names what goes"},
 		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of the register of risks holds what its template allows"},
-		{ID: JoinNumber, Name: "join.number", Level: "error", Expects: "each registered number stands for one thing"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

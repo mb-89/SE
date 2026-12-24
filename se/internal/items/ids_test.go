@@ -381,8 +381,8 @@ func TestTheIndexWaitsForGit(t *testing.T) {
 		w.fail = err
 	}
 	git(msg.Refuse(errid.HubUnanswered, "no responder answers vc/read", "vc answers vc/read", "run the command again"))
-	src := watch.NewFake()
-	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { return src, nil }})
+	var src atomic.Pointer[watch.Fake] // each start opens one, and closes it when it fails
+	stop, err := Keep(KeepOptions{Options: w.opts(), Clock: clock.Real{}, Now: true, Source: func() (sio.Watcher, error) { src.Store(watch.NewFake()); return src.Load(), nil }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +414,7 @@ func TestTheIndexWaitsForGit(t *testing.T) {
 	w.seed("templates/pump/content.cue", "template: {name: \"pump\", version: \"1.0.0\", home: \"front-matter\"}\n\n#Pump: {...}\n")
 	w.seed("templates/pump/layout.cue", "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n")
 	w.seed("templates/module.yaml", "templates:\n  data: [pump]\n")
-	src.Write("templates/module.yaml")
+	src.Load().Write("templates/module.yaml")
 	until("the new template does not count", found("itm-001@docs/a.md#gone"))
 }
 

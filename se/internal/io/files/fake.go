@@ -43,17 +43,6 @@ func (f *Fake) Link(link, target string) {
 	f.links[clean(link)] = clean(target)
 }
 
-// Linked says whether p is a link that Link made.
-func (f *Fake) Linked(p string) bool {
-	q := clean(p)
-	if !abs(q) {
-		q = path.Join(f.Repo, q)
-	}
-	f.disk.RLock()
-	defer f.disk.RUnlock()
-	return f.links[q] != ""
-}
-
 // resolve gives the absolute path p with the links resolved (a link to a link too, up to 40, as the disk does).
 func (f *Fake) resolve(p string) string {
 	f.disk.RLock()

@@ -107,7 +107,7 @@ package msg
 #State: {
 	#Stamp...
 	type:   "state"
-	kind:   "status" | "release" | "clock" | "files" | "joins"
+	kind:   "status" | "release" | "clock" | "files"
 	values: {...}
 }
 
@@ -474,16 +474,6 @@ package msg
 		fails?:  [...#Text]
 	}}
 	default: {type: "state", v: 1, kind: "release", values: {}} // no release in work
-}
-
-#values: "joins/compared": {
-	type:  "state"
-	holds: "the joins that a push of this machine compared with what they join and found whole, the newest last, and the version of SE that did it"
-	invariant: #State & {kind: "joins", values: {
-		by?:    #Text
-		whole?: [...#Text]
-	}}
-	default: {type: "state", v: 1, kind: "joins", values: {}} // none: each join of a push is compared
 }
 
 #values: "work/packages": {

@@ -17,7 +17,7 @@ import (
 // of that home. An install takes the first port of SE's range on which nobody listens, and its hub listens there a moment
 // later. So one install runs at a time on this machine, also of tests in other programs, until the door of the home answers
 // for its own token. Without this two homes can take one port: the hooks of one then reach the hub of the other, or nobody
-// once that one has ended.
+// once that one has ended. A home that ends its hub frees its port too, so it starts the next one in here.
 func Setup(t testing.TB, install func() (config string)) {
 	t.Helper()
 	free, err := osdoor.Real{}.Lock(filepath.Join(os.TempDir(), "se-test-setup.lock"))

@@ -259,7 +259,16 @@ func (o *Service) layers(files []file) (layers, error) {
 	if err != nil {
 		return l, err
 	}
-	if l.params, err = Params(manifests, install); err != nil {
+	var own []string
+	for _, f := range files {
+		if f.chat == "" && f.err == nil {
+			specs, _ := readList(f.data, f.path) // what is wrong there is a finding of the setup
+			for _, s := range specs {
+				own = append(own, s.Name)
+			}
+		}
+	}
+	if l.params, err = Params(manifests, install, own...); err != nil {
 		return l, err
 	}
 	if l.es, err = register(manifests); err != nil {

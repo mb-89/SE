@@ -321,7 +321,8 @@ func (c *commands) session(t testing.TB, m *Machine, dir string, turn int) {
 }
 
 // newer puts a clone in the home as the one that SE was installed from. Its install is that of the SE under test, and its
-// branch has a newer version. The next hub asks its RUNME what is new.
+// branch has a newer version. The next hub asks its RUNME what is new. No hub runs until then: the whole walk stands
+// in the lock of kit.Setup.
 func (m *Machine) newer(t testing.TB) {
 	t.Helper()
 	top, err := filepath.Abs("../../..")

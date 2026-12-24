@@ -142,6 +142,31 @@ func TestAffectedNoPassThenCloses(t *testing.T) {
 	}
 }
 
+// A test that the work adds has no finding until it ran once: nobody can have run it when it is written. An old test in the same file has
+// its finding at once, and so has the new one after a run that gave no pass.
+// serves: F26.b
+func TestANewTestWaitsForItsFirstRun(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", sequence(&runs, "fail"))
+	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n\nfunc TestBNew(t *testing.T) {}\n"))
+	names := func() (out []string) {
+		for _, f := range pending(new(Kept), x, "b/b_test.go") {
+			name, _, _ := strings.Cut(f.Cause, " ")
+			out = append(out, name)
+		}
+		return out
+	}
+	if got := names(); !slices.Equal(got, []string{"TestB"}) {
+		t.Errorf("before a run: %q; want the old test alone", got)
+	}
+	Test(x, nil, nil)
+	_ = tree.Seed("b/b.go", []byte("package b\n\n// B changed.\n"))
+	if got := names(); len(runs) != 1 || !slices.Contains(got, "TestB") {
+		t.Errorf("after the run %q: %q; want the old test again", runs, got)
+	}
+}
+
 // T-4 (F5): a skip is no result for flakiness: skip then pass gives no chk-004.
 func TestSkipIsNotFlaky(t *testing.T) {
 	x, tree, p, _ := goWorld(t)

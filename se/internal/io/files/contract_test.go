@@ -246,11 +246,6 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 		// A link in the repository to a folder outside it leads outside.
 		link(t, f, r.Repo+"/out", path.Dir(r.Repo)+"/elsewhere")
-		for p, want := range map[string]bool{"out": true, r.Repo + "/out": true, "out/a.md": false, "nosuch": false, r.Repo: false} {
-			if got := f.Linked(p); got != want {
-				t.Errorf("Linked(%q) = %v", p, got)
-			}
-		}
 		if _, err := f.Rel(r.Repo + "/out/a.md"); err == nil || err.Error() != r.Repo+"/out/a.md is outside the repository" {
 			t.Errorf("Rel through a link to outside: %v", err)
 		}
@@ -351,7 +346,7 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 		}
 		// Finding 14 of the wave 4 review (C43: a refusal changes nothing): an update that writes nothing makes no
 		// folder.
-		if err := f.Update("docs/scripts/a.md", "learn", func([]byte) ([]byte, error) { return nil, stop }); err != stop {
+		if err := f.Update(".se/bench/x/a.json", "learn", func([]byte) ([]byte, error) { return nil, stop }); err != stop {
 			t.Fatalf("a refused change: %v", err)
 		}
 		if l, err := f.List("docs"); !errors.Is(err, sio.ErrNotFound) {
