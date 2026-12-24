@@ -720,13 +720,13 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("a hook of SE", func(t *testing.T) {
 		r := make(t)
-		const mine, newer = "#!/bin/sh\n# SE's\nexit 0\n", "#!/bin/sh\n# SE's\nexit 1\n"
-		for _, script := range []string{mine, mine, newer} { // a new SE replaces the hook of the old one
+		const mine, newer, other = "#!/bin/sh\n# This hook is SE's: 1\n", "#!/bin/sh\n# This hook is SE's: 2\n", "#!/bin/sh\n# another one\n"
+		for _, script := range []string{mine, mine, newer, other} { // a new SE replaces the hook of the old one
 			if other, err := r.g.SetHook("pre-push", script); other != "" || err != nil {
 				t.Fatalf("%q %v", other, err)
 			}
 		}
-		if other, err := r.g.SetHook("pre-push", "#!/bin/sh\n# another one\n"); !strings.HasSuffix(other, "hooks/pre-push") || err != nil {
+		if other, err := r.g.SetHook("pre-push", mine); !strings.HasSuffix(other, "hooks/pre-push") || err != nil {
 			t.Fatalf("a hook of the repository itself: %q %v; want its path", other, err)
 		}
 		r.config("core.hooksPath", ".husky")

@@ -12,14 +12,13 @@ import (
 // AgentVar is the variable that Claude Code sets in the shell of the agent. A hook of SE judges only where it is set.
 const AgentVar = "CLAUDECODE"
 
-// ours says whether the hook was is one of SE: its second line is that of script.
-func ours(was, script string) bool {
-	line := func(s string) string {
-		_, rest, _ := strings.Cut(s, "\n")
-		l, _, _ := strings.Cut(rest, "\n")
-		return strings.TrimSpace(l)
-	}
-	return line(was) == line(script)
+// mark begins the second line of each hook that SE writes.
+const mark = "# This hook is SE's"
+
+// ours says whether the text of a hook is one of SE.
+func ours(hook string) bool {
+	_, rest, _ := strings.Cut(hook, "\n")
+	return strings.HasPrefix(rest, mark)
 }
 
 // SetHook: see sio.VersionControl. Without a folder of hooks in the settings, Git runs those of the folder that all
@@ -41,7 +40,7 @@ func (r *Real) SetHook(name, script string) (string, error) {
 	switch {
 	case err == nil && string(was) == script:
 		return "", nil
-	case err == nil && !ours(string(was), script):
+	case err == nil && !ours(string(was)):
 		return filepath.ToSlash(at), nil
 	case err != nil && !errors.Is(err, os.ErrNotExist):
 		return "", err
@@ -76,7 +75,7 @@ func (f *Fake) SetHook(name, script string) (string, error) {
 	if dir := f.config["core.hooksPath"]; dir != "" {
 		return dir, nil
 	}
-	if was := f.config["hook."+name]; was != "" && !ours(was, script) {
+	if was := f.config["hook."+name]; was != "" && !ours(was) {
 		return ".git/hooks/" + name, nil
 	}
 	f.config["hook."+name] = script
