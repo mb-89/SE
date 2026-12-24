@@ -165,11 +165,50 @@ func TestWhatIsNoName(t *testing.T) {
 		{list("500", "501"), "Now 500, please.", 0}, {list("500", "501"), "Look at 500 501.", 1}, {list("500", "501"), "It is 500.", 0}, {list("RC1", "500"), "RC 1 500 stays.", 1},
 		{list("RC12", "RC1"), "RC 1, 2 people agree.", 1}, {list("RC12", "RC1"), "RC 1 2 stays.", 0}, {list("RC1", "RC2"), "No comment, two of us left.", -1},
 		{list("1", "2", "5"), "Comment 3 is closed already.", -1}, {list("1", "2", "5"), "Comment five stays.", 2}, {list("#1", "#2", "#5"), "Point three stays.", -1}, {list("1", "2", "OP5"), "Comment 3 stays.", 2},
-		{list("RC1", "RC2"), "Comment 1.2 stays.", -1}, {list("RC1", "RC2"), "RC1.2 stays.", 0},
+		{list("RC1", "RC2"), "Comment 1.2 stays.", -1}, {list("RC1", "RC2"), "RC1.2 stays.", -1}, {list("RC1", "RC2"), "RC 1.2 stays.", -1},
+		{list("500", "501"), "That is 10,500 euros.", -1}, {list("2026", "2027"), "It came on 24.12.2026.", -1},
 	} {
 		if got, _ := namedItem(c.items, c.said); got != c.want {
 			t.Errorf("%q: %d; want %d", c.said, got, c.want)
 		}
+	}
+}
+
+// An ID can hold a point between digits. It is found as people write it and say it: with a space or a hyphen, letter by letter,
+// with the word "point", and at the end of a sentence. An ID that is not in the list names no item with a part of it.
+func TestAnIDWithAPoint(t *testing.T) {
+	reqs := []Item{{"REQ-3.1", "a"}, {"REQ-3.2", "b"}, {"REQ-3", "c"}, {"REQ-31", "d"}}
+	mixed := []Item{{"Story-15.2", "a"}, {"PS5.1", "b"}, {"v1.2", "c"}, {"F60.b", "d"}, {"S15.u5.e1", "e"}, {"IF8", "f"}, {"mb-89/SE#2990", "g"}}
+	numbers := []Item{{"3.1", "a"}, {"3.2", "b"}, {"2.1.0", "c"}}
+	issues := []Item{{"2626", "a"}, {"2627", "b"}, {"500", "c"}, {"501", "d"}}
+	for _, c := range []struct {
+		items []Item
+		said  string
+		want  int
+	}{
+		{reqs, "REQ-3.1 goes.", 0}, {reqs, "REQ 3.2 stays.", 1}, {reqs, "REQ3.2 stays.", 1}, {reqs, "R E Q 3.2 stays.", 1}, {reqs, "REQ 3 point 2 stays.", 1}, {reqs, "REQ 3 Punkt 1 bleibt.", 0},
+		{reqs, "This is REQ 3.2.", 1}, {reqs, "This is REQ 3.", 2}, {reqs, "Not REQ-3!", 2}, {reqs, "REQ 31 stays.", 3}, {reqs, "REQ 3.7 is another one.", -1}, {reqs, "Comment REQ 3.1 stays.", 0},
+		{reqs[:2], "REQ 32 stays.", 1}, {reqs, "REQ-3.1, 2 people agree.", 0}, {reqs, "REQ 3, 1 of us agrees.", 2},
+		{mixed, "Story 15.2 stays.", 0}, {mixed, "PS5.1 stays.", 1}, {mixed, "PS 5.1 stays.", 1}, {mixed, "P S 5.1.", 1}, {mixed, "PS 5.2 stays.", -1}, {mixed, "v1.2 is out.", 2}, {mixed, "V 1.2 is out.", 2},
+		{mixed, "v1.2.3 is out.", -1}, {mixed, "F60.b stays.", 3}, {mixed, "F 60 b stays.", 3}, {mixed, "S15.u5.e1 stays.", 4}, {mixed, "IF8.a stays.", 5}, {mixed, "Look at #2990.", 6},
+		{numbers, "Item 3.2 stays.", 1}, {numbers, "Issue 3.1.", 0}, {numbers, "It takes 3.2 seconds.", -1}, {numbers, "Now 2.1.0 is out.", 2}, {numbers, "Comment 210 stays.", -1}, {numbers, "Comment 3 stays.", -1},
+		{issues, "Look at 2626,2627.", 1}, {issues, "Look at 500,501.", 3}, {issues, "It costs 2,500 or 2.501.", -1}, {issues, "See 2626.", 0},
+	} {
+		if got, _ := namedItem(c.items, c.said); got != c.want {
+			t.Errorf("%q: %d; want %d", c.said, got, c.want)
+		}
+	}
+	for _, odd := range []string{".5", ",500", "’5", "3 point", "point 3", "REQ 3 point", "REQ point 3", "5.", "3.x", "é.3", "٣.٣", "...", "comment", "comment ,3"} {
+		for _, items := range [][]Item{reqs, mixed, numbers, issues} {
+			namedItem(items, odd) // each is a text that a person can write
+		}
+	}
+	if _, also := namedItem(issues, "Look at 2626,2627."); !slices.Equal(also, []string{"2626"}) {
+		t.Errorf("the other one: %q", also)
+	}
+	m := Map(reqs[:2], "REQ 3.2 stays. Anna does it. REQ-3.1 goes.")
+	if len(m.Items) != 2 || m.Items[0].Draft != "REQ-3.1 goes." || m.Items[1].Draft != "Anna does it." || len(m.Unmapped) != 0 {
+		t.Errorf("%+v", m)
 	}
 }
 
