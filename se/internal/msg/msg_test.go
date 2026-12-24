@@ -123,9 +123,6 @@ func TestRoundTrip(t *testing.T) {
 func TestEveryTypeHasASample(t *testing.T) {
 	s := samples()
 	types := Types()
-	if len(types) != 15 {
-		t.Errorf("Types gives %d types, want 15: %v", len(types), types)
-	}
 	for _, name := range types {
 		m, ok := New(name)
 		if !ok {

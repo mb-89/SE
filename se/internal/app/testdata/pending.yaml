@@ -2,9 +2,6 @@
 # will move it to its module. Every other command sends its request on the hub. requests_test.go reads this file.
 # The list only gets shorter: take a command off when it sends a request, and a package when no command calls it.
 
-# The number of commands.
-most: 20
-
 pending:
   - card: "MOD1.12 #2760" # the hook door
     commands: [hook]

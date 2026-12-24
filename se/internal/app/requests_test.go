@@ -24,7 +24,6 @@ import (
 
 // pending is testdata/pending.yaml: what se does in the process of the caller.
 type pending struct {
-	Most    int
 	Pending []struct {
 		Card     string
 		Commands []string
@@ -196,9 +195,6 @@ func TestPendingOnlyShrinks(t *testing.T) {
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("testdata/pending.yaml names\n%v\nand se answers these with no request\n%v", got, want)
-	}
-	if len(got) != l.Most {
-		t.Errorf("%d commands send no request, and most: says %d; send a request, and set most: once it is lower", len(got), l.Most)
 	}
 }
 

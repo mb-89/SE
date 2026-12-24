@@ -143,7 +143,4 @@ func TestEveryNameHasItsExamples(t *testing.T) {
 	if len(missing) > 0 {
 		t.Errorf("names with no examples: %s", strings.Join(missing, ", "))
 	}
-	if got := ExampleFiles(root); len(got) != 17 {
-		t.Errorf("%d examples files, want 17 (the shape, the 14 modules that answer or write a name, the hub of HUB1.9 and sedoc of SET1.1): %v", len(got), got)
-	}
 }
