@@ -50,10 +50,15 @@ func Split(s string, k Kind) ([]Simple, error) {
 	named := map[string]string{}
 	for i, c := range l.simple {
 		if k == Pwsh && i+2 < len(l.simple) && len(c.Words) > 0 && l.simple[i+1].Sub == 1 {
-			if as := netCall(c.Words[len(c.Words)-1]); as != "" { // [IO.File]::WriteAllText('a.md', 'x')
+			if as, paths := netCall(c.Words[len(c.Words)-1]); as != "" { // [IO.File]::WriteAllText('a.md', 'x')
 				args := l.simple[i+2]
 				args.Words, args.Ends = append([]string{as}, args.Words...), append([]int{0}, args.Ends...)
-				out = append(out, fromPwsh(args, named)...)
+				is := fromPwsh(args, named)
+				last := &is[len(is)-1]
+				if n := slices.IndexFunc(last.Words[1:], func(w string) bool { return !strings.HasPrefix(w, "-") }) + 1 + paths; n < len(last.Words) {
+					last.Words, last.Ends = last.Words[:n], last.Ends[:n] // what stands behind the paths is text
+				}
+				out = append(out, is...)
 			}
 		}
 		switch {
@@ -64,6 +69,9 @@ func Split(s string, k Kind) ([]Simple, error) {
 		case c.Sub == Block || c.Sub == -Block:
 			out = append(out, c)
 		case c.Sub == 0: // the parentheses of PowerShell start no shell of their own
+			if c.Op == "(" && len(c.Words) > 0 && pwshNames()[strings.ToLower(c.Words[0])] != "" {
+				c.Words, c.Ends = append(slices.Clone(c.Words), "$("), append(slices.Clone(c.Ends), c.Ends[len(c.Ends)-1]) // what they give is an argument
+			}
 			out = append(out, fromPwsh(c, named)...)
 		}
 	}
@@ -73,21 +81,25 @@ func Split(s string, k Kind) ([]Simple, error) {
 // netFile is a method of .NET on a file or a folder.
 var netFile = regexp.MustCompile(`(?i)\[(?:system\.)?io\.(?:file|directory|fileinfo|directoryinfo)\]::(\w+)$`)
 
-// netCall gives the command of PowerShell that does what the method of .NET in the word w does to files, "" for none.
-func netCall(w string) string {
+// netCall gives the command of PowerShell that does what the method of .NET in the word w does to files, "" for none, and how many of its
+// arguments are paths.
+func netCall(w string) (as string, paths int) {
 	m := netFile.FindStringSubmatch(w)
 	if m == nil {
-		return ""
+		return "", 0
 	}
 	name := strings.ToLower(m[1])
 	for as, starts := range map[string]string{"set-content": "write append create open", "copy-item": "copy replace", "move-item": "move", "remove-item": "delete"} {
 		for _, s := range strings.Fields(starts) {
 			if strings.HasPrefix(name, s) && name != "openread" && name != "opentext" {
-				return as
+				if as == "copy-item" || as == "move-item" {
+					return as, 2
+				}
+				return as, 1
 			}
 		}
 	}
-	return ""
+	return "", 0
 }
 
 // cmdSwitch says whether w is an option of cmd: /q, /d.

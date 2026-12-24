@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // hostVersion is the version of the module host in the install record: one module host per hub.
@@ -143,6 +144,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
 			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, parts: d.ModuleHost[1:]})
+		for _, x := range d.Apart {
+			rec.Components = append(rec.Components, Component{Name: x.Name, Version: hostVersion,
+				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, parts: []string{x.Module}})
+		}
 	}
 	rec.Components = append(rec.Components, installed...)
 	var fwd forwards // the programs that run parts
@@ -245,10 +250,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if err != nil {
 			return err
 		}
-		if x.Name != module.HostName { // the workspaces whose project names the module
-			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
-		} else {
+		switch {
+		case x.Name == module.HostName:
 			ph.setTell(func(l Left) { _ = f.conn.Publish(module.StandSubject, mustJSON(l)) })
+		case !slices.ContainsFunc(d.Apart, func(a resolve.Apart) bool { return a.Name == x.Name }): // the workspaces whose project names the module
+			f.wants = func(top string) bool { return names(d.Files(top, nil), x.Name) }
 		}
 		defer f.close()
 		fwd.add(x.Name, f)

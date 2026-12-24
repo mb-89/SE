@@ -640,11 +640,10 @@ func TestRetroGivesEachScriptADisposition(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	list := "---\nformat: scripts/1\n---\n\n# Scripts\n"
-	commit("before the first retro", map[string]string{"work-A-1/old.py": "o\n", "work-A-1/count.py": "c\n", "work-A-1/scripts.md": list})
+	commit("before the first retro", map[string]string{"work-A-1/old.py": "o\n", "work-A-1/count.py": "c\n"})
 	clk.Advance(time.Hour)
 	mustRetro(t, x, Ask{})
-	commit("since then", map[string]string{"work-A-2/count.py": "c2\n", "work-A-2/sum.py": "s\n", "work-A-2/sum.txt": "3\n", "work-A-2/look.sh": "ls\n", "work-A-2/gone.py": "g\n", "work-A-2/scripts.md": list})
+	commit("since then", map[string]string{"work-A-2/count.py": "c2\n", "work-A-2/sum.py": "s\n", "work-A-2/sum.txt": "3\n", "work-A-2/look.sh": "ls\n", "work-A-2/gone.py": "g\n"})
 	tree.Delete("docs/scripts/work-A-2/gone.py")
 	commit("one goes", nil)
 	clk.Advance(time.Hour)

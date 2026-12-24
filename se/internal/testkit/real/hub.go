@@ -6,9 +6,17 @@ import (
 	"time"
 )
 
+// Child gives the first of Children; 0: none.
+func Child(parent int, name string) int {
+	if ids := Children(parent, name); len(ids) > 0 {
+		return ids[0]
+	}
+	return 0
+}
+
 // StopHub ends the hub daemon pid, which a test started, as a person does: a hub that is killed starts again by itself.
-// It waits until the process is gone. Windows knows only the kill, so the module host, which would start the next hub, is
-// killed in the same moment.
+// It waits until the process is gone. Windows knows only the kill, so the programs that it started, one of which
+// would start the next hub, are killed in the same moment.
 func StopHub(pid int) {
 	p, err := os.FindProcess(pid)
 	if err != nil {
@@ -16,7 +24,7 @@ func StopHub(pid int) {
 	}
 	if p.Signal(syscall.SIGTERM) != nil {
 		ends := []*os.Process{p}
-		if id := Child(pid, "se"); id != 0 {
+		for _, id := range Children(pid, "se") {
 			if host, err := os.FindProcess(id); err == nil {
 				ends = append(ends, host)
 			}

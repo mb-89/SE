@@ -80,7 +80,19 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	for _, r := range line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran {
+	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil, nil).Ran
+	from := map[string]bool{} // the folders that something goes out of
+	for _, r := range ran {
+		_, pushes := r.Pushed()
+		if _, _, says := r.Says(); pushes || says {
+			from[r.Dir] = true
+		}
+	}
+	if len(from) > mostFolders {
+		return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the line sends from more than %d folders, too much to read before the call", mostFolders), readable,
+			"send from fewer folders in one call"))
+	}
+	for _, r := range ran {
 		if r.Makes() {
 			made = true
 		}
@@ -152,6 +164,9 @@ func cmpDot(dir string) string {
 	}
 	return dir
 }
+
+// mostFolders is from how many folders one call may send: git is asked about each, and the call waits.
+const mostFolders = 10
 
 // readable is what the guard expects of a send.
 const readable = "the guard reads each text before it goes to a public host"

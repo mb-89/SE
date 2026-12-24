@@ -44,6 +44,7 @@ type outgoing struct {
 	targets                 []pub.Target
 	urls                    []string // of the places that are a branch of a remote
 	release                 pub.Release
+	changed                 []string // the folders at the places that somebody changed, and that the release makes anew
 	ends                    []func()
 	agent                   bool // no person is there who can say yes to a second try
 }
@@ -108,7 +109,7 @@ func (o *outgoing) target(place string) (pub.Target, error) {
 		if _, err := at.Rel(filepath.ToSlash(topOf(x))); err == nil {
 			return nil, errors.New("the folder holds the project itself")
 		}
-		return pub.OpenFolder(place, at)
+		return &pub.Folder{Place: place, At: at}, nil
 	}
 	rs, err := x.VCS.Remotes()
 	if err != nil {
@@ -204,10 +205,14 @@ func (o *outgoing) make(version, notes, dev, tip string, way state.UnderWay) *cl
 	if no := o.private(); no != nil {
 		return no
 	}
-	for _, t := range o.targets { // nothing that SE did not write is changed there, and each file arrives as it is
-		if err := t.Takes(o.release); err != nil {
+	for _, t := range o.targets { // a place that is not SE's takes nothing, and each file arrives as it is
+		changed, err := t.Takes(o.release)
+		if err != nil {
 			a := cli.Refuse(errid.LandPublishPlace, "no release to the place "+t.Name()+": "+vcs.Line(err), "do that, or correct "+placesKey+", then se release")
 			return &a
+		}
+		for _, dir := range changed {
+			o.changed = append(o.changed, dir+" of "+t.Name())
 		}
 	}
 	return nil
@@ -293,7 +298,11 @@ func (o *outgoing) line() string {
 	if o.release.WithPages {
 		files += ", pages " + o.release.Version + " and " + pub.DevPages + ","
 	}
-	return "publishes: " + files + " to " + strings.Join(o.names(), ", ")
+	out := "publishes: " + files + " to " + strings.Join(o.names(), ", ")
+	if len(o.changed) > 0 {
+		out += "\nsomebody changed what SE wrote there, and the release writes over it: " + strings.Join(o.changed, ", ")
+	}
+	return out
 }
 
 func (o *outgoing) names() (out []string) {
@@ -310,11 +319,7 @@ func (o *outgoing) send(a cli.Answer) cli.Answer {
 			if i > 0 {
 				a.Result += "; published to " + strings.Join(o.names()[:i], ", ")
 			}
-			at, step := t.Name(), (*pub.StepError)(nil)
-			if errors.As(err, &step) {
-				at, err = at+", "+step.Step, step.Err
-			}
-			return a.Warn(o.release.Version+" is tagged; publish "+at+": "+vcs.Line(err), o.again())
+			return a.Warn(o.release.Version+" is tagged; publish "+t.Name()+": "+vcs.Line(err), o.again())
 		}
 	}
 	a.Result += "; published to " + strings.Join(o.names(), ", ")

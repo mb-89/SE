@@ -22,7 +22,7 @@ func TestAPlaceWithAFault(t *testing.T) {
 	const url = "/far.git"
 	t.Setenv("SE_REAL", "1") // each call, not the last of each kind alone: a run takes a millisecond here
 	want := strings.Replace(strings.Replace(whole, "artifacts/v0.2.0/notes", "artifacts/v0.1.0/notes.md=# v0.1.0 artifacts/v0.1.0/se.zip=zip v0.1.0 artifacts/v0.2.0/notes", 1),
-		" v0.2.0/a", " dev/mine.txt=mine v0.1.0/a/b.html=b v0.1.0/index.html=pages v0.1.0 v0.2.0/a", 1)
+		" v0.2.0/a", " mine.txt=mine v0.1.0/a/b.html=b v0.1.0/index.html=pages v0.1.0 v0.2.0/a", 1)
 	first := sample("v0.1.0")
 	first.Dev = Files{"index.html": []byte("the dev before"), "gone/a.html": []byte("a")}
 	for _, branch := range []bool{false, true} {
@@ -31,7 +31,7 @@ func TestAPlaceWithAFault(t *testing.T) {
 			g, bare := far(t, url)
 			open := func(wrap func(sio.IO) sio.IO) (Target, error) {
 				if !branch {
-					return OpenFolder("../down", wrap(sio.IO{Files: at, VCS: g}).Files)
+					return &Folder{Place: "../down", At: wrap(sio.IO{Files: at, VCS: g}).Files}, nil
 				}
 				tree := fakeFolder()
 				x := wrap(sio.IO{Files: tree, VCS: g.Beside(tree)})
@@ -56,11 +56,11 @@ func TestAPlaceWithAFault(t *testing.T) {
 			}
 			if branch { // a person's file on the branch
 				mustDo(t, g.Fetch("origin", "pages"), g.Checkout(bare.Refs["pages"]))
-				_ = g.Tree.Seed("dev/mine.txt", []byte("mine"))
-				id, err := g.Commit("mine", nil, []string{"dev/mine.txt"})
+				_ = g.Tree.Seed("mine.txt", []byte("mine"))
+				id, err := g.Commit("mine", nil, []string{"mine.txt"})
 				mustDo(t, err, g.Push("origin", id+":refs/heads/pages"))
 			} else {
-				_ = at.Seed("dev/mine.txt", []byte("mine"))
+				_ = at.Seed("mine.txt", []byte("mine"))
 			}
 			err := try(d.Wrap, sample("v0.2.0"))
 			if err != nil && !strings.Contains(err.Error(), faults.Err.Error()) {
@@ -121,18 +121,18 @@ func TestABranchThatDoesNotKeepTheFiles(t *testing.T) {
 		local []string
 		git   strange
 	}{
-		"Git leaves out " + zip + ", by a .gitignore of the branch pages":     {[]string{zip}, strange{}},
-		"Git changes dev/index.html, by a .gitattributes of the branch pages": {nil, strange{changes: "dev/index.html"}},
-		"": {nil, strange{lost: true}},
-		"the notes: remote: the branch is protected": {nil, strange{refuses: "the branch is protected"}},
+		"Git leaves out or changes " + zip + "; take the line that does it out of .gitignore":    {[]string{zip}, strange{}},
+		"Git leaves out or changes dev/index.html; take the line that does it out of .gitignore": {nil, strange{changes: "dev/index.html"}},
+		"":                                {nil, strange{lost: true}},
+		"remote: the branch is protected": {nil, strange{refuses: "the branch is protected"}},
 	} {
-		g, bare := far(t, url, "a.html")
+		g, bare := far(t, url, "a.html", MarkFile)
 		was := bare.Refs["pages"]
 		tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: Owner}, Local: c.local})
 		c.git.Fake = g.Beside(tree)
 		b, err := OpenBranch("origin#pages", url, "pages", tree, c.git)
 		mustDo(t, err)
-		if err := b.Takes(sample("v0.2.0")); (err == nil) != (want == "" || c.git.refuses != "") || err != nil && !strings.HasPrefix(err.Error(), want) {
+		if _, err := b.Takes(sample("v0.2.0")); (err == nil) != (want == "" || c.git.refuses != "") || err != nil && !strings.HasPrefix(err.Error(), want) {
 			t.Errorf("before the question: %v; want %q", err, want)
 		}
 		if bare.Refs["pages"] != was {

@@ -3,11 +3,9 @@ package process
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"path"
 	"slices"
 	"strconv"
-	"sync"
 	"testing/fstest"
 
 	sio "se/internal/io"
@@ -111,7 +109,7 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	if err != nil || len(marks) == 0 {
 		return false
 	}
-	steps := fullSteps() // no id of it is one of the small process
+	steps := builtin().steps() // no id of it is one of the small process
 	named := slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool { return !slices.Contains(steps, c.Trailers.Get(vc.TrailerStep)) })
 	if len(named) == 0 {
 		return false
@@ -130,26 +128,12 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 // Installed gives the process of the installation of the size, embedded in the binary (C42). It never changes, so a program loads each
 // size once: every caller gets the same model, which nobody changes.
 func Installed(size string) (*Model, []msg.Finding) {
-	of := installedSmall
+	of := builtin().small
 	if size == Full {
-		of = installedFull
+		of = builtin().installed
 	}
 	m, fs := of()
 	return m, slices.Clone(fs)
-}
-
-var (
-	installedSmall = sync.OnceValues(func() (*Model, []msg.Finding) { return installed(processfiles.Small, fullSteps()) })
-	installedFull  = sync.OnceValues(func() (*Model, []msg.Finding) { return installed(processfiles.Full, ids(processfiles.Small)) })
-	fullSteps      = sync.OnceValue(func() []string { return ids(processfiles.Full) })
-)
-
-func installed(files fs.FS, others []string) (*Model, []msg.Finding) {
-	m, found := Load(files)
-	if !hasError(found) {
-		m = knowsSteps(m, others)
-	}
-	return m, found
 }
 
 // knowsSteps gives m with a first step that takes the checkpoints of the steps others of the other size: a project that grew

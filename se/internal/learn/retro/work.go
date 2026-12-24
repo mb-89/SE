@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -198,6 +199,20 @@ func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
 		}
 	}
 	return r.sorted(), o.sorted(), u.sorted()
+}
+
+// Unchecked is the result of a line of the operation log that says how many tool calls passed with no verdict of the guard, and why.
+const Unchecked = "unchecked"
+
+// Passed gives the times at which tool calls passed with no verdict of the guard, and how many calls that were.
+func Passed(op []OpLine) (times []OpLine, calls int) {
+	for _, l := range op {
+		if l.Result == Unchecked && len(l.Details) > 1 {
+			n, _ := strconv.Atoi(l.Details[0])
+			times, calls = append(times, l), calls+n
+		}
+	}
+	return times, calls
 }
 
 // Worth is what the refusals of one guard cost, and whether they changed what the agent did.
