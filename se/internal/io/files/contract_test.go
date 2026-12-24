@@ -641,7 +641,6 @@ func TestRealOutside(t *testing.T) {
 	dir := t.TempDir()
 	p := filepath.ToSlash(filepath.Join(dir, "env"))
 	r := Real{Root: t.TempDir()}
-	began := time.Now()
 	state := func() string {
 		t.Helper()
 		s, err := r.Outside([]string{p}, time.Time{})
@@ -671,10 +670,10 @@ func TestRealOutside(t *testing.T) {
 		}
 		seen[s] = c.what
 	}
-	if _, err := r.Outside([]string{p}, began); err == nil {
+	if _, err := r.Outside([]string{p}, time.Unix(1, 0)); err == nil {
 		t.Error("the file changed since the time that the asker names; want an error")
 	}
-	if _, err := r.Outside([]string{p}, time.Now().Add(time.Second)); err != nil {
+	if _, err := r.Outside([]string{p}, time.Unix(1<<33, 0)); err != nil {
 		t.Errorf("no file changed since: %v", err)
 	}
 	if err := os.Remove(filepath.FromSlash(p)); err != nil {
