@@ -89,6 +89,35 @@ func (p Place) owns(repo string) bool {
 	return len(parts) < 2 || strings.EqualFold(repo, strings.Join(parts[len(parts)-2:], "/"))
 }
 
+// files gives the reader of the files that the commands of a name. A name counts from each folder in which the line may stand by then;
+// where it fits several files, the reader gives them all, one after the other.
+func (p Place) files(a *msg.Action) func(name string) ([]byte, error) {
+	var folders []string
+	return func(name string) ([]byte, error) {
+		if p.Files == nil {
+			return nil, sio.ErrNotFound
+		}
+		if folders == nil {
+			folders = append([]string{p.Path(".")}, Where(a, p.Env)...)
+		}
+		var all []byte
+		seen := map[string]bool{}
+		for _, d := range folders {
+			x := sio.IO{Dir: d}
+			if f := x.Path(name); !seen[f] {
+				seen[f] = true
+				if b, err := p.Files.Read(f); err == nil {
+					all = append(append(all, '\n'), b...)
+				}
+			}
+		}
+		if all == nil {
+			return nil, sio.ErrNotFound
+		}
+		return all, nil
+	}
+}
+
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
 	e.place = place
@@ -108,6 +137,7 @@ const (
 	link     = "files.link-outside"
 	handover = "git.handover"
 	home     = "templates.home"
+	flowActs = "acts.flow"
 	record   = "git.record"
 	unparsed = "shell.unparsed"
 	replaced = "tools.replaced"
@@ -345,6 +375,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			out = append(out, e.refusal(x, at))
 		}
 	}
+	if x := personAct(runs, at.files(a)); x != nil { // first: the agent hears why, and no other rule sends it to another way
+		add(*x)
+	}
 	if shell.Shell(a.Tool) { // a shell: its line is one or more simple commands
 		for _, v := range e.shellRules(at).CheckAll(a) {
 			v.Guard = strings.TrimPrefix(v.Guard, "guard.") // the name the manifest registers
@@ -371,6 +404,21 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		add(x)
 	}
 	return out
+}
+
+// personAct gives the entry for an act that only the person does with the flow tool, or whose mark on GitHub is written by
+// hand; nil: none of runs does one. read gives a file that the line names.
+func personAct(runs []shell.Run, read func(name string) ([]byte, error)) *line.Entry {
+	rules := shell.Rules{Read: read}
+	for _, r := range runs {
+		if act := line.PersonAct(r.Words); act != "" {
+			return &line.Entry{Rule: flowActs, Cause: act + " in the flow tool is an act of the person"}
+		}
+		if mark := rules.Blessing(r.Words, r.Line); mark != "" {
+			return &line.Entry{Rule: flowActs, Cause: "the command writes " + mark + " on GitHub by hand; it is the yes of the person"}
+		}
+	}
+	return nil
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the

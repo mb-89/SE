@@ -36,6 +36,7 @@ func TestTheAction(t *testing.T) {
 		{"Edit", map[string]any{"file_path": "/work/proj/docs/a.md", "old_string": "a"}, "Edit", "", "/work/proj/docs/a.md"},
 		{"Glob", map[string]any{"pattern": "*.go", "path": "/work/proj"}, "Glob", "", "/work/proj"},
 		{"mcp__gh__issue_write", map[string]any{"state": "closed", "status": nil, "body": "a text", "issue_number": 7}, "mcp__gh__issue_write", "state=closed", ""},
+		{"mcp__gh__issue_write", map[string]any{"labels": []any{"bug", 7}, "body": "<!-- se:answer {} -->\na text"}, "mcp__gh__issue_write", "answer=record|label=bug", ""},
 		{"mcp__gh__issue_write", map[string]any{"state": 7}, "mcp__gh__issue_write", "", ""},
 		{"mcp__x__push_files", map[string]any{"branch": "main", "ref": "", "message": "a text"}, "mcp__x__push_files", "branch=main", ""},
 		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
