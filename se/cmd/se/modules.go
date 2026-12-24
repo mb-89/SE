@@ -6,6 +6,7 @@ import (
 
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
@@ -21,7 +22,7 @@ import (
 	processpart "se/internal/process/part"
 	sedocpart "se/internal/sedoc/part"
 	"se/internal/testsel/part"
-	workpart "se/internal/work/part"
+	"se/internal/work"
 )
 
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name, and each part that runs apart, by its own. door is the socket
@@ -32,7 +33,9 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
 		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": workpart.Run}
+		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(func(h host.Host, top string) sio.IO {
+			return gate.For(work.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: files.Real{Root: top, Clock: clock.Real{}, Memory: h.Memory}, VCS: &vcs.Real{Dir: top, Memory: h.Memory}})
+		})}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
