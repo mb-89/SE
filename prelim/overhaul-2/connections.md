@@ -79,7 +79,7 @@ uses, and `pages` with the pages of the process on 26.
 
 ## Always together
 
-`hub` and `module` changed together in 30 of 32 commits, `settings` and `settings/settingsfile` in 11 of 13. These are parts of one thing: a border between them saves nothing, and
+The next chapter but one has the pairs. A border between two parts that always change together saves nothing, so
 nobody should part them further.
 
 ## As a part of each overhaul
@@ -90,9 +90,27 @@ nobody should part them further.
    a name that moves to a third place which everybody uses.
 4. Close calls go into the retro, with the picture.
 
+## The messages between modules
+
+**`contracts.cue` should be parted by module.** Its 55 names have 17 owners, and most changes touch the names of one owner only. Yet the file stands in `msg`, on which 95 % of SE hangs.
+
+- 94 different commits changed the file in two weeks. 89 of them changed 12 blocks or fewer, and 58 of these only names of one module.
+- By the block that changed, 3.9 of 18 modules must be worked on again, on average. By the file it is all of them.
+- **What stays shared:** the 49 types, such as a finding or a step. Five of them caused most of the rework, `State`, `Step` and `Action` first.
+- **The widest names** change seldom: `settings/effective` reaches 13 modules and changed twice, `log/append` 11 and once. They cost little.
+- **The proposal:** each module has its names in a `contract.cue` of its own, beside its `examples.cue`, as a module from outside has already. The types stay in `msg`.
+
+`messages.py` counts this.
+
+## Pairs that always change together
+
+| Pair | Together | Proposal |
+|---|---|---|
+| `hub` and `module` | 30 of 32 commits | Open. The session that opens the circle works out what one package would cost and win |
+| `settings` and `settings/settingsfile` | 11 of 13 | The same |
+
 ## What was not measured
 
-- The messages between modules as contracts of their own. `contracts.cue` changed in 102 commits in two weeks. The widest message is `settings/effective` with 13 modules, then `log/append` with 11.
 - The formats of files and items (`se/std` changed in 43 commits).
 - A change of behaviour behind an unchanged head of a function, and a use by text.
 - About 5,000 changed declarations have no place today, because they are gone. They count in "places reworked", not in the rest.
