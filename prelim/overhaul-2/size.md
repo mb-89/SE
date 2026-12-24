@@ -1,29 +1,29 @@
 # How big the repository is
 
-**Bottom line.** The repository had 340,217 lines and 15.3 MB. It now has 324,227 lines and 14.7 MB, with nothing lost: five copies and made files are
-gone. Nearly three quarters of the lines are Go. Tests are more lines than the program they test. Of the bytes, five things that nobody has
+**Bottom line.** The repository had 340,217 lines and 15.3 MB. It now has 322,571 lines and 14.6 MB: five copies and made files are gone, and code
+that no program called. Nearly three quarters of the lines are Go. Tests are more lines than the program they test. Of the bytes, five things that nobody has
 to keep hold 3.3 MB. They wait for a decision in the contests.
 
 ## What it consists of
 
 | Kind | Files | Lines before | Lines now | KB before | KB now |
 |---|---|---|---|---|---|
-| Tests in Go | 694 | 123,782 | 123,886 | 4,624 | 4,627 |
-| The program in Go | 530 | 110,624 | 110,624 | 3,709 | 3,709 |
+| Tests in Go | 694 | 123,782 | 123,336 | 4,624 | 4,605 |
+| The program in Go | 526, before 530 | 110,624 | 109,635 | 3,709 | 3,679 |
 | The copy of the flow tool | 2 | 25,185 | 25,185 | 1,548 | 1,548 |
 | Documents of the design and the build | 105 | 16,513 | 16,513 | 1,302 | 1,302 |
 | One picture | 1 | 0 | 0 | 1,266 | 1,266 |
-| Manifests, contracts and other parts of the program | 69 | 8,966 | 8,965 | 451 | 451 |
+| Manifests, contracts and other parts of the program | 69 | 8,966 | 8,936 | 451 | 450 |
 | Cases of the requirements | 47 | 11,998 | 10,398 | 392 | 333 |
-| Generated and kept | 14, before 16 | 18,989 | 4,498 | 850 | 304 |
-| Test data | 150 | 4,902 | 4,903 | 254 | 255 |
+| Generated and kept | 14, before 16 | 18,989 | 4,488 | 850 | 303 |
+| Test data | 148, before 150 | 4,902 | 4,825 | 254 | 251 |
 | Requirements, stories, use cases and risks | 203 | 5,523 | 5,523 | 249 | 249 |
 | Forms, process and guidance that SE ships | 221 | 6,604 | 6,604 | 236 | 236 |
 | Pages written by scripts that are gone | 8 | 2,713 | 2,713 | 195 | 195 |
 | The listener of tool calls, a side tool | 23 | 2,904 | 2,904 | 100 | 100 |
 | Rules, settings and workflows | 27 | 1,514 | 1,511 | 77 | 77 |
 
-A KB is 1,000 bytes. The table does not count this page.
+A KB is 1,000 bytes. The documents do not count this page and the lines that `gone.md` got.
 
 ## The ten largest things that can go with nothing lost
 
@@ -39,6 +39,8 @@ A KB is 1,000 bytes. The table does not count this page.
 | The cases that nobody has written yet | 59 | 1,600 | Gone: the runner makes them. |
 | The descriptions in the list of the errors | 42 | 446 | Gone: they stand in the manifests. |
 | The defaults in the test data of the settings | 18 | 1,141 | Gone: a fixture has them. |
+
+The code that no program called is no big thing: about 1,000 lines of the program. `gone.md` has the list.
 
 ## What was looked at and stays
 
