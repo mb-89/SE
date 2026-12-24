@@ -144,6 +144,16 @@ This is what depends on what. In the tournament each group of folders goes throu
 ## 7. Half the size
 
 - **Number:** `size_mb`. At the start 15.8 in SE. obs-html is done: 8.6 in place of 55.7. `clone_mb` may not grow by more than the commits of the overhaul.
+- **What is left**, from `size.md` on provisional/less-weight (14.7 MB there). Chosen provisionally; each goes in one commit that can be taken back alone:
+
+| What | KB | Choice | Why, and what comes first |
+| --- | --- | --- | --- |
+| The picture `ch4/i2/box/box.png` | 1,266 | goes | Its facts stand in `box.yaml`. `step-4.3-4.4.md` points at the picture in three places: these lines name `box.yaml` then. |
+| 19 documents that no file names | 201 | go | Git keeps them. The search was for the whole file name, so search once more for the name without `.md`. The ids of the nine records go into `archived.txt` first. |
+| Eight pages of scripts that are gone | 195 | go | With feature 2 of `features.md`. The test that reads the table of `ch6/i2/plan.md` goes or changes first. |
+| `ch6/i2/trace65.json` | 138 | stays now | `trace.py` makes it, so by the rule "derive, do not store" it should go. But the flow tool reads the file: a card of the flow tool, no entry. |
+| The copy of the flow tool, `.flow/flow.html` | 1,548 | stays | Without it the first start of a project needs the network, and the hooks of a session call it at once. |
+
 - **The history** is no contest, and it stays as it is unless the owner says otherwise. The compiled program in SE's history, 21.7 of
   58 MB, is counted apart. Taking it out needs a force push, new names for all commits, and new clones for everybody. Agents
   can clone only the newest state: 6 MB.
