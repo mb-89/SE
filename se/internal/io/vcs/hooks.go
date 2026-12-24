@@ -4,7 +4,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"se/internal/io/files"
@@ -35,12 +34,7 @@ func (r *Real) SetHook(name, script string) (string, error) {
 		return "", err
 	}
 	if dir := c.get("core.hookspath"); dir != "" {
-		if dir != olderDir || !r.older() || r.run("", "config", "--local", "--unset", "core.hooksPath") != nil {
-			return dir, nil
-		}
-		if err := r.SetConfig("se.pre-push", "true"); err != nil {
-			return "", err
-		}
+		return dir, nil
 	}
 	at := filepath.Join(h.common, "hooks", name)
 	is, err := os.Lstat(at)
@@ -93,18 +87,6 @@ func (r *Real) SetHook(name, script string) (string, error) {
 	return "", err
 }
 
-// olderDir is the folder of hooks that se pre-push --on of an older SE set, for its one hook.
-const olderDir = ".githooks"
-
-// older says whether that folder holds no hook but the one of the older SE, or is gone.
-func (r *Real) older() bool {
-	es, err := os.ReadDir(filepath.Join(r.Dir, olderDir))
-	return errors.Is(err, os.ErrNotExist) || err == nil && !slices.ContainsFunc(es, func(e os.DirEntry) bool {
-		b, err := files.ReadWhole(filepath.Join(r.Dir, olderDir, e.Name()))
-		return err != nil || !strings.Contains(string(b), `se pre-push "$1" --refs -`)
-	})
-}
-
 // hook is a hook as r left it.
 type hook struct {
 	script string
@@ -117,7 +99,7 @@ func (f *Fake) SetHook(name, script string) (string, error) {
 	if !f.repo {
 		return "", ErrNoRepo
 	}
-	if dir := f.config["core.hooksPath"]; dir != "" { // the folder of the older SE: TestRealTheHooksComeBack, for the double has no files of Git
+	if dir := f.config["core.hooksPath"]; dir != "" {
 		return dir, nil
 	}
 	if was := f.config["hook."+name]; was != "" && !ours(was) {
@@ -128,4 +110,9 @@ func (f *Fake) SetHook(name, script string) (string, error) {
 }
 
 // SetConfig: see sio.VersionControl.
-func (r *Real) SetConfig(key, value string) error { return r.run("", "config", "--local", key, value) }
+func (r *Real) SetConfig(key, value string) error {
+	if value == "" {
+		return r.run("", "config", "--local", "--unset", key)
+	}
+	return r.run("", "config", "--local", key, value)
+}

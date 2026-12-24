@@ -30,7 +30,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 	}
 	switch act {
 	case "record":
-		switch name, _, _ := strings.Cut(ref, ":"); name {
+		switch name, _, _ := strings.Cut(ref, ":"); strings.TrimSpace(name) {
 		case "SE-Decision": // who builds a decision of a retro writes it
 
 		case vc.TrailerBlessed:

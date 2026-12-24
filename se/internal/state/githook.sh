@@ -28,7 +28,7 @@ gone() { # an agent takes its own branch away once its work is in the default br
 case $name in
 commit-msg)
   while IFS= read -r l || [ -n "$l" ]; do # IFS=: a line of a diff, or of a quoted message, begins with a space
-    case $l in SE-Decision:*) ;; SE-Blessed:*) ask record "$l" ;; SE-[A-Z]*:*) held "$l" || ask record "$l" ;; esac
+    case $l in SE-Decision:*) ;; SE-Blessed*:*) ask record "$l" ;; SE-[A-Z]*:*) held "$l" || ask record "$l" ;; esac
   done < "$1"
   head && ask commit "$at" ;;
 post-merge) # 1: --squash moved no branch
@@ -39,7 +39,8 @@ pre-push)
     none=0000000000000000000000000000000000000000 # 64 of them in a repository of sha256
     case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
     case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
-    yes=$(git log --format=%B "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed:') && ask blessed "$yes"
+    # Git reads the trailers, as SE does: SE-Blessed : x is one too
+    yes=$(git log --format='%(trailers:only,unfold)' "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed *:') && ask blessed "$yes"
   done <<REFS
 $refs
 REFS
