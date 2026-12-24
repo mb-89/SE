@@ -14,9 +14,13 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []Finding) {
 	if items.Planted(p) {
 		return nil
 	}
-	b, _ := x.Files.Read(p) // none: a new file
 	t := newRun(x)
-	was, had, more := t.breaks(p, b, rules), map[string]int{}, map[string]int{}
+	var was []Finding
+	b, err := x.Files.Read(p)
+	if err == nil { // a new file has no break yet
+		was = t.breaks(p, b, rules)
+	}
+	had, more := map[string]int{}, map[string]int{}
 	at := func(text string, f Finding) string { // the break with its line: one that only moved is no new one
 		ls := strings.Split(text, "\n")
 		return f.Rule + f.Cause + "\n" + ls[max(0, min(f.Line, len(ls))-1)]
