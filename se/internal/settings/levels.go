@@ -7,6 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -18,9 +19,9 @@ import (
 // Levels are the values of rule.<id>.level, weakest first: off says nothing, and only block refuses an act.
 func Levels() []string { return []string{"off", "info", "warning", "error", "critical", "block"} }
 
-// register gives the entries of the rules: of the manifests.
-func register(manifests sio.Value) ([]errid.Entry, error) {
-	var out []errid.Entry
+// registered gives the entries of the rules: of the manifests.
+func registered(manifests sio.Value) ([]register.Entry, error) {
+	var out []register.Entry
 	for _, m := range manifests.Messages {
 		it, err := item(manifestsName, m)
 		if err != nil {
@@ -29,7 +30,7 @@ func register(manifests sio.Value) ([]errid.Entry, error) {
 		for _, raw := range list(it.Fields["rules"]) {
 			e, _ := raw.(map[string]any)
 			if id := text(e["id"]); id != "" {
-				x := errid.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]), Fixed: text(e["fixed"])}
+				x := register.Entry{ID: errid.Read(id), Name: text(e["name"]), Level: text(e["level"]), Fixed: text(e["fixed"])}
 				for _, d := range list(e["doors"]) {
 					x.Doors = append(x.Doors, text(d))
 				}
@@ -41,7 +42,7 @@ func register(manifests sio.Value) ([]errid.Entry, error) {
 }
 
 // levelParams gives the parameter of each entry that is not fixed.
-func levelParams(es []errid.Entry) []Param {
+func levelParams(es []register.Entry) []Param {
 	var out []Param
 	for _, e := range es {
 		if e.Fixed != "" {
@@ -63,8 +64,8 @@ func levelParams(es []errid.Entry) []Param {
 
 // NoLevel gives the refusal of a key that sets the level of an entry that is fixed, which says why; nil for any other key. where is the
 // place of the key.
-func NoLevel(es []errid.Entry, key, where string) *msg.Refusal {
-	i := slices.IndexFunc(es, func(e errid.Entry) bool { return e.Fixed != "" && key == api.LevelKey(e.ID.String()) })
+func NoLevel(es []register.Entry, key, where string) *msg.Refusal {
+	i := slices.IndexFunc(es, func(e register.Entry) bool { return e.Fixed != "" && key == api.LevelKey(e.ID.String()) })
 	if i < 0 {
 		return nil
 	}

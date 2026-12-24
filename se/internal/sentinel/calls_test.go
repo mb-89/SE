@@ -14,6 +14,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/derived"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -142,7 +143,7 @@ var loaded = sync.OnceValues(func() ([]*resolve.Manifest, error) {
 func level(set ...string) string {
 	out := ""
 	for i := 0; i < len(set); i += 2 {
-		out += api.LevelKey(api.RuleID(set[i])) + ": {value: \"" + set[i+1] + "\", why: a test}\n"
+		out += api.LevelKey(register.RuleID(set[i])) + ": {value: \"" + set[i+1] + "\", why: a test}\n"
 	}
 	return out
 }

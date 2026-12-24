@@ -12,6 +12,7 @@ import (
 
 	"se/internal/checks/errshape"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/msg"
@@ -443,7 +444,7 @@ func (t *checkRun) element(p string) []Module {
 		return nil
 	}
 	for _, e := range m.Rules {
-		t.errs[errid.Name(e.Name)] = true
+		t.errs[register.Name(e.Name)] = true
 	}
 	dir := path.Dir(p)
 	out := []Module{{Name: m.Element, Folder: dir}}

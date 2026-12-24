@@ -14,6 +14,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
+	"se/internal/errid/register"
 	"se/internal/items/filter"
 	"se/internal/msg"
 )
@@ -74,7 +75,7 @@ var helpSource = regexp.MustCompile(`(?i)\bsource:\s*(?:chat|se)\b`)
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
 //
 // sentinel.<name> is the level of a rule that looks at a command, by its name, with or without its first part: a person can type it, also with *.
-func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings, error) {
+func Match(es []register.Entry, ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
 		return slices.DeleteFunc(slices.Clone(ss), func(s *msg.Settings) bool { return !ok(s) })
 	}
@@ -109,7 +110,7 @@ func Match(es []errid.Entry, ss []*msg.Settings, query string) ([]*msg.Settings,
 }
 
 // notFound is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g).
-func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
+func notFound(es []register.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
 	const want = "a key that a manifest declares"
 	if name, ok := strings.CutPrefix(query, "component."); ok && keyChars(query) {
 		return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query+": the project uses no component "+name+" that has a switch", want,
