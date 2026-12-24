@@ -142,19 +142,21 @@ func TestEveryStepCanBeDone(t *testing.T) {
 }
 
 // F61.a and F61.c: the checks at load refuse a step that its gate preparation does not reach, a gate with another
-// input, a gate that owns more than its report, and a step that reads the preparation.
+// input, a gate that owns more than its report, and a step that reads the preparation. F61.d: they refuse a gate that asks for no verdict.
 func TestGateChecks(t *testing.T) {
 	const defs = `package model
 #Prep: #StepDef & {tags: {"gate-prep": true}}
 uses: [string]: tags: "chapter-1": true
 `
 	for name, c := range map[string]struct{ uses, want string }{
-		"good":             {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"]}`, ""},
-		"a step left out":  {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"]}`, "does not reach the gate preparation"},
-		"no preparation":   {`g: #Step & {kind: "gate", owns: ["ch1/gate/"]}`, "no gate preparation"},
-		"another input":    {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.1"], owns: ["ch1/gate/"]}`, "the one input"},
-		"owns too much":    {`"1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/"]}`, "owns only its report"},
+		"good":             {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, ""},
+		"a step left out":  {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "does not reach the gate preparation"},
+		"no preparation":   {`g: #Step & {kind: "gate", owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "no gate preparation"},
+		"another input":    {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.1"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "the one input"},
+		"owns too much":    {`"1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/"], holds: [{in: "ch1/", verdict: true}]}`, "owns only its report"},
 		"reads the handed": {`"1.1": #Step & {inputs: ["1.2"], owns: ["ch1/a/"]}, "1.2": #Prep & {}`, "only the gate takes"},
+		"no verdict":       {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/"}]}`, "asks for no verdict in its report"},
+		"another file":     {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/a/", verdict: true}]}`, "asks for no verdict in its report"},
 	} {
 		_, fs := Load(fstest.MapFS{"p.cue": {Data: []byte(defs + "uses: {" + c.uses + "}\n")}})
 		var all string

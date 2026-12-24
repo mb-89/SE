@@ -125,7 +125,7 @@ func TestGates(t *testing.T) {
 // se state then says "not pushed". se step done of a gate pushes nothing either.
 func TestStepsNeverPush(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed(stepsFile, []byte("package model\n\nuses: {\n\tS1: #Step & {owns: [\"s/\"]}\n\tG1: #Step & {kind: \"gate\", owns: [\"g/\"]}\n}\n"))
+	_ = tree.Seed(stepsFile, []byte("package model\n\nuses: {\n\tS1: #Step & {owns: [\"s/\"]}\n\tG1: #Step & {kind: \"gate\", owns: [\"g/\"], holds: [{in: \"g/\", verdict: true}]}\n}\n"))
 	if _, err := g.CommitAll("model", false); err != nil {
 		t.Fatal(err)
 	}

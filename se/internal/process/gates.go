@@ -53,7 +53,8 @@ func inChapters(uses []Use) {
 
 // gateFindings checks the gates of a model that has gate preparations. F61.a: each step of a chapter is an input of
 // its gate preparation, directly or through other steps, and only the gate takes the preparation. F61.c: a gate owns
-// only the folder of its report. A gate of a project's own process, with no chapter, is not checked.
+// only the folder of its report. A gate of a project's own process, with no chapter, is not checked for these two. F61.d: each gate asks
+// for a verdict, for one that asks for none would pass with no reviewer and no bless.
 func gateFindings(uses []Use) []msg.Finding {
 	byID, prep := map[string]Use{}, map[int]Use{}
 	for _, u := range uses {
@@ -67,6 +68,10 @@ func gateFindings(uses []Use) []msg.Finding {
 		out = append(out, finding(ruleModel, u.Pos.File, u.Pos.Line, u.ID+" "+cause, expect, remedy))
 	}
 	for _, u := range uses {
+		if u.Kind == "gate" && len(u.Owns) > 0 && !slices.ContainsFunc(u.Holds, func(h msg.Hold) bool { return h.Verdict && ownsPath(u.Owns, h.In) }) {
+			bad(u, "is a gate and asks for no verdict in its report", "each gate has the word of a reviewer, and then the bless of the person (F61.d)",
+				fmt.Sprintf("add {in: %q, verdict: true} to the holds of %s", u.Owns[0], u.ID))
+		}
 		if u.Chapter == 0 {
 			continue
 		}
@@ -98,6 +103,11 @@ func gateFindings(uses []Use) []msg.Finding {
 		}
 	}
 	return out
+}
+
+// ownsPath says whether the path p is one of owns, or in a folder of them.
+func ownsPath(owns []string, p string) bool {
+	return slices.ContainsFunc(owns, func(o string) bool { return p == o || strings.HasSuffix(o, "/") && strings.HasPrefix(p, o) })
 }
 
 // reaches says whether the step from reads the step to, directly or through other steps.

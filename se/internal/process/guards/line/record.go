@@ -19,13 +19,14 @@ func messages() []string {
 	return []string{"commit", "commit-tree", "merge", "revert", "cherry-pick", "rebase", "am", "pull", "tag", "notes"}
 }
 
-// texts gives the acts of gh that write a text on GitHub. The text of a pull request goes into the commit of its merge.
-func texts() []string {
-	return []string{"create", "new", "edit", "merge", "comment", "review", "close", "reopen"}
-}
+// pulls gives the acts of gh pr that write a text which GitHub puts into the commit of a merge.
+func pulls() []string { return []string{"create", "new", "edit", "merge"} }
+
+// writesCommit is a path of the API of GitHub that writes a commit, a merge or the text of a pull request.
+var writesCommit = regexp.MustCompile(`(?:^|/)(?:pulls(?:/[0-9]+(?:/merge)?)?|merges|git/commits|git/tags|contents/.+)$`)
 
 // Record gives the name of the record of SE (SE-Fits, SE-Blessed, SE-Step) that a command of the line writes by hand into the message
-// of a commit or into a text on GitHub, or "". SE reads such a line as its own word, or as the yes of the person. It looks at the
+// of a commit or a merge, or into the text of a pull request, which GitHub puts into its merge; or "". No other text on GitHub counts. SE reads such a line as its own word, or as the yes of the person. It looks at the
 // words, at the files that read can open, at the editor that the line sets, and at the whole line where the text comes on standard
 // input. Another program that starts git is not seen.
 func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) string {
@@ -92,7 +93,7 @@ func Record(runs []shell.Run, text string, read func(p string) ([]byte, error)) 
 	return ""
 }
 
-// writesText gives the words of a command of git or gh that writes a message or a text on GitHub, after the program, and the
+// writesText gives the words of a command of git or gh that writes a message of a commit, after the program, and the
 // editors that it gets; false for any other command.
 func writesText(r shell.Run) (rest, editors []string, ok bool) {
 	if len(r.Words) == 0 {
@@ -118,7 +119,7 @@ func writesText(r shell.Run) (rest, editors []string, ok bool) {
 				acts = append(acts, w)
 			}
 		}
-		return rest, editors, len(acts) > 0 && acts[0] == "api" || len(acts) > 1 && slices.Contains(texts(), acts[1])
+		return rest, editors, len(acts) > 1 && (acts[0] == "pr" && slices.Contains(pulls(), acts[1]) || acts[0] == "api" && slices.ContainsFunc(acts, writesCommit.MatchString))
 	}
 	return nil, nil, false
 }

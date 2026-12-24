@@ -1,6 +1,7 @@
 package line
 
 import (
+	"slices"
 	"strings"
 
 	"se/internal/vc"
@@ -90,10 +91,13 @@ func RecordOf(texts ...string) string {
 	return ""
 }
 
-// Posted gives the name of the record of SE that the tool of a GitHub server writes into a commit or a text there, or "".
+// intoCommit are the tools whose texts go into the message of a commit: their own, or that of the merge of a pull request.
+const intoCommit = "merge_pull_request create_pull_request update_pull_request push_files create_or_update_file delete_file"
+
+// Posted gives the name of the record of SE that the tool of a GitHub server writes into the message of a commit, or "".
 func Posted(tool string, args []string) string {
 	i := strings.LastIndex(tool, "__")
-	if _, known := GitHub(tool, args); !known || reads(tool[i+2:]) {
+	if _, known := GitHub(tool, args); !known || !slices.Contains(strings.Fields(intoCommit), tool[i+2:]) {
 		return ""
 	}
 	for _, a := range args {

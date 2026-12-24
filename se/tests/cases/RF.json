@@ -278,7 +278,7 @@
    {
     "file": {
      "path": "process/steps.cue",
-     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"]}\n}\n"
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"], holds: [{in: \"g.md\", verdict: true}]}\n}\n"
     }
    },
    {
@@ -288,12 +288,12 @@
     }
    },
    {
-    "commit": "process model; a"
+    "commit": "process model; a\n\nSE-Step: a"
    },
    {
     "file": {
      "path": "g.md",
-     "text": "# Gate review\n\nPass.\n"
+     "text": "# Gate review\n\nIt holds.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n"
     }
    }
   ],
@@ -348,7 +348,7 @@
    {
     "file": {
      "path": "process/steps.cue",
-     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"]}\n}\n"
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"], holds: [{in: \"g.md\", verdict: true}]}\n}\n"
     }
    },
    {
@@ -358,12 +358,12 @@
     }
    },
    {
-    "commit": "process model; a"
+    "commit": "process model; a\n\nSE-Step: a"
    },
    {
     "file": {
      "path": "g.md",
-     "text": "# Gate review\n\nPass.\n"
+     "text": "# Gate review\n\nIt holds.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n"
     }
    }
   ],

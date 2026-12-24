@@ -173,17 +173,16 @@ func TestLoggedFixesGoToThePerson(t *testing.T) {
 }
 
 // serves: F61.d
-// A gate needs the word of a reviewer and the bless of the person whatever the process of the project says: a process whose gate asks for no
-// verdict asks for one all the same.
-func TestEachGateIsJudged(t *testing.T) {
-	for what, holds := range map[string]string{"the verdict taken out": `, holds: [{in: "ch1/gate/"}]`, "no holds": "", "another file": `, holds: [{in: "ch1/a/", lines: [{name: "Text", says: "x"}]}]`} {
+// No process of a project takes the review and the bless away from a gate: SE reads none with a gate that asks for no verdict, before
+// and after its commit.
+func TestNoProcessTakesTheVerdictAway(t *testing.T) {
+	for what, holds := range map[string]string{"the verdict taken out": `, holds: [{in: "ch1/gate/"}]`, "no holds": "", "another file": `, holds: [{in: "ch1/a/", verdict: true}]`} {
 		x, tree, g := chapter(t, "Verdict: failed, by the reviewer")
 		if err := tree.Seed(fivesteps.Path, []byte(strings.Replace(gated, `, holds: [{in: "ch1/gate/", verdict: true}]`, holds, 1))); err != nil {
 			t.Fatal(err)
 		}
 		for _, when := range []string{"as written", "committed"} {
-			st, err := ReadStatus(x)
-			if err != nil || st.Gate["gate-1"] == wstate.GatePassed || st.Is("gate-1", "green") {
+			if st, err := ReadStatus(x); err == nil || !strings.Contains(err.Error(), "gate-1 is a gate and asks for no verdict") || st.Gate["gate-1"] == wstate.GatePassed {
 				t.Errorf("%s, %s: the gate is %q, %v", what, when, st.Gate["gate-1"], err)
 			}
 			if _, err := g.Commit("process", nil, []string{fivesteps.Path}); when == "as written" && err != nil {

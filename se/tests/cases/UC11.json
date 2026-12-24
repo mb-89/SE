@@ -28,7 +28,7 @@
    {
     "file": {
      "path": "process/steps.cue",
-     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"], holds: [{in: \"g/\", verdict: true}]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -141,7 +141,7 @@
    {
     "file": {
      "path": "process/steps.cue",
-     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"], holds: [{in: \"g/\", verdict: true}]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {
@@ -243,7 +243,7 @@
    {
     "file": {
      "path": "process/steps.cue",
-     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
+     "text": "package model\n\nuses: {\n\ts2: #Step & {name: \"Stories\", owns: [\"ch2/\"]}\n\ts3: #Step & {name: \"Requirements\", inputs: [\"s2\"], owns: [\"ch3/\"]}\n\tG3: #Step & {kind: \"gate\", name: \"Gate 3\", inputs: [\"s3\"], owns: [\"g/\"], holds: [{in: \"g/\", verdict: true}]}\n\ts6: #Step & {name: \"Interfaces\", inputs: [\"G3\"], owns: [\"ch6/\"]}\n\ts7: #Step & {name: \"Tests\", inputs: [\"s6\"], owns: [\"ch7/\"]}\n}\n"
     }
    },
    {

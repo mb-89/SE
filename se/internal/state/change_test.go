@@ -16,7 +16,7 @@ const changeModel = `package model
 uses: {
 	s2: #Step & {owns: ["ch2/"]}
 	s3: #Step & {inputs: ["s2"], owns: ["ch3/"]}
-	G3: #Step & {kind: "gate", inputs: ["s3"], owns: ["g/"]}
+	G3: #Step & {kind: "gate", inputs: ["s3"], owns: ["g/"], holds: [{in: "g/", verdict: true}]}
 	s6: #Step & {inputs: ["G3"], owns: ["ch6/"]}
 }
 `

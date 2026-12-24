@@ -321,7 +321,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		add(x)
 	}
 	if n := written(a, runs, at); n != "" {
-		add(line.Entry{Rule: record, Cause: "the call writes " + n + " by hand into a commit, or into a text on GitHub"})
+		add(line.Entry{Rule: record, Cause: "the call writes " + n + " by hand into a commit, or into a pull request, whose text goes into the merge"})
 	}
 	return out
 }
