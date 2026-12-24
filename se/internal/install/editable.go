@@ -94,21 +94,17 @@ func (s *setup) build() (out builds, err error) {
 	for _, p := range refused {
 		out.say(p)
 	}
-	was := map[string]known.Component{}
-	for _, c := range old.Components {
-		was[c.Name] = c
-	}
 	var now known.Record
 	for _, it := range folders { // sorted by name
 		if it.Name == "se" { // one SE serves the machine: its RUNME.cmd installs it
 			continue
 		}
-		before, there := was[it.Name]
+		i := at(old, it.Name)
 		c, bad := s.ready(it)
 		if bad != nil {
-			if there {
-				bad.Cause += "; the build " + before.Version + " stays in use"
-				now.Components = append(now.Components, before)
+			if i >= 0 {
+				bad.Cause += "; the build " + old.Components[i].Version + " stays in use"
+				now.Components = append(now.Components, old.Components[i])
 			}
 			out.say(bad)
 			continue
@@ -117,7 +113,7 @@ func (s *setup) build() (out builds, err error) {
 		if c.Program != "" && !c.Hub {
 			out.notes = append(out.notes, cli.Note{Cause: it.Name + " " + idle, Remedy: "se help add component says what it needs; a tool file needs none of it"})
 		}
-		if !there || before.Version != c.Version {
+		if i < 0 || old.Components[i].Version != c.Version {
 			out.lines = append(out.lines, it.Name+" "+c.Version+", from "+it.Path)
 		}
 	}
@@ -244,25 +240,36 @@ func tracked(y sio.IO, dir string) ([]string, bool) {
 	}), true
 }
 
-// needs gives the components that the se.yaml of the folder dir ("" for the project's own) asks for, sorted, without those
-// for its development alone and without what brings its own source: modules of templates and tool files.
-func needs(x sio.IO, dir string) []string {
+// asked gives the components of the se.yaml of the folder dir ("" for the project's own); none for one that does not read.
+func asked(x sio.IO, dir string) map[string]entry {
 	b, err := x.Files.Read(path.Join(dir, sio.ProjectFile))
 	var doc struct {
-		Components map[string]struct {
-			Dev      bool   `yaml:"dev"`
-			Optional bool   `yaml:"optional"`
-			Remote   string `yaml:"remote"`
-			Path     string `yaml:"path"`
-			File     string `yaml:"sha256"`
-		} `yaml:"components"`
+		Components map[string]entry `yaml:"components"`
 	}
 	if err != nil || yaml.Unmarshal(b, &doc) != nil {
 		return nil
 	}
+	return doc.Components
+}
+
+// entry is what the setup reads of a component in se.yaml.
+type entry struct {
+	Dev      bool   `yaml:"dev"`
+	Optional bool   `yaml:"optional"`
+	Source   string `yaml:"source"`
+	Version  string `yaml:"version"`
+	Remote   string `yaml:"remote"`
+	Path     string `yaml:"path"`
+	File     string `yaml:"sha256"`
+}
+
+// needs gives the components that the se.yaml of the folder dir ("" for the project's own) asks for, sorted, without those
+// for its development alone and without what brings its own source: modules of templates and tool files.
+func needs(x sio.IO, dir string) []string {
 	var out []string
-	for _, n := range slices.Sorted(maps.Keys(doc.Components)) {
-		if c := doc.Components[n]; n != "se" && !c.Dev && !c.Optional && c.Remote == "" && c.Path == "" && c.File == "" {
+	cs := asked(x, dir)
+	for _, n := range slices.Sorted(maps.Keys(cs)) {
+		if c := cs[n]; n != "se" && !c.Dev && !c.Optional && c.Remote == "" && c.Path == "" && c.File == "" {
 			out = append(out, n)
 		}
 	}
@@ -274,20 +281,10 @@ func toolFiles(x sio.IO) []string {
 	if x.Files == nil {
 		return nil
 	}
-	b, err := x.Files.Read(sio.ProjectFile)
-	var doc struct {
-		Components map[string]struct {
-			Source  string `yaml:"source"`
-			Version string `yaml:"version"`
-			File    string `yaml:"sha256"`
-		} `yaml:"components"`
-	}
-	if err != nil || yaml.Unmarshal(b, &doc) != nil {
-		return nil
-	}
 	var out []string
-	for _, n := range slices.Sorted(maps.Keys(doc.Components)) {
-		if c := doc.Components[n]; c.File != "" {
+	cs := asked(x, "")
+	for _, n := range slices.Sorted(maps.Keys(cs)) {
+		if c := cs[n]; c.File != "" {
 			out = append(out, strings.TrimSpace(n+" "+c.Version)+", a tool file of this project ("+c.Source+")")
 		}
 	}
@@ -297,9 +294,19 @@ func toolFiles(x sio.IO) []string {
 // missing names each component that the project or one of its editable ones asks for and that is not here, with the one that
 // needs it (Q17.c). SE installs no released component yet, so the way out is a folder.
 func missing(x sio.IO, rec known.Record) []cli.Note {
-	have := func(n string) bool {
-		return slices.ContainsFunc(rec.Components, func(c known.Component) bool { return c.Name == n })
+	users := usersOf(x, rec)
+	var out []cli.Note
+	for _, n := range slices.Sorted(maps.Keys(users)) {
+		if at(rec, n) < 0 {
+			out = append(out, cli.Note{Cause: n + " is missing, and " + strings.Join(users[n], " and ") + " needs it",
+				Remedy: "RUNME setup install --editable <the folder of " + n + ">; SE cannot fetch a released component yet"})
+		}
 	}
+	return out
+}
+
+// usersOf gives who asks for each component: the project, or a component of the record.
+func usersOf(x sio.IO, rec known.Record) map[string][]string {
 	users := map[string][]string{}
 	for _, n := range needs(x, "") {
 		users[n] = append(users[n], "this project")
@@ -309,14 +316,12 @@ func missing(x sio.IO, rec known.Record) []cli.Note {
 			users[n] = append(users[n], c.Name)
 		}
 	}
-	var out []cli.Note
-	for _, n := range slices.Sorted(maps.Keys(users)) {
-		if !have(n) {
-			out = append(out, cli.Note{Cause: n + " is missing, and " + strings.Join(users[n], " and ") + " needs it",
-				Remedy: "RUNME setup install --editable <the folder of " + n + ">; SE cannot fetch a released component yet"})
-		}
-	}
-	return out
+	return users
+}
+
+// at gives the place of the component in the record, -1 for none.
+func at(rec known.Record, name string) int {
+	return slices.IndexFunc(rec.Components, func(c known.Component) bool { return c.Name == name })
 }
 
 func readRecord(x sio.IO) (r known.Record, there bool, err error) {
@@ -332,13 +337,10 @@ func readRecord(x sio.IO) (r known.Record, there bool, err error) {
 
 // writeRecord writes the record of the project, or takes it away when it names nothing. The same record is not written.
 func writeRecord(x sio.IO, r known.Record) error {
-	old, err := x.Files.Read(recordPath)
 	if len(r.Components) == 0 {
-		if errors.Is(err, sio.ErrNotFound) {
-			return nil
-		}
 		return x.Files.Remove(recordPath, owns.Installer)
 	}
+	old, err := x.Files.Read(recordPath)
 	b, _ := json.MarshalIndent(r, "", " ")
 	if b = append(b, '\n'); err == nil && bytes.Equal(old, b) {
 		return nil
@@ -372,7 +374,7 @@ func (s *setup) editable(typed string) cli.Answer {
 		return unkept(err)
 	}
 	rec, _, _ := readRecord(x)
-	if !slices.ContainsFunc(rec.Components, func(c known.Component) bool { return c.Name == name }) { // its first build failed
+	if at(rec, name) < 0 { // its first build failed
 		_, _ = s.tags.Drop(x, name)
 		_, _ = s.build()
 		return cli.Refuse(errid.InstallEditable, b.notes[0].Cause, b.notes[0].Remedy)
@@ -429,15 +431,7 @@ func (s *setup) removeEditable(name string) (cli.Answer, bool) {
 		return cli.Answer{}, false
 	}
 	rec, _, _ := readRecord(s.x)
-	var users []string
-	if slices.Contains(needs(s.x, ""), name) {
-		users = append(users, "this project")
-	}
-	for _, c := range rec.Components {
-		if slices.Contains(c.Dependencies, name) {
-			users = append(users, c.Name)
-		}
-	}
+	users := usersOf(s.x, rec)[name]
 	had, bad := s.tags.Drop(s.x, name)
 	if bad != nil {
 		return cli.Refuse(bad.ID, bad.Cause, bad.Remedy), true
@@ -469,7 +463,7 @@ func (s *setup) editables() (lines []string, notes []cli.Note) {
 	rec, _, _ := readRecord(x)
 	for _, n := range slices.Sorted(maps.Keys(tags)) {
 		l := n + " editable, from " + tags[n]
-		i := slices.IndexFunc(rec.Components, func(c known.Component) bool { return c.Name == n })
+		i := at(rec, n)
 		switch {
 		case n == "se":
 			l += " (for every project of this machine)"

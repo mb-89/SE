@@ -119,10 +119,7 @@ func (s *setup) tell(a cli.Answer) cli.Answer {
 	if err != nil {
 		return a
 	}
-	for _, n := range k.warned {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
-	return a
+	return builds{notes: k.warned}.on(a)
 }
 
 // foreign says whether the file p of the installation is one of a component that SE's release does not hold: SE cannot write

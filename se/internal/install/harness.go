@@ -119,27 +119,29 @@ func ensureDoor(x sio.IO, renew bool) error {
 // isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
 func isolated(x sio.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 
+// filesFor gives the files of SE, as the lock l has it, for the harness h, by their path in the folder dir: for Claude Code
+// the plugin, for Copilot the agent files.
+func filesFor(x sio.IO, h string, l lock) (want map[string][]byte, dir string, err error) {
+	if h != "claude" {
+		return agents(), x.Home + agentDir(h), nil
+	}
+	want, err = generated(x, l)
+	return want, pluginDir(x), err
+}
+
 // register writes the files of SE, as the lock l has it, for the harness h: for Claude Code the plugin, whole, and no file
 // of an older plugin; for Copilot the agent files.
 func register(x sio.IO, h string, l lock) error {
-	if h != "claude" {
-		for name, b := range agents() {
-			if err := x.Files.Write(x.Home+agentDir(h)+name, b, owns.Installer); err != nil {
-				return err
-			}
+	want, dir, err := filesFor(x, h, l)
+	if err != nil {
+		return err
+	}
+	var there, gone []string
+	if h == "claude" {
+		if there, err = below(x, dir); err != nil {
+			return err
 		}
-		return nil
 	}
-	want, err := generated(x, l)
-	if err != nil {
-		return err
-	}
-	dir := pluginDir(x)
-	there, err := below(x, dir)
-	if err != nil {
-		return err
-	}
-	var gone []string
 	for _, p := range there {
 		if _, keep := want[p]; !keep && !toolSkill(x, p) {
 			if err := x.Files.Remove(dir+p, owns.Installer); err != nil {
@@ -156,7 +158,7 @@ func register(x sio.IO, h string, l lock) error {
 			return err
 		}
 	}
-	if x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
+	if h == "claude" && x.OS != nil { // the hooks file holds the door's token: only the user reads it (H5)
 		return x.OS.Mode(dir+"hooks/hooks.json", 0o600)
 	}
 	return nil
@@ -166,13 +168,13 @@ func register(x sio.IO, h string, l lock) error {
 func unregister(x sio.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
-			if err := x.Files.Remove(x.Home+agentDir(h)+name, owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			if err := x.Files.Remove(x.Home+agentDir(h)+name, owns.Installer); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	if err := x.Files.Remove(doorPath(x), owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+	if err := x.Files.Remove(doorPath(x), owns.Installer); err != nil {
 		return err
 	}
 	return x.Files.RemoveAll(strings.TrimSuffix(pluginDir(x), "/"), owns.Installer)
@@ -181,29 +183,20 @@ func unregister(x sio.IO, h string) error {
 // registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
 // is generated, and no other file.
 func registered(x sio.IO, h string, l lock) bool {
-	if h != "claude" {
-		for name := range agents() {
-			if _, err := x.Files.Read(x.Home + agentDir(h) + name); err != nil {
-				return false
-			}
-		}
-		return true
-	}
-	want, err := generated(x, l)
+	want, dir, err := filesFor(x, h, l)
 	if err != nil {
 		return false
 	}
-	have, err := below(x, pluginDir(x))
-	have = slices.DeleteFunc(have, func(p string) bool { return want[p] == nil && toolSkill(x, p) })
-	if err != nil || len(have) != len(want) {
-		return false
-	}
-	for _, p := range have {
-		if b, err := x.Files.Read(pluginDir(x) + p); err != nil || string(b) != string(want[p]) {
+	for p, b := range want {
+		if got, err := x.Files.Read(dir + p); err != nil || h == "claude" && !bytes.Equal(got, b) {
 			return false
 		}
 	}
-	return true
+	if h != "claude" { // the other files there are the person's
+		return true
+	}
+	have, err := below(x, dir)
+	return err == nil && !slices.ContainsFunc(have, func(p string) bool { _, in := want[p]; return !in && !toolSkill(x, p) })
 }
 
 // below gives the files below dir, relative to it; none for no folder.

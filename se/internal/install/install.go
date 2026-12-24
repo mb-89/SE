@@ -236,7 +236,8 @@ func put(x sio.IO, l *lock, name string) error {
 		if _, err := sideTools(x); err != nil {
 			return err
 		}
-		if err := dropTools(x, l, ps); err != nil {
+		old := slices.DeleteFunc(slices.Sorted(maps.Keys(l.Files)), func(p string) bool { return !strings.HasPrefix(p, toolsDir) || slices.Contains(ps, p) })
+		if err := taken(x, l, old); err != nil {
 			return err
 		}
 	}
@@ -265,38 +266,25 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 	return out, nil
 }
 
-// dropTools removes the installed files of the side tools but those of keep.
-func dropTools(x sio.IO, l *lock, keep []string) error {
+// drop removes the files of a component from the installation and the lock: those of the release, and what the component
+// brought itself, which no release of SE holds.
+func drop(x sio.IO, l *lock, name string) error {
+	ps := owned(x, name)
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
-		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
-			if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil {
-				return err
-			}
-			delete(l.Files, p)
+		if strings.HasPrefix(p, componentsDir+name+"/") || name == "se" && strings.HasPrefix(p, toolsDir) {
+			ps = append(ps, p)
 		}
 	}
-	return nil
+	return taken(x, l, ps)
 }
 
-// drop removes the files of a component from the installation and the lock.
-func drop(x sio.IO, l *lock, name string) error {
-	for _, p := range owned(x, name) {
+// taken removes the files ps from the installation and the lock. A missing file is no error (files.Real.Remove).
+func taken(x sio.IO, l *lock, ps []string) error {
+	for _, p := range ps {
 		if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil {
 			return err
 		}
 		delete(l.Files, p)
-	}
-	for _, p := range slices.Sorted(maps.Keys(l.Files)) { // what the component brought itself, which no release of SE holds
-		if !strings.HasPrefix(p, componentsDir+name+"/") {
-			continue
-		}
-		if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return err
-		}
-		delete(l.Files, p)
-	}
-	if name == "se" {
-		return dropTools(x, l, nil)
 	}
 	return nil
 }
@@ -358,10 +346,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) c
 		}
 		return s.editable(args[2])
 	}
-	verb, rest := "", []string(nil)
-	if len(args) > 0 {
-		verb, rest = args[0], args[1:]
-	}
+	verb, rest := args[0], args[1:]
 	switch verb {
 	case "install", "upgrade":
 		version, only, err := s.installArgs(rest)
@@ -447,7 +432,8 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if err != nil || len(offered) == 0 {
 		return cli.Fail(errid.InstallSource, fmt.Sprintf("cannot read SE's releases (%v)", err), again)
 	}
-	target := offered[len(offered)-1]
+	newest := offered[len(offered)-1]
+	target := newest
 	if version != "" {
 		if !slices.Contains(offered, version) {
 			return cli.Refuse(errid.InstallReleaseUnknown, "this folder holds SE "+strings.Join(offered, ", ")+", not "+version,
@@ -460,17 +446,18 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	if version != "" && s.l.SE != "" && releases.Compare(version, s.l.SE) < 0 {
 		moveSE = s.t.Confirm(version + " is older than " + s.l.SE + ": a fallback from a broken newer release. Go on?")
 	}
-	if newest := offered[len(offered)-1]; version == "" && s.l.SE != "" && releases.Compare(newest, s.l.SE) < 0 { // this folder stands on an older SE
+	had := version == "" && s.l.SE != ""
+	if had && releases.Compare(newest, s.l.SE) < 0 { // this folder stands on an older SE
 		if !s.t.Confirm("This folder has SE " + newest + ", older than the installed " + s.l.SE + ": a fallback from a broken newer release. Go on?") {
 			return cli.Result("SE "+s.l.SE+" stays; nothing changed").Warn("this folder has the older SE "+newest, "RUNME.cmd update takes the newest one; to go back to "+newest+", run RUNME setup install in a terminal and answer yes")
 		}
-		target, moveSE = newest, true
-	} else if version == "" && s.l.SE != "" && !start { // RUNME setup upgrade: the person asked for it
-		moveSE = moveSE || target != s.l.SE
-	} else if version == "" && s.l.SE != "" {
+		moveSE = true
+	} else if had && !start { // RUNME setup upgrade: the person asked for it
+		moveSE = newest != s.l.SE
+	} else if had {
 		target = s.l.SE
-		if releases.Compare(offered[len(offered)-1], s.l.SE) > 0 {
-			ups = append(ups, "se "+s.l.SE+" -> "+offered[len(offered)-1])
+		if releases.Compare(newest, s.l.SE) > 0 {
+			ups = append(ups, "se "+s.l.SE+" -> "+newest)
 		}
 	}
 	machine, err := s.x.OS.Packages()
@@ -501,8 +488,8 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		word := map[bool]string{true: "upgrade", false: "upgrades"}[len(ups) == 1]
 		if s.t.Confirm(fmt.Sprintf("%d %s: %s. Go on?", len(ups), word, strings.Join(ups, ", "))) {
 			missing = append(missing, older...)
-			if version == "" && s.l.SE != "" {
-				target, moveSE = offered[len(offered)-1], true
+			if had {
+				target, moveSE = newest, true
 			}
 		}
 	}
@@ -652,7 +639,6 @@ func (s *setup) installOne(name string) cli.Answer {
 		return s.installObs()
 	}
 	if !slices.Contains(packages(), name) {
-
 		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(components(), ", ")+"; RUNME setup list says what else there is")
 	}
 	if _, ok := s.l.Components[name]; ok {
@@ -790,10 +776,7 @@ func (s *setup) repair() cli.Answer {
 	if len(fixed) == 0 {
 		a = cli.Result("nothing to repair")
 	}
-	for _, n := range left {
-		a = a.Warn(n.Cause, n.Remedy)
-	}
-	return own.on(s.tell(a))
+	return own.on(s.tell(builds{notes: left}.on(a)))
 }
 
 // neededBy gives the other programs of the machine that the removal of the package name would take along, as far as the
