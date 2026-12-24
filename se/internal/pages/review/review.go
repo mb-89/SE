@@ -195,16 +195,11 @@ func at(ns []Node, id string) int {
 // Waiting is a comment whose note is still open: the number of the note and its words.
 type Waiting struct{ ID, Text string }
 
-// Open gives the stored comments of the page that still wait, in the order of their numbers. number says the number of the open note
+// open gives the comments of the page that still wait, in the order of their numbers. number says the number of the open note
 // with a text, "" for none.
-func (in *Intake) Open(p Page, number func(note string) string) ([]Waiting, error) {
-	stored, err := in.stored()
-	if err != nil {
-		return nil, err
-	}
-	all := commentsOf(stored)
-	var out []Waiting
-	for _, o := range stored {
+func open(p Page, sets map[string]*overlay, number func(note string) string) (out []Waiting) {
+	all := commentsOf(sets)
+	for _, o := range sets {
 		for _, e := range o.entries {
 			for _, changed := range []bool{false, true} {
 				text := noteText(p, e, changed, all)
@@ -215,7 +210,7 @@ func (in *Intake) Open(p Page, number func(note string) string) ([]Waiting, erro
 		}
 	}
 	slices.SortFunc(out, func(a, b Waiting) int { return strings.Compare(a.ID, b.ID) })
-	return out, nil
+	return out
 }
 
 // Shown gives the stored comments as vault files beside the manifest, named as obs names a principal's overlay file:

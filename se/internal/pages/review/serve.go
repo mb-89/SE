@@ -151,12 +151,18 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 		}
 		lines = append(lines, fmt.Sprintf("place gone, of the comment of %s on %q; the nearest place is %s", p.Author, p.Quote, near))
 	}
-	open, err := m.open(page)
-	if err != nil {
-		return nil, err
+	var still []Waiting
+	if m.Number != nil {
+		number, err := m.Number()
+		if err != nil {
+			return nil, err
+		}
+		if number != nil {
+			still = open(page, rep.sets, number)
+		}
 	}
 	waiting, said := len(rep.Said) > 0, strings.Join(lines, "\n")
-	for _, o := range open {
+	for _, o := range still {
 		if !strings.Contains(said, o.ID) { // the ones of this copy stand above
 			lines, waiting = append(lines, "still open, "+o.ID+": "+o.Text), true
 		}
@@ -166,18 +172,6 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	text := fmt.Sprintf("took %d of %d copies of %s; authors: %s", took, len(all), name, strings.Join(authors, ", "))
 	return []msg.Message{&msg.Answer{Text: text, Lines: lines}}, nil
-}
-
-// open gives the comments of the page that still wait; none where nobody knows the numbers of the notes.
-func (m *Importer) open(page Page) ([]Waiting, error) {
-	if m.Number == nil {
-		return nil, nil
-	}
-	number, err := m.Number()
-	if err != nil || number == nil {
-		return nil, err
-	}
-	return m.Intake.Open(page, number)
 }
 
 // refusalOf makes the module's refusal text, "cause; expected X; remedy: Y", the three parts of Q5. The copies that

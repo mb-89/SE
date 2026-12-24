@@ -46,7 +46,6 @@ func label(source string) string {
 // ask names no chat, so a chat's own value is left out.
 func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
 	var out []*msg.Settings
-	at := map[string]int{}
 	for _, m := range v.Messages {
 		s, ok := m.(*msg.Settings)
 		if !ok {
@@ -54,13 +53,12 @@ func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
 				msg.NameOf(m)), SettingsName+" holds settings messages",
 				"check the writer of "+SettingsName)
 		}
-		i, twice := at[s.Key]
-		switch {
-		case s.Session != "" && s.Session != chat:
-		case twice: // the value of the chat comes after the one of the project
-			out[i] = s
-		default:
-			at[s.Key] = len(out)
+		if s.Session != "" && s.Session != chat {
+			continue
+		}
+		if i := slices.IndexFunc(out, func(x *msg.Settings) bool { return x.Key == s.Key }); i >= 0 {
+			out[i] = s // the value of the chat comes after the one of the project
+		} else {
 			out = append(out, s)
 		}
 	}

@@ -49,7 +49,8 @@ type Report struct {
 	Copies []CopyResult
 	Result
 	Moved, Gone []Placed
-	Said        []string // each added or changed entry in words, with the number of its note
+	Said        []string            // each added or changed entry in words, with the number of its note
+	sets        map[string]*overlay // the store as it is after the import
 }
 
 // place is the record of a lost place, as places.json keeps it.
@@ -111,6 +112,7 @@ func (in *Intake) Import(p Page, copies [][]byte) (rep Report, err error) {
 	if err != nil {
 		return rep, err
 	}
+	rep.sets = sets
 	places, kept, err := in.places()
 	if err != nil {
 		return rep, err

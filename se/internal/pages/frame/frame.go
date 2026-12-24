@@ -9,8 +9,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
-	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -181,13 +181,11 @@ func Vault(p Page) (map[string]string, error) {
 	files["manifest.md"] = fm + "\n" + listed
 	files[".obsidian/snippets/"+snippetName+".css"] = Snippet
 	for name, body := range p.Files {
-		clean := path.Clean(name)
-		_, taken := files[clean]
-		if name == "" || clean != name || path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || taken {
+		if _, taken := files[name]; taken || !fs.ValidPath(name) {
 			return nil, refuse("the file %q cannot go into the vault: it leaves the vault or replaces a file of the "+
 				"frame; remedy: give a clean relative path that no view or item uses", name)
 		}
-		files[clean] = body
+		files[name] = body
 	}
 	return files, nil
 }
@@ -195,11 +193,11 @@ func Vault(p Page) (map[string]string, error) {
 // CheckStyle refuses a folder that is no style folder: it must hold the files style.css and assets.json (F4).
 func CheckStyle(files sio.Files, dir string) error {
 	for _, f := range []string{"style.css", "assets.json"} {
-		if _, err := files.Read(filepath.Join(dir, f)); err != nil && !errors.Is(err, sio.ErrNotFound) {
-			return err
-		} else if err != nil {
+		if _, err := files.Read(filepath.Join(dir, f)); errors.Is(err, sio.ErrNotFound) {
 			return refuse("the style folder %s has no %s; remedy: check out obs-html-style-generic on the branch %s "+
 				"(git clone -b %s https://github.com/mb-89/obs-html-style-generic) and give its folder", dir, f, StyleBranch, StyleBranch)
+		} else if err != nil {
+			return err
 		}
 	}
 	return nil
