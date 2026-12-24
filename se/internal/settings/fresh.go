@@ -51,14 +51,13 @@ func (f *fresh) Port(instance string) (sio.HubPort, error) {
 func (f *fresh) look() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	now := f.clock.Now()
-	if !f.at.IsZero() && now.Sub(f.at) < lookEvery {
+	if !f.at.IsZero() && f.clock.Now().Sub(f.at) < lookEvery {
 		return
 	}
 	if p, err := f.Hub.Port(f.by); err == nil {
 		_ = Look(p)
 	}
-	f.at = now
+	f.at = f.clock.Now() // from its end: where a look is slow, not each file of a check waits for one
 }
 
 type freshPort struct {
