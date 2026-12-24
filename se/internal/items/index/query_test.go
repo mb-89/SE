@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"encoding/json"
@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/cost"
@@ -242,7 +243,7 @@ func TestTraceFields(t *testing.T) {
 	if traceOf(x) != first {
 		t.Error("two queries with no change between them computed the trace twice")
 	}
-	x.apply([]Entry{parse("new.md", []byte("---\nid: N\n---\nFrom [[C-1]].\n"))}, nil)
+	x.apply([]items.Entry{items.Parse("new.md", []byte("---\nid: N\n---\nFrom [[C-1]].\n"))}, nil)
 	es, _ := Query(x, "", "se.downstreamOf: I-1")
 	if !slices.Contains(pathsOf(es), "new.md") {
 		t.Errorf("after the put: %v", pathsOf(es))
@@ -261,7 +262,7 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 	const n = 50000
 	const budget = 100 * time.Millisecond
 	t.Parallel()
-	es := make([]Entry, 0, n)
+	es := make([]items.Entry, 0, n)
 	for i := range n {
 		status := "open"
 		if i%10 == 0 {
@@ -272,9 +273,9 @@ func TestFiltersAtFiftyThousand(t *testing.T) {
 			more += " The doors open."
 		}
 		text := fmt.Sprintf("---\nid: R%d\ntemplate: requirement\nstatus: %s\n---\n%s\n", i, status, more)
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(text)))
+		es = append(es, items.Parse(fmt.Sprintf("docs/R%d.md", i), []byte(text)))
 	}
-	es = append(es, parse("docs/hub.md", []byte("---\nid: HUB\n---\nThe hub.\n")))
+	es = append(es, items.Parse("docs/hub.md", []byte("---\nid: HUB\n---\nThe hub.\n")))
 	x := fromEntries(es)
 	var ops []cost.Op
 	for _, q := range []struct {
@@ -307,15 +308,15 @@ func traceOf(x *Index) *trace {
 }
 
 // entries parses a project.
-func entries(project map[string]string) []Entry {
-	var es []Entry
+func entries(project map[string]string) []items.Entry {
+	var es []items.Entry
 	for p, text := range project {
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, items.Parse(p, []byte(text)))
 	}
 	return es
 }
 
-func pathsOf(es []Entry) []string {
+func pathsOf(es []items.Entry) []string {
 	out := make([]string, 0, len(es))
 	for _, e := range es {
 		out = append(out, e.Path)

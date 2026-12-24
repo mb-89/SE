@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file keeps the warm index fresh while SE runs (IT1.2, IT1 D4, Q21.d, Q21.e). A file watcher (the door
 // se/internal/io/watch) reports the paths that change. The first event of a burst arms a timer of Window on the
@@ -19,15 +19,12 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 )
 
 // ChangedName is the value of the items that changed on disk (contracts.cue).
 const ChangedName = "items/changed"
-
-// Window is the time from the first event of a burst to its read. It groups an editor's save and a checkout into
-// one derive, and leaves the rest of Q21.d's second for the read and the derive.
-const Window = 100 * time.Millisecond
 
 // WatchOptions are what the watcher needs.
 type WatchOptions struct {
@@ -100,7 +97,7 @@ func Watch(x *Index, o WatchOptions) (*Watcher, error) {
 		o.Session = "se"
 	}
 	if o.Window <= 0 {
-		o.Window = Window
+		o.Window = items.Window
 	}
 	w := &Watcher{x: x, o: o, c: &client{o: Options{Port: o.Port, Tree: o.Tree, Session: o.Session}},
 		src: o.Source, seen: map[string]string{}, waits: map[uint64]chan error{}, stop: make(chan struct{}), done: make(chan struct{})}
@@ -374,8 +371,8 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 		}
 	}
 
-	var put []Entry
-	var fresh []Entry // paths not in the index: Git decides whether they are items (not ignored)
+	var put []items.Entry
+	var fresh []items.Entry // paths not in the index: Git decides whether they are items (not ignored)
 	for _, p := range slices.Sorted(maps.Keys(paths)) {
 		data, err := tree.Read(p)
 		_, known := w.x.Get(p)
@@ -394,7 +391,7 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 			continue
 		}
 		b.Read++
-		e := parse(p, data)
+		e := items.Parse(p, data)
 		if known {
 			put = append(put, e)
 		} else {
@@ -418,7 +415,7 @@ func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 		}
 	}
 
-	var apply []Entry
+	var apply []items.Entry
 	var items []msg.Message
 	for _, e := range put {
 		if h, ok := w.x.Hash(e.Path); !ok || h != e.Hash {
@@ -476,8 +473,8 @@ func (w *Watcher) tell() error {
 	if mark == w.told {
 		return nil
 	}
-	if err := w.o.Port.Write(FilesName, &msg.State{Kind: "files", Values: map[string]any{FieldMark: mark}}); err != nil {
-		return fmt.Errorf("items: write %s: %w", FilesName, err)
+	if err := w.o.Port.Write(items.FilesName, &msg.State{Kind: "files", Values: map[string]any{items.FieldMark: mark}}); err != nil {
+		return fmt.Errorf("items: write %s: %w", items.FilesName, err)
 	}
 	w.told = mark
 	return nil
@@ -485,14 +482,14 @@ func (w *Watcher) tell() error {
 
 // apply puts the entries in the index and takes the gone paths out, as one change. A path from the working tree
 // differs from the base until the next re-base. No entry and no path: no change.
-func (x *Index) apply(es []Entry, gone []string) {
+func (x *Index) apply(es []items.Entry, gone []string) {
 	if len(es) == 0 && len(gone) == 0 {
 		return
 	}
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.gen++
-	var both []*Entry // the entries before the change and after it
+	var both []*items.Entry // the entries before the change and after it
 	for i := range es {
 		both = append(both, x.entries[es[i].Path], &es[i])
 	}

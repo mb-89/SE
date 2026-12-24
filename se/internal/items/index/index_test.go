@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"crypto/sha256"
@@ -20,6 +20,7 @@ import (
 	"se/internal/io/osdoor"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -234,10 +235,10 @@ func TestSavedInTheStateFolder(t *testing.T) {
 		t.Fatalf("the saved index: %v", err)
 	}
 	var saved struct {
-		Version int     `json:"version"`
-		Root    string  `json:"root"`
-		Base    string  `json:"base"`
-		Entries []Entry `json:"entries"`
+		Version int           `json:"version"`
+		Root    string        `json:"root"`
+		Base    string        `json:"base"`
+		Entries []items.Entry `json:"entries"`
 	}
 	if err := json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
@@ -317,7 +318,7 @@ func equalFresh(t *testing.T, w *world, x *Index) {
 	}
 }
 
-func paths(es []Entry) []string {
+func paths(es []items.Entry) []string {
 	var out []string
 	for _, e := range es {
 		out = append(out, e.Path+" "+e.Hash[:min(8, len(e.Hash))])
@@ -328,7 +329,7 @@ func paths(es []Entry) []string {
 // T8: a restart rebuilds when the saved index cannot be trusted.
 func TestRestartRebuilds(t *testing.T) {
 	saved := func(version int, root, base string) string {
-		b, _ := json.Marshal(map[string]any{"version": version, "root": root, "base": base, "entries": []Entry{}})
+		b, _ := json.Marshal(map[string]any{"version": version, "root": root, "base": base, "entries": []items.Entry{}})
 		return string(b)
 	}
 	cases := map[string]func(w *world, head string) string{
@@ -612,7 +613,7 @@ func costQueries(t *testing.T, budget time.Duration, qs []query) {
 // needleIndex gives the index of 50,000 items where R31337 holds the word quokka.
 func needleIndex() *Index {
 	es := fiftyThousand(50000)
-	es[31337] = parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
+	es[31337] = items.Parse("docs/R31337.md", []byte(item("R31337", "Requirement", "The needle word is quokka.")))
 	return fromEntries(es)
 }
 

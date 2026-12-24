@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"slices"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -14,7 +15,7 @@ import (
 
 // moduleAt is a se.yaml whose module acme, a folder of the repository, has the version v.
 func moduleAt(v string) string {
-	return "project: {name: x}\ncomponents:\n  acme: {dev: true, path: ../sedoc/testdata/company, version: " + v + "}\n"
+	return "project: {name: x}\ncomponents:\n  acme: {dev: true, path: ../../sedoc/testdata/company, version: " + v + "}\n"
 }
 
 // PS2.3 (F44.b): a document whose template changed is one warning that names the move; a version that nobody has is
@@ -36,7 +37,7 @@ func TestVersionFindings(t *testing.T) {
 	rep := NewReporter(w.port)
 	rep.Tree(w.tree)
 	r := watchWith(t, w, x, rep)
-	missing := RuleTemplateVersionMissing + "@docs/gone.md"
+	missing := items.RuleTemplateVersionMissing + "@docs/gone.md"
 	fs, _ := r.findings()
 	if !slices.Equal(ids(fs), []string{missing}) {
 		t.Fatalf("before the change: %v; want %s", ids(fs), missing)
@@ -48,7 +49,7 @@ func TestVersionFindings(t *testing.T) {
 	w.seed("se.yaml", moduleAt("v2.0.0"))
 	r.edit("docs/bare.md", "---\nid: B1\ntemplate: finding\n---\nEdited.\n")
 	r.burst()
-	old := RuleTemplateOld + "@docs/risk.md"
+	old := items.RuleTemplateOld + "@docs/risk.md"
 	fs, _ = r.findings()
 	if !slices.Equal(ids(fs), []string{old, missing}) {
 		t.Fatalf("after the change: %v; want %s", ids(fs), old)
@@ -74,8 +75,8 @@ func TestVersionFindings(t *testing.T) {
 	r.edit("docs/risk.md", string(b))
 	r.burst()
 	fs, _ = r.findings()
-	edited := RuleFrozenEdited + "@" + dir
-	if want := []string{missing, RuleTemplateVersionMissing + "@docs/risk.md", edited}; !slices.Equal(ids(fs), want) {
+	edited := items.RuleFrozenEdited + "@" + dir
+	if want := []string{missing, items.RuleTemplateVersionMissing + "@docs/risk.md", edited}; !slices.Equal(ids(fs), want) {
 		t.Fatalf("an edited archive: %v; want %v", ids(fs), want)
 	}
 	q5(t, fs[edited])

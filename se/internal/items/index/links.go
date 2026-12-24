@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file is the link index (IT1.4, Q21.b): the links to and from an item, from memory. The links from an item
 // stand in its entry (IT1.1). The links to it are a reverse map, built from the path each link reaches at the first

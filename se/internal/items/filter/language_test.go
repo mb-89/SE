@@ -11,7 +11,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
-	"se/internal/items"
+	"se/internal/items/index"
 	"se/internal/msg"
 	"se/internal/testkit/filtertable"
 	"se/internal/testkit/hubkit"
@@ -51,7 +51,7 @@ func TestOneFilterLanguage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, x := range table.Cases {
-		ms, err := work.Call(items.QueryName, &msg.Request{Kind: items.QueryName, Args: map[string]any{"filter": x.Filter}, Actor: "person"})
+		ms, err := work.Call(index.QueryName, &msg.Request{Kind: index.QueryName, Args: map[string]any{"filter": x.Filter}, Actor: "person"})
 		if (err != nil) != x.Refused {
 			t.Errorf("%q: %v; refused: %v", x.Filter, err, x.Refused)
 			continue

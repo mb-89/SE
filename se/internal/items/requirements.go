@@ -11,7 +11,7 @@ import (
 	"se/internal/vc"
 )
 
-// This file reads the requirements of the pages, with their texts. What defines an ID is one rule: partsOf (ids.go) takes
+// This file reads the requirements of the pages, with their texts. What defines an ID is one rule: Parts (ids.go) takes
 // the requirements from here, and both take the head of a table and the record from isIDColumn and aRecord.
 
 // Requirement is one requirement: its ID, where it is, and its text on one line. Listed says that its place names it a
@@ -40,8 +40,8 @@ const (
 	KindDesign      = "design"
 )
 
-// backlogged is the state of an item that a person took out of the work.
-const backlogged = "backlogged"
+// Backlogged is the state of an item that a person took out of the work.
+const Backlogged = "backlogged"
 
 const (
 	// IDText is the form of the ID of a requirement.
@@ -82,7 +82,7 @@ var (
 // Requirements gives the requirements of the Markdown page p, in their order, and each other thing with an ID that the page
 // defines and that is no item of its own.
 func Requirements(p string, b []byte) []Requirement {
-	if _, _, state, _, _ := itemHead(b); state == backlogged {
+	if _, _, state, _, _ := itemHead(b); state == Backlogged {
 		return nil
 	}
 	return slices.DeleteFunc(Definitions(p, b), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
@@ -316,7 +316,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 		}
 		out[i].Text = plain(out[i].Text)
-		out[i].Later = state == backlogged || later.MatchString(out[i].Text)
+		out[i].Later = state == Backlogged || later.MatchString(out[i].Text)
 		if out[i].Own { // with no text below its front matter, its line is behind the last one
 			out[i].End = len(lines)
 		} else if h := headingAt.FindStringSubmatch(lines[out[i].Line-1]); h != nil {
@@ -410,7 +410,7 @@ func IsRaid(ref string) bool { name, _ := sedoc.ItemName(ref); return name == "r
 
 // headOf gives the front matter of a page, or "".
 func headOf(b []byte) string {
-	head, _, _ := fenced(string(b))
+	head, _, _ := Fenced(string(b))
 	return head
 }
 
@@ -433,7 +433,7 @@ func itemHead(b []byte) (id, kind, state, title string, on []string) {
 		case "template":
 			raid = IsRaid(v)
 			template, _, _ = strings.Cut(v, "/")
-			if isRequirement(template) {
+			if IsRequirement(template) {
 				template = KindRequirement
 			}
 		case "from":

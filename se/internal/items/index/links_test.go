@@ -1,8 +1,9 @@
-package items
+package index
 
 import (
 	"fmt"
 	"reflect"
+	"se/internal/items"
 	"strings"
 	"testing"
 	"time"
@@ -10,7 +11,7 @@ import (
 
 // sample is a small project with links of every form IT1.1 resolves.
 func sample() *Index {
-	var es []Entry
+	var es []items.Entry
 	for p, text := range map[string]string{
 		"docs/a.md": "---\nid: A\nlinks: [\"[[docs/b.md]]\"]\n---\nSee [[docs/c]], [[C-id]], [[A]] and [[nowhere]].\n",
 		"docs/b.md": "---\nid: B\n---\nBack to [[docs/a#part|the start]]. Twice: [[docs/sub/c]] and [[docs/sub/c]].\n" +
@@ -19,7 +20,7 @@ func sample() *Index {
 		"docs/c.md":       "---\nid: c2\n---\nA second c, so the name c is not one file's.\n",
 		"notes/lonely.md": "No front matter, no links.\n",
 	} {
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, items.Parse(p, []byte(text)))
 	}
 	return fromEntries(es)
 }
@@ -69,7 +70,7 @@ func norm(ls []Link) []Link {
 // K2: the backlinks follow a change of an item.
 func TestBacklinksFollowAPut(t *testing.T) {
 	x := sample()
-	x.apply([]Entry{parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n"))}, nil)
+	x.apply([]items.Entry{items.Parse("docs/a.md", []byte("---\nid: A\n---\nNow only [[B]].\n"))}, nil)
 	if to := x.Backlinks("docs/sub/c.md"); len(to) != 2 || to[0].From != "docs/b.md" {
 		t.Errorf("links to docs/sub/c.md after the put: %v; want the two of docs/b.md", to)
 	}
@@ -77,7 +78,7 @@ func TestBacklinksFollowAPut(t *testing.T) {
 	if to := x.Backlinks("docs/b.md"); !reflect.DeepEqual(to, want) {
 		t.Errorf("links to docs/b.md after the put: %v; want %v", to, want)
 	}
-	x.apply([]Entry{parse("notes/new.md", []byte("A new note on [[lonely]].\n"))}, nil)
+	x.apply([]items.Entry{items.Parse("notes/new.md", []byte("A new note on [[lonely]].\n"))}, nil)
 	want = []Link{{From: "docs/b.md", Target: "lonely", To: "notes/lonely.md"},
 		{From: "notes/new.md", Target: "lonely", To: "notes/lonely.md"}}
 	if to := x.Backlinks("notes/lonely.md"); !reflect.DeepEqual(to, want) {
@@ -123,8 +124,8 @@ func TestLinksBothWaysAtFiftyThousand(t *testing.T) {
 }
 
 // linkEntries gives n entries with three links each; every n/hub-th entry also links to HUB, entry 0.
-func linkEntries(n, hub int) []Entry {
-	es := make([]Entry, 0, n)
+func linkEntries(n, hub int) []items.Entry {
+	es := make([]items.Entry, 0, n)
 	for i := range n {
 		text := fmt.Sprintf("Traces to [[R%d]], [[docs/R%d]] and [[docs/R%d.md]]. %s", (i+1)%n, (i+7)%n,
 			(i*31+3)%n, strings.Repeat("Prose of a real item. ", 10))
@@ -135,7 +136,7 @@ func linkEntries(n, hub int) []Entry {
 		if i == 0 {
 			id = "HUB"
 		}
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(id, "Requirement", text))))
+		es = append(es, items.Parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(id, "Requirement", text))))
 	}
 	return es
 }

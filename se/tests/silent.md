@@ -45,18 +45,18 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/run.go serves: t.read` | no code serves the use | It is the strict side: the use has a finding. |
 | `checks/suspect.go ExitsRed: Get` | tests.exit is on | It is the strict side: a red run gives a red exit. |
 | `checks/traces.go backlogIn: f.Read` | it is a folder | The list of the folder fails then, and that error is told. |
-| `items/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
-| `items/item.go findOn: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
-| `items/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
-| `items/keep.go open: src.Close` | nothing wrong | It ends a watch. |
-| `items/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
-| `items/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
-| `items/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
-| `items/watch.go run: src.Close, 2 times` | nothing wrong | It ends a watch. |
+| `items/index/fields.go newUnion: p.Watch` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/fields.go newUnion: r.write` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/fields.go write: r.port.Read` | the levels are those of before | The next change of an item or a level writes them again. |
+| `items/index/item.go findOn: s.rep.Index` | nothing wrong | The search has its answer. Only the findings of the items wait for the next change. |
+| `items/index/item.go merge: setKey` | nothing wrong | The value is a text that SE wrote, and each such text is YAML. |
+| `items/index/keep.go open: src.Close` | nothing wrong | It ends a watch. |
+| `items/index/query.go Query: run.Match` | the item does not match | The query was read before, and each item has the same fields. |
+| `items/index/watch.go Fresh: src.Mark` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go Watch: o.Reporter.Index` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go flush: tree.Read` | the index knows each change | The index reads the disk then, or tells it with the next change. |
+| `items/index/watch.go opened: open` | nothing is watched | It is tried again after a wait, and each ask reads the disk meanwhile. |
+| `items/index/watch.go run: src.Close, 2 times` | nothing wrong | It ends a watch. |
 | `land/byhand.go Beyond: g.DefaultBranch` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/byhand.go Beyond: g.Remotes` | se push can do it | It is the strict side: the push by hand is refused. |
 | `land/confirm.go repoOf: x.VCS.Remotes` | the project is not on GitHub | The release asks the person in a terminal then. |

@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"slices"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -98,7 +99,7 @@ func TestContractFindingsItemsBadYAML(t *testing.T) {
 		t.Fatalf("findings/items: provided %v, %v; want %s", ok, ids(fs), id)
 	}
 	f := fs[id]
-	if f.Rule != RuleUnreadable || f.Path != "docs/requirements/F12.md" || !strings.Contains(f.Cause, "YAML") {
+	if f.Rule != items.RuleUnreadable || f.Path != "docs/requirements/F12.md" || !strings.Contains(f.Cause, "YAML") {
 		t.Errorf("the finding: %+v", f)
 	}
 	q5(t, f)
@@ -191,7 +192,7 @@ func TestLinkToADeletedItem(t *testing.T) {
 		t.Fatalf("findings/items after the delete: %v; want %v", ids(fs), want)
 	}
 	f := fs[want[0]]
-	if f.Rule != RuleLinkMissing || f.Path != "docs/F12.md" || !strings.Contains(f.Cause, "[[F13]]") ||
+	if f.Rule != items.RuleLinkMissing || f.Path != "docs/F12.md" || !strings.Contains(f.Cause, "[[F13]]") ||
 		!strings.Contains(f.Remedy, "F13") {
 		t.Errorf("the finding: %+v", f)
 	}
@@ -217,7 +218,7 @@ func TestAmbiguousLink(t *testing.T) {
 	if f == nil {
 		t.Fatalf("findings/items: %v; want itm-002@docs/a.md#c", ids(fs))
 	}
-	if f.Rule != RuleLinkAmbiguous || !strings.Contains(f.Cause, "docs/c.md") || !strings.Contains(f.Cause, "docs/sub/c.md") {
+	if f.Rule != items.RuleLinkAmbiguous || !strings.Contains(f.Cause, "docs/c.md") || !strings.Contains(f.Cause, "docs/sub/c.md") {
 		t.Errorf("the finding: %+v; want the rule and both files in the cause", f)
 	}
 	if len(fs) != 1 {

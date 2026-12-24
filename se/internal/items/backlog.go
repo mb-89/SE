@@ -22,10 +22,10 @@ func Mark(b []byte) (item bool, reason string, parked bool) {
 // Backlog says whether the item with the text b is in the backlog, and why; false for a text that is no item.
 func Backlog(b []byte) (reason string, in bool) {
 	id, _, state, _, _ := itemHead(b)
-	if id == "" || state != backlogged {
+	if id == "" || state != Backlogged {
 		return "", false
 	}
-	head, _, _ := fenced(string(b))
+	head, _, _ := Fenced(string(b))
 	for l := range strings.Lines(head) {
 		if k, v, _ := strings.Cut(l, ":"); k == "reason" {
 			_ = yaml.Unmarshal([]byte(v), &reason)

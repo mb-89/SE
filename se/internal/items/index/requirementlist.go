@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"cmp"
@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
+	"se/internal/items"
 	"se/internal/msg"
 )
 
@@ -24,19 +25,19 @@ func (s *Server) requirements(r *msg.Request) ([]msg.Message, error) {
 	}
 	filter, isText := r.Args["filter"].(string)
 	if v, given := r.Args["filter"]; given && !isText {
-		return nil, refuse(errid.ItemsAsk, fmt.Sprintf("%s has the filter %v, which is no text", RequirementsName, v), "the contract of "+RequirementsName+" takes filter as a text", "give filter as a text")
+		return nil, msg.Refuse(errid.ItemsAsk, fmt.Sprintf("%s has the filter %v, which is no text", RequirementsName, v), "the contract of "+RequirementsName+" takes filter as a text", "give filter as a text")
 	}
-	all, err := s.matches(KindRequirement, "")
+	all, err := s.matches(items.KindRequirement, "")
 	if err != nil {
 		return nil, err
 	}
-	found, err := s.matches(KindRequirement, filter)
+	found, err := s.matches(items.KindRequirement, filter)
 	if err != nil {
 		return nil, err
 	}
-	planted := func(e Entry) bool { return Planted(e.Path) }
+	planted := func(e items.Entry) bool { return items.Planted(e.Path) }
 	all, found = slices.DeleteFunc(all, planted), slices.DeleteFunc(found, planted)
-	slices.SortStableFunc(found, func(a, b Entry) int { return byID(a.ID, b.ID) })
+	slices.SortStableFunc(found, func(a, b items.Entry) int { return byID(a.ID, b.ID) })
 	if full, _ := r.Args["json"].(bool); full {
 		out := make([]map[string]any, 0, len(found))
 		for _, e := range found {
@@ -53,7 +54,7 @@ func (s *Server) requirements(r *msg.Request) ([]msg.Message, error) {
 
 // listed gives the count and one line for each requirement found. Where none matches, it names the fields that the pages
 // have, as a wrong name matches nothing.
-func listed(all, found []Entry, filtered bool) *msg.Answer {
+func listed(all, found []items.Entry, filtered bool) *msg.Answer {
 	if len(all) == 0 {
 		return &msg.Answer{Text: "no page has the template requirement; se trace <id> reads the requirements of a list or a table"}
 	}
@@ -73,7 +74,7 @@ func listed(all, found []Entry, filtered bool) *msg.Answer {
 	for _, e := range found {
 		title, _ := e.Fields["title"].(string)
 		l := strings.TrimSpace(e.ID + " " + title)
-		if e.Fields["state"] == backlogged {
+		if e.Fields["state"] == items.Backlogged {
 			l += " (in the backlog)"
 		}
 		a.Lines = append(a.Lines, l)

@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file holds what a query makes of the whole index on its first use and keeps: a change of an item that no query
 // follows costs nothing here. Each part has its own lock, as the queries run under the read lock of the index.
@@ -6,6 +6,7 @@ package items
 import (
 	"encoding/json"
 	"maps"
+	"se/internal/items"
 	"slices"
 	"strings"
 	"sync"
@@ -18,8 +19,8 @@ type lazy struct {
 	pathsOf uint64
 	back    map[string][]Link // path to the links that reach it (links.go), of generation backOf
 	backOf  uint64
-	texts   map[*Entry]string // the lower-case text of an entry, which a search reads
-	textsOf uint64            // the generation at which texts lost the entries that are gone
+	texts   map[*items.Entry]string // the lower-case text of an entry, which a search reads
+	textsOf uint64                  // the generation at which texts lost the entries that are gone
 }
 
 // sorted gives the paths of the index in order. The caller holds the read lock.
@@ -44,11 +45,11 @@ func (x *Index) backlinks() map[string][]Link {
 }
 
 // lower gives the lower-case text of e: its id, its fields and its body. The caller holds the read lock.
-func (x *Index) lower(e *Entry) string {
+func (x *Index) lower(e *items.Entry) string {
 	x.lazy.mu.Lock()
 	defer x.lazy.mu.Unlock()
 	if x.lazy.textsOf != x.gen {
-		maps.DeleteFunc(x.lazy.texts, func(e *Entry, _ string) bool { return x.entries[e.Path] != e })
+		maps.DeleteFunc(x.lazy.texts, func(e *items.Entry, _ string) bool { return x.entries[e.Path] != e })
 		x.lazy.textsOf = x.gen
 	}
 	t, ok := x.lazy.texts[e]
@@ -56,7 +57,7 @@ func (x *Index) lower(e *Entry) string {
 		f, _ := json.Marshal(e.Fields)
 		t = strings.ToLower(e.ID + "\n" + string(f) + "\n" + e.Body)
 		if x.lazy.texts == nil {
-			x.lazy.texts = map[*Entry]string{}
+			x.lazy.texts = map[*items.Entry]string{}
 		}
 		x.lazy.texts[e] = t
 	}

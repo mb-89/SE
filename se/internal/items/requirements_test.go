@@ -1,15 +1,10 @@
 package items
 
 import (
-	"encoding/json"
 	"fmt"
-	"io/fs"
-	"os"
 	"slices"
 	"strings"
 	"testing"
-
-	"se/internal/keep"
 )
 
 // texts gives "<id>@<line>=<text>" of each requirement of the page.
@@ -47,10 +42,10 @@ func TestRequirementsOfAPage(t *testing.T) {
 // record as the index does. A page that is no page of requirements defines none with a line.
 func TestTheIndexKnowsTheRequirements(t *testing.T) {
 	page := "- R1: a line\n\n| Req | Text |\n|---|---|\n| R2 | a row |\n\n## R3 A section\n"
-	if got := parse("docs/requirements.md", []byte(page)).Parts; !slices.Equal(got, []string{"R1", "R2", "R3"}) {
+	if got := Parts("docs/requirements.md", "", []byte(page)); !slices.Equal(got, []string{"R1", "R2", "R3"}) {
 		t.Errorf("a page of requirements defines %v", got)
 	}
-	if got := parse("docs/notes.md", []byte(page)).Parts; len(got) != 0 {
+	if got := Parts("docs/notes.md", "", []byte(page)); len(got) != 0 {
 		t.Errorf("a page of notes defines %v", got)
 	}
 	other := "| ID | Text |\n|---|---|\n| F31 | trace |\n\n| F31 | T7 |\n|---|---|\n| F32 | T8 |\n"
@@ -74,7 +69,7 @@ func TestARequirementItemIsRead(t *testing.T) {
 		!slices.Equal(r.On, []string{"UC2", "UC10", "UC4"}) {
 		t.Errorf("%+v", r)
 	}
-	if got := parse("docs/F44.md", b).Parts; !slices.Equal(got, []string{"F44.a", "F44.d"}) {
+	if got := Parts("docs/F44.md", "F44", b); !slices.Equal(got, []string{"F44.a", "F44.d"}) {
 		t.Errorf("the page defines %v; want its two facets", got)
 	}
 	if other := Requirements("docs/F44.md", []byte(fmt.Sprintf(page, "a wrong field is a warning"))); other[0].Text == rs[0].Text {
@@ -104,41 +99,6 @@ func TestAMatrixLeavesTheRequirements(t *testing.T) {
 		if strings.Join(got, " ") != "F1 F2" {
 			t.Errorf("%s: the requirements %q; want F1 and F2", p, got)
 		}
-	}
-}
-
-// Each page of this repository gives the same items, fields and headings with the line ends of Windows and with a mark of the byte order.
-func TestEveryPageReadsTheSameOnWindows(t *testing.T) {
-	n := 0
-	err := fs.WalkDir(os.DirFS("../../.."), ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && slices.Contains([]string{".git", ".se", "node_modules"}, d.Name()) {
-			return fs.SkipDir
-		}
-		if d.IsDir() || !strings.HasSuffix(p, ".md") {
-			return nil
-		}
-		b, err := os.ReadFile("../../../" + p)
-		if err != nil {
-			return err
-		}
-		n++
-		said := func(text string) string {
-			e := parse(p, []byte(text))
-			j, _ := json.Marshal([]any{e.Fields, e.Body, uncoded(e.Body), Definitions(p, []byte(text))})
-			return string(j)
-		}
-		page := keep.LF(string(b))
-		want := said(page)
-		if said(strings.ReplaceAll(page, "\n", "\r\n")) != want || said(keep.BOM+page) != want {
-			t.Errorf("%s reads as another page", p)
-		}
-		return nil
-	})
-	if err != nil || n < 100 {
-		t.Fatalf("%d pages, %v", n, err)
 	}
 }
 

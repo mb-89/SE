@@ -16,7 +16,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
-	"se/internal/items"
+	"se/internal/items/index"
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -132,7 +132,7 @@ func writers(t *testing.T) []writer {
 		if err != nil {
 			return err
 		}
-		_, err = p.Call(items.PutName, &msg.Request{Type: "request", V: msg.Version("request"), Kind: items.PutName, Actor: "agent", Args: map[string]any{
+		_, err = p.Call(index.PutName, &msg.Request{Type: "request", V: msg.Version("request"), Kind: index.PutName, Actor: "agent", Args: map[string]any{
 			"path": "docs/findings/F1.md", "template": "finding", "fields": map[string]any{"state": "done"}}})
 		return err
 	})

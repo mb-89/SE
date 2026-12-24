@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file answers items/query (IT3.2, IF4.e, Q21.b): the items of a template that a filter matches, from the
 // warm index. The filter is the one language of IT3.1, in the short form or in Bases; filter.Run runs it over each
@@ -14,6 +14,7 @@ import (
 	"sync"
 
 	"se/internal/errid"
+	"se/internal/items"
 	"se/internal/items/filter"
 	"se/internal/msg"
 	"se/internal/sedoc"
@@ -29,7 +30,7 @@ const traceKey = "items/query/trace"
 // the templates x and x/<version>; "" matches every item. An empty filter matches every item of the template. A
 // filter that cannot be read, or that uses what SE does not run, gives a *filter.Error. An item on which the filter
 // fails to run does not match (IT3.2 Q3).
-func Query(x *Index, template, text string) ([]Entry, error) {
+func Query(x *Index, template, text string) ([]items.Entry, error) {
 	n, err := filter.Box(text)
 	if err != nil {
 		return nil, err
@@ -43,7 +44,7 @@ func Query(x *Index, template, text string) ([]Entry, error) {
 	}
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	var out []Entry
+	var out []items.Entry
 	r := &entryRecord{x: x, tr: tr}
 	run := filter.NewRunner(n)
 	for _, p := range x.sorted() {
@@ -73,7 +74,7 @@ func ofTemplate(t, want string) bool {
 type entryRecord struct {
 	x      *Index
 	tr     *trace
-	e      *Entry
+	e      *items.Entry
 	linked map[string]map[string]bool // a path to the items that link to it, filled by HasLink
 }
 
@@ -191,7 +192,7 @@ func (r *entryRecord) LinksOf(p string) []string {
 var tagPattern = regexp.MustCompile(`(?m)(?:^|\s)#([\p{L}\p{N}_/-]*[\p{L}_/-][\p{L}\p{N}_/-]*)`)
 
 // tags gives the tags of an entry: the front matter tags, then the body's #tags, without # and each once.
-func tags(e *Entry) []any {
+func tags(e *items.Entry) []any {
 	var out []any
 	add := func(t string) {
 		t = strings.TrimPrefix(strings.TrimSpace(t), "#")
@@ -299,7 +300,7 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 		}
 		s, ok := v.(string)
 		if !ok {
-			return nil, refuse(errid.ItemsAsk, QueryName+" has no text "+k, "the contract of "+QueryName+" takes "+k+" as a text",
+			return nil, msg.Refuse(errid.ItemsAsk, QueryName+" has no text "+k, "the contract of "+QueryName+" takes "+k+" as a text",
 				"give "+k+" as a text")
 		}
 		texts[i] = s
@@ -316,11 +317,11 @@ func (s *Server) query(r *msg.Request) ([]msg.Message, error) {
 }
 
 // matches is Query on the index of the server; a filter that cannot be read is refused.
-func (s *Server) matches(template, text string) ([]Entry, error) {
+func (s *Server) matches(template, text string) ([]items.Entry, error) {
 	es, err := Query(s.x, template, text)
 	var fe *filter.Error
 	if errors.As(err, &fe) {
-		return nil, refuse(errid.ItemsFilter, "the filter "+quoted(text)+" cannot be read: "+placeOf(fe)+fe.Cause,
+		return nil, msg.Refuse(errid.ItemsFilter, "the filter "+quoted(text)+" cannot be read: "+placeOf(fe)+fe.Cause,
 			"a filter in the short form or in Bases (IF4.e): "+fe.Expectation, fe.Remedy)
 	}
 	return es, err

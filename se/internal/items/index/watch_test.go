@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"errors"
@@ -12,6 +12,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/watch"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -83,7 +84,7 @@ func (r *rig) waitArmed() {
 }
 
 // burst moves the clock over the window and gives the burst.
-func (r *rig) burst() Burst { r.t.Helper(); return r.burstAfter(Window) }
+func (r *rig) burst() Burst { r.t.Helper(); return r.burstAfter(items.Window) }
 
 // burstAfter is burst for a timer that takes d.
 func (r *rig) burstAfter(d time.Duration) Burst {
@@ -151,7 +152,7 @@ func TestAFileThatCameWhileGitFailedIsNotMissed(t *testing.T) {
 			t.Fatal("the burst has no error")
 		}
 	}
-	fails(Window)
+	fails(items.Window)
 	git(nil)
 	r.burstAfter(openWait)
 	if _, ok := r.x.Get("docs/b.md"); !ok {
@@ -160,7 +161,7 @@ func TestAFileThatCameWhileGitFailedIsNotMissed(t *testing.T) {
 
 	git(errors.New("no space left on device"))
 	r.edit("docs/c.md", named("C", ""))
-	fails(Window)
+	fails(items.Window)
 	fails(openWait)
 	git(nil)
 	r.edit("docs/a.md", named("A", "Edited."))
@@ -263,7 +264,7 @@ func TestOutsideEditReachesTheAnswers(t *testing.T) {
 	edit := item("F12", "New", "The word quokka. See [[F14]].")
 	r.edit("docs/F12.md", edit)
 	r.waitArmed()
-	r.clock.Advance(Window - time.Millisecond)
+	r.clock.Advance(items.Window - time.Millisecond)
 	select {
 	case b := <-r.bursts:
 		t.Fatalf("a burst before the window: %+v", b)
@@ -492,7 +493,7 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 		t.Skip("50,000 items: not in -short")
 	}
 	const n = 50000
-	budget := (time.Second - Window) / 2
+	budget := (time.Second - items.Window) / 2
 	t.Parallel()
 	w := newWorld(t)
 	x := fromEntries(fiftyThousand(n))
@@ -502,8 +503,8 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 	r.waitArmed()
 	// Under Callgrind the burst runs many times slower than nextBurst's 5 s safety: the count waits for it alone,
 	// and the test binary's own time-out stops a hang.
-	cost.AtMost(t, "one burst", budget, func() { r.clock.Advance(Window); <-r.bursts })
-	r.clock.Advance(Window)
+	cost.AtMost(t, "one burst", budget, func() { r.clock.Advance(items.Window); <-r.bursts })
+	r.clock.Advance(items.Window)
 	b := r.nextBurst()
 	if !slices.Equal(b.Changed, []string{"docs/R4242.md"}) || !slices.Equal(x.Search("quokka"), []string{"docs/R4242.md"}) {
 		t.Errorf("burst %+v; want the edit in the answers", b)
@@ -511,10 +512,10 @@ func TestBurstAtFiftyThousand(t *testing.T) {
 }
 
 // fiftyThousand gives n entries R0 to R<n-1>, each with one link to the next and some prose.
-func fiftyThousand(n int) []Entry {
-	es := make([]Entry, 0, n)
+func fiftyThousand(n int) []items.Entry {
+	es := make([]items.Entry, 0, n)
 	for i := range n {
-		es = append(es, parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(fmt.Sprintf("R%d", i), "Requirement",
+		es = append(es, items.Parse(fmt.Sprintf("docs/R%d.md", i), []byte(item(fmt.Sprintf("R%d", i), "Requirement",
 			fmt.Sprintf("Traces to [[R%d]]. %s", (i+1)%n, strings.Repeat("Prose of a real item. ", 10))))))
 	}
 	return es

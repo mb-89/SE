@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"encoding/json"
@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"se/internal/io/files"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -30,12 +31,12 @@ func newServer(t *testing.T, project map[string]string, review bool) *server {
 
 func newServerOn(t *testing.T, tree *files.Fake, project map[string]string, review bool) *server {
 	t.Helper()
-	var es []Entry
+	var es []items.Entry
 	for p, text := range project {
 		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
-		es = append(es, parse(p, []byte(text)))
+		es = append(es, items.Parse(p, []byte(text)))
 	}
 	x := fromEntries(es)
 	h := hubkit.New(t, "items")

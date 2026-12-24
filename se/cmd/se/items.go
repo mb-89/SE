@@ -16,6 +16,7 @@ import (
 	"se/internal/io/statedir"
 	"se/internal/io/watch"
 	"se/internal/items"
+	"se/internal/items/index"
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/msg"
@@ -36,7 +37,7 @@ func indexFolder(env map[string]string, top string) (string, error) {
 	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
 		return filepath.Join(hubDir(env), "items", hub.Workspace(top)), nil
 	}
-	return items.Folder(osdoor.Real{}, hub.Workspace(top))
+	return index.Folder(osdoor.Real{}, hub.Workspace(top))
 }
 
 // memoryFile is the name of the kept memory of the files in that folder (files.Keep).
@@ -97,7 +98,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
 	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: told, Files: files.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
-	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
+	o := index.KeepOptions{Options: index.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && files.IsLocal(local, p) || files.IsTemp(p) }}
@@ -111,7 +112,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 			return world.Git(mem, top).Follow(w), nil // the parts then share a look at the tree
 		}
 	}
-	stop, err := items.Keep(o)
+	stop, err := index.Keep(o)
 	if err != nil {
 		stopSteps()
 		return func() {}

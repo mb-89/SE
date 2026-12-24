@@ -1,4 +1,4 @@
-// Package items is the Items element (IT1). This file is its warm index (IT1.1, DEC-4a): every Markdown file of the
+// Package index is the Items element (IT1). This file is its warm index (IT1.1, DEC-4a): every Markdown file of the
 // project in memory, read at start through the version control element (vc/read) and kept on disk in the state
 // folder, so that the next start reconciles instead of rebuilding.
 //
@@ -8,29 +8,24 @@
 //
 // A change of one file costs that file (put, drop): the lookups change for its own keys only. What needs the whole
 // index, the links to an item and the text of a search, is made at the first query that asks for it (lazy.go).
-package items
+package index
 
 import (
 	"cmp"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
 	"path"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 
-	"go.yaml.in/yaml/v3"
-
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/statedir"
-	"se/internal/keep"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -54,22 +49,6 @@ func Folder(o sio.OS, workspace string) (string, error) {
 		return "", err
 	}
 	return o.Join(root, "items")
-}
-
-// Entry is one indexed Markdown file. An item stores inputs only (C11): what is derived is computed on read.
-type Entry struct {
-	Path     string         `json:"path"`
-	ID       string         `json:"id"`                  // the front matter id, else the file name without .md
-	Template string         `json:"template,omitempty"`  // the front matter template
-	Hash     string         `json:"hash"`                // the SHA-256 of the file's bytes, in hex
-	Fields   map[string]any `json:"fields,omitempty"`    // the front matter; none for a file without one
-	Body     string         `json:"body"`                // the text after the front matter
-	BodyLine int            `json:"body_line,omitempty"` // the line of the file where the body starts
-	Lines    map[string]int `json:"lines,omitempty"`     // the line of the file of each top-level front matter key
-	Links    []string       `json:"links,omitempty"`     // the [[...]] targets of the front matter and the body
-	Parts    []string       `json:"parts,omitempty"`     // the IDs that the page defines beside its own: rows, sections, facets
-	Problem  string         `json:"problem,omitempty"`   // why the front matter could not be read
-	Named    string         `json:"named,omitempty"`     // the ID that the front matter names, also when it cannot be read
 }
 
 // Link is one wiki link of an item: its target as written, and the path it reaches ("" for none).
@@ -97,12 +76,12 @@ type Stats struct {
 
 // saved is the index on disk.
 type saved struct {
-	Version int      `json:"version"`
-	Root    string   `json:"root"`
-	Base    string   `json:"base"`    // the commit the files were read at
-	Working []string `json:"working"` // the paths read from the working tree
-	Names   []string `json:"names"`   // the IDs in the names of files that are no Markdown
-	Entries []Entry  `json:"entries"`
+	Version int           `json:"version"`
+	Root    string        `json:"root"`
+	Base    string        `json:"base"`    // the commit the files were read at
+	Working []string      `json:"working"` // the paths read from the working tree
+	Names   []string      `json:"names"`   // the IDs in the names of files that are no Markdown
+	Entries []items.Entry `json:"entries"`
 }
 
 // Index is the warm index. Its reads are safe at the same time.
@@ -110,7 +89,7 @@ type Index struct {
 	mu      sync.RWMutex
 	base    string
 	working map[string]bool
-	entries map[string]*Entry
+	entries map[string]*items.Entry
 	byID    lookup          // id to the paths that have it
 	byName  lookup          // file name without .md to the paths that have it
 	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
@@ -126,14 +105,14 @@ type Index struct {
 }
 
 func newIndex() *Index {
-	x := &Index{working: map[string]bool{}, entries: map[string]*Entry{}, used: map[string]bool{}, counts: map[string]int{},
+	x := &Index{working: map[string]bool{}, entries: map[string]*items.Entry{}, used: map[string]bool{}, counts: map[string]int{},
 		others: map[string]bool{}, journal: newJournal()}
 	x.derive()
 	return x
 }
 
 // fromEntries gives an index of es, as a start would leave it.
-func fromEntries(es []Entry) *Index {
+func fromEntries(es []items.Entry) *Index {
 	x := newIndex()
 	for i := range es {
 		x.entries[es[i].Path] = &es[i]
@@ -316,7 +295,7 @@ func (c *client) fromTree(x *Index, p string) error {
 	if err != nil {
 		return fmt.Errorf("items: read %s: %w", p, err)
 	}
-	e := parse(p, b)
+	e := items.Parse(p, b)
 	x.entries[p] = &e
 	return nil
 }
@@ -393,117 +372,6 @@ func markdownOf(ps []string) map[string]bool {
 	return out
 }
 
-// hashOf gives the hash of the bytes of a file, and "" for no file.
-func hashOf(b []byte) string {
-	if b == nil {
-		return ""
-	}
-	h := sha256.Sum256(b)
-	return hex.EncodeToString(h[:])
-}
-
-// parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
-// problem, so that a check can report it (IT1.5).
-func parse(p string, data []byte) Entry {
-	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: hashOf(data)}
-	head, body, ok := fenced(string(data))
-	e.Body = body
-	e.BodyLine = 1
-	if ok {
-		e.BodyLine = strings.Count(head, "\n") + 4 // the two rulers and the lines of the head
-		var front map[string]any
-		if err := yaml.Unmarshal([]byte(head), &front); err != nil {
-			e.Problem = "the front matter is no YAML map: " + firstLine(err.Error())
-		} else if b, err := json.Marshal(front); err != nil {
-			e.Problem = "the front matter has a value JSON cannot hold: " + firstLine(err.Error())
-		} else {
-			// The JSON round trip gives the values the saved index gives back (numbers, times), so a loaded entry
-			// equals a parsed one.
-			_ = json.Unmarshal(b, &e.Fields)
-			e.Lines = keyLines(head)
-		}
-		if id, ok := e.Fields["id"].(string); ok && id != "" {
-			e.ID = id
-		}
-		if t, ok := e.Fields["template"].(string); ok {
-			e.Template = t
-		}
-	}
-	e.Named = vc.ItemID(data)
-	e.Parts = partsOf(p, e.Named, data)
-	e.Links = append(bracketed(head), bracketed(uncoded(body))...)
-	if len(e.Links) == 0 {
-		e.Links = nil
-	}
-	return e
-}
-
-// keyLines gives the line in the file of each top-level key of a front matter: the head starts at line 2, after
-// the first ruler. A finding of a field points there (PS2.2 C9).
-func keyLines(head string) map[string]int {
-	var n yaml.Node
-	if yaml.Unmarshal([]byte(head), &n) != nil || len(n.Content) == 0 || n.Content[0].Kind != yaml.MappingNode {
-		return nil
-	}
-	m := n.Content[0]
-	out := map[string]int{}
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		out[m.Content[i].Value] = m.Content[i].Line + 1
-	}
-	return out
-}
-
-func firstLine(s string) string {
-	l, _, _ := strings.Cut(s, "\n")
-	return l
-}
-
-// fenced gives the text between the two front matter rulers and the body after them. A text with no front matter
-// gives its whole text as the body. Ported from quackitect (src/index/front.go).
-func fenced(text string) (head, body string, ok bool) {
-	f, ok := keep.Cut([]byte(text))
-	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.Plain(f.Body), ok
-}
-
-// quotes are the marks of a quotation at the start of a line.
-var quotes = regexp.MustCompile(`^(?:[ \t]*> ?)+`)
-
-// uncoded gives a Markdown text without its fenced code, and with a space for each code span.
-func uncoded(body string) string {
-	var out strings.Builder
-	var fence keep.Fence
-	for l := range strings.Lines(body) {
-		if fence.In(quotes.ReplaceAllString(l, "")) { // also in a quotation
-			continue
-		}
-		out.WriteString(codeSpan.ReplaceAllString(l, " "))
-	}
-	return out.String()
-}
-
-// bracketed gives what stands inside every [[ ]] of a text. A link that names a placeholder in angle brackets,
-// like [[<name>]], is no link. Ported from quackitect (src/index/front.go).
-func bracketed(said string) []string {
-	var out []string
-	rest := said
-	for {
-		open := strings.Index(rest, "[[")
-		if open < 0 {
-			return out
-		}
-		rest = rest[open+2:]
-		shut := strings.Index(rest, "]]")
-		if shut < 0 {
-			return out
-		}
-		target := strings.TrimSpace(rest[:shut])
-		if target != "" && !strings.ContainsAny(target, "<>\n") {
-			out = append(out, target)
-		}
-		rest = rest[shut+2:]
-	}
-}
-
 // lookup is a key to the paths that have it, sorted.
 type lookup map[string][]string
 
@@ -528,28 +396,17 @@ func (l lookup) drop(key, p string) {
 }
 
 // keys calls do for each key of e in each lookup.
-func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
+func (x *Index) keys(e *items.Entry, do func(l lookup, key string)) {
 	do(x.byID, e.ID)
 	do(x.byName, strings.TrimSuffix(path.Base(e.Path), ".md"))
-	for _, id := range e.defines() {
+	for _, id := range e.Defines() {
 		do(x.ids, id)
-		do(x.kinds, Letters(id))
+		do(x.kinds, items.Letters(id))
 	}
-	if e.names() {
+	if e.HasID() {
 		do(x.items, vc.NormalID(e.Named))
 	}
 }
-
-// defines gives the IDs that e defines; an ID in test data is no item of the project.
-func (e *Entry) defines() []string {
-	if Planted(e.Path) {
-		return nil
-	}
-	return append(slices.Clone(e.Parts), e.Named)
-}
-
-// names says whether e is an item of the project with an ID.
-func (e *Entry) names() bool { return e.Named != "" && !Planted(e.Path) }
 
 // use notes that an ID in its normal form is in use. It stays so: a branch may still hold the item that went.
 func (x *Index) use(id string) {
@@ -570,7 +427,7 @@ func (x *Index) name(p string) {
 }
 
 // put makes e the entry of its path, and changes the lookups for it. The caller holds the write lock.
-func (x *Index) put(e *Entry) {
+func (x *Index) put(e *items.Entry) {
 	x.drop(e.Path)
 	x.entries[e.Path] = e
 	x.keys(e, func(l lookup, key string) { l.add(key, e.Path) })
@@ -597,7 +454,7 @@ func (x *Index) derive() {
 	x.gen++
 	x.byID, x.byName, x.ids, x.kinds, x.items = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}
 	es := x.entries
-	x.entries = make(map[string]*Entry, len(es))
+	x.entries = make(map[string]*items.Entry, len(es))
 	for _, p := range slices.Sorted(maps.Keys(es)) {
 		x.put(es[p])
 	}
@@ -611,21 +468,21 @@ func (x *Index) Len() int {
 }
 
 // Get gives the item at path.
-func (x *Index) Get(p string) (Entry, bool) {
+func (x *Index) Get(p string) (items.Entry, bool) {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
 	e, ok := x.entries[p]
 	if !ok {
-		return Entry{}, false
+		return items.Entry{}, false
 	}
 	return *e, true
 }
 
 // All gives every item, sorted by path.
-func (x *Index) All() []Entry {
+func (x *Index) All() []items.Entry {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	out := make([]Entry, 0, len(x.entries))
+	out := make([]items.Entry, 0, len(x.entries))
 	for _, e := range x.entries {
 		out = append(out, *e)
 	}

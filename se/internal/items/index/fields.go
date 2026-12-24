@@ -1,4 +1,4 @@
-package items
+package index
 
 // This file gives the findings on the fields of an item (PS2.2, F44.d) and holds the writer of findings/items. The gate of
 // the documents finds what is wrong (sedoc.Service.CheckItem, SET1.5).
@@ -8,54 +8,14 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/sedoc"
 	"se/internal/settings"
 )
-
-// nameOf gives the template name of a front matter reference: "requirement" or "requirement@708ee71f" give
-// "requirement". The mark behind the "@" is of the old template versions and says nothing.
-func nameOf(ref string) string {
-	name, _, _ := strings.Cut(strings.TrimSpace(ref), "@")
-	return strings.TrimSpace(name)
-}
-
-// fieldFindings turns the errors that the gate gives for the item at p into findings (Q5), all errors. The id is
-// <rule>@<p>#<field>, with "-" for a space. line gives the line of a field in the file, 0 for none.
-func fieldFindings(p, template string, errs []sedoc.Error, line func(field string) int) []msg.Finding {
-	out := make([]msg.Finding, 0, len(errs))
-	for _, er := range errs {
-		field := er.Field()
-		f := msg.Finding{Rule: RuleFieldValue, Severity: "error", Path: p, Line: line(field)}
-		switch er.Rule {
-		case sedoc.RuleUnknown:
-			f.Rule = RuleFieldUnknown
-			f.Cause = "the template " + template + " has no field " + field
-			f.Expectation = "an item has only the fields of its template"
-			f.Remedy = "remove " + field + " from " + p + ", or name a template that has it"
-		case sedoc.RuleMissing:
-			f.Rule = RuleFieldMissing
-			f.Cause = field + " is missing; the template " + template + " requires it"
-			f.Expectation = "an item has every field that its template requires"
-			f.Remedy = "add " + field + " to the front matter of " + p
-			if sec, ok := strings.CutPrefix(field, "body.sections."); ok && !strings.Contains(sec, ".") {
-				f.Remedy = "add the section \"## " + sec + "\" to " + p
-			}
-		default:
-			f.Cause = field + " is " + er.Observed + "; the template " + template + " allows " + er.Constraint
-			f.Expectation = "each field has a value that its template allows"
-			f.Remedy = "set " + field + " in " + p + " to a value that " + template + " allows: " + er.Constraint
-		}
-		f.ID, f.Link = f.Rule+"@"+p+"#"+strings.ReplaceAll(field, " ", "-"), "se help "+f.Rule
-		out = append(out, f)
-	}
-	return out
-}
 
 // union is the writer of findings/items. It holds the findings in parts and writes their union, sorted by
 // id, when the union changed. It writes nothing before the first Set: until then the hub gives the default,
@@ -102,7 +62,7 @@ func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
 			return nil, nil, err
 		}
 		if size += len(b) + 1; size > mostFindings {
-			f := finding(RuleTooMany, RuleTooMany+"@", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
+			f := items.NewFinding(items.RuleTooMany, items.RuleTooMany+"@", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
 				"the findings of the items fit into one message", "repair those that are shown; the others come then")
 			f.Severity = "warning"
 			ms = append(ms[:i:i], &f)

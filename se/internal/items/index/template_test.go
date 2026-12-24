@@ -1,15 +1,14 @@
-package items
+package index
 
 import (
 	"fmt"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
+	"se/internal/items"
 	"se/internal/sedoc"
 	"se/std"
 )
@@ -109,8 +108,8 @@ func TestUnknownTemplate(t *testing.T) {
 func TestATemplateOfAnotherTool(t *testing.T) {
 	for name, want := range map[string]string{"work-item": "", "finding": "", "decision": "", "home.html": "", "layouts/page": "",
 		"requirment": "write template: requirement in docs/a.md", "se-std/item/none": "fix template: in docs/a.md"} {
-		fs := CheckText("docs/a.md", []byte("---\ntemplate: "+name+"\ntitle: One\n---\nText.\n"), &sedoc.Service{Std: std.FS})
-		if want == "" && len(fs) != 0 || want != "" && (len(fs) != 1 || fs[0].Rule != RuleTemplateUnknown || !strings.HasPrefix(fs[0].Remedy, want)) {
+		fs := items.CheckText("docs/a.md", []byte("---\ntemplate: "+name+"\ntitle: One\n---\nText.\n"), &sedoc.Service{Std: std.FS})
+		if want == "" && len(fs) != 0 || want != "" && (len(fs) != 1 || fs[0].Rule != items.RuleTemplateUnknown || !strings.HasPrefix(fs[0].Remedy, want)) {
 			t.Errorf("%s has the findings %+v; want %q", name, fs, want)
 		}
 	}
@@ -136,14 +135,14 @@ func TestWhatSEWritesPasses(t *testing.T) {
 					t.Fatalf("%s, %s: %v", name, example, err)
 				}
 				n++
-				if fs := CheckText("docs/x.md", b, docs); len(fs) != 0 {
+				if fs := items.CheckText("docs/x.md", b, docs); len(fs) != 0 {
 					t.Errorf("%s, %s, %s:\n%s\n%+v", name, example, state, b, fs)
 				}
 				if name == "raid" { // chk-116 checks it
 					continue
 				}
 				bad := strings.Replace(string(b), "---\n", "---\ncolour: red\n", 1)
-				fs := CheckText("docs/x.md", []byte(bad), docs)
+				fs := items.CheckText("docs/x.md", []byte(bad), docs)
 				if len(fs) != 1 || !strings.HasPrefix(fs[0].Remedy, "remove colour from docs/x.md") || (fs[0].Severity == "warning") != (state == sedoc.Draft) {
 					t.Errorf("%s, %s, %s, with a wrong field: %+v", name, example, state, fs)
 				}
@@ -274,7 +273,7 @@ func TestCheckTextIsTheReportersCheck(t *testing.T) {
 	fs, _ := watchWith(t, w, x, rep).findings()
 	n := 0
 	for p, s := range texts {
-		got := CheckText(p, []byte(s), rep.docs)
+		got := items.CheckText(p, []byte(s), rep.docs)
 		n += len(got)
 		for _, f := range got {
 			o := fs[f.ID]
@@ -323,7 +322,7 @@ func TestFacetsOfARequirement(t *testing.T) {
 		fs, _ := watchWith(t, w, x, rep).findings()
 		var want []string
 		if c.at != "" {
-			want = []string{RuleFacet + "@docs/F1.md#" + c.at}
+			want = []string{items.RuleFacet + "@docs/F1.md#" + c.at}
 		}
 		if !slices.Equal(ids(fs), want) {
 			t.Errorf("%s: %v; want %v", what, ids(fs), want)
@@ -333,25 +332,6 @@ func TestFacetsOfARequirement(t *testing.T) {
 			if f.Line != 9 {
 				t.Errorf("%s: line %d; want that of the facets", what, f.Line)
 			}
-		}
-	}
-}
-
-// The rules between the facets hold in each requirement of SE itself.
-//
-// serves: F44.d
-func TestTheFacetsOfSEsRequirements(t *testing.T) {
-	files, _ := filepath.Glob("../../../requirements/*.md")
-	if len(files) == 0 {
-		t.Fatal("no file in requirements/")
-	}
-	for _, p := range files {
-		b, err := os.ReadFile(p)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, f := range facetFindings(parse(filepath.Base(p), b)) {
-			t.Errorf("%s: %s", filepath.Base(p), f.Cause)
 		}
 	}
 }

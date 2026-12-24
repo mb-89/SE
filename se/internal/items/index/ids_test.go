@@ -1,4 +1,4 @@
-package items
+package index
 
 import (
 	"encoding/json"
@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/watch"
+	"se/internal/items"
 	"se/internal/msg"
 )
 
@@ -36,9 +37,9 @@ func TestIDsOfTheProject(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	s := NewServer(x, w.tree)
-	ask := func(args map[string]any) (got IDs) {
+	ask := func(args map[string]any) (got items.IDs) {
 		t.Helper()
-		ms, err := s.Ask(&msg.Request{Kind: IDsName, Args: args, Actor: "agent", Session: "s"})
+		ms, err := s.Ask(&msg.Request{Kind: items.IDsName, Args: args, Actor: "agent", Session: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,7 +61,7 @@ func TestIDsOfTheProject(t *testing.T) {
 	if used, n := got.Used, got.Count; !reflect.DeepEqual(used, want) || n != len(want) {
 		t.Errorf("the prefix REQ: %v in use, %v in all; want %v", used, n, want)
 	}
-	if _, err := s.Ask(&msg.Request{Kind: IDsName, Args: map[string]any{}, Actor: "agent", Session: "s"}); err == nil {
+	if _, err := s.Ask(&msg.Request{Kind: items.IDsName, Args: map[string]any{}, Actor: "agent", Session: "s"}); err == nil {
 		t.Error("an ask with no ids and no prefix is answered")
 	}
 }
@@ -77,11 +78,11 @@ func TestChangesEqualAFreshIndex(t *testing.T) {
 			x.apply(nil, []string{p})
 		} else {
 			files[p] = named(fmt.Sprintf("R-%d", r.Intn(9)), fmt.Sprintf("| ID | Text |\n|---|---|\n| F%d | x |\n\n[[n%d]] [[R-%d#v]]\n", r.Intn(5), r.Intn(12), r.Intn(9)))
-			x.apply([]Entry{parse(p, []byte(files[p]))}, nil)
+			x.apply([]items.Entry{items.Parse(p, []byte(files[p]))}, nil)
 		}
-		var es []Entry
+		var es []items.Entry
 		for p, t := range files {
-			es = append(es, parse(p, []byte(t)))
+			es = append(es, items.Parse(p, []byte(t)))
 		}
 		fresh := fromEntries(es)
 		for _, l := range [][2]any{{x.byID, fresh.byID}, {x.byName, fresh.byName}, {x.ids, fresh.ids}, {x.items, fresh.items}} {
@@ -103,13 +104,13 @@ func TestChangesEqualAFreshIndex(t *testing.T) {
 // One changed file costs that file: the index allocates no more for it with 5,000 items than with 50.
 func TestAChangeCostsItsFile(t *testing.T) {
 	cost := func(n int) float64 {
-		es := make([]Entry, n)
+		es := make([]items.Entry, n)
 		for i := range es {
-			es[i] = parse(fmt.Sprintf("docs/n%d.md", i), []byte(named(fmt.Sprintf("R-%d", i), fmt.Sprintf("[[R-%d]]\n", i/2))))
+			es[i] = items.Parse(fmt.Sprintf("docs/n%d.md", i), []byte(named(fmt.Sprintf("R-%d", i), fmt.Sprintf("[[R-%d]]\n", i/2))))
 		}
 		x := fromEntries(es)
 		return testing.AllocsPerRun(50, func() {
-			x.apply([]Entry{parse("docs/n7.md", []byte(named("R-7", "[[R-1]]\n")))}, nil)
+			x.apply([]items.Entry{items.Parse("docs/n7.md", []byte(named("R-7", "[[R-1]]\n")))}, nil)
 			x.Known([]string{"R-7", "R-8"})
 		})
 	}
@@ -193,11 +194,11 @@ func TestKeepAnswers(t *testing.T) {
 	}
 	known := func() []any {
 		t.Helper()
-		ms, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"ids": []string{"A", "B"}}, Actor: "agent", Session: "s"})
+		ms, err := reader.Call(items.IDsName, &msg.Request{Kind: items.IDsName, Args: map[string]any{"ids": []string{"A", "B"}}, Actor: "agent", Session: "s"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		l, _ := ms[0].(*msg.Item).Fields[FieldKnown].([]any)
+		l, _ := ms[0].(*msg.Item).Fields[items.FieldKnown].([]any)
 		return l
 	}
 	if got := known(); !reflect.DeepEqual(got, []any{"A"}) {
@@ -298,18 +299,18 @@ func TestKeepFollowsAnotherFolder(t *testing.T) {
 			reader, _ := w.bus.Port("sentinel")
 			known := func() []string {
 				t.Helper()
-				f, err := AskRecord[IDs](w.bus, "sentinel", "s", IDsName, map[string]any{"ids": []string{"A", "B"}})
+				f, err := items.AskRecord[items.IDs](w.bus, "sentinel", "s", items.IDsName, map[string]any{"ids": []string{"A", "B"}})
 				if err != nil {
 					t.Fatal(err)
 				}
 				return f.Known
 			}
 			start := func() string {
-				v, _ := reader.Read(FilesName)
+				v, _ := reader.Read(items.FilesName)
 				at := ""
 				for _, m := range v.Messages {
 					if s, ok := m.(*msg.State); ok {
-						at, _, _ = strings.Cut(fmt.Sprint(s.Values[FieldMark]), ".")
+						at, _, _ = strings.Cut(fmt.Sprint(s.Values[items.FieldMark]), ".")
 					}
 				}
 				return at
@@ -357,7 +358,7 @@ func TestKeepStartsAgain(t *testing.T) {
 	defer stop()
 	reader, _ := w.bus.Port("sentinel")
 	ask := func() error {
-		_, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"prefix": "A"}, Actor: "agent", Session: "s"})
+		_, err := reader.Call(items.IDsName, &msg.Request{Kind: items.IDsName, Args: map[string]any{"prefix": "A"}, Actor: "agent", Session: "s"})
 		return err
 	}
 	if err := ask(); err == nil || !strings.Contains(err.Error(), "the disk is gone") {
@@ -429,7 +430,7 @@ func TestAnAskWaitsForGit(t *testing.T) {
 		w.fail = nil
 	})
 	reader, _ := w.bus.Port("sentinel")
-	if _, err := reader.Call(IDsName, &msg.Request{Kind: IDsName, Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s"}); err != nil {
+	if _, err := reader.Call(items.IDsName, &msg.Request{Kind: items.IDsName, Args: map[string]any{"prefix": "REQ"}, Actor: "agent", Session: "s"}); err != nil {
 		t.Errorf("an ask before Git answers: %v; want the answer once it does", err)
 	}
 }
@@ -480,7 +481,7 @@ func TestTooManyFindingsCostNoIndex(t *testing.T) {
 	x, _ := w.start()
 	r := watchWith(t, w, x, NewReporter(w.port))
 	v, _ := r.findings()
-	more := v[RuleTooMany+"@"]
+	more := v[items.RuleTooMany+"@"]
 	if x.Len() != 60 || len(v) < 1000 || more == nil || more.Severity != "warning" || !strings.Contains(more.Cause, "24000 findings, and SE shows the first "+strconv.Itoa(len(v)-1)) {
 		t.Errorf("%d items, %d findings, and %+v", x.Len(), len(v), more)
 	}
@@ -511,34 +512,3 @@ func (f *failingTree) Read(p string) ([]byte, error) {
 }
 
 func clockAt() sio.Clock { return clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)) }
-
-// Only a definition makes an ID known: a removed item that a page still mentions is no item of the project.
-func TestAMentionIsNoDefinition(t *testing.T) {
-	for name, c := range map[string]struct {
-		text string
-		want []string
-	}{
-		"a register":                    {"| ID | Requirement |\n|---|---|\n| F31 | trace |\n| F32 | link |\n", []string{"F31", "F32"}},
-		"a register in bold":            {"| **ID** | Requirement |\n|---|---|\n| F31 | trace |\n", []string{"F31"}},
-		"a record":                      {"# Records\n\n### DEC-U81 Every error has an ID\n", []string{"DEC-U81"}},
-		"the parts of a record":         {"## DEC-U81 Doors\n\n### Removed words\n\n### DEC-U82 Keys\n", []string{"DEC-U81", "DEC-U82"}},
-		"a bug list":                    {"# Bugs\n\n| Item | Bug |\n|---|---|\n| F31 | the trace is lost |\n", nil},
-		"a bug list with an ID column":  {"## Known bugs\n\n| ID | Text |\n|---|---|\n| F31 | the trace is lost |\n", nil},
-		"a removal record":              {"| ID | Removed in | Why |\n|---|---|---|\n| F31 | CR-4 | not needed |\n", nil},
-		"a list under a removal":        {"## Removed requirements\n\n| ID | Requirement |\n|---|---|\n| F31 | trace |\n", nil},
-		"a heading under a removal":     {"## Removed requirements\n\n### DEC-U1 Doors\n\n## Records\n\n### DEC-U2 Keys\n", []string{"DEC-U2"}},
-		"a heading that says removed":   {"### DEC-U1 Doors (removed)\n", nil},
-		"a heading of one part":         {"### F31 crashes at start\n", nil},
-		"the facets of a row":           {"| ID | Text |\n|---|---|\n| F31 | SE traces:<br>a. Design.<br>b. Tests, see `c. x`. |\n", []string{"F31", "F31.a", "F31.b"}},
-		"the facets of a section":       {"### DEC-U1 Doors\n\na. One.\n\n## Other\n\nb. Two.\n", []string{"DEC-U1", "DEC-U1.a"}},
-		"a quarter of a year":           {"## Q4 2025 results\n", nil},
-		"a row with no table head":      {"| F31 | trace |\n", nil},
-		"decisions counted from 1":      {"| # | Decision |\n|---|---|\n| D1 | doors |\n", nil},
-		"a table in a code block":       {"```\n| ID | Text |\n|---|---|\n| F31 | trace |\n### F32 Link\n```\n", nil},
-		"a register with Windows lines": {"| ID | Text |\r\n|---|---|\r\n| F31 | trace |\r\n### DEC-U1 Link\r\n", []string{"DEC-U1", "F31"}},
-	} {
-		if got := partsOf("docs/a.md", "", []byte(c.text)); !slices.Equal(got, c.want) {
-			t.Errorf("%s: %v; want %v", name, got, c.want)
-		}
-	}
-}
