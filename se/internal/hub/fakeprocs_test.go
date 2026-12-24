@@ -3,9 +3,11 @@ package hub
 import (
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/nats-io/nats.go"
 
+	"se/internal/io/clock"
 	"se/internal/module"
 )
 
@@ -178,4 +180,19 @@ func (p *FakeProc) end(code int, text string) {
 		p.exited(code, text)
 		close(p.dead) // after the supervisor heard of the exit, so a test that waits for it sees its effect
 	})
+}
+
+// gone gives the function that waits until the server of the hub that runs has no connection nc any more.
+func (m *Local) gone(nc *nats.Conn) func() {
+	_, up := m.running()
+	id, err := nc.GetClientID()
+	if up == nil || err != nil {
+		return func() {}
+	}
+	return func() {
+		c := clock.Real{}
+		for end := c.Now().Add(startWait); up.srv.GetClient(id) != nil && c.Now().Before(end); { // a hang guard only
+			c.Sleep(time.Millisecond)
+		}
+	}
 }

@@ -91,17 +91,12 @@ type Machine interface {
 // Start starts the machine's hub, or joins the one that runs, and connects to the account of workspace. It gives
 // the workspace token, which the programs se starts inherit as SE_WORKSPACE_TOKEN.
 func Start(m Machine, c sio.Clock, workspace string) (Conn, string, error) {
-	return StartModules(m, c, workspace, "")
+	return startAt(m, c, workspace, "", "", time.Time{})
 }
 
-// StartModules is Start for a workspace in editable mode: modules is the folder of its own module builds, with
-// their install record (S6); "" for none.
-func StartModules(m Machine, c sio.Clock, workspace, modules string) (Conn, string, error) {
-	return startAt(m, c, workspace, modules, "", time.Time{})
-}
-
-// startAt is StartModules that also names the top folder of the workspace, when it is known: the daemon then opens
-// the workspace for its parts at the register, with no hook (HUB1.9 F4). until is Options.Until.
+// startAt is Start for a workspace in editable mode: modules is the folder of its own module builds, with their install
+// record (S6); "" for none. It also names the top folder of the workspace, when it is known: the daemon then opens the
+// workspace for its parts at the register, with no hook (HUB1.9 F4). until is Options.Until.
 func startAt(m Machine, c sio.Clock, workspace, modules, top string, until time.Time) (Conn, string, error) {
 	st, admin, err := ensure(m, c, until)
 	if err != nil {

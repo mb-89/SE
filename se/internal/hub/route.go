@@ -309,9 +309,6 @@ func (b *Bus) onReset(fn func()) {
 // Wiring gives the loaded wiring.
 func (b *Bus) Wiring() *msg.Wiring { return b.wiring }
 
-// Workspace gives the bus's workspace.
-func (b *Bus) Workspace() string { return b.workspace }
-
 // Raw sends data as it is to the responder of name and gives the raw reply (#Reply). It is the entry point of the
 // contract test "refuses a newer major version" (hubkit.AskRaw): no port encodes or checks the ask.
 func (b *Bus) Raw(name string, data []byte) ([]byte, error) {

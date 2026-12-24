@@ -215,21 +215,6 @@ func (m *Local) inProcess(url string) ([]nats.Option, error) {
 	return nil, fmt.Errorf("no hub answers at %s", url)
 }
 
-// gone gives the function that waits until the server of the hub that runs has no connection nc any more.
-func (m *Local) gone(nc *nats.Conn) func() {
-	_, up := m.running()
-	id, err := nc.GetClientID()
-	if up == nil || err != nil {
-		return func() {}
-	}
-	return func() {
-		c := clock.Real{}
-		for end := c.Now().Add(startWait); up.srv.GetClient(id) != nil && c.Now().Before(end); { // a hang guard only
-			c.Sleep(time.Millisecond)
-		}
-	}
-}
-
 // into gives a connection of the hub that runs into account, as the daemon has them.
 func (m *Local) into(account string) (Conn, error) {
 	_, up := m.running()

@@ -595,17 +595,6 @@ func (s *Supervisor) Stop() {
 	}
 }
 
-// Faults gives the faults of a module version within the last minute.
-func (s *Supervisor) Faults(name, version string) int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	m, ok := s.mods[name+"@"+version]
-	if !ok {
-		return 0
-	}
-	return len(recent(m.faults, s.c.Clock.Now()))
-}
-
 // idleWatch is the hub's idle stop (HUB1.1): only workspace connections count as clients (S14).
 type idleWatch struct {
 	idle time.Duration
