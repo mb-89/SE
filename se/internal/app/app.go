@@ -151,14 +151,11 @@ type internalStart struct {
 	run     command
 }
 
-// lspWords answers se lsp with words: the program itself serves the one with none (cmd/se/lsp.go).
-func lspWords(sio.IO, []string, cli.Term) cli.Answer {
-	return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
-}
-
 func internalStarts() map[string]internalStart {
 	return map[string]internalStart{
-		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
+		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", func(sio.IO, []string, cli.Term) cli.Answer { // the program itself serves the one with no words (cmd/se/lsp.go)
+			return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
+		}},
 		"mcp": {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
 	}
 }

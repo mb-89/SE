@@ -131,9 +131,7 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 		if a.Result != "" {
 			fmt.Fprintln(stdout, a.Result)
 		}
-		for _, w := range a.Warnings {
-			fmt.Fprintln(stderr, w.line("warning"))
-		}
+		a.warn(stderr)
 		if a.Exit != 0 {
 			return a.Exit
 		}
@@ -145,12 +143,16 @@ func (a Answer) Write(cmd string, stdout, stderr io.Writer) int {
 	case Critical:
 		fmt.Fprintln(stderr, a.Note.line("critical"))
 	case NotBuilt:
-		for _, w := range a.Warnings {
-			fmt.Fprintln(stderr, w.line("warning"))
-		}
+		a.warn(stderr)
 		fmt.Fprintln(stderr, "se: not implemented:", cmd)
 	}
 	return a.Kind.exit()
+}
+
+func (a Answer) warn(stderr io.Writer) {
+	for _, w := range a.Warnings {
+		fmt.Fprintln(stderr, w.line("warning"))
+	}
 }
 
 // Event gives the answer to a hook event of the kind event, with the lines of the command line: a result with its
@@ -187,9 +189,7 @@ func (a Answer) Hook(h interface {
 	io.WriteString(stdout, o)
 	io.WriteString(stderr, e)
 	if a.Kind == Done {
-		for _, w := range a.Warnings {
-			fmt.Fprintln(stderr, w.line("warning")) // for the person too (C43 use 3)
-		}
+		a.warn(stderr) // for the person too (C43 use 3)
 	}
 	return code
 }

@@ -47,7 +47,8 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
-	parts["clock"], parts["judge"] = clockPart, remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
+	parts["clock"] = func(h host.Host) (func(), error) { clockpart.Run(h.Each); return func() {}, nil }
+	parts["judge"] = remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
 	return parts
 }
 
@@ -70,12 +71,6 @@ func alone(b *hub.Bus) []host.Part {
 // plainGit opens the Git of the repository at top, with no local paths.
 func plainGit(mem *files.Memory, top string) sio.VersionControl {
 	return &vcs.Real{Dir: top, Memory: mem}
-}
-
-// clockPart is the part of the clock.
-func clockPart(h host.Host) (func(), error) {
-	clockpart.Run(h.Each)
-	return func() {}, nil
 }
 
 // theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.

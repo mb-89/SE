@@ -47,10 +47,7 @@ func (l Launcher) Launch(name string, args []string, stdin io.Reader, stdout, st
 		stderr = io.Discard
 	}
 	src := "tools/" + name
-	if strings.ContainsAny(name, `/\`) || name == "" || name == "." || name == ".." {
-		return 0, notBuilt(name)
-	}
-	if !Has(l.Files, name) {
+	if strings.ContainsAny(name, `/\`) || name == "" || name == "." || name == ".." || !Has(l.Files, name) {
 		return 0, notBuilt(name)
 	}
 	sum, err := l.source(src)

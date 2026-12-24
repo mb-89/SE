@@ -40,16 +40,6 @@ func agents() map[string][]byte {
 	return out
 }
 
-// generated gives SE's plugin for Claude Code: SE's own files, and the skills of the components in the lock (MOD1.17).
-func generated(x sio.IO, l lock) (map[string][]byte, error) {
-	out, err := own(x, l.SE)
-	if err != nil {
-		return nil, err
-	}
-	maps.Copy(out, skillsOf(x, l, out).files)
-	return out, nil
-}
-
 // own gives the files of the plugin that SE itself makes, generated from the registry (DEC-3a), with the door of hook.json.
 func own(x sio.IO, version string) (map[string][]byte, error) {
 	reg, err := resolve.Default()
@@ -120,12 +110,15 @@ func ensureDoor(x sio.IO, renew bool) error {
 func isolated(x sio.IO) bool { return x.Env[sio.HubDirEnv] != "" }
 
 // filesFor gives the files of SE, as the lock l has it, for the harness h, by their path in the folder dir: for Claude Code
-// the plugin, for Copilot the agent files.
+// the plugin, which is SE's own files and the skills of the components in the lock (MOD1.17), for Copilot the agent files.
 func filesFor(x sio.IO, h string, l lock) (want map[string][]byte, dir string, err error) {
 	if h != "claude" {
 		return agents(), x.Home + agentDir(h), nil
 	}
-	want, err = generated(x, l)
+	want, err = own(x, l.SE)
+	if err == nil {
+		maps.Copy(want, skillsOf(x, l, want).files)
+	}
 	return want, pluginDir(x), err
 }
 

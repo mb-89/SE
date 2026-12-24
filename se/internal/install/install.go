@@ -44,7 +44,7 @@ func harnesses() []string { return []string{"claude", "copilot"} }
 func packages() []string { return []string{"git"} }
 
 // components are the packages and the optional components, in the order of the report.
-func components() []string { return append(packages(), optional()...) }
+func components() []string { return append(packages(), obs) }
 
 // usedBy names the elements that use each package, and what a removal breaks (C21).
 func usedBy() map[string]string {
