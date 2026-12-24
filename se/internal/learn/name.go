@@ -1,5 +1,6 @@
 package learn
 
-// ModuleName is the module's own name, the element of its module.yaml (MOD1.8). Its packages open their hub port by it
-// and write as it; no other package names it.
-const ModuleName = "learn"
+import "se/internal/learn/oplog"
+
+// ModuleName is the module's own name (oplog.ModuleName): the rest of SE names the module by this one.
+const ModuleName = oplog.ModuleName

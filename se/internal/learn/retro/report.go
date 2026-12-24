@@ -4,22 +4,11 @@ import (
 	"cmp"
 	"encoding/csv"
 	"fmt"
-	"path"
-	"regexp"
 	"strings"
 	"time"
 
 	"se/internal/learn/live"
 )
-
-// IsFile says whether p is a report of a retro, which no commit adds (F57.h): a file in docs/retros/ or docs/retro/, or one
-// named retro.md or retro-<n>.md in any folder. The reports that SE keeps in .se/ are none: Git ignores them.
-func IsFile(p string) bool {
-	p = strings.ToLower(path.Clean(strings.ReplaceAll(p, "\\", "/")))
-	return !strings.HasPrefix(p, ".se/") && (strings.HasPrefix(p, "docs/retros/") || strings.HasPrefix(p, "docs/retro/") || reportName.MatchString(path.Base(p)))
-}
-
-var reportName = regexp.MustCompile(`^retro(-\d+)?\.md$`)
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
 type Report struct {

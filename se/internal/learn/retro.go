@@ -22,6 +22,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
+	"se/internal/learn/oplog"
 	"se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/private"
@@ -333,12 +334,12 @@ func commitsSince(g sio.VersionControl, from time.Time) (log []sio.Commit, whole
 // readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
 // that is not there is named in r. It gives the transcripts, by chat. clean takes the private data out of a text.
 func readLogs(x sio.IO, r *retro.Report, clean func(string) string) map[string][]string {
-	lines, err := logLines(x)
+	lines, err := oplog.Lines(x)
 	switch {
 	case err != nil:
-		r.Missing = append(r.Missing, retro.Missing{What: "the operation log " + opLogPath, Why: err.Error(), Remedy: "update SE, or move the log away"})
+		r.Missing = append(r.Missing, retro.Missing{What: "the operation log " + oplog.File, Why: err.Error(), Remedy: "update SE, or move the log away"})
 	case len(lines) == 0:
-		r.Missing = append(r.Missing, retro.Missing{What: "the operation log " + opLogPath, Why: "there is none", Remedy: "SE writes it with its first command"})
+		r.Missing = append(r.Missing, retro.Missing{What: "the operation log " + oplog.File, Why: "there is none", Remedy: "SE writes it with its first command"})
 	}
 	r.OpLog = len(lines) > 0
 	for i, l := range lines {
@@ -346,7 +347,7 @@ func readLogs(x sio.IO, r *retro.Report, clean func(string) string) map[string][
 	}
 	r.Ops = retro.OpLines(lines, r.Since)
 
-	chats, err := x.Harness.Transcripts(r.Since, Transcript(x))
+	chats, err := x.Harness.Transcripts(r.Since, oplog.Transcript(x))
 	if err != nil {
 		m := retro.Missing{What: "the session logs of this machine", Why: err.Error(), Remedy: "turn on the session log of the harness"}
 		if !r.Since.IsZero() {
@@ -399,7 +400,7 @@ func started(ops []retro.OpLine) []string {
 	var out []string
 	for _, l := range ops {
 		for _, d := range l.Details {
-			if p, ok := strings.CutPrefix(d, transcriptDetail); ok {
+			if p, ok := strings.CutPrefix(d, oplog.TranscriptDetail); ok {
 				if id := strings.TrimSuffix(path.Base(strings.ReplaceAll(p, "\\", "/")), ".jsonl"); id != "." && !slices.Contains(out, id) {
 					out = append(out, id)
 				}
@@ -584,7 +585,7 @@ func setting(x sio.IO, key string) (value any, scope string) {
 		Value any
 		Scope string
 	}
-	_ = callInto(x, "E2.setting", `{"key": "`+key+`", "release": true}`, &v) // a value always comes
+	_ = oplog.Ask(x, "E2.setting", `{"key": "`+key+`", "release": true}`, &v) // a value always comes
 	return v.Value, v.Scope
 }
 
@@ -603,9 +604,9 @@ func switchedOff(x sio.IO, rules []string) []string {
 // neverFired gives the rules on in the project that have no refusal in the op log and no open finding: what an
 // overhaul proposes to switch off (F25, Q10).
 func neverFired(x sio.IO, rules []string) []string {
-	ls, _ := logLines(x)
+	ls, _ := oplog.Lines(x)
 	var open []struct{ Rule string }
-	_ = callInto(x, "E6.open_findings", `{"rule": ""}`, &open)
+	_ = oplog.Ask(x, "E6.open_findings", `{"rule": ""}`, &open)
 	var out []string
 	for _, id := range rules {
 		fired := slices.ContainsFunc(open, func(f struct{ Rule string }) bool { return f.Rule == id }) ||
@@ -620,7 +621,7 @@ func neverFired(x sio.IO, rules []string) []string {
 // overBudget names each test with an open note of a budget (F10.a): what it counted, and the budget.
 func overBudget(x sio.IO) []string {
 	var open []struct{ Path, Cause string }
-	_ = callInto(x, "E6.open_findings", `{"rule": "`+errid.TestBudget.String()+`"}`, &open)
+	_ = oplog.Ask(x, "E6.open_findings", `{"rule": "`+errid.TestBudget.String()+`"}`, &open)
 	var out []string
 	for _, f := range open {
 		out = append(out, f.Path+": "+f.Cause)
@@ -844,7 +845,7 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	out := Retro{Report: r, Dir: fmt.Sprintf("%s/retro-%d", retrosDir, r.Number)}
 	files := retro.Vault(r)
 	// the folder ignores itself: a report holds the person's notes, and a project may lack the line of its .gitignore
-	if err := x.Files.Write(retrosDir+"/.gitignore", []byte("*\n"), owner); err != nil {
+	if err := x.Files.Write(retrosDir+"/.gitignore", []byte("*\n"), ModuleName); err != nil {
 		return Retro{}, fmt.Errorf("%s/.gitignore cannot be written: %w", retrosDir, err)
 	}
 	for p := range files {
@@ -1006,7 +1007,7 @@ func closeNotes(x sio.IO, closing []notes.Open) error {
 // writeAll writes the files of a vault below dir.
 func writeAll(f sio.Files, dir string, files map[string]string) error {
 	for _, p := range slices.Sorted(maps.Keys(files)) {
-		if err := f.Write(dir+"/"+p, []byte(files[p]), owner); err != nil {
+		if err := f.Write(dir+"/"+p, []byte(files[p]), ModuleName); err != nil {
 			return fmt.Errorf("%s/%s cannot be written: %w", dir, p, err)
 		}
 	}
@@ -1083,7 +1084,7 @@ func answerOf(ds []retro.Decision, id string) *retro.Answer {
 func writeRecord(f sio.Files, dir string, r record) error {
 	b, err := yaml.Marshal(r)
 	if err == nil {
-		err = f.Write(dir+"/"+recordFile, b, owner)
+		err = f.Write(dir+"/"+recordFile, b, ModuleName)
 	}
 	if err != nil {
 		return fmt.Errorf("%s/%s cannot be written: %w", dir, recordFile, err)

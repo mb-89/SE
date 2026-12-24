@@ -1,5 +1,6 @@
-// Package learn is E9 Learning.
-package learn
+// Package oplog is what the parts below the retro need of Learn: they write the operation log, and they must know the file of a retro.
+// It reads nothing of the retro, so a change of the retro reaches none of them.
+package oplog
 
 import (
 	"encoding/json"
@@ -16,7 +17,7 @@ import (
 )
 
 const (
-	opLogPath   = ".se/op.log"
+	File       = ".se/op.log"
 	opLogFormat = "op-log/1"
 	formatLine  = "# format: "
 	owner       = ModuleName
@@ -41,15 +42,15 @@ func Log(x sio.IO, source, operation, result string, details ...string) ([]api.F
 	err := write(x, append(lines, append([]string{now, source, operation, result}, details...))...)
 	switch {
 	case err != nil:
-		remedy := "make " + opLogPath + " a file SE can append to"
+		remedy := "make " + File + " a file SE can append to"
 		var nw api.Newer
 		if errors.As(err, &nw) {
 			_, _, remedy = nw.Refusal()
 		}
-		return []api.Finding{{Rule: unwrittenRule, Path: opLogPath, Severity: "warning",
+		return []api.Finding{{Rule: unwrittenRule, Path: File, Severity: "warning",
 			Cause: "op-log not written since " + now + " (" + err.Error() + ")", Remedy: remedy}}, err
 	case len(gaps) > 0:
-		return []api.Finding{api.Closed(unwrittenRule, opLogPath)}, nil
+		return []api.Finding{api.Closed(unwrittenRule, File)}, nil
 	}
 	return nil, nil
 }
@@ -66,7 +67,7 @@ const (
 // unwritten gives the cause of each open chk-039 finding (E6, C05): the log has lines that were not written.
 func unwritten(x sio.IO) []string {
 	var fs []struct{ Cause string }
-	if callInto(x, "E6.open_findings", `{"rule": "`+unwrittenRule+`"}`, &fs) != nil {
+	if Ask(x, "E6.open_findings", `{"rule": "`+unwrittenRule+`"}`, &fs) != nil {
 		return nil
 	}
 	var out []string
@@ -76,8 +77,8 @@ func unwritten(x sio.IO) []string {
 	return out
 }
 
-// callInto makes the call name with args and reads its result into out, through JSON.
-func callInto(x sio.IO, name, args string, out any) error {
+// Ask makes the call name with args and reads its result into out, through JSON.
+func Ask(x sio.IO, name, args string, out any) error {
 	r, err := api.Call(x, name, json.RawMessage(args))
 	if err != nil {
 		return err
@@ -86,10 +87,10 @@ func callInto(x sio.IO, name, args string, out any) error {
 	return json.Unmarshal(b, out)
 }
 
-// logLines gives the lines of the log; none when there is no log. A log in a newer major format is refused
+// Lines gives the lines of the log; none when there is no log. A log in a newer major format is refused
 // (api.Newer, C41 use 2); an older one, or one with no format line, is read as it is.
-func logLines(x sio.IO) ([]string, error) {
-	b, err := x.Files.Read(opLogPath)
+func Lines(x sio.IO) ([]string, error) {
+	b, err := x.Files.Read(File)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
 		return nil, nil
@@ -107,7 +108,7 @@ func logLines(x sio.IO) ([]string, error) {
 func checkFormat(first string) error {
 	if f, ok := strings.CutPrefix(first, formatLine); ok {
 		if err := api.CheckFormat(strings.TrimSpace(f), opLogFormat); err != nil {
-			return fmt.Errorf("%s: %w", opLogPath, err)
+			return fmt.Errorf("%s: %w", File, err)
 		}
 	}
 	return nil
@@ -116,7 +117,7 @@ func checkFormat(first string) error {
 // write appends lines of fields to the log; a new log gets the format line first, made in one step with the file
 // (C41). It reads only the log's first line. A log in a newer major format is not written (C41 use 2).
 func write(x sio.IO, add ...[]string) error {
-	first, err := x.Files.Head(opLogPath, formatLine+opLogFormat, owner)
+	first, err := x.Files.Head(File, formatLine+opLogFormat, owner)
 	if err == nil {
 		err = checkFormat(first)
 	}
@@ -127,7 +128,7 @@ func write(x sio.IO, add ...[]string) error {
 		for i, f := range fields {
 			fields[i] = flat.Replace(f)
 		}
-		if err := x.Files.Append(opLogPath, strings.Join(fields, "\t"), owner); err != nil {
+		if err := x.Files.Append(File, strings.Join(fields, "\t"), owner); err != nil {
 			return err
 		}
 	}
@@ -158,19 +159,16 @@ func LogCall(x sio.IO, args json.RawMessage) ([]api.Finding, error) {
 	return Log(x, source, op, result, details...)
 }
 
-// transcriptDetail names the transcript of a chat in the line of its session start (C39: the chats of the project
+// TranscriptDetail begins the detail of a session start line that names the transcript of the chat (C39: the chats of the project
 // lie next to it).
-const transcriptDetail = "transcript="
-
-// TranscriptDetail is the detail of a session start line that names the chat's transcript p.
-func TranscriptDetail(p string) string { return transcriptDetail + p }
+const TranscriptDetail = "transcript="
 
 // Transcript gives the transcript the last session start logged, or "".
 func Transcript(x sio.IO) string {
-	lines, _ := logLines(x)
+	lines, _ := Lines(x)
 	for i := len(lines) - 1; i >= 0; i-- {
 		for _, f := range strings.Split(lines[i], "\t") {
-			if p, ok := strings.CutPrefix(f, transcriptDetail); ok {
+			if p, ok := strings.CutPrefix(f, TranscriptDetail); ok {
 				return p
 			}
 		}
