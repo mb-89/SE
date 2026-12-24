@@ -76,10 +76,10 @@ const (
 	slowTest = 1.0
 )
 
-// slowLine names the three slowest tests of a long run, with their seconds; none when no test took slowTest.
-func slowLine(o Outcome) []string {
+// slowLine names the three slowest tests of a long run, with their seconds; "" when no test took slowTest.
+func slowLine(o Outcome) string {
 	if o.Took < longRun {
-		return nil
+		return ""
 	}
 	ts := slices.DeleteFunc(slices.Clone(o.Tests), func(t Result) bool { return t.took < slowTest })
 	slices.SortStableFunc(ts, func(a, b Result) int { return cmp.Compare(b.took, a.took) })
@@ -88,7 +88,7 @@ func slowLine(o Outcome) []string {
 		out = append(out, fmt.Sprintf("%s %.0f s", t.ID, t.took))
 	}
 	if len(out) == 0 {
-		return nil
+		return ""
 	}
-	return []string{"the slowest: " + strings.Join(out, ", ")}
+	return "the slowest: " + strings.Join(out, ", ")
 }

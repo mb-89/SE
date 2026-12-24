@@ -55,14 +55,15 @@ func moduleHash(x sio.IO, folder string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	prefix := strings.TrimSuffix(folder, "/") + "/"
-	var paths []string
-	for _, p := range slices.Compact(slices.Sorted(slices.Values(files))) {
-		if _, err := x.Files.Read(p); err == nil && strings.HasPrefix(p, prefix) {
-			paths = append(paths, p)
+	files = slices.DeleteFunc(files, func(p string) bool {
+		if !strings.HasPrefix(p, strings.TrimSuffix(folder, "/")+"/") {
+			return true
 		}
-	}
-	return filesHash(x.Files, paths)
+		_, err := x.Files.Read(p)
+		return err != nil
+	})
+	slices.Sort(files)
+	return filesHash(x.Files, slices.Compact(files))
 }
 
 // IOStaleCall is the call E7.io_stale {module, folder} -> true or false (F39).

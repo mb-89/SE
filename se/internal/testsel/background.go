@@ -163,29 +163,13 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	return ids, nil
 }
 
-// hash gives the hash of the content of the file p; a file that is gone has the hash "gone".
-func (b *Background) hash(p string) string {
-	data, err := b.x.Files.Read(p)
-	if err != nil {
-		return "gone"
-	}
-	return hash(data)
-}
-
 // open gives the ids of the open tests that the files ps affect: no pass kept for their inputs now.
 func (b *Background) open(ps []string) []string {
 	r, err := goTests(b.x, selection{changed: ps, fresh: true, work: true, dry: true, passed: passed(b.x.Files)})
 	if err != nil {
 		return nil
 	}
-	var ids []string
-	for _, t := range r.Tests {
-		if t.Result == "pending" {
-			ids = append(ids, t.ID)
-		}
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids)
+	return slices.Compact(slices.Sorted(slices.Values(r.ids("pending"))))
 }
 
 // look forgets the files seen that are no longer changed, and notes for each of ps its content and when that content
@@ -197,7 +181,11 @@ func (b *Background) look(changed, ps []string, now time.Time) {
 		}
 	}
 	for _, p := range ps {
-		if h := b.hash(p); b.seen[p].hash != h { // a file not seen yet has no hash
+		h := "gone"
+		if data, err := b.x.Files.Read(p); err == nil {
+			h = hash(data)
+		}
+		if b.seen[p].hash != h { // a file not seen yet has no hash
 			b.seen[p] = touch{hash: h, at: now}
 		}
 	}

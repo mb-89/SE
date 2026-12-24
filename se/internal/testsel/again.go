@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"errors"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -55,7 +56,8 @@ func (o *Outcome) again(x sio.IO, s selection, lang string) error {
 		return err
 	}
 	r.Tests = slices.DeleteFunc(r.Tests, func(t Result) bool { return o.has(t.ID) })
-	r.Left, r.SuiteOnly = pick(r.Left, names), nil
+	maps.DeleteFunc(r.Left, func(id, _ string) bool { return !slices.Contains(names, id) })
+	r.SuiteOnly = nil
 	r.Total = max(r.Total-o.Total, 0) // both know the same tests
 	o.add(r)
 	for _, t := range r.Tests {
@@ -63,17 +65,6 @@ func (o *Outcome) again(x sio.IO, s selection, lang string) error {
 	}
 	o.asked = append(o.asked, names...)
 	return nil
-}
-
-// pick gives the entries of m with the keys.
-func pick(m map[string]string, keys []string) map[string]string {
-	out := map[string]string{}
-	for _, k := range keys {
-		if v, ok := m[k]; ok {
-			out[k] = v
-		}
-	}
-	return out
 }
 
 func (o Outcome) has(id string) bool {
@@ -97,10 +88,7 @@ func KeepFindings(x sio.IO, o Outcome) error {
 	for _, t := range o.Tests {
 		result[t.ID], met[fileOf(t.ID)] = t.Result, true
 	}
-	for id := range o.Left {
-		met[fileOf(id)] = true
-	}
-	for _, id := range o.asked {
+	for _, id := range slices.Concat(o.asked, slices.Collect(maps.Keys(o.Left))) {
 		met[fileOf(id)] = true
 	}
 	missing := unmeasured(o.skipped)
@@ -129,18 +117,10 @@ func KeepFindings(x sio.IO, o Outcome) error {
 	}
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {
-		switch {
-		case f.Rule == NotRunRule:
-			if waits(f) {
-				kept = append(kept, f)
-			} else {
-				closed = append(closed, api.Closed(f.Rule, f.Path))
-			}
-			continue
-		case !Judged(f.Rule):
+		if f.Rule != NotRunRule && !Judged(f.Rule) {
 			continue
 		}
-		if stays(f) {
+		if f.Rule == NotRunRule && waits(f) || f.Rule != NotRunRule && stays(f) {
 			kept = append(kept, f)
 		} else {
 			closed = append(closed, api.Closed(f.Rule, f.Path))

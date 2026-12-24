@@ -92,11 +92,8 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
 // (C13). A pass or a fail kept before for the same tree stays when its test did not run now, and so does a pass that holds: the next result of the test
-// is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
-func keepResults(x sio.IO, r Results) error { return keepSeen(x, r, nil) }
-
-// keepSeen is keepResults for a caller that knows already what the run saw (sees); nil: it is read here.
-func keepSeen(x sio.IO, r Results, s *sight) error {
+// is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only. s is what the run saw (sees).
+func keepResults(x sio.IO, r Results, s sight) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
@@ -104,8 +101,7 @@ func keepSeen(x sio.IO, r Results, s *sight) error {
 	for _, t := range r.Tests {
 		now[t.ID] = true
 	}
-	last, err := ResultsFor(x.Files, r.Tree)
-	if err == nil {
+	if last, err := ResultsFor(x.Files, r.Tree); err == nil {
 		for _, t := range last.Tests {
 			if (t.Result == "pass" || t.Result == "fail" && t.Inputs != "") && !now[t.ID] {
 				r.Tests = append(slices.Clip(r.Tests), t)
@@ -117,9 +113,7 @@ func keepSeen(x sio.IO, r Results, s *sight) error {
 			}
 		}
 	}
-	if r, err = noted(x, r, s); err != nil {
-		return err
-	}
+	r = s.noted(x, r)
 	r.Format = resultsFormat
 	b, err := json.MarshalIndent(r, "", " ")
 	if err != nil {
@@ -144,15 +138,6 @@ func keepOutput(x sio.IO, r Results) (string, error) {
 	return p, x.Files.Write(p, []byte(b.String()), owner)
 }
 
-// ResultsCall is the call E7.results_for {tree} (C10).
-func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ Tree string }
-	if err := json.Unmarshal(args, &a); err != nil || a.Tree == "" {
-		return nil, fmt.Errorf("results_for needs a tree")
-	}
-	return ResultsFor(x.Files, a.Tree)
-}
-
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
 // each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
 // do not decide it.
@@ -167,8 +152,7 @@ func passedIn(kept []Results) map[pass]bool {
 	var failed []pass
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			p := pass{t.ID, t.Inputs, t.Rest}
-			alone := pass{id: t.ID, inputs: t.Inputs}
+			p, alone := pass{t.ID, t.Inputs, t.Rest}, pass{id: t.ID, inputs: t.Inputs}
 			switch {
 			case t.Inputs == "":
 			case t.Result == "fail" || t.Flaky:

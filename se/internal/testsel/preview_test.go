@@ -39,11 +39,11 @@ func TestDryRun(t *testing.T) {
 func TestTheSlowestTests(t *testing.T) {
 	o := Outcome{Took: 20 * time.Second}
 	o.Tests = []Result{{ID: "a::A", took: 0.4}, {ID: "b::B", took: 3}, {ID: "c::C", took: 9}, {ID: "d::D", took: 2}, {ID: "e::E", took: 1}}
-	if got := slowLine(o); len(got) != 1 || got[0] != "the slowest: c::C 9 s, b::B 3 s, d::D 2 s" {
+	if got := slowLine(o); got != "the slowest: c::C 9 s, b::B 3 s, d::D 2 s" {
 		t.Errorf("%q", got)
 	}
 	o.Took = time.Second
-	if got := slowLine(o); got != nil {
+	if got := slowLine(o); got != "" {
 		t.Errorf("a short run: %q", got)
 	}
 }

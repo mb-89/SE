@@ -58,7 +58,7 @@ func (a Ask) String() string {
 	}
 	names := slices.Clone(a.Names)
 	for _, t := range a.Tests {
-		names = append(names, t+strings.Join(a.casesOf(t), ""))
+		names = append(names, t+a.casesOf(t))
 	}
 	return strings.Join(names, " ")
 }
@@ -95,16 +95,14 @@ func (a Ask) leaves(id string, touched, suiteOnly bool) string {
 // leftLines gives one line per reason with the count of the tests it left out: "2 not run: not touched by the
 // change".
 func leftLines(left map[string]string) []string {
+	n := map[string]int{}
+	for _, r := range left {
+		n[r]++
+	}
 	var out []string
 	for _, r := range reasons() {
-		n := 0
-		for _, v := range left {
-			if v == r {
-				n++
-			}
-		}
-		if n > 0 {
-			out = append(out, fmt.Sprintf("%d not run: %s", n, r))
+		if n[r] > 0 {
+			out = append(out, fmt.Sprintf("%d not run: %s", n[r], r))
 		}
 	}
 	return out
@@ -186,9 +184,8 @@ var goName = regexp.MustCompile(`^((?:Test|Fuzz|Example)[^a-z/.\s]\w*)(/.+)?$`)
 // with gives the ask with one more word of the command: a test, a file or a folder by its path, or the name of a Go test, which stands
 // for the tests of that name among the others that the ask names.
 func (a Ask) with(x sio.IO, word string) Ask {
-	b := Ask{Every: a.Every, Names: a.Names, Tests: a.Tests, Cases: a.Cases}
-	if b.Cases == nil {
-		b.Cases = map[string]string{}
+	if a.All = false; a.Cases == nil {
+		a.Cases = map[string]string{}
 	}
 	file, name, isID := strings.Cut(word, "::")
 	m := goName.FindStringSubmatch(word)
@@ -196,26 +193,23 @@ func (a Ask) with(x sio.IO, word string) Ask {
 		m = goName.FindStringSubmatch(name)
 	}
 	if _, err := x.Files.List(word); m == nil || !isID && err == nil { // a folder can have such a name
-		b.Names = append(b.Names, word)
-		return b
+		a.Names = append(a.Names, word)
+		return a
 	}
 	if isID {
-		b.Names = append(b.Names, file+"::"+m[1])
+		a.Names = append(a.Names, file+"::"+m[1])
 	} else {
-		b.Tests = append(b.Tests, m[1])
+		a.Tests = append(a.Tests, m[1])
 	}
 	if m[2] != "" {
-		b.Cases[m[1]] = strings.TrimPrefix(b.Cases[m[1]]+"|^"+m[1]+"$"+m[2], "|")
+		a.Cases[m[1]] = strings.TrimPrefix(a.Cases[m[1]]+"|^"+m[1]+"$"+m[2], "|")
 	}
-	return b
+	return a
 }
 
-// casesOf gives the cases of the test that the ask names, each as it was written: "/one".
-func (a Ask) casesOf(test string) []string {
-	if a.Cases[test] == "" {
-		return nil
-	}
-	return []string{strings.ReplaceAll(strings.TrimPrefix(a.Cases[test], "^"+test+"$"), "|^"+test+"$", " "+test)}
+// casesOf gives the cases of the test that the ask names, each as it was written: "/one"; "" for none.
+func (a Ask) casesOf(test string) string {
+	return strings.ReplaceAll(strings.TrimPrefix(a.Cases[test], "^"+test+"$"), "|^"+test+"$", " "+test)
 }
 
 // noCase tells of each test that ran and has none of the cases that the ask names.
@@ -224,7 +218,7 @@ func (a Ask) noCase(tests []Result) []cli.Note {
 	for _, t := range tests {
 		_, name, _ := strings.Cut(t.ID, "::")
 		if a.Cases[name] != "" && len(t.Cases) == 0 && t.Result != "fail" {
-			out = append(out, cli.Note{Cause: name + " has no case " + strings.TrimPrefix(strings.Join(a.casesOf(name), ""), "/"),
+			out = append(out, cli.Note{Cause: name + " has no case " + strings.TrimPrefix(a.casesOf(name), "/"),
 				Remedy: "se test " + t.ID + " -v names its cases"})
 		}
 	}

@@ -52,14 +52,7 @@ func sees(x sio.IO, code string) (s sight, err error) {
 
 // noted adds to the results what the run saw: its time, the hash of the code, and the tests that serve a requirement. Where r has the hash of the code before the run and
 // the code is another one now, nobody knows which code a test ran on: the results hold for none.
-func noted(x sio.IO, r Results, s *sight) (Results, error) {
-	if s == nil {
-		now, err := sees(x, "")
-		if err != nil {
-			return r, err
-		}
-		s = &now
-	}
+func (s sight) noted(x sio.IO, r Results) Results {
 	r.Traced = s.tests
 	tables := reader{x: x, texts: map[string]string{}}
 	for i, t := range r.Tests {
@@ -69,15 +62,14 @@ func noted(x sio.IO, r Results, s *sight) (Results, error) {
 		}
 	}
 	if r.Traced == nil {
-		return r, nil
+		return r
 	}
 	r.At = x.Clock.Now().UTC().Format(time.RFC3339Nano)
-	if r.Code == "" || r.Code == s.code {
-		r.Code = s.code
-	} else {
-		r.Code = movedCode
+	if r.Code != "" && r.Code != s.code {
+		s.code = movedCode
 	}
-	return r, nil
+	r.Code = s.code
+	return r
 }
 
 // movedCode stands for the hash of the code in the results of a run while which the code changed: it is no hash, so they hold for
@@ -121,17 +113,20 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 		}
 	}
 	var open []string // the Go tests whose pass can hold for their inputs
-	wants := map[string]bool{}
-	for _, id := range a.Tests {
-		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
-		if out[id] == "" && language(fileOf(id)) == "go" {
+	ask := func(id string) {
+		if out[id] == "" && language(fileOf(id)) == "go" && !slices.Contains(open, id) {
 			open = append(open, id)
 		}
 	}
+	wants := map[string]bool{}
+	for _, id := range a.Tests {
+		wants[id] = checks.CaseOf(id) != "" && (cases[id] == "" || cases[id] == "skip")
+		ask(id)
+	}
 	for _, r := range kept {
 		for _, t := range r.Tests {
-			if out[t.ID] == "" && language(fileOf(t.ID)) == "go" && !slices.Contains(open, t.ID) && slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
-				open = append(open, t.ID)
+			if slices.ContainsFunc(slices.Collect(maps.Keys(t.Cases)), func(id string) bool { return wants[id] }) {
+				ask(t.ID)
 			}
 		}
 	}
@@ -161,24 +156,21 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 // keptCases adds to cases what the newest kept pass of the test t for its inputs says of them. The table of the cases is no
 // input of the Go test, so a case that changed since has no result.
 func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) error {
-	i, j := -1, -1
-	for n, r := range kept {
-		if j = slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" }); j >= 0 {
-			i = n
-			break
+	for _, r := range kept {
+		j := slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" })
+		if j < 0 {
+			continue
 		}
-	}
-	if i < 0 || len(kept[i].Tests[j].Cases) == 0 {
-		return nil
-	}
-	now, _, err := checks.Serving(x)
-	if err != nil {
+		if len(r.Tests[j].Cases) == 0 {
+			return nil
+		}
+		now, _, err := checks.Serving(x)
+		for id, sum := range now {
+			if res := r.Tests[j].Cases[id]; res != "" && r.Traced[id] == sum {
+				cases[id] = worse(cases[id], res)
+			}
+		}
 		return err
-	}
-	for id, sum := range now {
-		if res := kept[i].Tests[j].Cases[id]; res != "" && kept[i].Traced[id] == sum {
-			cases[id] = worse(cases[id], res)
-		}
 	}
 	return nil
 }
@@ -214,12 +206,11 @@ func Code(x sio.IO) (string, error) {
 // held gives the passes that hold after a run of pytest-testmon: it ran every test that the change touches and every
 // test that failed, so a test it left out keeps its last pass.
 func held(x sio.IO, now []Result) []string {
-	ran := map[string]bool{}
-	for _, t := range now {
-		ran[t.ID] = true
-	}
 	var out []string
 	known := map[string]bool{}
+	for _, t := range now {
+		known[t.ID] = true
+	}
 	for _, r := range runs(x.Files) {
 		for _, t := range r.Tests {
 			file := fileOf(t.ID)
@@ -227,7 +218,7 @@ func held(x sio.IO, now []Result) []string {
 				continue
 			}
 			known[t.ID] = true
-			if _, err := x.Files.Read(file); err == nil && t.Result == "pass" && !ran[t.ID] {
+			if _, err := x.Files.Read(file); err == nil && t.Result == "pass" {
 				out = append(out, t.ID)
 			}
 		}
@@ -252,26 +243,18 @@ func (o Outcome) servedLines() []string {
 	}
 	var passed, failed, open []string
 	for _, r := range slices.Sorted(maps.Keys(of)) {
-		ran, pass, fail := 0, 0, 0
+		n := map[string]int{} // of each result, "" for a test that did not run
 		for _, id := range of[r] {
-			switch result[id] {
-			case "pass":
-				ran, pass = ran+1, pass+1
-			case "fail":
-				ran, fail = ran+1, fail+1
-			case "":
-			default:
-				ran++
-			}
+			n[result[id]]++
 		}
-		switch {
-		case ran == 0:
-		case fail > 0:
+		switch all := len(of[r]); {
+		case n[""] == all:
+		case n["fail"] > 0:
 			failed = append(failed, r)
-		case pass == len(of[r]):
+		case n["pass"] == all:
 			passed = append(passed, r)
 		default:
-			open = append(open, fmt.Sprintf("%s (%d of %d passed here)", r, pass, len(of[r])))
+			open = append(open, fmt.Sprintf("%s (%d of %d passed here)", r, n["pass"], all))
 		}
 	}
 	var out []string

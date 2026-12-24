@@ -85,48 +85,49 @@ func boundOf(f sio.Files, modules []checks.Module, dir string) bound {
 	return bound{}
 }
 
-// legPackage is a package of the project, as legDecide reads it: its folder, its files as built for use, the packages it
-// builds from, and its module.
-type legPackage struct {
-	dir   string
-	files []string
-	deps  []string
-	in    bound
-}
-
-// legDecide says whether a change of the files changed reaches the leg of the paths, with a line for each file that
+// reachedBy says whether a change of the files changed reaches the leg of the paths, with a line for each file that
 // decides: a file of the leg; one of ruling, the files that rule the build of each package; a file of a package that the
 // code of the leg builds from, with no contract between the two; or the contract of another module that it builds from.
 // contracts gives for a changed file of a contract the folder of its module.
-func legDecide(paths, changed, ruling []string, pkgs map[string]legPackage, contracts map[string]string) []string {
+func (l listing) reachedBy(x sio.IO, modules []checks.Module, paths, changed, ruling []string, contracts map[string]string) []string {
+	in, files := map[string]bound{}, map[string][]string{} // of each package
+	for ip, p := range l.plain {
+		in[ip] = boundOf(x.Files, modules, l.dirs[ip])
+		for _, f := range p.sources() {
+			files[ip] = append(files[ip], path.Join(l.dirs[ip], f))
+		}
+	}
+	for c, dir := range goneFiles(x, changed, l.dirs) { // go names only the files that are there
+		for ip, d := range l.dirs {
+			if d == dir && !strings.HasSuffix(c, "_test.go") {
+				files[ip] = append(files[ip], c)
+			}
+		}
+	}
 	reached := map[string]string{} // by file: why it counts
 	module := map[string]string{}  // by the folder of a module with a contract: a package of the leg that builds from it
-	for _, ip := range slices.Sorted(maps.Keys(pkgs)) {
-		own := pkgs[ip]
-		if !slices.ContainsFunc(paths, func(p string) bool { return under(own.dir, p) }) {
+	for _, ip := range slices.Sorted(maps.Keys(l.plain)) {
+		dir, own := l.dirs[ip], in[ip]
+		if !slices.ContainsFunc(paths, func(p string) bool { return under(dir, p) }) {
 			continue // no package of the leg
 		}
-		for _, d := range own.deps {
-			dep, ok := pkgs[d]
+		for _, d := range l.plain[ip].Deps {
+			dep, ok := in[d]
 			why := "it is in no module"
 			switch {
 			case !ok: // a package of Go, or of another project
 				continue
-			case dep.in.folder == "":
-			case dep.in.folder == own.in.folder:
-				why = "both are in the module " + own.in.folder
-			case !dep.in.contract:
-				why = "its module " + dep.in.folder + " has no contract"
+			case dep.folder == "":
+			case dep.folder == own.folder:
+				why = "both are in the module " + own.folder
+			case !dep.contract:
+				why = "its module " + dep.folder + " has no contract"
 			default:
-				if module[dep.in.folder] == "" {
-					module[dep.in.folder] = own.dir
-				}
+				module[dep.folder] = cmp.Or(module[dep.folder], dir)
 				continue
 			}
-			for _, f := range dep.files {
-				if reached[f] == "" {
-					reached[f] = own.dir + " builds from it, and " + why
-				}
+			for _, f := range files[d] {
+				reached[f] = cmp.Or(reached[f], dir+" builds from it, and "+why)
 			}
 		}
 	}
@@ -177,23 +178,7 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 		if err != nil {
 			return cli.Fail(errid.TestselFailed, "cannot say what the leg builds from ("+err.Error()+")", "repair it, or run the leg")
 		}
-		pkgs := map[string]legPackage{}
-		for ip, p := range l.plain {
-			q := legPackage{dir: l.dirs[ip], deps: p.Deps, in: boundOf(x.Files, modules, l.dirs[ip])}
-			for _, f := range p.sources() {
-				q.files = append(q.files, path.Join(q.dir, f))
-			}
-			pkgs[ip] = q
-		}
-		for c, dir := range goneFiles(x, changed, l.dirs) { // go names only the files that are there
-			for ip, p := range pkgs {
-				if p.dir == dir && !strings.HasSuffix(c, "_test.go") {
-					p.files = append(p.files, c)
-					pkgs[ip] = p
-				}
-			}
-		}
-		why = append(why, legDecide(paths, changed, moduleFiles(m), pkgs, contracts)...)
+		why = append(why, l.reachedBy(x, modules, paths, changed, moduleFiles(m), contracts)...)
 	}
 	if slices.Sort(why); len(why) == 0 {
 		return cli.Result(fmt.Sprintf("skip\nno changed file reaches it (%d changed since %s)", len(changed), since))

@@ -71,27 +71,15 @@ func Departures(step, in string, els []Element, files []string, uses []Use) []ch
 	return out
 }
 
-// holds gives the length of the path of the element that holds the file or folder p, the longest one; -1 for none.
-func (e Element) holds(p string) int {
-	n := -1
-	for _, o := range e.Paths {
-		switch {
-		case o == ".":
-			n = max(n, 0)
-		case p == o || strings.HasPrefix(p, o+"/"):
-			n = max(n, len(o))
-		}
-	}
-	return n
-}
-
-// ofPath gives the element with the longest path that holds p; nil for none.
+// ofPath gives the element with the longest path that holds the file or folder p; nil for none.
 func ofPath(els []Element, p string) *Element {
 	var best *Element
 	n := -1
 	for i, e := range els {
-		if l := e.holds(p); l > n {
-			best, n = &els[i], l
+		for _, o := range e.Paths {
+			if l := len(strings.TrimPrefix(o, ".")); under(p, o) && l > n {
+				best, n = &els[i], l
+			}
 		}
 	}
 	return best
@@ -274,7 +262,7 @@ func paths(v string, tree []string) []string {
 	var out []string
 	for _, t := range tokens(strings.ReplaceAll(v, "*", "")) { // src/a/** is src/a
 		p := path.Clean(t)
-		if p == "." || slices.ContainsFunc(tree, func(f string) bool { return f == p || strings.HasPrefix(f, p+"/") }) {
+		if p == "." || slices.ContainsFunc(tree, func(f string) bool { return under(f, p) }) {
 			out = append(out, p)
 		}
 	}
