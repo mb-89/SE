@@ -339,7 +339,9 @@ func (t *Template) order(names []string, p []any, inst any) []string {
 			}
 		}
 	}
-	mention(inst)
+	if slices.ContainsFunc(names, func(n string) bool { _, ok := rank[n]; return !ok }) { // else the instance has no say
+		mention(inst)
+	}
 	out := slices.Clone(names)
 	slices.SortStableFunc(out, func(a, b string) int {
 		ra, oka := rank[a]
