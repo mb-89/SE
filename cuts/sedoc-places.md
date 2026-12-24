@@ -11,3 +11,6 @@ They stand once in `se/internal/sedoc/places.go`. **For whom:** who fills in a f
 - **What is lost:** nothing. The forms of each template with some 300 changed documents are the same but for the two points above.
 
 **How it comes back:** take back `places.go` and `shape.go` in `se/internal/pages/forms/widgets`.
+
+**A doubt:** the widgets import `sedoc` now, so a change below `sedoc` reaches them too. The reach of all of SE went from 47.7 % to 48.1 % by that. A package for these functions
+alone avoids it. But then the module pages imports one package more of the module sedoc, and `between.yaml` may only get shorter.
