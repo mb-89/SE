@@ -4,9 +4,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"se/internal/api/phrase"
-	"se/internal/msg"
 )
 
 // CardGuard is the sentinel id of the rule card.direct-write (TR1): a card's body goes to GitHub only through
@@ -26,107 +23,61 @@ func apiValue(name string) bool {
 }
 
 // body is one body a gh write sends: its text, or the file it comes from ("-" for standard input).
-type body struct {
-	text string
-	file string
-}
+type body struct{ text, file string }
 
-// cardWrite refuses a gh write of an issue body that holds a work item, outside se-flow's write path (TR1). It
-// judges what it can see: an inline body, a body file it can read, and standard input fed by the line itself (a
+// cardWrite gives the cause against a gh write of an issue body that holds a work item, outside se-flow's write path (TR1), "" for
+// none. It judges what it can see: an inline body, a body file it can read, and standard input fed by the line itself (a
 // here-document). A body it cannot read is not judged: the gate on GitHub is the backstop.
-func (r Rules) cardWrite(c command, line string) *msg.Verdict {
-	if len(c) < 3 || Program(c[0].text) != "gh" {
-		return nil
+func (r Rules) cardWrite(w []string, line string) string {
+	if len(w) < 3 || Program(w[0]) != "gh" {
+		return ""
 	}
-	for _, b := range bodies(c) {
-		text := b.text
-		switch {
-		case b.file == "-":
-			text = line
-		case b.file != "" && r.Read != nil:
-			data, err := r.Read(b.file)
-			if err != nil {
-				continue
-			}
-			text = string(data)
-		case b.file != "":
-			continue
+	for _, b := range bodies(w) {
+		if b.file == "-" {
+			b.text = line
+		} else if b.file != "" && r.Read != nil {
+			data, _ := r.Read(b.file)
+			b.text = string(data)
 		}
-		if cardMark.MatchString(text) {
-			expectation, remedy, reason := cardTexts()
-			return &msg.Verdict{Allow: false, Cause: "gh writes the body of a card (template: work-item) around its checks",
-				Expectation: expectation, Remedy: remedy, Reason: reason, Rule: CardGuard}
+		if cardMark.MatchString(b.text) {
+			return "gh writes the body of a card (template: work-item) around its checks"
 		}
 	}
-	return nil
-}
-
-// cardTexts are the expectation, remedy and reason of card.direct-write; module.yaml registers the same texts.
-func cardTexts() (expectation, remedy, reason string) {
-	return "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing " +
-			"while a check fails (TR1)",
-		"write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); " +
-			"get flow.html from " + phrase.Cockpit,
-		"a card that fails a check must not leave the box"
+	return ""
 }
 
 // bodies gives the bodies a gh command writes to an issue: gh issue create or edit with --body or --body-file,
 // and gh api on an issue path with a body field or --input.
-func bodies(c command) []body {
-	w := make([]string, len(c))
-	for i, x := range c {
-		w[i] = x.text
+func bodies(w []string) (out []body) {
+	api, path := w[1] == "api", ""
+	if !api && (w[1] != "issue" || w[2] != "create" && w[2] != "edit") {
+		return nil
 	}
-	var out []body
-	switch {
-	case w[1] == "issue" && (w[2] == "create" || w[2] == "edit"):
-		for i := 3; i < len(w); i++ {
-			name, val, eq := strings.Cut(w[i], "=")
-			if !eq && i+1 < len(w) {
-				val = w[i+1]
-			}
-			switch name {
-			case "--body", "-b":
-				out = append(out, body{text: val})
-			case "--body-file", "-F":
-				out = append(out, body{file: val})
+	for i := 2; i < len(w); i++ {
+		name, val, eq := strings.Cut(w[i], "=")
+		if path == "" && !strings.HasPrefix(name, "-") {
+			path = w[i]
+		}
+		if !eq && i+1 < len(w) {
+			if val = w[i+1]; api && apiValue(name) {
+				i++ // the value names no option
 			}
 		}
-	case w[1] == "api":
-		path := ""
-		var found []body
-		for i := 2; i < len(w); i++ {
-			name, val, eq := strings.Cut(w[i], "=")
-			if !strings.HasPrefix(w[i], "-") {
-				if path == "" {
-					path = w[i]
-				}
-				continue
-			}
-			if !eq && apiValue(name) && i+1 < len(w) {
-				i++
-				val = w[i]
-			}
-			switch name {
-			case "-f", "--raw-field":
-				if t, ok := strings.CutPrefix(val, "body="); ok {
-					found = append(found, body{text: t})
-				}
-			case "-F", "--field":
-				if t, ok := strings.CutPrefix(val, "body="); ok {
-					if f, isFile := strings.CutPrefix(t, "@"); isFile {
-						found = append(found, body{file: f})
-					} else {
-						found = append(found, body{text: t})
-					}
-				}
-			case "--input":
-				found = append(found, body{file: val})
-			}
+		text, field := strings.CutPrefix(val, "body=")
+		file, isFile := strings.CutPrefix(text, "@")
+		switch {
+		case !api && (name == "--body" || name == "-b"):
+			out = append(out, body{text: val})
+		case !api && (name == "--body-file" || name == "-F"), api && name == "--input":
+			out = append(out, body{file: val})
+		case api && field && isFile && (name == "-F" || name == "--field"):
+			out = append(out, body{file: file})
+		case api && field && (name == "-f" || name == "--raw-field" || name == "-F" || name == "--field"):
+			out = append(out, body{text: text})
 		}
-		if issuePath.MatchString(path) {
-			out = found
-		}
+	}
+	if api && !issuePath.MatchString(path) {
+		return nil
 	}
 	return out
 }

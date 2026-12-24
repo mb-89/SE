@@ -4,15 +4,18 @@
 package shell
 
 import (
+	"cmp"
 	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // Rules are the shell rules with what the install record tells them.
@@ -29,7 +32,7 @@ type Rules struct {
 // Prefix starts the name of each shell rule.
 const Prefix = "shell."
 
-// FileRoute is the remedy every refusal names (DEC-U28 rule 1).
+// FileRoute is the remedy every refusal names (DEC-U28 rule 1): each manifest writes it out, and it stands alone where none can be read.
 const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
 	"(python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input " +
 	"(git commit -F msg.txt, gh issue create --body-file b.md)"
@@ -61,89 +64,84 @@ func Shell(tool string) bool { return dialect(tool) != "" }
 // that is off or at warn then hides no other rule. The old shell and a line that cannot be read stop the check
 // alone, as nothing else can be read then. A call that is no shell, or a line with no risky form, gives none.
 func (r Rules) CheckAll(a *msg.Action) []*msg.Verdict {
-	d := dialect(a.Tool)
+	var out []*msg.Verdict
+	refuse := func(rule, cause string) {
+		if cause != "" && !slices.ContainsFunc(out, func(v *msg.Verdict) bool { return v.Rule == rule }) {
+			g := registered()[rule]
+			out = append(out, &msg.Verdict{Cause: cause, Expectation: g.Expects, Remedy: cmp.Or(g.Remedy, FileRoute), Reason: g.Description, Rule: rule})
+		}
+	}
+	d, line := dialect(a.Tool), strings.Join(a.Args, " ")
+	ps := d == "ps"
 	switch {
 	case d == "":
 		return nil
 	case d == "old":
-		return []*msg.Verdict{refuse("old-shell", a.Tool+" is the shell of this call")}
-	case d == "ps" && old(r.Pwsh):
-		return []*msg.Verdict{refuse("old-shell", "the installed PowerShell is "+r.Pwsh)}
+		refuse(Prefix+"old-shell", a.Tool+" is the shell of this call")
+		return out
+	case ps && old(r.Pwsh):
+		refuse(Prefix+"old-shell", "the installed PowerShell is "+r.Pwsh)
+		return out
 	}
-	line := strings.Join(a.Args, " ")
-	l, err := lex(line, d == "ps")
+	l, err := lex(line, ps)
 	if err != nil {
-		return []*msg.Verdict{refuse("unparsed", err.Error())}
+		refuse(Prefix+"unparsed", err.Error())
+		return out
 	}
-	var out []*msg.Verdict
-	seen := map[string]bool{}
-	add := func(v *msg.Verdict) {
-		if v != nil && !seen[v.Rule] {
-			seen[v.Rule] = true
-			out = append(out, v)
-		}
+	if ps && l.heredoc {
+		refuse(Prefix+"wrong-shell", "a bash here-document (<<) in PowerShell")
 	}
-	if d == "ps" && l.heredoc {
-		add(refuse("wrong-shell", "a bash here-document (<<) in PowerShell"))
-	}
-	runs, err := Runs(line, d == "ps", r.Env)
+	runs, err := Runs(line, ps, r.Env)
 	for _, x := range runs {
-		for _, v := range r.command(x.c, d == "ps") {
-			add(v)
-		}
-		add(r.cardWrite(x.c, x.Line))
-		if what := x.Unread(d == "ps"); what != "" {
-			add(refuse("unparsed", "the sentinel cannot see what "+what+" runs"))
+		risks(x.c, ps, func(rule, cause string) { refuse(Prefix+rule, cause) })
+		refuse(CardGuard, r.cardWrite(x.Words, x.Line))
+		if what := x.Unread(ps); what != "" {
+			refuse(Prefix+"unparsed", "the sentinel cannot see what "+what+" runs")
 		}
 	}
 	if err != nil {
-		add(refuse("unparsed", err.Error()+", or one inside it"))
+		refuse(Prefix+"unparsed", err.Error()+", or one inside it")
 	}
 	return out
 }
 
-// command checks one simple command, its prefixes stripped, against every rule: one refusal per rule.
-func (r Rules) command(c command, ps bool) []*msg.Verdict {
-	if len(c) == 0 {
-		return nil
-	}
-	var out []*msg.Verdict
-	add := func(v *msg.Verdict) {
-		if v != nil {
-			out = append(out, v)
-		}
-	}
-	prog := Program(c[0].text)
-	add(nested(prog, c))
-	if prog == "powershell" || prog == "cmd" {
-		add(refuse("old-shell", prog+" is started as a program"))
-	}
-	add(inline(prog, c))
-	for _, w := range c {
-		if w.hereExp {
-			add(refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog))
-			break
-		}
-	}
-	add(wrongShell(c, ps))
-	for _, w := range c {
-		var v *msg.Verdict
-		switch {
-		case w.newline:
-			v = refuse("long-text", "a quoted argument of "+prog+" holds a line break")
-		case !ps && w.dqTick:
-			v = refuse("long-text", "a backtick inside double quotes in an argument of "+prog+
-				" (bash runs it as a command)")
-		case ps && (w.dqDollar || w.dqTick):
-			v = refuse("ps-expanding", "a $ or a backtick inside double quotes in an argument of "+prog+
-				" (PowerShell expands it)")
-		}
-		if v != nil {
-			add(v)
-			break
+// registered gives the rules of the manifests by name: they have the texts of each refusal.
+var registered = sync.OnceValue(func() map[string]resolve.Rule {
+	out := map[string]resolve.Rule{}
+	ms, _ := resolve.Load(resolve.Builtin()) // none: the refusal stands, with the file route
+	for _, m := range ms {
+		for _, r := range m.Rules {
+			out[r.Name] = r
 		}
 	}
 	return out
+})
+
+// risks looks at one simple command, its prefixes stripped, against every rule. A cause that is "" is none.
+func risks(c command, ps bool, refuse func(rule, cause string)) {
+	prog := Program(c[0].text)
+	refuse("nested", nested(prog, c))
+	if prog == "powershell" || prog == "cmd" {
+		refuse("old-shell", prog+" is started as a program")
+	}
+	refuse("inline-code", inline(prog, c))
+	if slices.ContainsFunc(c, func(w word) bool { return w.hereExp }) {
+		refuse("here-string", "an expanding here-string (@\"...\"@) in "+prog)
+	}
+	refuse("wrong-shell", wrongShell(c, ps))
+	for _, w := range c {
+		switch {
+		case w.newline:
+			refuse("long-text", "a quoted argument of "+prog+" holds a line break")
+		case !ps && w.dqTick:
+			refuse("long-text", "a backtick inside double quotes in an argument of "+prog+" (bash runs it as a command)")
+		case ps && (w.dqDollar || w.dqTick):
+			refuse("ps-expanding", "a $ or a backtick inside double quotes in an argument of "+prog+" (PowerShell expands it)")
+		default:
+			continue
+		}
+		return
+	}
 }
 
 // prefixValues are the short options of each prefix program that take a value in the next word (ported from
@@ -253,17 +251,15 @@ var durationForm = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
 // duration is whether w is a duration of timeout.
 func duration(w string) bool { return durationForm.MatchString(w) }
 
-// nested refuses a shell that runs an inline script (DEC-U28 rule 2).
-func nested(prog string, c command) *msg.Verdict {
-	hit := func(opt string) *msg.Verdict {
-		return refuse("nested", prog+" "+opt+" runs an inline script inside the shell")
-	}
+// nested gives the cause for a shell that runs an inline script (DEC-U28 rule 2), as inline and wrongShell do for their rules.
+func nested(prog string, c command) string {
+	hit := func(opt string) string { return prog + " " + opt + " runs an inline script inside the shell" }
 	switch prog {
 	case "bash", "sh", "zsh", "dash", "ksh", "fish":
 		for _, w := range c[1:] {
 			t := w.text
 			if !strings.HasPrefix(t, "-") || t == "-" || t == "--" {
-				return nil // the script file: what follows are its arguments
+				return "" // the script file: what follows are its arguments
 			}
 			if t == "--command" || !strings.HasPrefix(t, "--") && strings.ContainsRune(t[1:], 'c') {
 				return hit(t)
@@ -281,10 +277,10 @@ func nested(prog string, c command) *msg.Verdict {
 				if prog == "powershell" { // Windows PowerShell takes a bare argument as a command, pwsh as a file
 					return hit("(a command as a bare argument)")
 				}
-				return nil
+				return ""
 			}
 			if t == "-f" || prefixOf(t, "-file", 3) {
-				return nil
+				return ""
 			}
 			if t == "-c" || t == "-e" || t == "-ec" || t == "-enc" || prefixOf(t, "-command", 4) ||
 				prefixOf(t, "-encodedcommand", 4) || t == "/c" || t == "/command" {
@@ -299,7 +295,7 @@ func nested(prog string, c command) *msg.Verdict {
 			}
 		}
 	}
-	return nil
+	return ""
 }
 
 // pwshValued says whether the option t of PowerShell takes its value in the next word: that word is no script file.
@@ -333,45 +329,39 @@ func inlineOptions(prog string) []string {
 	return nil
 }
 
-// inline refuses an interpreter that gets quoted code as an argument (DEC-U28 rule 1).
-func inline(prog string, c command) *msg.Verdict {
+// inline finds an interpreter that gets quoted code as an argument (DEC-U28 rule 1).
+func inline(prog string, c command) string {
 	opts := inlineOptions(prog)
 	for i := 1; i+1 < len(c) && opts != nil; i++ {
 		if slices.Contains(opts, c[i].text) && c[i+1].quoted {
-			return refuse("inline-code", prog+" "+c[i].text+" gets its code in a quoted argument")
+			return prog + " " + c[i].text + " gets its code in a quoted argument"
 		}
 	}
-	return nil
+	return ""
 }
 
 // cmdlet is a PowerShell command name: Verb-Noun.
 var cmdlet = regexp.MustCompile(`^[A-Z][a-z]+-[A-Z][A-Za-z]+$`)
 
-// wrongShell refuses the syntax of the other shell.
-func wrongShell(c command, ps bool) *msg.Verdict {
-	if !ps {
-		if cmdlet.MatchString(c[0].text) {
-			return refuse("wrong-shell", c[0].text+" is a PowerShell command; the shell is bash")
-		}
-		for _, w := range c {
-			if strings.Contains(w.text, "$env:") {
-				return refuse("wrong-shell", "$env: is PowerShell syntax; the shell is bash")
-			}
-		}
-		return nil
-	}
-	if p := Program(c[0].text); p == "export" || p == "source" {
-		return refuse("wrong-shell", p+" is bash syntax; the shell is PowerShell")
+// wrongShell finds the syntax of the other shell.
+func wrongShell(c command, ps bool) string {
+	switch p := Program(c[0].text); {
+	case !ps && cmdlet.MatchString(c[0].text):
+		return c[0].text + " is a PowerShell command; the shell is bash"
+	case ps && (p == "export" || p == "source"):
+		return p + " is bash syntax; the shell is PowerShell"
 	}
 	for _, w := range c {
 		switch {
-		case w.slashDQ:
-			return refuse("wrong-shell", `\" inside double quotes is a bash escape; PowerShell ends the string there`)
-		case w.text == "/dev/null":
-			return refuse("wrong-shell", "/dev/null does not exist in PowerShell")
+		case !ps && strings.Contains(w.text, "$env:"):
+			return "$env: is PowerShell syntax; the shell is bash"
+		case ps && w.slashDQ:
+			return `\" inside double quotes is a bash escape; PowerShell ends the string there`
+		case ps && w.text == "/dev/null":
+			return "/dev/null does not exist in PowerShell"
 		}
 	}
-	return nil
+	return ""
 }
 
 // old is whether a PowerShell version is before 7.3 (DEC-U28 rule 3). An unknown version is not old.
@@ -383,47 +373,6 @@ func old(v string) bool {
 	major, err1 := strconv.Atoi(parts[0])
 	minor, err2 := strconv.Atoi(parts[1])
 	return err1 == nil && err2 == nil && (major < 7 || major == 7 && minor < 3)
-}
-
-// texts are the cause, expectation and remedy of each rule.
-func texts(rule string) (expectation, remedy, reason string) {
-	switch rule {
-	case "nested":
-		return "one shell, never a shell inside another shell (DEC-U28 rule 2)",
-			"run the command in this shell, or " + FileRoute,
-			"the outer shell changes the quotes and the $ variables of the inner script"
-	case "inline-code":
-		return "no code through a quoted argument (DEC-U28 rule 1)", FileRoute,
-			"the shell changes the quotes of code in an argument"
-	case "ps-expanding":
-		return "no $ or backtick inside double quotes in PowerShell (DEC-U28 rule 5)",
-			"use single quotes for literal text, or " + FileRoute,
-			"PowerShell expands $ and the backtick inside double quotes and changes the text"
-	case "here-string":
-		return "no expanding here-string in PowerShell (DEC-U28 rule 5)",
-			"use a single-quoted here-string (@'...'@), or " + FileRoute,
-			"an expanding here-string changes every $ and backtick of the text"
-	case "long-text":
-		return "long text goes in a file or on standard input, never in a quoted argument (DEC-U28 rule 1)",
-			FileRoute, "the shell changes line breaks, code spans and quotes of long text"
-	case "wrong-shell":
-		return "the syntax of the shell the call runs in (DEC-U28 rule 6)",
-			"use the syntax of this shell, or " + FileRoute,
-			"the other shell's syntax does something else here"
-	case "old-shell":
-		return "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)",
-			"run the call in pwsh 7.3 or later (install it with the setup), or " + FileRoute,
-			"the old shells pass arguments to programs as one string and break quotes and empty arguments"
-	}
-	return "a command line the sentinel can read (DEC-U28 rule 5)", FileRoute,
-		"the sentinel cannot see what the line runs"
-}
-
-// refuse gives the refusal of a rule with its cause.
-func refuse(rule, cause string) *msg.Verdict {
-	expectation, remedy, reason := texts(rule)
-	return &msg.Verdict{Allow: false, Cause: cause, Expectation: expectation, Remedy: remedy, Reason: reason,
-		Rule: Prefix + rule}
 }
 
 // FromInstall reads the rules' inputs from a value of install/record: the installed pwsh version
