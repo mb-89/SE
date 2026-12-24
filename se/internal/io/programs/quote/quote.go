@@ -4,14 +4,36 @@ package quote
 import (
 	"regexp"
 	"strings"
+	"unicode"
 )
 
-// Word gives s as one word of a shell: as it is when it has only safe characters, else in single quotes.
+// Word gives a text as one word of a shell, such as a name from outside in a line that SE proposes: a branch, a remote, an ID. A usual name
+// stays as it is, also one of a test (a_test.go::TestA) and a flag (-count=1). Any other text comes in single quotes. It keeps a name that begins with - for what takes no other.
 func Word(s string) string {
-	if s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./{}") == "" {
+	usual := func(r rune) bool {
+		return unicode.IsLetter(r) || unicode.IsDigit(r) || strings.ContainsRune("-_./:=+@", r)
+	}
+	if s != "" && s[0] != '@' && s[0] != '=' && !strings.ContainsFunc(s, func(r rune) bool { return !usual(r) }) {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// PathWord is Word for a file or a folder: one that begins with - gets ./, so that no program takes it for a flag.
+func PathWord(p string) string {
+	if strings.HasPrefix(p, "-") {
+		p = "./" + p
+	}
+	return Word(p)
+}
+
+// Words gives each of the names as a Word, with a space between them.
+func Words(names []string) string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = Word(n)
+	}
+	return strings.Join(out, " ")
 }
 
 var (

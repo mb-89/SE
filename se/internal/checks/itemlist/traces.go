@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/items"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -98,7 +99,7 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	t := worktree.NewRun(x)
 	g := t.Graph()
 	if t.Broken != nil {
-		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.Broken.Error()+")", "se trace "+args[0])
+		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.Broken.Error()+")", "se trace "+quote.Word(args[0]))
 	}
 	if g.InBacklog(args[0]) {
 		says := args[0] + " is in the backlog, and out of the trace"
@@ -112,11 +113,15 @@ func Trace(x sio.IO, args []string) cli.Answer {
 		if len(near) == 0 {
 			return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
 		}
-		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
+		var words []string
+		for _, n := range near {
+			words = append(words, quote.Word(n))
+		}
+		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(words, " or se trace "))
 	}
 	if n := g.Nodes[i]; part != "" {
 		if _, ok := n.Facet(part); !ok {
-			return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+n.ID)
+			return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+quote.Word(n.ID))
 		}
 	}
 	return cli.Result(g.Tell(i, part))

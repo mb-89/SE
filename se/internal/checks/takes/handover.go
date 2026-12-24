@@ -232,7 +232,7 @@ func inHistory(rule string, fs []sio.Carried, c sio.Cargo, allowed Allowed) Take
 	var says, paths, names []string
 	for _, f := range fs {
 		names = append(names, f.Path)
-		if p := quote.Word(f.Path); !slices.Contains(paths, p) {
+		if p := quote.PathWord(f.Path); !slices.Contains(paths, p) {
 			paths = append(paths, p)
 			says = append(says, fmt.Sprintf("%s in the commit %.7s", f.Path, f.Commit))
 		}

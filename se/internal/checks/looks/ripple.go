@@ -18,6 +18,7 @@ import (
 	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 )
 
 // The ripple of a change (stories 3 and 3.2). When the text of a node changed, each node that rests on it is open: look
@@ -365,7 +366,7 @@ func (l Look) Finding() store.Finding {
 	}
 	return store.Finding{Rule: LookRule, Path: l.At.Path, Line: l.At.Line, Severity: store.Levels()[LookRule],
 		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
-		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, say.Quoted(l.At.ID))}
+		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, quote.Word(l.At.ID))}
 }
 
 // preparedOf gives the looks that wait for the yes of the person; todo gives the others.

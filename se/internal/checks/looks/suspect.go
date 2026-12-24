@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/state"
@@ -223,7 +224,7 @@ func (r ReqVerdict) lines() []string {
 	case StateFailed:
 		return []string{head + "; remedy: fix the code, or the test, then se test"}
 	case StateNotRun:
-		return []string{head + "; remedy: se test " + strings.Join(r.again, " ")}
+		return []string{head + "; remedy: se test " + quote.Words(r.again)}
 	}
 	return []string{head + "; remedy: add a test with the comment line serves: " + r.Req.ID}
 }
@@ -270,7 +271,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		for _, n := range names {
 			i := slices.IndexFunc(all, func(v ReqVerdict) bool { return v.Req.ID == n })
 			if i < 0 {
-				return cli.Refuse(errid.ChecksTraceUnknown, "no requirement "+n, "se check --trace names the requirements; se trace "+n+" tells of any other item")
+				return cli.Refuse(errid.ChecksTraceUnknown, "no requirement "+n, "se check --trace names the requirements; se trace "+quote.Word(n)+" tells of any other item")
 			}
 			vs = append(vs, all[i])
 		}
@@ -406,8 +407,8 @@ func lookLines(ls []Look, shown int) []string {
 	if len(ls) > shown {
 		var on []string
 		for _, l := range ls {
-			if !slices.Contains(on, say.Quoted(l.On.ID)) {
-				on = append(on, say.Quoted(l.On.ID))
+			if !slices.Contains(on, quote.Word(l.On.ID)) {
+				on = append(on, quote.Word(l.On.ID))
 			}
 		}
 		slices.Sort(on)
@@ -419,7 +420,7 @@ func lookLines(ls []Look, shown int) []string {
 		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", trace.KindName(l.At.Kind), say.Place(f.Path, f.Line), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
 	out = append([]string{head}, say.AtMost(out, shown, "  %d more; se check --trace names the next ones")...)
-	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, say.Quoted(ls[0].On.ID)))
+	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quote.Word(ls[0].On.ID)))
 }
 
 // lines are the two texts of a look and the ways out, below a line that says what is open.

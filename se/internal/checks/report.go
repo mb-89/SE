@@ -10,6 +10,7 @@ import (
 
 	"se/internal/checks/say"
 	"se/internal/checks/store"
+	"se/internal/io/programs/quote"
 )
 
 // The answer of a check with more findings than a reader takes in: a count for each rule in place of a list. A project that
@@ -106,7 +107,7 @@ func grouped(found []store.Finding) string {
 			}
 			out = append(out, "  where: "+strings.Join(say.AtMost(each, maxFolders, "and %d more places"), ", "))
 			if next == "" {
-				next = id + " " + most[len(most)-1].path // the smallest place of the most frequent rule: a start that ends soon
+				next = id + " " + quote.PathWord(most[len(most)-1].path) // the smallest place of the most frequent rule: a start that ends soon
 			}
 		}
 	}

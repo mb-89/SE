@@ -7,6 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 )
 
 // The flags of a runner (se test <what> -- <flags>), and one case of a test. They reach go test, pytest or Jest as they are. Most of
@@ -116,7 +117,7 @@ func (a Ask) noCase(tests []Result) []cli.Note {
 		_, name, _ := strings.Cut(t.ID, "::")
 		if len(a.Cases[name]) > 0 && len(t.Cases) == 0 && t.Result != "fail" {
 			out = append(out, cli.Note{Cause: name + " has no case " + strings.TrimPrefix(strings.Join(a.Cases[name], " "+name), "/"),
-				Remedy: "se test " + t.ID + " -v names its cases"})
+				Remedy: "se test " + quote.PathWord(t.ID) + " -v names its cases"})
 		}
 	}
 	return out

@@ -14,6 +14,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/keep"
 )
 
@@ -108,7 +109,7 @@ func load(f sio.Files) ([]entry, error) {
 		e.Text = strings.Join(strings.Fields(text), " ")
 		e.Closed = e.State != "" && e.State != "open" && e.State != "accepted"
 		if no := e.unclear(); !e.Closed && no != "" && (entryName.MatchString(id) || strings.Contains(e.Template, "raid")) { // it would count as no risk
-			return nil, wrongRegister(p+": "+no, "correct it in "+p+", as se check "+p+" says")
+			return nil, wrongRegister(p+": "+no, "correct it in "+p+", as se check "+quote.PathWord(p)+" says")
 		}
 		out = append(out, e)
 	}

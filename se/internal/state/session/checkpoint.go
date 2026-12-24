@@ -13,6 +13,7 @@ import (
 	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/io/releases"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
@@ -31,7 +32,7 @@ import (
 // step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). end says what it takes
 // along: the yes of the person.
 func CommitStep(x sio.IO, stepID string, end Ending) cli.Answer {
-	run := "se " + stepID
+	run := "se " + quote.Word(stepID)
 	model, step, refused := stepFor(x, stepID, run)
 	if refused != nil {
 		return *refused
@@ -420,7 +421,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}
-	id, run := args[1], "se step done "+args[1]
+	id, run := args[1], "se step done "+quote.Word(args[1])
 	model, step, refused := stepFor(x, id, run+" --reason <why>")
 	if refused != nil {
 		return *refused

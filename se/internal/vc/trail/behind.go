@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	sio "se/internal/io/port"
+	"se/internal/io/programs/quote"
 )
 
 // TrailerPush is the trailer of the merge commit that se push makes on the default branch.
@@ -40,5 +41,5 @@ func Behind(g interface {
 	if len(more) == 1 {
 		has = "1 commit that is"
 	}
-	return fmt.Sprintf("behind: %s/%s has %s not here, as the last git fetch saw it; git merge %s/%s brings them in", remote, main, has, remote, main), nil
+	return fmt.Sprintf("behind: %s/%s has %s not here, as the last git fetch saw it; git merge %s brings them in", remote, main, has, quote.Word(remote+"/"+main)), nil
 }

@@ -21,6 +21,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/port"
+	"se/internal/io/programs/quote"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/oplog"
@@ -264,8 +265,12 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 	case err != nil:
 		r.Skip("the commits", err.Error(), "make a first commit")
 	case !whole.IsZero():
+		of := "<remote>"
+		if remote != "" {
+			of = quote.Word(remote)
+		}
 		r.Miss("commits before "+whole.UTC().Format(time.DateOnly), "this is a shallow clone, so the retro counts the commits only from that day on",
-			"git fetch --unshallow "+cmp.Or(remote, "<remote>")+", then se retro again")
+			"git fetch --unshallow "+of+", then se retro again")
 	}
 	r.Commits = len(log)
 	r.Redone = slices.DeleteFunc(retro.RedoneIn(changes(log)), func(d retro.Redone) bool {

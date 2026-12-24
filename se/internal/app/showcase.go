@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/harness/chatwords"
 	"se/internal/io/localdoor/talk"
+	"se/internal/io/programs/quote"
 	"se/internal/io/releases"
 	"se/internal/learn"
 	"se/internal/state/session"
@@ -47,7 +48,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 	}
 	exit, err := here.Programs.Interactive(found[0], args, t.In, t.Out, t.Err)
 	if err != nil {
-		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+folder+", then "+found[0]+" --agent "+agent)
+		return cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", "cd "+quote.PathWord(folder)+", then "+found[0]+" --agent "+agent)
 	}
 	return cli.Answer{Exit: exit} // the agent had the terminal: its exit code is the command's (C38 use 6)
 }

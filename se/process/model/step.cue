@@ -78,6 +78,9 @@ package model
 // The uses, keyed by the use's id.
 uses: [string]: #StepDef
 
+// The ID of a use stands in lines that people type (se <id>) and in names of files.
+uses: [string]~(ID,_): _id: ID & =~"^[A-Za-z0-9][A-Za-z0-9._/-]*$"
+
 // The form that a step makes its file from, by the use's id: the name of a template of se-std ("form/modules"). A complete
 // form says what the holds of its step ask in headings and items. A step with a file from before the forms goes on with it.
 forms: [string]: string & !=""

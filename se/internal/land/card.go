@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/state"
 )
 
@@ -37,7 +38,7 @@ func (l Land) pushCard(end ender, x sio.IO, schema state.Schema, work, main, rem
 	if far != "" {
 		in, err := holds(x.VCS, work, far)
 		end.git(err, "read "+work, "se push")
-		end.when(!in, cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push"))
+		end.when(!in, cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+quote.Word(remote+"/"+work)+", then se push"))
 	}
 	moves, err := itemlist.BacklogMoves(x, to.from, work)
 	end.git(err, "read what "+work+" does to the backlog", "se push")

@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/programs/quote"
 	"se/internal/state"
 	"se/internal/work/known"
 )
@@ -33,7 +34,7 @@ func below(x sio.IO, in string, args []string) (ps []part, alone bool, why strin
 	}
 	if x.At == nil || x.Files == nil || in == "" && !cli.Placed(args[0]) || state.InRepo(x.VCS) {
 		if in != "" {
-			a := cli.Refuse(errid.CliUsage, cli.InOption+" "+in+" in a folder that is not above projects", "se "+cli.Join(args))
+			a := cli.Refuse(errid.CliUsage, cli.InOption+" "+in+" in a folder that is not above projects", "se "+quote.Words(args))
 			return nil, false, "", &a
 		}
 		return nil, false, "", nil
@@ -46,7 +47,7 @@ func below(x sio.IO, in string, args []string) (ps []part, alone bool, why strin
 	act := cli.ActOf(words, x.Dir, all, "", files.Same)
 	if act.Ask {
 		first := act.Projects[0]
-		return refuse("this folder has the projects ", act.Projects, "cd "+first+" && se "+args[0]+", with the folder of the one you mean")
+		return refuse("this folder has the projects ", act.Projects, "cd "+quote.PathWord(first)+" && se "+quote.Word(args[0])+", with the folder of the one you mean")
 	}
 	for _, c := range all {
 		if slices.Contains(act.Projects, c.Name) {

@@ -19,6 +19,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io/port"
+	"se/internal/io/programs/quote"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/vc/idform"
@@ -216,7 +217,7 @@ func (b *BranchIDs) read(w Workspace, tips map[string]string) error {
 			}
 		}
 		unread := func(what string, err error) error {
-			return msg.Refuse(errid.VcGit, what+" cannot be read: "+firstLine(err), "an ID is unique in every local branch", "check the branch with git log "+br)
+			return msg.Refuse(errid.VcGit, what+" cannot be read: "+firstLine(err), "an ID is unique in every local branch", "check the branch with git log "+quote.Word(br))
 		}
 		ps, err := w.VCS.Files(tip)
 		if err != nil {

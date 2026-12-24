@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	sio "se/internal/io/port"
+	"se/internal/io/programs/quote"
 	"se/internal/keep"
 	"se/internal/vc/trail"
 	"se/internal/work/state"
@@ -131,7 +132,7 @@ func conflicts(g HubGit, f sio.Files, s state.Step, changed []string, unmerged f
 			if err != nil || whole(p, b) {
 				return false
 			}
-			here, words = append(here, p), append(words, word(p))
+			here, words = append(here, p), append(words, quote.PathWord(p))
 			return true
 		})
 		if len(here) > 0 {
@@ -174,14 +175,6 @@ func whole(p string, b []byte) bool {
 		}
 	}
 	return false
-}
-
-// word gives the path as one word of a command line.
-func word(p string) string {
-	if strings.ContainsAny(p, " \t'&;()$`") {
-		return `"` + p + `"`
-	}
-	return p
 }
 
 func title(c sio.Commit) string {

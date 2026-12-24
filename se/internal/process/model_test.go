@@ -307,6 +307,16 @@ func TestUnknownInputRefused(t *testing.T) {
 	}
 }
 
+// The ID of a step stands bare in the lines that SE tells people to type, so it has no sign of the shell.
+func TestTheIDOfAStepIsAWord(t *testing.T) {
+	for id, good := range map[string]bool{"4.1": true, "gate-1": true, "a_b": true, "fit out;touch pwned": false, "$(x)": false, "-x": false, "a b": false, "ch4/a": true} {
+		_, fs := Load(fstest.MapFS{"ch4.cue": {Data: []byte(strings.ReplaceAll(modeled, `"4.1"`, `"`+id+`"`))}})
+		if (len(fs) == 0) != good || !good && !strings.Contains(fs[0].Remedy, "letters, digits") {
+			t.Errorf("%s: %v", id, fs)
+		}
+	}
+}
+
 // M-12 (PS1.3 C12): a use's step model is decoded; a use without one has none.
 func TestStepModelDecoded(t *testing.T) {
 	m, fs := Load(fstest.MapFS{"ch4.cue": {Data: []byte(modeled)}})

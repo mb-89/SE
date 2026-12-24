@@ -176,7 +176,7 @@ func (b Bridge) typedAbove(ev sio.Event, p Place) (Place, sio.Event, *sio.Answer
 	if act.Ask {
 		return p, ev, &sio.Answer{Event: ev.Kind, Block: true, Reason: cli.RefusedLine(msg.Refuse(errid.CliProjectWhich,
 			"this folder has the projects "+strings.Join(act.Projects, ", ")+", and /"+ev.Name+" is for one of them", "",
-			"type /"+strings.TrimSpace(ev.Name+" "+cli.Join(args))+" "+cli.InOption+" "+act.Projects[0]+", with the name of the one you mean"))}
+			"type /"+strings.TrimSpace(ev.Name+" "+cli.Join(args))+" "+cli.Join([]string{cli.InOption, act.Projects[0]})+", with the name of the one you mean"))}
 	}
 	if len(act.Projects) == 1 {
 		if q, ok := b.At(filepath.FromSlash(path.Join(dir, act.Projects[0]))); ok {

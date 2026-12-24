@@ -17,6 +17,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/learn/privacy"
 	"se/internal/private"
@@ -293,7 +294,7 @@ func (o *outgoing) page(a cli.Answer, remote string) cli.Answer {
 	github := slices.ContainsFunc(rs, func(r sio.Remote) bool { return r.Name == remote && private.HostOf(r.URL) == "github.com" })
 	if github && len(o.release.Artifacts) > 0 {
 		a.Result += "; for a page of the release on GitHub a person runs gh release create " + o.release.Version + " " +
-			path.Clean(filepath.ToSlash(o.artifacts)) + "/* --verify-tag --notes-from-tag"
+			quote.PathWord(path.Clean(filepath.ToSlash(o.artifacts))) + "/* --verify-tag --notes-from-tag"
 	}
 	return a
 }
@@ -313,7 +314,7 @@ func (o *outgoing) tagged(end ender, remote, last string, tags []sio.Tag) {
 	end.when(!slices.ContainsFunc(far, func(g sio.Tag) bool {
 		return g.Name == last && slices.ContainsFunc(tags, func(h sio.Tag) bool { return h.Name == last && h.ID == g.ID })
 	}), cli.Refuse(errid.LandPublishPlace, "nothing published: "+remote+" does not have the tag "+last,
-		"a person runs git push "+remote+" "+last+", then se release in a terminal"))
+		"a person runs git push "+quote.Word(remote)+" "+quote.Word(last)+", then se release in a terminal"))
 }
 
 // told gives the notes of a release as a page: the notes of its commits and the lines of its report.

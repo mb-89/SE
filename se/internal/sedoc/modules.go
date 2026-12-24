@@ -19,6 +19,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/io/files/owns"
+	"se/internal/io/programs/quote"
 	"se/internal/keep"
 	"se/internal/msg"
 )
@@ -202,7 +203,7 @@ func (r *Registry) Code(name string) ([]CodePart, error) {
 		}
 		return nil, msg.Refuse(errid.DocCodeUntrusted, "the code of the module "+name+" does not load: its entry in se.yaml "+why,
 			"a code part loads only from a module that the person trusts by version and hash",
-			"se trust "+name+"@"+m.Component.Version)
+			"se trust "+quote.Word(name+"@"+m.Component.Version))
 	}
 	return m.Templates.Code, nil
 }

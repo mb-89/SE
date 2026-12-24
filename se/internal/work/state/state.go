@@ -57,11 +57,12 @@ func OwnerOf(owns []string, p string) string {
 	return ""
 }
 
-// Git is what the derivation needs of version control: the checkpoints, the files of a commit and the changed paths. The
+// Git is what the derivation needs of version control: the checkpoints, the files of a commit with their text, and the changed paths. The
 // Git door gives it (sio.VersionControl), and so does the Work module's reader of vc/read.
 type Git interface {
 	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
 	Head(ref string) (sio.Commit, error)
+	Show(ref, path string) ([]byte, error)
 	Tree
 }
 
@@ -81,12 +82,13 @@ type States struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
 	Missing   map[string][]string // what the output of a step with a checkpoint does not say
 	Early     []Early
-	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
-	Blessed   map[string]Bless  // the bless that counts for each gate
-	HandIn    []string          // the gates whose report is ready for the person
-	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
-	Next      string            // the earliest out-of-date step; "": the work is done
-	Strange   []string          // SE-Step trailers that name no step of the model, in the order of the log
+	Waits     map[string]string   // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
+	Unlogged  map[string][]string // the fixes of the review of a gate that do not say what became of them
+	Blessed   map[string]Bless    // the bless that counts for each gate
+	HandIn    []string            // the gates whose report is ready for the person
+	Gate      map[string]string   // the state of each gate: GateNotReady, GateOpen or GatePassed
+	Next      string              // the earliest out-of-date step; "": the work is done
+	Strange   []string            // SE-Step trailers that name no step of the model, in the order of the log
 }
 
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
@@ -95,7 +97,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Unlogged: map[string][]string{}, Blessed: map[string]Bless{}}
 	if g == nil {
 		return st, st.derive(steps, f, nil)
 	}
@@ -187,7 +189,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
-	if err := st.judge(steps, marks, ids, f, done); err != nil {
+	if err := st.judge(steps, marks, ids, g, f, done); err != nil {
 		return st, err
 	}
 	return st, st.derive(steps, f, done)

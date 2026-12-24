@@ -24,14 +24,6 @@ func AtMost(all []string, most int, rest string) []string {
 	return all
 }
 
-// Quoted gives the ID as a person types it in a shell.
-func Quoted(id string) string {
-	if !strings.ContainsAny(id, " '\"$`") {
-		return id
-	}
-	return "'" + strings.ReplaceAll(id, "'", `'\''`) + "'"
-}
-
 // Few names the first three of the ids and counts the rest.
 func Few(ids []string) string {
 	if len(ids) <= 3 {

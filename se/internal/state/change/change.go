@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/keep"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
@@ -67,7 +68,7 @@ func Run(x sio.IO, args []string, items state.Items) cli.Answer {
 		if st, err := session.ReadStatus(x); err == nil && st.Next != nil {
 			enters = st.Next.ID
 		}
-		return cli.Refuse(errid.CliUsage, words, "se change add "+strconv.Quote(args[0])+" --enters "+enters)
+		return cli.Refuse(errid.CliUsage, words, "se change add "+ideaWord(args[0])+" --enters "+enters)
 	}
 	return cli.Refuse(errid.CliUsage, words, changeUse)
 }
@@ -82,11 +83,19 @@ func stepOf(model []state.Step, c wstate.Request) (int, *cli.Answer) {
 	return i, nil
 }
 
+// ideaWord gives the words of an idea as one word of a line to type: in double quotes, as people write them, where the shell reads nothing in them.
+func ideaWord(idea string) string {
+	if strings.ContainsAny(idea, "$`\"\\!") {
+		return quote.Word(idea)
+	}
+	return `"` + idea + `"`
+}
+
 // earliest gives the first step, in the order of the model, that owns the file of one of the items ids. A gate is no
 // place for a change: it owns only its report.
 func earliest(model []state.Step, ids []string, items state.Items, x sio.IO, idea string) (state.Step, *cli.Answer) {
 	no := func(a cli.Answer) (state.Step, *cli.Answer) { return state.Step{}, &a }
-	again := "se change add " + strconv.Quote(idea) + " --enters <step>"
+	again := "se change add " + ideaWord(idea) + " --enters <step>"
 	if len(ids) == 0 {
 		return no(cli.Refuse(errid.CliUsage, "--changes names no item", "name the items that the idea changes, or give the step: "+again))
 	}
@@ -158,8 +167,12 @@ func add(x sio.IO, model []state.Step, idea string, opts []string, items state.I
 		}
 		at := func(id string) int { return slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id }) }
 		if enters != "" && at(enters) > at(s.ID) {
+			var words []string
+			for _, id := range changes {
+				words = append(words, quote.Word(id))
+			}
 			return cli.Refuse(errid.StateStepUnknown, enters+" is too late: "+strings.Join(changes, ", ")+" is changed at "+s.ID+" already",
-				"se change add "+strconv.Quote(idea)+" --changes "+strings.Join(changes, ","))
+				"se change add "+ideaWord(idea)+" --changes "+strings.Join(words, ","))
 		}
 		if enters == "" {
 			enters = s.ID
@@ -215,7 +228,7 @@ func enter(x sio.IO, model []state.Step, id, word string) cli.Answer {
 		return a
 	}
 	if word != wstate.Now && word != "gate" {
-		return cli.Refuse(errid.CliUsage, word+" is no time to enter", "ask the person, then se change enter "+id+" now, or se change enter "+id+" gate")
+		return cli.Refuse(errid.CliUsage, word+" is no time to enter", "ask the person, then se change enter "+quote.Word(id)+" now, or se change enter "+quote.Word(id)+" gate")
 	}
 	if c.State != "open" {
 		return cli.Refuse(errid.StateChangeClosed, c.ID+" is closed", "keep the idea anew: se change add \"<idea>\" --changes <id>,<id>")

@@ -199,6 +199,64 @@ func TestChecksLetTheBlessStand(t *testing.T) {
 	}
 }
 
+// What stands behind the words of the reviewer is the author's, in whatever form; what the reviewer says or cites answers nothing.
+// serves: F61.d
+func TestTheAnswerStandsBehindTheReviewersWords(t *testing.T) {
+	const verdict = "## The verdict\n\nVerdict: passed with fixes, by the reviewer\n"
+	const open, logged = "not logged: ", "waits for the bless of the person"
+	for _, c := range []struct{ fix, now, says string }{
+		{"Fix: name the unit.", "Fix: name the unit. Done: a.md:1", logged},
+		{"Fix: name the unit.", "Fix: name the unit. **Done:** a.md:1", logged},
+		{"Fix: name the unit.", "Fix: name the unit. **Not done:** it is a quotation", logged},
+		{"Fix: write \"in ms.\"", "Fix: write \"in ms.\" Done: a.md:1", logged},
+		{"Fix: write `ms.`", "Fix: write `ms.` Done: a.md:1", logged},
+		{"Fix: name the unit", "Fix: name the unit (Done: a.md:1)", logged},
+		{"Fix: name the unit", "Fix: name the unit - Done: a.md:1", logged},
+		{"Fix: name the unit", "Fix: name the unit → Done: a.md:1", logged},
+		{"Fix: name the unit", "Fix: name the unit; Done: a.md:1", logged},
+		{"Fix: name the unit", "Fix: name the unit: Done: a.md:1", logged},
+		{"Fix: name the unit", "Fix: name the unit Done: a.md:1", logged},
+		{"Fix: name the unit.", "Fix: name the unit; done: a.md:1", logged},
+		{"Fix: a 3.5\" disk is no unit", "Fix: a 3.5\" disk is no unit. Done: \"a.md\":1", logged},
+		{"Fix: name the unit", "Fix: name the unit\n  Done: a.md:1", logged},
+		{"- Fix: name the unit", "- [x] Fix: name the unit\n  - Not done: it is a quotation", logged},
+		{"| Fix: name the unit | |", "| Fix: name the unit | Done: a.md:1 |", logged},
+		{"Fix: strike the row that says Done: x", "Fix: strike the row that says Done: x. Done: a.md:1", logged},
+		{"Fix: say when, e.g. Done: later.", "Fix: say when, e.g. Done: later.", open},
+		{"Fix: strike 'Done: x' and „Done: y“ and «Done: z» and *Done: u*", "Fix: strike 'Done: x' and „Done: y“ and «Done: z» and *Done: u*", open},
+		{"Fix: name the unit.", "Fix: name the unit. Done: <proof>", open},
+		{"Fix: name the unit.", "Fix: name the unit. Done:", open},
+		{"Fix: name the unit.", "Fix: name the unit. It is done", open},
+		{"Fix: name the unit.", "Fix: give the unit. Done: a.md:1", open}, // the words of the reviewer changed, so nobody knows whose they are
+	} {
+		x, tree, _ := chapter(t, verdict+c.fix)
+		stands(t, x, c.fix, wstate.GateNotReady, "1.2", "repair the chapter")
+		end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired")
+		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair")
+		stands(t, x, c.fix+", and repaired", wstate.GateOpen, "gate-1", open)
+		_ = tree.Seed("ch1/gate/r.md", []byte("The review.\n\n## Open points\n\nnone\n\n"+verdict+c.now+"\n"))
+		if a := CommitStep(x, "gate-1", Ending{}); a.Kind != cli.Done {
+			if c.says == logged || c.fix != c.now {
+				t.Errorf("%s: %+v", c.now, a)
+			}
+			continue
+		}
+		stands(t, x, c.now, wstate.GateOpen, "gate-1", c.says)
+	}
+}
+
+// An answer behind changed words of the reviewer is asked for once more, behind the words that now stand there: no circle.
+func TestAnAnswerBehindChangedWordsIsWrittenAnew(t *testing.T) {
+	x, tree, _ := chapter(t, "Verdict: passed with fixes, by the reviewer\nFix: name the unit.")
+	end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired")
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair")
+	const head = "The review.\n\n## Open points\n\nnone\n\nVerdict: passed with fixes, by the reviewer\n"
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", head+"Fix: give the unit. Done: a.md:1\n")
+	stands(t, x, "changed words", wstate.GateOpen, "gate-1", "not logged: give the unit. Done: a.md:1")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", head+"Fix: name the unit. Done: a.md:1\n")
+	stands(t, x, "the words of the reviewer again", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+}
+
 // squash ends the work on the branch as GitHub does with a squash: one commit on main, with the message of the flow tool. With
 // step the bless is of that step, else of a card with no step.
 func squash(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, branch, step string, paths ...string) {

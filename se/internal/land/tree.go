@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	"se/internal/gate/behind"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel/words"
@@ -118,7 +119,7 @@ func putBack(end ender, x sio.IO, again string, left *[]cli.Note) (told string) 
 		end.must(err, cli.Fail, errid.VcGit, "cannot read HEAD", again)
 		if first, _, _ := strings.Cut(c.Message, "\n"); c.ID != u.At && first != u.Making && !onBranch(x.VCS, c.ID) {
 			end.halt(cli.Refuse(errid.LandHalfWay, "a push was ended half way, and the commit "+c.ID[:7]+" was made since then on no branch",
-				"git branch <name> "+c.ID[:7]+", git checkout "+on+", then "+again))
+				"git branch <name> "+c.ID[:7]+", git checkout "+quote.Word(on)+", then "+again))
 		}
 		// With nothing put aside no local change can be in the way of one: git moves no file that has a change, and says so.
 		if len(u.Aside) > 0 || !ofAPush(u) || x.VCS.Checkout(on) != nil {
@@ -186,7 +187,7 @@ func backWith(end ender, x sio.IO, u state.UnderWay, again string, left *[]cli.N
 		err = x.VCS.Checkout(u.Branch)
 	}
 	end.must(err, cli.Fail, errid.LandPutBack, "cannot check out "+u.Branch+" again",
-		"git merge --abort, if a merge is open; git checkout "+u.Branch+"; then "+again)
+		"git merge --abort, if a merge is open; git checkout "+quote.Word(u.Branch)+"; then "+again)
 }
 
 // level reads the remote's branch and gives the commit that a merge into the branch starts from: the remote's when it

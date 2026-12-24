@@ -101,7 +101,7 @@ func (p Place) scratch(abs string) bool { return p.Files.Within(abs, nil) }
 // patched is the entry of a write to the document at the path p, which the refusal calls name.
 func patched(p, name string) line.Entry {
 	return line.Entry{Rule: document, Match: p, Cause: "se doc patch changes the data of a document of SE",
-		Remedy: "se doc patch " + quote.Word(p) + " --patch <JSON Patch>; se doc get " + quote.Word(p) + " gives its data now; its words around the data change with the Edit tool"}.At(name)
+		Remedy: "se doc patch " + quote.PathWord(p) + " --patch <JSON Patch>; se doc get " + quote.PathWord(p) + " gives its data now; its words around the data change with the Edit tool"}.At(name)
 }
 
 // outside judges a write of the file abs outside the repository; nil: it passes. The repository that holds abs judges

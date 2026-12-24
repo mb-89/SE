@@ -158,7 +158,7 @@ func TestADeletionWithAReasonIsNoted(t *testing.T) {
 	if len(n) != 1 {
 		t.Fatalf("the notes %q; want one for the push", n)
 	}
-	for _, want := range []string{"own", f.ids["own"], "the idea was dropped", "git push origin '" + f.ids["own"] + ":refs/heads/own'"} {
+	for _, want := range []string{"own", f.ids["own"], "the idea was dropped", "git push origin " + f.ids["own"] + ":refs/heads/own"} {
 		if !strings.Contains(n[0], want) {
 			t.Errorf("the note %q lacks %q", n[0], want)
 		}

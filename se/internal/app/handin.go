@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/state/session"
@@ -67,7 +68,7 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 		add = "add a row to its table Choices for each choice, with what stood against it and why\n"
 	}
 	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + toperson.Path(id) + "\n" + add +
-		"hand it in: git push " + remote + " " + branch + ":work/" + id + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
+		"hand it in: git push " + quote.Word(remote) + " " + quote.Word(branch+":work/"+id) + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
 		"the bless of the person comes back with the merge of the branch; a send back is work on this branch")
 }
 

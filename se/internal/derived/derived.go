@@ -19,6 +19,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io/port"
+	"se/internal/io/programs/quote"
 )
 
 // The marks: a meta element of a page, a key of the front matter of a text, a top-level key of a JSON object.
@@ -162,11 +163,7 @@ func Home(files sio.Files, paths []string) (cause, remedy string) {
 			continue
 		}
 		if from, ok := From(p, b); ok {
-			shown := p
-			if strings.Contains(p, " ") {
-				shown = `"` + p + `"` // the remedy is a command
-			}
-			found = append(found, shown)
+			found = append(found, quote.PathWord(p)) // the remedy is a command
 			named = append(named, p+" (from "+from+")")
 		}
 	}

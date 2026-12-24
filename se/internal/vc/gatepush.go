@@ -6,6 +6,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io/port"
+	"se/internal/io/programs/quote"
 	"se/internal/msg"
 )
 
@@ -47,8 +48,8 @@ func PushGate(g Git, gate string) Pushed {
 	if errors.As(err, &moved) && moved.Now != seen.ID {
 		err = g.PushWithLease(p.Remote, branch, moved.Now) // the remote moved to a commit this branch may hold (G4)
 	}
-	push := "push it with git push " + p.Remote + " " + branch
-	pull := "git fetch " + p.Remote + " " + branch + ", merge " + there + " into " + branch + ", then " + push
+	push := "push it with git push " + quote.Word(p.Remote) + " " + quote.Word(branch)
+	pull := "git fetch " + quote.Word(p.Remote) + " " + quote.Word(branch) + ", merge " + there + " into " + branch + ", then " + push
 	switch {
 	case err == nil:
 		at, _ := g.Head("refs/heads/" + branch)
@@ -74,7 +75,7 @@ func GateFinding(g Git, gate, id string) *msg.Finding {
 		return nil
 	}
 	return finding(gate, RuleMissing, fmt.Sprintf("%s/%s does not hold the commit %.7s of gate %s", remote, branch, id, gate),
-		"push "+branch+" with git push "+remote+" "+branch+"; when it is refused, fetch and merge "+remote+"/"+branch+" first")
+		"push "+branch+" with git push "+quote.Word(remote)+" "+quote.Word(branch)+"; when it is refused, fetch and merge "+remote+"/"+branch+" first")
 }
 
 // target gives the branch checked out and the remote of the default branch, or the finding why there is none.

@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/state"
 )
 
@@ -54,7 +55,7 @@ func fitsArgs(args []string) (parts []fitsPart, no *cli.Answer) {
 		} else {
 			n, err := strconv.Atoi(strings.TrimPrefix(value, "#"))
 			if err != nil || n < 1 {
-				return refuse(errid.CliUsage, fmt.Sprintf("%q is no number of an issue", value), "se fits "+say.Quoted(p.names[0])+" --issue <number>")
+				return refuse(errid.CliUsage, fmt.Sprintf("%q is no number of an issue", value), "se fits "+quote.Word(p.names[0])+" --issue <number>")
 			}
 			p.issue = strconv.Itoa(n)
 		}
@@ -62,7 +63,7 @@ func fitsArgs(args []string) (parts []fitsPart, no *cli.Answer) {
 	}
 	if len(p.names) > 0 {
 		return refuse(errid.ChecksFitsNoReason, "no reason for "+strings.Join(p.names, ", "),
-			"se fits "+say.Quoted(p.names[0])+` --why "<reason>": why it still fits the text that changed`)
+			"se fits "+quote.Word(p.names[0])+` --why "<reason>": why it still fits the text that changed`)
 	}
 	if len(parts) == 0 {
 		return refuse(errid.CliUsage, "se fits names nothing", fitsUsage)
@@ -77,7 +78,7 @@ func eachPlace(ids []string) string {
 		if i == trace.ShownRows {
 			return out + " ..."
 		}
-		out += " " + say.Quoted(id) + ` --why "<reason>"`
+		out += " " + quote.Word(id) + ` --why "<reason>"`
 	}
 	return out
 }
@@ -156,7 +157,7 @@ func answered(x sio.IO, open []Look, what, message string, tr sio.Trailers, by, 
 const yesOption = "--yes"
 
 // yesUsage is the command of the person for the place.
-func yesUsage(id string) string { return "se fits " + yesOption + " " + say.Quoted(id) }
+func yesUsage(id string) string { return "se fits " + yesOption + " " + quote.Word(id) }
 
 // sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
 // keeps the reason of the agent. No agent can say it.
@@ -215,7 +216,7 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 	case len(on) == 0 && len(below) > 0:
 		a := cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name each place that rests on it", eachPlace(below))
 		if p.issue != "" {
-			a = cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name the place that does not fit it", "se fits "+say.Quoted(below[0])+" --issue "+p.issue)
+			a = cli.Refuse(errid.ChecksFitsNoReason, n+" is the text that changed: name the place that does not fit it", "se fits "+quote.Word(below[0])+" --issue "+p.issue)
 		}
 		return "", nil, &a
 	case len(on) == 0:

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/io/programs/quote"
 	"se/internal/keep"
 )
 
@@ -101,7 +102,7 @@ func (d Disposed) action() string {
 	return onYes + string(d.Disposition) + " it: " + map[Disposition]string{
 		Promote: "build one tool for it, then remove the script",
 		Freeze:  "leave it as it is, and change it no more",
-		Drop:    code("git rm " + d.Path),
+		Drop:    code("git rm " + quote.PathWord(d.Path)),
 	}[d.Disposition]
 }
 

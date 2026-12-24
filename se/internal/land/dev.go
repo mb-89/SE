@@ -19,6 +19,7 @@ import (
 	"se/internal/errid"
 	"se/internal/gate/behind"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/state"
 	"se/internal/testsel/words"
 )
@@ -58,7 +59,7 @@ func (l Land) Push(x sio.IO, schema state.Schema, bump string, verify Verify) cl
 }
 
 func (l Land) push(end ender, x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
-	again := strings.TrimSuffix("se push --bump "+bump, " --bump ")
+	again := bumping(bump)
 	end.must(Machinery(x, verify), cli.Fail, errid.ChecksFailed, "cannot keep what SE found of its own files", "se push again")
 	readable(end, x, schema, again)
 	file := ofProject(end, state.Read(x, schema, ""), schema, VersionKey, again)
@@ -77,7 +78,7 @@ func (l Land) push(end ender, x sio.IO, schema state.Schema, bump string, verify
 	}
 	end.silent(err, main, cmp.Or(remote, "this repository"), "se push")
 	end.when(apart, cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
-		"git merge "+remote+"/"+main+", then se push"))
+		"git merge "+quote.Word(remote+"/"+main)+", then se push"))
 	forward(end, x, main, base, "se push") // before the work: nothing may hold the branch at the end
 	number := raise(end, x, file, work, base, bump)
 	to := target{main: main, remote: remote, far: far, base: base, version: file}
@@ -171,8 +172,8 @@ func (to target) publish(end ender, x sio.IO, id string) {
 			fix += fmt.Sprintf("; a file that it refuses stays in its commit: git reset --soft %.7s, then commit again without it", to.from)
 		}
 		if to.far != "" && to.far != to.base { // commits from before this push
-			fix += fmt.Sprintf("; what it names in %s itself goes when a person runs git branch -f %s %s/%s: that drops the commits %s/%s..%s",
-				to.main, to.main, to.remote, to.main, to.remote, to.main, to.main)
+			fix += fmt.Sprintf("; what it names in %s itself goes when a person runs git branch -f %s %s: that drops the commits %s/%s..%s",
+				to.main, quote.Word(to.main), quote.Word(to.remote+"/"+to.main), to.remote, to.main, to.main)
 		}
 	}
 	end.halt(cli.Refuse(errid.LandRemoteRefused, "not pushed, "+to.main+" is as before: "+cause, fix))

@@ -14,6 +14,7 @@ import (
 	"se/internal/errid"
 	"se/internal/errid/register"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 )
 
 // ruleCost is what one rule cost in one check of the whole tree, and what it found.
@@ -70,7 +71,7 @@ func Costs(x sio.IO) cli.Answer {
 	chat := x.Harness.Caller(x.Env).Chat
 	for _, p := range ps {
 		if _, err := t.check(chat, p, true); err != nil {
-			return cli.Fail(errid.ChecksFailed, "cannot check "+p+" ("+err.Error()+")", "se check "+p)
+			return cli.Fail(errid.ChecksFailed, "cannot check "+p+" ("+err.Error()+")", "se check "+quote.PathWord(p))
 		}
 	}
 	t.costs.timed(looksAgain, func() []store.Finding {

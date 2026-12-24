@@ -2,7 +2,6 @@
 package joinloss
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -16,6 +15,7 @@ import (
 	"se/internal/checks/worktree"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/items"
 	"se/internal/keep"
 )
@@ -100,7 +100,7 @@ func Lost(x sio.IO, s Span) (found []store.Finding, left int, err error) {
 	base, err := x.VCS.Meet(s.From, s.To) // what the remote got since is nothing that this push deletes
 	if errors.Is(err, sio.ErrNotFound) {  // a shallow clone, or two histories
 		return append(found, store.Finding{Rule: GoneRule, Severity: "info", Cause: "not compared what this push deletes: this clone lacks the commit where the work began",
-			Remedy: "git fetch --unshallow " + cmp.Or(s.Remote, "<remote>") + ", then push again"}), left, nil
+			Remedy: "git fetch --unshallow " + remoteWord(s.Remote) + ", then push again"}), left, nil
 	}
 	if err != nil {
 		return nil, 0, err
@@ -132,9 +132,17 @@ func Lost(x sio.IO, s Span) (found []store.Finding, left int, err error) {
 	return found, left, nil
 }
 
+// remoteWord gives the remote as a word of a line to type.
+func remoteWord(remote string) string {
+	if remote == "" {
+		return "<remote>"
+	}
+	return quote.Word(remote)
+}
+
 // NotCompared says how many joins a push did not compare, and what helps.
 func NotCompared(left int, remote string) (cause, remedy string) {
-	return say.Counted(left, "join", "joins") + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + cmp.Or(remote, "<remote>") + ", then push again"
+	return say.Counted(left, "join", "joins") + " of this push not compared with what they join: this clone lacks the commits before", "git fetch --unshallow " + remoteWord(remote) + ", then push again"
 }
 
 var (

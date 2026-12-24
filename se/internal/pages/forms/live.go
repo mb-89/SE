@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"se/internal/errid"
+	"se/internal/io/programs/quote"
 	"se/internal/msg"
 	"se/internal/pages/data"
 	"se/internal/pages/form"
@@ -94,7 +95,7 @@ func (w *Workspace) show(r *msg.Request, page, item, to string) ([]msg.Message, 
 			return nil, err
 		}
 		if _, err := w.Files.Read(to); err == nil {
-			return nil, msg.Refuse(errid.PagesFormFile, to+" is there already, and the form is for something new", "a file that is not there yet", "name another file with --to, or fill in what is there: se form "+to)
+			return nil, msg.Refuse(errid.PagesFormFile, to+" is there already, and the form is for something new", "a file that is not there yet", "name another file with --to, or fill in what is there: se form "+quote.PathWord(to))
 		}
 	}
 	if _, err := w.draw(l); err != nil { // what is wrong is said here, and not in the browser

@@ -38,7 +38,7 @@ func (l Land) pushWork(end ender, x sio.IO, schema state.Schema, bump string, ve
 		}
 		return left(x, a, remote, main, done)
 	}
-	end.when(bump != "", cli.Refuse(errid.VcBranchDefault, "on "+main+": the version rises on a work branch only", "git switch -c <name>, then se push --bump "+bump))
+	end.when(bump != "", cli.Refuse(errid.VcBranchDefault, "on "+main+": the version rises on a work branch only", "git switch -c <name>, then "+bumping(bump)))
 	end.when(remote == "", noRemote())
 	head, err := x.VCS.Head("HEAD")
 	end.must(err, cli.Refuse, errid.LandNothing, "no commit to push", "end a step with se <step>, then se push")

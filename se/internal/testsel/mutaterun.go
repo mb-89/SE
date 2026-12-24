@@ -24,6 +24,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/state"
 	"se/internal/testsel/breaks"
 	"se/internal/testsel/words"
@@ -285,7 +286,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		kept, err := w.try(ip, u, files, all, todo, until)
 		if err != nil {
 			out.Notes = append(out.Notes, cli.Note{Cause: "the breaks of " + ip + " not tried on the tests of " + u + ": " + err.Error(),
-				Remedy: "se test " + w.Dirs[u] + ", then se test --mutate " + w.Dirs[ip]})
+				Remedy: "se test " + quote.PathWord(w.Dirs[u]) + ", then se test --mutate " + quote.PathWord(w.Dirs[ip])})
 			for _, b := range todo {
 				later[b.N] = true
 			}
@@ -308,7 +309,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		if len(alone) > 0 {
 			slices.Sort(alone)
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
-				len(alone), words.Plural(len(alone), "test"), u, words.Brief(alone)), Remedy: "se test " + w.Dirs[u]})
+				len(alone), words.Plural(len(alone), "test"), u, words.Brief(alone)), Remedy: "se test " + quote.PathWord(w.Dirs[u])})
 		}
 		todo = slices.DeleteFunc(todo, func(b breaks.Break) bool {
 			if slices.Contains(kept.Unbuilt, b.ID) {

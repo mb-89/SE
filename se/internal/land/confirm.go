@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/vc/toperson"
@@ -156,7 +157,7 @@ func ask(end ender, x sio.IO, version, branch, dev, remote string, items []strin
 		{Key: trail.TrailerInputs, Value: dev}, {Key: trail.TrailerOutput, Value: hex.EncodeToString(sum[:])[:12]}})
 	end.git(err, "commit the question of "+step, again)
 	return cli.Result("no push, no tag: " + version + " waits for the bless of the person, as an issue; its text is in " + toperson.Path(id) + "\n" +
-		"when it is not handed in yet: git push " + cmp.Or(remote, "origin") + " " + c + ":refs/heads/work/" + id + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
+		"when it is not handed in yet: git push " + quote.Word(cmp.Or(remote, "origin")) + " " + c + ":refs/heads/work/" + id + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
 		"after the bless: git pull, then se release")
 }
 

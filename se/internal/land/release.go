@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"se/internal/io/programs/quote"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/sentinel/sentinelname"
 	"slices"
@@ -118,12 +119,12 @@ func (l Land) toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, ma
 			are = " is"
 		}
 		end.when(n > 0, cli.Refuse(errid.LandUncommitted, counted(n, "commit", "commits")+" of "+start+are+" not on "+main+", so the release would lack them",
-			"se push, then se release; to release without them: git checkout "+main+", then se release"))
+			"se push, then se release; to release without them: git checkout "+quote.Word(main)+", then se release"))
 	}
 	base, far, apart, err := level(x.VCS, branch, remote)
 	end.silent(err, branch, cmp.Or(remote, "this repository"), again)
 	end.when(apart, cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
-		fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start)))
+		fmt.Sprintf("git checkout %s, git merge %s, git checkout %s, then se release", quote.Word(branch), quote.Word(remote+"/"+branch), quote.Word(start))))
 	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
 	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
 	end.wrote(mark(x, way), state.UnderWayPath, again)
@@ -149,7 +150,7 @@ func (l Land) toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, ma
 		}
 		fix := "se push, then se release"
 		if remote != "" { // a release that was ended before its last push
-			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
+			fix += "; if " + remote + " lacks the tag, a person runs git push " + quote.Word(remote) + " " + quote.Word(last)
 		}
 		return cli.Refuse(errid.LandReleaseNothing, "nothing to release: no commit since "+last, fix)
 	}
@@ -263,7 +264,7 @@ func (l Land) toRelease(end ender, x sio.IO, schema state.Schema, t cli.Term, ma
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
 	} else if err := x.VCS.Push(remote, name); err != nil {
-		fix := "a person runs git push " + remote + " " + name
+		fix := "a person runs git push " + quote.Word(remote) + " " + quote.Word(name)
 		if out != nil {
 			fix += ", then se release"
 		}

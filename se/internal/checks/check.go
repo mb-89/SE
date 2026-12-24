@@ -22,6 +22,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/keep"
@@ -93,7 +94,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		}
 		o, err := store.OpenAt(x, "", p)
 		if err != nil {
-			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check "+p+" again")
+			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check "+quote.PathWord(p)+" again")
 		}
 		if len(o.Findings) == 0 {
 			return cli.Refuse(errid.ChecksFileUnknown, "no file "+p, nearest(x, p, usage))
@@ -134,7 +135,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		id, cause, remedy := nw.Refusal()
 		return cli.Refuse(id, cause, remedy)
 	case err != nil:
-		return cli.Fail(errid.ChecksFailed, "cannot check ("+err.Error()+")", "se check "+strings.Join(args, " "))
+		return cli.Fail(errid.ChecksFailed, "cannot check ("+err.Error()+")", "se check "+quote.Words(args))
 	}
 	if len(rules) > 0 {
 		res = res.of(rules)
@@ -192,8 +193,9 @@ func nearest(x sio.IO, p, usage string) string {
 	}
 	for i, n := range near {
 		if r, err := filepath.Rel(cwd, path.Join(dir, n)); err == nil {
-			near[i] = filepath.ToSlash(r)
+			n = filepath.ToSlash(r)
 		}
+		near[i] = quote.PathWord(n)
 	}
 	return "se check " + strings.Join(near, " or se check ")
 }
@@ -457,7 +459,7 @@ func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p strin
 		found = append(found, fs...)
 	}
 	if err != nil {
-		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+p)
+		return cli.Result("").Warn("cannot check "+p+" ("+err.Error()+")", "se check "+quote.PathWord(p))
 	}
 	fresh, open := said.sift(ev.Chat, p, found)
 	told := ""
@@ -493,7 +495,7 @@ func Late(x sio.IO, chat, p string, fs []store.Finding, line string) (tell func(
 		}
 		now, line = short(now, line)
 		if kept != nil {
-			line = strings.TrimSuffix("warning: the findings are not kept ("+kept.Error()+"); remedy: se check "+p+"\n"+line, "\n")
+			line = strings.TrimSuffix("warning: the findings are not kept ("+kept.Error()+"); remedy: se check "+quote.PathWord(p)+"\n"+line, "\n")
 		}
 		head := "[SE] checked now, after the change of " + p + ": "
 		switch {

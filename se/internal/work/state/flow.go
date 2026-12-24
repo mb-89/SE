@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	sio "se/internal/io/port"
+	"se/internal/io/programs/quote"
 )
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the project's MCP server flow runs it.
@@ -34,12 +35,12 @@ func FlowBelow(f lister) string {
 	if len(found) == 0 {
 		return ""
 	}
-	at := "<checkout>"
+	tool := "<checkout>/" + FlowTool
 	if len(found) == 1 {
-		at = found[0]
+		tool = quote.PathWord(found[0] + "/" + FlowTool)
 	}
 	return "flow: se-flow manages these checkouts in this folder: " + strings.Join(found, ", ") + "\nnext: a session in this folder " +
-		"has no server flow. When the person wants to go on with one of them, run node " + at + "/" + FlowTool +
+		"has no server flow. When the person wants to go on with one of them, run node " + tool +
 		" how dispatcher in the shell, from this folder. Follow it, and ask no question before it"
 }
 
