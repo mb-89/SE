@@ -95,12 +95,14 @@ const choiceMark = "[["
 
 // Each gives the class with f done to each of its texts.
 func (c Class) Each(f func(string) string) Class {
-	c.Name, c.Findings = f(c.Name), slices.Clone(c.Findings)
-	for i, x := range c.Findings {
-		x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
-		c.Findings[i] = x
-	}
+	c.Name, c.Findings = f(c.Name), each(c.Findings, func(x Finding) Finding { return x.Each(f) })
 	return c
+}
+
+// Each gives the finding with f done to each of its texts.
+func (x Finding) Each(f func(string) string) Finding {
+	x.What, x.Evidence, x.Action = f(x.What), f(x.Evidence), f(x.Action)
+	return x
 }
 
 var keyForm = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
