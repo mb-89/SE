@@ -50,8 +50,8 @@ const cockpit = "in the cockpit (" + api.Cockpit + "), "
 // the close of an issue.
 func Acts() []Act {
 	return []Act{
-		{"cfg/set", "se cfg set in a terminal"},
-		{"cfg/reset", "se cfg reset in a terminal"},
+		{"cfg/set", "/se:cfg set in the chat"},
+		{"cfg/reset", "/se:cfg reset in the chat"},
 		{"doc/trust", "se trust in a terminal"},
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{MoveMark, cockpit + `bless the issue that moves the mark on its branch work/<id>; in a project without the flow tool, ` +

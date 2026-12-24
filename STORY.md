@@ -91,7 +91,7 @@ What you see from the agent:
 3. It makes the project here and works through need, shape, red, build and acceptance. It may do two of them in one
    command, or one of them again. You may see only `Ran 5 shell commands`, with no name of a step. In "red" the tests
    must fail, so `1 failed` in such a line is right. The agent repairs any other failure itself.
-4. At the end it says that the tool works, how to start it, and "Nothing is needed from you."
+4. At the end it says that the tool works and how to start it.
 
 This takes one to five minutes, with your answers. The agent may show a command that puts the tool on your PATH. Do not
 run it in the trial.

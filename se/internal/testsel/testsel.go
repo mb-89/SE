@@ -215,7 +215,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	var skipped []skip
 	for _, l := range none {
-		off := "se cfg set rule." + NotRunRule + ".level off --project --why <why>"
+		off := "/se:cfg set rule." + NotRunRule + ".level off --project --why <why>"
 		skipped = append(skipped, skip{l, noRunnerFor + l, "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {

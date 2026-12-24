@@ -535,5 +535,5 @@ func (e *Element) log(kind, rule, mark string, a *msg.Action) {
 
 // override is the command that switches the sentinel rule name off (DEC-U6).
 func override(name string) string {
-	return `se cfg set guard.` + name + ` off --why "<why>"`
+	return `/se:cfg set guard.` + name + ` off --why "<why>"`
 }

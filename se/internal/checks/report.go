@@ -18,9 +18,14 @@ const (
 	maxFolders  = 6  // of each rule, those with the most findings
 )
 
-// noItem is the remedy of the code of a project that holds no item. The remedy marks these findings: they are one (fold).
-const noItem = "write the first item: se id REQ gives an ID; a page in docs/requirements/ names it in its front matter (id: <id>, " +
-	"kind: requirement); then name it in the code with the comment line serves: <id>, or name the folder in the code: of a module.yaml"
+// noItem starts the remedy of the code of a project that holds no item. It marks these findings: they are one (fold).
+const noItem = "write the first item: "
+
+// storyPage is an item that needs none above it, so whoever writes it gets no next finding: a story is the top of the trace.
+const storyPage = "a page such as docs/stories/S1.md with the front matter id: S1 and kind: story, which says what somebody wants"
+
+// firstOf says whether f is one of the findings for the code of a project that holds no item.
+func firstOf(f Finding) bool { return strings.HasPrefix(f.Remedy, noItem) }
 
 // codePath is the path of the one finding for all code of a project with no item.
 const codePath = "the code"
@@ -31,11 +36,11 @@ func (r *Result) fold() {
 	var one *Finding
 	n := 0
 	r.Found = slices.DeleteFunc(slices.Clone(r.Found), func(f Finding) bool {
-		if f.Remedy != noItem || f.Path == codePath {
+		if !firstOf(f) || f.Path == codePath {
 			return f.Path == codePath
 		}
 		if n++; one == nil {
-			one = &Finding{Rule: f.Rule, Severity: f.Severity, Path: codePath, Remedy: noItem, Cause: f.Path}
+			one = &Finding{Rule: f.Rule, Severity: f.Severity, Path: codePath, Remedy: f.Remedy, Cause: f.Path}
 		}
 		return true
 	})
@@ -59,7 +64,7 @@ func (r Result) folded() (keptFile, error) {
 
 // alone gives the findings that are kept with their own file.
 func alone(fs []Finding) []Finding {
-	return slices.DeleteFunc(slices.Clone(fs), func(f Finding) bool { return f.Remedy == noItem })
+	return slices.DeleteFunc(slices.Clone(fs), firstOf)
 }
 
 // grouped gives the findings by rule, the most frequent first: the count, some examples, the folders with the most, and how

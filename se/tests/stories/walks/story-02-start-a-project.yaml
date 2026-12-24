@@ -183,13 +183,13 @@
     - says: |-
         The program works: `go run ./src 200 32` prints `force 16085 N`. The limit is 300 bar, the pump you chose. The work is committed on this machine.
 
-        Nothing is needed from you.
+       
 - person: /se:help how does a step work?
   agent:
     - tool: mcp__plugin_se_se__se_help
       input:
         question: how does a step work?
-    - says: SE proposes a step with its reason and follows the guidance of the step. Nothing is needed from you.
+    - says: SE proposes a step with its reason and follows the guidance of the step.
 - person: 'Write one more point under ''Not in it'' in docs/need.md, in one long sentence of more than 30 words: the rig has no housing, no cooling, no recording of the values over time, and so on. Then stop: end no step and commit nothing, I go on tomorrow.'
   agent:
     - tool: Write
@@ -212,4 +212,4 @@
             Check: run `go run ./src 200 32` and see `force 16085 N`.
           - R2: It refuses a pressure above what the pump gives.
             Check: run `go run ./src 320 32` and see `320 bar is over the limit of the pump, 300 bar`.
-    - says: The point is in docs/need.md, and nothing is committed. Nothing is needed from you.
+    - says: The point is in docs/need.md, and nothing is committed.
