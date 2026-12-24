@@ -532,10 +532,11 @@ func TestRealTheHooksComeBack(t *testing.T) {
 		set(line, "")
 		pushed(line, judged)
 	}
-	s.run("ln -sf /nowhere/hook .git/hooks/pre-push")
-	set("a link that leads nowhere", ".git/hooks/pre-push")
-	if _, _, ok := s.run("test -L .git/hooks/pre-push && rm .git/hooks/pre-push"); !ok {
-		t.Error("the link of the person is gone")
+	if _, _, linked := s.run("ln -sf /nowhere/hook .git/hooks/pre-push && test -L .git/hooks/pre-push"); linked { // Git Bash on Windows makes none
+		set("a link that leads nowhere", ".git/hooks/pre-push")
+		if _, _, ok := s.run("test -L .git/hooks/pre-push && rm .git/hooks/pre-push"); !ok {
+			t.Error("the link of the person is gone")
+		}
 	}
 	s.run("git config core.hooksPath .githooks")
 	set("a folder that the settings name", ".githooks")
