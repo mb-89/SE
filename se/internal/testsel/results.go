@@ -31,8 +31,6 @@ type Result struct {
 	Rest string `json:"rest,omitempty"`
 	// Flaky says that the test gave a pass and a fail on these inputs (CK3.4).
 	Flaky bool `json:"flaky,omitempty"`
-	// Suite says that the suite of a release gave the result: no filter was there, and no contract stood for code.
-	Suite bool `json:"suite,omitempty"`
 	// Part says that a case of the test skipped itself: the pass is of the other cases, and it holds in this checkout alone.
 	Part bool `json:"part,omitempty"`
 	// Cases are the results of the cases that the test ran: "pass", "fail" or "skip". A runner gives them by the name of the
@@ -152,13 +150,13 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
 // each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
 // do not decide it.
-func passed(f sio.Files) map[pass]bool { return passedIn(runs(f), false) }
+func passed(f sio.Files) map[pass]bool { return passedIn(runs(f)) }
 
 // pass is the pass of a test for its inputs, and with rest for the rest of the tree too.
 type pass struct{ id, inputs, rest string }
 
-// passedIn is passed of the kept runs; suite: only the whole passes that the suite of a release gave.
-func passedIn(kept []Results, suite bool) map[pass]bool {
+// passedIn is passed of the kept runs.
+func passedIn(kept []Results) map[pass]bool {
 	out := map[pass]bool{}
 	var failed []pass
 	for _, r := range kept {
@@ -169,7 +167,7 @@ func passedIn(kept []Results, suite bool) map[pass]bool {
 			case t.Inputs == "":
 			case t.Result == "fail" || t.Flaky:
 				failed = append(failed, p, alone)
-			case t.Result == "pass" && (!suite || t.Suite && !t.Part):
+			case t.Result == "pass":
 				out[p], out[alone] = true, true
 			}
 		}

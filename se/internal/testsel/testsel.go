@@ -50,16 +50,12 @@ func language(p string) string {
 	return languages()[path.Ext(p)]
 }
 
-// IsCode says whether p is a file of code: the tests of its language can see it.
-func IsCode(p string) bool { return language(p) != "" }
-
 // selection is what a run asks a language's adapter: every test (all), or the tests the changed files affect, the
 // changes being against the commit base. passed holds the passes kept before, by id and inputs: fresh leaves out
 // each test with one; reuse keeps it as a pass without running it (a release suite, F15). A work run (C6) leaves
 // out the suite-only tests. dry runs nothing: the tests are pending. update runs Go tests with the flag -update.
 type selection struct {
 	all, fresh, reuse, work, dry bool
-	suite                        bool // the suite of a release: it takes a kept pass only of another one, and no contract for code
 	update                       bool
 	ask                          Ask // the caller's ask (CK3.1 S9); the zero ask is all
 	base                         string
@@ -90,6 +86,7 @@ type ran struct {
 	listed        []listing // what go list said of each Go module
 	overTime      []string  // each package that go stopped at its time limit, with the tests that had not finished
 	unknown       []string  // each selected test that gave no result and did not skip itself
+	deselected    int       // the tests that the settings of pytest leave out
 	printed       string    // all that the runner printed, when the caller wants it (extra.shows)
 }
 
@@ -98,6 +95,7 @@ func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
 	r.asked, r.overTime, r.unknown = append(r.asked, o.asked...), append(r.overTime, o.overTime...), append(r.unknown, o.unknown...)
+	r.deselected += o.deselected
 	r.listed = append(r.listed, o.listed...)
 	r.printed += o.printed
 	if r.left == nil {
@@ -138,6 +136,10 @@ type Outcome struct {
 	Unknown []cli.Note
 	// Elsewhere names the test files of Go that are for another system or a build tag.
 	Elsewhere []string
+	// Untested names the languages with code of which no test ran, each with a file.
+	Untested []string
+	// Deselected counts the tests that the settings of pytest leave out.
+	Deselected int
 	// Command is the test command of the project that the suite of a release ran, when it was green; "" for none.
 	Command string
 	Found   []api.Finding
@@ -272,7 +274,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	before := runs(x.Files)
 	if s.fresh || s.reuse {
-		s.passed = passedIn(before, s.suite)
+		s.passed = passedIn(before)
 	}
 	start, now := x.Clock.Now(), x.VCS // now: the repository after the last program that ran
 	var all ran
@@ -324,6 +326,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
 	o.built, o.asked, o.skipped, o.OverTime, o.unknown, o.listed = all.built, all.asked, all.skipped, all.overTime, all.unknown, all.listed
+	o.Deselected = all.deselected
 	o.Selected, o.Printed = len(o.Tests), all.printed
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
@@ -346,9 +349,6 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		return o, nil
 	}
 	markFlaky(before, o.Tests)
-	for i := range o.Tests {
-		o.Tests[i].Suite = s.suite
-	}
 	var err error
 	if o.Output, err = keepOutput(x, o.Results); err != nil {
 		return o, err
@@ -705,7 +705,7 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 		return nil, nil
 	}
 	last := runs(x.Files)
-	s := selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passedIn(last, false), kept: k}
+	s := selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passedIn(last), kept: k}
 	y := x
 	y.Files = k.view(x, p)
 	r, err := goTests(y, s)

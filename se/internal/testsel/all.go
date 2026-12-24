@@ -4,13 +4,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
 
 	"se/internal/api"
-	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 )
@@ -19,8 +19,8 @@ import (
 // that no runner takes, a language with code and no test, and the project's own test command each stop it, or have a line.
 
 // All runs every test of every language of the files (the release suite, F15), and the test command of the project, and keeps the
-// results for the tree. A pass counts again only when a suite of a release gave it on the same inputs. What did not run gives a finding
-// chk-042 on its file (C32 error 2), so the release stops until a person settles it: with the test command of the project, which stands
+// results for the tree. It takes no kept pass: a release is rare, nobody takes it back, and an input of a test can be out of sight, as a
+// variable. What did not run gives a finding chk-042 on its file (C32 error 2), so the release stops until a person settles it: with the test command of the project, which stands
 // for all that SE does not run itself, or with the level of the rule. A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	x.VCS = sio.OneLook(x.VCS)
@@ -28,12 +28,9 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	if left, err := Filtered(x, files); err != nil || len(left) > 0 {
 		return Outcome{Results: Results{Tree: tree}, Unknown: left}, err
 	}
-	o, err := run(x, langs, selection{all: true, reuse: true, suite: true, extra: extra{sure: true}}, tree)
+	o, err := run(x, langs, selection{all: true, extra: extra{sure: true}}, tree)
 	if err != nil {
 		return o, err
-	}
-	for _, id := range o.unknown {
-		o.Unknown = append(o.Unknown, cli.Note{Cause: id + " gave no result: " + o.skipped[id], Remedy: "see what ends the test program before it"})
 	}
 	command, err := Command(x)
 	if err != nil {
@@ -51,6 +48,11 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 		}
 	}
 	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
+	silent := map[string][]string{} // the tests that gave no result, by their files
+	for _, id := range o.unknown {
+		file, name, _ := strings.Cut(id, "::")
+		silent[file] = append(silent[file], name)
+	}
 	quiet, err := unrun(x, files, langs, &o)
 	if err != nil {
 		return o, err
@@ -58,6 +60,9 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	var skipped []skip
 	for _, l := range none {
 		skipped = append(skipped, skip{l, noRunnerFor + l, ""})
+	}
+	for _, file := range slices.Sorted(maps.Keys(silent)) {
+		skipped = append(skipped, skip{file, "go gave no result for " + Brief(silent[file]) + ": SE runs it with no cgo, or a TestMain ended before", ""})
 	}
 	for _, s := range slices.Concat(skipped, o.failed, quiet) {
 		o.NotRun = append(o.NotRun, s.lang)
@@ -76,13 +81,16 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 }
 
 // harmless are the flags in GOFLAGS that leave no test out and change none.
-var harmless = regexp.MustCompile(`^--?(timeout|mod|modfile|modcacherw|buildvcs|trimpath|p|v|x|race|json|count|cover)(=|$)`)
+var harmless = regexp.MustCompile(`^--?(timeout|mod|modfile|modcacherw|buildvcs|trimpath|p|v|x|race|msan|asan|json|count|cover|ldflags|gcflags|asmflags|vet|shuffle|parallel|work|a)(=|$)`)
+
+// plain are the options in PYTEST_ADDOPTS that do so, each with its value where it has one.
+var plain = regexp.MustCompile(`^(?:\s*(?:-[vqs]+|-r\w+|--(?:color|tb|durations|strict-markers|strict-config|no-header|no-summary|showlocals)(?:=\S*)?|--(?:color|tb|durations)\s+\w+|-n\s*\w+|-W\s*\S+))*\s*$`)
 
 // Filtered says what in the environment can leave a test of the files out of a run: such a run is no word on the whole.
 func Filtered(x sio.IO, files []string) ([]cli.Note, error) {
 	langs, _ := split(files)
 	var out []cli.Note
-	if v := strings.TrimSpace(x.Env["PYTEST_ADDOPTS"]); v != "" && slices.Contains(langs, "python") {
+	if v := strings.TrimSpace(x.Env["PYTEST_ADDOPTS"]); !plain.MatchString(v) && slices.Contains(langs, "python") {
 		out = append(out, cli.Note{Cause: "PYTEST_ADDOPTS=" + v + " can leave tests out", Remedy: "take it out of the environment; what the project always wants stands in its pytest settings"})
 	}
 	if !slices.Contains(langs, "go") {
@@ -111,26 +119,41 @@ func Filtered(x sio.IO, files []string) ([]cli.Note, error) {
 	return out, nil
 }
 
-// testText finds a test in the text of a file, by the ending of its name.
-func testText(p string) *regexp.Regexp {
+// named finds the name of a test file, whatever its language: lib_test.cc, FeeSpec.scala, git.bats.
+var named = regexp.MustCompile(`(?:^|[/_.-])(?:tests?|spec)[_.-][^/]*\.\w+$|[_.-](?:tests?|spec)\.\w+$|[a-z](?:Test|Tests|Spec)\.\w+$|\.bats$|(?:^|/)tests\.py$`)
+
+// data are the endings of files that hold no test, whatever their name.
+var data = regexp.MustCompile(`\.(?:md|txt|json|ya?ml|toml|xml|html?|css|csv|ini|cfg|conf|lock|snap|log|png|svg|jpe?g|gif|pdf|cue|golden|sum|mod|sql|proto|env|dat)$`)
+
+// holds says whether the file p, with the text b, holds a test that nobody ran: by the text where SE knows how a test looks, else by its name.
+func holds(p string, b []byte) bool {
 	switch path.Ext(p) {
 	case ".go":
-		return regexp.MustCompile(`(?m)^func (Test|Fuzz)\w*\(`)
+		return strings.HasSuffix(p, "_test.go") && regexp.MustCompile(`(?m)^func (Test|Fuzz)\w*\(`).Match(b)
 	case ".py":
-		return regexp.MustCompile(`(?m)^\s*(async\s+)?def test|^class \w*Tests?\w*\b`)
-	case ".js", ".jsx", ".ts", ".tsx":
-		return regexp.MustCompile(`\b(test|it|describe)(\.\w+)?\s*\(`)
+		if path.Base(p) == "conftest.py" {
+			return false // fixtures, whatever their names
+		}
+		return named.MatchString(p) && regexp.MustCompile(`(?m)^def test_|^class \w+\(.*TestCase\)|^class Test`).Match(b)
+	case ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts":
+		return regexp.MustCompile(`["']node:test["']`).Match(b) || (named.MatchString(p) || inTests.MatchString(p)) && regexp.MustCompile(`\b(test|it|describe)(\.\w+)?\s*\(`).Match(b)
 	}
-	return nil
+	return named.MatchString(p) && !data.MatchString(p)
 }
 
-// unrun gives each language of langs with code and no test that ran, and each test file, by its path, of which no test gave a result: the
-// runner does not take it. The files of Go for another system or a build tag go to o.Elsewhere.
+// inTests finds a file in a folder of tests; aside one that is there for other reasons.
+var (
+	inTests = regexp.MustCompile(`(?:^|/)(?:tests?|specs?|__tests__)/`)
+	aside   = regexp.MustCompile(`(?:^|/)(?:testdata|node_modules|fixtures|docs?|vendor)/`)
+)
+
+// unrun gives each test file, by its path, of which no test gave a result: no runner takes it. The files of Go for another system or a build
+// tag go to o.Elsewhere, and a language of langs with code and no test that ran to o.Untested: SE cannot know whether that is on purpose.
 func unrun(x sio.IO, files, langs []string, o *Outcome) ([]skip, error) {
 	heard := map[string]bool{} // the files and the languages of which the run says something
 	hear := func(id string) {
-		file, _, _ := strings.Cut(id, "::")
-		if i := strings.LastIndex(file, ":"); i > 0 && !strings.Contains(id, "::") { // a skip of pytest: "tests/test_s.py:3"
+		file, _, test := strings.Cut(id, "::")
+		if i := strings.LastIndex(file, ":"); i > 0 && !test { // a skip of pytest: "tests/test_s.py:3"
 			file = file[:i]
 		}
 		heard[file], heard[language(file)] = true, true
@@ -141,21 +164,15 @@ func unrun(x sio.IO, files, langs []string, o *Outcome) ([]skip, error) {
 	for id := range o.skipped {
 		hear(id)
 	}
-	for id := range o.Left {
-		hear(id)
-	}
 	for _, f := range o.failed {
 		heard[f.lang] = true
 	}
+	stopped := func(p string) bool { // the whole language did not run, and that is told
+		return slices.ContainsFunc(o.failed, func(f skip) bool { return f.lang == language(p) }) || slices.Contains(o.none, language(p)) && language(p) != ""
+	}
 	var out []skip
 	for _, p := range files {
-		as := p // the module forms of JavaScript have the tests of its other files
-		if e := path.Ext(p); slices.Contains([]string{".mjs", ".cjs", ".mts", ".cts"}, e) {
-			as = strings.TrimSuffix(p, e) + "." + e[2:]
-		}
-		text := testText(as)
-		if heard[p] || text == nil || !checks.IsTest(as) || strings.Contains("/"+p, "/testdata/") || strings.Contains("/"+p, "/node_modules/") ||
-			slices.ContainsFunc(o.failed, func(f skip) bool { return f.lang == language(as) }) {
+		if heard[p] || aside.MatchString(p) || stopped(p) || !named.MatchString(p) && !script(p) {
 			continue
 		}
 		b, err := x.Files.Read(p)
@@ -163,20 +180,22 @@ func unrun(x sio.IO, files, langs []string, o *Outcome) ([]skip, error) {
 			return nil, err
 		}
 		switch {
-		case !text.Match(b):
+		case !holds(p, b):
 		case path.Ext(p) == ".go":
-			if strings.HasSuffix(p, "_test.go") {
-				o.Elsewhere = append(o.Elsewhere, p)
-			}
+			o.Elsewhere = append(o.Elsewhere, p)
 		default:
 			out = append(out, skip{p, "no runner of SE takes " + p, ""})
-			heard[language(as)] = true // one word is enough
 		}
 	}
 	for _, l := range langs {
-		if !heard[l] {
-			out = append(out, skip{l, "the project has " + l + " code, and SE found no test of it", ""})
+		if i := slices.IndexFunc(files, func(p string) bool { return language(p) == l && !aside.MatchString(p) }); !heard[l] && i >= 0 {
+			o.Untested = append(o.Untested, l+" ("+files[i]+")")
 		}
 	}
 	return out, nil
+}
+
+// script says whether p is a script of JavaScript, in any form: its text says whether it holds a test, for node takes one of any name.
+func script(p string) bool {
+	return slices.Contains([]string{".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts"}, path.Ext(p))
 }

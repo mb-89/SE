@@ -197,12 +197,13 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 	const head = "project:\n  name: proj\n"
 	const settings = head + "rule.chk-028.level: {value: \"off\", why: a test}\n" // it wants an item for the code
 	test := func(body string) string {
-		return "package m\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nvar _ = time.Now\n\nfunc TestA(t *testing.T) {" + body + "}\n"
+		return "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n\t\"time\"\n)\n\nvar _, _ = time.Now, os.Getenv\n\nfunc TestA(t *testing.T) {" + body + "}\n"
 	}
 	write("se.yaml", settings)
 	write("go.mod", "module m\n\ngo 1.27\n")
 	write("a_test.go", test(""))
 	write("b_windows_test.go", "package m\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n")
+	write(".git/green", test(""))
 	must("git add se.yaml go.mod a_test.go b_windows_test.go && git commit -q -m 'feat: a' && git push -q origin main && git tag base")
 	release := "'" + filepath.ToSlash(r.se) + "' release"
 	const add, item = "git add -A . && git commit -q -m x && git push -q origin main", "---\nid: REQ-00001\nkind: requirement\n---\n# D\n\nThe text.\n"
@@ -221,7 +222,10 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		{"a red case after a run without it", add, map[string]string{"a_test.go": one}, "GOFLAGS=-skip=TestA/two '" + filepath.ToSlash(r.se) + "' test --all; " + release, "the release suite failed: 1 of 1"},
 		{"a red test command", add, map[string]string{"se.yaml": settings + "components: {se: {config: {sentinel: {tests.command: \"sh check.sh\"}}}}\n", "check.sh": "echo it says no; exit 1\n"}, release, "sh check.sh ended with exit 1: it says no"},
 		{"a red test that no runner takes", add, map[string]string{"test/lib.js": "require('node:test')('a', () => { throw 1 });\nit('b', () => {});\n"}, release, "no runner of SE takes test/lib.js"},
-		{"code beside the commit", ":", map[string]string{"helper.go": "package m\n"}, release, "the release would lack 1 file of code"},
+		{"code beside the commit", "git add a_test.go && git commit -q -m x && git push -q origin main", map[string]string{"a_test.go": test(" helper() "), "helper.go": "package m\n\nfunc helper() {}\n"}, release, "the release suite failed: 1 of 1"},
+		{"a file that Git ignores", "git add a_test.go .gitignore && git commit -q -m x && git push -q origin main", map[string]string{"a_test.go": test(` if _, err := os.ReadFile("local.env"); err != nil { t.Fatal(err) } `), ".gitignore": "*.env\n", "local.env": "x\n"}, release, "without what Git does not have: local.env"},
+		{"an edit that is taken back", add, map[string]string{"a_test.go": red},
+			"cp a_test.go .git/red; cp .git/green a_test.go; git update-index --assume-unchanged a_test.go; " + release + "; n=$?; git update-index --no-assume-unchanged a_test.go; cp .git/red a_test.go; exit $n", "the release suite failed: 1 of 1"},
 		{"a red commit while it runs", add, map[string]string{"a_test.go": test(" time.Sleep(6 * time.Second) ")},
 			release + " > .git/out 2>&1 & sleep 3; echo 'package m' > c_test.go; git add c_test.go; git commit -q -m red; wait $!; n=$?; cat .git/out; exit $n", "HEAD moved while the release ran"},
 		{"work that is not on main", "git checkout -q -b w && git add b.txt && git commit -q -m x", map[string]string{"b.txt": "b\n"}, release, "not on main"},
@@ -238,10 +242,79 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		}
 		must("git checkout -q -f main && git reset -q --hard base && git clean -fdq && git push -q -f origin main && { git tag -d v9.0.0 2>&1; git branch -D release 2>&1 || true; }")
 	}
+	must("sh -c '(sleep 1; echo x > late.txt; sleep 1; rm late.txt)' > /dev/null 2>&1 &") // the person goes on working
 	if out, ok := sh("1", release); !ok || !strings.Contains(out, "needs the yes of a person") || !strings.Contains(out, "tests for another system or a build tag, not run: b_windows_test.go") {
 		t.Errorf("all is green: %v: %s", ok, out)
 	}
 	if out, _ := sh("", "git ls-remote -q --tags origin"); out != "" {
 		t.Errorf("a tag is out: %s", out)
+	}
+}
+
+// SE_REAL=1: a project in which all is green comes as far as the question, whatever its tests need: cgo, which SE's own runs do not have, once the
+// project names its command; and the packages of npm, which Git ignores. The copy in which the tests ran is gone after it.
+//
+// serves: F15.b
+func TestRealAnHonestProjectReleases(t *testing.T) {
+	r, sh, must := pushed(t)
+	write := func(name, text string) {
+		t.Helper()
+		p := filepath.Join(r.proj, name)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(p), 0o700), os.WriteFile(p, []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const settings = "project:\n  name: proj\nrule.chk-028.level: {value: \"off\", why: a test}\n"
+	release, tmp := "'"+filepath.ToSlash(r.se)+"' release", t.TempDir()
+	comes := func(what, want string) {
+		t.Helper()
+		if out, _ := sh("1", "SE_REAL= TMPDIR='"+filepath.ToSlash(tmp)+"' "+release); !strings.Contains(out, want) { // as a person calls it
+			t.Errorf("%s: want %q: %s", what, want, out)
+		}
+		if left, _ := filepath.Glob(filepath.Join(tmp, "se-release-*")); len(left) > 0 {
+			t.Errorf("%s: a copy stays: %q", what, left)
+		}
+		if out, _ := sh("", "git worktree list"); strings.Count(out, "\n") != 1 {
+			t.Errorf("%s: Git still knows the copy: %s", what, out)
+		}
+	}
+	write("se.yaml", settings)
+	write("go.mod", "module m\n\ngo 1.27\n")
+	write("a_test.go", "package m\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n")
+	write("c_test.go", "//go:build cgo\n\npackage m\n\nimport \"testing\"\n\nfunc TestC(t *testing.T) {}\n")
+	must("git add . && git commit -q -m 'feat: a' && git push -q origin main")
+	if _, err := exec.LookPath("gcc"); err == nil {
+		comes("a test with cgo", "go gave no result for TestC")
+		write("se.yaml", settings+"components: {se: {config: {sentinel: {tests.command: go test ./...}}}}\n")
+		must("git add . && git commit -q -m x && git push -q origin main")
+		comes("a test with cgo that the project runs itself", "needs the yes of a person")
+	}
+	must("git rm -q c_test.go && git commit -q -m x && git push -q origin main")
+	write("se.yaml", settings)
+	write(".gitignore", "*.env\n")
+	write("local.env", "x\n")
+	write("a_test.go", "package m\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {\n\tif _, err := os.Stat(\"local.env\"); err != nil {\n\t\tt.Fatal(err)\n\t}\n}\n")
+	must("git add . && git commit -q -m x && git push -q origin main")
+	comes("a test that needs a file which Git ignores", "without what Git does not have: local.env")
+	write("se.yaml", settings+"components: {se: {config: {sentinel: {release.copy: {value: \"off\", why: the tests need local.env}}}}}\n")
+	must("git add . && git commit -q -m x && git push -q origin main")
+	comes("the same in the folder itself", "the tests ran in the folder itself (release.copy), with what Git does not have: local.env")
+	write("a_test.go", "package m\n\nimport (\n\t\"testing\"\n\t\"time\"\n)\n\nfunc TestA(t *testing.T) { time.Sleep(3 * time.Second) }\n")
+	write("se.yaml", settings)
+	write(".gitignore", "node_modules/\n")
+	write("x.test.js", "test('x', () => {});\n")
+	write("node_modules/jest/bin/jest.js", `console.log(JSON.stringify({numTotalTests: 1, testResults: [{name: process.cwd() + "/x.test.js", status: "passed", message: "", assertionResults: [{fullName: "x", title: "x", status: "passed", failureMessages: []}]}]}))`)
+	must("git add . && git commit -q -m y && git push -q origin main")
+	copies := "'" + filepath.ToSlash(tmp) + "'/se-release-*"
+	sh("1", "SE_REAL= TMPDIR='"+filepath.ToSlash(tmp)+"' "+release+" > .git/out 2>&1 & for i in $(seq 100); do ls -d "+copies+" 2>&1 | grep -q cannot || break; sleep 0.1; done; kill -9 $!")
+	if left, _ := filepath.Glob(filepath.Join(tmp, "se-release-*")); len(left) != 1 {
+		t.Errorf("a killed release leaves %q; want its one copy", left)
+	}
+	must("git checkout -q -f main") // the next release says this way itself
+	if _, err := exec.LookPath("node"); err == nil {
+		comes("a project with the packages of npm", "needs the yes of a person")
+		if _, err := os.Stat(filepath.Join(r.proj, "node_modules/jest/bin/jest.js")); err != nil {
+			t.Errorf("the packages of the person: %v", err)
+		}
 	}
 }

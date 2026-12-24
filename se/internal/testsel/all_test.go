@@ -57,11 +57,14 @@ func TestAFilterInTheEnvironmentStopsARelease(t *testing.T) {
 		"-exec=true in GOFLAGS":                  {flags: "-exec=true"},
 		"go builds for windows/amd64":            {system: "windows"},
 		"PYTEST_ADDOPTS=-k ok can leave":         {pytest: "-k ok"},
-		"":                                       {flags: "-timeout=60m -mod=mod -p=2 -race"},
+		"":                                       {flags: "-timeout=60m -mod=mod -p=2 -race -ldflags=-s -vet=off -shuffle=on -parallel=2", pytest: "--color=yes --tb short -q"},
 	} {
 		x, tree, p, _ := goWorld(t)
 		var runs []string
 		p.TeachProgram("go", goPasses(&runs, nil))
+		p.TeachProgram("pytest", func([]string, string) sio.Result {
+			return sio.Result{Stdout: "PASSED tests/test_x.py::test_x\n1 passed in 0.01s\n"}
+		})
 		system := c.system
 		if system == "" {
 			system = "linux"
@@ -106,18 +109,27 @@ func TestTheCommandOfTheProjectRunsInARelease(t *testing.T) {
 	}
 }
 
-// A test file that no runner takes, and code of a language with no test, are named; a test of Go for another system is no fault.
+// A test file that no runner takes is named, whatever its language, and the release stops. What only looks like one does not stop it, and code of
+// a language with no test that ran has a line in the report.
 //
 // serves: F15.b
 func TestATestThatNobodyRunsIsNamed(t *testing.T) {
-	for p, c := range map[string]struct{ text, says string }{
-		"test/lib.js":          {"const test = require('node:test');\ntest('a', () => {});\n", "test/lib.js: tests not run: no runner of SE takes test/lib.js"},
-		"src/lib.test.mjs":     {"import test from 'node:test';\ntest('a', () => {});\n", "src/lib.test.mjs: tests not run"},
-		"app/tests.py":         {"class TestA(TestCase):\n    def test_a(self): pass\n", "app/tests.py: tests not run"},
-		"tool.py":              {"print(1)\n", "tool.py: tests not run: the project has python code, and SE found no test of it"},
-		"tests/conftest.py":    {"x = 1\n", "the project has python code"},
-		"a/a_windows_test.go":  {"package a\n\nimport \"testing\"\n\nfunc TestW(t *testing.T) {}\n", ""},
-		"a/testdata/b_test.go": {"package b\n\nfunc TestQ(t *testing.T) {}\n", ""},
+	for _, c := range []struct{ file, text, stops, untested string }{
+		{"test/lib.js", "const test = require('node:test');\ntest('a', () => {});\n", "test/lib.js", "javascript"},
+		{"src/lib.mjs", "import t from \"node:test\";\nt(\"a\", () => {});\n", "src/lib.mjs", ""},
+		{"src/lib.test.mjs", "import { expect } from 'x';\nit('a', () => {});\n", "src/lib.test.mjs", ""},
+		{"app/tests.py", "class TestA(TestCase):\n    def test_a(self): pass\n", "app/tests.py", "python"},
+		{"src/lib_test.cc", "TEST(A, B) {}\n", "src/lib_test.cc", ""},
+		{"src/FeeSpec.scala", "class FeeSpec\n", "src/FeeSpec.scala", ""},
+		{"tests/git.bats", "@test \"a\" {\n}\n", "tests/git.bats", ""},
+		{"tool.py", "print(1)\n", "", "python (tool.py)"},
+		{"tests/conftest.py", "import pytest\n@pytest.fixture\ndef test_client():\n    pass\n", "", "python"},
+		{"tests/helpers.py", "class BaseTest:\n    pass\n", "", "python"},
+		{"tests/data.py", "def testdata_path():\n    pass\n", "", "python"},
+		{"docs/page.js", "test('a')\n", "", ""},
+		{"testdata/x/b.js", "test('a')\n", "", ""},
+		{"notes/test_plan.md", "a plan\n", "", ""},
+		{"a/a_windows_test.go", "package a\n\nimport \"testing\"\n\nfunc TestW(t *testing.T) {}\n", "", ""},
 	} {
 		x, tree, prog, _ := goWorld(t)
 		var runs []string
@@ -126,23 +138,49 @@ func TestATestThatNobodyRunsIsNamed(t *testing.T) {
 		prog.TeachProgram("jest", func([]string, string) sio.Result {
 			return sio.Result{Stdout: `{"numTotalTests": 0, "testResults": []}`}
 		})
-		o, err := All(x, committed(t, x, tree, map[string]string{p: c.text}), "t1")
-		if got := red(o, err); (c.says == "") != (got == "") || !strings.Contains(got, c.says) {
-			t.Errorf("%s: %q; want %q", p, got, c.says)
+		o, err := All(x, committed(t, x, tree, map[string]string{c.file: c.text}), "t1")
+		want := ""
+		if c.stops != "" {
+			want = c.stops + ": tests not run: no runner of SE takes " + c.stops
 		}
-		if elsewhere := p == "a/a_windows_test.go"; elsewhere != slices.Contains(o.Elsewhere, p) {
-			t.Errorf("%s: for another system: %q", p, o.Elsewhere)
+		if got := red(o, err); got != want {
+			t.Errorf("%s: %q; want %q", c.file, got, want)
+		}
+		if got := strings.Join(o.Untested, ", "); !strings.Contains(got, c.untested) || (got == "") != (c.untested == "") {
+			t.Errorf("%s: the languages without a test are %q; want %q", c.file, got, c.untested)
+		}
+		if elsewhere := c.file == "a/a_windows_test.go"; elsewhere != slices.Contains(o.Elsewhere, c.file) {
+			t.Errorf("%s: for another system: %q", c.file, o.Elsewhere)
 		}
 	}
 }
 
-// A test that was to run and gave no result is not green.
+// A test that was to run and gave no result stops a release: nobody knows whether it passes. The project settles it with its own command, as
+// where a test needs cgo.
 func TestATestWithNoResultStopsARelease(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	p.TeachProgram("go", func([]string, string) sio.Result {
 		return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n" + `{"Action":"pass","Package":"m/a"}` + "\n" + `{"Action":"pass","Package":"m/b"}` + "\n"}
 	})
-	if got := red(All(x, committed(t, x, tree, nil), "t1")); !strings.Contains(got, "a/a_test.go::TestA2 gave no result") || !strings.Contains(got, "b/b_test.go::TestB gave no result") {
+	if got := red(All(x, committed(t, x, tree, nil), "t1")); !strings.Contains(got, "a/a_test.go: tests not run: go gave no result for TestA2") || !strings.Contains(got, "b/b_test.go: tests not run: go gave no result for TestB") {
 		t.Error(got)
+	}
+	p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{} })
+	fs := committed(t, x, tree, map[string]string{"se.yaml": "components: {se: {config: {sentinel: {tests.command: \"go test ./...\"}}}}\n"})
+	if o, err := All(x, fs, "t2"); red(o, err) != "" || !slices.Contains(o.NotRun, "a/a_test.go") {
+		t.Errorf("with the command of the project: %q, %q", red(o, err), o.NotRun)
+	}
+}
+
+// What the settings of pytest leave out has a line.
+func TestDeselectedTestsAreCounted(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	p.TeachProgram("pytest", func([]string, string) sio.Result {
+		return sio.Result{Stdout: "PASSED tests/test_x.py::test_x\n1 passed, 2 deselected in 0.01s\n"}
+	})
+	if o, err := All(x, committed(t, x, tree, map[string]string{"tests/test_x.py": "def test_x():\n    pass\n"}), "t1"); red(o, err) != "" || o.Deselected != 2 {
+		t.Errorf("%q, %d", red(o, err), o.Deselected)
 	}
 }

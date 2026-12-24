@@ -54,13 +54,10 @@ func TestAllSeesWhatATestReads(t *testing.T) {
 		t.Errorf("a test of the whole tree: %q", got)
 	}
 	files, _ := x.VCS.Files("HEAD")
-	if o, err := All(x, files, "t0"); err != nil || o.Reused != 0 { // the passes of se test are no word for a release
-		t.Errorf("the release suite: %+v %v", o, err)
-	}
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("the same files", false); err != nil {
 		t.Fatal(err)
 	}
-	if o, err := All(x, files, "t1"); err != nil || o.Reused != 2 {
+	if o, err := All(x, files, "t1"); err != nil || o.Reused != 0 || o.Passed != 2 { // no pass of se test is a word for a release
 		t.Errorf("the release suite after the commit: %+v %v", o, err)
 	}
 }
@@ -123,16 +120,13 @@ func TestAFailEndsTheKeptPass(t *testing.T) {
 	var runs []string
 	fail := map[string]bool{}
 	p.TeachProgram("go", goPasses(&runs, fail))
-	files, _ := x.VCS.Files("HEAD")
-	if _, err := All(x, files, "t1"); err != nil {
-		t.Fatal(err)
-	}
+	ranNow(x, &runs, "--all")
 	fail["m/b.TestB"] = true
 	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, nil, "another tree", nil, extra{}); err != nil || o.Failed != 1 {
 		t.Fatalf("%+v %v", o, err)
 	}
-	if o, err := All(x, files, "t2"); err != nil || o.Failed != 1 || o.Reused != 2 {
-		t.Errorf("%+v %v", o, err)
+	if got := ranNow(x, &runs, "--all"); !slices.Equal(got, []string{"test -json -count=1 -run ^(TestB)$ m/b"}) {
+		t.Errorf("after the fail: %q; want the failed test alone", got)
 	}
 }
 
@@ -266,9 +260,6 @@ func TestAReleaseTakesNoContractForTheCode(t *testing.T) {
 	files, _ := x.VCS.Files("HEAD")
 	if o, err := All(x, files, "t1"); err != nil || o.Passed != 2 {
 		t.Fatalf("%+v %v", o, err)
-	}
-	if o, err := All(x, files, "t1"); err != nil || o.Reused != 2 {
-		t.Errorf("a second release of the same tree reuses %d results, %v; want 2", o.Reused, err)
 	}
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// It does another thing.\n"))
 	b = "fail"

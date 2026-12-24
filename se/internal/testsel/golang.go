@@ -401,9 +401,6 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 		return s.passed[p]
 	}
 	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
-	if s.suite {                 // a release takes no contract for the code
-		modules = nil
-	}
 	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK, kept); err != nil {
 		return ran{}, err
 	}

@@ -44,7 +44,8 @@ func TestWhatComesWhileAReleaseRunsIsNotInIt(t *testing.T) {
 			x, tree, g, p := releaseWorld(t)
 			commit(t, tree, g, "notes/a.txt", "feat: a")
 			var term cli.Term
-			term.Out = &bytes.Buffer{}
+			var said bytes.Buffer
+			term.Out = &said
 			once := func() { c.do(t, tree, g) }
 			if term.In = (&meanwhile{once, strings.NewReader("y\n")}); when == "in the tests" {
 				term.In = strings.NewReader("y\n")
@@ -56,6 +57,9 @@ func TestWhatComesWhileAReleaseRunsIsNotInIt(t *testing.T) {
 			if err != nil || (c.says == "") != (len(tags) == 1) || !strings.Contains(a.Note.Cause, c.says) {
 				t.Errorf("%s %s: %+v, tags %v; want %q", name, when, a, tags, c.says)
 			}
+			if when == "in the tests" && c.says != "" && strings.Contains(said.String(), "Push and tag?") {
+				t.Errorf("%s %s: a release that must stop still asks", name, when)
+			}
 			if name == "a commit" && !strings.Contains(a.Note.Remedy, "git branch <name> ") {
 				t.Errorf("%s %s: the way on is %q", name, when, a.Note.Remedy)
 			}
@@ -63,15 +67,40 @@ func TestWhatComesWhileAReleaseRunsIsNotInIt(t *testing.T) {
 	}
 }
 
-// A file of code that Git does not know is there for the tests and not for who gets the release.
+// slips is a repository into which somebody commits after the last look of a release: before its record, or before its tag.
+type slips struct {
+	*vcs.Fake
+	before string
+	do     func()
+}
+
+func (l *slips) Commit(message string, ts sio.Trailers, paths []string) (string, error) {
+	if l.before == "the record" {
+		l.do()
+	}
+	return l.Fake.Commit(message, ts, paths)
+}
+
+func (l *slips) Tag(name, at, message string) error {
+	if l.before == "the tag" {
+		l.do()
+	}
+	return l.Fake.Tag(name, at, message)
+}
+
+// Between the last look and the tag nothing gets in either: the record must stand on the commit that was checked, and the tag names it.
 //
-// serves: F15.b
-func TestAReleaseLacksNoCodeThatTheTestsSee(t *testing.T) {
-	x, tree, g, _ := releaseWorld(t)
-	commit(t, tree, g, "notes/a.txt", "feat: a")
-	_ = tree.Seed("helper.go", []byte("package m\n"))
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the release would lack 1 file of code that the tests see here (helper.go)") {
-		t.Errorf("%+v", a)
+// serves: F15.e
+func TestNoCommitSlipsUnderTheTag(t *testing.T) {
+	for _, before := range []string{"the record", "the tag"} {
+		x, tree, g, _ := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		x.VCS = &slips{g, before, func() { commit(t, tree, g, "notes/b.txt", "feat: b") }}
+		a, _ := release(x, "y\n")
+		_, err := g.Show("v0.1.0", "notes/b.txt")
+		if tags, _ := g.Tags(); err == nil || (before == "the tag") != (len(tags) == 1) || before == "the record" && !strings.Contains(a.Note.Cause, "HEAD moved while the release ran") {
+			t.Errorf("before %s: %+v, tags %v; the commit that nobody checked is in it: %v", before, a, tags, err == nil)
+		}
 	}
 }
 

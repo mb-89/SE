@@ -7,32 +7,18 @@ import (
 	sio "se/internal/io"
 )
 
-// C32 use 4 (F15): a second release suite on the same inputs runs no test again: the passed results are reused.
-// A test that failed, or whose inputs changed, runs again.
-func TestAllReusesPassed(t *testing.T) {
-	x, tree, p, _ := goWorld(t)
+// A second release suite on the same files runs each test again: what a test rests on can be out of sight, as a variable.
+//
+// serves: F15.b
+func TestAReleaseRunsEachTest(t *testing.T) {
+	x, _, p, _ := goWorld(t)
 	var runs []string
-	p.TeachProgram("go", func(args []string, _ string) sio.Result {
-		runs = append(runs, strings.Join(args, " "))
-		out := `{"Action":"pass","Package":"m/a","Test":"TestA"}
-{"Action":"pass","Package":"m/a","Test":"TestA2"}
-{"Action":"pass","Package":"m/b","Test":"TestB"}
-`
-		return sio.Result{Stdout: out}
-	})
+	p.TeachProgram("go", goPasses(&runs, nil))
 	files, _ := x.VCS.Files("HEAD")
-	o, err := All(x, files, "t1")
-	if err != nil || o.Selected != 3 || o.Reused != 0 {
-		t.Fatalf("first: %+v %v", o, err)
-	}
-	o, err = All(x, files, "t1")
-	if err != nil || o.Selected != 3 || o.Passed != 3 || o.Reused != 3 || len(runs) != 1 {
-		t.Fatalf("second: %+v %v %q", o, err, runs)
-	}
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
-	o, err = All(x, files, "t2")
-	if err != nil || o.Reused != 1 || runs[len(runs)-1] != "test -json -count=1 m/a" {
-		t.Fatalf("changed: %+v %v %q", o, err, runs)
+	for n := range 2 {
+		if o, err := All(x, files, "t1"); err != nil || o.Passed != 3 || o.Reused != 0 || len(runs) != n+1 || runs[n] != "test -json -count=1 m/a m/b" {
+			t.Fatalf("run %d: %+v %v %q", n, o, err, runs)
+		}
 	}
 }
 
