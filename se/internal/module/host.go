@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/msg"
@@ -61,6 +62,20 @@ func (h Host) Refused(err error) {
 	what, _, _ := strings.Cut(r.Cause, ", ")
 	h.Finding(msg.Finding{ID: r.ID.String() + "@" + strings.ReplaceAll(what, " ", "-"), Rule: r.ID.String(), Severity: "warning",
 		Cause: r.Cause, Expectation: r.Expectation, Remedy: r.Remedy, Link: "se help " + r.ID.String()})
+}
+
+// Broke keeps the panic err of the work what, which no ask waits for, as a finding of the machine: the part goes on with its next work.
+func (h Host) Broke(what string, err error) {
+	if h.Finding != nil {
+		h.Finding(panicFinding(what, err))
+	}
+}
+
+func panicFinding(what string, err error) msg.Finding {
+	id := errid.HubPartPanic.String()
+	return msg.Finding{ID: id + "@" + what, Rule: id, Severity: "warning", Cause: what + " broke: " + err.Error(),
+		Expectation: "each part of SE serves while SE runs, and no work of one ends another", Remedy: "report this text as a fault of SE; if it stays, run RUNME setup repair",
+		Link: "se help " + id}
 }
 
 // IsProject says whether top holds an SE project (C13), by what the process remembers of its files.
@@ -261,11 +276,12 @@ func (r OpReply) Err() error {
 func Remote(l Link, env map[string]string) Host {
 	b := make([]byte, 4)
 	_, _ = rand.Read(b)
-	r := &remote{l: l, opens: map[string]*openPlace{}, prefix: hex.EncodeToString(b)}
+	finding := func(f msg.Finding) { b, _ := json.Marshal(f); _ = l.Publish(FindingSubject, b) }
+	r := &remote{l: l, broke: Host{Finding: finding}.Broke, opens: map[string]*openPlace{}, prefix: hex.EncodeToString(b)}
 	return Host{
 		Workspace: r.workspace,
 		Touch:     func() { _ = l.Publish(TouchSubject, nil) },
-		Finding:   func(f msg.Finding) { b, _ := json.Marshal(f); _ = l.Publish(FindingSubject, b) },
+		Finding:   finding,
 		Clear:     func(id string) { _ = l.Publish(ClearSubject, []byte(id)) },
 		Session: func(id string, open bool) { // with an answer: a hub that ends knows of it before the parts have stopped
 			_, _ = l.Request(SessionSubject, mustJSON(Session{ID: id, Open: open}), HostWait)
@@ -278,7 +294,8 @@ func Remote(l Link, env map[string]string) Host {
 // remote is the module host's side of Host.
 type remote struct {
 	l      Link
-	mu     sync.Mutex // held for a moment only: no starter runs under it
+	broke  func(what string, err error) // Host.Broke
+	mu     sync.Mutex                   // held for a moment only: no starter runs under it
 	starts []func(top string, h sio.Hub) func()
 	opens  map[string]*openPlace // the workspaces open now, by name
 	once   sync.Once
@@ -369,16 +386,25 @@ func (r *remote) start(w *openPlace) {
 		r.mu.Unlock()
 		if o.Run != w.run {
 			for _, stop := range slices.Backward(w.stops) {
-				stop()
+				r.caught("the stop of a part in "+o.Top, stop)
 			}
 			w.stops, w.ran, w.run = nil, 0, o.Run
 		}
 		for ; w.ran < len(starts); w.ran++ {
-			if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
-				w.stops = append(w.stops, stop)
-			}
+			r.caught("the start of a part in "+o.Top, func() {
+				if stop := starts[w.ran](o.Top, remoteHub{r: r, ws: o}); stop != nil {
+					w.stops = append(w.stops, stop)
+				}
+			})
 		}
 	})
+}
+
+// caught runs fn, the work what of one part: a panic of it ends no part of another module or project, and is told.
+func (r *remote) caught(what string, fn func()) {
+	if err := Caught(fn); err != nil {
+		r.broke(what, err)
+	}
 }
 
 // remoteHub is a workspace's hub through the forwarded subjects.
@@ -477,7 +503,7 @@ func (p remotePort) Watch(name string, fn func(sio.Value)) (func(), error) {
 		var r OpReply
 		if json.Unmarshal(b, &r) == nil {
 			if v, err := valueOf(name, r); err == nil {
-				fn(v)
+				p.r.caught("a reader of "+name+" in "+p.ws.Top, func() { fn(v) })
 			}
 		}
 		return nil
