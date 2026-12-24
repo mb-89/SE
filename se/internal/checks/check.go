@@ -641,7 +641,7 @@ func proseBreaks(_ sio.IO, t *checkRun, p string, b []byte) []finds.Finding {
 
 // issueRefs is the look of the package issuerefs (VC3.3, IF6) at the Markdown file p. It reads no issue and no forge.
 func issueRefs(_ sio.IO, t *checkRun, p string, b []byte) (out []finds.Finding) {
-	fs := []msg.Finding(nil)
+	var fs []msg.Finding
 	if a := t.told(p, b); a != nil {
 		fs = a.refs
 	} else {
