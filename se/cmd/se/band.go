@@ -33,7 +33,9 @@ func band(env map[string]string, door func() int, above *statusbar.Above) hub.Pa
 		notes := bandNotes(h.Memory, env, clock.Real{}, door)
 		h.Each(func(top string, hb sio.Hub) func() {
 			fs := disk(h.Memory, env, top) // once, not at each look: it parses the manifests of the modules
-			return feeder(clock.Real{}, notes, feedOf(fs), above.Take)(top, hb)
+			// below names a project with slashes, the hub as the system does
+			took := func(top string, f statusbar.Feed) error { return above.Take(filepath.ToSlash(top), f) }
+			return feeder(clock.Real{}, notes, feedOf(fs), took)(top, hb)
 		})
 		_ = above.Start()
 		return func() {}, nil
