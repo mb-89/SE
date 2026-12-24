@@ -71,12 +71,16 @@ func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 // comparing counts the compares of the files with an older commit: each starts programs.
 type comparing struct {
 	sio.VersionControl
-	n atomic.Int32
+	n    atomic.Int32
+	hold atomic.Pointer[func()] // called at each such compare; nil: nothing
 }
 
 func (g *comparing) Changed(base string) ([]string, error) {
 	if base != "HEAD" {
 		g.n.Add(1)
+		if hold := g.hold.Load(); hold != nil {
+			(*hold)()
+		}
 	}
 	return g.VersionControl.Changed(base)
 }

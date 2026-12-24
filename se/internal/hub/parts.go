@@ -58,6 +58,7 @@ type partHost struct {
 	endHost  func()                     // ends the module host, which then starts again
 	telling  sync.Mutex                 // held while tell runs: the last word is what is open now
 	tell     func(Left)                 // tells the module host what is open, for the hub after a crash; nil: nobody
+	ended    map[string]time.Time       // when a stuck part ended the module host last, by the ID of its fault
 	ofHost   []string                   // the critical findings that end when the module host serves again
 	again    chan stuck                 // the parts of this daemon that are stuck: it starts again
 }
@@ -80,8 +81,9 @@ func (s stuck) recovered() bool {
 }
 
 // fault gives the listener of the faults in the workspace ws. A fault is a finding of the machine. A stuck part is
-// ended with its process: the module host, or this daemon, and the hub or the program starts it again. The finding
-// names the workspace: the same part can be stuck in two of them, and come back in one.
+// ended with its process: the module host, or this daemon, and the hub or the program starts it again. A part that is
+// stuck again within againAfter keeps its process, for the other parts of it and for slow work. The finding names the
+// workspace: the same part can be stuck in two of them, and come back in one.
 func (p *partHost) fault(ws string) func(Fault) {
 	return func(f Fault) {
 		id, part := f.Name+"@"+ws, "the part that serves "+f.Name+" in "+ws
@@ -91,22 +93,42 @@ func (p *partHost) fault(ws string) func(Fault) {
 		}
 		why := part + " is stuck: " + f.Cause
 		told := faultFinding(string(errid.HubPartStuck), id, "critical", why)
-		if p.hosted != nil && p.hosted(ws, f.Name) {
+		hosted := p.hosted != nil && p.hosted(ws, f.Name)
+		if hosted && p.mayEnd(id, clock.Real{}.Now()) {
 			p.untilUp(told) // before the end of the process: the next one takes the finding back
 			p.endHost()
 			return
 		}
+		if hosted {
+			told.Cause += "; SE started it again once today, and now waits for its end"
+		}
 		p.finding(told)
 		go func() {
-			select {
-			case p.again <- stuck{ws, why, f.Back}: // it waits: the daemon takes one at a time
-			case <-f.Back:
+			if !hosted {
+				select {
+				case p.again <- stuck{ws, why, f.Back}: // it waits: the daemon takes one at a time
+				case <-f.Back:
+				}
 			}
 			<-f.Back
 			told.Severity, told.Cause = "warning", told.Cause+"; it came back later"
 			p.finding(told)
 		}()
 	}
+}
+
+// mayEnd says whether the stuck part id may end the module host at now, and notes that it does.
+func (p *partHost) mayEnd(id string, now time.Time) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if last, ok := p.ended[id]; ok && now.Sub(last) < againAfter {
+		return false
+	}
+	if p.ended == nil {
+		p.ended = map[string]time.Time{}
+	}
+	p.ended[id] = now
+	return true
 }
 
 // down tells that the module name ended by itself; broken: it stays down for now.
