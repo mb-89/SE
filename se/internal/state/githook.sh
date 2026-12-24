@@ -45,6 +45,7 @@ pre-push)
     case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
     case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
     # Git reads the trailers, as SE does: SE-Blessed : x is one too
+    ask sent "$1" "$new" "$old"
     yes=$(git log --format='%(trailers:only,unfold)' "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed *:') && ask blessed "$yes"
   done <<REFS
 $refs

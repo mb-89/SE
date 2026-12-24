@@ -25,7 +25,7 @@ func TestEachMethodOfADoorAsksTheGate(t *testing.T) {
 		want map[string]string
 	}{
 		{git{struct{ sio.VersionControl }{}, may}, map[string]string{"free": "Close",
-			"history": "Deepen Joins Log LogSince Newest Outgoing Search Trailed Unpushed",
+			"history": "Carries Deepen Joins Log LogSince Newest Outgoing Search Trailed Unpushed",
 			"vcs":     "Branch Branches Changed Cut DefaultBranch Files Head Meet Object PushRemote RemoteTags Remotes SameContent Shallow Show ShowRemote Staged Tags Tip Tips Tracked Uncommitted Unmerged Untracked",
 			"vcs!":    "AddRemote BranchDelete Checkout CheckoutNew Commit CommitEmpty FastForward Fetch Init Merge MergeInto New Push PushWithLease SetConfig SetHooks Stash Tag Unstage Unstash"}},
 		{files{nil, may, place{}}, map[string]string{"free": "Folder Holder In Owner Rel Within", "project-files": "List Look Read", "project-files!": "Append Head Remove RemoveAll Update Write"}},

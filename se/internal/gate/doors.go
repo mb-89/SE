@@ -80,6 +80,9 @@ func (g git) Joins(from, to, remote string, names sio.Names) ([]sio.Join, error)
 func (g git) Deepen(remote string, by int, cut []string) error {
 	return do(g.may, past("Deepen", remote), func() error { return g.VersionControl.Deepen(remote, by, cut) })
 }
+func (g git) Carries(remote, id, far string, most int) (sio.Cargo, error) {
+	return ask(g.may, past("Carries", remote), func() (sio.Cargo, error) { return g.VersionControl.Carries(remote, id, far, most) })
+}
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	return ask2(g.may, past("Outgoing", remote, ref), func() ([]string, []sio.Sent, error) { return g.VersionControl.Outgoing(remote, ref, most, wanted) })
 }
