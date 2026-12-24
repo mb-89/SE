@@ -103,8 +103,10 @@ func fixtureOf(f msg.Finding) string {
 func TestEveryRuleHasAnExpectation(t *testing.T) {
 	n := 0
 	for _, r := range fileRules(nil) {
-		if e, ok := finds.Expectation(r.id); !ok || strings.TrimSpace(e) == "" {
-			t.Errorf("the rule %s has no expectation", r.id)
+		for _, id := range r.ids() {
+			if e, ok := finds.Expectation(id); !ok || strings.TrimSpace(e) == "" {
+				t.Errorf("the rule %s has no expectation", id)
+			}
 		}
 		n++
 	}

@@ -17,7 +17,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/vc"
@@ -39,17 +38,9 @@ type checkRun struct {
 	was     map[string]*checkRun                    // the project at a commit of its past, by the commit (past)
 	before  *before                                 // the files of the commit that this run is on; nil: those of now
 	headID  string                                  // the head commit, once past asked for it
-	refs    issueRefsOf                             // what issuerefs found in the last file
 	levels  func(rule, given string) (string, bool) // of the settings, read once (level)
 	early   map[string]*early                       // what the texts alone say, by the file (ahead)
 	costs   *costs                                  // what each rule costs; nil: nobody asked (se check --cost)
-}
-
-// issueRefsOf is what issuerefs found in the text of one file, for the two rules that read it.
-type issueRefsOf struct {
-	path  string
-	text  []byte
-	found []msg.Finding
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -97,7 +88,7 @@ func (t *checkRun) gather(ps []string) {
 		}
 		b, err := t.Read(p)
 		if err != nil {
-			continue // checkFile tells it
+			continue // check tells it
 		}
 		t.Texts[p] = b
 		if md {

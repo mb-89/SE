@@ -16,8 +16,10 @@ import (
 // it reads the code of SE alone, which has no old place left.
 func TestANewRuleSparesTheOldPlaces(t *testing.T) {
 	for _, r := range fileRules(nil) {
-		if l := finds.Levels()[r.id]; (l == "error" || l == "critical") && r.places == nil && r.id != ErrRule {
-			t.Errorf("the rule %s stops a push for what stood in the project before it: give it places (olds.go)", r.id)
+		for _, id := range r.ids() {
+			if l := finds.Levels()[id]; (l == "error" || l == "critical") && r.places == nil && id != ErrRule {
+				t.Errorf("the rule %s stops a push for what stood in the project before it: give it places (olds.go)", id)
+			}
 		}
 	}
 }

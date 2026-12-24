@@ -6,10 +6,12 @@ package issuerefs
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
 
+	"se/internal/checks/finds"
 	"se/internal/errid"
 	"se/internal/msg"
 )
@@ -25,8 +27,11 @@ const (
 // minWords is the least count of words a sentence needs beside its references (R3).
 const minWords = 3
 
-// expectation is what both rules expect (IF6).
-const expectation = "the repository reads without the issues (IF6)"
+// expectation is what both rules expect (IF6), and remedy is the way out of both.
+const (
+	expectation = "the repository reads without the issues (IF6)"
+	remedy      = "say in the sentence what the issue says, and keep the reference only as a pointer; write a step as \"step 3\", with no #"
+)
 
 var (
 	// refs are the issue references (R1) that are no #<n>: a forge URL of an issue or pull request,
@@ -71,7 +76,7 @@ func Check(p string, data []byte) []msg.Finding {
 			continue
 		}
 		line := u.lines[loc[0][1]-1] // the line where the reference ends
-		f := finding(rule, p, line, cause)
+		f := finds.New(rule, "warning", p, line, "", cause, expectation, remedy)
 		if seen[f.ID] {
 			continue
 		}
@@ -152,23 +157,6 @@ func clip(s string) string {
 	return s
 }
 
-// finding gives one finding in the shape of CK1.1: its id is <rule>@<path>:<line>.
-func finding(rule, p string, line int, cause string) msg.Finding {
-	return msg.Finding{
-		Type: "finding", V: msg.Version("finding"),
-		ID:          fmt.Sprintf("%s@%s:%d", rule, p, line),
-		Rule:        rule,
-		Severity:    "warning",
-		Path:        p,
-		Line:        line,
-		Cause:       cause,
-		Expectation: expectation,
-		Remedy: "say in the sentence what the issue says, and keep the reference only as a pointer; " +
-			"write a step as \"step 3\", with no #",
-		Link: "se help " + rule,
-	}
-}
-
 // units cuts the document into the things to read, with front matter, fenced code and code spans taken out.
 func units(doc string) []unit {
 	lines := strings.Split(strings.ReplaceAll(doc, "\r\n", "\n"), "\n")
@@ -215,10 +203,10 @@ func units(doc string) []unit {
 			out = append(out, cells(t, n)...)
 		default:
 			body := marker.ReplaceAllString(l, "")
-			if body != l || isBlockStart(l) {
+			if body != l || heading.MatchString(l) {
 				flush()
 			}
-			block = append(block, unit{text: strings.TrimSpace(body), lines: fill(len(strings.TrimSpace(body)), n)})
+			block = append(block, unitOf(body, n))
 		}
 	}
 	flush()
@@ -229,9 +217,6 @@ func units(doc string) []unit {
 // "#116561" is no heading.
 var heading = regexp.MustCompile(`^\s*#{1,6}(?:\s|$)`)
 
-// isBlockStart tells whether a line begins its own block: a heading.
-func isBlockStart(l string) bool { return heading.MatchString(l) }
-
 // strip takes code spans out of a line (they are quoted, not prose; a span counts as one word) and turns links
 // into their text.
 func strip(l string) string {
@@ -239,23 +224,19 @@ func strip(l string) string {
 	return mdLink.ReplaceAllString(l, "$1")
 }
 
-func fill(n, line int) []int {
-	out := make([]int, n)
-	for i := range out {
-		out[i] = line
-	}
-	return out
+// unitOf gives the text s of the line as one thing to read.
+func unitOf(s string, line int) unit {
+	s = strings.TrimSpace(s)
+	return unit{text: s, lines: slices.Repeat([]int{line}, len(s))}
 }
 
 // cells gives the cells of a table row at line n; the separator row gives none.
 func cells(t string, n int) []unit {
 	var out []unit
 	for _, c := range strings.Split(strings.Trim(t, "|"), "|") {
-		c = strings.TrimSpace(c)
-		if strings.Trim(c, "-: ") == "" {
-			continue
+		if strings.Trim(c, "-: ") != "" {
+			out = append(out, unitOf(c, n))
 		}
-		out = append(out, unit{text: c, lines: fill(len(c), n)})
 	}
 	return out
 }

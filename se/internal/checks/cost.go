@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"se/internal/checks/finds"
-	"se/internal/checks/wording"
 	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -51,9 +50,6 @@ const (
 	readsFiles = "reads the files and asks the index"
 	looksAgain = "what to look at again"
 )
-
-// proseGroup names the prose rules together: they read a text in one go.
-func proseGroup() string { return strings.Join(wording.ProseRules(), " ") }
 
 // Costs is `se check --cost`: it checks the whole tree in this process, keeps nothing, and gives the time of each rule
 // with what it found, the dearest first. With the refusals and overrides of the retro it says whether a rule earns its keep.

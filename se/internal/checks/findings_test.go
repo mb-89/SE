@@ -1,7 +1,6 @@
 package checks
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -33,8 +32,8 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	run := newRun(x)
-	if _, ok, err := run.checkFile("", "ch6/contracts.json", true); !ok || !errors.Is(err, sio.ErrNotFound) {
-		t.Fatalf("%v %v", ok, err)
+	if res, err := run.check("", "ch6/contracts.json", true); res.Read != 0 || err != nil {
+		t.Fatalf("%+v %v", res, err)
 	}
 	if err := run.flush(false); err != nil {
 		t.Fatal(err)
@@ -70,10 +69,10 @@ func TestMissingFormatLine(t *testing.T) {
 		"modules.yaml":             "module: []\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		found, ok, _ := newRun(x).checkFile("", p, true)
-		if !ok || len(found) != 1 || found[0].Rule != "chk-038" || found[0].Severity != "error" ||
-			!strings.Contains(found[0].Cause, formatOf(resolve.BuiltinTable().Formats, p)) {
-			t.Errorf("%s: %+v", p, found)
+		res, _ := newRun(x).check("", p, true)
+		if res.Read != 1 || len(res.Found) != 1 || res.Found[0].Rule != "chk-038" || res.Found[0].Severity != "error" ||
+			!strings.Contains(res.Found[0].Cause, formatOf(resolve.BuiltinTable().Formats, p)) {
+			t.Errorf("%s: %+v", p, res.Found)
 		}
 	}
 	for p, text := range map[string]string{
@@ -82,8 +81,8 @@ func TestMissingFormatLine(t *testing.T) {
 		"modules.yaml":             "format: modules/1\n",
 	} {
 		_ = tree.Seed(p, []byte(text))
-		if found, ok, _ := newRun(x).checkFile("", p, true); !ok || len(found) != 0 {
-			t.Errorf("%s: %+v", p, found)
+		if res, _ := newRun(x).check("", p, true); res.Read != 1 || len(res.Found) != 0 {
+			t.Errorf("%s: %+v", p, res.Found)
 		}
 	}
 }
@@ -100,9 +99,9 @@ func TestCheckReadsItsSchema(t *testing.T) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	found, _, err := newRun(x).checkFile("", "ch6/contracts.json", true)
-	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
-		t.Fatalf("%+v %v", found, err)
+	res, err := newRun(x).check("", "ch6/contracts.json", true)
+	if err != nil || len(res.Found) != 1 || res.Found[0].Severity != "warning" {
+		t.Fatalf("%+v %v", res.Found, err)
 	}
 }
 
@@ -135,7 +134,7 @@ func TestSettingsReadOnce(t *testing.T) {
 	}
 	c := &counting{VersionControl: g}
 	x := sio.IO{Files: tree, VCS: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
-	if _, _, err := newRun(x).checkFile("", "ch6/contracts.json", true); err != nil {
+	if _, err := newRun(x).check("", "ch6/contracts.json", true); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(strings.Join(c.calls, ","), "show") { // chk-035 lists the tree, but reads no file from Git

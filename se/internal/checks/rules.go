@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -252,16 +251,14 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []finds.Finding {
 // untested is chk-035 (C17, F39): each contract use and error of the project's contracts that no test names in a
 // comment line `serves: <C..>.u<n>`.
 func untested(_ sio.IO, t *checkRun, _ string, b []byte) []finds.Finding {
-	var doc struct {
-		Contracts map[string]struct{ Uses, Errors []string } `json:"contracts"`
-	}
-	if json.Unmarshal(b, &doc) != nil {
+	of, ids := contracts(b)
+	if len(ids) == 0 {
 		return nil
 	}
 	served := t.serves()
 	var out []finds.Finding
-	for _, id := range slices.Sorted(maps.Keys(doc.Contracts)) {
-		c := doc.Contracts[id]
+	for _, id := range ids {
+		c := of[id]
 		for _, l := range []struct {
 			kind string
 			n    int

@@ -1,11 +1,11 @@
 package checks
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
 	"se/internal/checks/finds"
-	"se/internal/checks/wording"
 	sio "se/internal/io"
 	"se/internal/items"
 )
@@ -48,16 +48,14 @@ func NewIn(x sio.IO, p, text string, rules []string) (out []finds.Finding) {
 
 // breaks runs those of the rules that can look before a write (rule.before) on the bytes b of the file p, and keeps nothing.
 func (t *checkRun) breaks(p string, b []byte, rules []string) (out []finds.Finding) {
-	if isProse(t.X, p) {
-		out = slices.DeleteFunc(wording.Check(b), func(f finds.Finding) bool { return !slices.Contains(rules, f.Rule) })
-	}
 	for _, r := range fileRules(t.formats) {
-		if !r.before() || !slices.Contains(rules, r.id) || !r.reads(p) {
+		if !r.before() || !slices.ContainsFunc(r.ids(), func(id string) bool { return slices.Contains(rules, id) }) || !r.reads(p) {
 			continue
 		}
 		for _, f := range r.find(t.X, t, p, b) {
-			f.Rule = r.id
-			out = append(out, f)
+			if f.Rule = cmp.Or(f.Rule, r.id); slices.Contains(rules, f.Rule) {
+				out = append(out, f)
+			}
 		}
 	}
 	return out
