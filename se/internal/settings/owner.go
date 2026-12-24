@@ -165,6 +165,12 @@ func pace(err error) time.Duration {
 // Follow writes settings/effective again when a settings file changed since the last write. A reader that calls it
 // first gets each setting as the person last made it.
 func (o *Service) Follow() error {
+	_, err := o.follow(false)
+	return err
+}
+
+// follow is Follow, which gives the layers of the files it read too: always with want, else only when a file changed.
+func (o *Service) follow(want bool) (l layers, err error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	files := o.files()
@@ -173,17 +179,16 @@ func (o *Service) Follow() error {
 		_, _ = fmt.Fprintf(sum, "%s\x00%s\x00%v", f.path, f.data, f.err)
 	}
 	now := hex.EncodeToString(sum.Sum(nil))
-	if now == o.last {
-		return nil
+	if now == o.last && !want {
+		return l, nil
 	}
-	l, err := o.layers(files)
-	if err != nil {
-		return err
+	if l, err = o.layers(files); err != nil || now == o.last {
+		return l, err
 	}
 	ss, probs := l.effective()
 	ms := messages(ss)
 	if err := o.Port.Write(Name, ms...); err != nil {
-		return err
+		return l, err
 	}
 	found := notInForce(probs)
 	if len(files) > 0 && files[0].err == nil && sio.MarkOf(files[0].data) == sio.Unmarked {
@@ -196,10 +201,10 @@ func (o *Service) Follow() error {
 		return !on
 	})
 	if err := o.Port.Write(FindingsName, found...); err != nil {
-		return err
+		return l, err
 	}
 	o.last = now
-	return nil
+	return l, nil
 }
 
 // file is a settings file as it is on disk; err is set when it is there and cannot be read.
