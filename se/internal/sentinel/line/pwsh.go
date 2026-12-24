@@ -3,6 +3,8 @@ package line
 import (
 	"regexp"
 	"strings"
+
+	"se/internal/sentinel/shell"
 )
 
 // FromPwsh gives a line of PowerShell as bash would have it, as far as the reader needs it: slashes for backslashes, a backslash for the
@@ -13,14 +15,14 @@ func FromPwsh(s string) string {
 	s = pwshEnv.ReplaceAllString(s, "$${$1}")
 	s = pwshOption.ReplaceAllStringFunc(s, strings.ToLower)
 	s = pwshValue.ReplaceAllStringFunc(s, func(w string) string { // cp a (New-TemporaryFile): a command gives the value
-		if oneOf("if elseif while until for foreach switch return param", strings.ToLower(strings.Fields(w)[0])) {
+		if shell.OneOf("if elseif while until for foreach switch return param", strings.ToLower(strings.Fields(w)[0])) {
 			return w
 		}
 		return w[:len(w)-1] + "$("
 	})
 	s = pwshTakes.ReplaceAllStringFunc(s, func(w string) string {
 		m := pwshTakes.FindStringSubmatch(w)
-		if oneOf("move-item mi move mv", strings.ToLower(m[2])) {
+		if shell.OneOf("move-item mi move mv", strings.ToLower(m[2])) {
 			return m[1] + "mv" + pwshWords.ReplaceAllString(m[3], " ")
 		}
 		return m[1] + "rm" + m[3]

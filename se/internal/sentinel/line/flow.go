@@ -28,7 +28,7 @@ func PersonAct(words []string) string {
 		}
 		return ""
 	}
-	if !oneOf("node nodejs bun deno npx bunx npm pnpm yarn tsx", shell.Program(words[0])) && !flowFile(words[0]) {
+	if !shell.OneOf("node nodejs bun deno npx bunx npm pnpm yarn tsx", shell.Program(words[0])) && !flowFile(words[0]) {
 		return ""
 	}
 	from := slices.IndexFunc(words, func(w string) bool { return flowFile(w) || w == "-" }) // "-": the file comes on standard input
@@ -63,9 +63,9 @@ func SkipsHooks(words []string) string {
 		return ""
 	}
 	sub, rest, _ := gitSub(words[1:])
-	switch c := (grammar{short: "mFCct", optional: "uS", long: "message file author date template reuse-message " +
-		"reedit-message fixup squash cleanup trailer pathspec-from-file"}).read(rest); {
-	case sub == "commit" && c.has("n"):
+	switch c := (shell.Grammar{Short: "mFCct", Optional: "uS", Long: "message file author date template reuse-message " +
+		"reedit-message fixup squash cleanup trailer pathspec-from-file"}).Read(rest); {
+	case sub == "commit" && c.Has("n"):
 		return "git commit -n skips the hooks of Git that judge a commit"
 	case sub == "update-ref" && slices.ContainsFunc(rest, func(w string) bool { return strings.HasPrefix(w, "refs/remotes/") || w == "ORIG_HEAD" }):
 		return "git update-ref writes by hand what the hooks of Git take for the state of the remote, or for the commit before"
@@ -80,7 +80,7 @@ func Records(words []string, line string, commits bool) []string {
 		return nil
 	}
 	sub, _, _ := gitSub(words[1:])
-	if !oneOf("tag notes commit-tree", sub) && (!commits || sub != "commit") {
+	if !shell.OneOf("tag notes commit-tree", sub) && (!commits || sub != "commit") {
 		return nil
 	}
 	var out []string
@@ -104,11 +104,11 @@ func Unmasks(words []string, vars map[string]string) bool {
 	}
 	marks := slices.ContainsFunc(sio.Marks(), gone)
 	switch p := shell.Program(words[0]); {
-	case oneOf("script expect unbuffer tmux screen dtach abduco winpty se", p):
+	case shell.OneOf("script expect unbuffer tmux screen dtach abduco winpty se", p):
 		return marks
 	case p == "node": // the flow tool takes CLAUDECODE for the mark
 		return gone("CLAUDECODE")
-	case oneOf("sh bash zsh dash ksh pwsh", p):
+	case shell.OneOf("sh bash zsh dash ksh pwsh", p):
 		_, inline := shell.Wrapped(words)
 		return (marks || gone("CLAUDECODE")) && !inline && slices.ContainsFunc(words[1:], func(w string) bool { return !strings.HasPrefix(w, "-") })
 	}

@@ -41,14 +41,14 @@ func (r Ran) Pushed() (Push, bool) {
 	if sub != "push" {
 		return Push{}, false
 	}
-	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
-	if c.has("d", "delete", "n", "dry-run") {
+	c := shell.Grammar{Short: "o", Long: "push-option repo receive-pack exec"}.Read(rest)
+	if c.Has("d", "delete", "n", "dry-run") {
 		return Push{}, false
 	}
-	p := Push{All: c.has("all", "branches", "mirror"), Tags: c.has("tags", "mirror", "follow-tags")}
-	plain := c.plain
-	if c.has("repo") {
-		p.Remote = c.last("repo")
+	p := Push{All: c.Has("all", "branches", "mirror"), Tags: c.Has("tags", "mirror", "follow-tags")}
+	plain := c.Plain
+	if c.Has("repo") {
+		p.Remote = c.Last("repo")
 	} else if len(plain) > 0 {
 		p.Remote, plain = plain[0], plain[1:]
 	}
@@ -68,7 +68,7 @@ func (r Ran) Pushed() (Push, bool) {
 			p.Refs, p.To = append(p.Refs, src), append(p.To, cmp.Or(dst, src))
 		}
 	}
-	if len(plain) == 0 && !p.All && !c.has("tags") {
+	if len(plain) == 0 && !p.All && !c.Has("tags") {
 		p.Refs, p.To = []string{"HEAD"}, []string{"HEAD"}
 	}
 	if n := len(p.Refs); n > 0 {
@@ -96,8 +96,8 @@ func (r Ran) Makes() bool {
 		return false
 	}
 	sub, rest, _ := gitSub(r.Args[1:])
-	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
-		oneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
+	return shell.OneOf("commit am rebase commit-tree update-ref fast-import filter-branch merge cherry-pick revert pull reset", sub) ||
+		shell.OneOf("branch checkout switch tag", sub) && gitWritesIn(r.Args) && len(rest) > 0
 }
 
 // Said is one text that a command sends: its words, or the file that holds them ("-" for standard input), and the name of the
@@ -208,26 +208,26 @@ func (r Ran) Branch(on, dev string, is func(string) bool) string {
 		return on
 	}
 	sub, rest, _ := gitSub(r.Args[1:])
-	c := grammar{short: "bBcC", long: "orphan create force-create conflict pathspec-from-file"}.read(rest)
+	c := shell.Grammar{Short: "bBcC", Long: "orphan create force-create conflict pathspec-from-file"}.Read(rest)
 	switch {
-	case sub == "symbolic-ref" && len(c.plain) > 1:
-		return strings.TrimPrefix(c.plain[1], "refs/heads/")
+	case sub == "symbolic-ref" && len(c.Plain) > 1:
+		return strings.TrimPrefix(c.Plain[1], "refs/heads/")
 	case sub != "checkout" && sub != "switch":
 		return on
 	}
-	to := cmp.Or(c.last("b", "c", "orphan", "create"), c.last("B", "C", "force-create"))
+	to := cmp.Or(c.Last("b", "c", "orphan", "create"), c.Last("B", "C", "force-create"))
 	switch {
 	case to != "" && isKnown(to):
-		if !c.has("B", "C", "force-create") && is(to) { // it is there, so Git refuses to make it
+		if !c.Has("B", "C", "force-create") && is(to) { // it is there, so Git refuses to make it
 			return on
 		}
 		return to
-	case to == "" && (len(c.plain) != 1 || c.dashed): // the files of a branch, or nothing
+	case to == "" && (len(c.Plain) != 1 || c.Dashed): // the files of a branch, or nothing
 		return on
-	case to != "" || c.plain[0] == "-" || !isKnown(c.plain[0]):
+	case to != "" || c.Plain[0] == "-" || !isKnown(c.Plain[0]):
 		return dev
-	case c.plain[0] == dev || is(c.plain[0]):
-		return c.plain[0]
+	case c.Plain[0] == dev || is(c.Plain[0]):
+		return c.Plain[0]
 	}
 	return on // a file, or a commit
 }

@@ -14,14 +14,14 @@ import (
 
 // gitReads are the git subcommands that only read.
 func gitReads(w string) bool {
-	return oneOf("status log diff show rev-parse ls-files blame grep cat-file rev-list for-each-ref describe "+
+	return shell.OneOf("status log diff show rev-parse ls-files blame grep cat-file rev-list for-each-ref describe "+
 		"shortlog ls-tree ls-remote merge-base show-ref name-rev count-objects check-ignore check-attr diff-tree "+
 		"diff-files diff-index whatchanged cherry var version help", w)
 }
 
 // gitValued are git's options before the subcommand that take a value in the next word.
 func gitValued(a string) bool {
-	return oneOf("-C -c --git-dir --work-tree --namespace --super-prefix --attr-source", a)
+	return shell.OneOf("-C -c --git-dir --work-tree --namespace --super-prefix --attr-source", a)
 }
 
 // gitCall is a git command read past git's own options: its subcommand and the arguments after it, the settings
@@ -98,31 +98,31 @@ func gitPlaces(args []string, vars map[string]string) []string {
 // (--global, --system, --file), the file of --output (diff, log, show).
 func gitTargets(args []string, vars map[string]string) []string {
 	sub, rest, _ := gitSub(args[1:])
-	g := grammar{long: "output"}
+	g := shell.Grammar{Long: "output"}
 	switch sub {
 	case "init":
-		g = grammar{short: "b", long: "output separate-git-dir template object-format ref-format initial-branch"}
+		g = shell.Grammar{Short: "b", Long: "output separate-git-dir template object-format ref-format initial-branch"}
 	case "config":
-		g = grammar{short: "f", long: "output file blob type default comment value"}
+		g = shell.Grammar{Short: "f", Long: "output file blob type default comment value"}
 	}
-	c := g.read(rest)
-	targets := c.values("output")
+	c := g.Read(rest)
+	targets := c.Values("output")
 	if sub == "config" {
-		targets = append(targets, c.values("f", "file")...)
+		targets = append(targets, c.Values("f", "file")...)
 	}
 	switch {
 	case sub == "init":
-		targets = append(targets, c.values("separate-git-dir")...)
-		if len(c.plain) > 0 {
-			targets = append(targets, c.plain[0])
+		targets = append(targets, c.Values("separate-git-dir")...)
+		if len(c.Plain) > 0 {
+			targets = append(targets, c.Plain[0])
 		}
 	case sub == "config" && !configWrites(rest):
 		targets = nil
-	case sub == "config" && c.has("global"):
+	case sub == "config" && c.Has("global"):
 		if f := cmp.Or(vars["GIT_CONFIG_GLOBAL"], path.Join(vars["HOME"], ".gitconfig")); isAbs(f) {
 			targets = append(targets, f)
 		}
-	case sub == "config" && c.has("system"):
+	case sub == "config" && c.Has("system"):
 		targets = append(targets, cmp.Or(vars["GIT_CONFIG_SYSTEM"], "/etc/gitconfig"))
 	}
 	return targets
@@ -162,16 +162,16 @@ func listWrites(rest []string, writes, lists, valued string) bool {
 	for i := 0; i < len(rest); i++ {
 		a, _, _ := strings.Cut(rest[i], "=")
 		switch {
-		case oneOf(writes, a):
+		case shell.OneOf(writes, a):
 			return true
-		case oneOf(lists, a) || strings.HasPrefix(a, "-n"):
+		case shell.OneOf(lists, a) || strings.HasPrefix(a, "-n"):
 			listed = true
 		case a == "--":
 			return i+1 < len(rest) && !listed
 		case !strings.HasPrefix(a, "-"):
 			named = true
 		}
-		if oneOf(valued, rest[i]) {
+		if shell.OneOf(valued, rest[i]) {
 			i++
 		}
 	}
@@ -185,18 +185,18 @@ func configWrites(rest []string) bool {
 	for i := 0; i < len(rest); i++ {
 		a := rest[i]
 		switch {
-		case oneOf("--add --unset --unset-all --replace-all --rename-section --remove-section -e --edit", a):
+		case shell.OneOf("--add --unset --unset-all --replace-all --rename-section --remove-section -e --edit", a):
 			return true
-		case oneOf("--get --get-all --get-regexp --get-urlmatch --get-color --get-colorbool -l --list", a):
+		case shell.OneOf("--get --get-all --get-regexp --get-urlmatch --get-color --get-colorbool -l --list", a):
 			return false
-		case oneOf("-f --file --blob --type --default --comment --value", a):
+		case shell.OneOf("-f --file --blob --type --default --comment --value", a):
 			i++
 		case !strings.HasPrefix(a, "-"):
 			plain = append(plain, a)
 		}
 	}
-	if len(plain) > 0 && oneOf("list get set unset rename-section remove-section edit", plain[0]) {
-		return !oneOf("list get", plain[0])
+	if len(plain) > 0 && shell.OneOf("list get set unset rename-section remove-section edit", plain[0]) {
+		return !shell.OneOf("list get", plain[0])
 	}
 	return len(plain) > 1
 }
@@ -214,18 +214,18 @@ func gitWrites(args []string) []string {
 	if !ok {
 		return nil
 	}
-	c := grammar{short: short, long: "source orphan"}.read(rest)
-	if sub == "restore" && c.has("S", "staged") && !c.has("W", "worktree") || sub == "rm" && c.has("cached") {
+	c := shell.Grammar{Short: short, Long: "source orphan"}.Read(rest)
+	if sub == "restore" && c.Has("S", "staged") && !c.Has("W", "worktree") || sub == "rm" && c.Has("cached") {
 		return nil
 	}
-	return c.plain
+	return c.Plain
 }
 
 // gitEmpties says whether a git command takes the untracked files of its folder: git stash --all, git clean -d
 // with -x or -X (not --dry-run).
 func gitEmpties(args []string) bool {
 	sub, rest, _ := gitSub(args[1:])
-	c := grammar{}.read(rest)
-	stash := sub == "stash" && (len(rest) == 0 || oneOf("push save", rest[0]) || strings.HasPrefix(rest[0], "-"))
-	return stash && c.has("a", "all") || sub == "clean" && c.has("d") && c.has("x", "X") && !c.has("n", "dry-run")
+	c := shell.Grammar{}.Read(rest)
+	stash := sub == "stash" && (len(rest) == 0 || shell.OneOf("push save", rest[0]) || strings.HasPrefix(rest[0], "-"))
+	return stash && c.Has("a", "all") || sub == "clean" && c.Has("d") && c.Has("x", "X") && !c.Has("n", "dry-run")
 }

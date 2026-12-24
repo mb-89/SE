@@ -21,7 +21,7 @@ import (
 
 // quiet are the redirect targets that write no file.
 func quiet(w string) bool {
-	return oneOf("/dev/null /dev/stdout /dev/stderr /dev/tty", w)
+	return shell.OneOf("/dev/null /dev/stdout /dev/stderr /dev/tty", w)
 }
 
 // maxDepth bounds the shells within shells the sentinel reads (sh -c "sh -c '...'").
@@ -486,22 +486,22 @@ func (rd *Reading) git(at string, args []string, vars map[string]string) {
 // or all with --all and no path. A path that the sentinel cannot read is left out.
 func (rd *Reading) adds(at string, args []string) {
 	sub, rest, _ := gitSub(args[1:])
-	to, g, all := &rd.Adds, grammar{long: "chmod pathspec-from-file"}, []string{"A", "all"}
+	to, g, all := &rd.Adds, shell.Grammar{Long: "chmod pathspec-from-file"}, []string{"A", "all"}
 	switch sub {
 	case "add", "stage":
-		if g.read(rest).has("u", "update") {
+		if g.Read(rest).Has("u", "update") {
 			to, all = &rd.Updates, []string{"u", "update"}
 		}
 	case "commit":
-		to, g, all = &rd.Updates, grammar{short: "mFCct", long: "message file reuse-message reedit-message template author date fixup squash cleanup"}, []string{"a", "all"}
+		to, g, all = &rd.Updates, shell.Grammar{Short: "mFCct", Long: "message file reuse-message reedit-message template author date fixup squash cleanup"}, []string{"a", "all"}
 	default:
 		return
 	}
-	c := g.read(rest)
-	if len(c.plain) == 0 && c.has(all...) {
+	c := g.Read(rest)
+	if len(c.Plain) == 0 && c.Has(all...) {
 		*to = append(*to, ".")
 	}
-	for _, p := range c.plain {
+	for _, p := range c.Plain {
 		if !isKnown(p) {
 			continue
 		}
@@ -511,7 +511,7 @@ func (rd *Reading) adds(at string, args []string) {
 		}
 		if q, ok := rd.rel(join(at, p)); ok {
 			*to = append(*to, q)
-			if to == &rd.Adds && c.has("f", "force") {
+			if to == &rd.Adds && c.Has("f", "force") {
 				rd.Forced = append(rd.Forced, q)
 			}
 		}
@@ -537,53 +537,23 @@ func Takes(adds []string, p string) bool {
 }
 
 // strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
-// assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
-// its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
-// command to, in their order; outs are the files `time -o` (--output) writes.
+// assignments and the duration of timeout (shell.Strip). The assignments go into vars; `env -u` removes one. chdirs are the folders
+// `env -C` and `sudo -D` (--chdir) move the command to, in their order; outs are the files `time -o` (--output) writes.
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
-	for len(args) > 0 && !shell.Looked(args) {
-		prog := shell.Program(args[0])
-		g := grammars()[prog]
-		if !g.prefix {
-			break
+	rest = shell.Strip(args, func(prog string, o shell.Opt) {
+		switch {
+		case o.Name == "=":
+			k, v, _ := strings.Cut(o.Value, "=")
+			vars[k] = v
+		case o.Name == "u" || o.Name == "unset":
+			delete(vars, o.Value)
+		case o.Name == "chdir" || prog == "env" && o.Name == "C" || prog == "sudo" && o.Name == "D":
+			chdirs = append(chdirs, o.Value)
+		case prog == "time" && (o.Name == "o" || o.Name == "output"):
+			outs = append(outs, o.Value)
 		}
-		args = args[1:]
-		duration := prog == "timeout"
-	options:
-		for len(args) > 0 {
-			opts, n := g.option(args)
-			if args[0] == "-" || args[0] == "--" {
-				n = 1
-			}
-			if n > 0 {
-				args = args[n:]
-				for _, o := range opts {
-					switch {
-					case o.name == "u" || o.name == "unset":
-						delete(vars, o.value)
-					case o.name == "S" || o.name == "split-string":
-						args = append(strings.Fields(o.value), args...)
-					case o.name == "chdir" || prog == "env" && o.name == "C" || prog == "sudo" && o.name == "D":
-						chdirs = append(chdirs, o.value)
-					case prog == "time" && (o.name == "o" || o.name == "output"):
-						outs = append(outs, o.value)
-					}
-				}
-				continue
-			}
-			k, v, isSet := assignment(args[0])
-			switch {
-			case isSet:
-				vars[k] = v
-			case duration:
-				duration = false
-			default:
-				break options // the program
-			}
-			args = args[1:]
-		}
-	}
-	return args, chdirs, outs
+	})
+	return rest, chdirs, outs
 }
 
 // unknownDir is the folder of a line after a cd the sentinel cannot follow (cd -, cd with no HOME known).

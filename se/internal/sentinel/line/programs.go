@@ -26,25 +26,25 @@ func effects(args []string) effect {
 		return effect{}
 	}
 	prog := shell.Program(args[0])
-	g := grammars()[prog]
+	g := shell.Grammars()[prog]
 	if prog == "tar" {
-		args = append(args[:1:1], unbundled(args[1:], g.short)...)
+		args = append(args[:1:1], unbundled(args[1:], g.Short)...)
 	}
-	c := g.read(args[1:])
+	c := g.Read(args[1:])
 	var ef effect
 	switch prog {
 	case "cp", "mv", "ln", "install", "rsync":
 		ef = copied(prog, c)
 	case "tee", "truncate", "touch", "mkdir", "rmdir", "shred":
-		ef.writes = c.plain
+		ef.writes = c.Plain
 	case "rm":
-		ef.writes, ef.trees, ef.gone = c.plain, folders(nil, false, c.plain...), c.plain
+		ef.writes, ef.trees, ef.gone = c.Plain, folders(nil, false, c.Plain...), c.Plain
 	case "chmod", "chown", "chgrp":
-		if len(c.plain) > 0 {
-			ef.writes = c.plain[1:] // the mode or the owner
+		if len(c.Plain) > 0 {
+			ef.writes = c.Plain[1:] // the mode or the owner
 		}
 	case "dd":
-		for _, a := range c.plain {
+		for _, a := range c.Plain {
 			if f, ok := strings.CutPrefix(a, "of="); ok {
 				ef.writes = []string{f}
 				break
@@ -63,10 +63,10 @@ func effects(args []string) effect {
 	case "find":
 		ef = found(args)
 	case "sort":
-		ef.writes = c.values("o", "output")
+		ef.writes = c.Values("o", "output")
 	case "uniq":
-		if len(c.plain) > 1 {
-			ef.writes = c.plain[1:2]
+		if len(c.Plain) > 1 {
+			ef.writes = c.Plain[1:2]
 		}
 	}
 	return ef
@@ -76,21 +76,21 @@ func effects(args []string) effect {
 // name in a folder destination, or the files in the -t folder; mv removes its sources, install -d makes folders.
 // cp -s and -l, ln and rsync --link-dest make links; mv, rsync --remove-source-files and rsync --delete may empty
 // folders.
-func copied(prog string, c command) effect {
+func copied(prog string, c shell.Command) effect {
 	var ef effect
-	if prog == "install" && c.has("d", "directory") {
-		ef.writes = c.plain
+	if prog == "install" && c.Has("d", "directory") {
+		ef.writes = c.Plain
 		return ef
 	}
-	folder := c.last("t", "target-directory")
-	sources, dest := c.plain, folder
+	folder := c.Last("t", "target-directory")
+	sources, dest := c.Plain, folder
 	if folder == "" {
-		if len(c.plain) == 0 {
+		if len(c.Plain) == 0 {
 			return ef
 		}
-		sources, dest = c.plain[:len(c.plain)-1], c.plain[len(c.plain)-1]
-		if prog == "ln" && len(c.plain) == 1 {
-			sources, dest = c.plain, "."
+		sources, dest = c.Plain[:len(c.Plain)-1], c.Plain[len(c.Plain)-1]
+		if prog == "ln" && len(c.Plain) == 1 {
+			sources, dest = c.Plain, "."
 		}
 	}
 	into := folder != "" || strings.HasSuffix(dest, "/") || path.Base(path.Clean(dest)) == "." || path.Clean(dest) == ".."
@@ -104,21 +104,21 @@ func copied(prog string, c command) effect {
 	case "mv":
 		ef.writes, ef.trees, ef.gone = append(ef.writes, sources...), folders(nil, false, sources...), sources
 	case "rsync":
-		if c.has("remove-source-files") {
+		if c.Has("remove-source-files") {
 			ef.trees = folders(nil, false, sources...)
 		}
-		for _, o := range c.opts {
-			if strings.HasPrefix(o.name, "del") {
+		for _, o := range c.Opts {
+			if strings.HasPrefix(o.Name, "del") {
 				ef.trees = append(ef.trees, folders(nil, false, dest)...)
 				break
 			}
 		}
-		for _, d := range c.values("link-dest") {
+		for _, d := range c.Values("link-dest") {
 			ef.links = append(ef.links, [2]string{dest, join(dest, d)})
 		}
 	}
-	symbolic := prog != "rsync" && c.has("s", "symbolic", "symbolic-link")
-	if hard := prog == "ln" || prog == "cp" && c.has("l", "link"); symbolic || hard {
+	symbolic := prog != "rsync" && c.Has("s", "symbolic", "symbolic-link")
+	if hard := prog == "ln" || prog == "cp" && c.Has("l", "link"); symbolic || hard {
 		for _, s := range sources {
 			link := dest
 			if into || len(sources) > 1 {
@@ -159,23 +159,23 @@ func remote(url string) string {
 
 // curl gives the files curl writes: -o/--output (in --output-dir), -O/--remote-name (the URL's file name),
 // -D/--dump-header, -c/--cookie-jar and the trace and log files. "-" is stdout.
-func curl(c command) []string {
-	outs := c.values("o", "output")
-	if c.has("O", "remote-name", "remote-name-all") {
-		for _, u := range append(c.values("url"), c.plain...) {
+func curl(c shell.Command) []string {
+	outs := c.Values("o", "output")
+	if c.Has("O", "remote-name", "remote-name-all") {
+		for _, u := range append(c.Values("url"), c.Plain...) {
 			if n := remote(u); n != "" {
 				outs = append(outs, n)
 			}
 		}
 	}
 	var out []string
-	dir := c.last("output-dir")
+	dir := c.Last("output-dir")
 	for _, o := range outs {
 		if o != "-" && o != "" {
 			out = append(out, join(dir, o))
 		}
 	}
-	for _, f := range c.values("D", "c", "dump-header", "cookie-jar", "trace", "trace-ascii", "stderr", "libcurl", "etag-save") {
+	for _, f := range c.Values("D", "c", "dump-header", "cookie-jar", "trace", "trace-ascii", "stderr", "libcurl", "etag-save") {
 		if f != "-" && f != "" {
 			out = append(out, f)
 		}
@@ -189,49 +189,49 @@ func curl(c command) []string {
 // creates, appends to or changes (-f/--file; "-" is stdout), or extracts into -C/--directory, else its own folder;
 // listing and comparing write nothing. unzip extracts into -d, else its own folder; listing, testing and writing to
 // stdout (-l, -t, -v, -z, -Z, -p, -c) write nothing.
-func fetched(prog string, c command) (files []string, into string) {
+func fetched(prog string, c shell.Command) (files []string, into string) {
 	switch prog {
 	case "wget":
-		files = c.values("o", "a", "output-file", "append-output", "save-cookies")
-		prefix := c.last("P", "directory-prefix")
-		switch doc := c.last("O", "output-document"); {
+		files = c.Values("o", "a", "output-file", "append-output", "save-cookies")
+		prefix := c.Last("P", "directory-prefix")
+		switch doc := c.Last("O", "output-document"); {
 		case doc != "":
 			if doc != "-" {
 				files = append(files, doc)
 			}
-		case c.has("r", "m", "p", "recursive", "mirror", "page-requisites"):
+		case c.Has("r", "m", "p", "recursive", "mirror", "page-requisites"):
 			return files, join(prefix, ".")
 		default:
-			for _, u := range c.plain {
+			for _, u := range c.Plain {
 				files = append(files, join(prefix, cmp.Or(remote(u), "index.html")))
 			}
 		}
 		return files, ""
 	case "tar":
 		mode := ""
-		for _, o := range c.opts {
+		for _, o := range c.Opts {
 			switch {
-			case oneOf("x extract get", o.name):
+			case shell.OneOf("x extract get", o.Name):
 				mode = "x"
-			case oneOf("c r u A create append update concatenate catenate delete", o.name):
+			case shell.OneOf("c r u A create append update concatenate catenate delete", o.Name):
 				mode = "write"
-			case oneOf("t d list diff compare", o.name):
+			case shell.OneOf("t d list diff compare", o.Name):
 				mode = "read"
 			}
 		}
-		file := c.last("f", "file")
+		file := c.Last("f", "file")
 		switch {
 		case mode == "x":
-			return nil, cmp.Or(c.last("C", "directory"), ".")
+			return nil, cmp.Or(c.Last("C", "directory"), ".")
 		case mode == "write" && file != "" && file != "-":
 			return []string{file}, ""
 		}
 		return nil, ""
 	}
-	if c.has("l", "t", "v", "z", "Z", "p", "c") { // unzip
+	if c.Has("l", "t", "v", "z", "Z", "p", "c") { // unzip
 		return nil, ""
 	}
-	return nil, cmp.Or(c.last("d"), ".")
+	return nil, cmp.Or(c.Last("d"), ".")
 }
 
 // unbundled gives the arguments of tar with the letters of a first word without a dash as options, each value in
@@ -282,7 +282,7 @@ func found(args []string) effect {
 	var starts, names []string
 	del := false
 	i := 1
-	for i < len(args) && (oneOf("-H -L -P -D", args[i]) || strings.HasPrefix(args[i], "-O")) {
+	for i < len(args) && (shell.OneOf("-H -L -P -D", args[i]) || strings.HasPrefix(args[i], "-O")) {
 		if args[i] == "-D" {
 			i++
 		}
@@ -334,21 +334,21 @@ func join(dir, t string) string {
 // sed reads a sed command: the files -i/--in-place changes (all but the script, when no -e or -f gives it), and the
 // files the scripts write (the w and W commands, the w flag of s). The sentinel cannot read a script file (-f) or a
 // command that runs a program (e, the e flag of s); --sandbox refuses those commands.
-func sed(c command) effect {
+func sed(c shell.Command) effect {
 	var ef effect
-	scripts := c.values("e", "expression")
-	given := len(scripts) > 0 || c.has("f", "file")
-	if c.has("i", "in-place") {
-		ef.writes = c.plain
-		if !given && len(c.plain) > 0 {
-			ef.writes = c.plain[1:]
+	scripts := c.Values("e", "expression")
+	given := len(scripts) > 0 || c.Has("f", "file")
+	if c.Has("i", "in-place") {
+		ef.writes = c.Plain
+		if !given && len(c.Plain) > 0 {
+			ef.writes = c.Plain[1:]
 		}
 	}
 	switch {
-	case c.has("sandbox", "f", "file"):
+	case c.Has("sandbox", "f", "file"):
 		return ef
-	case len(scripts) == 0 && len(c.plain) > 0:
-		scripts = c.plain[:1]
+	case len(scripts) == 0 && len(c.Plain) > 0:
+		scripts = c.Plain[:1]
 	}
 	for _, sc := range scripts {
 		for _, w := range sedScript(sc) {

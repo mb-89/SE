@@ -146,19 +146,6 @@ func (r Rules) command(c command, ps bool) []*msg.Verdict {
 	return out
 }
 
-// prefixValues are the short options of each prefix program that take a value in the next word (ported from
-// grammars of se/internal/sentinel/line).
-func prefixValues() map[string]string {
-	return map[string]string{"env": "uCS", "sudo": "ugCDhprtU", "timeout": "sk", "nohup": "", "nice": "n", "exec": "a",
-		"command": "", "time": "fo", "setsid": "", "xargs": "IndLPsaE", "stdbuf": "ioe", "wsl": "deu"}
-}
-
-// longValue says whether the long option w of a prefix takes its value in the next word.
-func longValue(w string) bool {
-	return slices.Contains(strings.Fields("unset chdir split-string signal kill-after adjustment user group "+
-		"max-args max-lines max-procs delimiter arg-file eof replace output distribution exec"), w)
-}
-
 // assignment says whether w is a variable assignment NAME=value.
 func assignment(w word) bool {
 	name, _, ok := strings.Cut(w.text, "=")
@@ -169,89 +156,103 @@ func assignment(w word) bool {
 var varForm = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // stripVars removes what runs the rest of the command: the words of Opening, variable assignments, the call operator, and
-// the programs env, sudo, timeout, nohup, nice, exec, command, time, xargs, stdbuf, setsid and wsl with their options. An
-// option that takes a value (nice -n 5, sudo -u me) takes its value with it (ported from the old guard, PS3.7). It also
+// the programs that run a command (prefixed). It also
 // gives the assignments: before the command and as arguments of env. A variable that env takes away is empty.
 func stripVars(c command) (command, map[string]string) {
 	vars := map[string]string{}
 	for len(c) > 0 {
-		if ws := wordsOf(c); Looked(ws) {
+		ws := wordsOf(c)
+		if Looked(ws) {
 			return c, vars
-		} else if n := Opening(ws); n > 0 {
+		}
+		k, v, _ := strings.Cut(ws[0], "=")
+		switch n := Opening(ws); {
+		case n > 0:
 			c = c[n:]
-			continue
-		}
-		t := c[0].text
-		if t == "&" || t == "." && len(c) > 1 {
+		case ws[0] == "&" || ws[0] == "." && len(c) > 1:
 			c = c[1:]
-			continue
-		}
-		if assignment(c[0]) {
-			k, v, _ := strings.Cut(t, "=")
-			vars[k] = v
-			c = c[1:]
-			continue
-		}
-		p := Program(t)
-		letters, ok := prefixValues()[p]
-		if !ok {
-			return c, vars
-		}
-		c = c[1:]
-		for len(c) > 0 {
-			w := c[0].text
-			switch {
-			case p == "timeout" && (duration(w) || strings.HasPrefix(w, "$")):
-				c = c[1:]
-				goto next
-			case p == "env" && assignment(c[0]):
-				k, v, _ := strings.Cut(w, "=")
-				vars[k] = v
-				c = c[1:]
-			case p == "env" && (w == "-" || w == "-i" || w == "--ignore-environment"):
-				for _, m := range sio.Marks() {
-					vars[m] = ""
+		case assignment(c[0]):
+			vars[k], c = v, c[1:]
+		default:
+			ran, ok := prefixed(c, "doas builtin", func(prog string, o Opt) {
+				switch {
+				case o.Name == "=":
+					k, v, _ := strings.Cut(o.Value, "=")
+					vars[k] = v
+				case prog == "env" && (o.Name == "u" || o.Name == "unset"):
+					vars[o.Value] = ""
+				case prog == "env" && (o.Name == "-" || o.Name == "i" || o.Name == "ignore-environment"):
+					for _, m := range sio.Marks() {
+						vars[m] = ""
+					}
 				}
-				c = c[1:]
-			case p == "env" && (w == "-S" || w == "--split-string") && len(c) > 1: // its value is the words of the command
-				var in command
-				for _, f := range strings.Fields(c[1].text) {
-					in = append(in, word{text: f})
-				}
-				c = append(in, c[2:]...)
-			case p == "env" && strings.HasPrefix(w, "-u"), p == "env" && strings.HasPrefix(w, "--unset"):
-				c = c[1:]
-				if n := strings.TrimLeft(strings.TrimPrefix(strings.TrimPrefix(w, "--unset"), "-u"), "="); n != "" {
-					vars[n] = ""
-				} else if len(c) > 0 {
-					vars[c[0].text] = ""
-					c = c[1:]
-				}
-			case strings.HasPrefix(w, "--"):
-				name, _, eq := strings.Cut(w[2:], "=")
-				c = c[1:]
-				if !eq && longValue(name) && len(c) > 0 {
-					c = c[1:]
-				}
-			case strings.HasPrefix(w, "-") && len(w) > 1:
-				c = c[1:]
-				if strings.ContainsRune(letters, rune(w[len(w)-1])) && len(c) > 0 {
-					c = c[1:] // the value of the option's last letter
-				}
-			default:
-				goto next
+			})
+			if !ok {
+				return c, vars
 			}
+			c = ran
 		}
-	next:
 	}
 	return c, vars
+}
+
+// Strip removes the programs that run the rest of a command (env, sudo, xargs) from the start of args, with their options.
+// tell hears each option of the program prog, and each assignment as the value of an option "=".
+func Strip(args []string, tell func(prog string, o Opt)) []string {
+	c := asWords(args)
+	for ran := true; ran && len(c) > 0 && !Looked(wordsOf(c)); {
+		c, ran = prefixed(c, "wsl", tell)
+	}
+	return wordsOf(c)
+}
+
+// prefixed removes the program at the start of c when it runs the rest of the line, with its options, their values, its
+// assignments and the duration of timeout; ok is false for any other program, and for those of but. The value of env -S holds the words
+// of the command.
+func prefixed(c command, but string, tell func(prog string, o Opt)) (rest command, ok bool) {
+	prog := Program(c[0].text)
+	g := Grammars()[prog]
+	if !g.Prefix || OneOf(but, prog) {
+		return c, false
+	}
+	timed := prog != "timeout"
+	for c = c[1:]; len(c) > 0; {
+		w := c[0].text
+		opts, n := g.Option(wordsOf(c[:min(2, len(c))]))
+		switch {
+		case n > 0:
+			c = c[n:]
+		case w == "-" || w == "--":
+			opts, c = []Opt{{Name: w}}, c[1:]
+		case assignment(c[0]):
+			opts, c = []Opt{{"=", w}}, c[1:]
+		case !timed && (durationForm.MatchString(w) || strings.ContainsAny(w[:min(1, len(w))], "$\x00")):
+			timed, c = true, c[1:]
+		default:
+			return c, true
+		}
+		for _, o := range opts {
+			if o.Name == "S" || o.Name == "split-string" {
+				c = append(asWords(strings.Fields(o.Value)), c...)
+				continue
+			}
+			tell(prog, o)
+		}
+	}
+	return c, true
 }
 
 // durationForm is a duration of timeout (60, 1.5m).
 var durationForm = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
 
-// duration is whether w is a duration of timeout.
-func duration(w string) bool { return durationForm.MatchString(w) }
+// asWords gives texts as the words of a command.
+func asWords(texts []string) command {
+	c := make(command, len(texts))
+	for i, t := range texts {
+		c[i].text = t
+	}
+	return c
+}
 
 // nested refuses a shell that runs an inline script (DEC-U28 rule 2).
 func nested(prog string, c command) *msg.Verdict {

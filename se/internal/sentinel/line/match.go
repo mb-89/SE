@@ -113,7 +113,7 @@ func (e Entry) Meets(args []string, vars map[string]string) (Entry, bool) {
 
 // hookless says whether the command sub of git runs none of SE's hooks. One that the sentinel does not know can be an alias of a push.
 func hookless(sub string) bool {
-	return gitReads(sub) || oneOf("add branch checkout fetch remote reset restore switch", sub)
+	return gitReads(sub) || shell.OneOf("add branch checkout fetch remote reset restore switch", sub)
 }
 
 // holdsGit says whether a word of args is the program git: --no-verify of another program, such as cargo publish, is none of ours.
@@ -123,15 +123,15 @@ func holdsGit(args []string) bool {
 
 // shows says whether the program of args only shows or searches the words it gets, so that a word there does nothing.
 func shows(args []string) bool {
-	return oneOf("echo printf grep egrep fgrep rg ag ack sed awk cat head tail less gh", shell.Program(args[0])) ||
-		shell.Program(args[0]) == "git" && len(args) > 1 && oneOf("grep log show diff", args[1])
+	return shell.OneOf("echo printf grep egrep fgrep rg ag ack sed awk cat head tail less gh", shell.Program(args[0])) ||
+		shell.Program(args[0]) == "git" && len(args) > 1 && shell.OneOf("grep log show diff", args[1])
 }
 
 // Harmless says whether the command args changes no file that it names: it shows or searches it, or is SE itself. What it writes
 // all the same (sed -i) the reader of lines knows.
 func Harmless(args []string) bool {
-	return len(args) > 0 && (shows(args) && !oneOf("echo printf gh awk", shell.Program(args[0])) ||
-		oneOf("ls stat wc diff cmp file test [ [[ cd md5sum sha256sum jq cut sort uniq nl bat se", shell.Program(args[0])))
+	return len(args) > 0 && (shows(args) && !shell.OneOf("echo printf gh awk", shell.Program(args[0])) ||
+		shell.OneOf("ls stat wc diff cmp file test [ [[ cd md5sum sha256sum jq cut sort uniq nl bat se", shell.Program(args[0])))
 }
 
 // special says whether a word of a match is no plain word: an option, `*`, `+*` or a branch.
@@ -162,13 +162,13 @@ func wordIs(w, a string) bool {
 // another file of settings can hold each key, and the sentinel opens none of them.
 func configured(key string, configs []string, vars map[string]string) bool {
 	for _, c := range configs {
-		if k, _, _ := strings.Cut(c, "="); strings.EqualFold(k, key) || oneOf("alias include includeif", strings.ToLower(strings.Split(k, ".")[0])) {
+		if k, _, _ := strings.Cut(c, "="); strings.EqualFold(k, key) || shell.OneOf("alias include includeif", strings.ToLower(strings.Split(k, ".")[0])) {
 			return true
 		}
 	}
 	for n, v := range vars {
 		if strings.HasPrefix(n, "GIT_CONFIG_KEY_") && strings.EqualFold(v, key) ||
-			oneOf("GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM", n) && v != "" && v != "/dev/null" ||
+			shell.OneOf("GIT_CONFIG_GLOBAL GIT_CONFIG_SYSTEM", n) && v != "" && v != "/dev/null" ||
 			n == "GIT_CONFIG_PARAMETERS" && strings.Contains(strings.ToLower(v), strings.ToLower(key)) {
 			return true
 		}
