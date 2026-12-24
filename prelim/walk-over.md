@@ -13,7 +13,7 @@ The decisions of the flow tool come from the session that builds it.
 The most harmful one is first. The first ten take about ten minutes.
 
 **1. You say yes in the chat, and the agent writes that yes down on the issue. May it count as your yes?**  
-Why: SE cannot tell it from a yes that an agent made up. In the last count all 52 blesses on GitHub were written down by agents. Only a release already asks for more: there you press the button yourself, or type yes in your own terminal.  
+Why: SE cannot tell it from a yes that an agent made up. In the last count all 52 blesses on GitHub were written down by agents. Only a release already asks for more: there you press the button yourself, or type yes in your own terminal. A trial showed that an agent can still answer that question in the terminal; the repair is under way.  
 A no: you press or type each yes yourself. Nothing is taken back, but a new check has to be built.  
 My advice: yes for designs and results, as long as a release stays with you. [F64, DEC-U22, 3e893e9c5]
 
