@@ -229,8 +229,8 @@ type word struct {
 
 var wordForm = regexp.MustCompile(`[\p{L}\p{Nd}]+`)
 
-// spoken gives the words of a passage. A point between two digits is a mark. A comma or an apostrophe is one only in a number
-// such as 10,500, where three digits follow it: "2626,2627" are two numbers.
+// spoken gives the words of a passage. A point between two digits is a mark. A comma is one only in a number such as 10,500 or
+// 500,50, with three digits behind it or fewer: "2626,2627" are two numbers. An apostrophe is one as in 10'500.
 func spoken(text string) (out []word) {
 	text = folded(text)
 	end := 0
@@ -239,6 +239,8 @@ func spoken(text string) (out []word) {
 		switch {
 		case between == "." && end > 0 && digit(text[end-1]) && digit(w.text[0]),
 			slices.Contains([]string{",", "'", "’"}, between) && end > 0 && isNumber(out[len(out)-1].text) && len(out[len(out)-1].text) <= 3 && isNumber(w.text) && len(w.text) == 3:
+			w.mark = between
+		case between == "," && end > 0 && isNumber(out[len(out)-1].text) && isNumber(w.text) && len(w.text) <= 2:
 			w.mark = between
 		default:
 			w.cut = strings.ContainsAny(between, ",;")
@@ -310,7 +312,8 @@ func namedItem(items []Item, text string) (last int, also []string) {
 	to := 0 // the end of the name before
 	for from := 0; from < len(words); {
 		i, n := idAt(items, words[from:])
-		if n == 1 && inLargerNumber(items, words, from, from == to) {
+		called := from > 0 && !words[from].cut && refers(words[from-1].text) && !(from > 1 && pointed(words[from-2].text, words[from-1].text))
+		if n == 1 && !called && inLargerNumber(items, words, from, from == to) { // "issue 500 100 users" is issue 500
 			n = 0
 		}
 		if n == 0 && from+1 < len(words) && !words[from+1].cut && !(from > 0 && pointed(words[from-1].text, words[from].text)) {

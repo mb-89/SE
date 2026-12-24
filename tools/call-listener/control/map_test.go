@@ -166,11 +166,21 @@ func TestWhatIsNoName(t *testing.T) {
 		{list("RC12", "RC1"), "RC 1, 2 people agree.", 1}, {list("RC12", "RC1"), "RC 1 2 stays.", 0}, {list("RC1", "RC2"), "No comment, two of us left.", -1},
 		{list("1", "2", "5"), "Comment 3 is closed already.", -1}, {list("1", "2", "5"), "Comment five stays.", 2}, {list("#1", "#2", "#5"), "Point three stays.", -1}, {list("1", "2", "OP5"), "Comment 3 stays.", 2},
 		{list("RC1", "RC2"), "Comment 1.2 stays.", -1}, {list("RC1", "RC2"), "RC1.2 stays.", -1}, {list("RC1", "RC2"), "RC 1.2 stays.", -1},
+		{list("500", "501"), "Issue 500: 100 users need it.", 0}, {list("500", "501"), "Issue 500 100 users need it.", 0}, {list("500", "501"), "Comment 500 100 users need it.", 0},
+		{list("500", "501"), "Das kostet 500,50 Euro.", -1}, {list("500", "501"), "Es sind 500,5 Meter.", -1}, {list("500", "501"), "At that point 500 000 people came.", -1},
 		{list("500", "501"), "That is 10,500 euros.", -1}, {list("2026", "2027"), "It came on 24.12.2026.", -1},
 	} {
 		if got, _ := namedItem(c.items, c.said); got != c.want {
 			t.Errorf("%q: %d; want %d", c.said, got, c.want)
 		}
+	}
+}
+
+// A number behind the number of an issue is not a part of it.
+func TestTheIssueBeforeANumber(t *testing.T) {
+	m := Map([]Item{{"500", "a"}, {"501", "b"}}, "501 stays. Issue 500: 100 users need it. Anna does it.")
+	if len(m.Items) != 2 || m.Items[0].Draft != "Anna does it." || m.Items[1].Draft != "501 stays." {
+		t.Errorf("%+v", m)
 	}
 }
 
