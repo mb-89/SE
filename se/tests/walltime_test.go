@@ -194,7 +194,7 @@ func BenchmarkB(b *testing.B) { t0 := time.Now(); _ = time.Since(t0) }
 	if !slices.Equal(got, want) {
 		t.Errorf("found\n  %s\nwant\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
 	}
-	if !overhaulFile("se/internal/items/overhaul_test.go") || overhaulFile("se/internal/items/index_test.go") {
+	if !overhaulFile("se/internal/items/index/overhaul_test.go") || overhaulFile("se/internal/items/index/index_test.go") {
 		t.Errorf("the benchmark files are the files named overhaul_test.go")
 	}
 	for f := range gated() {
