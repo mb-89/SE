@@ -15,6 +15,7 @@ type Fault struct {
 	Stuck bool            // it has not come back within the limit of the name; false: it panicked and the part goes on
 	Back  <-chan struct{} // of a stuck part: closed when it comes back after all
 	Cause string
+	From  time.Time // when it got the ask or the value
 }
 
 // stuckWait is how much longer than its declared wait a responder may take before it counts as stuck, when its contract
@@ -29,7 +30,7 @@ func stuckAfter(n msg.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuc
 // an fn that has not come back within its limit. Go cannot end a goroutine, so Fault decides what ends with it.
 func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 	if b.o.Fault != nil {
-		limit := stuckAfter(n)
+		limit, from := stuckAfter(n), b.clock.Now()
 		done := make(chan struct{})
 		defer close(done)
 		late := b.clock.After(limit)
@@ -40,7 +41,7 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 				select {
 				case <-done: // it came back at the same moment, as after a pause of the machine
 				default:
-					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, Cause: "it did not come back within " + limit.String()})
+					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, From: from, Cause: "it did not come back within " + limit.String()})
 				}
 			}
 		}()

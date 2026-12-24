@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"os"
@@ -42,24 +43,25 @@ func TestRealCostOfADay(t *testing.T) {
 		// The look at a fresh clone can fall in here, when git did not see each file at the start.
 		"the first edit of a Go file":  {5, 1400, 8, 16500},
 		"the first se status":          {2, 13, 2, 75},
-		"the first se check of a file": {3, 42, 3, 145},
+		"the first se check of a file": {2, 25, 3, 145},
 		"the first se check --all":     {5, 500, 4, 2200},
 		"the first se test":            {17, 858, 19, 19323},
 		"the first git commit":         {6, 110, 7, 1700},
 		// One start of each push is the hub's, which looks at the file of a step that the test changes after it.
 		"the first se push": {23, 570, 23, 9800},
 		// The look of the hub at what the push made can fall in here; the first prompt has none.
-		"the second prompt":                    {1, 22, 3, 190},
-		"the second shell call":                {0, 3, 2, 55},
-		"the second edit of a text":            {0, 12, 2, 240},
-		"the second edit of a Go file":         {3, 60, 4, 710},
-		"the second se status":                 {2, 13, 2, 75},
-		"the second se check of a file":        {3, 42, 3, 145},
-		"the second se check --all":            {4, 65, 3, 1250},
-		"the second se test":                   {17, 893, 19, 19412},
-		"the second git commit":                {10, 200, 10, 2000},
-		"the second se push":                   {22, 640, 22, 8800},
-		"a session start, no hub":              {12, 240, 20, 4700},
+		"the second prompt":             {1, 22, 3, 190},
+		"the second shell call":         {0, 3, 2, 55},
+		"the second edit of a text":     {0, 6, 2, 240},
+		"the second edit of a Go file":  {3, 60, 4, 710},
+		"the second se status":          {2, 13, 2, 75},
+		"the second se check of a file": {2, 25, 3, 145},
+		"the second se check --all":     {4, 65, 3, 1250},
+		"the second se test":            {17, 893, 19, 19412},
+		"the second git commit":         {10, 200, 10, 2000},
+		"the second se push":            {22, 640, 22, 8800},
+		// The sentinel runs in a program of its own, and its git tells it before the first push what it needs.
+		"a session start, no hub":              {14, 240, 20, 4700},
 		"the first edit of a Go file after it": {3, 66, 4, 2400},
 	})
 }
@@ -107,13 +109,10 @@ func newDay(t *testing.T, from string) day {
 			t.Fatalf("git %v: %v %s", args, err, out)
 		}
 	}
-	for _, d := range []string{"xdg", "home"} { // what the rig left: this machine is new
-		if err := os.RemoveAll(filepath.Join(tmp, d)); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Mkdir(filepath.Join(tmp, d), 0o700); err != nil {
-			t.Fatal(err)
-		}
+	bin, aside := filepath.Dir(r.se), filepath.Join(tmp, "bin") // what the rig left goes, but for the programs: this machine is new
+	if err := errors.Join(os.Rename(bin, aside), os.RemoveAll(filepath.Join(tmp, "xdg")), os.RemoveAll(filepath.Join(tmp, "home")),
+		os.Mkdir(filepath.Join(tmp, "xdg"), 0o700), os.MkdirAll(filepath.Dir(bin), 0o700), os.Rename(aside, bin)); err != nil {
+		t.Fatal(err)
 	}
 	put(filepath.Join(tmp, "home", ".gitconfig"), "[user]\n\tname = t\n\temail = t@example.com\n")
 	r.env = slices.DeleteFunc(r.env, func(kv string) bool { return strings.HasPrefix(kv, "GIT_") }) // of the machine of this test
@@ -193,7 +192,7 @@ func costOfADay(t *testing.T, from string, budget map[string]most) {
 		return func() {
 			t.Helper()
 			ev := `{"session_id":"` + id + `","cwd":` + real.JSON(r.proj) + `,"hook_event_name":"SessionStart","source":"startup"}`
-			if said, ok := a.Run(r.proj, r.env, ev, filepath.Join(tmp, "se-hook"), "--harness", "claude"); !ok || said == "" {
+			if said, ok := a.Run(r.proj, r.env, ev, filepath.Join(filepath.Dir(r.se), "se-hook"), "--harness", "claude"); !ok || said == "" {
 				t.Fatalf("the hook of the session: %s", said)
 			}
 			ask := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}` + "\n" + `{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n"

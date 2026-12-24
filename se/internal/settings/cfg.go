@@ -101,6 +101,10 @@ func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 // notFound is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g).
 func notFound(es []errid.Entry, ss []*msg.Settings, query string, near []*msg.Settings) error {
 	const want = "a key that a manifest declares"
+	if name, ok := strings.CutPrefix(query, "component."); ok && keyChars(query) {
+		return msg.Refuse(errid.SettingsKeyUnknown, "no setting has the key "+query+": the project uses no component "+name+" that has a switch", want,
+			"se/RUNME.cmd setup list names what the project uses; a tool file goes off when its entry leaves "+ProjectFile)
+	}
 	if r := NoLevel(es, query, "se cfg"); r != nil {
 		return r
 	}

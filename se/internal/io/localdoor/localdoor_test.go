@@ -361,7 +361,7 @@ func TestASocketThatIsNotFreeYetKeepsItsCallers(t *testing.T) {
 		if tries++; tries < 3 {
 			return nil, errors.New("an operation on the socket is still at work")
 		}
-		return net.FileListener(f)
+		return Listener(f)
 	}}
 	next, err := second.listen(a)
 	if err != nil {

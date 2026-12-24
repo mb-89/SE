@@ -442,21 +442,33 @@ func blob(id string) string {
 }
 
 // Meet: see sio.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
+// A full ID is the one of a commit: Git is asked for it only when it has no answer.
 func (r *Real) Meet(a, b string) (string, error) {
-	x, err := r.Tip(a)
+	named := func(ref string) (string, error) {
+		if isID(ref) {
+			return ref, nil
+		}
+		return r.Tip(ref)
+	}
+	x, err := named(a)
 	if err != nil {
 		return "", err
 	}
-	y, err := r.Tip(b)
+	y, err := named(b)
 	if err != nil || x == y {
 		return x, err
 	}
 	ids, err := r.bases(x, y)
-	if err == nil && len(ids) == 0 {
-		err = fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
-	}
 	if err != nil {
+		for _, id := range []string{x, y} {
+			if _, gone := r.Tip(id); gone != nil {
+				return "", gone
+			}
+		}
 		return "", err
+	}
+	if len(ids) == 0 {
+		return "", fmt.Errorf("%s and %s: %w", a, b, sio.ErrNotFound)
 	}
 	return ids[0], nil
 }
@@ -478,29 +490,20 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 	if len(ids) == 2 { // for two the order says nothing, and for more it does
 		ids = slices.Sorted(slices.Values(ids))
 	}
-	k, asked := r.facts(), asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil)
-	if said, ok := k.answered(asked); ok {
-		return strings.Fields(said), nil
-	}
-	return shared(r, asked, func() ([]string, error) {
-		var said string
+	said, err := r.remembered(asking([]string{"merge-base"}, strings.Join(ids, " "), cut, nil), func() (string, error) {
 		switch {
 		case len(ids) == 2 && r.childOf(ids[1], ids[0]):
-			said = ids[0]
+			return ids[0], nil
 		case len(ids) == 2 && r.childOf(ids[0], ids[1]):
-			said = ids[1]
-		default:
-			var err error
-			said, err = r.git("", append([]string{"merge-base", "--all"}, ids...)...)
-			if err != nil && !saysNo(err) {
-				return nil, err
-			}
+			return ids[1], nil
 		}
-		k.mu.Lock()
-		defer k.mu.Unlock()
-		k.told = append(k.told[max(0, len(k.told)-toldMost+1):], answer{asked, said})
-		return strings.Fields(said), nil
+		said, err := r.git("", append([]string{"merge-base", "--all"}, ids...)...)
+		if saysNo(err) { // they share none
+			return "", nil
+		}
+		return said, err
 	})
+	return strings.Fields(said), err
 }
 
 // Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a

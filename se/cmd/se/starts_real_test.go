@@ -226,7 +226,7 @@ func TestRealProgramStarts(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return real.Child(st.Pid, "se")
+		return real.ChildWith(st.Pid, "se", "checks")
 	}
 	const long = "This sentence goes on and on and on and on and on and on and on and on and on and on and on and on until it ends.\n"
 	type row struct {
@@ -255,11 +255,12 @@ func TestRealProgramStarts(t *testing.T) {
 		{"a tool call", bash("git status"), 0},
 		// The guard has 1.8 s for each: a git that it waits for can let the call through as not checked.
 		// One git tells where the push goes. For a public host two more read what it sends: its tag, and its commits.
-		{"the guard of a push", bash("git push origin main"), 1},
+		// The git that reads the commits ends after a minute with no ask. On a slow machine that minute is over here, and it starts again.
+		{"the guard of a push", bash("git push origin main"), 2},
 		{"the guard of a commit and a push", bash("git commit -am x && git push"), 2}, // where it goes, and which files the commit takes
 		{"the first edit of a text", edit("notes.md", "# Notes\n\n"+long), 0},
 		{"an edit of a text", edit("notes.md", "# Notes\n\nFine.\n"), 0},
-		{"the first edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives one.\nfunc A() int { return 1 }\n"), 1}, // go lists the packages
+		{"the first edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives one.\nfunc A() int { return 1 }\n"), 3}, // the one reader of Git starts (what the last commit holds, for chk-003), go lists the packages, and git says for the kept list which files differ: the next start of SE asks no go. The hook does not wait for git
 		{"an edit of a Go file", edit("a/a.go", "// traces: a\npackage a\n\n// A gives 1.\nfunc A() int { return 1 }\n"), 0},
 		// What SE knows does not hold for these: go lists the packages again, and git says whether it knows the new file.
 		{"an edit with a new import", edit("a/a.go", "// traces: a\npackage a\n\nimport \"strings\"\n\n// A gives 1.\nfunc A() int { return len(strings.TrimSpace(\"x\")) }\n"), 2},
