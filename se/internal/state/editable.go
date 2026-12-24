@@ -1,6 +1,7 @@
 package state
 
 import (
+	"se/internal/editable"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -9,7 +10,7 @@ import (
 
 // EditableTags gives the setup the editable tags of the clone (ST1.7), as the settings keep them.
 func EditableTags() install.Tags {
-	return install.Tags{Read: component.Tags, Set: component.SetEditable, Drop: component.DropEditable, Run: component.RunOf, On: component.On,
+	return install.Tags{Read: editable.Tags, Set: component.SetEditable, Drop: component.DropEditable, Run: component.RunOf, On: component.On,
 		Folders: func(x sio.IO, root string) ([]install.Folder, []*msg.Refusal) {
 			plan := component.Editable(x, root)
 			var out []install.Folder

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/editable"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/settings/component"
 )
 
 // The names of the requests of documents.
@@ -147,7 +147,7 @@ func (s *Service) registry() (*Registry, error) {
 	if err != nil {
 		return nil, msg.Refuse(errid.SettingsComponentList, err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
 	}
-	if tags, bad := component.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
+	if tags, bad := editable.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
 		for name, p := range tags {
 			if c, ok := cs[name]; ok {
 				if !filepath.IsAbs(filepath.FromSlash(p)) && s.Top != "" {

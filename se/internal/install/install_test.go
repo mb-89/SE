@@ -10,6 +10,7 @@ import (
 
 	"se/internal/agent/plugin"
 	"se/internal/cli"
+	"se/internal/editable"
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -40,7 +41,7 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 
 // ownTags are the tags of the settings themselves, as app.Editable gives them to the program.
 func ownTags() Tags {
-	return Tags{Read: settings.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
+	return Tags{Read: editable.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
 		Folders: func(x sio.IO, root string) (out []Folder, _ []*msg.Refusal) {
 			plan := settings.Editable(x, root)
 			for _, it := range plan.Items {

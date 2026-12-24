@@ -44,7 +44,6 @@ imports:
     - internal/work/state
     - std
   sedoc:
-    - internal/settings/component
     - internal/work/state
   sentinel:
     - internal/agent

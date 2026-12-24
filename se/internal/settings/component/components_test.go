@@ -8,6 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/editable"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/files/owns"
@@ -232,7 +233,7 @@ func TestARefusedTagGoesAlone(t *testing.T) {
 		if _, r := SetEditable(w.x, root, "/w/obs", "../obs"); r == nil {
 			t.Fatal("obs, which no list names, is tagged")
 		}
-		if tags, _ := Tags(w.x); fmt.Sprint(tags) != want {
+		if tags, _ := editable.Tags(w.x); fmt.Sprint(tags) != want {
 			t.Errorf("the tags %v, want %s", tags, want)
 		}
 	}

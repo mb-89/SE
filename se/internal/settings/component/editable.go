@@ -8,6 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/editable"
 	"se/internal/errid"
 	sio "se/internal/io/port"
 	"se/internal/msg"
@@ -35,7 +36,7 @@ func SetEditable(in sio.InRepo, root, path, written string) (string, *msg.Refusa
 	case name == "":
 		return bad(MarkFile+" of "+written+" gives no name", "a "+MarkFile+" with name: <name>")
 	}
-	old, probs := Tags(x)
+	old, probs := editable.Tags(x)
 	if len(probs) > 0 {
 		return "", probs[0]
 	}
@@ -57,7 +58,7 @@ func SetEditable(in sio.InRepo, root, path, written string) (string, *msg.Refusa
 // left goes.
 func DropEditable(in sio.InRepo, name string) (bool, *msg.Refusal) {
 	x := in.Repo()
-	tags, probs := Tags(x)
+	tags, probs := editable.Tags(x)
 	if len(probs) > 0 {
 		return false, probs[0]
 	}
@@ -79,7 +80,7 @@ func On(in sio.InRepo, name string) bool {
 // writeTag writes the tag of the component name beside the others that are there now; an empty path takes it out. With no tag the file goes.
 func writeTag(x sio.Repo, name, written string) *msg.Refusal {
 	entries := map[string]map[string]string{name: {"editable": written}}
-	tags, _ := Tags(x)
+	tags, _ := editable.Tags(x)
 	for n, p := range tags {
 		if n != name {
 			entries[n] = map[string]string{"editable": p}
