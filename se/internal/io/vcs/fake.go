@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"crypto/sha1"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"maps"
 	"path"
@@ -226,6 +225,14 @@ func (f *Fake) under(prefix string) map[string]string {
 	return out
 }
 
+// without takes out of ids the commits that a ref below prefix has.
+func (f *Fake) without(ids map[string]bool, prefix string) {
+	for _, tip := range f.under(prefix) {
+		has := f.ancestors(tip)
+		maps.DeleteFunc(ids, func(id string, _ bool) bool { return has[id] })
+	}
+}
+
 // AddRemote names a remote. The url need not hold a repository; a push then fails as git's does.
 func (f *Fake) AddRemote(name, url string) error {
 	defer f.lock()()
@@ -405,44 +412,58 @@ func (c *commit) out() sio.Commit {
 	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}
 }
 
-// Trailed: see sio.VersionControl.
-func (f *Fake) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
-	defer f.lock()()
+// span gives the commits of ref, oldest first. For a range "a..b" behind are a and those that it goes on from.
+func (f *Fake) span(ref string) (ids []string, behind map[string]bool, err error) {
 	base, tip, ranged := strings.Cut(ref, "..")
 	if !ranged {
-		base, tip = "", ref
+		tip = ref
 	}
-	id, err := f.resolve(tip)
-	if err != nil {
+	if tip, err = f.resolve(tip); err != nil {
 		return nil, nil, err
 	}
-	in, out := f.ancestors(id), map[string]bool{}
+	in := f.ancestors(tip)
 	if ranged {
 		if base, err = f.resolve(base); err != nil {
 			return nil, nil, err
 		}
-		out = f.ancestors(base)
+		behind = f.ancestors(base)
+		maps.DeleteFunc(in, func(c string, _ bool) bool { return behind[c] })
 	}
-	maps.DeleteFunc(in, func(c string, _ bool) bool { return out[c] })
-	ids := f.sorted(in)
+	return f.sorted(in), behind, nil
+}
+
+// both gives the commits that a and b go on from, oldest first.
+func (f *Fake) both(a, b string) []string {
+	in, other := f.ancestors(a), f.ancestors(b)
+	maps.DeleteFunc(in, func(c string, _ bool) bool { return !other[c] })
+	return f.sorted(in)
+}
+
+// Trailed: see sio.VersionControl.
+func (f *Fake) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
+	defer f.lock()()
+	ids, behind, err := f.span(ref)
+	if err != nil {
+		return nil, nil, err
+	}
 	edges := map[string]bool{}
-	for _, a := range ids {
-		c := f.graph.commits[a].out()
-		if c.Trailers.Get(key) != "" {
+	for _, a := range slices.Backward(ids) {
+		if c := f.graph.commits[a].out(); c.Trailers.Get(key) != "" {
 			cs = append(cs, sio.Commit{ID: c.ID, Date: c.Date, Trailers: c.Trailers})
 		}
-		for _, p := range f.parents(a) {
-			edges[p] = edges[p] || out[p]
-		}
-		if len(f.parents(a)) == 0 { // a history begins in the range
+		ps := f.parents(a)
+		if len(ps) == 0 { // a history begins in the range
 			edges[a] = true
 		}
+		for _, p := range ps {
+			if behind[p] {
+				edges[p] = true
+			}
+		}
 	}
-	slices.Reverse(cs)
-	if !ranged {
+	if behind == nil {
 		return cs, ids[:1], nil
 	}
-	maps.DeleteFunc(edges, func(_ string, outside bool) bool { return !outside })
 	return cs, slices.Sorted(maps.Keys(edges)), nil
 }
 
@@ -474,32 +495,15 @@ func (f *Fake) ancestors(id string) map[string]bool {
 	return seen
 }
 
-func (f *Fake) Log(ref string) ([]sio.Commit, error) {
+func (f *Fake) Log(ref string) (out []sio.Commit, err error) {
 	defer f.lock()()
-	base, tip, ranged := strings.Cut(ref, "..")
-	if !ranged {
-		tip = ref
+	ids, _, err := f.span(ref)
+	for _, a := range slices.Backward(ids) {
+		c := f.graph.commits[a].out()
+		c.Files = slices.Clone(f.graph.commits[a].files)
+		out = append(out, c)
 	}
-	id, err := f.resolve(tip)
-	if err != nil {
-		return nil, err
-	}
-	in := f.ancestors(id)
-	if ranged {
-		if base, err = f.resolve(base); err != nil {
-			return nil, err
-		}
-		old := f.ancestors(base)
-		maps.DeleteFunc(in, func(c string, _ bool) bool { return old[c] })
-	}
-	var out []sio.Commit
-	for _, a := range f.sorted(in) {
-		c := f.graph.commits[a]
-		out = append(out, c.out())
-		out[len(out)-1].Files = slices.Clone(c.files)
-	}
-	slices.Reverse(out)
-	return out, nil
+	return out, err
 }
 
 // LogSince gives the commits of Log made at since or later.
@@ -509,29 +513,23 @@ func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	defer f.lock()()
 	for i, c := range l {
 		l[i].Cut = c.ID == f.cut
-		if len(c.Files) == 0 {
-			continue
-		}
-		var was map[string][]byte
-		if ps := f.parents(c.ID); len(ps) > 0 && ps[0] != "" {
-			was = f.treeOf(ps[0])
-		}
-		is := f.treeOf(c.ID)
-		l[i].Texts = map[string]sio.Text{}
+		was, is := f.treeOf(first(f.parents(c.ID))), f.treeOf(c.ID)
 		for _, p := range c.Files {
-			l[i].Texts[p] = sio.Text{Was: textID(was, p), Is: textID(is, p)}
+			if l[i].Texts == nil {
+				l[i].Texts = map[string]sio.Text{}
+			}
+			l[i].Texts[p] = sio.Text{Was: blobIn(was, p), Is: blobIn(is, p)}
 		}
 	}
 	return l, err
 }
 
-// textID names the text of the file p in the tree; "" for no file.
-func textID(tree map[string][]byte, p string) string {
-	b, ok := tree[p]
-	if !ok {
-		return ""
+// blobIn gives the id of the file p in the tree; "" for no file.
+func blobIn(tree map[string][]byte, p string) string {
+	if b, ok := tree[p]; ok {
+		return BlobID(b)
 	}
-	return fmt.Sprintf("%x", sha1.Sum(b))
+	return ""
 }
 
 // Newest gives the newest n commits of Log, with no files.
@@ -870,7 +868,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 		}
 	}
 	if branch == "" {
-		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
+		return "", "", errNoDefault
 	}
 	remote := f.config["branch."+branch+".remote"]
 	if remote == "" && len(f.remotes) == 1 {
@@ -1077,9 +1075,7 @@ func (f *Fake) SameContent(base, branch string) (bool, error) {
 // merged merges the trees of the commits ours and theirs from their newest common ancestor, by whole files: it
 // gives the merged tree, or the paths that both sides changed.
 func (f *Fake) merged(ours, theirs string) (map[string][]byte, []string) {
-	a, b := f.ancestors(ours), f.ancestors(theirs)
-	maps.DeleteFunc(a, func(c string, _ bool) bool { return !b[c] })
-	common := append([]string{""}, f.sorted(a)...) // "": unrelated histories merge from an empty tree
+	common := append([]string{""}, f.both(ours, theirs)...) // "": unrelated histories merge from an empty tree
 	o, t, base := f.treeOf(ours), f.treeOf(theirs), f.treeOf(common[len(common)-1])
 	tree := maps.Clone(o)
 	var conflicts []string
@@ -1136,50 +1132,30 @@ func (f *Fake) BranchDelete(name string) error {
 	return nil
 }
 
-// change is what a commit changes against its first parent: path -> new bytes, deleted as nil.
-func (f *Fake) change(id string) map[string]string {
-	c := f.graph.commits[id]
-	var old map[string][]byte
-	if len(c.parents) > 0 {
-		old = f.treeOf(c.parents[0])
-	}
-	out := map[string]string{}
-	for _, p := range diff(old, c.tree) {
-		out[p] = "-"
-		if b, ok := c.tree[p]; ok {
-			out[p] = "+" + string(b)
-		}
+// change says what a commit changes against its first parent: each path with its new bytes.
+func (f *Fake) change(id string) string {
+	c, out := f.graph.commits[id], ""
+	for _, p := range diff(f.treeOf(first(c.parents)), c.tree) {
+		b, there := c.tree[p]
+		out += fmt.Sprintf("%q %v %q\n", p, there, b)
 	}
 	return out
 }
 
 // Unpushed: see sio.VersionControl. As git cherry: a commit of branch whose change a commit of base has is
 // pushed.
-func (f *Fake) Unpushed(base, branch string) ([]string, error) {
+func (f *Fake) Unpushed(base, branch string) (out []string, err error) {
 	defer f.lock()()
-	b, err := f.resolve(base)
+	there, _, err := f.span(branch + ".." + base)
 	if err != nil {
 		return nil, err
 	}
-	h, err := f.resolve(branch)
-	if err != nil {
-		return nil, err
+	pushed := map[string]bool{}
+	for _, id := range there {
+		pushed[f.change(id)] = true
 	}
-	onBase, onBranch := f.ancestors(b), f.ancestors(h)
-	var baseOnly []map[string]string
-	for id := range onBase {
-		if !onBranch[id] {
-			baseOnly = append(baseOnly, f.change(id))
-		}
-	}
-	var out []string
-	for _, id := range f.sorted(onBranch) {
-		ch := f.change(id)
-		if !onBase[id] && !slices.ContainsFunc(baseOnly, func(m map[string]string) bool { return maps.Equal(m, ch) }) {
-			out = append(out, id)
-		}
-	}
-	return out, nil
+	ids, _, err := f.span(base + ".." + branch)
+	return slices.DeleteFunc(ids, func(id string) bool { return pushed[f.change(id)] }), err
 }
 
 // Clone is a new machine: a clone of the bare repository at url, as `git clone -b main` does (VC2.3). The new fake

@@ -68,7 +68,7 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		args = append(args, "--not") // back to what counts
 	}
 	args = append(args, "--end-of-options", cmp.Or(ref, "HEAD"))
-	log, err := r.gitMost(most, append(args, "--")...)
+	log, err := r.gitTo(&capped{most: most}, nil, plainNames, "", append(args, "--")...)
 	if err != nil {
 		return addresses, nil, err
 	}
@@ -129,15 +129,8 @@ func (c config) plainURLs(remote string) []string {
 	return slices.Clone(urls)
 }
 
-// gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
-func (r *Real) gitMost(most int, args ...string) (string, error) {
-	o := &capped{most: most}
-	out, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", args...)
-	if o.full {
-		return "", sio.ErrTooMuch
-	}
-	return out, err
-}
+// plainNames are the flags with which a patch has each name as it is.
+var plainNames = []string{"-c", "core.quotePath=false"}
 
 var hunkHead = regexp.MustCompile(`^(@@+) .*\+(\d+)(?:,\d+)? @@`)
 
@@ -209,30 +202,18 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	if err != nil {
 		return []string{address}, nil, err
 	}
-	there := map[string]bool{}
-	rs, _ := f.Remotes()
-	for _, r := range rs {
-		if r.URL != address {
-			continue
-		}
-		for _, tip := range f.under("refs/remotes/" + r.Name + "/") {
-			for c := range f.ancestors(tip) {
-				there[c] = true
-			}
-		}
-	}
 	ids := f.ancestors(id)
-	for c := range there {
-		delete(ids, c)
+	for name, url := range f.remotes {
+		if url == address {
+			f.without(ids, "refs/remotes/"+name+"/")
+		}
 	}
 	var out []sio.Sent
 	size := 0
 	if text, ok := f.tagged[strings.TrimPrefix(ref, "refs/tags/")]; ok {
 		out = append(out, sio.Sent{Commit: sio.Commit{ID: "tag " + strings.TrimPrefix(ref, "refs/tags/"), Message: text}})
 	}
-	old := f.sorted(ids)
-	slices.Reverse(old)
-	for _, id := range old {
+	for _, id := range slices.Backward(f.sorted(ids)) {
 		c, err := f.Head(id)
 		if err != nil {
 			return nil, nil, err

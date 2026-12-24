@@ -20,7 +20,7 @@ func (r *Real) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 	if remote != "" {
 		args = append(args, "--not", "--remotes="+remote)
 	}
-	out, err := r.gitAt(nil, []string{"-c", "core.quotePath=false"}, "", append(args, "--")...)
+	out, err := r.gitAt(nil, plainNames, "", append(args, "--")...)
 	if err != nil {
 		return nil, noCommit(from+".."+to, err)
 	}
@@ -209,9 +209,7 @@ func (f *Fake) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 		if len(ps) < 2 || there[c.ID] {
 			continue
 		}
-		both := f.ancestors(ps[0])
-		maps.DeleteFunc(both, func(id string, _ bool) bool { return !f.ancestors(ps[1])[id] })
-		ids := f.sorted(both)
+		ids := f.both(ps[0], ps[1])
 		bases := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { // one that another of them holds is no base
 			return slices.ContainsFunc(ids, func(o string) bool { return o != id && f.ancestors(o)[id] })
 		})

@@ -178,12 +178,8 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	var there []string
 	sizes := map[string]int64{}
 	blob := func(tree map[string][]byte, p string) string {
-		b, ok := tree[p]
-		if !ok {
-			return ""
-		}
-		id := BlobID(b)
-		sizes[id] = int64(len(b))
+		id := blobIn(tree, p)
+		sizes[id] = int64(len(tree[p]))
 		return id
 	}
 	for _, s := range out {
@@ -217,11 +213,7 @@ func (f *Fake) Carries(remote, id, far string, most int) (c sio.Cargo, err error
 	}, id)
 	if err == nil && !knows {
 		nowhere := f.ancestors(at)
-		for _, tip := range f.under("refs/remotes/") {
-			for a := range f.ancestors(tip) {
-				delete(nowhere, a)
-			}
-		}
+		f.without(nowhere, "refs/remotes/")
 		c.Files = elsewhere(c.Files, slices.Collect(maps.Keys(nowhere)))
 	}
 	return c, err

@@ -39,16 +39,12 @@ type Real struct {
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool
-	alone bool      // a variable that binds git to another repository does not count (Bound)
-	kept  kept      // the kept process of the object reads (kept.go)
-	once  sync.Once // makes own
-	homes string    // where Keep keeps what git says of a repository, when Memory is not there yet
-	own   *facts    // what git said of the repository, by facts()
-	late  bool      // git did not tell At in time where the repository is
-	hooks struct {  // the hooks that r set (SetHooks)
-		sync.Mutex
-		set map[string]hook
-	}
+	alone bool          // a variable that binds git to another repository does not count (Bound)
+	kept  kept          // the kept process of the object reads (kept.go)
+	once  sync.Once     // makes own
+	homes string        // where Keep keeps what git says of a repository, when Memory is not there yet
+	own   *facts        // what git said of the repository, by facts()
+	late  bool          // git did not tell At in time where the repository is
 	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
 }
 
@@ -105,7 +101,7 @@ func Sweep(now time.Time) {
 }
 
 func (r *Real) git(stdin string, args ...string) (string, error) {
-	return r.gitWith(nil, stdin, args...)
+	return r.gitAt(nil, nil, stdin, args...)
 }
 
 // causeFirst gives git's error text without its warnings of line ends, where it says more: with core.autocrlf, as Git
@@ -173,17 +169,12 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	return c
 }
 
-// gitWith is git with more variables of the environment for this one call.
-func (r *Real) gitWith(env []string, stdin string, args ...string) (string, error) {
-	return r.gitAt(env, nil, stdin, args...)
-}
-
-// gitAt is gitWith with more flags before the name of the command.
+// gitAt is git with more variables of the environment, and more flags before the name of the command.
 func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, error) {
 	return r.gitTo(&capped{}, env, at, stdin, args...)
 }
 
-// gitTo is gitAt with the buffer o for what git writes.
+// gitTo is gitAt with the buffer o for what git writes: more than it takes gives sio.ErrTooMuch, and git ends.
 func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) (string, error) {
 	c := r.command(env, append([]string{"-C", r.Dir}, at...), args...)
 	c.Stdin = strings.NewReader(stdin)
@@ -199,6 +190,9 @@ func (r *Real) gitTo(o *capped, env, at []string, stdin string, args ...string) 
 		if err = c.Wait(); late() {
 			return "", fmt.Errorf("git %s: %w", args[0], ErrLate)
 		}
+	}
+	if o.full {
+		return "", sio.ErrTooMuch
 	}
 	if err != nil {
 		msg := causeFirst(strings.TrimSpace(e.String()))
@@ -667,15 +661,14 @@ func (r *Real) index() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, kv := range r.command(nil, nil, "diff").Env { // a hook of git can work on an index of its own
-		if p, ok := strings.CutPrefix(kv, "GIT_INDEX_FILE="); ok && p != "" {
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(cmp.Or(h.top, r.Dir), p)
-			}
-			return p, nil
-		}
+	p := r.environment()["GIT_INDEX_FILE"] // a hook of git can work on an index of its own
+	switch {
+	case p == "":
+		return filepath.Join(h.dir, "index"), nil
+	case !filepath.IsAbs(p):
+		return filepath.Join(cmp.Or(h.top, r.Dir), p), nil
 	}
-	return filepath.Join(h.dir, "index"), nil
+	return p, nil
 }
 
 // ownIndex gives git with a copy of the index, and the end of the copy. git diff writes the index again after an edit,
@@ -686,7 +679,7 @@ func (r *Real) index() (string, error) {
 // submodule, and would write it again.
 func (r *Real) ownIndex(index string) (git gitFunc, copied bool, done func()) {
 	env, none := []string{"GIT_OPTIONAL_LOCKS=0"}, func() {}
-	git = func(stdin string, args ...string) (string, error) { return r.gitWith(env, stdin, args...) }
+	git = func(stdin string, args ...string) (string, error) { return r.gitAt(env, nil, stdin, args...) }
 	st, err := os.Stat(index) // before the read: a write between the two makes the copy older, so git reads more, not less
 	if err != nil {
 		return git, false, none
@@ -728,12 +721,15 @@ func (r *Real) Changed(base string) ([]string, error) {
 	if err != nil {
 		return nil, err // git diff itself would compare two files, with no repository
 	}
+	commits := func(ref string) ([]string, error) { // what git says of two commits is kept
+		d, err := r.said(ref, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
+		return each(names(d)), err
+	}
 	if from, to, ok := strings.Cut(base, ".."); ok {
 		if r.sameTree(from, to) { // such as a merge and the work that it merged
 			return nil, nil
 		}
-		d, err := r.said(base, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
-		return names(d), err
+		return commits(base)
 	}
 	u, free := []string(nil), errAsk
 	if head, no := r.tip("HEAD"); no == nil {
@@ -742,16 +738,11 @@ func (r *Real) Changed(base string) ([]string, error) {
 		case errors.Is(err, ErrLate):
 			return nil, err
 		case err == nil && n.sure && r.isHead(base):
-			out := slices.Concat(n.changed, n.untracked)
-			sort.Strings(out)
-			return slices.Compact(out), nil
-		case err == nil && n.sure && len(n.changed)+len(n.untracked) == 0:
-			// The tree is as in HEAD, so the two commits say it, and what git says of them is kept (said).
-			d, err := r.said(base+".."+head, []string{"diff", "--name-only", "--no-renames", "-z"}, r.all())
+			return each(n.changed, n.untracked), nil
+		case err == nil && n.sure && len(n.changed)+len(n.untracked) == 0: // the tree is as in HEAD, so the two commits say it
+			d, err := commits(base + ".." + head)
 			if now, no := r.tip("HEAD"); err == nil && no == nil && now == head { // else HEAD moved meanwhile
-				out := names(d)
-				sort.Strings(out)
-				return slices.Compact(out), nil
+				return d, nil
 			}
 		}
 		u, free = n.untracked, err
@@ -767,9 +758,7 @@ func (r *Real) Changed(base string) ([]string, error) {
 	defer done()
 	diff := func() ([]string, error) {
 		d, err := git("", append([]string{"diff", "--name-only", "--no-renames", "-z", base}, r.all()...)...)
-		ps := names(d)
-		sort.Strings(ps)
-		return ps, err
+		return each(names(d)), err
 	}
 	d, err := diff()
 	if err != nil {
@@ -786,13 +775,16 @@ func (r *Real) Changed(base string) ([]string, error) {
 			}
 		} // a file that git cannot read counts as changed
 	}
-	out := append(d, u...)
-	sort.Strings(out)
-	return slices.Compact(out), nil
+	return each(d, u), nil
+}
+
+// each gives the paths of the lists, sorted, each once.
+func each(lists ...[]string) []string {
+	return slices.Compact(slices.Sorted(slices.Values(slices.Concat(lists...))))
 }
 
 // Tags: an annotated tag names the commit it points to (%(*objectname)), a lightweight one its own object.
-func (r *Real) Tags() ([]sio.Tag, error) {
+func (r *Real) Tags() (tags []sio.Tag, err error) {
 	if h, err := r.where(); err == nil && h.common != "" && h.none("refs/tags", r.read) {
 		return nil, nil
 	}
@@ -800,17 +792,10 @@ func (r *Real) Tags() ([]sio.Tag, error) {
 	if err != nil {
 		return nil, err
 	}
-	var tags []sio.Tag
 	for _, l := range gitwords.Lines(out) {
-		f := strings.Split(l, "\t")
-		if len(f) != 3 {
-			continue
+		if f := strings.Split(l, "\t"); len(f) == 3 {
+			tags = append(tags, sio.Tag{Name: f[0], ID: cmp.Or(f[1], f[2])})
 		}
-		id := f[1]
-		if id == "" {
-			id = f[2]
-		}
-		tags = append(tags, sio.Tag{Name: f[0], ID: id})
 	}
 	return tags, nil
 }
@@ -844,12 +829,10 @@ func (r *Real) Staged() ([]string, error) {
 }
 
 func (r *Real) Unstage(paths []string) error {
-	spec := r.pathspec(paths)
-	if spec == nil {
-		return nil
+	if spec := r.pathspec(paths); spec != nil {
+		return r.run("", append([]string{"reset", "-q"}, spec...)...)
 	}
-	_, err := r.git("", append([]string{"reset", "-q"}, spec...)...)
-	return err
+	return nil
 }
 
 func (r *Real) Unmerged() ([]string, error) {
@@ -955,7 +938,7 @@ func (r *Real) seen() (string, error) {
 }
 
 // DefaultBranch: see sio.VersionControl.
-func (r *Real) DefaultBranch() (string, string, error) {
+func (r *Real) DefaultBranch() (branch, remote string, err error) {
 	h, err := r.where()
 	if err != nil {
 		return "", "", err
@@ -964,32 +947,34 @@ func (r *Real) DefaultBranch() (string, string, error) {
 	if err != nil {
 		return "", "", err
 	}
-	exists := func(b string) bool {
-		_, err := r.id("refs/heads/" + b)
-		return b != "" && err == nil
-	}
 	const remotes = "refs/remotes/"
 	far, err := h.ref(remotes+"origin/HEAD", r.read)
 	if errors.Is(err, errAsk) {
 		far, err = r.git("", "symbolic-ref", "-q", remotes+"origin/HEAD")
 		far = "ref: " + strings.TrimSpace(far)
 	}
-	branch, init := "", c.get("init.defaultbranch")
 	if b, ok := strings.CutPrefix(far, "ref: "+remotes); ok && err == nil {
 		branch = strings.TrimPrefix(strings.TrimSpace(b), "origin/")
-	} else if exists(init) {
-		branch = init
-	} else if i := slices.IndexFunc([]string{"main", "master"}, exists); i >= 0 {
-		branch = []string{"main", "master"}[i]
-	} else {
-		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
-	remote := c.get("branch." + branch + ".remote")
+	for _, b := range []string{c.get("init.defaultbranch"), "main", "master"} {
+		if branch != "" || b == "" {
+			continue
+		}
+		if _, err := r.id("refs/heads/" + b); err == nil {
+			branch = b
+		}
+	}
+	if branch == "" {
+		return "", "", errNoDefault
+	}
+	remote = c.get("branch." + branch + ".remote")
 	if rs := c.remotes(); remote == "" && len(rs) == 1 {
 		remote = rs[0]
 	}
 	return branch, remote, nil
 }
+
+var errNoDefault = errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 
 // PushRemote: see sio.VersionControl.
 func (r *Real) PushRemote(b string) (string, error) {
@@ -1021,17 +1006,9 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 // on is the port of the working tree dir, with the settings of r: what git said, and its programs, are of one tree and stay behind.
 func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: r.Local} }
 
-// Init: see sio.VersionControl.
-func (r *Real) Init(branch string) error {
-	_, err := r.git("", "init", "-q", "-b", branch)
-	return err
-}
+func (r *Real) Init(branch string) error { return r.run("", "init", "-q", "-b", branch) }
 
-// AddRemote: see sio.VersionControl.
-func (r *Real) AddRemote(name, url string) error {
-	_, err := r.git("", "remote", "add", name, url)
-	return err
-}
+func (r *Real) AddRemote(name, url string) error { return r.run("", "remote", "add", name, url) }
 
 // RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.
 //
@@ -1211,12 +1188,8 @@ func (r *Real) FastForward(branch, id string) error {
 	case old == id: // it is there
 		return nil
 	}
-	if !r.parent(old, id) { // the merge of a push has the old commit as a parent
-		_, err = r.git("", "merge-base", "--is-ancestor", old, id)
-	} else {
-		err = nil
-	}
-	if err != nil {
+	// the merge of a push has the old commit as a parent
+	if !r.parent(old, id) && r.run("", "merge-base", "--is-ancestor", old, id) != nil {
 		return fmt.Errorf("not a fast-forward: %s is not an ancestor of %s", branch, id)
 	}
 	return r.run("", "update-ref", "refs/heads/"+branch, id, old)
@@ -1275,7 +1248,7 @@ func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	return ids, err
 }
 
-// RemoteTags: see sio.VersionControl. An annotated tag is listed twice, the second time peeled (<tag>^{}): the
+// RemoteTags: see sio.VersionControl. An annotated tag is listed twice, right after it peeled (<tag>^{}): the
 // peeled line names the commit and wins.
 func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 	out, err := r.git("", "ls-remote", "--tags", "--", url)
@@ -1283,17 +1256,10 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 		return nil, err
 	}
 	ids := map[string]string{}
-	peeled := map[string]bool{}
 	for _, l := range gitwords.Lines(out) {
-		id, ref, ok := strings.Cut(l, "\t")
-		name, isTag := strings.CutPrefix(ref, "refs/tags/")
-		if !ok || !isTag {
-			continue
-		}
-		if n, p := strings.CutSuffix(name, "^{}"); p {
-			ids[n], peeled[n] = id, true
-		} else if !peeled[name] {
-			ids[name] = id
+		id, ref, _ := strings.Cut(l, "\t")
+		if name, ok := strings.CutPrefix(ref, "refs/tags/"); ok {
+			ids[strings.TrimSuffix(name, "^{}")] = id
 		}
 	}
 	return tagList(ids, []sio.Tag{}), nil
