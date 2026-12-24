@@ -10,7 +10,7 @@
 
 - **For whom:** a developer. `work.Part` asks for the doors, and `known.SavedQueue` for `origin`. `sio.IO` has two new fields, `Origin` and `Top`; `Origin` is for `se status` in a folder
   above the projects. No user sees it.
-- **The harm that it prevents:** a change of the Git door reached 15.0 % of the program, and now 7.7 %. Most of the rest is the door itself.
+- **The harm that it prevents:** a change of the Git door reached 15.0 % of the program, and now 7.6 %. Most of the rest is the door itself.
 - **The one rule:** a module names its question, and the program brings the answer.
 - **What is lost:** nothing for a user. The Git that asks for the origin is opened as before, with the same memory, and closed after the question. So it starts Git as often as before.
 - **In the tests of a push** with a Git in memory, `land` asked a real Git for the top folder. It takes the folder of the call now, for no test hands in `Top`.
