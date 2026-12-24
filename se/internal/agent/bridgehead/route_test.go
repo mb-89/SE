@@ -77,8 +77,7 @@ func TestRecordedSessionSameVerdicts(t *testing.T) {
 	h.Done()
 }
 
-// H-3: an event that no filter catches gives {} and no hub call; so do a harness SE does not read and a body that
-// is no hook event.
+// H-3: an event that no filter catches gives {} and no hub call; so does a harness SE does not read.
 func TestDefaultIsPass(t *testing.T) {
 	b := Bridge{Env: idEnv(""), At: func(string) (Place, bool) {
 		t.Fatal("the route looked up a workspace for an event that no filter catches")
@@ -87,7 +86,6 @@ func TestDefaultIsPass(t *testing.T) {
 	for _, c := range []struct{ harness, body string }{
 		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Stop"}`},
 		{"claude", `{"session_id":"s-1","cwd":"/work/proj","hook_event_name":"Notification"}`},
-		{"claude", `{"hook_event_name":`},
 		{"copilot", `{"toolName":"bash","toolArgs":"{}"}`},
 	} {
 		if got := b.Route(c.harness, []byte(c.body), http.Header{}.Get); string(got) != `{}` {

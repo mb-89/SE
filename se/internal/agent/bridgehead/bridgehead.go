@@ -135,6 +135,8 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	out := sio.Answer{Event: ev.Kind}
 	v, err := check(h, a)
 	switch {
+	case err != nil && plain(h, a): // the guard answers, so it is this call that it cannot judge
+		return ad.Answer(unjudged(ev.Kind, err.Error()))
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
@@ -213,6 +215,19 @@ func unchecked(event, cause string, missed func()) sio.Answer {
 		Context: "[SE] not checked: the sentinel gave no verdict on this call, so it passes with no check (" + cause +
 			"). No rule of SE looked at it: see for yourself that it forces no push, writes nothing outside the project " +
 			"and blesses nothing, and tell the person when it did."}
+}
+
+// plain says whether the guard gives a verdict on a call that does nothing, from the folder of the action a. When it does, and not on a
+// itself, a is the cause: such a call must not pass. When it does not, SE is broken or away, and unchecked holds.
+func plain(h sio.Hub, a *msg.Action) bool {
+	_, err := check(h, &msg.Action{Type: "action", V: 1, Actor: a.Actor, Via: a.Via, Tool: "bash", Args: []string{"true"}, Paths: []string{}, Cwd: a.Cwd, Session: a.Session})
+	return err == nil
+}
+
+// unjudged is the answer of a tool call that the guard cannot judge while it judges others: a refusal.
+func unjudged(event, cause string) sio.Answer {
+	return sio.Answer{Event: event, Refuse: true, Reason: "SE cannot judge this call: " + cause + "; expected: a call that SE can read",
+		Remedy: "write it in a simpler way: a shorter line, a script in a file that you run by its path, or fewer things in one call"}
 }
 
 // typedAnswer answers the events of AB6: a typed /se: command that does not need the agent, the agent's note on
@@ -338,14 +353,15 @@ func write(h sio.Hub, s *msg.Session) error {
 
 // How long a tool call waits for a sentinel that starts, and how often it asks: well under the wait of the hook.
 const (
-	guardWait  = time.Second
+	guardWait  = 1500 * time.Millisecond
 	guardEvery = 50 * time.Millisecond
 )
 
-// starting says whether nobody answers the request yet. An answer that comes late is another matter: it is not asked again.
+// starting says whether nobody answers the request yet, or the sentinel ended with it: the next one has not seen it. An answer that
+// comes late is another matter: it is not asked again.
 func starting(err error) bool {
 	var r *msg.Refusal
-	return errors.As(err, &r) && r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder")
+	return errors.As(err, &r) && (r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder") || r.ID == errid.HubModuleStopped)
 }
 
 // check asks guard/check for the verdict of a.

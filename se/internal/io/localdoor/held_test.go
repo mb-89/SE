@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,12 +47,12 @@ func (s started) serve(t *testing.T, env map[string]string, name string) func() 
 	if err != nil {
 		t.Fatal(err)
 	}
-	return func() { stop(); socket.Free() }
+	return func() { stop(); _ = socket.File.Close() }
 }
 
 // copyOf gives a handle of its own on the socket f, as a program that is started gets one.
 func copyOf(f *os.File) (*os.File, error) {
-	ln, err := net.FileListener(f)
+	ln, err := Listener(f)
 	if err != nil {
 		return nil, err
 	}
@@ -60,7 +62,7 @@ func copyOf(f *os.File) (*os.File, error) {
 
 // MOD1.12: the hub holds the socket of the door, and each program that runs the door serves it: a hook that comes while the
 // first one ended and the second one starts gets its answer from the second. Another program of the hub gets no socket. With
-// no program for awayFor the port is closed, and the next one opens it again. The next hub takes the socket over.
+// no program the port stays open, and a hook hears in its time that nobody checks it. The next hub takes the socket over.
 func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
 	got := make(chan started, 1)
@@ -122,16 +124,10 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	if a := <-waits; a.err != nil || a.text != `"second"` {
 		t.Errorf("a hook between two doors: %q %v; want the answer of the second", a.text, a.err)
 	}
-	time.Sleep(awayFor) // past the time of the first one's end
-	if !Answers(c.Port) {
-		t.Error("the end of the first program closed the socket of the second")
-	}
 	stop()
 	second.exited(1, "it crashed again")
-	for end := time.Now().Add(10 * awayFor); Answers(c.Port); time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("with no program for the door the port stays open: each hook waits in vain")
-		}
+	if a := <-post(c); a.err != nil || !strings.Contains(a.text, "SE did nothing") {
+		t.Errorf("with no program: %q %v; want a word that nobody came", a.text, a.err)
 	}
 	third := start(h, "host")
 	stop = third.serve(t, env, "third")
@@ -153,11 +149,138 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	stop()
 }
 
+// failing is a starter whose program does not start.
+type failing struct{}
+
+func (failing) Start(string, []string, map[string]string, func(int, string)) (sio.Proc, error) {
+	return nil, os.ErrNotExist
+}
+
+// A program that does not start serves nobody: the port stays, and a tool call hears that nobody checked it.
+func TestAStartThatFailsRefusesNoCall(t *testing.T) {
+	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
+	h := Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true }, after: 20 * time.Millisecond,
+		Modules: func(*os.File) sio.Procs { return failing{} }}, nil)
+	if _, err := h.Start("se", nil, nil, func(int, string) {}); err == nil {
+		t.Fatal("the program started")
+	}
+	defer func() { _ = h.Take().Close() }()
+	b, err := os.ReadFile(filepath.Join(env[HubDirEnv], "hook.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		if got, err := hookOf(c, `{"hook_event_name":"PreToolUse"}`); err != nil || !strings.Contains(got, "[SE] not checked") {
+			t.Fatalf("a tool call with no program: %q %v; want a word that nobody checked it", got, err)
+		}
+	}
+}
+
 // hookTo posts a hook to the door of c and gives the body of the answer.
-func hookTo(c Config) (string, error) {
+func hookTo(c Config) (string, error) { return hookOf(c, "{}") }
+
+func hookOf(c Config, body string) (string, error) {
 	h := http.Header{}
 	h.Set("Authorization", "Bearer "+c.Token)
 	h.Set("Content-Type", "application/json")
-	b, err := post(newClient(5*time.Second), "http://"+addr(c.Port)+"/hook/claude", h, []byte("{}"))
+	b, err := post(newClient(5*time.Second), "http://"+addr(c.Port)+"/hook/claude", h, []byte(body))
 	return string(b), err
+}
+
+// killed is a program that somebody ends.
+type killed chan struct{}
+
+func (k killed) Kill() { close(k) }
+
+// hangs starts programs that serve nobody.
+type hangs struct{ ended chan struct{} }
+
+func (h hangs) Start(_ string, _ []string, _ map[string]string, exited func(int, string)) (sio.Proc, error) {
+	k := make(killed)
+	go func() { <-k; exited(-1, "killed"); close(h.ended) }()
+	return k, nil
+}
+
+// held gives a holder whose program serves nobody, the caller of its door, and what the hub hears at its end. moved is the time in seconds.
+func held(t *testing.T, x hangs, moved *atomic.Int64) (h *Held, call func(), said *string) {
+	t.Helper()
+	said = new(string)
+	h = &Held{Env: map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
+		Modules: func(*os.File) sio.Procs { return x }, after: 50 * time.Millisecond, now: func() time.Time { return time.Unix(moved.Load(), 0) }}
+	if _, err := h.Start("se", nil, nil, func(_ int, text string) { *said = text }); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = h.Take().Close() })
+	b, err := os.ReadFile(filepath.Join(h.Env[HubDirEnv], "hook.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h, func() {
+		t.Helper()
+		caller, err := net.Dial("tcp", "127.0.0.1:"+strconv.Itoa(c.Port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = caller.Close() })
+	}, said
+}
+
+// ends waits for the end of the program, and looks what the hub hears of it.
+func (h hangs) ends(t *testing.T, said *string) {
+	t.Helper()
+	select {
+	case <-h.ended:
+	case <-time.After(10 * time.Second): // a hang guard only
+		t.Fatal("a program that takes no caller goes on")
+	}
+	if !strings.Contains(*said, "took no call") {
+		t.Errorf("the hub hears %q; want why it was ended", *said)
+	}
+}
+
+// A program that hangs between two calls takes no caller: the hub ends it, and says why. One that started a moment ago has its time.
+func TestAProgramThatTakesNoCallIsEnded(t *testing.T) {
+	var moved atomic.Int64
+	x := hangs{make(chan struct{})}
+	_, call, said := held(t, x, &moved)
+	call()
+	select {
+	case <-x.ended:
+		t.Fatal("the program had no time to start")
+	case <-time.After(300 * time.Millisecond):
+	}
+	moved.Store(int64(settled / time.Second))
+	call() // the first one got its word
+	x.ends(t, said)
+}
+
+// A program that took a caller has started: when it hangs a moment later, the hub ends it with no wait for the time of a start.
+func TestAProgramThatHangsRightAfterItsFirstCallIsEnded(t *testing.T) {
+	x := hangs{make(chan struct{})}
+	h, call, said := held(t, x, new(atomic.Int64))
+	l, err := Listener(h.socket.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	took := func() bool { h.mu.Lock(); defer h.mu.Unlock(); return h.serves.took }
+	for !took() { // a call that is taken at once can pass between two looks of the hub
+		call()
+		time.Sleep(20 * time.Millisecond)
+		_ = l.(*net.TCPListener).SetDeadline(time.Now().Add(time.Second))
+		if c, err := l.Accept(); err == nil { // else the hub gave it its word, on a machine that is slow
+			defer c.Close()
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	_ = l.Close()
+	call()
+	x.ends(t, said)
 }

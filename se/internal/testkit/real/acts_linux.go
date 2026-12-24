@@ -246,7 +246,7 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 			switch {
 			case failed:
 				a.count(c.Stats, file)
-			case strings.Contains(rest, "O_DIRECTORY") || strings.Contains(rest, "O_PATH"):
+			case strings.Contains(rest, "O_DIRECTORY") || strings.Contains(rest, "O_PATH") || folder(file):
 				a.count(c.Lists, file)
 			case guards(file):
 				a.count(c.Stats, file)
@@ -260,6 +260,12 @@ func (a *Acts) parse(l *actLog, text string) Cost {
 		}
 	}
 	return c
+}
+
+// folder says whether p is a folder: Go opens one with no word that it is one, and a virus scanner looks at files only.
+func folder(p string) bool {
+	fi, err := os.Stat(p)
+	return err == nil && fi.IsDir()
 }
 
 // count counts the file at p when it is below one of the folders of Acts.
