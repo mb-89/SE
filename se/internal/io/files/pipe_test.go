@@ -3,17 +3,16 @@ package files
 import (
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
+
+	"se/internal/testkit/real"
 )
 
 // A pipe in the repository, or a link to one, is refused at once: nobody writes into it, so a read of it waits for ever.
-func TestReadOfAPipeIsRefused(t *testing.T) {
+func TestRealReadOfAPipeIsRefused(t *testing.T) {
 	dir := t.TempDir()
-	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o600); err != nil {
-		t.Skip(err)
-	}
+	real.Hold(t, filepath.Join(dir, "pipe")) // nobody writes into it
 	if err := os.Symlink("pipe", filepath.Join(dir, "l")); err != nil {
 		t.Fatal(err)
 	}

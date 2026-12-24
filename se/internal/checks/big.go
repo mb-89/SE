@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/process/guards/shell"
 	"se/internal/state"
 )
 
@@ -158,10 +157,10 @@ func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heav
 	}
 	heavy := func(says, first string) Heavy {
 		return Heavy{"the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
-			"take it out in a call of its own (git rm --cached " + shell.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
+			"take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
 	allow := func(names ...string) string {
-		return "se cfg set " + LargeKey + " " + shell.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
+		return "se cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
 	}
 	if len(large) > 0 {
 		var says, names []string
@@ -179,7 +178,7 @@ func Big(x sio.IO, files []string, base string, allowed Allowed) (big, many Heav
 		many = heavy(fmt.Sprintf("%s in %d generated or binary files, the largest %s", Megabytes(all), len(made), made[0].path), made[0].path)
 		many.Remedy += "allows its folder: " + allow(path.Dir(made[0].path))
 	case left > 0:
-		many = Heavy{fmt.Sprintf("the commit adds %d files more than the guard looks at in the time that it has", left), "se push looks at all of them"}
+		many = Heavy{fmt.Sprintf("the commit adds %d files more than the guard looks at in the time that it has", left), "the push looks at all of them"}
 	}
 	return big, many
 }
