@@ -180,36 +180,41 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	return l, nil
 }
 
-// watched is what go is about to read for the module in the folder m, and its settings; no reads where nobody knows them.
+// watched is what go is about to read for the module in the folder m, and the key of its settings; no reads where nobody knows them.
 type watched struct {
 	m     string
 	reads *reads
-	set   goSet
+	set   string
 }
 
 // watch looks at both from the disk of now, whatever x remembers, before go list is asked. known is that of listReads.
+// The settings are those of the last answer that is kept: saw compares them, so go says them once for each go list, and not twice.
 func watch(x sio.IO, m string, known map[string]bool) watched {
 	x.Files = sio.Still(x.Files)
 	r, err := listReads(x, m, known)
 	if err != nil {
 		return watched{}
 	}
+	var k keptListing
+	if b, err := x.Files.Read(listFile(m)); err == nil && json.Unmarshal(b, &k) == nil && k.Set != "" && k.Asked == asking(x, m) {
+		return watched{m, r, k.Set}
+	}
 	set, err := goSettings(x, m)
 	if err != nil {
 		return watched{}
 	}
-	return watched{m, r, set}
+	return watched{m, r, set.key}
 }
 
 // saw gives the keys of the two for the answer l of go: "" where go can have read something else.
 func (w watched) saw(x sio.IO, l listing) (read, set string) {
-	if w.reads == nil || !w.reads.covers(l) || !l.agrees(x, w.set) {
+	if w.reads == nil || !w.reads.covers(l) {
 		return "", ""
 	}
-	if now, err := goSettings(x, w.m); err != nil || now.key != w.set.key || !w.reads.still(x) { // the stamps last: agrees read the files too
+	if now, err := goSettings(x, w.m); err != nil || now.key != w.set || !l.agrees(x, now) || !w.reads.still(x) { // the stamps last: agrees read the files too
 		return "", ""
 	}
-	return w.reads.key, w.set.key
+	return w.reads.key, w.set
 }
 
 // asked is goPackages as a listing.
