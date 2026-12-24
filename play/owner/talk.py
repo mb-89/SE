@@ -45,7 +45,7 @@ if role == 'owner':
     if new is None: print('[the agent still works: owner wait]'); sys.exit()
     took()
     for r in new: print({'line': '(a line of SE) ', 'note': '(while it works) ', 'answer': '\n'}[r['kind']] + r['text'])
-elif act == 'start': print(session('start')); took()
+elif act == 'start': print(session('start')) # it marks nothing as read: the owner may type before it ends
 elif act == 'listen':
     new = waits('owner', ('words', 'end'), seen)
     if new is None: print('[the owner reads: agent listen]'); sys.exit()

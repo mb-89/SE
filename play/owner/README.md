@@ -10,6 +10,10 @@ The owner's day has six parts: go on with the work, two designs, one setting, on
 | Head of dev | Messages of the owner | Words of the owner | Answers of the agent | Words of the agent | Longest answer | Foreign terms | Questions to the owner | of these needless | Calls of SE over 5 s |
 |---|---|---|---|---|---|---|---|---|---|
 | 332fcf34e | 13 | 281 | 13 | 1292 | 194 | 20 | 5, and 5 more acts asked for | 1, and 3 needless acts | 1 |
+| b14e51125 (owner-texts) | 14 | 337 | 14 | 1542 | 252 | 18 | 5, and 5 more acts asked for | 4, and 1 needless act | 2 |
+
+One day for each head: a difference of some words or questions means nothing yet. In the second day the owner sent the next words five times without a look at
+the answer before, and a new issue of the flow never came into being, which made the answer on the release longer.
 
 A needless question or act is one that the agent could have found out or done itself, or that nobody needs. Which ones they are is a judgment, not a count.
 
