@@ -22,10 +22,8 @@ import (
 	"se/internal/resolve"
 	"se/internal/sedoc"
 	"se/internal/settings"
-	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/itemindex"
-	"se/internal/vc"
 	"se/std"
 )
 
@@ -117,8 +115,6 @@ func writers(t *testing.T) []writer {
 		old: [2]string{fmt.Sprintf("estimate_min: %v\n", c.(map[string]any)["estimate_min"])}, now: [2]string{"estimate_min: 77\n"},
 		run: patch("cards/"+id+".md", "/estimate_min", 77)})
 
-	const change = "---\n# from the talk\nformat: change/1\nid: CR-1\nenters: s2\nchanges: [ F1, F2 ]\nstate: open\nmine: 'x'\n---\n\n\n  An idea.\n\nMore.\n\n\n"
-	const record = "---\nid: CR-00001\ntemplate: change-request\ntitle: \"An idea\"   # said twice\n\nmine: [a,b]\nstate: open\n---\n\n\nText.\n\n\n"
 	const item = "---\nid: F1\n\n# asked for\ntemplate: finding   # its form\nlist: [a,b]\nstate:   'open'\n---\nBody.  \n\n\n\ttabs\n"
 	const config = "# mine\nproject: {name: rig}\n\nlearn.x:   3   # three\n\n\n# the end\n"
 	const trust = "# mine\nproject: {name: rig}\n\ncomponents:\n  acme:\n    remote:   r   # ours\n    version: v1.0.0\n\n# the end\n"
@@ -128,13 +124,6 @@ func writers(t *testing.T) []writer {
 		w.old, w.now = one(old, now)
 		ws = append(ws, w)
 	}
-	add("se change drop", "docs/changes/CR-1.md", change, "state: open\n", "state: closed\nreason: not needed\n", func(x sio.IO) error {
-		return said(state.Change(x, []string{"drop", "CR-1", "--reason", "not needed"}, nil))
-	})
-	add("a change request closed", "docs/changes/CR-00001.md", record, "state: open\n", "state: closed\nclosed: not needed\n", func(x sio.IO) error {
-		_, err := vc.Close(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work"}, "CR-00001", "not needed")
-		return err
-	})
 	add("items/put", "docs/findings/F1.md", item, "state:   'open'", "state: 'done'", func(x sio.IO) error {
 		x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)))
 		h := busOf(t, x)
@@ -156,9 +145,6 @@ func writers(t *testing.T) []writer {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
 			return sedoc.SetTrust(b, "acme", sedoc.Trust{Version: "v1.0.0", Hash: "ab"})
 		})
-	})
-	add("se change enter", "docs/changes/CR-1.md", strings.Replace(change, "enters: s2", "enters: 6.1", 1), "mine: 'x'\n", "mine: 'x'\nwhen: now\n", func(x sio.IO) error {
-		return said(state.Change(x, []string{"enter", "CR-1", "now"}, nil))
 	})
 	return ws
 }

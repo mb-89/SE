@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 8 known errors, 14 warnings. 26 values, 48 requests, 15 types, 18 instances, 15 outside things.
 
-Counts: 120 examples, 24 error cases, 765 generated tests (176 responder, 284 caller, 58 writer, 247 reader), and 142 checks that are always on.
+Counts: 119 examples, 24 error cases, 760 generated tests (176 responder, 284 caller, 57 writer, 243 reader), and 142 checks that are always on.
 
 ## Check
 
@@ -54,7 +54,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - note: `op` (keep, return, delete, list) on an ask to a note store. list has the id and the session "*". notes/open never carries `text`.
 - finding: `id` and `step`; each findings value is a set keyed by `id`.
 - package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).
-- step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.
+- step: `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.
 - answer: `lines` holds a list, one line per entry (se help gate).
 - Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
@@ -137,7 +137,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `session/start` | request | request → session | agent | work | 1 | 0 |
 | `settings/effective` | value | settings | settings | agent, checks, help, hub, items, learn, pages, process, shell, toolfile, work | 1 | 0 |
 | `steps/gates` | value | step | process | pages, work | 3 | 0 |
-| `steps/resolved` | value | step | process | agent, items, pages, work | 2 | 0 |
+| `steps/resolved` | value | step | process | agent, items, pages, work | 1 | 0 |
 | `tool/run` | request | request → answer | toolfile | agent, shell | 1 | 0 |
 | `trace/current` | value | trace | checks | pages, work | 2 | 0 |
 | `vc/read` | request | request → item | vc | checks, install, items, sedoc, work | 2 | 1 |
@@ -149,7 +149,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 108 tests
+### agent (Agent binding): 107 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -317,7 +317,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `steps/resolved`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
-  - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `tool/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -664,7 +663,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### items (Items): 35 tests
+### items (Items): 34 tests
 
 - `files/changed`
   - Writes example "an edit of a.go": the value holds a message that meets then and the invariant
@@ -712,7 +711,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `steps/resolved`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
-  - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `vc/read`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -791,7 +789,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a note is kept": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 108 tests
+### pages (Pages): 107 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -920,7 +918,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `steps/resolved`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
-  - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `trace/current`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -949,7 +946,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 48 tests
+### process (Process steps): 47 tests
 
 - `cfg/get`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -1011,7 +1008,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes within the invariant: the kit checks every message the instance writes
 - `steps/resolved`
   - Writes example "step 6.3 in work": the value holds a message that meets then and the invariant
-  - Writes example "CR-4 at chapter 3": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
 - `vc/write`
@@ -1179,7 +1175,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses error case "the remote moved": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### work (Work queue): 100 tests
+### work (Work queue): 99 tests
 
 - `clock/minute`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1268,7 +1264,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - `steps/resolved`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "step 6.3 in work" (MSG1 `Expects`)
-  - Reads example "CR-4 at chapter 3" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 - `trace/current`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail

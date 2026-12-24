@@ -23,7 +23,6 @@ func shellSmoke() map[string][]string {
 		"cfg get":                   {"process.size"},
 		"cfg reset":                 {"tests.quiet", "--project"},
 		"cfg set":                   {"tests.quiet", "6", "--project"},
-		"change":                    {"add", "a quieter pump", "--enters", "need"},
 		"check":                     {"--all"},
 		"cockpit":                   {},
 		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},

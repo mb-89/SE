@@ -432,8 +432,7 @@ const GateNotes = "docs/gates/"
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes of a gate, and what the person decided
-		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
-		!strings.HasPrefix(p, wstate.ChangesDir+"/") { // the change records of se change add (C34)
+		!strings.HasPrefix(p, ".se/frozen/") { // the template versions of the documents (PS2.3)
 		return false
 	}
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })

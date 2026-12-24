@@ -1632,22 +1632,6 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.agent.steps/resolved.3
   source: se/internal/msg/contracts.cue
-  text: 'agent steps/resolved: Reads example "CR-4 at chapter 3" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.agent.steps/resolved.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.agent.steps/resolved.4
-  source: se/internal/msg/contracts.cue
   text: 'agent steps/resolved: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
   serves: [Q11.b]
   level: system
@@ -1655,7 +1639,7 @@
   setup: []
   run:
     args:
-      case: CT.agent.steps/resolved.4
+      case: CT.agent.steps/resolved.3
     call: pending
   want:
     result:
@@ -5520,22 +5504,6 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.items.steps/resolved.3
   source: se/internal/msg/contracts.cue
-  text: 'items steps/resolved: Reads example "CR-4 at chapter 3" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.items.steps/resolved.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.items.steps/resolved.4
-  source: se/internal/msg/contracts.cue
   text: 'items steps/resolved: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
   serves: [Q11.b]
   level: system
@@ -5543,7 +5511,7 @@
   setup: []
   run:
     args:
-      case: CT.items.steps/resolved.4
+      case: CT.items.steps/resolved.3
     call: pending
   want:
     result:
@@ -7632,22 +7600,6 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.pages.steps/resolved.3
   source: se/internal/msg/contracts.cue
-  text: 'pages steps/resolved: Reads example "CR-4 at chapter 3" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.pages.steps/resolved.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.pages.steps/resolved.4
-  source: se/internal/msg/contracts.cue
   text: 'pages steps/resolved: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
   serves: [Q11.b]
   level: system
@@ -7655,7 +7607,7 @@
   setup: []
   run:
     args:
-      case: CT.pages.steps/resolved.4
+      case: CT.pages.steps/resolved.3
     call: pending
   want:
     result:
@@ -8560,22 +8512,6 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.process.steps/resolved.2
   source: se/internal/msg/contracts.cue
-  text: 'process steps/resolved: Writes example "CR-4 at chapter 3": the value holds a message that meets then and the invariant'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.process.steps/resolved.2
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.process.steps/resolved.3
-  source: se/internal/msg/contracts.cue
   text: 'process steps/resolved: Writes the default: with only the inputs of the default, the value equals the default'
   serves: [Q11.b]
   level: system
@@ -8583,7 +8519,7 @@
   setup: []
   run:
     args:
-      case: CT.process.steps/resolved.3
+      case: CT.process.steps/resolved.2
     call: pending
   want:
     result:
@@ -11280,22 +11216,6 @@
   note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
 - id: CT.work.steps/resolved.3
   source: se/internal/msg/contracts.cue
-  text: 'work steps/resolved: Reads example "CR-4 at chapter 3" (MSG1 `Expects`)'
-  serves: [Q11.b]
-  level: system
-  kind: api
-  setup: []
-  run:
-    args:
-      case: CT.work.steps/resolved.3
-    call: pending
-  want:
-    result:
-      written: true
-  status: ready
-  note: 'pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves'
-- id: CT.work.steps/resolved.4
-  source: se/internal/msg/contracts.cue
   text: 'work steps/resolved: Refuses a newer major version: the example message with v: 2; a refusal with Q5'
   serves: [Q11.b]
   level: system
@@ -11303,7 +11223,7 @@
   setup: []
   run:
     args:
-      case: CT.work.steps/resolved.4
+      case: CT.work.steps/resolved.3
     call: pending
   want:
     result:

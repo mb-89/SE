@@ -84,13 +84,6 @@ commands:
     reserved: # F64.a: a project setting and a guard override; the act of cfg/reset in contracts.cue
       - scope: project
       - key: guard.*
-  - name: change
-    purpose: keep an idea for an earlier step as a change request
-    by-hand: {free: "only an edit writes the rest of a change request"}
-    places:
-      shell: writes the change request, or lists what it makes suspect
-    words: 'add "<idea>" --enters <step> | add "<idea>" --changes <id>,<id> | enter <CR> now|gate | suspects <CR> | gates <CR> | drop <CR> --reason "<why>"'
-    replaces: ["edit a requirement and keep in mind what rests on it"]
   - name: mode
     purpose: say whether this is an SE project
     by-hand: {free: "it only reads"}
@@ -149,7 +142,7 @@ sentinel:
     remedy: tell the person to type /se:cfg set <key> <value>
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
-gone: [9]
+gone: [9, 45, 46]
 errors:
   - id: cfg-001
     name: settings.not-in-force
@@ -398,18 +391,6 @@ errors:
     remedy: add the line that the message gives to the README, then run the command again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: cfg-045
-    name: state.change.unknown
-    description: The project has no request for a change with this number.
-    remedy: use the number that the line proposes, or make a new one with se change add
-    level: error
-    fixed: what the command needs is not there
-  - id: cfg-046
-    name: state.change.closed
-    description: The request for a change is closed already.
-    remedy: nothing to do; for a new idea use se change add
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: cfg-047
     name: state.new.already
     description: This folder is an SE project already.
@@ -479,10 +460,6 @@ help:
     kind: term
     text: The source of a setting tells where its value comes from. It is the chat, the project (se.yaml) or the default of SE. The chat wins over the project, and the project wins over the default.
     see: [cfg get]
-  - topic: change request
-    kind: term
-    text: A change request is an idea that belongs to an earlier step. SE keeps it at once, and the work goes on. You say whether it goes in now or at the next gate. What rests on the changed text is then out of date, and only that is worked on again.
-    see: [change]
   - topic: component
     kind: term
     text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.

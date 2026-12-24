@@ -10,9 +10,9 @@
     look:
       - told: 1
   want:
-    stdout_contains: ['kept as change request CR-1 (enters at need)', 'ask the person when it goes in']
+    stdout_contains: ['noted n-']
   status: ready
-  note: 'The small process has no chapters: the idea enters at the need.'
+  note: 'The idea is kept as a note at once, and it has no place yet: SE has no change requests any more.'
 - id: S3.2.u1.e2
   source: stories/story-03.2-feed-forward-a-late-idea.md
   text: 'session: the rig also needs a cold start test # expect: the cockpit''s process view shows CR-4 at chapter 3'
@@ -56,7 +56,7 @@
     look:
       - ran: 3
   want:
-    stdout_contains: ['N01', 'open notes']
+    stdout_contains: ['N02', 'open notes']
   status: ready
   note: 'se status N gives the count and its words; the bar has no page to click.'
 - id: S3.2.u2.e1

@@ -703,10 +703,6 @@ const (
 	SettingsValue known = "cfg-014"
 	// SetupBroken: SE's hooks and installed files must be in force, or its checks do not run.
 	SetupBroken known = "chk-043"
-	// StateChangeClosed: The request for a change is closed already.
-	StateChangeClosed known = "cfg-046"
-	// StateChangeUnknown: The project has no request for a change with this number.
-	StateChangeUnknown known = "cfg-045"
 	// StateForeign: This folder is no SE project, so SE writes nothing here.
 	StateForeign known = "cfg-033"
 	// StateFormat: SE cannot read one of its own files in the project. Somebody may have changed it by hand.
@@ -1098,8 +1094,6 @@ func Errors() []Entry {
 		{ID: StateStepIncomplete, Name: "state.step.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: StateStepTests, Name: "state.step.tests", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateStepDocuments, Name: "state.step.documents", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: StateChangeUnknown, Name: "state.change.unknown", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: StateChangeClosed, Name: "state.change.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewAlready, Name: "state.new.already", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: StateNewName, Name: "state.new.name", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

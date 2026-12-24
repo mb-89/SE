@@ -273,3 +273,12 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 	}
 	return paths, nil
 }
+
+// ids gives the ids of the steps.
+func ids(model []Step) []string {
+	out := make([]string, len(model))
+	for i, s := range model {
+		out[i] = s.ID
+	}
+	return out
+}

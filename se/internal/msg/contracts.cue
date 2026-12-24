@@ -146,7 +146,6 @@ package msg
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
-	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
 }
@@ -1039,7 +1038,7 @@ choices: [
 	"note: `op` (keep, return, delete, list) on an ask to a note store. list has the id and the session \"*\". notes/open never carries `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
+	"step: `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",

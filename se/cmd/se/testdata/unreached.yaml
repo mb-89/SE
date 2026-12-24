@@ -28,12 +28,10 @@ waiting:
       - internal/resolve.Reload
   - card: "RD1.5 #2804"
     parts:
-      - internal/vc.Close
       - internal/vc.Decide
       - internal/vc.GateFinding
       - internal/vc.PushGate
       - internal/vc.ReadDecision
-      - internal/vc.Request
       - internal/work.Module.Raw
       - internal/work.Module.Serve
   - card: "RD1.6 #2805"
