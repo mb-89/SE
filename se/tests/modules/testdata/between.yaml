@@ -32,7 +32,6 @@ imports:
     - internal/cli
     - internal/install
     - internal/private
-    - internal/sentinel/shell
   pages:
     - internal/help
     - internal/process/processname
