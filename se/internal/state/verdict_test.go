@@ -132,7 +132,6 @@ func TestAChangeOpensTheGateAgain(t *testing.T) {
 func TestARepairComesBeforeThePerson(t *testing.T) {
 	for line, says := range map[string]string{
 		"Verdict: failed, by the reviewer": "the reviewer says failed: repair the chapter",
-		"Verdict: passed with fixes, by the reviewer\nFix: name the unit\n- Fix: spell the title right": "passed with fixes; name the unit; spell the title right: repair",
 	} {
 		x, tree, _ := chapter(t, line)
 		for _, time := range []string{"once", "twice"} {
@@ -146,6 +145,31 @@ func TestARepairComesBeforeThePerson(t *testing.T) {
 			end(t, x, tree, "gate-1", "ch1/gate/r.md", "Another review, "+time+".\n\n## Open points\n\nnone\n\n"+line+"\n")
 		}
 	}
+}
+
+// serves: F61.d
+// One review, then the person: after "passed with fixes" the author logs each fix in the report, and no second reviewer comes.
+func TestLoggedFixesGoToThePerson(t *testing.T) {
+	const review = "The review.\n\n## Open points\n\nnone\n\nVerdict: passed with fixes, by the reviewer\n"
+	x, tree, _ := chapter(t, "Verdict: passed with fixes, by the reviewer\nFix: name the unit\n- Fix: spell the title right")
+	stands(t, x, "the review", wstate.GateNotReady, "1.2", "passed with fixes; name the unit; spell the title right: repair")
+	end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired")
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair")
+	stands(t, x, "repaired and not logged", wstate.GateOpen, "gate-1", "not logged: name the unit; spell the title right")
+
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", review+"Fix: name the unit. Done: a.md:1\n- Fix: spell the title right\n")
+	stands(t, x, "logged in part", wstate.GateOpen, "gate-1", "not logged: spell the title right")
+	if st, _ := ReadStatus(x); len(st.HandIn) != 0 {
+		t.Errorf("one fix has no answer, and the gate goes to the person: %v", st.HandIn)
+	}
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", review+"Fix: name the unit. Done: a.md:1\n- Fix: spell the title right. Not done: it is a quotation\n")
+	stands(t, x, "logged", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+	bless(t, x, "gate-1")
+	stands(t, x, "blessed", wstate.GatePassed, "2.1", "")
+
+	end(t, x, tree, "1.1", "ch1/a/a.md", "a late change")
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
+	stands(t, x, "a late change", wstate.GateOpen, "gate-1", "a reviewer with a fresh context writes a new one")
 }
 
 // squash ends the work on the branch as GitHub does with a squash: one commit on main, with the message of the flow tool. With

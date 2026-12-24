@@ -21,4 +21,4 @@ are repaired too, and nobody has compared the texts after that.
 | `patterns.md` | Change-log row numbers collided twice | History, no pattern |
 | help texts | The numbers of the records behind a rule | Its reader cannot use them |
 | help texts | How `se cockpit` shows the trace, the map and the settings | The cockpit is one page of se-flow now |
-| gate guidance | No second review follows | The program starts one after "passed with fixes". `RULES.md` and `se/internal/msg/contracts.cue` still say the old rule: proposal 14 for the owner |
+| gate guidance | A new review reads only the change | After "failed" a new reviewer reads the whole chapter. After "passed with fixes" nobody reviews again: the note "round 8 verdict" says so, and the program does so |
