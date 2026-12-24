@@ -151,7 +151,9 @@ func (f *Fake) SetIdentity(name, email string) error {
 // SetConfig: see sio.VersionControl.
 func (f *Fake) SetConfig(key, value string) error {
 	defer f.lock()()
-	f.config[key] = value
+	if f.config[key] = value; value == "" {
+		delete(f.config, key)
+	}
 	return nil
 }
 

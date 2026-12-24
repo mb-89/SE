@@ -45,7 +45,7 @@ func newSite(t *testing.T) site {
 			t.Fatal(err)
 		}
 	}
-	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = sent ]; then echo \"$3 $4 $5 $6\" >> '"+s.log+".sent'; elif [ \"$3\" = files ]; then { echo \"$3 $4\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
+	write(filepath.Join(bin, "se"), "#!/bin/sh\nif [ \"$3\" = sent ]; then echo \"$3 $4 $5 $6\" >> '"+s.log+".sent'; elif [ \"$3\" = files ]; then { echo \"$3 $(($#-3))\"; tr '\\000' '\\n'; } >> '"+s.log+".files'; else echo \"$*\" >> '"+s.log+"'; fi\nexit $(cat '"+s.exit+"')\n", 0o755)
 	s.answers("0")
 	s.git(root, "init", "-q", "--bare", "-b", "main", "origin.git")
 	s.git(root, "init", "-q", "-b", "main", "proj")
@@ -92,13 +92,26 @@ func (s site) run(line string, env ...string) (asked []string, out string, ok bo
 	return strings.Split(strings.TrimSpace(string(log)), "\n"), string(b), err == nil
 }
 
-// takes runs a line, and gives what the hook of a commit says of the files that each commit of it takes.
+// takes runs a line, and gives what the hook of a commit says of the files that each commit of it takes: "files", with the number of the
+// commits that a merge brings, and the paths, with a - before one that goes.
 func (s site) takes(line string) (files, out string, ok bool) {
 	s.t.Helper()
 	_ = os.Remove(s.log + ".files")
 	_, out, ok = s.run(line)
 	b, _ := os.ReadFile(s.log + ".files")
-	return strings.ReplaceAll(strings.TrimSpace(string(b)), "\n", ","), out, ok
+	var says []string
+	gone := false
+	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		switch {
+		case strings.HasPrefix(l, ":"):
+			gone = strings.HasSuffix(l, " D")
+		case gone:
+			says, gone = append(says, "-"+l), false
+		case l != "":
+			says = append(says, l)
+		}
+	}
+	return strings.Join(says, ","), out, ok
 }
 
 // The hook of a commit names the files that the commit takes, and no other: Git says it, whatever the line looks like. A person's commit
@@ -106,20 +119,22 @@ func (s site) takes(line string) (files, out string, ok bool) {
 func TestTheHookOfACommitNamesItsFiles(t *testing.T) {
 	const two = "echo a > a.txt; echo b > b.txt; "
 	for line, want := range map[string]string{
-		two + "git add a.txt; git commit -qm x":                                                                               "files ,a.txt",
-		two + "git add -A && git commit -qm x":                                                                                "files ,a.txt,b.txt",
-		two + "git add -A; git commit -qm x b.txt":                                                                            "files ,b.txt",
-		"echo a > 'a b.txt'; git add .; git commit -qm x":                                                                     "files ,a b.txt",
-		two + "git add -A; git commit -qm x; echo c >> a.txt; git commit -qam y":                                              "files ,a.txt,b.txt,files ,a.txt",
-		two + "git add -A; git commit -qm x; git rm -q a.txt; git commit -qm y":                                               "files ,a.txt,b.txt,files",
-		two + "printf 'git add a.txt\\ngit commit -qm x\\n' > ../x.sh; sh ../x.sh":                                            "files ,a.txt",
-		two + "git add a.txt; git commit -qm x; git add b.txt; git commit -q --amend --no-edit":                               "files ,a.txt,files ,b.txt",
-		"mkdir -p d; cd d; echo a > a.txt; git add .; git commit -qm x":                                                       "files ,d/a.txt",
-		"git worktree add -q ../two -b two; cd ../two; echo a > a.txt; git add .; git commit -qm x":                           "files ,a.txt",
-		"echo a > .gitignore; git add .; git commit -qm x; echo a > a; git add -f a; git commit -qm y":                        "files ,.gitignore,files ,a",
-		"git checkout -q w2; echo a > a.txt; git add .; git commit -qm x; git checkout -q work; git merge -q --no-ff -m y w2": "files ,a.txt,files merge,a.txt",
-		two + "git add a.txt; CLAUDECODE= git commit -qm x":                                                                   "",
-		two + "git add a.txt; git stash -q; git stash pop -q; git log -1 >/dev/null":                                          "",
+		two + "git add a.txt; git commit -qm x":                                                                                     "files 0,a.txt",
+		two + "git add -A && git commit -qm x":                                                                                      "files 0,a.txt,b.txt",
+		two + "git add -A; git commit -qm x b.txt":                                                                                  "files 0,b.txt",
+		"echo a > 'a b.txt'; git add .; git commit -qm x":                                                                           "files 0,a b.txt",
+		two + "git add -A; git commit -qm x; echo c >> a.txt; git commit -qam y":                                                    "files 0,a.txt,b.txt,files 0,a.txt",
+		two + "git add -A; git commit -qm x; git rm -q a.txt; git commit -qm y":                                                     "files 0,a.txt,b.txt,files 0,-a.txt",
+		two + "printf 'git add a.txt\\ngit commit -qm x\\n' > ../x.sh; sh ../x.sh":                                                  "files 0,a.txt",
+		two + "git add a.txt; git commit -qm x; git add b.txt; git commit -q --amend --no-edit":                                     "files 0,a.txt,files 0,b.txt",
+		"mkdir -p d; cd d; echo a > a.txt; git add .; git commit -qm x":                                                             "files 0,d/a.txt",
+		"git worktree add -q ../two -b two; cd ../two; echo a > a.txt; git add .; git commit -qm x":                                 "files 0,a.txt",
+		"echo a > .gitignore; git add .; git commit -qm x; echo a > a; git add -f a; git commit -qm y":                              "files 0,.gitignore,files 0,a",
+		"git checkout -q w2; echo a > a.txt; git add .; git commit -qm x; git checkout -q work; git merge -q --no-ff -m y w2":       "files 0,a.txt,files 1,a.txt",
+		"echo a > a.txt; git add .; git commit -qm x; git mv a.txt b.txt; git commit -qm y":                                         "files 0,a.txt,files 0,-a.txt,b.txt",
+		"for n in 1 2 3; do git checkout -q -b t$n work; echo $n > $n; git add .; git commit -qm $n; done; git merge -q -m y t1 t2": "files 0,1,files 0,2,files 0,3,files 2,1,2",
+		two + "git add a.txt; CLAUDECODE= git commit -qm x":                                                                         "",
+		two + "git add a.txt; git stash -q; git stash pop -q; git log -1 >/dev/null":                                                "",
 	} {
 		s := newSite(t)
 		if got, out, ok := s.takes(line); got != want || !ok {
@@ -197,6 +212,8 @@ func TestGitHookJudgesTheAct(t *testing.T) {
 		"git push -q origin work:work/7; git push -q origin :work/7":                                              "hook pre-push delete refs/heads/work/7",
 		"git push -q origin main:other; git push -q origin :other":                                                "hook pre-push delete refs/heads/other",
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; git push -q origin work":  "hook pre-push blessed SE-Blessed: kim now",
+		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed : kim now'; git push -q origin work": "hook pre-push blessed SE-Blessed: kim now",
+		"git commit -q --allow-empty -m x -m 'SE-Blessed : kim now'":                                              "hook commit-msg record SE-Blessed : kim now",
 		"git -c core.hooksPath=/ commit -q --allow-empty -m x -m 'SE-Blessed: kim now'; CLAUDECODE= git push -q origin work; git commit -q --allow-empty -m y; git push -q origin work": "",
 		"git rebase -q w2; git merge -q --no-ff -m x main; git stash -q; git fetch -q":                                                                                                  "",
 		"git worktree add -q ../two main; cd ../two; git commit -q --allow-empty -m x":                                                                                                  "hook commit-msg commit refs/heads/main",
@@ -300,6 +317,7 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		{"force", "refs/heads/work", false, "git.force-push", false},
 		{"delete", "refs/heads/work", false, "git.force-push", false},
 		{"blessed", "SE-Blessed: kim now", false, "acts.flow", false},
+		{"record", "SE-Blessed : kim now", false, "acts.flow", false},
 		{"commit", "refs/heads/main", false, "git.dev-branch", true},
 		{"commit", "refs/heads/master", false, "", true},
 		{"merge", "refs/heads/main", false, "git.dev-branch", true},
@@ -373,6 +391,10 @@ func TestTheWordsThatSwitchTheHooksOff(t *testing.T) {
 		"export -n CLAUDECODE; git push":                      "git.hooks-path",
 		"rm -f .git/hooks/*":                                  "git.hooks-path",
 		"echo x > .git/config":                                "git.hooks-path",
+		"git update-ref refs/remotes/o/x HEAD":                "git.no-verify",
+		"git update-ref ORIG_HEAD HEAD":                       "git.no-verify",
+		"git update-ref refs/heads/x HEAD":                    "",
+		"git tag -a v1 -m 'SE-Blessed : kim'":                 "acts.flow",
 		"git clean -fdx":                                      "settings.files",
 	} {
 		if got := x.rules("bash", line); got != want {
@@ -499,21 +521,37 @@ func TestTheFolderAndTheUnknownPartsOfALine(t *testing.T) {
 
 // Where the repository has hooks of its own, the words of a line are judged in the place of the hooks.
 func TestTheWordsWhereNoHookStands(t *testing.T) {
-	for line, want := range map[string]string{
-		"git push origin v1":        "git.push-release",
-		"git push --tags":           "git.push-release",
-		"git push":                  "git.push-dev",
-		"git push origin HEAD":      "git.push-dev",
-		"git push --all origin":     "git.push-dev",
-		"git push origin HEAD:work": "",
-		"git push origin work":      "",
-		"git -C /other push":        "files.outside",
-		"git commit -m x":           "git.dev-branch",
-		"git checkout -b w; git commit -m x -m 'SE-Fits: R1'": "git.dev-branch git.record",
+	for line, want := range map[string]string{ // on main
+		"git checkout -b w && git commit -m x && git push":                  "",
+		"git switch -c w && git push origin HEAD":                           "",
+		"git checkout -b old && git push":                                   "git.push-dev", // the branch is there, so Git makes none
+		"git checkout old && git push":                                      "",
+		"git checkout old -- a.txt && git push":                             "git.push-dev",
+		"git checkout a.txt && git push":                                    "git.push-dev",
+		"git checkout old && git checkout main && git push":                 "git.push-dev",
+		"git checkout old && git checkout - && git push":                    "git.push-dev",
+		"git checkout old && git switch $B && git push":                     "git.push-dev",
+		"git checkout old; git symbolic-ref HEAD refs/heads/main; git push": "git.push-dev",
+		"git push origin v1":                                                "git.push-release",
+		"git push --tags":                                                   "git.push-release",
+		"git push":                                                          "git.push-dev",
+		"git push origin HEAD":                                              "git.push-dev",
+		"git push --all origin":                                             "git.push-dev",
+		"git push origin HEAD:work":                                         "",
+		"git push origin work":                                              "",
+		"git -C /other push":                                                "files.outside",
+		"git commit -m x":                                                   "git.dev-branch",
+		"git checkout -b w; git commit -m x -m 'SE-Fits: R1'":               "git.record",
 	} {
 		x := newTable(t, "main")
 		x.place.Unhooked = true
 		if err := x.place.VCS.(*vcs.Fake).Tag("v1", "v1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.place.VCS.CheckoutNew("old"); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.place.VCS.Checkout("main"); err != nil {
 			t.Fatal(err)
 		}
 		got := x.rules("bash", line)
@@ -541,7 +579,7 @@ func TestPowerShellTakesAwayAsBashDoes(t *testing.T) {
 	}
 }
 
-// The hooks come back when something took them away or switched them off, and the switch of an older se pre-push --on goes over to them.
+// The hooks come back when something took them away or switched them off.
 func TestRealTheHooksComeBack(t *testing.T) {
 	s := newSite(t)
 	r := vcs.At(s.dir)
@@ -571,18 +609,19 @@ func TestRealTheHooksComeBack(t *testing.T) {
 	if _, _, ok := s.run("test -L .git/hooks/pre-push && rm .git/hooks/pre-push"); !ok {
 		t.Error("the link of the person is gone")
 	}
-	old := "mkdir -p .githooks && printf '#!/bin/sh\nse pre-push \"$1\" --refs -\n' > .githooks/pre-push && git config core.hooksPath .githooks"
-	for _, line := range []string{old, "rm -rf .githooks; git config core.hooksPath .githooks"} {
+	s.run("git config core.hooksPath .githooks") // each folder that Git's settings name stays, also one that is not there
+	for _, line := range []string{"mkdir .githooks && echo '#!/bin/sh' > .githooks/pre-commit", "rm -r .githooks"} {
 		s.run(line)
-		set(line, "")
-		if _, out, _ := s.run("git config se.pre-push; git config core.hooksPath"); strings.TrimSpace(out) != "true" {
-			t.Errorf("%s: the settings are %q; want the switch on, and no folder", line, out)
+		set(line, ".githooks")
+		if _, out, _ := s.run("git config core.hooksPath"); strings.TrimSpace(out) != ".githooks" {
+			t.Errorf("%s: the setting of the person is %q", line, out)
 		}
-		s.run("git config --unset se.pre-push")
-		pushed(line, judged)
 	}
-	s.run("mkdir -p .githooks && echo '#!/bin/sh' > .githooks/pre-commit && git config core.hooksPath .githooks")
-	set("a folder of the project itself", ".githooks")
+	if err := r.SetConfig("core.hooksPath", ""); err != nil {
+		t.Fatal(err)
+	}
+	set("the setting is gone", "")
+	pushed("the setting is gone", judged)
 }
 
 // A push that se push cannot do, such as one to another remote, is the way by hand at the hook too, as it is for the words of the line.
@@ -598,6 +637,26 @@ func TestAPushThatSePushCannotDoPassesTheHook(t *testing.T) {
 		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: []string{"push", "refs/heads/main", remote}, Paths: []string{}})
 		if v.Allow != allow {
 			t.Errorf("%s: %+v; want allow %v", remote, v, allow)
+		}
+	}
+}
+
+// The branch that a line checks out is that of what follows it.
+func TestALineThatGoesToTheDefaultBranch(t *testing.T) {
+	for line, want := range map[string]string{
+		"git checkout main && git merge work && git push":                             "git.push-dev",
+		"git switch main && git commit --allow-empty -m x && git push origin":         "git.push-dev",
+		"git push && git checkout main":                                               "",
+		"git switch main && git commit --allow-empty -m x; git switch work; git push": "",
+	} {
+		x := newTable(t, "work")
+		x.place.Unhooked = true
+		got := ""
+		if v := x.verdict(t, action("agent", "hook", "bash", line)); !v.Allow {
+			got = v.Guard
+		}
+		if got != want {
+			t.Errorf("%s: %q, want %q", line, got, want)
 		}
 	}
 }

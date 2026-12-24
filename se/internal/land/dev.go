@@ -15,7 +15,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	guardline "se/internal/process/guards/line"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -265,7 +264,7 @@ func over(g sio.VersionControl, base, work, message string, trailers sio.Trailer
 }
 
 // goesOut gives what the look at the files of a push stops, and what it only tells, by the level of each rule. then ends each remedy.
-func goesOut(x sio.IO, taken []guardline.Entry, chat, then string) (stop, warns []cli.Note) {
+func goesOut(x sio.IO, taken []checks.Taken, chat, then string) (stop, warns []cli.Note) {
 	for _, e := range taken {
 		n := cli.Note{Cause: e.Cause, Remedy: e.Remedy + then}
 		switch checks.AtPush(x, e.Rule, chat) {
@@ -337,7 +336,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
-	if slices.ContainsFunc(taken, func(e guardline.Entry) bool { return e.Rule == checks.GuardRetro }) { // one word for a retro is enough
+	if slices.ContainsFunc(taken, func(e checks.Taken) bool { return e.Rule == checks.GuardRetro }) { // one word for a retro is enough
 		r.Blocking = slices.DeleteFunc(r.Blocking, func(f checks.Finding) bool { return f.Rule == string(errid.RetroTracked) })
 	}
 	if len(r.Blocking) > 0 {

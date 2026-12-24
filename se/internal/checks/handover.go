@@ -3,6 +3,7 @@ package checks
 import (
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 
@@ -72,30 +73,73 @@ func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
 	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
 }
 
+// Taken is a refusal of one of the looks at the files of a commit or a push.
+type Taken = line.Entry
+
+// Staged is a file as a commit takes it from the index: the id of its blob, "" for one that the commit takes away.
+type Staged struct{ Path, Blob string }
+
 // CommitTakes gives the refusals of the commit that takes files: a handover, a retro, a file that SE derived, a file over the
-// size, and many binary files. With merge the commit joins two branches: only a file that neither of them holds counts.
-func CommitTakes(x sio.IO, files []string, merge bool, chat string) ([]line.Entry, error) {
-	base := "HEAD"
-	if _, err := x.VCS.Tip(base); err != nil { // the first commit
-		base = ""
+// size, and many binary files. A merge brings the commits brings: what one of them holds, or HEAD, is not new.
+func CommitTakes(x sio.IO, files []Staged, brings []string, chat string) ([]Taken, error) {
+	var bases []string
+	switch _, err := x.VCS.Tip("HEAD"); {
+	case err == nil:
+		bases = append([]string{"HEAD"}, brings...)
+	case !errors.Is(err, sio.ErrNotFound): // else it is the first commit
+		return nil, err
 	}
-	if merge && len(files) > 0 {
-		for _, ref := range []string{"HEAD", "MERGE_HEAD"} {
-			if held, err := x.VCS.Files(ref); err == nil { // else each file counts as new
-				files = slices.DeleteFunc(slices.Clone(files), func(p string) bool { return slices.Contains(held, p) })
+	blobs := map[string]string{}
+	var all []string
+	for _, f := range files {
+		blobs[f.Path] = f.Blob
+		all = append(all, f.Path)
+	}
+	x.Files = staged{x.Files, x.VCS, blobs}
+	small := all // of a merge, only what no side holds under the name
+	if len(brings) > 0 {
+		for _, ref := range bases {
+			held, err := x.VCS.Files(ref)
+			if err != nil {
+				return nil, err
 			}
+			small = slices.DeleteFunc(slices.Clone(small), func(p string) bool { return slices.Contains(held, p) })
 		}
 	}
-	allowed := AllowedIn(x, chat)
-	allowed.Quick = true
-	return Takes(x, base, files, allowed)
+	return look(x, bases, small, all, AllowedIn(x, chat))
+}
+
+// staged gives the files of a commit as the index has them: another program can have changed them on the disk since.
+type staged struct {
+	sio.Files
+	git   sio.VersionControl
+	blobs map[string]string
+}
+
+func (s staged) Read(p string) ([]byte, error) {
+	if _, ok := s.blobs[p]; !ok {
+		return s.Files.Read(p)
+	}
+	_, b, err := s.Look(p, math.MaxInt)
+	return b, err
+}
+
+func (s staged) Look(p string, most int) (int64, []byte, error) {
+	switch id, ok := s.blobs[p]; {
+	case !ok:
+		return s.Files.Look(p, most)
+	case id == "":
+		return 0, nil, sio.ErrNotFound
+	default:
+		return s.git.Object(id, most)
+	}
 }
 
 // PushTakes gives what CommitTakes gives for the files that the push of the commit id brings to the remote, and what Passed gives. It is
 // the second net: a commit can come from a clone where no hook of SE stands. has are commits that the remote holds (RemoteHas): a file
 // that one of them holds as it is does not count. It reads the files of the commit, for another one can be checked out. all is false when
 // there are more commits than it read (Unread).
-func PushTakes(x sio.IO, remote, id string, has []string, chat string) (taken []line.Entry, all bool, err error) {
+func PushTakes(x sio.IO, remote, id string, has []string, chat string) (taken []Taken, all bool, err error) {
 	var files []string
 	base := ""
 	for _, old := range has {
@@ -136,7 +180,7 @@ func Unread() (cause, remedy string) {
 // Passed gives the refusals for a file that a commit of the push adds and a later one takes out, or makes small: the push sends it all the
 // same, and the history of the remote keeps it for good. It counts for a handover, a retro and a file over the size; a derived file or many
 // small ones in the history are no harm. What stands in the commit id itself is for Takes, and what the remote holds is too late.
-func Passed(x sio.IO, remote, id string, has []string, allowed Allowed) (out []line.Entry, all bool, err error) {
+func Passed(x sio.IO, remote, id string, has []string, allowed Allowed) (out []Taken, all bool, err error) {
 	sent, all, err := x.VCS.Carries(remote, id, has, mostSent)
 	if err != nil {
 		return nil, false, err
@@ -182,7 +226,7 @@ func Passed(x sio.IO, remote, id string, has []string, allowed Allowed) (out []l
 		}
 		first := fs[len(fs)-1] // the oldest: the way out goes from there on
 		what := map[string]string{GuardHandover: "a handover", GuardRetro: "a retro", GuardBig: "a large file"}[rule]
-		out = append(out, line.Entry{Rule: rule,
+		out = append(out, Taken{Rule: rule,
 			Cause: "the push sends " + what + " in its history, which a later commit took out (" + strings.Join(names, ", ") + "): the remote keeps it for good",
 			Remedy: fmt.Sprintf("take it out of the commit itself: GIT_SEQUENCE_EDITOR=\"sed -i.bak 's/^pick %.7[1]s/edit %.7[1]s/'\" git rebase -i --empty=drop %.7[1]s^, then git rm --cached %[2]s, git commit --amend --no-edit --allow-empty, git rebase --continue",
 				first.Commit, sio.Quote(first.Path))})
@@ -216,14 +260,13 @@ type committed struct {
 func (c committed) Read(p string) ([]byte, error) { return c.git.Show(c.id, p) }
 
 func (c committed) Look(p string, most int) (int64, []byte, error) {
-	b, err := c.Read(p)
-	return int64(len(b)), b[:min(most, len(b))], err
+	return c.git.Object(c.id+":"+p, most)
 }
 
 // LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
 // says what it takes, but for the files that SE derived (Views). It is for a repository where no hook of SE stands. untracked and
 // changed are the files that are not committed.
-func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []line.Entry {
+func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []Taken {
 	// a file that Git does not track only when the line adds it; the others are staged or known
 	all := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
 	named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
@@ -231,44 +274,58 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 	})
 	allowed := AllowedIn(x, chat)
 	allowed.Quick = true
-	return slices.Concat(private(x, "HEAD", all), heavy(x, "HEAD", slices.Concat(all, named), allowed))
+	return slices.Concat(private(x, "HEAD", all), heavy(x, []string{"HEAD", "MERGE_HEAD"}, slices.Concat(all, named), allowed))
 }
 
-// Takes gives the refusals for files that come to what base holds; "": it holds nothing.
-func Takes(x sio.IO, base string, files []string, allowed Allowed) ([]line.Entry, error) {
-	if base != "" { // both looks ask it, and say nothing when Git does not tell
-		if _, err := x.VCS.Files(base); err != nil {
+// Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.
+func Takes(x sio.IO, base string, files []string, allowed Allowed) ([]Taken, error) {
+	var bases []string
+	if base != "" {
+		bases = []string{base}
+	}
+	return look(x, bases, files, files, allowed)
+}
+
+// look gives the entries of the private and the derived files among files, and of the heavy ones among all. bases are the commits whose
+// files are not new.
+func look(x sio.IO, bases, files, all []string, allowed Allowed) ([]Taken, error) {
+	for _, b := range bases { // each look asks it, and says nothing when Git does not tell
+		if _, err := x.VCS.Files(b); err != nil {
 			return nil, err
 		}
 	}
-	out := slices.Concat(private(x, base, files), heavy(x, base, files, allowed))
+	base := ""
+	if len(bases) > 0 {
+		base = bases[0]
+	}
+	out := slices.Concat(private(x, base, files), heavy(x, bases, all, allowed))
 	if cause, remedy := derived.Home(x.Files, files); cause != "" {
-		out = append(out, line.Entry{Rule: GuardHome, Cause: cause, Remedy: remedy})
+		out = append(out, Taken{Rule: GuardHome, Cause: cause, Remedy: remedy})
 	}
 	return out, nil
 }
 
 // private gives the entries of the handovers and the retros among files that base does not hold.
-func private(x sio.IO, base string, files []string) (out []line.Entry) {
+func private(x sio.IO, base string, files []string) (out []Taken) {
 	if ps, err := Handovers(x, files, base); err == nil && len(ps) > 0 {
 		cause, remedy := HandoverRefusal(ps)
-		out = append(out, line.Entry{Rule: GuardHandover, Cause: cause, Remedy: remedy})
+		out = append(out, Taken{Rule: GuardHandover, Cause: cause, Remedy: remedy})
 	}
 	if ps, err := Retros(x, files, base); err == nil && len(ps) > 0 {
 		cause, remedy := RetroRefusal(ps)
-		out = append(out, line.Entry{Rule: GuardRetro, Cause: cause, Remedy: remedy})
+		out = append(out, Taken{Rule: GuardRetro, Cause: cause, Remedy: remedy})
 	}
 	return out
 }
 
 // heavy gives the entries of the large and the many binary files among files.
-func heavy(x sio.IO, base string, files []string, allowed Allowed) (out []line.Entry) {
-	big, many := Big(x, files, base, allowed)
+func heavy(x sio.IO, bases, files []string, allowed Allowed) (out []Taken) {
+	big, many := Big(x, files, bases, allowed)
 	if big.Cause != "" {
-		out = append(out, line.Entry{Rule: GuardBig, Cause: big.Cause, Remedy: big.Remedy})
+		out = append(out, Taken{Rule: GuardBig, Cause: big.Cause, Remedy: big.Remedy})
 	}
 	if many.Cause != "" {
-		out = append(out, line.Entry{Rule: GuardMany, Cause: many.Cause, Remedy: many.Remedy})
+		out = append(out, Taken{Rule: GuardMany, Cause: many.Cause, Remedy: many.Remedy})
 	}
 	return out
 }

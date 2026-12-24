@@ -260,6 +260,10 @@ type VersionControl interface {
 	// has so. It reads the newest most commits; all says whether these are all.
 	Carries(remote, id string, has []string, most int) (files []Carried, all bool, err error)
 
+	// Object gives the size of the file that name names, and its first most bytes at most, 0: none: name is the id of its blob, or
+	// "<commit>:<path>". A name that is not there gives ErrNotFound. It reads a file over 16 MB for its size alone.
+	Object(name string, most int) (size int64, start []byte, err error)
+
 	// Branch.
 
 	Branch() (string, error)
@@ -303,8 +307,7 @@ type VersionControl interface {
 
 	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
 	// that SE wrote, which its second line tells. other is what the repository has in place of it, and SetHook then
-	// changes nothing: a hook of its own, or a folder of hooks that its settings name. The folder that se pre-push --on of an older SE
-	// named is SE's own: that setting goes, and the switch se.pre-push takes its place.
+	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
 	SetHook(name, script string) (other string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.
@@ -332,7 +335,7 @@ type VersionControl interface {
 	// ShowRemote gives the bytes of a file of the commit that tag names in the repository at url: one commit, no
 	// history, and nothing left in this repository. A file the commit lacks: ErrNotFound.
 	ShowRemote(url, tag, path string) ([]byte, error)
-	// SetConfig writes a setting of Git for this clone.
+	// SetConfig writes a setting of Git for this clone; "" takes it away.
 	SetConfig(key, value string) error
 	// Tracked says whether Git tracks the file (it is in the index), whatever .gitignore says.
 	Tracked(path string) (bool, error)

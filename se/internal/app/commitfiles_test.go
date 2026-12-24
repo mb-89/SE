@@ -2,6 +2,7 @@ package app
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -79,6 +80,10 @@ func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fa
 // the tree. A usual commit asks nobody. What a merge brings from a branch passes, and what is new in the merge does not.
 func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 	page := string(views.Stamp("a.html", "docs/a.md", "note@1", []byte("<html><head></head></html>")))
+	pictures := map[string]string{}
+	for i := range 5 {
+		pictures[fmt.Sprint(i+1, ".bin")] = "\x00" + strings.Repeat("a", 300<<10)
+	}
 	for name, c := range map[string]struct {
 		files map[string]string
 		takes string // the paths that Git names, with a comma between them
@@ -100,6 +105,7 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 		"over the size":          {files: map[string]string{"b.txt": strings.Repeat("a", 2<<20)}, takes: "b.txt", code: 1, says: "git.big-files: "},
 		"a merge brings it":      {files: map[string]string{"docs/old.html": page}, takes: "docs/old.html", merge: true},
 		"a merge, and new":       {files: map[string]string{"handover.md": "# H\n"}, takes: "handover.md", merge: true, code: 1, says: "git.handover: "},
+		"many pictures":          {files: pictures, takes: "1.bin,2.bin,3.bin,4.bin,5.bin", says: "git.many-binaries warns"},
 		"two, and one of a warn": {files: map[string]string{"bin/x": "\x7fELF\x02", "handover.md": "# H\n"}, takes: "bin/x,handover.md", yaml: "guard.git.big-files: {value: warn, why: a test}", code: 1, says: "git.handover: "},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -107,15 +113,18 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 			if c.yaml != "" {
 				yaml = "components:\n  se:\n    config:\n      process:\n        " + c.yaml + "\n"
 			}
-			x, tree, _, looks := guarded(t, yaml)
+			x, tree, git, looks := guarded(t, yaml)
 			for p, s := range c.files {
 				_ = tree.Seed(p, []byte(s))
 			}
-			args := []string{"files", map[bool]string{true: "merge"}[c.merge]}
+			args := []string{"files"}
+			if head, err := git.Tip("HEAD"); err == nil && c.merge {
+				args = append(args, head)
+			}
 			var said strings.Builder
 			in := ""
 			if c.takes != "" {
-				in = strings.ReplaceAll(c.takes, ",", "\x00") + "\x00"
+				in = raw(tree, strings.Split(c.takes, ",")...)
 			}
 			if code := gitHook(x, args, strings.NewReader(in), &said); code != c.code || !strings.Contains(said.String(), c.says) || c.says == "" && said.Len() > 0 {
 				t.Errorf("the hook ends with %d and says %q; want %d and %q", code, said.String(), c.code, c.says)
@@ -129,10 +138,10 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 	_ = tree.Seed("handover.md", []byte("# H\n"))
 	x.Hub = nil
 	var said strings.Builder
-	if code := gitHook(x, []string{"files", ""}, strings.NewReader("handover.md\x00"), &said); code != 2 {
+	if code := gitHook(x, []string{"files"}, strings.NewReader(raw(tree, "handover.md")), &said); code != 2 {
 		t.Errorf("no sentinel answers: %d %q; want 2, so the hook says that nobody judged it", code, said.String())
 	}
-	if code := gitHook(x, []string{"files", ""}, breaks{}, &said); code != 2 {
+	if code := gitHook(x, []string{"files"}, breaks{}, &said); code != 2 {
 		t.Errorf("the names do not come: %d; want 2", code)
 	}
 }
@@ -173,6 +182,115 @@ func TestAPushByTheAgentLooksAtItsFiles(t *testing.T) {
 	}
 }
 
+// raw is what git diff --cached --raw -z says of the files of the tree; one that is not there goes.
+func raw(tree *files.Fake, ps ...string) string {
+	out := ""
+	for _, p := range ps {
+		if b, err := tree.Read(p); err != nil {
+			out += ":100644 000000 1111111 0000000 D\x00" + p + "\x00"
+		} else {
+			out += ":000000 100644 0000000 " + vcs.BlobID(b) + " A\x00" + p + "\x00"
+		}
+	}
+	return out
+}
+
+// The hook looks at the texts that the index has, and at what Git holds already: the disk can be another one, a file can have a new name,
+// and a merge brings files of its branches.
+func TestTheHookOfACommitReadsTheIndex(t *testing.T) {
+	big := strings.Repeat("a", 2<<20)
+	hook := func(x sio.IO, in string, brings ...string) (int, string) {
+		var said strings.Builder
+		code := gitHook(x, append([]string{"files"}, brings...), strings.NewReader(in), &said)
+		return code, said.String()
+	}
+	seed := func(tree *files.Fake, p, s string) { _ = tree.Seed(p, []byte(s)) }
+	commit := func(git *vcs.Fake, m string) string {
+		t.Helper()
+		id, err := git.CommitAll(m, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+
+	x, tree, git, _ := guarded(t, "{}\n")
+	seed(tree, "big.txt", big)
+	was := commit(git, "a large file that the person allowed")
+	tree.Delete("big.txt")
+	seed(tree, "bog.txt", big)
+	if code, said := hook(x, raw(tree, "big.txt", "bog.txt")); code != 0 || said != "" {
+		t.Errorf("a large file with a new name: %d %q", code, said)
+	}
+	if err := git.Checkout(was); err != nil {
+		t.Fatal(err)
+	}
+
+	x, tree, git, _ = guarded(t, "{}\n")
+	seed(tree, "x.txt", big)
+	seed(tree, "handover.md", "# H\n")
+	in := raw(tree, "x.txt", "handover.md")
+	commit(git, "the double finds a blob in a commit") // the index of the double
+	if err := git.Checkout("main"); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete("x.txt")
+	tree.Delete("handover.md")
+	if code, said := hook(x, in); code != 1 || !strings.Contains(said, "git.handover: ") || !strings.Contains(said, "git.big-files: ") {
+		t.Errorf("staged, and gone from the disk: %d %q", code, said)
+	}
+
+	x, tree, git, _ = guarded(t, "{}\n")
+	seed(tree, "a.txt", "ok")
+	in = raw(tree, "a.txt")
+	commit(git, "small")
+	seed(tree, "a.txt", big)
+	if code, said := hook(x, in); code != 0 {
+		t.Errorf("small in the index, and large on the disk: %d %q", code, said)
+	}
+
+	// a merge of two branches: one has a large file, the other a handover that Git holds
+	x, tree, git, _ = guarded(t, "{}\n")
+	seed(tree, "grows.txt", "small")
+	base := commit(git, "base")
+	var brings []string
+	for _, p := range []string{"one.txt", "two.txt"} {
+		if err := git.Checkout(base); err != nil {
+			t.Fatal(err)
+		}
+		seed(tree, p, big+p)
+		seed(tree, p+"/handover.md", "# H\n")
+		brings = append(brings, commit(git, p))
+	}
+	if err := git.Checkout(base); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"one.txt", "two.txt"} {
+		seed(tree, p, big+p)
+		seed(tree, p+"/handover.md", "# H\n")
+	}
+	all := []string{"one.txt", "one.txt/handover.md", "two.txt", "two.txt/handover.md"}
+	if code, said := hook(x, raw(tree, all...), brings...); code != 0 || said != "" {
+		t.Errorf("what the branches of a merge bring: %d %q", code, said)
+	}
+	seed(tree, "grows.txt", big)
+	if code, said := hook(x, raw(tree, append(all, "grows.txt")...), brings...); code != 1 || !strings.Contains(said, "adds grows.txt (") {
+		t.Errorf("a held file that grows in a merge: %d %q", code, said)
+	}
+
+	x, tree, _, _ = guarded(t, "{}\n")
+	first := vcs.NewFake(tree)
+	first.Init("main")
+	x.VCS = first
+	seed(tree, "handover.md", "# H\n")
+	if code, said := hook(x, raw(tree, "handover.md")); code != 1 || !strings.Contains(said, "git.handover: ") {
+		t.Errorf("the first commit: %d %q", code, said)
+	}
+	if code, _ := hook(x, "handover.md\x00"); code != 2 {
+		t.Errorf("a form that SE does not know: %d; want 2", code)
+	}
+}
+
 type breaks struct{}
 
 func (breaks) Read([]byte) (int, error) { return 0, errors.New("the pipe broke") }
@@ -182,6 +300,7 @@ func (breaks) Read([]byte) (int, error) { return 0, errors.New("the pipe broke")
 func TestTheSentinelWalksNoTreeWhereTheHookLooks(t *testing.T) {
 	for _, own := range []bool{false, true} {
 		x, tree, git, looks := guarded(t, "{}\n")
+		git.SetConfig("hook.pre-push", "#!/bin/sh\ngit lfs pre-push\n") // as Git LFS does: the look at a commit is not of that hook
 		_ = tree.Seed("handover.md", []byte("# H\n"))
 		if own {
 			git.SetConfig("hook.commit-msg", "#!/bin/sh\nnpx commitlint\n")

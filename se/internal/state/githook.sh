@@ -28,12 +28,14 @@ gone() { # an agent takes its own branch away once its work is in the default br
 case $name in
 commit-msg)
   while IFS= read -r l || [ -n "$l" ]; do # IFS=: a line of a diff, or of a quoted message, begins with a space
-    case $l in SE-Decision:*) ;; SE-Blessed:*) ask record "$l" ;; SE-[A-Z]*:*) held "$l" || ask record "$l" ;; esac
+    case $l in SE-Decision:*) ;; SE-Blessed*:*) ask record "$l" ;; SE-[A-Z]*:*) held "$l" || ask record "$l" ;; esac
   done < "$1"
   head && ask commit "$at"
-  # The files that the commit takes, from the index that Git writes it from. No other look needs the whole tree. What a merge brings is not new.
-  { git diff --cached --name-only --no-renames --diff-filter=d -z || echo "se: not checked: Git does not say which files the commit takes" >&2; } |
-    ask files "$([ -f "${GIT_DIR:-.git}/MERGE_HEAD" ] && echo merge)" || exit 1 ;;
+  # The files that the commit takes, from the index that Git writes it from: no other look needs the whole tree. Of a merge, what its branches have
+  brings=
+  if [ -f "${GIT_DIR:-.git}/MERGE_HEAD" ]; then while read -r m; do brings="$brings $m"; done < "${GIT_DIR:-.git}/MERGE_HEAD"; fi
+  { git diff --cached --raw --no-abbrev --no-renames -z || echo "se: not checked: Git does not say which files the commit takes" >&2; } |
+    ask files $brings || exit 1 ;;
 post-merge) # 1: --squash moved no branch
   [ "$1" != 1 ] && head && ! git merge-base --is-ancestor HEAD "refs/remotes/origin/${at#refs/heads/}" 2>/dev/null && ask merge "$at" ;;
 pre-push)
@@ -43,7 +45,8 @@ pre-push)
     case $new in $none*) gone "$1" "$ref" "$old" || ask delete "$ref"; continue ;; esac
     case $old in $none*) old= ;; *) git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;; esac
     ask sent "$1" "$new" "${old:-$none}"
-    yes=$(git log --format=%B "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed:') && ask blessed "$yes"
+    # Git reads the trailers, as SE does: SE-Blessed : x is one too
+    yes=$(git log --format='%(trailers:only,unfold)' "$new" --not --remotes $old -- 2>/dev/null | grep -m 1 '^SE-Blessed *:') && ask blessed "$yes"
   done <<REFS
 $refs
 REFS

@@ -35,12 +35,12 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	keys := state.Schema{release.BranchKey: "release"}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
-		unhooked := false
+		var missing []string // the hooks of SE that do not stand
 		if a.Tool != sio.GitHook && a.Act != guard.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
 			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 			branch, _ := v.Value.(string)
-			unhooked = state.SetHooks(x, branch) != ""
+			missing, _ = state.MissingHooks(x, branch)
 		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
@@ -48,7 +48,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			return open{u, c}, err
 		})
 		flow := sync.OnceValue(func() bool { return state.Flow(x.VCS) })
-		p := guard.Place{IO: x, Unhooked: unhooked,
+		p := guard.Place{IO: x, Unhooked: len(missing) > 0,
 			Release: func() string {
 				v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 				branch, _ := v.Value.(string)
@@ -61,7 +61,8 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				branch, err := x.VCS.Branch()
 				return err == nil && state.CardBranch(branch) && flow()
 			}}
-		if unhooked || x.Install == "" { // with no SE installed no hook finds one
+		none := x.Install == "" // with no SE installed no hook finds one
+		if none || slices.Contains(missing, "commit-msg") {
 			// Else the hook of a commit looks at its files. A look here walks the whole tree before each commit, and guesses what the line takes.
 			p.Adds = func(rd line.Reading) []line.Entry {
 				o, err := uncommitted()
@@ -70,6 +71,16 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				}
 				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
 			}
+			p.Home = func(rd line.Reading) (cause, remedy string) {
+				o, err := uncommitted()
+				if err != nil {
+					return "", ""
+				}
+				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				return cause, remedy
+			}
+		}
+		if none || slices.Contains(missing, "pre-push") {
 			p.Sends = func() []line.Entry {
 				id, err := x.VCS.Tip("HEAD")
 				if err != nil { // no commit, so no push
@@ -81,14 +92,6 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 					taken = append(taken, line.Entry{Rule: checks.GuardMany, Cause: cause, Remedy: remedy}) // it warns
 				}
 				return taken // Git that does not answer stops the push itself
-			}
-			p.Home = func(rd line.Reading) (cause, remedy string) {
-				o, err := uncommitted()
-				if err != nil {
-					return "", ""
-				}
-				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
-				return cause, remedy
 			}
 		}
 		return p, done
