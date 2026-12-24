@@ -385,3 +385,11 @@ func (c config) instead(url string) string {
 	}
 	return now + url[len(old):]
 }
+
+// Origin gives owner/name of the remote origin on GitHub of the repository whose top folder is top (sio.Origin), and leaves no
+// program behind.
+func Origin(mem *files.Memory, top string) (string, error) {
+	r := &Real{Dir: top, Memory: mem}
+	defer func() { _ = r.Close() }()
+	return sio.Origin(r)
+}

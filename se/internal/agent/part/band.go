@@ -79,7 +79,9 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 				ps, se = append(ps, statusbar.Below{Top: hubs, Name: n}), append(se, hubs)
 			case wstate.FlowIn(list, n):
 				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
-				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(files.Of(files.Of(h.Memory)), h.Env, filepath.FromSlash(x.Top)))
+				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(h.Env, filepath.FromSlash(x.Top), func(top string) (string, error) {
+					return vcs.Origin(files.Of(files.Of(h.Memory)), top)
+				}))
 				if q := queue.(func() known.Waiting)(); !q.Read.IsZero() {
 					b.Counts = map[string]int{"Q": len(q.Packages)}
 				}

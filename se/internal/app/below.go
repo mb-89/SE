@@ -69,7 +69,7 @@ func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone 
 			out, errs, end = o, e, func() { o.end(); e.end() }
 		}
 		if !p.project.SE && p.args[0] == "status" {
-			fmt.Fprintln(out, flowLine(known.SavedQueue(nil, x.Env, x.Path(p.project.Name))()))
+			fmt.Fprintln(out, flowLine(known.SavedQueue(x.Env, x.Path(p.project.Name), x.Origin)()))
 			end()
 			continue
 		}
