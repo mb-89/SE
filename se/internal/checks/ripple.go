@@ -105,8 +105,9 @@ type past struct {
 	log     []sio.Commit
 	logRead bool
 	seen    []Seen
-	files   map[string][]Node // "<commit>:<file>" -> its nodes then
-	place   map[string]string // an ID -> the page that changed since and held it at the base
+	files   map[string][]Node   // "<commit>:<file>" -> its nodes then
+	place   map[string]string   // an ID -> the page that changed since and held it at the base
+	held    map[string][]string // a node, by its ID and file -> its places
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
@@ -268,7 +269,7 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 	if err != nil || base == "" {
 		return nil, false, err
 	}
-	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}}
+	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}, held: map[string][]string{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
@@ -453,8 +454,13 @@ func (h *past) version(rev, p string) string {
 	return h.base
 }
 
-// places gives the files that can hold the node n at a commit since the base, its file of today first.
+// places gives the files that can hold the node n at a commit since the base, its file of today first. It works them out
+// once: the walk over the commits asks at each one, and there can be hundreds of each.
 func (h *past) places(n Node) []string {
+	k := n.ID + " " + n.Path
+	if ps, ok := h.held[k]; ok {
+		return ps
+	}
 	ps := []string{n.Path}
 	more := []string{h.place[n.ID]}
 	if n.Kind == kindTest || n.Kind == kindCode {
@@ -465,6 +471,7 @@ func (h *past) places(n Node) []string {
 			ps = append(ps, p)
 		}
 	}
+	h.held[k] = ps
 	return ps
 }
 

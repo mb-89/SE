@@ -48,6 +48,9 @@ module host serves. Such an ask got "no responder" at once.
   `stuck` in `contracts.cue` replaces the 30 s: `guard/check` has 3 s. So a retro of 10 minutes is never stuck.
 - **Stuck.** Go cannot end a goroutine, so the process ends. A part of the module host ends that host. A part of the
   daemon ends the daemon, which hands over to a new one.
+  Work that takes longer than the limit looks stuck too, and a new process begins it from the start. So the same part ends
+  the module host once a day, and the daemon three times. After that the finding stays critical, and the part may come to
+  its end.
 - **Handover.** The old daemon leaves its values, its open sessions and its listening socket to the new one. A hook in
   the gap waits in the socket. The values go through a pipe and are never stored, so DEC-U73 holds. With the same
   defaults the values win, also when the contracts changed. When the defaults changed, the new defaults win.

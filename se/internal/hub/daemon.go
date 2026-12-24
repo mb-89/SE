@@ -301,8 +301,8 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 		}
 		broken = slices.DeleteFunc(broken, stuck.recovered)
-		if len(broken) > 0 { // else the tries of this minute are used up: the finding stays, and a later tick tries again
-			if _, ok := AgainEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
+		if len(broken) > 0 { // else the tries of the day are used up: the finding stays, and a later tick tries again
+			if _, ok := StuckEnv([]string{againEnv + "=" + d.Env[againEnv]}, broken[0].why, c.Now()); ok {
 				go func() { // once the door takes no more hooks: each one that then waits for the stuck part is told
 					<-c.After(dropAfter)
 					ph.drop(broken)

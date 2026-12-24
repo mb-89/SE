@@ -21,6 +21,11 @@ type Fault struct {
 // says nothing: a big repository or a slow disk is no fault.
 const stuckWait = 30 * time.Second
 
+// againAfter is the time in which a part that is stuck again and again is started again once only (partHost.fault), and the hub
+// for its own parts maxFaults times (StuckEnv). A part with work longer than its limit looks stuck too, and a new process
+// begins the work from its start: so the second time it may come to its end.
+const againAfter = 24 * time.Hour
+
 // stuckAfter gives how long the responder of n may take for one ask before it counts as stuck: the wait that the
 // contract declares for its callers, and then its own time. So nothing is stuck while a caller may still wait for it.
 func stuckAfter(n msg.Name) time.Duration { return n.Wait + cmp.Or(n.Stuck, stuckWait) }
