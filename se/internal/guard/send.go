@@ -4,8 +4,10 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
+	"sync"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -85,8 +87,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 	}
 	made := false
 	ran := line.Read(l, at.Env, func(string) (string, bool) { return "", false }, nil, nil).Ran
-	from := map[string]bool{}                          // the folders that something goes out of
-	each, read := map[string]bool{}, map[string]bool{} // the pushes that differ, and those that are read
+	from, each := map[string]bool{}, map[string]bool{} // the folders that something goes out of, and the pushes that differ
 	for _, r := range ran {
 		p, pushes := r.Pushed()
 		if pushes {
@@ -104,26 +105,32 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the line has more than %d different pushes, too much to read before the call", mostPushes), readable,
 			"push several branches with one git push, or make several calls"))
 	}
+	read, of := map[string]bool{}, map[string][]func() error{} // the pushes that are read, and those of each folder
 	for _, r := range ran {
 		if r.Makes() {
 			made = true
 		}
-		if p, ok := r.Pushed(); ok {
-			key := fmt.Sprintf("%q %#v %t", r.Dir, p, made)
-			if read[key] {
-				continue
-			}
-			read[key] = true
-			if list == nil {
-				given, err := at.Private()
-				if err != nil {
-					return refuse(err)
-				}
-				list = given
-			}
-			if err := e.pushes(list, repo(r), p, made); err != nil && !errors.Is(err, vcs.ErrNoRepo) { // no repository: git sends nothing
+		p, ok := r.Pushed()
+		key := fmt.Sprintf("%q %#v %t", r.Dir, p, made)
+		if !ok || read[key] {
+			continue
+		}
+		read[key] = true
+		if list == nil {
+			given, err := at.Private()
+			if err != nil {
 				return refuse(err)
 			}
+			list = given
+		}
+		made := made
+		of[r.Dir] = append(of[r.Dir], func() error { return e.pushes(list, repo(r), p, made) })
+	}
+	if err := together(of); err != nil {
+		return refuse(err)
+	}
+	for _, r := range ran {
+		if _, ok := r.Pushed(); ok {
 			continue
 		}
 		host, said, ok := r.Says()
@@ -176,6 +183,36 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 	return nil
 }
 
+// together reads the pushes of all folders at the same time, for git starts for each and the call waits: so many folders take as long
+// as one. Those of one folder are read one after the other. It gives the first refusal, by the name of the folder.
+func together(of map[string][]func() error) error {
+	dirs := slices.Sorted(maps.Keys(of))
+	errs := make([]error, len(dirs))
+	var wait sync.WaitGroup
+	for i, d := range dirs {
+		wait.Go(func() {
+			defer func() {
+				if broke := recover(); broke != nil {
+					errs[i] = fmt.Errorf("the guard broke at this push (%v)", broke)
+				}
+			}()
+			for _, push := range of[d] {
+				if err := push(); err != nil && !errors.Is(err, vcs.ErrNoRepo) { // no repository: git sends nothing
+					errs[i] = err
+					return
+				}
+			}
+		})
+	}
+	wait.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func cmpDot(dir string) string {
 	if dir == "" {
 		return "."
@@ -183,8 +220,8 @@ func cmpDot(dir string) string {
 	return dir
 }
 
-// mostFolders is from how many folders one call may send: git starts three times for each, and the call waits.
-const mostFolders = 3
+// mostFolders is from how many folders one call may send: git starts three times for each, all at the same time.
+const mostFolders = 10
 
 // mostPushes is how many pushes that differ one call may have: git is asked about each too.
 const mostPushes = 40
