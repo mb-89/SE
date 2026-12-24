@@ -74,6 +74,7 @@ const FilesLinkOutside known = "chk-123"
 const FilesOutside known = "chk-122"
 const FormatMissing known = "chk-038"
 const GitBigFiles known = "prc-024"
+const GitDeleteBranch known = "prc-039"
 const GitDevBranch known = "prc-019"
 const GitFlowMerge known = "prc-021"
 const GitFlowNew known = "prc-022"
@@ -558,7 +559,7 @@ func Rules() []Entry {
 		{ID: GitPushRelease, Name: "git.push-release", Level: "block", Doors: []string{"command"}, Expects: "the release branch and the tags move only through se release"},
 		{ID: ReleaseRecord, Name: "release.record", Level: "block", Doors: []string{"write", "command"}, Expects: "the record of a release comes from the release"},
 		{ID: RequirementNoExample, Name: "requirement.no-example", Level: "block", Doors: []string{"write", "command"}, Expects: "each requirement has an example before a push"},
-		{ID: TestsDirect, Name: "tests.direct", Level: "block", Doors: []string{"command"}, Expects: "tests run through se test, which runs only the tests the change touches; se test --all runs every test"},
+		{ID: TestsDirect, Name: "tests.direct", Level: "warning", Doors: []string{"command"}, Expects: "tests run through se test, which runs only the tests the change touches; se test --all runs every test"},
 		{ID: FilesOutside, Name: "files.outside", Level: "block", Doors: []string{"write", "command"}, Expects: "an agent writes only where the session works, or into the temp folder"},
 		{ID: FilesLinkOutside, Name: "files.link-outside", Level: "block", Doors: []string{"write", "command"}, Expects: "a link in the repository leads to a file of the repository"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
@@ -566,7 +567,7 @@ func Rules() []Entry {
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
 		{ID: DocState, Name: "doc.state", Level: "error"},
 		{ID: DocRule, Name: "doc.rule", Level: "error"},
-		{ID: DocsByHand, Name: "docs.by-hand", Level: "block", Doors: []string{"write", "command"}, Expects: "the data of a document of SE changes through se doc patch"},
+		{ID: DocsByHand, Name: "docs.by-hand", Level: "warning", Doors: []string{"write", "command"}, Expects: "the data of a document of SE changes through se doc patch"},
 		{ID: TemplatesHome, Name: "templates.home", Level: "block", Doors: []string{"write", "command"}, Expects: "each item has one home; SE derives views, forms and tool schemas and commits none (F44.c)"},
 		{ID: HubPartPanic, Name: "hub.part.panic", Level: "critical"},
 		{ID: HubPartStuck, Name: "hub.part.stuck", Level: "critical"},
@@ -620,6 +621,7 @@ func Rules() []Entry {
 		{ID: PrivateSend, Name: "private.send", Level: "block", Doors: []string{"command"}, Expects: "nothing private leaves this computer for a host that everybody can read (F54.d)"},
 		{ID: ShellUnparsed, Name: "shell.unparsed", Level: "block", Doors: []string{"command"}, Expects: "a command line the sentinel can read (DEC-U28 rule 5)"},
 		{ID: GitManyBinaries, Name: "git.many-binaries", Level: "warning", Doors: []string{"command"}, Expects: "a commit adds not more than process.file-limit-kb in all of generated and binary files"},
+		{ID: GitDeleteBranch, Name: "git.delete-branch", Level: "block", Doors: []string{"command"}, Expects: "no work goes from the remote without a reason that the person can read"},
 		{ID: ToolfileRefused, Name: "toolfile.refused", Level: "warning"},
 		{ID: VcGateNoRemote, Name: "vc.gate.no-remote", Level: "warning"},
 		{ID: VcGateMoved, Name: "vc.gate.moved", Level: "warning"},

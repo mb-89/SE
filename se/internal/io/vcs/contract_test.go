@@ -132,6 +132,63 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Error("a ref that is not there gives no error")
 		}
 	})
+	t.Run("lost: the commits that go with the branches that a push deletes", func(t *testing.T) {
+		r := make(t)
+		url := r.remote("origin")
+		push := func(b string) {
+			t.Helper()
+			if err := errors.Join(r.g.Push("origin", b), r.g.Fetch("origin", b)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		push("main")
+		id := map[string]string{}
+		for _, b := range []string{"a", "a/b", "c"} { // each goes on from the one before it; Git has no a beside a/b
+			name := strings.ReplaceAll(b, "/", "-")
+			r.branch(name)
+			r.write(name+".txt", b+"\n")
+			var err error
+			if id[b], err = r.g.Commit("of "+b, nil, []string{name + ".txt"}); err != nil {
+				t.Fatal(err)
+			}
+			push(name)
+		}
+		r.head("origin", "main")
+		says := func(remote, of string, gone ...string) string {
+			t.Helper()
+			cs, err := r.g.Lost(remote, of, gone)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var out []string
+			for _, c := range cs {
+				if c.Author != r.author || c.Date.IsZero() || len(c.Files) > 0 {
+					t.Errorf("a commit %+v; want its author and its date, and no files", c)
+				}
+				out = append(out, strings.TrimSpace(c.Message))
+			}
+			return strings.Join(out, ", ")
+		}
+		for _, c := range []struct {
+			remote, id string
+			gone       []string
+			want       string
+		}{
+			{"origin", id["a"], []string{"a"}, ""},
+			{"origin", id["c"], []string{"c"}, "of c"},
+			{url, id["c"], []string{"c"}, "of c"},
+			{"origin", id["c"], []string{"a", "a-b", "c"}, "of c, of a/b, of a"},
+			{"origin", id["c"], []string{"c", "a-b"}, "of c, of a/b"},
+			{"https://github.com/o/r.git", id["a"], []string{"a"}, "of a, start"}, // nobody here knows what that place has
+		} {
+			if got := says(c.remote, c.id, c.gone...); got != c.want {
+				t.Errorf("%s without %v: %q; want %q", c.remote, c.gone, got, c.want)
+			}
+		}
+		if _, err := r.g.Lost("origin", strings.Repeat("a", 40), []string{"a"}); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("a commit that is not here: %v; want ErrNotFound", err)
+		}
+	})
 	t.Run("carries: each text of each commit that the remote does not have", func(t *testing.T) {
 		r := make(t)
 		r.remote("origin")

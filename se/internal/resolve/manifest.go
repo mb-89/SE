@@ -177,7 +177,7 @@ type Command struct {
 	// the shell only, in the process of the caller: it has no inputs and sends no request.
 	Words    string   `yaml:"words,omitempty" json:"words,omitempty"`
 	Replaces []string `yaml:"replaces,omitempty" json:"replaces,omitempty"`
-	// ByHand says what an agent may not do by hand because this command does it: the block list of the module.
+	// ByHand says what an agent does not do by hand because this command does it: the block list of the module.
 	ByHand *ByHand  `yaml:"by-hand,omitempty" json:"by_hand,omitempty"`
 	Needs  []string `yaml:"needs,omitempty" json:"needs,omitempty"`
 	// Reserved holds the conditions under which the command is a reserved act (F64, RG1.6): each maps an input to a
@@ -188,8 +188,9 @@ type Command struct {
 	NeedsAgent bool `yaml:"needs-agent,omitempty" json:"needs_agent,omitempty"`
 }
 
-// ByHand is a command's part of the block list: the sentinel rules of its module that refuse the act by hand and name the
-// command, or why no act is refused. While the command cannot do the work (sentinel.Unless), its rules refuse nothing.
+// ByHand is a command's part of the block list: the sentinel rules of its module that judge the act by hand and name the
+// command, or why none does. Each rule refuses or warns by its own level, which a project sets with rule.<id>.level. While the command
+// cannot do the work (sentinel.Unless), its rules judge nothing.
 type ByHand struct {
 	RefusedBy []string `yaml:"refused-by,omitempty" json:"refused_by,omitempty"`
 	Free      string   `yaml:"free,omitempty" json:"free,omitempty"`

@@ -86,6 +86,9 @@ func (g git) Carries(remote, id, far string, most int) (sio.Cargo, error) {
 func (g git) Outgoing(remote string, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	return ask2(g.may, past("Outgoing", remote, ref), func() ([]string, []sio.Sent, error) { return g.VersionControl.Outgoing(remote, ref, most, wanted) })
 }
+func (g git) Lost(remote, id string, gone []string) ([]sio.Commit, error) {
+	return ask(g.may, past("Lost", remote, id), func() ([]sio.Commit, error) { return g.VersionControl.Lost(remote, id, gone) })
+}
 func (g git) Trailed(ref string, key string) ([]sio.Commit, []string, error) {
 	return ask2(g.may, past("Trailed", ref, key), func() ([]sio.Commit, []string, error) { return g.VersionControl.Trailed(ref, key) })
 }

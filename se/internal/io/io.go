@@ -179,7 +179,7 @@ type Cargo struct {
 var ErrTooMuch = errors.New("more text than the limit")
 
 // GitHook is the tool of an action that a hook of Git asks about. Its arguments are the act and what it writes: push and force
-// with the ref of the remote, commit and merge with the branch here, record with the line of the message.
+// with the ref of the remote, delete with the remote, the reason, and the ref and the commit of each branch that goes, commit and merge with the branch here, record with the line of the message.
 const GitHook = "git hook"
 
 // VersionControl is the one version control port (C37, VC1, DEC28): no other code runs git. The machine-local
@@ -272,6 +272,10 @@ type VersionControl interface {
 	// with a message comes first, as a commit of its own. More than most bytes of text give ErrTooMuch; most 0: no limit.
 	// Where wanted holds for none of the addresses, no commit is read; nil: they are read for each address.
 	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []Sent, err error)
+
+	// Lost gives the commits of id that no branch of the remote has here, but for the branches gone, newest first and with no files: what
+	// goes when a push deletes those branches. A commit that is not in this clone gives ErrNotFound.
+	Lost(remote, id string, gone []string) ([]Commit, error)
 
 	// Carries gives what a push of the commit id to the remote brings, where far is the commit that the branch has there, "" or zeros for
 	// none: the files that the commits change which no branch of the remote has here, and not far. A text that the remote has under another

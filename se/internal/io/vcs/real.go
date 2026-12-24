@@ -399,6 +399,11 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 	if err != nil {
 		return nil, err
 	}
+	return commitsIn(out)
+}
+
+// commitsIn reads what such a command wrote.
+func commitsIn(out string) ([]sio.Commit, error) {
 	var cs []sio.Commit
 	for _, part := range strings.Split(out, "\x1e") {
 		f := strings.Split(part, "\x1f")

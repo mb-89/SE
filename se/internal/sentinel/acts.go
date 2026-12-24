@@ -54,10 +54,11 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		}
 	case "blessed": // the second net: a hook that did not run at the commit cannot stop it there
 		add(flowActs, "the push sends a commit whose message has the yes of the person: "+ref, "se push, which knows the yes that it took from the person here; any other one the person pushes themselves")
-	case "delete":
-		add("git.force-push", "the push deletes "+strings.TrimPrefix(ref, "refs/heads/")+" on the remote, and work that is nowhere else goes with it",
-			"leave the branch, and tell the person; an agent deletes only a branch below work/ or provisional/ that is merged into the default branch")
 	case "force":
+		if len(a.Args) > 2 { // an agent deleted the branch with a reason, and the new one lacks what it had
+			add("git.force-push", "the push gives "+branch+" another history: an agent deleted it at "+a.Args[2]+", and the push lacks that commit", "push it under another name")
+			break
+		}
 		add("git.force-push", "the push overwrites "+path.Base(ref)+" on the remote", "")
 	case "push":
 		switch tag, isTag := strings.CutPrefix(ref, "refs/tags/"); {

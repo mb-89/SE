@@ -118,7 +118,7 @@ rules:
   - id: prc-016
     name: git.force-push
     doors: [command]
-    description: "A force push, and the deletion of a branch on the remote, are refused so that no worker loses another's work. An agent may delete a branch below work/ or provisional/ that is merged into the default branch."
+    description: "A force push is refused so that no worker loses another's work. A branch that an agent deleted with a reason comes back only with the commits that it had."
     level: block
     match:
       - {pattern: git push --force, cause: git push --force overwrites the branch on the remote}
@@ -315,6 +315,14 @@ rules:
     level: warning
     expects: a commit adds not more than process.file-limit-kb in all of generated and binary files
     remedy: "take them out (git rm --cached <file>) and write their path into .gitignore, or keep them in a cache outside Git"
+  - id: prc-039
+    name: git.delete-branch
+    doors: [command]
+    part-of: git.force-push
+    description: "An agent may delete a branch on the remote that nobody needs any more, whoever made it. Where its commits are on another branch too, the deletion passes. Else SE stops it and says what goes with it: how many commits, who wrote them and how old they are. With a reason it passes, and SE keeps a note for you with the branch, the commit and the reason. The default branch, the release branch and the branch of an issue under way stay. SE cannot see whether a pull request is open."
+    level: block
+    expects: no work goes from the remote without a reason that the person can read
+    remedy: "git -c se.why=\"<why>\" push <remote> --delete <branch>"
 help:
   - topic: SE works
     kind: topic
