@@ -162,6 +162,38 @@ func Of(schema cue.Value, v any) cue.Value {
 	return schema.Context().CompileString("_|_")
 }
 
+// At gives what the template v has or allows at the path p, whatever a document holds there.
+func At(v cue.Value, p []any) cue.Value {
+	for _, s := range p {
+		switch x := s.(type) {
+		case string:
+			v = Field(v, x)
+		case int:
+			v = Entry(v, x)
+		}
+	}
+	return v
+}
+
+// Field gives what v allows in the field name: a required or an optional one included.
+func Field(v cue.Value, name string) cue.Value {
+	s := cue.Str(name)
+	for _, s := range []cue.Selector{s, s.Required(), s.Optional()} {
+		if f := v.LookupPath(cue.MakePath(s)); f.Exists() {
+			return f
+		}
+	}
+	return v.LookupPath(cue.MakePath(s))
+}
+
+// Entry gives what v has for the entry i of a list.
+func Entry(v cue.Value, i int) cue.Value {
+	if e := v.LookupPath(cue.MakePath(cue.Index(i))); e.Exists() {
+		return e
+	}
+	return v.LookupPath(cue.MakePath(cue.AnyIndex))
+}
+
 // Names gives the names of the fields that v has or allows, in the template's order.
 func Names(v cue.Value) []string {
 	var out []string

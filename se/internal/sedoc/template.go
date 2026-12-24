@@ -337,4 +337,4 @@ func incomplete(err error) bool {
 func (t *Template) Schema() cue.Value { return t.schema }
 
 // Has says whether a document of the template can have the field at its top.
-func (t *Template) Has(field string) bool { return t.at([]any{field}).Exists() }
+func (t *Template) Has(field string) bool { return value.At(t.schema, []any{field}).Exists() }

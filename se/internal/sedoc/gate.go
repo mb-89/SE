@@ -250,7 +250,7 @@ func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
 				add(kp, t.noField(kp, string(b), parent, clean))
 				continue
 			}
-			if f := t.at(kp); f.Exists() && f.IncompleteKind() == cue.TopKind {
+			if f := value.At(t.schema, kp); f.Exists() && f.IncompleteKind() == cue.TopKind {
 				continue // an open place of the template (...): it says nothing about what is in there
 			}
 			t.unknown(x[k], clean, kp, add)
@@ -281,8 +281,8 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 	if strings.HasSuffix(msg, "field not allowed") {
 		return t.noField(p, has, rest.LookupPath(selectors(p[:len(p)-1])), value.Without(clean, p))
 	}
-	e := Error{Path: ptr, Rule: RuleValue, Observed: has, Example: t.example(p), Constraint: asCUE(t.at(p))}
-	may := constraint(rest, selectors(p))
+	e := Error{Path: ptr, Rule: RuleValue, Observed: has, Example: t.example(p), Constraint: asCUE(value.At(t.schema, p))}
+	may := value.At(rest, p)
 	if strings.HasSuffix(msg, "field is required but not present") || has == "nothing" { // a field with no mark and no value too
 		e.Rule, e.Observed, e.Allowed = RuleMissing, "nothing", allowedOf(may)
 		e.Remedy = "add " + ptr + ": a complete " + t.Ref() + " needs it; or keep the state draft"
@@ -290,7 +290,7 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 	}
 	if _, isEntry := p[len(p)-1].(int); isEntry && !strings.HasPrefix(has, "{") { // an entry that is gone gives its place to the next one
 		list := p[:len(p)-1]
-		may = constraint(t.unify(value.Without(clean, list)), selectors(list)).LookupPath(cue.MakePath(cue.AnyIndex))
+		may = value.At(t.unify(value.Without(clean, list)), list).LookupPath(cue.MakePath(cue.AnyIndex))
 	}
 	e.Allowed = allowedOf(may)
 	e.Remedy = "set " + ptr + " to a value " + t.Ref() + " allows: " + e.Allowed
@@ -299,19 +299,6 @@ func (t *Template) errorAt(root map[string]any, clean any, p []any, msg string, 
 
 // hidden says whether p is in a hidden field of the template, such as _keys.
 func hidden(p []any) bool { return len(p) > 0 && strings.HasPrefix(fmt.Sprint(p[0]), "_") }
-
-// at gives what the template has at the path p, whatever the instance holds.
-func (t *Template) at(p []any) cue.Value {
-	v := t.schema
-	for _, s := range p {
-		if i, ok := s.(int); ok {
-			v = entryAt(v, i)
-		} else {
-			v = fieldAt(v, s.(string))
-		}
-	}
-	return v
-}
 
 // asCUE gives a constraint as CUE writes it, on one line and short.
 func asCUE(v cue.Value) string {
@@ -337,7 +324,7 @@ func asCUE(v cue.Value) string {
 // names them, then the rest by name.
 func (t *Template) order(names []string, p []any, inst any) []string {
 	rank := map[string]int{}
-	for i, n := range value.Names(t.at(p)) {
+	for i, n := range value.Names(value.At(t.schema, p)) {
 		rank[n] = i
 	}
 	var mention func(v any)
@@ -373,24 +360,6 @@ func (t *Template) order(names []string, p []any, inst any) []string {
 
 // unify gives the content definition unified with the instance v.
 func (t *Template) unify(v any) cue.Value { return t.schema.Unify(value.Of(t.schema, v)) }
-
-// constraint gives what the template allows at the path p of u: a required or optional field included.
-func constraint(u cue.Value, p cue.Path) cue.Value {
-	ss := p.Selectors()
-	if len(ss) == 0 || ss[len(ss)-1].Type()&(cue.IndexLabel|cue.PatternConstraint) != 0 {
-		return u.LookupPath(p)
-	}
-	last, head := ss[len(ss)-1], ss[:len(ss)-1:len(ss)-1]
-	for _, s := range []cue.Selector{last, last.Required(), last.Optional()} {
-		if f := u.LookupPath(cue.MakePath(append(head, s)...)); f.Exists() {
-			return f
-		}
-	}
-	return u.LookupPath(p)
-}
-
-// fieldAt gives what the template allows in the field name of v.
-func fieldAt(v cue.Value, name string) cue.Value { return constraint(v, cue.MakePath(cue.Str(name))) }
 
 // allowedOf gives what a value allows, short: the choices of a disjunction, separated by commas.
 func allowedOf(f cue.Value) string {

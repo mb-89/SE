@@ -26,7 +26,7 @@ func (t *Template) inside(p []any, v any) []place {
 	default:
 		return nil
 	}
-	tmpl := t.at(p)
+	tmpl := value.At(t.schema, p)
 	if !tmpl.Exists() {
 		return nil
 	}
@@ -50,7 +50,7 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 	if k == cue.ListKind || k == cue.BottomKind {
 		found := false
 		for i, e := range elements(v) {
-			walk(e, entryAt(tmpl, i), append(slices.Clone(at), any(i)), func(p []any, m string) {
+			walk(e, value.Entry(tmpl, i), append(slices.Clone(at), any(i)), func(p []any, m string) {
 				found = true
 				add(p, m)
 			})
@@ -77,21 +77,13 @@ func walk(v, tmpl cue.Value, at []any, add func([]any, string)) {
 				case cue.RequiredConstraint:
 					add(p, "field is required but not present")
 				default:
-					walk(it.Value(), fieldAt(tmpl, sel.Unquoted()), p, add)
+					walk(it.Value(), value.Field(tmpl, sel.Unquoted()), p, add)
 				}
 			}
 			return
 		}
 	}
 	add(at, errors.Errors(err)[0].Error())
-}
-
-// entryAt gives what the template tmpl has for the entry i of a list.
-func entryAt(tmpl cue.Value, i int) cue.Value {
-	if e := tmpl.LookupPath(cue.MakePath(cue.Index(i))); e.Exists() {
-		return e
-	}
-	return tmpl.LookupPath(cue.MakePath(cue.AnyIndex))
 }
 
 // elements gives the elements of the list v; none for any other value. A list with a wrong element is an error for CUE,

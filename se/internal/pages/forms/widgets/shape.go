@@ -96,7 +96,7 @@ func (r *reader) root() []*node {
 func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 	full := bare
 	if !loosely {
-		full = at(r.whole, p)
+		full = value.At(r.whole, p)
 	}
 	names := value.Names(bare)
 	declared := len(names)
@@ -107,10 +107,10 @@ func (r *reader) fields(p []any, bare cue.Value, loosely bool) []*node {
 	}
 	held, _ := value.Get(r.inst, p)
 	values, _ := held.(map[string]any)
-	decl := value.Names(at(r.schema, anyIndex(p)))
+	decl := value.Names(value.At(r.schema, p))
 	var out []*node
 	for i, name := range names {
-		v, mark := lookup(at(r.without(append(slices.Clone(p), name)), p), name)
+		v, mark := lookup(value.At(r.without(append(slices.Clone(p), name)), p), name)
 		if !v.Exists() && i < declared {
 			v, mark = lookup(bare, name)
 		}
@@ -192,7 +192,7 @@ func (r *reader) node(p []any, name string, v cue.Value) *node {
 			if _, isMap := list[i].(map[string]any); !isMap {
 				it.unfit = true
 			} else {
-				bare := at(r.without(ip), ip)
+				bare := value.At(r.without(ip), ip)
 				it.sub = r.fields(ip, bare, false)
 			}
 			it.Label = itemLabel(it.sub, n.one, i)
@@ -223,7 +223,7 @@ func (r *reader) next(p []any, list cue.Value) []*node {
 	}
 	r.whole = r.unify(r.clean)
 	ip := append(slices.Clone(p), len(have))
-	bare := at(r.whole, ip)
+	bare := value.At(r.whole, ip)
 	if !bare.Exists() {
 		bare = list.LookupPath(cue.MakePath(cue.AnyIndex))
 	}
@@ -252,7 +252,7 @@ func (r *reader) without(p []any) cue.Value {
 // loosely gives the shape at the path p from a document that lacks the unfinished items of other lists: one criterion
 // without its key hides the marks of all. It gives no value when no such item is to blame.
 func (r *reader) loosely(p []any) cue.Value {
-	shape := func(doc any) cue.Value { return at(r.unify(without(doc, p)), p) }
+	shape := func(doc any) cue.Value { return value.At(r.unify(without(doc, p)), p) }
 	for _, l := range r.loose {
 		if v := shape(l); v.IncompleteKind() != cue.BottomKind {
 			return v
@@ -271,7 +271,7 @@ func (r *reader) loosely(p []any) cue.Value {
 				return
 			}
 			for i := range x {
-				if at(r.whole, append(slices.Clone(q), i)).Validate(cue.Concrete(true)) != nil {
+				if value.At(r.whole, append(slices.Clone(q), i)).Validate(cue.Concrete(true)) != nil {
 					lists[value.Pointer(q)], items[value.Pointer(q)] = q, append(items[value.Pointer(q)], i)
 				}
 			}
@@ -569,32 +569,4 @@ func lookup(v cue.Value, name string) (cue.Value, cue.SelectorType) {
 		}
 	}
 	return v.LookupPath(cue.MakePath(s)), 0
-}
-
-// at gives what v has or allows at the path p.
-func at(v cue.Value, p []any) cue.Value {
-	for _, s := range p {
-		switch x := s.(type) {
-		case string:
-			v, _ = lookup(v, x)
-		case int:
-			if x < 0 {
-				v = v.LookupPath(cue.MakePath(cue.AnyIndex))
-			} else {
-				v = v.LookupPath(cue.MakePath(cue.Index(x)))
-			}
-		}
-	}
-	return v
-}
-
-// anyIndex gives p with each list index as any index.
-func anyIndex(p []any) []any {
-	out := slices.Clone(p)
-	for i, s := range out {
-		if _, ok := s.(int); ok {
-			out[i] = -1
-		}
-	}
-	return out
 }
