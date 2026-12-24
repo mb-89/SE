@@ -443,6 +443,7 @@ const ToolsNotBuilt known = "cli-002"
 const ToolsReplaced known = "prc-026"
 const TraceClipped known = "chk-047"
 const TraceLook known = "chk-027"
+const TraceLost known = "chk-124"
 const TraceNothing known = "chk-028"
 const TraceOrphan known = "chk-045"
 const TraceTestNotRequirement known = "chk-110"
@@ -561,6 +562,7 @@ func Rules() []Entry {
 		{ID: TestsDirect, Name: "tests.direct", Level: "block", Doors: []string{"command"}, Expects: "tests run through se test, which runs only the tests the change touches; se test --all runs every test"},
 		{ID: FilesOutside, Name: "files.outside", Level: "block", Doors: []string{"write", "command"}, Expects: "an agent writes only where the session works, or into the temp folder"},
 		{ID: FilesLinkOutside, Name: "files.link-outside", Level: "block", Doors: []string{"write", "command"}, Expects: "a link in the repository leads to a file of the repository"},
+		{ID: TraceLost, Name: "trace.lost", Level: "error", Expects: "what the change deletes serves nobody, or a message of the push names what goes"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

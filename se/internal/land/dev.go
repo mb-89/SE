@@ -343,9 +343,9 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	refused, warns := goesOut(x, look, chat, "; then se push")
 	stop = append(stop, refused...)
-	lost, unseen, err := checks.LostInJoins(x, checks.Span{Remote: to.remote, From: base, To: id})
+	lost, unseen, err := checks.Lost(x, checks.Span{Remote: to.remote, From: base, To: id})
 	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
+		return cli.Fail(errid.VcGit, "cannot tell what the push of "+work+" loses ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	r, err := checks.Blocking(asked, changed)
 	var nw state.Newer
@@ -361,7 +361,8 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	said, own, notes, no := tested(x, main, work, base, id, changed)
 	notes = append(notes, warns...)
-	stop = append(stop, blocking(lost)...)
+	lost, told := losing(lost)
+	stop, notes = append(stop, blocking(lost)...), append(notes, told...)
 	if unseen > 0 {
 		cause, remedy := checks.NotCompared(unseen, to.remote)
 		notes = append(notes, cli.Note{Cause: cause, Remedy: remedy})
@@ -611,6 +612,18 @@ func blocking(found []checks.Finding) []cli.Note {
 		}
 	}
 	return out
+}
+
+// losing parts what a push loses in what stops it and what it only tells: what goes on purpose, and what a branch of work deletes.
+func losing(fs []checks.Finding) (stop []checks.Finding, told []cli.Note) {
+	for _, f := range fs {
+		if f.Severity == "critical" || f.Severity == "error" {
+			stop = append(stop, f)
+		} else {
+			told = append(told, cli.Note{Cause: "this push loses something: " + f.Cause, Remedy: f.Remedy})
+		}
+	}
+	return stop, told
 }
 
 // remedies gives the remedy of each finding, each once.

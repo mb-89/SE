@@ -601,6 +601,12 @@
   v: 1
   value: block
 - by: se
+  key: rule.chk-124.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
   key: rule.doc-101.level
   source: default
   type: settings

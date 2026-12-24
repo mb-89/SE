@@ -2,11 +2,15 @@ package checks
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"go.yaml.in/yaml/v3"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -16,8 +20,13 @@ import (
 // A join can lose work without a word: both sides build, the conflict is solved by hand, and an item, a test or a rule of one
 // side is not there any more. The tests go with it, so nothing is red. This rule asks Git what the hand took out of each join.
 
-// LostRule is the rule of a join that lost something.
-const LostRule = string(errid.JoinLost)
+// A deletion loses more than its lines. The second half of this file says from the trace what it was for (LostByDeletion).
+
+// LostRule is the rule of a join that lost something, and GoneRule that of a deletion that somebody still counts on.
+const (
+	LostRule = string(errid.JoinLost)
+	GoneRule = string(errid.TraceLost)
+)
 
 // Span are the commits of a push: those of To that From lacks. New leaves out what a branch of the remote has already: the push
 // that brought it there compared it.
@@ -77,6 +86,45 @@ func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
 	return InForce(x, found), left, nil
 }
 
+// Lost gives all that a push loses: what its joins lost (LostInJoins, with left), and what it deletes (LostByDeletion). What a branch of
+// work deletes is told and stops nothing: it stops where the work goes to everybody.
+func Lost(x sio.IO, s Span) (found []Finding, left int, err error) {
+	if found, left, err = LostInJoins(x, s); err != nil {
+		return nil, 0, err
+	}
+	base, err := x.VCS.Meet(s.From, s.To) // what the remote got since is nothing that this push deletes
+	if errors.Is(err, sio.ErrNotFound) {  // a shallow clone, or two histories
+		return append(found, Finding{Rule: GoneRule, Severity: "info", Cause: "not compared what this push deletes: this clone lacks the commit where the work began",
+			Remedy: "git fetch --unshallow " + cmp.Or(s.Remote, "<remote>") + ", then push again"}), left, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	gone, err := LostByDeletion(x, base, s.To)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range gone {
+		if s.New && gone[i].Severity == "error" {
+			gone[i].Severity = "warning"
+		}
+	}
+	return append(found, gone...), left, nil
+}
+
+// LostSincePush gives a line for each thing that the work since the last push took away (LostByDeletion), committed or not.
+func LostSincePush(x sio.IO) (lines []string, err error) {
+	base, _, err := lastPush(x)
+	if err != nil {
+		return nil, err
+	}
+	fs, err := LostByDeletion(x, base, "")
+	for _, f := range fs {
+		lines = append(lines, "  "+f.Cause)
+	}
+	return lines, err
+}
+
 // NotCompared says how many joins a push did not compare, and what helps.
 func NotCompared(left int, remote string) (cause, remedy string) {
 	joins := "1 join"
@@ -133,4 +181,721 @@ func names(text, name string) bool {
 		}
 	}
 	return false
+}
+
+// side is the project at one end of a change: its trace, and the parts of its plan.
+type side struct {
+	t     *checkRun
+	names []string // its files
+	g     *graph
+	parts []part
+	says  map[string]manifest // the manifest of each module, by its path
+}
+
+// part is a package of the plan (planFile): what it does, the folders and files where it stands, and what it serves.
+type part struct {
+	ID     string
+	Title  string
+	Do     string
+	Serves []string
+	Where  []string
+}
+
+// at says whether the file stands where the part does.
+func (p part) at(file string) bool {
+	return slices.ContainsFunc(p.Where, func(w string) bool { return file == w || strings.HasPrefix(file, strings.TrimSuffix(w, "/")+"/") })
+}
+
+// manifest is what a module.yaml says that a deletion can take from somebody.
+type manifest struct {
+	Element, Title string
+	Commands       []struct{ Name, Purpose string }
+	Ports          map[string]struct{ Port, Name string }
+}
+
+func (m manifest) called() string { return cmp.Or(m.Title, m.Element) }
+
+// asAt gives the project as it was at the commit rev, from which the files changed differ now; with "" the files as they are now.
+func (t *checkRun) asAt(rev string, changed []string) (*side, error) {
+	x := t.x
+	x.Hub = nil // the hub knows the files of now alone
+	s := &side{says: map[string]manifest{}}
+	if rev != "" {
+		x.Files = before{Files: x.Files, git: x.VCS, rev: rev, changed: changed}
+	}
+	s.t = newRun(x)
+	if rev != "" {
+		var err error
+		if s.t.listed, err = x.VCS.Files(rev); err != nil {
+			return nil, err
+		}
+	}
+	for _, p := range s.t.tree() {
+		if rev == "" && slices.Contains(changed, p) { // Git lists a file until its deletion is committed
+			if _, ok := s.text(p); !ok {
+				continue
+			}
+		}
+		s.names = append(s.names, p)
+	}
+	return s, s.t.broken
+}
+
+// text gives the file; ok is false for one that is not there. One that does not read ends the run (checkRun.miss).
+func (s *side) text(p string) (b []byte, ok bool) {
+	b, err := s.t.read(p)
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, false
+	}
+	s.t.miss("", err)
+	return b, true
+}
+
+// load reads the trace, the plan and the manifests.
+func (s *side) load() error {
+	s.g = s.t.graph()
+	for _, p := range s.names {
+		if b := path.Base(p); b != planFile && b != manifestName {
+			continue
+		}
+		b, _ := s.text(p)
+		if path.Base(p) == planFile {
+			var plan yaml.Node
+			if yaml.Unmarshal(b, &plan) == nil { // YAML that does not read is the finding of another rule
+				s.parts = append(s.parts, partsIn(&plan)...)
+			}
+			continue
+		}
+		var m manifest
+		if yaml.Unmarshal(b, &m) == nil {
+			s.says[p] = m
+		}
+	}
+	return s.t.broken
+}
+
+// partsIn gives the parts of the plan, whatever groups hold them: each entry that says where it stands and what it serves.
+func partsIn(n *yaml.Node) (out []part) {
+	for i, c := range n.Content {
+		if n.Kind == yaml.MappingNode && i%2 == 1 && c.Kind == yaml.MappingNode {
+			p := part{}
+			if c.Decode(&p) == nil && len(p.Where) > 0 && len(p.Serves) > 0 {
+				p.ID = n.Content[i-1].Value
+				out = append(out, p)
+				continue
+			}
+		}
+		out = append(out, partsIn(c)...)
+	}
+	return out
+}
+
+// program says whether the file is code that is no test.
+func program(p string) bool { return isCode(p) && !IsTest(p) }
+
+// stands says whether the part has a program.
+func (s *side) stands(p part) bool {
+	return slices.ContainsFunc(s.names, func(f string) bool { return program(f) && p.at(f) })
+}
+
+// support is what still serves an item, or one of its facets.
+type support struct{ tests, code, parts []string }
+
+func (u support) none() bool { return len(u.tests)+len(u.code)+len(u.parts) == 0 }
+
+// of gives the support of the item or the facet id: what names it whole counts for each of its facets.
+func (s *side) of(id string) (u support) {
+	i, letter, ok := s.g.find(id)
+	if !ok {
+		return u
+	}
+	for _, e := range s.g.below[i] {
+		if letter != "" && e.part != "" && !strings.Contains(e.part, letter) {
+			continue
+		}
+		switch n := s.g.nodes[e.to]; n.Kind {
+		case kindTest:
+			u.tests = append(u.tests, cmp.Or(n.Name, n.Path))
+		case kindCode:
+			u.code = append(u.code, n.Path)
+		}
+	}
+	for _, p := range s.parts {
+		if slices.ContainsFunc(p.Serves, func(o string) bool {
+			to, l, ok := s.g.find(o)
+			return ok && to == i && (l == "" || letter == "" || l == letter)
+		}) && s.stands(p) {
+			u.parts = append(u.parts, p.ID)
+		}
+	}
+	return u
+}
+
+// held says whether something serves the item, itself or through what rests on it.
+func (s *side) held(id string) bool {
+	i, _, ok := s.g.find(id)
+	if !ok {
+		return false
+	}
+	for _, b := range append([]int{i}, s.g.reach(i, s.g.below)...) {
+		if n := s.g.nodes[b]; n.wants() && !s.of(n.ID).none() {
+			return true
+		}
+	}
+	return false
+}
+
+// deletion is one thing that a change took away.
+type deletion struct {
+	what, path string
+	names      []string // a message that has one of them says that it goes on purpose
+	served     []string // the items and the facets that it was for
+	piece      bool     // the rest of the thing stays
+	still      string   // who counts on it now
+}
+
+// bare gives those of the wanted items that the thing was for that nothing serves any more.
+func (d deletion) bare(was, now *side) []string {
+	return slices.DeleteFunc(wantedOf(was.g, d.served), func(id string) bool { return was.of(id).none() || !now.of(id).none() })
+}
+
+// wantedOf gives those of the ids that name what a person wants: no decision and no other design.
+func wantedOf(g *graph, ids []string) []string {
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool {
+		i, _, ok := g.find(id)
+		return !ok || !g.nodes[i].wants()
+	})
+}
+
+// wholeOf gives the ID of the item of which id is a facet, or id.
+func wholeOf(g *graph, id string) string {
+	if i, _, ok := g.find(id); ok {
+		return g.nodes[i].ID
+	}
+	return id
+}
+
+// LostByDeletion says what the change from the commit from to the commit to takes from the people that the work is for: a part of the
+// plan, a command, the last supplier or the last customer of an output, a wanted item, or the last test of one. With to "" the change goes up to
+// the files as they are now. Each finding names what the thing was for, up to the story and its value. A thing that a message of the
+// change names goes on purpose: it is told, and stops nothing. So is a piece of a part whose rest stays.
+func LostByDeletion(x sio.IO, from, to string) ([]Finding, error) {
+	t := newRun(x)
+	if from == "" || !t.se() {
+		return nil, nil
+	}
+	span, end := from+".."+to, to
+	if to == "" {
+		span, end = from, "HEAD"
+	}
+	changed, err := x.VCS.Changed(span)
+	if err != nil || len(changed) == 0 {
+		return nil, err
+	}
+	since := changed // the files that are another one now
+	if to != "" {
+		if since, err = x.VCS.Changed(to); err != nil {
+			return nil, err
+		}
+	}
+	was, err := t.asAt(from, slices.Concat(changed, since))
+	if err != nil {
+		return nil, err
+	}
+	now, err := t.asAt(to, since)
+	if err != nil {
+		return nil, err
+	}
+	if !took(was, now, changed) {
+		return nil, cmp.Or(was.t.broken, now.t.broken)
+	}
+	if err := cmp.Or(was.load(), now.load()); err != nil {
+		return nil, err
+	}
+	stays := moved(was, now, changed)
+	ds := slices.Concat(goneItems(was, now, changed), goneParts(was, now, changed, stays))
+	ds = append(ds, goneCode(was, now, changed, stays, ds)...)
+	ds = slices.Concat(ds, goneCommands(was, now), goneOutputs(was, now), goneTests(was, now, changed, ds))
+	if err := cmp.Or(was.t.broken, now.t.broken); err != nil || len(ds) == 0 {
+		return nil, err
+	}
+	cs, err := x.VCS.Log(from + ".." + end)
+	if err != nil {
+		return nil, err
+	}
+	var out []Finding
+	for _, d := range ds {
+		f := Finding{Rule: GoneRule, Path: d.path, Severity: "error", Cause: d.what + serving(was, now, d.served) + d.still,
+			Remedy: "bring it back; or, where it goes on purpose, say so with its name (" + d.names[0] + ") in the message of a commit: then the push goes on, and still tells the person what is lost"}
+		bare := d.bare(was, now)
+		fs := InForce(x, []Finding{f})
+		for i := range fs {
+			for _, c := range cs {
+				said := func(id string) bool { return names(c.Message, id) }
+				if slices.ContainsFunc(d.names, said) || len(bare) > 0 && !slices.ContainsFunc(bare, func(id string) bool { return !said(id) && !said(wholeOf(was.g, id)) }) {
+					title, _, _ := strings.Cut(c.Message, "\n")
+					fs[i].Severity, fs[i].Cause = "info", f.Cause+fmt.Sprintf(". It goes on purpose: %.7s (%s)", c.ID, title)
+					break
+				}
+			}
+			if d.piece {
+				fs[i].Severity = "info"
+			}
+		}
+		out = append(out, fs...)
+	}
+	return out, nil
+}
+
+// took says whether the change took a file away, or a line that defines something: with neither, nothing is lost.
+func took(was, now *side, changed []string) bool {
+	for _, p := range changed {
+		if !slices.Contains(was.names, p) {
+			continue
+		}
+		if !slices.Contains(now.names, p) {
+			return true
+		}
+		if !hasNodes(p) && path.Base(p) != manifestName {
+			continue
+		}
+		a, _ := was.text(p)
+		b, _ := now.text(p)
+		left := map[string]bool{}
+		for l := range strings.Lines(string(b)) {
+			left[strings.TrimSpace(l)] = true
+		}
+		for l := range strings.Lines(string(a)) {
+			if l = strings.TrimSpace(l); l == "" || left[l] {
+				continue
+			}
+			if n, _ := thingAt(p, l); n != "" || strings.Contains(l, "serves") || path.Base(p) == manifestName {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// goneItems are the stories, the use cases and the requirements that nobody defines any more, and the facets.
+func goneItems(was, now *side, changed []string) (out []deletion) {
+	for i, n := range was.g.nodes {
+		if !n.wants() || !slices.Contains(changed, n.Path) || now.g.inBacklog(n.ID) {
+			continue
+		}
+		o, _, ok := now.g.find(n.ID)
+		if !ok {
+			out = append(out, deletion{what: "the " + kindName(n.Kind) + " " + strings.TrimSpace(strings.TrimPrefix(n.ID, "Story ")+" "+n.called()) + " is gone", path: n.Path, names: []string{n.ID}, served: aboveOf(was.g, i)})
+			continue
+		}
+		for _, c := range n.letters() {
+			if _, ok := now.g.nodes[o].facet(string(c)); !ok && len(n.Facets) > 0 {
+				id := n.ID + "." + string(c)
+				out = append(out, deletion{what: "the part " + titled(was.g, id) + " of the " + kindName(n.Kind) + " " + n.ID + " is gone", path: n.Path, names: []string{id, n.ID}, served: aboveOf(was.g, i)})
+			}
+		}
+	}
+	return out
+}
+
+// aboveOf gives the IDs that the node rests on.
+func aboveOf(g *graph, i int) (out []string) {
+	for _, e := range g.above[i] {
+		out = append(out, g.nodes[e.to].ID)
+	}
+	return out
+}
+
+// goneParts are the parts of the plan that lost a program.
+// The rest of a part can do all that it did: a piece is told only where a test of what the part serves went with it.
+func goneParts(was, now *side, changed []string, stays func(string) bool) (out []deletion) {
+	gone := gonePrograms(was, now, changed, stays)
+	for _, p := range was.parts {
+		mine := slices.DeleteFunc(slices.Clone(gone), func(f string) bool { return !p.at(f) })
+		if len(mine) == 0 {
+			continue
+		}
+		d := deletion{what: "the part " + p.ID + " " + quote(p.Title, p.Do) + " is gone", path: mine[0], names: []string{p.ID}, served: p.Serves}
+		if now.stands(p) {
+			d.piece, d.what = true, "a piece of the part "+p.ID+" "+quote(p.Title, p.Do)+" is gone ("+few(mine)+")"
+			d.served = slices.DeleteFunc(wantedOf(was.g, p.Serves), func(id string) bool { return len(now.of(id).tests) >= len(was.of(id).tests) })
+			if len(d.served) == 0 {
+				continue
+			}
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// gonePrograms gives the programs that the change took away, without those whose lines stand somewhere else now.
+func gonePrograms(was, now *side, changed []string, stays func(string) bool) (gone []string) {
+	for _, p := range changed {
+		if program(p) && slices.Contains(was.names, p) && !slices.Contains(now.names, p) && !stays(p) {
+			gone = append(gone, p)
+		}
+	}
+	return gone
+}
+
+// goneCode are the modules and the folders whose last program went and that no part of told names. What they were for is what their tests
+// and their comments name; where these name nothing, that is what is told.
+func goneCode(was, now *side, changed []string, stays func(string) bool, told []deletion) (out []deletion) {
+	ends := func(n map[string]manifest, element string) bool {
+		return !slices.ContainsFunc(slices.Collect(maps.Values(n)), func(m manifest) bool { return m.Element == element })
+	}
+	gone := gonePrograms(was, now, changed, stays)
+	emptied := func(dir string) bool { // its last program went
+		in := func(f string) bool { return strings.HasPrefix(f, dir+"/") }
+		return slices.ContainsFunc(gone, in) && !slices.ContainsFunc(now.names, func(f string) bool { return program(f) && in(f) })
+	}
+	var dirs, titles []string
+	for _, p := range slices.Sorted(maps.Keys(was.says)) {
+		if m := was.says[p]; m.Element != "" && ends(now.says, m.Element) && emptied(path.Dir(p)) {
+			dirs, titles = append(dirs, path.Dir(p)), append(titles, "the module "+m.called())
+		}
+	}
+	for _, p := range gone {
+		dir := path.Dir(p)
+		part := slices.ContainsFunc(told, func(d deletion) bool { return !d.piece && path.Dir(d.path) == dir })
+		if emptied(dir) && !part && !slices.ContainsFunc(dirs, func(d string) bool { return dir == d || strings.HasPrefix(dir, d+"/") }) {
+			dirs, titles = append(dirs, dir), append(titles, "the code of "+dir)
+		}
+	}
+	for i, dir := range dirs {
+		d := deletion{what: titles[i] + " is gone", path: dir, names: []string{dir, path.Join(path.Base(path.Dir(dir)), path.Base(dir))}}
+		says := ""
+		for _, p := range was.names {
+			if !strings.HasPrefix(p, dir+"/") || !isCode(p) {
+				continue
+			}
+			b, _ := was.text(p)
+			if m := packageAt.FindSubmatch(b); m != nil && says == "" && !IsTest(p) {
+				says = brief(strings.ReplaceAll(string(m[1]), "\n//", " "))
+			}
+			for l := range strings.Lines(string(b)) {
+				if l = strings.TrimSpace(l); strings.HasPrefix(l, "//") || strings.HasPrefix(l, "#") {
+					d.served = append(d.served, wantedOf(was.g, namedID.FindAllString(l, -1))...)
+				}
+			}
+		}
+		if says != "" {
+			d.what += " (\"" + says + "\")"
+		}
+		if d.served = once(d.served); len(d.served) == 0 {
+			d.still = ". The trace does not say what it was for: no part of the plan, no test and no comment of it names a requirement"
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+var (
+	packageAt = regexp.MustCompile(`(?m)^// Package (\w+ (?:.*\n//)*.*)\npackage `)
+	namedID   = regexp.MustCompile(`\b[A-Z]+[0-9]+(?:\.[a-z])?\b`)
+)
+
+// quote gives a title, and the sentence that says what the thing does.
+func quote(title, does string) string {
+	if does == "" {
+		return title
+	}
+	return title + ", \"" + strings.TrimSuffix(does, ".") + "\","
+}
+
+// moved says of a program that is gone whether most of its lines stand in the other changed files now.
+func moved(was, now *side, changed []string) func(string) bool {
+	lines := func(s *side, p string) (out []string) {
+		b, _ := s.text(p)
+		for l := range strings.Lines(string(b)) {
+			if l = strings.TrimSpace(l); len(l) > 12 { // a shorter one stands in every file
+				out = append(out, l)
+			}
+		}
+		return out
+	}
+	var had, has map[string]bool
+	return func(p string) bool {
+		if has == nil {
+			had, has = map[string]bool{}, map[string]bool{}
+			for _, q := range changed {
+				if !isCode(q) || !slices.Contains(now.names, q) {
+					continue
+				}
+				if slices.Contains(was.names, q) {
+					for _, l := range lines(was, q) {
+						had[l] = true
+					}
+				}
+				for _, l := range lines(now, q) {
+					has[l] = true
+				}
+			}
+		}
+		n, all := 0, lines(was, p)
+		for _, l := range all {
+			if has[l] && !had[l] {
+				n++
+			}
+		}
+		return 2*n > len(all)
+	}
+}
+
+// goneCommands are the commands that no module registers any more, each with the wanted items that still name it.
+func goneCommands(was, now *side) (out []deletion) {
+	left := map[string]bool{}
+	for _, m := range now.says {
+		for _, c := range m.Commands {
+			left[c.Name] = true
+		}
+	}
+	for _, p := range slices.Sorted(maps.Keys(was.says)) {
+		for _, c := range was.says[p].Commands {
+			if left[c.Name] {
+				continue
+			}
+			asks := now.typed(c.Name)
+			d := deletion{what: "the command se " + c.Name + " is gone: a person used it to " + strings.TrimSuffix(c.Purpose, "."), path: p, names: []string{"se " + c.Name}, served: asks}
+			if len(asks) > 0 {
+				d.still = ". The text of " + few(asks) + " still names it"
+			}
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// typed gives the wanted items whose page has the command name as a person types it.
+func (s *side) typed(name string) (out []string) {
+	use := regexp.MustCompile(`(?:\bse |/se:)` + regexp.QuoteMeta(name) + `(?:$|[^\w-])`)
+	for _, n := range s.g.nodes {
+		if !n.Own || !n.wants() {
+			continue
+		}
+		if b, _ := s.text(n.Path); use.Match(b) {
+			out = append(out, n.ID)
+		}
+	}
+	return out
+}
+
+// goneOutputs are the outputs that lost their last supplier while a customer still waits, or their last customer while a supplier
+// still makes them.
+func goneOutputs(was, now *side) (out []deletion) {
+	type ends struct{ gives, takes []string }
+	of := func(s *side) map[string]*ends {
+		m := map[string]*ends{}
+		for _, p := range slices.Sorted(maps.Keys(s.says)) {
+			for _, k := range slices.Sorted(maps.Keys(s.says[p].Ports)) {
+				port := s.says[p].Ports[k]
+				e := m[port.Name]
+				if e == nil {
+					e = &ends{}
+					m[port.Name] = e
+				}
+				switch way, _, _ := strings.Cut(port.Port, " "); way {
+				case "answer", "out":
+					e.gives = append(e.gives, s.says[p].called())
+				case "call", "in":
+					e.takes = append(e.takes, s.says[p].called())
+				}
+			}
+		}
+		return m
+	}
+	had, has := of(was), of(now)
+	for _, name := range slices.Sorted(maps.Keys(had)) {
+		h, n := had[name], has[name]
+		if n == nil || strings.Contains(name, "*") {
+			continue
+		}
+		d := deletion{path: path.Dir(manifestName), names: []string{name}}
+		switch {
+		case len(h.gives) > 0 && len(n.gives) == 0 && len(n.takes) > 0:
+			d.what = "nobody gives " + name + " any more, which came from " + few(once(h.gives))
+			d.still = "; left with nothing: " + few(once(n.takes))
+		case len(h.takes) > 0 && len(n.takes) == 0 && len(n.gives) > 0:
+			d.what = "nobody takes " + name + " any more, which was for " + few(once(h.takes))
+			d.still = "; it is still made by " + few(once(n.gives))
+			d.piece = true
+		default:
+			continue
+		}
+		for p, m := range was.says {
+			if slices.ContainsFunc(slices.Collect(maps.Values(m.Ports)), func(q struct{ Port, Name string }) bool { return q.Name == name }) && (d.path == "." || p < d.path) {
+				d.path = p
+			}
+		}
+		out = append(out, d)
+	}
+	return out
+}
+
+// goneTests are the wanted items, with those of their facets, that had a test and have none now. What told names already as served by
+// nothing any more is not told again.
+func goneTests(was, now *side, changed []string, told []deletion) (out []deletion) {
+	bare := map[string]bool{}
+	for _, d := range told {
+		for _, id := range d.bare(was, now) {
+			bare[id] = true
+		}
+	}
+	at := map[string]int{} // of an item: its place in out
+	went := map[string][]string{}
+	for _, n := range was.g.nodes {
+		if n.Kind != kindTest || !slices.Contains(changed, n.Path) {
+			continue
+		}
+		for _, l := range n.On {
+			i, _, ok := was.g.find(l.ID)
+			if !ok || bare[l.ID] || !was.g.nodes[i].wants() {
+				continue
+			}
+			bare[l.ID] = true
+			if _, _, ok := now.g.find(l.ID); !ok || len(now.of(l.ID).tests) > 0 {
+				continue // the item went too, which is a loss of its own
+			}
+			whole := was.g.nodes[i].ID
+			went[whole] = append(went[whole], was.of(l.ID).tests...)
+			k, ok := at[whole]
+			if !ok {
+				k, at[whole] = len(out), len(out)
+				out = append(out, deletion{path: n.Path, names: []string{whole}})
+			}
+			out[k].served = append(out[k].served, l.ID)
+			out[k].what = "nothing tests " + few(out[k].served) + " any more: " + few(once(went[whole])) + " went"
+		}
+	}
+	return out
+}
+
+// titled is the item or the facet id with its name and the start of its words.
+func titled(g *graph, id string) string {
+	i, letter, ok := g.find(id)
+	if !ok {
+		return id
+	}
+	n := g.nodes[i]
+	f, has := n.facet(letter)
+	if letter == "" || !has {
+		return id + " " + n.called()
+	}
+	letters, begin := knownAt(n.Text, n.Facets)
+	if len(begin) == 0 {
+		letters, begin = facetsAt(n.Text)
+	}
+	at := strings.Index(letters, letter)
+	if at < 0 {
+		return id + " " + n.called()
+	}
+	end := len(n.Text)
+	if at+1 < len(begin) {
+		end = begin[at+1]
+	}
+	if f.Begins == "" { // the text alone names it
+		return id + ", \"" + brief(facetMark.ReplaceAllString(n.Text[begin[at]:end], "")) + "\""
+	}
+	name := strings.TrimSuffix(strings.TrimPrefix(f.Begins, letter+". "), ":")
+	return id + " " + name + ", \"" + brief(n.Text[begin[at]+len(f.Begins):end]) + "\""
+}
+
+// brief gives the first sentence of the text, and no more than a line holds.
+func brief(text string) string {
+	s, _, _ := strings.Cut(strings.Join(strings.Fields(text), " "), ". ")
+	if r := []rune(s); len(r) > 140 {
+		s = strings.TrimRight(string(r[:137]), " ,;:") + "..."
+	}
+	return strings.TrimSuffix(s, ".")
+}
+
+// noneLeft marks the thing of which only the words are left.
+const noneLeft = " (no program and no test is left for it)"
+
+// serving says what the things of ids are, what still serves them, and who wants them: the use cases, the stories and their values.
+func serving(was, now *side, ids []string) string {
+	var whats, orphans []string
+	up := map[int]bool{}
+	if wanted := wantedOf(was.g, ids); len(wanted) > 0 { // a decision says how, and the owner asks what for
+		ids = wanted
+	}
+	for _, id := range ids {
+		i, letter, ok := was.g.find(id)
+		if !ok {
+			continue
+		}
+		n := was.g.nodes[i]
+		if n.Kind == items.KindRequirement || !n.wants() {
+			s := titled(was.g, id)
+			switch left := now.of(id); {
+			case !left.none() && len(left.tests) > 0:
+				s += " (" + testsOf(len(left.tests)) + " still)"
+			case !left.none():
+				s += " (" + few(append(left.parts, left.code...)) + " still)"
+			case !was.of(id).none():
+				s += noneLeft
+			}
+			whats = append(whats, s)
+		} else {
+			up[i] = true
+		}
+		above := was.g.above[i]
+		if f, _ := n.facet(letter); letter != "" && len(f.On) > 0 {
+			above = nil
+			for _, on := range f.On {
+				if to, _, ok := was.g.find(on); ok {
+					above = append(above, edge{to: to})
+				}
+			}
+		}
+		for _, e := range above {
+			up[e.to] = true
+			for _, u := range was.g.reach(e.to, was.g.above) {
+				up[u] = true
+			}
+		}
+	}
+	slices.SortStableFunc(whats, func(a, b string) int { // first what is worst
+		return cmp.Compare(strings.Count(b, noneLeft), strings.Count(a, noneLeft))
+	})
+	var cases, stories, values []string
+	for _, i := range slices.Sorted(maps.Keys(up)) {
+		n := was.g.nodes[i]
+		switch n.Kind {
+		case items.KindUseCase:
+			cases = append(cases, n.ID+" "+n.called())
+		case items.KindStory:
+			stories = append(stories, n.ID+" "+n.called())
+			for _, l := range n.On {
+				if _, _, ok := was.g.find(l.ID); !ok {
+					values = append(values, l.ID)
+				}
+			}
+		}
+		if n.wants() && was.held(n.ID) && !now.held(n.ID) {
+			orphans = append(orphans, n.ID+" "+n.called())
+		}
+	}
+	var out []string
+	add := func(head string, all []string) {
+		if all = once(all); len(all) > 0 {
+			out = append(out, head+few(all))
+		}
+	}
+	add("it served ", whats)
+	add("people need it for: ", cases)
+	add("the stories: ", stories)
+	add("the values: ", values)
+	add("left with no program and no test: ", orphans)
+	if len(out) == 0 {
+		return ""
+	}
+	return ". " + strings.ToUpper(out[0][:1]) + strings.Join(out, "; ")[1:]
+}
+
+func testsOf(n int) string {
+	if n == 1 {
+		return "1 test"
+	}
+	return itoa(n) + " tests"
 }

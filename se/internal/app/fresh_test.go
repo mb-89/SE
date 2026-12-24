@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/testkit/fivesteps"
@@ -97,5 +98,33 @@ func TestTheBriefLeavesTheBacklogOut(t *testing.T) {
 	x.Files = stuck{disk, ".se/review/gate-3/ch3/reqs/r.md"}
 	if code, out, errs := run(x, "", "gate-3"); code == 0 || strings.Contains(out, "start a reviewer") || !strings.Contains(errs, "cannot leave out of the brief what is in the backlog (stuck)") {
 		t.Errorf("a copy that cannot be written: %d %q %q", code, out, errs)
+	}
+}
+
+// F61.b: the brief of a gate names what the work since the last push takes away, so the reviewer asks whether the project can do without it.
+// serves: F61.b, F31.h
+func TestTheBriefNamesWhatTheWorkTakesAway(t *testing.T) {
+	x, write := gates(t, nil, true)
+	write(fivesteps.Path, threeGates)
+	write("ch3/reqs/UC1.md", "---\nid: UC1\nkind: use-case\ntitle: Fill in a form\ntraces: [Trust]\n---\n\nUse it.\n")
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path, "ch3"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := x.VCS.DefaultBranch(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checks.Looks(x); err != nil { // the project is looked at from here on
+		t.Fatal(err)
+	}
+	write("ch3/notes/n.md", "How we work on it.\n")
+	ends(t, x, "", "3.1", "committed")
+	x.Files.(*files.Fake).Delete("ch3/reqs/UC1.md")
+	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the photos.\n")
+	ends(t, x, "", "3.2", "committed")
+	write("ch3/gate-prep/p.md", "The chapter is handed over.\n")
+	ends(t, x, "", "3.5", "committed")
+	_, out, _ := run(x, "", "gate-3")
+	if b := briefOf(t, out); !strings.Contains(b, "takes something away") || !strings.Contains(b, "\n  the use case UC1 Fill in a form is gone") {
+		t.Errorf("the brief:\n%s", b)
 	}
 }
