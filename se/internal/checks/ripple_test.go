@@ -1294,3 +1294,24 @@ func TestAChangeOfFormAloneOpensNothing(t *testing.T) {
 	write("requirements/F9.md", strings.Replace(page, "in 2 s", "in 3 s", 1))
 	wantOpen(t, x, "a word", "test_open<F9 test_gate<F9")
 }
+
+// A test that somebody says does not fit waits for the person, also when another test of the requirement follows the text afterwards.
+//
+// serves: F37.c
+func TestAMisfitOfATestStaysWhenAnotherFollows(t *testing.T) {
+	x, write, commit := chain(t)
+	const again = "\n\n# serves: R1\ndef test_max_again():\n    assert fee(30) == 15\n"
+	write("tests/test_fee.py", chainTst+again)
+	commit("more")
+	pushed(t, x)
+	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
+	commit("the price")
+	x.Env = map[string]string{"SE_CHAT": "c1"}
+	if a := Fits(x, []string{"tests/test_fee.py::test_max_again", "--issue", "7"}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	write("tests/test_fee.py", strings.Replace(chainTst, "== 15", "== 20", 1)+again)
+	if got := openLooks(t, x); !strings.Contains(got, "test_max_again<R1?") || strings.Contains(got, "test_max<R1") {
+		t.Errorf("open %q", got)
+	}
+}

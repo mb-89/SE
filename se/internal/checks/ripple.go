@@ -355,8 +355,10 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 				mine = append(mine, l)
 			}
 		}
-		if !followed {
-			mine = append(mine, tests...)
+		for _, l := range tests { // one test that follows the text is enough, but not for a test that somebody says does not fit
+			if !followed || l.Prepared != "" {
+				mine = append(mine, l)
+			}
 		}
 		if len(mine) == 0 {
 			continue // each place changed with it: nobody has to say a word
