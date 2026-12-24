@@ -1,6 +1,6 @@
 # The walk-over
 
-You answer 44 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
+You answer 45 questions with yes or no, in less than an hour. Each question stands for itself. Nobody asks you about the rest: it is in [walk-over-small.md](walk-over-small.md). If the time is short, take list A alone: 15 questions, about 20 minutes.
 
 Under each question stand the reason, what a no costs (or a yes, where the yes changes something), and my advice. The names in brackets are for the agent that writes your answer down.
 
@@ -206,24 +206,29 @@ Why we ask: your rule says that no second review follows, and that you come next
 A no: your rule stays, and SE is changed so that the chapter comes to you after the repairs. A yes: your rule gets other words, and each repaired chapter costs one more review.  
 My advice: no. It is your own rule, and each further review costs time and money. [RULES.md, "One review, then the person"; se/internal/work/state/verdict.go]
 
+**41. You asked for a release that runs in the background while work goes on. SE never did that: the program for it was there, but no command called it. It is taken out now. Shall the requirement say that work waits while a release runs?**  
+Why we ask: the program went without anybody telling you that it belonged to a requirement of yours. A release takes the folder of the project for itself. A trial showed that work committed meanwhile got into the release unchecked. That is under repair.  
+A no: the requirement stays, and somebody builds a release that runs in a copy of the project.  
+My advice: no. A release in a copy of its own would also close the gap that the trial found. Until then, commit nothing while a release runs. [F15, statement and facet a; provisional/fewer-reads-4, 4abd1011e; found by provisional/what-we-lose]
+
 ## C. Costs and money
 
-**41. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
+**42. Most tests run without a paid model. Six times a test started a paid agent, and nobody had asked for it. Shall such a test run only after somebody switches paid runs on?**  
 You see: a release that runs its paid tests only when somebody says so.  
 A no: each run of the real tests can cost money. It is not in yet. [SE_PAID, provisional/test-speed]
 
-**42. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
+**43. Every third retro runs two small tasks with a paid agent, to test SE. May it do that without asking you each time?**  
 Why: only a real agent shows that SE starts cleanly. Nobody has measured the price of the two tasks yet.  
 A no: the report says "not run" there, until you order it. [LN2.13 #2906]
 
-**43. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
+**44. The big overhaul would run about fourteen paid agents at once for a day. Nobody knows the price yet. Shall you get an estimate first, and nothing starts before your yes?**  
 Why: one agent alone took off fifteen to forty percent in an hour, and nobody knows the price in advance. Several agents get the same task, and the best result wins.  
 A no: it starts without an estimate. The other way, one agent after the other, takes about five days.  
 My advice: yes. [prelim/overhaul-2/tournament.md]
 
 ## The last question
 
-**44. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
+**45. In these two weeks agents built about 750 small things before you had blessed their design. May they all count as blessed, although you have not heard about them?**  
 Why: else more than a hundred issues come to you once more, one by one. They are in the list of the small ones, and each can be changed later. What you rejected today stays rejected.  
 A no: what is built stays built, and these issues wait for your bless one by one.  
 My advice: yes. [DEC-U76]
