@@ -1,0 +1,165 @@
+package session
+
+import (
+	"cmp"
+	"encoding/json"
+	"slices"
+	"strings"
+
+	"se/internal/api"
+	"se/internal/cli"
+	"se/internal/errid"
+	sio "se/internal/io"
+	"se/internal/io/releases"
+	"se/internal/learn/oplog"
+	"se/internal/process"
+	"se/internal/process/foreign"
+	"se/internal/state"
+	wstate "se/internal/work/state"
+)
+
+// Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
+// new or resumed session gets no identity, no mode line and no state (AB5.5). The start gives: a critical line where
+// SE cannot run, with its remedy; and the state, the next step and the last handover after a compaction or a clear,
+// when the agent lost them (F6). Where no commit may stand, as on the default branch, it says so. The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
+// the handover is in se next, and se cfg lists the changed settings (C33).
+// In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
+// does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
+// (F13, F14).
+// verify says what of the installed SE is not in force, and testedOn names the systems that its release was tested on: the setup knows both
+// (install.Verify, install.TestedOn), and the caller hands them in.
+func Start(x sio.IO, schema state.Schema, ev sio.Event, verify func(sio.IO) []string, testedOn []string) cli.Answer {
+	shell := agentShell(x)
+	if state.Mode(x) != "SE" {
+		switch {
+		case !state.InRepo(x.VCS): // se new needs a name here
+			return cli.Result(strings.Join(append(shell, "mode: no project here yet: not a Git repository. What the person wants to build is a new project: "+
+				"SE's process counts, and it begins with your questions",
+				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)")), "\n"))
+		case state.Empty(x.Files):
+			return cli.Result(strings.Join(append(shell, foreignMode, "next: se new (makes it an SE project)"), "\n"))
+		case Source(ev) == "resume": // a chat that goes on has the rules
+			return cli.Result(strings.Join(append(shell, foreignMode, mayJoin), "\n"))
+		}
+		rules, err := foreign.Read(x.Files, x.VCS)
+		a := cli.Result(strings.Join(append(shell, foreignMode, mayJoin, rules.Text()), "\n")) // a next step would lead away from the project's rules
+		if err != nil {
+			a = a.Warn("cannot read all house rules ("+err.Error()+")", "look for them yourself")
+		}
+		return a
+	}
+	lines, own := state.Machinery(verify(x))
+	lines = append(lines, shell...)
+	if cause, fix, ok := OnDefault(x.VCS); ok { // the sentinel tells it only with the commit, and se push takes none from there
+		lines = append(lines, cause+": before the first commit, "+fix)
+	}
+	var st Status
+	var err, herr error
+	var handover string
+	switch Source(ev) {
+	default: // the agent has its context, or needs none: the start says only that the process cannot be read
+		_, err = state.Model(x.Files, x.VCS)
+	case "compact", "clear": // the agent lost its context (F6): the state, and the handover; else se next names it (AB5.7)
+		if st, err = ReadStatus(x); st.Model != nil {
+			lines = append(lines, st.Lines()...)
+		}
+		var note []byte
+		handover, note, herr = LastHandover(x.Files)
+		if handover != "" && (st.Model == nil || handover != handoverBody(st)) { // a note that only repeats the state is left out
+			lines = append(lines, "last handover ("+handoverPath+"):", handover)
+			tellShown(x.Files, note)
+		}
+	}
+	if u, ok, _ := state.ReadUnderWay(x.Files); ok && st.Model == nil { // the state says it too
+		cause, fix := u.Said()
+		lines = append(lines, cause+"; remedy: "+fix)
+	}
+	v := cmp.Or(x.Harness.Version(x.Env, ev.Chat, ev.Transcript), "unknown")
+	details := []string{"se_version=" + releases.This(), "harness=" + ev.Dialect, "harness_version=" + v}
+	if ev.Transcript != "" {
+		details = append(details, oplog.TranscriptDetail(ev.Transcript))
+	}
+	found, _ := oplog.Log(x, "hook", "session start", "ok", details...)
+	found = append(found, osSuite(x, testedOn)...)
+	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
+	if err != nil {
+		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+state.ModelPath+", then se state")
+	}
+	if herr != nil {
+		a = a.Warn("cannot read the last handover ("+herr.Error()+")", "give "+handoverPath+" the format line of "+handoverFormat+", or move it away")
+	}
+	if no := handoverLacks(handover); handover != "" && len(no) > 0 {
+		a = a.Warn("the last handover does not say all that the next session needs: no "+strings.Join(no, ", no "),
+			"write a line for each into "+handoverPath+", such as \""+no[0]+": <what is so now>\"; a handover has the lines "+strings.Join(handoverParts(), ", "))
+	}
+	return a
+}
+
+// foreignMode is what the start says in a project that is not SE's.
+const foreignMode = "mode: foreign project: SE follows the house rules and writes nothing of its own here"
+
+// sizeSaid is there once SE said on this machine that the project goes on with the full process.
+const sizeSaid = ".se/size.said.txt"
+
+// SizeNote says once on each machine, at the first start, that the project goes on with the full process though it sets
+// no size; "" else. A project with a process of its own has no size.
+func SizeNote(x sio.IO) string {
+	if state.Mode(x) != "SE" {
+		return ""
+	}
+	if _, err := x.Files.Read(sizeSaid); err == nil {
+		return ""
+	}
+	if own, err := process.ModelFiles(x.Files); err != nil || len(own) > 0 || !process.GoesOn(x.Files, x.VCS) {
+		return ""
+	}
+	_ = x.Files.Write(sizeSaid, []byte("said\n"), owner) // else the next start says it again
+	return "SE: the commits of this project hold steps of the full process, so it goes on with that one; the setting " +
+		process.SizeKey + " in " + sio.ProjectFile + ", small or full, decides it"
+}
+
+// Source says what started the session: startup, resume, clear or compact.
+func Source(ev sio.Event) string {
+	var m struct {
+		Source string `json:"source"`
+	}
+	_ = json.Unmarshal(ev.Raw, &m)
+	return m.Source
+}
+
+// agentShell puts the installed se on the PATH of the agent's shell (C25; the pilots' se calls failed with exit
+// 127). Where the harness gives no file for that and se is not on the PATH, it gives the critical line.
+func agentShell(x sio.IO) []string {
+	if x.Harness == nil || x.Programs == nil || x.Install == "" {
+		return nil
+	}
+	bin := x.Install + "/bin"
+	if x.Harness.Path(x.Env, bin) == nil || x.Programs.OnPath("se", x.Env) {
+		return nil
+	}
+	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
+}
+
+// osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
+// its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
+// when it cannot run. The work goes on either way.
+func osSuite(x sio.IO, tested []string) []api.Finding {
+	if x.OS == nil {
+		return nil
+	}
+	name, _, err := x.OS.Name()
+	if err != nil || slices.Contains(tested, name) {
+		return nil
+	}
+	r, err := x.Call("E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
+	kept, _ := r.([]api.Finding)
+	if err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name }) {
+		return nil
+	}
+	args, _ := json.Marshal(map[string][]string{"tested_on": tested})
+	r, err = x.Call("E7.os_suite", args)
+	if f, ok := r.(api.Finding); ok && err == nil {
+		return []api.Finding{f}
+	}
+	return nil
+}

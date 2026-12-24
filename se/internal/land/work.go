@@ -18,7 +18,7 @@ import (
 // branch as Push does, and in a project that se-flow manages on every branch. On the default branch, the work of a project that had no remote until now, it checks the
 // files that the remote lacks and pushes the branch. With no remote it says how to add one.
 // bump, "" for none, raises the version, on a work branch only.
-func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
+func PushWork(x sio.IO, schema state.Schema, bump string, verify Verify) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
@@ -33,7 +33,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	}
 	if err != nil || work != main || flow {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
-		a := Push(x, schema, bump)
+		a := Push(x, schema, bump, verify)
 		if flow {
 			return left(x, a, remote, work, "next: "+state.HandIn)
 		}
@@ -69,7 +69,7 @@ func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	if err := checks.First(x, 0); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the project ("+err.Error()+")", "se check --all, then se push")
 	}
-	if err := Machinery(x); err != nil {
+	if err := Machinery(x, verify); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
 	r, err := checks.Blocking(x, paths)

@@ -14,16 +14,16 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
-	"se/internal/state"
+	"se/internal/state/session"
 )
 
 // made is se new in an empty folder with the starters, on the fakes and the owners of the built-in modules.
-func made(t *testing.T, name string, starters ...state.Starter) (sio.IO, *files.Fake, cli.Answer) {
+func made(t *testing.T, name string, starters ...session.Starter) (sio.IO, *files.Fake, cli.Answer) {
 	t.Helper()
 	b := resolve.BuiltinTable()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(b.Owners), Local: b.Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
-	return x, tree, state.New(x, []string{name}, starters...)
+	return x, tree, session.New(x, []string{name}, starters...)
 }
 
 // T1 and T2 of PS6.1 (F11.h): a module is a project whose se.yaml says that it is a module, with a folder for its

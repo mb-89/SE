@@ -130,7 +130,7 @@ func Check(x sio.IO, args []string) cli.Answer {
 		more, err = onTrace(x, chat, paths)
 		res.Found = append(slices.Clone(res.Found), more...)
 	}
-	var nw state.Newer
+	var nw api.Newer
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented) || err == nil && !all && !changed && len(args) == 1 && len(paths) == 1 && res.Read == 0 && exists(x.Files, paths[0]):
 		return cli.Stub()

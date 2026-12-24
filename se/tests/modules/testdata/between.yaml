@@ -64,6 +64,7 @@ imports:
     - internal/sedoc
     - internal/settings
     - internal/state
+    - internal/state/githook
     - internal/vc
     - internal/vc/idform
     - internal/vc/toperson
@@ -74,7 +75,6 @@ imports:
     - std
   settings:
     - internal/cli
-    - internal/install
     - internal/items/filter
     - internal/learn/oplog
     - internal/process
@@ -108,7 +108,10 @@ imports:
     - internal/sedoc/part
     - internal/sentinel/part
     - internal/settings
+    - internal/settings/component
     - internal/state
+    - internal/state/githook
+    - internal/state/session
     - internal/testsel
     - internal/testsel/part
     - internal/toolfile

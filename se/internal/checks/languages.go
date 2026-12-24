@@ -43,8 +43,7 @@ func languagesOf(p string) []string {
 // languages gives the languages that the project names, read once for a run; a value of a chat does not count.
 func (t *checkRun) languages() []string {
 	if t.project.languages == nil {
-		v, _ := state.Read(t.x, state.Schema{languagesKey: ""}, "").Get(languagesKey)
-		text, _ := v.Value.(string)
+		text := state.Text(t.x, state.Schema{languagesKey: ""}, "", languagesKey)
 		t.project.languages = append([]string{}, strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return r == ',' || r == ' ' })...)
 	}
 	return t.project.languages

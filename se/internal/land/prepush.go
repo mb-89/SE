@@ -19,7 +19,7 @@ import (
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
 // check finds in a push to a public host (WQ4.4). SE's hook of Git asks it, once a person switched it on in the clone.
 
-// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (state/githook.sh) reads it.
+// OnKey is the setting of Git that switches the check on in a clone; the hook of SE (state/githook/githook.sh) reads it.
 const OnKey = "se.pre-push"
 
 // PrePushUsage names the forms of se pre-push.
@@ -28,10 +28,14 @@ const PrePushUsage = "se pre-push [<remote>] [--refs -], or se pre-push --on"
 // refsLimit is the size of the lines of Git that are read.
 const refsLimit = 1 << 20
 
+// MakeHooks makes SE's hooks of Git in the clone, with release as its release branch. It says what moved, and what nobody judges where a hook
+// is missing (githook.StartHooks, which the caller hands in: a change of the hooks then reaches no other part of the push).
+type MakeHooks func(x sio.IO, release string) (moved, missing string)
+
 // PrePush is `se pre-push`. With --refs - the lines of Git's hook come on in: "<local ref> <commit> <remote ref> <commit>"
 // each. Without it the commit that is checked out is judged against the default branch of the remote. --on switches the
-// hook on in this clone. Only a refusal stops a push: a verdict that SE cannot give is a warning.
-func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Answer {
+// hook on in this clone, with hooks. Only a refusal stops a push: a verdict that SE cannot give is a warning.
+func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader, hooks MakeHooks, verify Verify) cli.Answer {
 	remote, refs, on := "", false, false
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -49,9 +53,9 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 		return cli.Result("")
 	}
 	if on {
-		return hookOn(x, releaseBranch(x, schema))
+		return hookOn(x, releaseBranch(x, schema), hooks)
 	}
-	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in)
+	a := asOne(x, schema, cmp.Or(remote, "origin"), refs, in, verify)
 	if err := state.Read(x, schema, "").Unread(); err != nil && a.Kind == cli.Done { // which branch is the release branch, and what is an error
 		a = a.Warn("pre-push: the settings of the project do not read ("+err.Error()+"); the push was checked with the defaults", "repair the file that the line names, then push")
 	}
@@ -59,7 +63,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 }
 
 // asOne gives the verdict on all that a push sends: the lines of Git's hook, or with no refs what is checked out.
-func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader) cli.Answer {
+func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader, verify Verify) cli.Answer {
 	main, _, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return unchecked(err)
@@ -87,7 +91,7 @@ func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader
 			lines = strings.Split(text, "\n")
 		}
 	}
-	a := judge(x, remote, main, releaseBranch(x, schema), lines)
+	a := judge(x, remote, main, releaseBranch(x, schema), lines, verify)
 	if !refs && a.Kind == cli.Done && a.Result == "" { // a person asked; Git's hook hears a refusal and a warning alone
 		a.Result = "a push of this commit to " + main + " may go"
 	}
@@ -99,9 +103,7 @@ const none = "0000000000000000000000000000000000000000"
 
 // releaseBranch gives the release branch of the project.
 func releaseBranch(x sio.IO, schema state.Schema) string {
-	v, _ := state.Read(x, schema, "").Get("release.branch")
-	name, _ := v.Value.(string)
-	return name
+	return state.Text(x, schema, "", "release.branch")
 }
 
 // unchecked answers that SE has no verdict: the push goes on, so a broken SE keeps nobody from it.
@@ -111,7 +113,7 @@ func unchecked(err error) cli.Answer {
 
 // judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing. What each line sends is read for
 // private data, and the findings count for the branches main and release.
-func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
+func judge(x sio.IO, remote, main, release string, lines []string, verify Verify) cli.Answer {
 	said := cli.Result("")
 	for _, l := range lines {
 		f := strings.Fields(l)
@@ -150,7 +152,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 		if !isBranch || branch != main && branch != release {
 			continue
 		}
-		a := verdict(x, branch, branch == release && branch != main, f[1], f[3])
+		a := verdict(x, branch, branch == release && branch != main, f[1], f[3], verify)
 		if a.Kind != cli.Done {
 			return a
 		}
@@ -192,7 +194,7 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,
 // so they must be those of the commit.
-func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
+func verdict(x sio.IO, branch string, release bool, id, far string, verify Verify) cli.Answer {
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
 		return unchecked(err)
@@ -222,7 +224,7 @@ func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
 		return cli.Refuse(errid.LandUncommitted, "the push to "+branch+" is not checked: "+which+" have changes that are not committed ("+strings.Join(open[:min(3, len(open))], ", ")+")",
 			"commit them, or put them aside with git stash; then push again")
 	}
-	if err := Machinery(x); err != nil {
+	if err := Machinery(x, verify); err != nil {
 		return unchecked(err)
 	}
 	var stop []checks.Finding
@@ -280,16 +282,19 @@ func counts(fs []checks.Finding) string {
 	return strings.Join(out, ", ")
 }
 
+// Verify says what of the installed SE is not in force (install.Verify, which the caller hands in: a push needs nothing else of the setup).
+type Verify func(x sio.IO) []string
+
 // Machinery looks at the installed SE now, not only at the start of a session, and keeps what it finds (F10.b): a push
 // stops while a file of SE was changed or is gone.
-func Machinery(x sio.IO) error {
-	_, f := state.Machinery(x)
+func Machinery(x sio.IO, verify Verify) error {
+	_, f := state.Machinery(verify(x))
 	return checks.Apply(x, []checks.Finding{f})
 }
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
-func hookOn(x sio.IO, release string) cli.Answer {
-	moved, missing := state.StartHooks(x, release)
+func hookOn(x sio.IO, release string, hooks MakeHooks) cli.Answer {
+	moved, missing := hooks(x, release)
 	if missing != "" {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}

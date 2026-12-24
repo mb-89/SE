@@ -78,9 +78,7 @@ func AtPush(x sio.IO, rule, chat string) string {
 		given = "warning"
 	}
 	key := api.LevelKey(register.RuleID(rule))
-	v, _ := state.Read(x, state.Schema{key: given}, chat).Get(key)
-	level, _ := v.Value.(string)
-	return level
+	return state.Text(x, state.Schema{key: given}, chat, key)
 }
 
 // Heavy is one finding of Big; no cause: there is none.

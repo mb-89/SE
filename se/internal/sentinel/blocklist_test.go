@@ -16,6 +16,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/hub"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -184,7 +185,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 		way  func(t *testing.T, x sio.IO, g *vcs.Fake)
 	}{
 		"git.push-dev": {line: "git push origin work:main", way: func(t *testing.T, x sio.IO, g *vcs.Fake) {
-			done(t, land.PushWork(x, schema, ""))
+			done(t, land.PushWork(x, schema, "", install.Verify))
 			if b, err := g.Show("origin/main", "notes/a.md"); err != nil || string(b) != "A note.\n" {
 				t.Errorf("the remote's main has %q, %v", b, err)
 			}
@@ -293,7 +294,7 @@ func releases(t *testing.T, x sio.IO, g *vcs.Fake, schema state.Schema) {
 		t.Fatal(err)
 	}
 	var out strings.Builder
-	a := land.Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out})
+	a := land.Release(x, schema, cli.Term{In: strings.NewReader("y\n"), Out: &out}, install.Verify)
 	done(t, a)
 	if _, err := g.Head("origin/release"); err != nil || !strings.Contains(a.Result, "pushed release") {
 		t.Fatalf("%+v, %v\n%s", a, err, out.String())

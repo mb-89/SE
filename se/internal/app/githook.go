@@ -16,15 +16,14 @@ import (
 	"se/internal/msg"
 	"se/internal/release"
 	"se/internal/state"
+	"se/internal/state/githook"
 )
 
-// This file is what the hooks of Git ask of SE (state.SetHooks).
+// This file is what the hooks of Git ask of SE (githook.StartHooks).
 
 // releaseBranch gives the release branch in the chat, by the settings of x.
 func releaseBranch(x sio.IO, keys state.Schema, chat string) string {
-	v, _ := state.Read(x, keys, chat).Get(release.BranchKey)
-	branch, _ := v.Value.(string)
-	return branch
+	return state.Text(x, keys, chat, release.BranchKey)
 }
 
 // setHooks makes SE's hooks of Git in the SE project of x, and gives the lines that say what moved and what is missing, "" for nothing.
@@ -33,19 +32,19 @@ func setHooks(x sio.IO, chat string) string {
 		return ""
 	}
 	branch := releaseBranch(x, schema(), chat)
-	moved, missing := state.StartHooks(x, branch)
+	moved, missing := githook.StartHooks(x, branch)
 	return strings.Trim(moved+"\n"+missing, "\n")
 }
 
 // IsGitHook says whether args are the call of a hook of Git: se hook <name> <act>.
 func IsGitHook(args []string) bool {
-	return len(args) > 1 && args[0] == "hook" && state.GitHooks()[args[1]] != ""
+	return len(args) > 1 && args[0] == "hook" && githook.GitHooks()[args[1]] != ""
 }
 
 // NoVerdict is the exit code of a hook of Git whose act nobody judged. The program se then judges it by itself, with no hub.
 const NoVerdict = 2
 
-// gitHook answers a hook of Git (state.SetHooks): it asks the sentinel about the act in args. 1 refuses it. After NoVerdict
+// gitHook answers a hook of Git (githook.StartHooks): it asks the sentinel about the act in args. 1 refuses it. After NoVerdict
 // Git goes on.
 //
 // The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
