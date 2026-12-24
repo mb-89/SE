@@ -128,29 +128,22 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	if b.Clock != nil {
 		late = b.Clock.After(answerWait(event))
 	}
-	type result struct {
-		answer sio.Answer
-		broke  error
-	}
-	got := make(chan result, 1)
 	missed := sync.OnceFunc(func() {
 		b.Missed.add(1)
 		if b.Missed != nil { // no answer waits for the line, and none breaks with it
 			b.Missed.scans.Go(func() { _ = host.Caught(func() { b.passed(ev.Cwd) }) })
 		}
 	})
-	go func() {
-		var r result
-		r.broke = host.Caught(func() { r.answer = b.route(event, ev, header, missed) })
-		got <- r
-	}()
+	var a sio.Answer // the route writes it, and nobody reads it before the route ended
+	got := make(chan error, 1)
+	go func() { got <- host.Caught(func() { a = b.route(event, ev, header, missed) }) }()
 	cause := "no answer within " + answerWait(event).String()
 	select {
-	case r := <-got:
-		if r.broke == nil {
-			return httpForm(event, b.withLate(event, ev, r.answer))
+	case broke := <-got:
+		if broke == nil {
+			return httpForm(event, b.withLate(event, ev, a))
 		}
-		cause = r.broke.Error()
+		cause = broke.Error()
 		still := ev // the call with a line that does nothing in place of its own
 		still.Name, still.Args = "Bash", `{"command":"true"}`
 		if event == "PreToolUse" && host.Caught(func() { b.route(event, still, header, func() {}) }) == nil {
