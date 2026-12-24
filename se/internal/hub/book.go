@@ -19,7 +19,7 @@ type book map[string]string
 // loadBook reads a book; an empty book when b is empty or broken.
 func loadBook(b []byte) book {
 	k := book{}
-	if json.Unmarshal(b, &k) != nil {
+	if json.Unmarshal(b, &k) != nil || k == nil {
 		return book{}
 	}
 	return k
@@ -114,14 +114,13 @@ func newAccounts(b book) *accounts {
 func (a *accounts) of(token string) (string, bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	acc, ok := a.book.account(token)
-	if g, granted := a.grants[token]; granted && token != "" {
-		acc, ok = g, true
-	}
 	if token == a.admin {
-		acc, ok = adminAccount, true
+		return adminAccount, true
 	}
-	return acc, ok
+	if acc, ok := a.grants[token]; ok {
+		return acc, true
+	}
+	return a.book.account(token)
 }
 
 // grant lets token connect to account.

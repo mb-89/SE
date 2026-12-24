@@ -111,7 +111,7 @@ func (d Doors) installed() (Contracts, []Component, error) {
 	var out []Component
 	for _, m := range c.Installed.Modules {
 		program, stamp := d.Modules.Program(m.Element)
-		out = append(out, Component{Name: m.Element, Version: VersionOf(hostVersion, []byte(stamp)), Program: program, Hub: true, Enabled: true, Parts: []string{m.Element}})
+		out = append(out, partsOf(m.Element, VersionOf(hostVersion, []byte(stamp)), program, nil, m.Element))
 	}
 	return c, out, err
 }

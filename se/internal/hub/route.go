@@ -260,18 +260,17 @@ type badWorkspace struct{ error }
 // prepare gives the bus of workspace with the names, the defaults and the wiring of the compiled contracts of c, not
 // yet connected. It refuses a wiring with a fault, then a workspace that is no subject part.
 func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, error) {
+	w, lacks := c.Wiring, "wiring"
 	if c.Checker == nil {
-		return nil, refused(errid.HubContractsNone, "the bus has no compiled contracts",
+		lacks = "compiled contracts"
+	}
+	if c.Checker == nil || w == nil {
+		return nil, refused(errid.HubContractsNone, "the bus has no "+lacks,
 			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	names, err := c.Checker.Names()
 	if err != nil {
 		return nil, err
-	}
-	w := c.Wiring
-	if w == nil {
-		return nil, refused(errid.HubContractsNone, "the bus has no wiring",
-			"every bus is opened with the contracts of hub.Embedded", "open the bus with hub.Embedded()")
 	}
 	defaults := c.Checker.Defaults()
 	for _, f := range slices.Sorted(maps.Keys(defaults)) {
@@ -861,7 +860,7 @@ func (b *Bus) reply(name, typ string, raw []byte) ([]msg.Message, error) {
 	if r.Refused != nil {
 		return nil, r.Refused
 	}
-	ms, err := b.decodeList(r.Answer, typ)
+	ms, err := decode(r.Answer, typ, b.checker.Check) // another party sent it
 	if err != nil {
 		return nil, causedBy("the answer on "+name+": ", err)
 	}
@@ -877,12 +876,6 @@ func causedBy(where string, err error) error {
 		return &c
 	}
 	return err
-}
-
-// decodeList reads one message or a JSON list of messages of type typ, strictly, and checks each with the
-// contracts: it reads what another party sent.
-func (b *Bus) decodeList(data []byte, typ string) ([]msg.Message, error) {
-	return decode(data, typ, b.checker.Check)
 }
 
 // again gives the check of a value that was read from the bucket. Its writer checked it, so it is checked again only

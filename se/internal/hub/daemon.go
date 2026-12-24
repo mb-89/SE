@@ -131,22 +131,27 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		}
 	}
 	a.mu.Unlock()
-	known := false      // known: something tells which sessions are open
-	var reopen []string // what the hub before this one had open
-	if d.Left != nil {
-		d.Left.take(values)
-		known = d.Left.Handed || d.Left.Sessions != nil
-		ph.sessions.take(d.Left.Sessions)
-		reopen = d.Left.Open
-		*d.Left = Left{}
+	before := func(k crash) { // the word about the hub before this one
+		k.take(values)
+		ph.sessions.take(k.Sessions)
+		if k.Why == "" {
+			return
+		}
+		if k.Sessions == nil { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
+			ph.sessions.seen("open before the crash", true, c.Now())
+		}
+		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+k.Why))
 	}
+	was := crash{Why: d.Env[WhyEnv]}
+	if d.Left != nil {
+		was.Left, *d.Left = *d.Left, Left{}
+	}
+	before(was)
 	rec := readRecordFile(d, record)
-	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
-		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, Parts: d.ModuleHost[1:]})
+	if h := d.ModuleHost; len(h) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
+		rec.Components = append(rec.Components, partsOf(module.HostName, hostVersion, h[0], h[1:], h[1:]...))
 		for _, x := range d.Apart {
-			rec.Components = append(rec.Components, Component{Name: x.Name, Version: hostVersion,
-				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, Parts: []string{x.Module}})
+			rec.Components = append(rec.Components, partsOf(x.Name, hostVersion, h[0], []string{h[1], x.Name}, x.Module))
 		}
 	}
 	rec.Components = append(rec.Components, installed...)
@@ -185,15 +190,6 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return nil
 		}, sup)
 	}
-	again := func(why string, known bool) {
-		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
-			ph.sessions.seen("open before the crash", true, c.Now())
-		}
-		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
-	}
-	if why := d.Env[WhyEnv]; why != "" {
-		again(why, known)
-	}
 	ph.starts.each(servicesPart(d.Version, sup))
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
@@ -217,11 +213,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if json.Unmarshal(b, &k) != nil {
 			return nil
 		}
-		k.take(values)
-		ph.sessions.take(k.Sessions)
-		if k.Why != "" {
-			again(k.Why, k.Sessions != nil)
-		}
+		before(k)
 		go ph.reopen(k.Open, there)
 		return []byte("{}")
 	}); err != nil {
@@ -296,7 +288,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	m.Release() // of the last daemon, or of a hook that waited no longer: a hub stands, so none is starting
-	go ph.reopen(reopen, there)
+	go ph.reopen(was.Open, there)
 	tick := min(max(idle/10, 10*time.Millisecond), time.Second)
 	w := idleWatch{idle: idle, last: c.Now()}
 	pw := newProgramWatch(d.Runs, d.Program, d.Gone) // a new install replaces the program: this daemon stops (HUB1.10)
@@ -337,6 +329,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			}
 		}
 	}
+}
+
+// partsOf gives the component of a program that runs the parts of modules.
+func partsOf(name, version, program string, args []string, modules ...string) Component {
+	return Component{Name: name, Version: version, Program: program, Args: args, Hub: true, Enabled: true, Parts: modules}
 }
 
 // into gives the hub's own connection into account: it counts as no client (S14).
@@ -402,17 +399,11 @@ func users(s *server.Server) []string {
 
 // readRecordFile reads the install record at path; no record, or a broken one, gives no modules: the hub runs
 // without them, and the installer repairs the record.
-func readRecordFile(d Doors, path string) Record {
-	if path == "" {
-		return Record{}
-	}
-	b, err := d.read(path)
-	if err != nil {
-		return Record{}
-	}
-	r, err := ReadRecord(b)
-	if err != nil {
-		return Record{}
+func readRecordFile(d Doors, path string) (r Record) {
+	if path != "" {
+		if b, err := d.read(path); err == nil {
+			r, _ = ReadRecord(b)
+		}
 	}
 	return r
 }

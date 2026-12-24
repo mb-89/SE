@@ -378,9 +378,7 @@ func (m *findings) write(h sio.Hub) {
 	}
 	fs := make([]msg.Finding, 0, len(m.list))
 	for _, id := range slices.Sorted(maps.Keys(m.list)) {
-		f := m.list[id]
-		f.Type, f.V = "finding", msg.Version("finding")
-		fs = append(fs, f)
+		fs = append(fs, m.list[id])
 	}
 	levels, _ := port.Read(settingsName) // not to be read: the levels as they are
 	ms := make([]msg.Message, 0, len(fs))

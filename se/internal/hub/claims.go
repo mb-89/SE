@@ -7,10 +7,11 @@ package hub
 // stop ends every claim (DEC-U73).
 
 import (
+	"cmp"
 	"encoding/base64"
 	"encoding/json"
+	"maps"
 	"slices"
-	"sort"
 	"sync"
 	"time"
 
@@ -73,12 +74,12 @@ func countOf(c countAnswer) counted { return counted{CountSubject(c.Resource), m
 func (t *tally) answer(subject string, data []byte, holder string) (reply []byte, changed *counted) {
 	var a claimAsk
 	if err := json.Unmarshal(data, &a); err != nil || a.Resource == "" {
-		return mustJSON(msg.Reply{Refused: refused(errid.HubAskInvalid, "the ask on "+subject+" names no resource",
-			`an ask {"resource": "<the resource>", "by": "<the instance>"}`, "send the resource that you use")}), nil
+		return refusedReply(refused(errid.HubAskInvalid, "the ask on "+subject+" names no resource",
+			`an ask {"resource": "<the resource>", "by": "<the instance>"}`, "send the resource that you use")), nil
 	}
 	if holder == "" {
-		return mustJSON(msg.Reply{Refused: refused(errid.HubClaimUnknown, "the hub cannot tell who asks on "+subject,
-			"a claim comes from a workspace connection, which the hub knows", "claim from a workspace connection")}), nil
+		return refusedReply(refused(errid.HubClaimUnknown, "the hub cannot tell who asks on "+subject,
+			"a claim comes from a workspace connection, which the hub knows", "claim from a workspace connection")), nil
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -139,21 +140,15 @@ type reconnecting interface {
 	onReconnect(fn func())
 }
 
-// NewClaims gives the claims client of conn; by names the instance that claims. The caller keeps it while it holds
+// NewClaims gives the claims client of conn, which waits at most most for an answer, or wait for 0; by names the instance that claims. The caller keeps it while it holds
 // claims.
-func NewClaims(conn Conn, by string, wait time.Duration) *Claims {
-	if wait == 0 {
-		wait = defaultWait
-	}
-	c := &Claims{conn: conn, wait: wait, by: by, held: map[string]bool{}}
+func NewClaims(conn Conn, by string, most time.Duration) *Claims {
+	c := &Claims{conn: conn, wait: cmp.Or(most, wait), by: by, held: map[string]bool{}}
 	if r, ok := conn.(reconnecting); ok {
 		r.onReconnect(c.again)
 	}
 	return c
 }
-
-// defaultWait is how long a claim waits for the hub's answer.
-const defaultWait = 5 * time.Second
 
 // Claims gives the claims client of the bus's connection, for the instance by.
 func (b *Bus) Claims(by string) *Claims { return NewClaims(b.conn, by, b.o.Wait) }
@@ -203,12 +198,8 @@ func (c *Claims) Watch(resource string, fn func(count int)) (stop func(), err er
 // again claims again every resource the client holds: after a reconnect, the new hub knows no claim.
 func (c *Claims) again() {
 	c.mu.Lock()
-	rs := make([]string, 0, len(c.held))
-	for r := range c.held {
-		rs = append(rs, r)
-	}
+	rs := slices.Sorted(maps.Keys(c.held))
 	c.mu.Unlock()
-	sort.Strings(rs)
 	for _, r := range rs {
 		_, _ = c.ask(claimSubject, r)
 	}

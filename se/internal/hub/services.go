@@ -176,16 +176,11 @@ func (b *Bus) servedOf(name string) Served {
 // Services gives each request that a module answers on this bus, or answered, by module and name.
 func (b *Bus) Services() []Served {
 	b.mu.Lock()
-	names := map[string]bool{}
-	for n := range b.answering {
-		names[n] = true
-	}
-	for n := range b.served {
-		names[n] = true
-	}
+	names := slices.AppendSeq(slices.Collect(maps.Keys(b.answering)), maps.Keys(b.served))
 	b.mu.Unlock()
+	slices.Sort(names)
 	out := make([]Served, 0, len(names))
-	for _, n := range slices.Sorted(maps.Keys(names)) {
+	for _, n := range slices.Compact(names) {
 		s := b.servedOf(n)
 		l, _ := b.wiring.Lead(n)
 		s.Module = l.Instance
@@ -226,19 +221,14 @@ func ServeServices(b *Bus, version string, programs func() []Served) (stop func(
 func servicesText(ss []Served, version string) string {
 	var modules int
 	var lines []string
-	last := ""
-	for _, s := range ss {
-		if s.Module != last {
+	for i, s := range ss {
+		if i == 0 || s.Module != ss[i-1].Module {
 			modules++
-			last = s.Module
 			lines = append(lines, s.Module)
 		}
-		l := fmt.Sprintf("  %-18s", s.Name)
-		switch {
-		case s.Asks == 0:
-			l += " not asked yet"
-		default:
-			l += fmt.Sprintf(" %s, %s on average", asks(s.Asks), short(s.Took/time.Duration(s.Asks)))
+		l := fmt.Sprintf("  %-18s not asked yet", s.Name)
+		if s.Asks > 0 {
+			l = fmt.Sprintf("  %-18s %s, %s on average", s.Name, asks(s.Asks), short(s.Took/time.Duration(s.Asks)))
 		}
 		if s.Refused > 0 {
 			l += fmt.Sprintf(", %d refused", s.Refused)

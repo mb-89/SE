@@ -150,7 +150,7 @@ func (x *project) write() {
 	fs := make([]msg.Finding, 0, len(x.now.Refused))
 	for _, r := range x.now.Refused {
 		rule := errid.ToolfileRefused.String()
-		fs = append(fs, msg.Finding{Type: "finding", V: msg.Version("finding"), ID: rule + "@" + r.Name, Rule: rule, Severity: "warning",
+		fs = append(fs, msg.Finding{ID: rule + "@" + r.Name, Rule: rule, Severity: "warning",
 			Path: cmp.Or(r.Source, projectFile), Cause: r.Why.Cause, Expectation: r.Why.Expectation, Remedy: r.Why.Remedy, Link: "se help " + rule})
 	}
 	var out []msg.Message

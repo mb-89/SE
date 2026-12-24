@@ -55,18 +55,19 @@ func importClaims(s *server.Server, acc *server.Account) error {
 
 // serveClaims answers the claims on the admin connection nc and drops the claims of each client that disconnects,
 // heard on a connection to the system account with the token sys. It gives the stop function.
-func serveClaims(s *server.Server, nc *nats.Conn, sys string) (func(), error) {
+func serveClaims(s *server.Server, nc *nats.Conn, sys string) (stop func(), err error) {
 	if _, err := exportClaims(s); err != nil {
 		return nil, err
 	}
+	var ends []func()
+	stop = func() { stopEach(ends) }
+	defer func() {
+		if err != nil {
+			stop()
+		}
+	}()
 	t := newTally()
 	publish := func(c counted) { _ = nc.Publish(c.subject, c.data) }
-	var subs []*nats.Subscription
-	stop := func() {
-		for _, x := range subs {
-			_ = x.Unsubscribe()
-		}
-	}
 	for _, subj := range claimSubjects() {
 		x, err := nc.Subscribe(subj, func(m *nats.Msg) {
 			var who server.ClientInfo
@@ -81,16 +82,15 @@ func serveClaims(s *server.Server, nc *nats.Conn, sys string) (func(), error) {
 			}
 		})
 		if err != nil {
-			stop()
 			return nil, err
 		}
-		subs = append(subs, x)
+		ends = append(ends, func() { _ = x.Unsubscribe() })
 	}
 	sc, err := nats.Connect(s.ClientURL(), nats.Token(sys), nats.InProcessServer(s))
 	if err != nil {
-		stop()
 		return nil, fmt.Errorf("the hub's connection to the system account: %w", err)
 	}
+	ends = append(ends, sc.Close)
 	if _, err := sc.Subscribe(disconnects, func(m *nats.Msg) {
 		var e server.DisconnectEventMsg
 		if json.Unmarshal(m.Data, &e) != nil {
@@ -100,14 +100,7 @@ func serveClaims(s *server.Server, nc *nats.Conn, sys string) (func(), error) {
 			publish(c)
 		}
 	}); err != nil {
-		sc.Close()
-		stop()
 		return nil, err
 	}
-	if err := sc.Flush(); err != nil {
-		sc.Close()
-		stop()
-		return nil, err
-	}
-	return func() { stop(); sc.Close() }, nil
+	return stop, sc.Flush()
 }
