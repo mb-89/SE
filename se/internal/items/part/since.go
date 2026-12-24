@@ -7,7 +7,6 @@ package part
 
 import (
 	"crypto/rand"
-	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -61,10 +60,14 @@ func (x *Index) Since(mark string) items.Changes {
 		out.New = true
 		return out
 	}
-	after := func(m map[string]uint64) []string {
-		m = maps.Clone(m)
-		maps.DeleteFunc(m, func(_ string, at uint64) bool { return at <= n })
-		return slices.Sorted(maps.Keys(m))
+	after := func(m map[string]uint64) (ks []string) {
+		for k, at := range m {
+			if at > n {
+				ks = append(ks, k)
+			}
+		}
+		slices.Sort(ks)
+		return ks
 	}
 	out.Paths, out.IDs, out.Twice, out.All = after(j.paths), after(j.ids), after(j.twice), n < j.floor
 	return out

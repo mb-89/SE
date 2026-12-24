@@ -255,15 +255,6 @@ func refusedWith(err error, id errid.ID) bool {
 	return errors.As(err, &no) && no.ID == id
 }
 
-// names notes the IDs in the names of those of ps that are no Markdown.
-func (x *Index) names(ps []string) {
-	for _, p := range ps {
-		if !markdown(p) {
-			x.name(p)
-		}
-	}
-}
-
 // at gives the ref that names the base; HEAD in a repository with no commit.
 func at(base string) string { return cmp.Or(base, "HEAD") }
 
@@ -440,11 +431,16 @@ func (x *Index) use(id string) {
 	x.counts[prefix]++
 }
 
-// name notes the ID in the name of the file at p, which is no Markdown. The caller holds the write lock.
-func (x *Index) name(p string) {
-	if id := vc.NameID(p); id != "" {
-		x.others[id] = true
-		x.use(id)
+// names notes the IDs in the names of those of ps that are no Markdown. The caller holds the write lock.
+func (x *Index) names(ps []string) {
+	for _, p := range ps {
+		if markdown(p) {
+			continue
+		}
+		if id := vc.NameID(p); id != "" {
+			x.others[id] = true
+			x.use(id)
+		}
 	}
 }
 

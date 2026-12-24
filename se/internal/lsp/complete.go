@@ -111,42 +111,26 @@ func fieldValueAt(text string, at position) (v fieldValue, ok bool) {
 	return v, true
 }
 
+// flowElement is an element of a YAML list in flow form: up to the comma or the bracket that is in no quote.
+var flowElement = regexp.MustCompile(`^(?:"[^"]*"?|'[^']*'?|[^,\]"'])*`)
+
 // flow narrows the value [a, b] at the byte start of line to the element at the column, and keeps the other ones. ok is
-// false outside the brackets.
+// false outside the brackets. The last element of a list that nobody closed yet goes to the end of the line, the space there included.
 func (v *fieldValue) flow(line, value string, start, column int) (element string, at int, ok bool) {
 	v.Element = true
-	i, quote := 1, byte(0)
-	add := func(end int) {
-		text := value[i:end]
-		first := start + i
-		blank := len(text) - len(strings.TrimLeft(text, " "))
+	rest := line[start+len(value):]
+	value += rest[:len(rest)-len(strings.TrimLeft(rest, " "))]
+	for i := 1; ; {
+		text, first := flowElement.FindString(value[i:]), start+i
 		if !ok && column >= units(line[:first]) && column <= units(line[:first+len(text)]) {
-			element, at, ok = strings.TrimSpace(text), first+blank, true
+			element, at, ok = strings.TrimSpace(text), first+len(text)-len(strings.TrimLeft(text, " ")), true
 		} else if t := bare(strings.TrimSpace(text)); t != "" {
 			v.Others = append(v.Others, t)
 		}
-		i = end + 1
-	}
-	for j := 1; j < len(value); j++ {
-		switch b := value[j]; {
-		case quote != 0:
-			if b == quote {
-				quote = 0
-			}
-		case b == '"' || b == '\'':
-			quote = b
-		case b == ',':
-			add(j)
-		case b == ']':
-			add(j)
+		if i += len(text) + 1; i > len(value) || value[i-1] == ']' {
 			return element, at, ok
 		}
 	}
-	// Nobody closed the list yet: its last element goes to the end of the line, the space there included.
-	rest := line[start+len(value):]
-	value += rest[:len(rest)-len(strings.TrimLeft(rest, " "))]
-	add(len(value))
-	return element, at, ok
 }
 
 // listAbove gives the keys down to the list in block form whose element in line n has the indent, and its other elements.
