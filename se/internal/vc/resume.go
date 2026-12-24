@@ -67,8 +67,8 @@ func newest(g sio.VersionControl, ref string) (*Checkpoint, string, error) {
 // remote fetches the branch checked out from the project's remote, when fetch is set, and looks for a checkpoint
 // on the remote's branch that HEAD lacks (R4).
 func (r *Report) remote(g sio.VersionControl, fetch bool) {
-	_, remote, err := g.DefaultBranch()
-	if err != nil || remote == "" {
+	_, remote, none := g.DefaultBranch()
+	if none != nil || remote == "" {
 		return
 	}
 	r.Remote = remote
@@ -76,6 +76,7 @@ func (r *Report) remote(g sio.VersionControl, fetch bool) {
 	if none != nil {
 		return // no branch checked out: nothing to compare
 	}
+	var err error
 	if fetch {
 		err = g.Fetch(remote, branch)
 	}
