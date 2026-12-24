@@ -14,13 +14,11 @@ import (
 // NotesName is the request notes.go answers.
 const NotesName = "notes/local"
 
-// noteKey is the key of the note id in the bucket: the id itself (LOG1.4 L4).
-func noteKey(id string) string { return id }
-
 // NoNote stands for the id and the session of an ask that names no note: a list.
 const NoNote = "*"
 
-// Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: the one store of Learn's notes.
+// Notes is the Log element's local notes (LOG1.3), in a bucket of the hub: the one store of Learn's notes. The key of a note is its
+// id (LOG1.4 L4).
 type Notes struct {
 	bucket sio.Bucket
 	told   func(n int) // learns how many notes are kept; nil: nobody asks
@@ -68,7 +66,7 @@ func (n *Notes) Local(ask msg.Message) ([]msg.Message, error) {
 		}
 		return []msg.Message{kept}, nil
 	case "delete":
-		if err := n.bucket.Delete(noteKey(a.ID)); err != nil {
+		if err := n.bucket.Delete(a.ID); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 		n.count()
@@ -84,8 +82,10 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.NotesNoContent, "notes/local got a keep of note "+a.ID+" with no text or no session",
 			"a keep with id, session and text", "send the note's text and its session")
 	}
-	note := &msg.Note{ID: a.ID, Session: a.Session, Step: a.Step, Path: a.Path, Text: a.Text,
-		Disposition: a.Disposition}
+	bare := msg.Note{ID: a.ID, Session: a.Session, Step: a.Step, Path: a.Path, Disposition: a.Disposition} // the answer has no text
+	whole := bare
+	whole.Text = a.Text
+	note := &whole
 	data, err := msg.Encode(note)
 	if err != nil {
 		return nil, err
@@ -95,7 +95,7 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 	case err != nil:
 		return nil, err
 	case old == nil:
-		if _, err := n.bucket.Put(noteKey(a.ID), data); err != nil {
+		if _, err := n.bucket.Put(a.ID, data); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 		n.count()
@@ -103,8 +103,7 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.NotesTaken, "notes/local keeps another note under the id "+a.ID,
 			"one note per id", "give the new note a new id; the kept note stays")
 	}
-	return []msg.Message{&msg.Note{ID: note.ID, Session: note.Session, Step: note.Step, Path: note.Path,
-		Disposition: note.Disposition}}, nil
+	return []msg.Message{&bare}, nil
 }
 
 // list gives each kept note without its text, by id. An entry that does not read counts too, with no session known: the
@@ -141,7 +140,7 @@ func (n *Notes) get(id string) (*msg.Note, error) {
 
 // load reads the kept note id, without its op; nil when there is none.
 func (n *Notes) load(id string) (*msg.Note, error) {
-	data, _, err := n.bucket.Get(noteKey(id))
+	data, _, err := n.bucket.Get(id)
 	if errors.Is(err, sio.ErrNoKey) {
 		return nil, nil
 	}

@@ -94,9 +94,9 @@ func withDigit(g int) func([]string) bool {
 // publicPatterns gives the patterns of the public list, in its order.
 func publicPatterns() []pattern {
 	return []pattern{
-		{label: "user-profile-path", re: winProfile, accept: notPlaceholder(1, genericUsers()), user: 1},
-		{label: "user-profile-path", re: unixProfile, before: "_.~-" + letters(), accept: notPlaceholder(1, genericUsers()), user: 1},
-		{label: "user-profile-path", re: projectName, group: 1, accept: notPlaceholder(2, genericUsers()), user: 2},
+		{label: "user-profile-path", re: winProfile, accept: notPlaceholder(1, genericUsers()), real: realUser(1)},
+		{label: "user-profile-path", re: unixProfile, before: "_.~-" + letters(), accept: notPlaceholder(1, genericUsers()), real: realUser(1)},
+		{label: "user-profile-path", re: projectName, group: 1, accept: notPlaceholder(2, genericUsers()), real: realUser(2)},
 		{label: "email-address", re: email, before: "_.%+-" + letters(), accept: personalEmail, real: realEmail},
 		{label: "enterprise-github-host", re: gheHost, before: "_.-" + letters(), real: notInTest},
 		{label: LabelSecret, re: tokenForm, real: realKey},

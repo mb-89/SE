@@ -53,15 +53,15 @@ func Fixtures() []string {
 // suite when the file is missing, or when a message is not one that a writer may send (msg.Decode refuses it).
 func Load(t T, fixture string) []msg.Message {
 	t.Helper()
-	if fixture == manifests {
-		raws, err := built()
-		if err != nil {
-			t.Fatalf("kit: the manifests built into SE give no fixture %s: %v", fixture, err)
-			return nil
-		}
-		return decode(t, raws, fixture)
+	if fixture != manifests {
+		return loadFrom(t, store, fixture)
 	}
-	return loadFrom(t, store, fixture)
+	raws, err := built()
+	if err != nil {
+		t.Fatalf("kit: the manifests built into SE give no fixture %s: %v", fixture, err)
+		return nil
+	}
+	return decode(t, raws, fixture)
 }
 
 // loadFrom reads a fixture from a store with a fixtures folder.

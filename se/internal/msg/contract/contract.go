@@ -12,7 +12,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"sort"
+	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -129,21 +130,12 @@ func (c *Checker) check(data []byte) error {
 	}
 	plain := c.root.LookupPath(cue.MakePath(cue.Def(title(typ))))
 	fields, optional := fieldsOf(plain)
-	if def.Unify(whole).Validate(cue.Concrete(true)) == nil && allGiven(fields, optional, raw) {
+	// CUE takes a missing list or map as an empty one; a message carries each regular field of its type, as msg.Encode writes it.
+	lacks := slices.ContainsFunc(fields, func(f string) bool { return raw[f] == nil && !optional[f] })
+	if !lacks && def.Unify(whole).Validate(cue.Concrete(true)) == nil {
 		return nil
 	}
 	return c.explain(typ, def, plain, fields, optional, raw)
-}
-
-// allGiven says whether every regular field is in the message. CUE takes a missing list or map as an empty one;
-// a message carries each regular field of its type, as msg.Encode writes it.
-func allGiven(fields []string, optional map[string]bool, raw map[string]json.RawMessage) bool {
-	for _, f := range fields {
-		if _, ok := raw[f]; !ok && !optional[f] {
-			return false
-		}
-	}
-	return true
 }
 
 // explain finds the first field, in the order of the definition, that breaks a rule. A field is judged by its
@@ -188,19 +180,9 @@ func (c *Checker) explain(typ string, def, plain cue.Value, fields []string, opt
 		}
 		before[f] = val
 	}
-	var extra []string
-	for k := range raw {
-		if _, ok := optional[k]; !ok {
-			extra = append(extra, k)
-		}
-	}
-	sort.Strings(extra)
+	extra := slices.DeleteFunc(slices.Sorted(maps.Keys(raw)), func(k string) bool { return slices.Contains(fields, k) })
 	if len(extra) > 0 {
-		return msg.Refuse(errid.MsgRuleField,
-			fmt.Sprintf("the %s message has the field %q, which %s v%d lacks", typ, extra[0], typ, msg.Version(typ)),
-			fmt.Sprintf("the fields of %s v%d, as %s defines them", typ, msg.Version(typ), msg.Contracts),
-			fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
-				typ, typ, msg.Contracts)).See(msg.Contracts)
+		return msg.Unfit(typ, fmt.Sprintf("has the field %q, which %s v%d lacks", extra[0], typ, msg.Version(typ)))
 	}
 	return frame(fmt.Sprintf("the %s message breaks a rule of its type that no field shows", typ))
 }
@@ -216,7 +198,7 @@ func (c *Checker) describe(typ, f string, eff cue.Value, val json.RawMessage, pr
 	}
 	switch k := eff.IncompleteKind(); {
 	case k == cue.StringKind:
-		if vs := c.enum(eff); vs != nil {
+		if vs := c.enum(eff); len(vs) > 0 {
 			var s string
 			_ = json.Unmarshal(val, &s)
 			return fail(errid.MsgRuleEnum, fmt.Sprintf("is %q", s), fmt.Sprintf("one of %q", vs))
@@ -224,33 +206,26 @@ func (c *Checker) describe(typ, f string, eff cue.Value, val json.RawMessage, pr
 		if c.refuses(eff, `""`) {
 			return fail(errid.MsgRuleText, "is empty or missing", "text that is not empty")
 		}
+	case isNull && (k == cue.ListKind || k == cue.StructKind):
+		return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
 	case k == cue.ListKind:
-		if isNull {
-			return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
-		}
 		if e := eff.LookupPath(cue.MakePath(cue.AnyIndex)); e.IncompleteKind() == cue.StructKind {
 			return fail(errid.MsgRuleEntry, "has an entry of another form", "a list of entries with the fields that the type of its entries has")
 		} else if c.refuses(e, `""`) {
 			return fail(errid.MsgRuleEntry, "has an empty entry", "a list of texts that are not empty")
 		}
 	case k == cue.StructKind:
-		if isNull {
-			return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
-		}
-		elem := eff.LookupPath(cue.MakePath(cue.AnyString))
-		switch elem.IncompleteKind() {
+		switch eff.LookupPath(cue.MakePath(cue.AnyString)).IncompleteKind() {
 		case cue.StringKind:
 			return fail(errid.MsgRuleEntry, "has an empty entry", "a map of texts that are not empty")
 		case cue.ListKind:
 			return fail(errid.MsgRuleEntry, "has an empty entry", "a list of texts that are not empty")
 		}
-	case k&cue.NumberKind != 0 && k&^cue.NumberKind == 0:
-		if !isNull {
-			if op, bound := lowerBound(eff); op != "" {
-				var n float64
-				_ = json.Unmarshal(val, &n)
-				return fail(errid.MsgRuleBound, fmt.Sprintf("is %v", n), "a number "+op+" "+bound)
-			}
+	case !isNull && k&cue.NumberKind != 0 && k&^cue.NumberKind == 0:
+		if bound := lowerBound(eff); bound != "" {
+			var n float64
+			_ = json.Unmarshal(val, &n)
+			return fail(errid.MsgRuleBound, fmt.Sprintf("is %v", n), "a number "+bound)
 		}
 	}
 	if !present {
@@ -283,13 +258,7 @@ func fieldsOf(def cue.Value) ([]string, map[string]bool) {
 // enum gives the values v takes, in the order of its widest disjunction of strings, or nil. A rule of #types
 // that narrows a field (a step's state by its kind) leaves out the values it refuses.
 func (c *Checker) enum(v cue.Value) []string {
-	var out []string
-	for _, s := range widest(v) {
-		if !c.refuses(v, strconv.Quote(s)) {
-			out = append(out, s)
-		}
-	}
-	return out
+	return slices.DeleteFunc(widest(v), func(s string) bool { return c.refuses(v, strconv.Quote(s)) })
 }
 
 // widest gives the values of the widest disjunction of strings in the expression of v.
@@ -318,28 +287,21 @@ func widest(v cue.Value) []string {
 	return out
 }
 
-// lowerBound gives the words and the number of a lower bound of v (">=0", ">0"), or "".
-func lowerBound(v cue.Value) (string, string) {
-	op, args := v.Expr()
-	if op == cue.AndOp {
+// lowerBound gives a lower bound of v (">=0", ">0") in words, or "".
+func lowerBound(v cue.Value) string {
+	switch op, args := v.Expr(); op {
+	case cue.AndOp:
 		for _, a := range args {
-			if o, b := lowerBound(a); o != "" {
-				return o, b
+			if b := lowerBound(a); b != "" {
+				return b
 			}
 		}
-		return "", ""
-	}
-	if len(args) != 1 {
-		return "", ""
-	}
-	b := fmt.Sprint(args[0])
-	switch op {
 	case cue.GreaterThanEqualOp:
-		return "of at least", b
+		return fmt.Sprint("of at least ", args[0])
 	case cue.GreaterThanOp:
-		return "above", b
+		return fmt.Sprint("above ", args[0])
 	}
-	return "", ""
+	return ""
 }
 
 // frame is the refusal of a message that cannot be checked at all.

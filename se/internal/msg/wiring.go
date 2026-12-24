@@ -7,9 +7,9 @@ package msg
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -103,14 +103,11 @@ func IsFamily(name string) bool { return strings.HasSuffix(name, "/*") }
 
 // Of gives the standard name of name: the name itself, or the family it is a member of (MOD1 D13).
 func (ns Names) Of(name string) (Name, bool) {
-	if n, ok := ns[name]; ok {
-		return n, true
+	n, ok := ns[name]
+	if !ok {
+		n, ok = ns[Family(name)]
 	}
-	if f := Family(name); f != "" {
-		n, ok := ns[f]
-		return n, ok
-	}
-	return Name{}, false
+	return n, ok
 }
 
 // PortRef names a port: `<instance>.<port>`.
@@ -141,12 +138,7 @@ func (w *Wiring) Instances() []string { return append([]string(nil), w.instances
 
 // Ports gives every port of the loaded instances, sorted.
 func (w *Wiring) Ports() []PortRef {
-	out := make([]PortRef, 0, len(w.ports))
-	for p := range w.ports {
-		out = append(out, p)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].String() < out[j].String() })
-	return out
+	return slices.SortedFunc(maps.Keys(w.ports), func(a, b PortRef) int { return strings.Compare(a.String(), b.String()) })
 }
 
 // Port gives a port of a loaded instance.
@@ -161,11 +153,7 @@ func (w *Wiring) Lead(name string) (PortRef, bool) { p, ok := w.lead[name]; retu
 // Readers gives the readers of a value, in the order of the declarations: those of the name, then those of its family,
 // which read each member (MOD1 D13). For a request it gives its callers.
 func (w *Wiring) Readers(name string) []PortRef {
-	out := w.Followers(name)
-	if f := Family(name); f != "" {
-		out = append(out, w.followers[f]...)
-	}
-	return out
+	return append(w.Followers(name), w.followers[Family(name)]...)
 }
 
 // Members gives the members of family that have a writer, sorted (MOD1 D13). A reader of the family gets them.
@@ -176,7 +164,7 @@ func (w *Wiring) Members(family string) []string {
 			out = append(out, n)
 		}
 	}
-	sort.Strings(out)
+	slices.Sort(out)
 	return out
 }
 
@@ -211,14 +199,12 @@ func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 	}
 	w := &Wiring{ports: map[PortRef]Port{}, names: map[PortRef][]string{}, lead: map[string]PortRef{},
 		followers: map[string][]PortRef{}}
-	optional := map[PortRef]bool{}
-	loaded := map[string]bool{}
+	needed := map[string][]PortRef{} // the followers of a name that are not optional
 	for _, d := range decls {
-		if loaded[d.Instance] {
+		if slices.Contains(w.instances, d.Instance) {
 			fault(NoSuch, d.Instance, "the instance is declared twice", "each module once", "remove the second module")
 			continue
 		}
-		loaded[d.Instance] = true
 		w.instances = append(w.instances, d.Instance)
 		for _, pd := range d.Ports {
 			ref := PortRef{d.Instance, pd.Name}
@@ -230,7 +216,6 @@ func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 				continue
 			}
 			w.ports[ref] = p
-			optional[ref] = pd.Optional
 			if len(pd.Names) == 0 {
 				fault(Unbound, key, "the port names no standard name", "every port names its standard name",
 					"give the port a name in its module.yaml")
@@ -252,35 +237,30 @@ func BuildWiring(decls []Decl, names Names) (*Wiring, error) {
 						continue
 					}
 					w.lead[n] = ref
-				} else {
-					w.followers[n] = append(w.followers[n], ref)
+					continue
+				}
+				w.followers[n] = append(w.followers[n], ref)
+				if !pd.Optional {
+					needed[n] = append(needed[n], ref)
 				}
 			}
 		}
 	}
 	// a needed name with no writer or responder: a follower that is not optional
-	var lone []string
-	for n, fs := range w.followers {
+	for _, n := range slices.Sorted(maps.Keys(needed)) {
 		if _, ok := w.lead[n]; ok || IsFamily(n) { // a family's writers are its members: none is no fault
 			continue
 		}
-		if slices.ContainsFunc(fs, func(r PortRef) bool { return !optional[r] }) {
-			lone = append(lone, n)
+		what, does := "writer", "writes"
+		if spec, _ := names.Of(n); spec.Kind == KindRequest {
+			what, does = "responder", "answers"
 		}
-	}
-	sort.Strings(lone)
-	for _, n := range lone {
-		spec, _ := names.Of(n)
-		what := map[string]string{KindValue: "writer", KindRequest: "responder"}[spec.Kind]
-		var need []PortRef
-		for _, r := range w.followers[n] {
-			if !optional[r] {
-				need = append(need, r)
-			}
+		var need []string
+		for _, r := range needed[n] {
+			need = append(need, r.String())
 		}
-		fault(NoLead, n, fmt.Sprintf("no %s; %s need it", what, refs(need)),
-			"a value has one writer; a request has one responder",
-			"add the module that "+map[string]string{KindValue: "writes", KindRequest: "answers"}[spec.Kind]+" "+n+" to components, or make the ports optional")
+		fault(NoLead, n, fmt.Sprintf("no %s; %s need it", what, strings.Join(need, ", ")), "a value has one writer; a request has one responder",
+			"add the module that "+does+" "+n+" to components, or make the ports optional")
 	}
 	if len(faults) > 0 {
 		return nil, &WiringRefused{Faults: faults}
@@ -340,12 +320,4 @@ func ParsePort(spec string, relies []string) (Port, string) {
 		}
 	}
 	return p, ""
-}
-
-func refs(rs []PortRef) string {
-	s := make([]string, len(rs))
-	for i, r := range rs {
-		s[i] = r.String()
-	}
-	return strings.Join(s, ", ")
 }

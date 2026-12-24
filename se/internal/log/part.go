@@ -19,30 +19,29 @@ import (
 // open gives, for the environment of the process, who learns how many notes of the workspace at top are kept, at the start
 // and after each change; nil: nobody asks.
 func Part(open func(env map[string]string) func(top string, n int)) module.Part {
-	return func(h module.Host) (func(), error) { return run(h, open(h.Env), statedir.Beside(h.Env)) }
-}
-
-func run(host module.Host, told func(top string, n int), elsewhere string) (func(), error) {
-	host.Each(Starter(told, elsewhere, func(top string, h sio.Hub) (sio.Bucket, bool) {
-		r, ok := h.(sio.Recorder)
-		if !ok || !host.IsProject(top) {
-			return nil, false
+	return func(host module.Host) (func(), error) {
+		recorder := func(top string, h sio.Hub) (sio.Recorder, bool) {
+			r, ok := h.(sio.Recorder)
+			return r, ok && host.IsProject(top)
 		}
-		b, err := r.Bucket(ModuleName, Records(hub.Workspace(top)))
-		return b, err == nil
-	}))
-	host.Each(func(top string, h sio.Hub) func() {
-		r, ok := h.(sio.Recorder)
-		if !ok || !host.IsProject(top) {
+		host.Each(Starter(open(host.Env), statedir.Beside(host.Env), func(top string, h sio.Hub) (sio.Bucket, bool) {
+			r, ok := recorder(top, h)
+			if !ok {
+				return nil, false
+			}
+			b, err := r.Bucket(ModuleName, Records(hub.Workspace(top)))
+			return b, err == nil
+		}))
+		host.Each(func(top string, h sio.Hub) func() {
+			if r, ok := recorder(top, h); ok {
+				if s, err := r.Stream(ModuleName, Records(hub.Workspace(top))); err == nil {
+					return serveLog(h, s)
+				}
+			}
 			return func() {}
-		}
-		s, err := r.Stream(ModuleName, Records(hub.Workspace(top)))
-		if err != nil {
-			return func() {}
-		}
-		return serveLog(h, s)
-	})
-	return func() {}, nil
+		})
+		return func() {}, nil
+	}
 }
 
 // serveLog answers log/append and log/read on h, over the log stream s of the workspace (LOG1.4), and gives the stop. A

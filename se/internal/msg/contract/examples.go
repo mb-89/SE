@@ -9,28 +9,15 @@ import (
 	"se/internal/msg"
 )
 
-// ExamplePatterns find the examples files below the module root se/ (MOD1.4): each module's examples.cue, and the
-// shape of all of them in internal/msg. The patterns name no module (DEC-U88).
-func ExamplePatterns() []string {
-	return []string{"internal/*/examples.cue", "internal/io/*/examples.cue"}
-}
-
-// ExampleFiles gives the examples files in root, the module root se/, sorted.
-func ExampleFiles(root fs.FS) []string {
-	var out []string
-	for _, p := range ExamplePatterns() {
-		m, _ := fs.Glob(root, p) // the patterns are valid, so Glob cannot fail
-		out = append(out, m...)
-	}
-	slices.Sort(out)
-	return out
-}
-
 // Full compiles the catalog SE is built with and every examples file in root, the module root se/: the contracts
 // with their examples, error cases and story lists. Only tests read them; SE embeds only the catalog.
 func Full(root fs.FS) (*Checker, error) {
+	// Each module's examples.cue (MOD1.4), and the shape of all of them in internal/msg. The patterns name no module (DEC-U88), and
+	// they are valid, so Glob cannot fail.
+	paths, _ := fs.Glob(root, "internal/*/examples.cue")
+	io, _ := fs.Glob(root, "internal/io/*/examples.cue")
 	var files []File
-	for _, f := range ExampleFiles(root) {
+	for _, f := range slices.Sorted(slices.Values(append(paths, io...))) {
 		b, err := fs.ReadFile(root, f)
 		if err != nil {
 			return nil, msg.Refuse(errid.MsgContractCompile, f+": "+err.Error(),

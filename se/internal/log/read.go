@@ -3,6 +3,7 @@ package log
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -52,23 +53,15 @@ func (l *Log) Read(ask msg.Message) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
+	if ls.Cut > 0 {
+		at := l.clock.Now().UTC().Format(TimeFormat)
+		if n := len(ls.Entries); n > 0 {
+			at = ls.Entries[n-1].At
+		}
+		ls.Entries = append(ls.Entries, &msg.Log{At: at, Source: "log", Session: s, Kind: "finding", Text: fmt.Sprintf("%d cut log lines skipped", ls.Cut)})
+	}
 	out := []msg.Message{}
 	for _, e := range ls.Entries {
-		if match(e) {
-			out = append(out, e)
-		}
-	}
-	if ls.Cut > 0 {
-		last := ls.Entries
-		at := ""
-		if len(last) > 0 {
-			at = last[len(last)-1].At
-		}
-		if at == "" {
-			at = l.clock.Now().UTC().Format(TimeFormat)
-		}
-		e := &msg.Log{At: at, Source: "log", Session: s, Kind: "finding",
-			Text: fmt.Sprintf("%d cut log lines skipped", ls.Cut)}
 		if match(e) {
 			out = append(out, e)
 		}
@@ -110,11 +103,7 @@ func Parse(file string) Lines {
 			continue
 		}
 		f := strings.Split(line, "\t")
-		if len(f) < 5 {
-			out.Cut++
-			continue
-		}
-		if _, err := time.Parse(TimeFormat, f[0]); err != nil {
+		if _, err := time.Parse(TimeFormat, f[0]); err != nil || len(f) < 5 {
 			out.Cut++
 			continue
 		}
@@ -143,21 +132,20 @@ func Parse(file string) Lines {
 	return out
 }
 
-// fields gives the value of each field of e that a filter term may name.
-func fields() map[string]func(e *msg.Log) string {
-	return map[string]func(e *msg.Log) string{
-		"time":   func(e *msg.Log) string { return e.At },
-		"source": func(e *msg.Log) string { return e.Source },
-		"kind":   func(e *msg.Log) string { return e.Kind },
-		"text":   func(e *msg.Log) string { return e.Text },
-		"step":   func(e *msg.Log) string { return e.Step },
-		"tokens": func(e *msg.Log) string {
-			if e.Tokens == nil {
-				return ""
-			}
-			return strconv.Itoa(*e.Tokens)
-		},
+// names are the fields of a line that a filter term may name; since asks the time too.
+const names = "time since source kind text step tokens"
+
+// field gives the text of the field name of e, one of names.
+func field(e *msg.Log, name string) string {
+	switch {
+	case name == "time":
+		return e.At
+	case name != "tokens":
+		return msg.Field(e, name)
+	case e.Tokens != nil:
+		return strconv.Itoa(*e.Tokens)
 	}
+	return ""
 }
 
 // parseFilter reads the part of the filter language that log/read takes until IT3.1 is built (LOG1.2 R6): terms
@@ -166,82 +154,49 @@ func fields() map[string]func(e *msg.Log) string {
 func parseFilter(f string) (func(*msg.Log) bool, error) {
 	bad := func(why string) error {
 		return msg.Refuse(errid.LogFilter, fmt.Sprintf("log/read cannot read the filter %q: %s", f, why),
-			"terms \"name: value\" or words, joined by \"and\"; names time, since, source, kind, "+
-				"text, step, tokens; \"*\" as a wildcard",
+			"terms \"name: value\" or words, joined by \"and\"; names "+strings.ReplaceAll(names, " ", ", ")+"; \"*\" as a wildcard",
 			"write the filter in that form; or, not, brackets and /regular expressions/ come with the "+
 				"filter language (IT3)")
 	}
-	var terms []func(*msg.Log) bool
-	if strings.TrimSpace(f) == "" {
+	words := strings.Fields(f)
+	if len(words) == 0 {
 		return func(*msg.Log) bool { return true }, nil
 	}
 	if strings.ContainsAny(f, "()") {
 		return nil, bad("brackets are not read yet")
 	}
-	for _, t := range splitAnd(f) {
+	for i, w := range words {
+		if strings.EqualFold(w, "and") {
+			words[i] = "\n" // no word holds a line break
+		}
+	}
+	var terms []func(*msg.Log) bool
+	for _, t := range strings.Split(strings.Join(words, " "), "\n") {
 		t = strings.TrimSpace(t)
 		low := strings.ToLower(t)
-		if t == "" || low == "or" || low == "not" || strings.HasPrefix(low, "not ") || strings.Contains(low, " or ") {
-			return nil, bad("only \"and\" joins terms yet")
-		}
-		name, value, ok := strings.Cut(t, ":")
-		if !ok {
-			if strings.Contains(t, " ") {
-				return nil, bad("two words need \"and\" between them")
-			}
-			w := strings.ToLower(t)
-			terms = append(terms, func(e *msg.Log) bool { return strings.Contains(strings.ToLower(e.Text), w) })
-			continue
-		}
+		name, value, named := strings.Cut(t, ":")
 		name, value = strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(value)
-		if value == "" {
+		switch {
+		case t == "" || low == "or" || low == "not" || strings.HasPrefix(low, "not ") || strings.Contains(low, " or "):
+			return nil, bad("only \"and\" joins terms yet")
+		case !named && strings.Contains(t, " "):
+			return nil, bad("two words need \"and\" between them")
+		case !named:
+			terms = append(terms, func(e *msg.Log) bool { return strings.Contains(strings.ToLower(e.Text), low) })
+		case value == "":
 			return nil, bad("the term " + name + " has no value")
-		}
-		if name == "since" {
+		case name == "since":
 			terms = append(terms, func(e *msg.Log) bool { return e.At >= value })
-			continue
-		}
-		get, ok := fields()[name]
-		if !ok {
+		case !slices.Contains(strings.Fields(names), name):
 			return nil, bad("no field " + name)
-		}
-		if len(value) > 1 && strings.HasPrefix(value, "/") && strings.HasSuffix(value, "/") {
+		case len(value) > 1 && strings.HasPrefix(value, "/") && strings.HasSuffix(value, "/"):
 			return nil, bad("regular expressions are not read yet")
+		default: // "*" is any text, every other sign is itself, in any case
+			re := regexp.MustCompile("(?is)^" + strings.ReplaceAll(regexp.QuoteMeta(value), `\*`, ".*") + "$")
+			terms = append(terms, func(e *msg.Log) bool { return re.MatchString(field(e, name)) })
 		}
-		re := wildcard(value)
-		terms = append(terms, func(e *msg.Log) bool { return re.MatchString(get(e)) })
 	}
 	return func(e *msg.Log) bool {
-		for _, t := range terms {
-			if !t(e) {
-				return false
-			}
-		}
-		return true
+		return !slices.ContainsFunc(terms, func(t func(*msg.Log) bool) bool { return !t(e) })
 	}, nil
-}
-
-// wildcard gives the pattern of a value: "*" is any text, every other character is itself, in any case.
-func wildcard(v string) *regexp.Regexp {
-	parts := strings.Split(v, "*")
-	for i, p := range parts {
-		parts[i] = regexp.QuoteMeta(p)
-	}
-	return regexp.MustCompile("(?is)^" + strings.Join(parts, ".*") + "$")
-}
-
-// splitAnd splits a filter at the word "and", in any case.
-func splitAnd(f string) []string {
-	var out []string
-	words := strings.Fields(f)
-	cur := []string{}
-	for _, w := range words {
-		if strings.EqualFold(w, "and") {
-			out = append(out, strings.Join(cur, " "))
-			cur = []string{}
-			continue
-		}
-		cur = append(cur, w)
-	}
-	return append(out, strings.Join(cur, " "))
 }

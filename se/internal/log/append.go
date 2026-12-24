@@ -5,6 +5,7 @@ package log
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -118,11 +119,10 @@ func (l *Log) Append(ask msg.Message) ([]msg.Message, error) {
 
 // refuse keeps a lost line of session and gives the refusal.
 func (l *Log) refuse(s, now string, err error) error {
-	g := l.lost[s]
-	if g == nil {
-		g = &loss{since: now}
-		l.lost[s] = g
+	if l.lost[s] == nil {
+		l.lost[s] = &loss{since: now}
 	}
+	g := l.lost[s]
 	g.n++
 	return msg.Refuse(errid.LogWrite,
 		fmt.Sprintf("the log line of session %s was not written: %v", s, err),
@@ -150,16 +150,13 @@ func Line(now string, e *msg.Log) string {
 	return strings.Join(fields, "\t")
 }
 
+// token is a subject token of the stream.
+var token = regexp.MustCompile(`^[\w-]+(\.[\w-]+)*$`)
+
 // session refuses a session name that is no subject token of the stream: only letters, digits, ".", "_" and "-", and
 // no empty part between dots.
 func session(s string) error {
-	ok := s != "" && !strings.HasPrefix(s, ".") && !strings.HasSuffix(s, ".") && !strings.Contains(s, "..")
-	for _, r := range s {
-		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-') {
-			ok = false
-		}
-	}
-	if ok {
+	if token.MatchString(s) {
 		return nil
 	}
 	return msg.Refuse(errid.LogBadSession, fmt.Sprintf("the session %q is no subject of the log", s),

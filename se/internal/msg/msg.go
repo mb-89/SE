@@ -16,52 +16,29 @@ import (
 // Contracts is the file that defines the types. Refusals name it.
 const Contracts = "se/internal/msg/contracts.cue"
 
-// typeNames are the names of the message types, sorted. A function, not a table: SE keeps no package state.
-func typeNames() []string {
-	return []string{"action", "answer", "finding", "item", "log", "note", "package", "request", "result", "session",
-		"settings", "state", "step", "trace", "verdict"}
+// empties gives a new, empty message of each type, sorted by name. A function, not a table: SE keeps no package state.
+func empties() []Message {
+	return []Message{&Action{}, &Answer{}, &Finding{}, &Item{}, &Log{}, &Note{}, &Package{}, &Request{}, &Result{}, &Session{},
+		&Settings{}, &State{}, &Step{}, &Trace{}, &Verdict{}}
 }
 
 // newEmpty gives a new, empty message of the type name, or nil.
 func newEmpty(name string) Message {
-	switch name {
-	case "session":
-		return &Session{}
-	case "action":
-		return &Action{}
-	case "verdict":
-		return &Verdict{}
-	case "request":
-		return &Request{}
-	case "answer":
-		return &Answer{}
-	case "finding":
-		return &Finding{}
-	case "item":
-		return &Item{}
-	case "state":
-		return &State{}
-	case "settings":
-		return &Settings{}
-	case "step":
-		return &Step{}
-	case "trace":
-		return &Trace{}
-	case "result":
-		return &Result{}
-	case "package":
-		return &Package{}
-	case "log":
-		return &Log{}
-	case "note":
-		return &Note{}
+	for _, m := range empties() {
+		if NameOf(m) == name {
+			return m
+		}
 	}
 	return nil
 }
 
 // Types gives the names of the message types, sorted.
 func Types() []string {
-	return typeNames()
+	var out []string
+	for _, m := range empties() {
+		out = append(out, NameOf(m))
+	}
+	return out
 }
 
 // New gives a new, empty message of the type name, stamped with its type and version.
@@ -85,12 +62,11 @@ func Version(name string) int {
 
 // NameOf gives the type name of m, or "" when m is not a message type of this package.
 func NameOf(m Message) string {
-	for _, n := range typeNames() {
-		if reflect.TypeOf(newEmpty(n)) == reflect.TypeOf(m) {
-			return n
-		}
+	t := reflect.TypeOf(m)
+	if t == nil || t.Kind() != reflect.Pointer || t.Elem().PkgPath() != reflect.TypeFor[Stamp]().PkgPath() {
+		return ""
 	}
-	return ""
+	return strings.ToLower(t.Elem().Name())
 }
 
 // Fields gives each JSON field of the type of m and whether it is optional (omitempty or omitzero). A field of an
@@ -193,17 +169,13 @@ func head(data []byte) (string, error) {
 			fmt.Sprintf("v is %d", want),
 			fmt.Sprintf("the sender must stamp v %d; send the message with msg.Encode", want)).See(Contracts)
 	}
-	switch {
-	case int(v) > want:
-		return "", Refuse(errid.MsgVersion,
-			fmt.Sprintf("%s v%d is newer than this se reads (v%d)", name, int(v), want),
-			fmt.Sprintf("%s with v %d", name, want),
-			"update se on this machine, so that every process on the hub reads the same versions").See(Contracts)
-	case int(v) < want:
-		return "", Refuse(errid.MsgVersion,
-			fmt.Sprintf("%s v%d is older than this se reads (v%d)", name, int(v), want),
-			fmt.Sprintf("%s with v %d", name, want),
-			"update se for the sender, so that it stamps v "+fmt.Sprint(want)).See(Contracts)
+	if int(v) != want {
+		age, remedy := "newer", "update se on this machine, so that every process on the hub reads the same versions"
+		if int(v) < want {
+			age, remedy = "older", fmt.Sprintf("update se for the sender, so that it stamps v %d", want)
+		}
+		return "", Refuse(errid.MsgVersion, fmt.Sprintf("%s v%d is %s than this se reads (v%d)", name, int(v), age, want),
+			fmt.Sprintf("%s with v %d", name, want), remedy).See(Contracts)
 	}
 	return name, nil
 }
@@ -219,18 +191,21 @@ func orNone(b json.RawMessage) string {
 func body(data []byte, name string, m Message) error {
 	d := json.NewDecoder(bytes.NewReader(data))
 	d.DisallowUnknownFields()
-	if err := d.Decode(m); err != nil {
-		cause := fmt.Sprintf("the %s message does not fit its type: %v", name, err)
-		if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
-			cause = fmt.Sprintf("the %s message has the field %s, which %s v%d lacks", name, f, name, Version(name))
-		}
-		return Refuse(errid.MsgRuleField,
-			cause,
-			fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
-			fmt.Sprintf("fix the sender of %s; a new field needs a new version of %s in %s and in se",
-				name, name, Contracts)).See(Contracts)
+	err := d.Decode(m)
+	if err == nil {
+		return nil
 	}
-	return nil
+	if f, ok := strings.CutPrefix(err.Error(), "json: unknown field "); ok {
+		return Unfit(name, fmt.Sprintf("has the field %s, which %s v%d lacks", f, name, Version(name)))
+	}
+	return Unfit(name, "does not fit its type: "+err.Error())
+}
+
+// Unfit refuses a message of the type name whose fields are not those of its type; how says what is wrong.
+func Unfit(name, how string) *Refusal {
+	return Refuse(errid.MsgRuleField, "the "+name+" message "+how,
+		fmt.Sprintf("the fields of %s v%d, as %s defines them", name, Version(name), Contracts),
+		fmt.Sprintf("fix the sender of %s; a new field needs a new version of %[1]s in %s and in se", name, Contracts)).See(Contracts)
 }
 
 // fillRequired sets each nil slice or map of v that is not optional (no omitempty or omitzero) to an empty one, so that it
@@ -242,15 +217,11 @@ func fillRequired(v reflect.Value) {
 		if optional(f.Tag.Get("json")) {
 			continue
 		}
-		switch fv.Kind() {
-		case reflect.Slice:
-			if fv.IsNil() {
-				fv.Set(reflect.MakeSlice(fv.Type(), 0, 0))
-			}
-		case reflect.Map:
-			if fv.IsNil() {
-				fv.Set(reflect.MakeMap(fv.Type()))
-			}
+		switch {
+		case fv.Kind() == reflect.Slice && fv.IsNil():
+			fv.Set(reflect.MakeSlice(fv.Type(), 0, 0))
+		case fv.Kind() == reflect.Map && fv.IsNil():
+			fv.Set(reflect.MakeMap(fv.Type()))
 		}
 	}
 }

@@ -9,11 +9,14 @@
 package kit
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path"
 	"sort"
 	"strings"
+	"sync"
 
 	"se/internal/msg"
 	"se/internal/msg/contract"
@@ -52,7 +55,7 @@ func Sends(t T, sent any, fixture string) {
 	}
 	m, err := msg.Decode(data)
 	if err == nil {
-		err = checkBytes(data)
+		err = check(data)
 	}
 	if err != nil {
 		t.Errorf("kit: the element sends a message that its readers refuse: %v", err)
@@ -68,8 +71,8 @@ func Sends(t T, sent any, fixture string) {
 	var closest []string
 	for i, w := range want {
 		var missing []string
-		for f := range carried(t, w) {
-			if !got[f] {
+		for f, carries := range carried(t, w) {
+			if carries && !got[f] {
 				missing = append(missing, f)
 			}
 		}
@@ -117,23 +120,12 @@ func Expects(t T, read func(msg.Message) error, fixture string, relies ...string
 func Newer(t T, fixture string) []byte {
 	t.Helper()
 	m := Load(t, fixture)[0]
-	data, err := msg.Encode(m)
+	b, err := msg.Encode(m)
 	if err != nil {
 		t.Fatalf("kit: the fixture %s does not encode: %v", fixture, err)
-		return nil
 	}
-	var raw map[string]any
-	if err := json.Unmarshal(data, &raw); err != nil {
-		t.Fatalf("kit: the fixture %s: %v", fixture, err)
-		return nil
-	}
-	raw["v"] = msg.Version(msg.NameOf(m)) + 1
-	out, err := json.Marshal(raw)
-	if err != nil {
-		t.Fatalf("kit: the fixture %s: %v", fixture, err)
-		return nil
-	}
-	return out
+	v := msg.Version(msg.NameOf(m))
+	return bytes.Replace(b, fmt.Appendf(nil, `"v":%d`, v), fmt.Appendf(nil, `"v":%d`, v+1), 1)
 }
 
 // Refused checks that err is, or wraps, a *msg.Refusal with a cause, an expectation and a remedy (Q5), and gives
@@ -179,10 +171,7 @@ func carried(t T, m msg.Message) map[string]bool {
 	fields := msg.Fields(m)
 	out := map[string]bool{}
 	for f := range raw {
-		if optional := fields[f]; optional && (f == "at" || f == "source") {
-			continue
-		}
-		out[f] = true
+		out[f] = !fields[f] || f != "at" && f != "source"
 	}
 	return out
 }
@@ -203,41 +192,38 @@ func inSomeFixture(t T, name, f string) bool {
 	return false
 }
 
-// Check checks messages against the rules of their types in contracts.cue, as every receiver does (MSG1.4). It
-// gives the first refusal, or nil. It compiles the contracts once per call.
-func Check(t T, ms ...msg.Message) error {
-	t.Helper()
-	check := Checker(t)
-	for _, m := range ms {
-		if err := check(m); err != nil {
-			return err
-		}
-	}
-	return nil
-}
+// contracts are compiled once for all the tests of a package: a check changes nothing in them.
+var contracts = sync.OnceValues(contract.New)
 
-// checkBytes checks one encoded message against the contracts.
-func checkBytes(data []byte) error {
-	c, err := contract.New()
+// check checks one encoded message against the contracts.
+func check(data []byte) error {
+	c, err := contracts()
 	if err != nil {
 		return err
 	}
 	return c.Check(data)
 }
 
-// Checker gives a check of one message against contracts.cue that compiles the contracts once: for a test that
-// checks many messages.
-func Checker(t T) func(msg.Message) error {
+// Check checks messages against the rules of their types in contracts.cue, as every receiver does (MSG1.4). It
+// gives the first refusal, or nil.
+func Check(t T, ms ...msg.Message) error {
 	t.Helper()
-	c, err := contract.New()
-	if err != nil {
-		t.Fatalf("kit: %v", err)
+	of := Checker(t)
+	for _, m := range ms {
+		if err := of(m); err != nil {
+			return err
+		}
 	}
+	return nil
+}
+
+// Checker gives a check of one message against contracts.cue.
+func Checker(T) func(msg.Message) error {
 	return func(m msg.Message) error {
 		b, err := msg.Encode(m)
 		if err != nil {
 			return err
 		}
-		return c.Check(b)
+		return check(b)
 	}
 }

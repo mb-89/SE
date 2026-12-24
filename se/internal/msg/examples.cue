@@ -6,21 +6,28 @@
 // page actions of the stories that do. tests/contracts checks both against stories/.
 package msg
 
+// What an example and an error case of a request share. A step or a call meets the assume of its name; a scripted answer meets its
+// guarantee; a given or written value meets the invariant of its name.
+#requests: [string]: [=~"^(examples|errors)$"]: [string]: {
+	from: *null | #From
+	given: [string]~(V,_): #Fixture | #values[V].invariant // a value for each `in` port it reads, by standard name
+	outside: [string]:     _ // the state of an outside thing the responder owns before the ask
+	before: [...{name: string, ask: #requests[name].assume}] // requests to the same responder, sent first
+	// every call it makes, in order, with its scripted reply
+	calls: [...{name: string, ask: #requests[name].assume, reply: {answer: #requests[name].guarantee} | {refused: #Refusal}}]
+	calls: [...{reply: #Reply}]
+	writes: [string]~(V,_): #values[V].invariant // a constraint on each value it writes
+}
+
 // The shape of each name's examples. A reference to the name's own contract goes through #requests[N] or
 // #values[N]: the contract is declared in the catalog, another file.
 #requests: [string]~(N,_): {
 	commands: *[] | [...string]
 	actions:  *[] | [...string]
 	examples: [string]: {
-		from: *null | #From
-		given: [string]:   _ // a value for each `in` port it reads, by standard name
-		outside: [string]: _ // the state of an outside thing the responder owns before the ask
-		before: [...{name: string, ask: _}]                // requests to the same responder, sent first
-		calls:  [...{name: string, ask: _, reply: #Reply}] // every call it makes, in order, with its scripted reply
 		ask:    #requests[N].assume
-		acts:   *false | bool                              // true: the ask meets `act`; CUE checks the mark
-		answer: #requests[N].guarantee                                  // a constraint, not a copy
-		writes: [string]: _ // a constraint on each value it writes
+		acts:   *false | bool             // true: the ask meets `act`; CUE checks the mark
+		answer: #requests[N].guarantee // a constraint, not a copy
 		if !#requests[N].reserved {acts: false}
 		if acts {
 			ask: (#requests[N].act & {actor: "person", proof: string})
@@ -28,12 +35,7 @@ package msg
 		if #requests[N].reserved && !acts {ask: matchN(0, [#requests[N].act])}
 	}
 	errors: [string]: {
-		from: *null | #From
-		given: [string]:   _
-		outside: [string]: _
-		before: [...{name: string, ask: _}]
-		calls:  [...{name: string, ask: _, reply: #Reply}]
-		ask:    {type: #requests[N].asks, v: 1, ...}
+		ask: {type: #requests[N].asks, v: 1, ...}
 		if #requests[N].asks == "request" {ask: kind: N...}
 		outside_assume: bool // true: the ask breaks `assume`; CUE checks the mark
 		if outside_assume {ask: matchN(0, [#requests[N].assume])}
@@ -41,7 +43,6 @@ package msg
 			ask: #requests[N].assume
 		}
 		reply: close({refused: #Refusal}) | close({answer: #requests[N].guarantee}) // closed: this literal is not in #RequestContract
-		writes: [string]: _
 	}
 }
 
@@ -59,23 +60,6 @@ package msg
 	}
 }
 
-// Cross-name rules: a step or a call meets the assume of its name; a scripted answer meets its guarantee; a
-// given or written value meets the invariant of its name.
-#requests: [string]~(N,_): {
-	examples: [string]: {
-		given: [string]~(V,_): #Fixture | #values[V].invariant
-		before: [...{name: string, ask: #requests[name].assume}]
-		calls:  [...{name: string, ask: #requests[name].assume, reply: {answer: #requests[name].guarantee} | {refused: #Refusal}}]
-		writes: [string]~(V,_): #values[V].invariant
-	}
-	errors: [string]: {
-		given: [string]~(V,_): #Fixture | #values[V].invariant
-		before: [...{name: string, ask: #requests[name].assume}]
-		calls:  [...{name: string, ask: #requests[name].assume, reply: {answer: #requests[name].guarantee} | {refused: #Refusal}}]
-		writes: [string]~(V,_): #values[V].invariant
-	}
-}
-
 // The inputs and calls of a value example meet the contracts of their names. This sits outside the pattern of
 // #values: inside it, CUE v0.13.2 reports false conflicts.
 #valueChecks: {for n, v in #values for en, e in v.examples {
@@ -88,7 +72,7 @@ package msg
 			reply: c.reply... & ({answer: #requests[c.name].guarantee} | {refused: #Refusal})
 		}]
 	}
-}}
+}} @go(-)
 
 // The view that the tests read: the examples, error cases and story lists of each name.
 
@@ -96,7 +80,7 @@ requests: {for n, r in #requests {
 	(n): {
 		commands: r.commands
 		actions: r.actions
-		examples: {for en, e in r.examples {
+		for part in ["examples", "errors"] {(part): {for en, e in r[part] {
 			(en): {
 				from: e.from
 				given: e.given
@@ -104,29 +88,18 @@ requests: {for n, r in #requests {
 				before: e.before
 				calls:  [for c in e.calls {name: c.name, reply: c.reply}]
 				ask: e.ask
-				acts: e.acts
+				if part == "examples" {acts: e.acts}
+				if part == "errors" {
+					outside_assume: e.outside_assume
+					refuses: [for k, _ in e.reply {
+						k
+					}][0] == "refused"
+				}
 				writes: [for w, _ in e.writes {
 					w
 				}]
 			}
-		}}
-		errors: {for en, e in r.errors {
-			(en): {
-				from: e.from
-				given: e.given
-				outside: e.outside
-				before: e.before
-				calls:  [for c in e.calls {name: c.name, reply: c.reply}]
-				ask: e.ask
-				outside_assume: e.outside_assume
-				refuses: [for k, _ in e.reply {
-					k
-				}][0] == "refused"
-				writes: [for w, _ in e.writes {
-					w
-				}]
-			}
-		}}
+		}}}
 	}
 }}
 

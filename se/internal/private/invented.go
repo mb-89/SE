@@ -12,8 +12,9 @@ import (
 // This file tells an invented value from one that can be real, for a check that stops a send (Send). A rule that stops for
 // invented names gets switched off. A report loses nothing when an invented name goes too, so Scrub does not ask here.
 
-// judge says whether a match counts. Its groups are those of the match, and soft is a text of a test or an example.
-type judge func(groups []string, soft bool) bool
+// judge says whether a match counts. Its groups are those of the match, soft is a text of a test or an example, and me is the name of
+// the person of this computer.
+type judge func(groups []string, soft bool, me string) bool
 
 // testFile matches the path of a test, of its data and of an example.
 var testFile = regexp.MustCompile(`(?:^|/)(?:(?:tests?|__tests__|testdata|specs?|fixtures?|examples?|golden)/|(?:test|example)s?[_.-][^/]*$|conftest\.py$)|(?i:[_.-](?:tests?|spec|golden|examples?)\.[^/]+$)|[A-Za-z0-9]Tests?\.[a-z]+$`)
@@ -29,7 +30,7 @@ var (
 )
 
 // realEmail counts an address that a person can have.
-func realEmail(g []string, soft bool) bool {
+func realEmail(g []string, soft bool, _ string) bool {
 	local, domain := g[1], strings.ToLower(g[2])
 	if soft || len(local) == 1 || strings.HasPrefix(local, "-") || reserved.MatchString(domain) {
 		return false
@@ -39,22 +40,19 @@ func realEmail(g []string, soft bool) bool {
 }
 
 // realUser counts the folder of a person: no single letter, and no dot at its start. In a test it counts only the person of this
-// computer, whose name me gives.
-func realUser(group int, me string) judge {
-	return func(g []string, soft bool) bool {
+// computer.
+func realUser(group int) judge {
+	return func(g []string, soft bool, me string) bool {
 		name := g[group]
-		if len(name) == 1 || strings.HasPrefix(name, ".") {
-			return false
-		}
-		return !soft || strings.EqualFold(name, me)
+		return len(name) != 1 && !strings.HasPrefix(name, ".") && (!soft || strings.EqualFold(name, me))
 	}
 }
 
 // notInTest counts each match but those of a test.
-func notInTest(_ []string, soft bool) bool { return !soft }
+func notInTest(_ []string, soft bool, _ string) bool { return !soft }
 
 // realKey counts a token of a known form in each file, unless its signs are not random.
-func realKey(g []string, _ bool) bool {
+func realKey(g []string, _ bool, _ string) bool {
 	key := g[0]
 	if i := strings.IndexAny(key, "_-"); i > 0 && i < longPrefix {
 		return random(key[i+1:])
@@ -69,7 +67,7 @@ const longPrefix = 8
 var keyBody = regexp.MustCompile(`[A-Za-z0-9+/=]{32,}`)
 
 // realBlock counts a key block with a key in it.
-func realBlock(g []string, _ bool) bool {
+func realBlock(g []string, _ bool, _ string) bool {
 	return slices.ContainsFunc(keyBody.FindAllString(g[0], -1), func(s string) bool { return strings.ContainsAny(s, "0123456789") && random(s) })
 }
 
@@ -86,7 +84,7 @@ const longToken = 20
 
 // realValue counts the value of a password or a token, in group g. A long one must be random; in a test a short one is made up.
 func realValue(group int) judge {
-	return func(g []string, soft bool) bool {
+	return func(g []string, soft bool, _ string) bool {
 		v := g[group]
 		if codePlace.MatchString(v) || codeCall.MatchString(v) || codeName.MatchString(v) {
 			return false

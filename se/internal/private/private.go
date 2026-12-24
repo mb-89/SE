@@ -16,7 +16,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"unicode/utf8"
 
@@ -62,7 +61,6 @@ type pattern struct {
 	group  int                        // the group of the match that goes; 0: the whole match
 	accept func(groups []string) bool // nil: every match
 	real   judge                      // whether a match stops a send; nil: every match
-	user   int                        // the group with the name of a person's folder; 0: none
 }
 
 // List is the public list, with the private list's terms, the hosts that it calls not public, and the public labels it
@@ -80,10 +78,8 @@ func Public() *List { return &List{patterns: publicPatterns()} }
 // comment line, `off:<label>` to switch a public label off, and `host:<expression>` for a host that is not public (Public).
 // A bad line is refused, by its number only.
 func ParseList(text string) (*List, error) {
-	pub := publicPatterns()
+	l, terms := Public(), []pattern{}
 	off := map[string]bool{}
-	var terms []pattern
-	var hosts []*regexp.Regexp
 	for i, raw := range strings.Split(text, "\n") {
 		line := strings.TrimSpace(raw)
 		switch {
@@ -91,7 +87,7 @@ func ParseList(text string) (*List, error) {
 			continue
 		case strings.HasPrefix(line, "off:"):
 			label := strings.Fields(strings.TrimPrefix(line, "off:"))
-			if len(label) == 0 || !slices.ContainsFunc(pub, func(p pattern) bool { return p.label == label[0] }) {
+			if len(label) == 0 || !slices.ContainsFunc(l.patterns, func(p pattern) bool { return p.label == label[0] }) {
 				return nil, listRefusal(i+1, "switches off no label of the public list")
 			}
 			off[label[0]] = true
@@ -109,18 +105,12 @@ func ParseList(text string) (*List, error) {
 			return nil, listRefusal(i+1, "matches the empty text")
 		}
 		if isHost {
-			hosts = append(hosts, re)
+			l.hosts = append(l.hosts, re)
 			continue
 		}
 		terms = append(terms, pattern{label: LabelPrivate, re: re})
 	}
-	l := &List{hosts: hosts}
-	for _, p := range pub {
-		if !off[p.label] {
-			l.patterns = append(l.patterns, p)
-		}
-	}
-	l.patterns = append(l.patterns, terms...)
+	l.patterns = append(slices.DeleteFunc(l.patterns, func(p pattern) bool { return off[p.label] }), terms...)
 	return l, nil
 }
 
@@ -160,13 +150,7 @@ func (l *List) scrub(text string, counts func(pattern, []string) bool) (string, 
 	if len(spans) == 0 {
 		return text, nil
 	}
-	sort.Slice(spans, func(i, j int) bool {
-		a, b := spans[i], spans[j]
-		if a.start != b.start {
-			return a.start < b.start
-		}
-		return a.end > b.end
-	})
+	slices.SortStableFunc(spans, func(a, b span) int { return cmp.Or(a.start-b.start, b.end-a.end) })
 	var out strings.Builder
 	var hits []Hit
 	at := 0
@@ -205,19 +189,14 @@ func (l *List) Check(kind, text string) (string, []Hit, error) {
 		out, hits := l.Scrub(text)
 		return out, hits, nil
 	case KindNote:
-		return "", nil, noteRefusal()
+		return "", nil, msg.Refuse(errid.PrivateNote, "a raw note is about to leave the session", // it holds nothing of the note
+			"raw notes stay in the session's private store; only the field report and its findings leave, "+
+				"after the private check (F54.d)",
+			"map the note to a finding or close it in the field report (LN1.3), then send the field report")
 	}
 	return "", nil, msg.Refuse(errid.PrivateKind, "the private check knows no kind "+kind,
 		"a text that leaves a session is a field report, an issue, a commit message or a finding",
 		"name one of field-report, issue, commit-message, finding")
-}
-
-// noteRefusal is the refusal of a raw note. It holds nothing of the note.
-func noteRefusal() error {
-	return msg.Refuse(errid.PrivateNote, "a raw note is about to leave the session",
-		"raw notes stay in the session's private store; only the field report and its findings leave, "+
-			"after the private check (F54.d)",
-		"map the note to a finding or close it in the field report (LN1.3), then send the field report")
 }
 
 // Config is what the check reads from the settings.

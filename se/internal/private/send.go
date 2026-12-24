@@ -66,17 +66,8 @@ func (l *List) Public(host string) bool {
 	if host == "" {
 		return false
 	}
-	for _, re := range l.hosts {
-		if re.MatchString(host) {
-			return false
-		}
-	}
-	for _, p := range l.patterns {
-		if p.label == LabelPrivate && p.re.MatchString(host) {
-			return false
-		}
-	}
-	return true
+	return !slices.ContainsFunc(l.hosts, func(re *regexp.Regexp) bool { return re.MatchString(host) }) &&
+		!slices.ContainsFunc(l.patterns, func(p pattern) bool { return p.label == LabelPrivate && p.re.MatchString(host) })
 }
 
 // Send gives the refusal of a send of the texts to the address, or nil: a public host gets no text in which the list finds
@@ -94,10 +85,8 @@ func (l *List) Send(address string, texts []Text) error {
 				continue
 			}
 			at := t.At
-			if t.Line > 0 {
-				at = fmt.Sprintf("%s line %d", at, t.Line+h.Line-1)
-			} else if h.Line > 1 {
-				at = fmt.Sprintf("%s line %d", at, h.Line)
+			if t.Line > 0 || h.Line > 1 {
+				at = fmt.Sprintf("%s line %d", at, max(t.Line, 1)+h.Line-1)
 			}
 			hits = append(hits, fmt.Sprintf("%s column %d: %s", at, h.Column, h.Label))
 		}
@@ -188,13 +177,7 @@ func TextsOf(c sio.Sent) []Text {
 func (l *List) Hits(t Text) []Hit {
 	soft := t.Path != "" && Mild(t.Path)
 	_, found := l.scrub(t.Body, func(p pattern, g []string) bool {
-		if p.label == LabelPrivate {
-			return true
-		}
-		if p.user > 0 {
-			return !t.Names && realUser(p.user, l.user)(g, soft)
-		}
-		return !t.Names && (p.real == nil || p.real(g, soft))
+		return p.label == LabelPrivate || !t.Names && (p.real == nil || p.real(g, soft, l.user))
 	})
 	return found
 }

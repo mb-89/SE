@@ -298,24 +298,24 @@ package msg
 #Reply: {answer: _} | {refused: #Refusal} @go(-)
 
 // A recorded fixture file beside the schemas (MSG1 D4). Its content is test data, not a rule.
-#Fixture: {fixture: =~"^[a-z]+/[a-z0-9.-]+\\.yaml$"}
+#Fixture: {fixture: =~"^[a-z]+/[a-z0-9.-]+\\.yaml$"} @go(-)
 
 // A value that no writer can know yet: readers show "?" (never "none").
-#Unknown: {unknown: true}
+#Unknown: {unknown: true} @go(-)
 
 // A value with no record in it.
-#Empty: close({})
+#Empty: close({}) @go(-)
 
 // The story line an example or an error case comes from. tests/contracts checks it against stories/.
-#From: {story: =~"^story-", line: #Text}
+#From: {story: =~"^story-", line: #Text} @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
 // The contract shapes (research section 3).
 
 #RequestContract: {
 	#name:    string
-	asks:     string
-	answers:  string
+	asks:     *"request" | string // the message types of the ask and of the answer
+	answers:  *"answer" | string
 	does:     string // text for people (was responder_does)
 	reserved: *false | true
 	wait?:    int & >0 // seconds a caller waits for the answer, for a request whose work takes longer than the hub's wait
@@ -333,7 +333,7 @@ package msg
 	actions?:  _
 	examples?: _
 	errors?:   _
-}
+} @go(-)
 
 #ValueContract: {
 	type:      string
@@ -350,20 +350,21 @@ package msg
 	commands?: _
 	actions?:  _
 	examples?: _
-}
+} @go(-)
 
+// A definition with @go(-) is no message type: cue exp gengotypes makes no Go type of it (MSG1.4).
 // Each name meets its shape. The examples of a name are in the examples.cue of its module (MOD1.4).
-#requests: [string]~(N,_): #RequestContract & {#name: N}
-#values: [string]: #ValueContract
+#requests: {[string]~(N,_): #RequestContract & {#name: N}} @go(-)
+#values: {[string]: #ValueContract} @go(-)
 
 // Sets keyed by their ID field (open point 2).
-#Sessions:    {[string]~(K,_): #Session & {session: K}}
-#Items:       {[string]~(K,_): #Item & {path: K}}
-#SettingsSet: {[string]~(K,_): #Settings & {key: K}}
-#Steps:       {[string]~(K,_): #Step & {id: K}}
-#Results:     {[string]~(K,_): #Result & {test: K}}
-#Packages:    {[string]~(K,_): #Package & {id: K}}
-#Notes:       {[string]~(K,_): #Note & {id: K}}
+#Sessions:    {[string]~(K,_): #Session & {session: K}} @go(-)
+#Items:       {[string]~(K,_): #Item & {path: K}} @go(-)
+#SettingsSet: {[string]~(K,_): #Settings & {key: K}} @go(-)
+#Steps:       {[string]~(K,_): #Step & {id: K}} @go(-)
+#Results:     {[string]~(K,_): #Result & {test: K}} @go(-)
+#Packages:    {[string]~(K,_): #Package & {id: K}} @go(-)
+#Notes:       {[string]~(K,_): #Note & {id: K}} @go(-)
 
 // ---------------------------------------------------------------------------------------------------------------
 // Values (17: one of them the family findings/*)
@@ -434,8 +435,8 @@ package msg
 	default:   #Empty // no process in work
 }
 
-#Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...}
-#Findings:  {[string]~(K,_): #Finding & {id: K}}
+#Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...} @go(-)
+#Findings:  {[string]~(K,_): #Finding & {id: K}} @go(-)
 
 // A family (MOD1 D13): each writer writes the member findings/<its module>; a reader of findings/* gets every
 // member that is present. Each member's example is in its writer's examples.cue and names the member.
@@ -562,8 +563,6 @@ package msg
 }
 
 #requests: "next/get": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "the next action toward the goal for this role, computed, nothing written"
 	wait:     30 // it reads the history and compares the tree with the checkpoint of each step
 	assume: args: close({})
@@ -571,7 +570,6 @@ package msg
 }
 
 #requests: "cfg/get": {
-	asks:     "request"
 	answers:  "settings"
 	does:     "shows each setting that differs from its default, with its source, or the ones a query matches"
 	assume: args: close({query: #Text})
@@ -579,7 +577,6 @@ package msg
 }
 
 #requests: "cfg/set": {
-	asks:     "request"
 	answers:  "settings"
 	does:     "changes a setting for the session, or for the project (a reserved act); a query that matches more than one needs --batch; a rule needs --why"
 	reserved: true
@@ -600,7 +597,6 @@ package msg
 }
 
 #requests: "cfg/reset": {
-	asks:     "request"
 	answers:  "settings"
 	does:     "takes the value of a setting out of the session, or out of the project (a reserved act), so that the one below it holds again; the rest is as in cfg/set"
 	reserved: true
@@ -619,8 +615,6 @@ package msg
 }
 
 #requests: "help/ask": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "answers a question about SE from the registered help entries; names the command that does what is asked; runs nothing"
 	assume: args: close({question?: string}) // no question: the general help, as -h gives for every command
 	guarantee: #Answer & {text: #Text}
@@ -629,40 +623,30 @@ package msg
 #DocPath: =~"\\.md$"
 
 #requests: "doc/create": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "creates an SE document from a template through the write gate: its Markdown home and its first snapshot; a wrong value is refused with the values the template allows there (SET1.1)"
 	assume: args: close({template: #Text, path: #DocPath, state?: "draft" | "complete", instance: {...} | string})
 	guarantee: #Answer & {text: =~"^created ", lines: [string]}
 }
 
 #requests: "doc/patch": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "changes an SE document by a JSON Patch (RFC 6902), all or nothing, through the write gate; a test of /_hash checks the base (SET1.1)"
 	assume: args: close({path: #DocPath, patch: [...{...}] | string, state?: "draft" | "complete"})
 	guarantee: #Answer & {text: =~"^patched ", lines: [string]}
 }
 
 #requests: "doc/get": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "gives an SE document with its hash, read through the write gate; a home that a person broke is refused with the last good snapshot (SET1.1)"
 	assume: args: close({path?: #DocPath, from?: =~"\\.(html|md)$"}) // the home, or a page that doc/render wrote
 	guarantee: #Answer & {text: =~"^read ", lines: [string]}
 }
 
 #requests: "doc/render": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "writes the standalone HTML page of an SE document; the page holds the document in a data block, and the answer lists what the page does not show (SET1.1)"
 	assume: args: close({path: #DocPath, out?: =~"\\.(html|md)$", adapter?: "html" | "markdown"})
 	guarantee: #Answer & {text: =~"^rendered ", link: =~"\\.(html|md)$"} // lines: the coverage report (SET1.2)
 }
 
 #requests: "doc/trust": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "gives the SHA-256 of a template module's tree at the version se.yaml names, for the person to record as the module's trust; a code part loads only while version and hash match (SET1.3)"
 	reserved: true
 	act:      {} // M7: only the person trusts code (F64)
@@ -671,16 +655,12 @@ package msg
 }
 
 #requests: "ids/take": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "gives 1 to 100 new IDs of a prefix, unique on this machine and its branches, with no network (VC2.5, VC2.6); a new prefix needs for, what it names"
 	assume: args: close({prefix: #Text, n?: int & >=1 & <=100, for?: #Text})
 	guarantee: #Answer & {lines: [_, ...]}
 }
 
 #requests: "project/new": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "makes a new SE project: a Git repository with se.yaml and the process's first items"
 	wait:     60 // Git makes the repository and the first commit
 	assume: args: close({name?: #Text, kind?: "project" | "module", yes?: bool}) // no name: the repository of the call becomes an SE project, on the SE that is here
@@ -688,15 +668,12 @@ package msg
 }
 
 #requests: "notes/add": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "records a note with its source in the notes store and returns at once"
 	assume: args: close({text: #Text, path?: #Text}) // path: the file that the note is on, such as the document of a review
 	guarantee: #Answer
 }
 
 #requests: "notes/list": {
-	asks:    "request"
 	answers: "note"
 	does:    "returns the open notes the person may read, from the private store"
 	assume: args: close({})
@@ -704,24 +681,18 @@ package msg
 }
 
 #requests: "notes/done": {
-	asks:    "request"
-	answers: "answer"
 	does:    "closes the open notes that ids names, with what became of them; with one wrong number it closes none"
 	assume: args: close({ids: #Text, why: #Text})
 	guarantee: #Answer
 }
 
 #requests: "notes/collect": {
-	asks:    "request"
-	answers: "answer"
 	does:    "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note"
 	assume: args: close({package?: #Text, at?: #Text}) // at: the gate's step or the retro, for the report's name
 	guarantee: #Answer
 }
 
 #requests: "retro/run": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "runs the overhaul first when one is due or asked for, then the retro; writes the retro report as a vault in the local store"
 	wait:     600 // the overhaul lists the packages with the Go tool and builds the page
 	assume: args: close({overhaul?: bool, findings?: #Text})
@@ -729,8 +700,6 @@ package msg
 }
 
 #requests: "retro/decide": {
-	asks:    "request"
-	answers: "answer"
 	does:    "writes the person's answers to the decisions of the newest retro into its document: it reads them from the issue, and an answer that an agent wrote is none; without se-flow the words come from the chat (F22.e)"
 	wait:    600 // it builds the page again
 	assume: args: close({issue: int & >0} | {words: #Text})
@@ -738,7 +707,6 @@ package msg
 }
 
 #requests: "checks/run": {
-	asks:     "request"
 	answers:  "item"
 	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again, with more, which takes in no change that came after the first ask. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
 	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true, more?: true} | {trace: true})
@@ -746,15 +714,12 @@ package msg
 }
 
 #requests: "release/start": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "merges into the release branch, runs the release suite and every monitor at full strictness, in the background; the result comes as release/status"
 	assume: args: close({})
 	guarantee: #Answer
 }
 
 #requests: "push/package": {
-	asks:     "request"
 	answers:  "verdict"
 	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch; bump raises the project's version first"
 	wait:     600 // the affected tests run before the push
@@ -763,7 +728,6 @@ package msg
 }
 
 #requests: "work/bless": {
-	asks:     "request"
 	answers:  "verdict"
 	does:     "blesses a design input, an output or the architecture, bound to its content hash; the architecture's bless cuts it into packages (F57.a)"
 	reserved: true
@@ -773,16 +737,12 @@ package msg
 }
 
 #requests: "hub/services": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "lists each module that answers in the workspace, its requests, how often each was asked since the hub started, how long an answer took and how many were refused"
 	assume: args: close({})
 	guarantee: #Answer & {text: #Text}
 }
 
 #requests: "tool/run": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "runs a command of a tool file of the project (se help tool file) for the agent, in a process of the agent's session, and gives what the tool answers; a command that is only the person's is refused"
 	wait:     600 // a round of a tool may take minutes; the module ends it before
 	each:     true
@@ -791,31 +751,24 @@ package msg
 }
 
 #requests: "pages/open": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "gives the link of the cockpit, se-flow's page; SE serves no page of its own, so another page is refused"
 	assume: args: close({page?: #Text})
 	guarantee: #Answer & {link: #Text}
 }
 
 #requests: "pages/snapshot": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "makes a page as one file in the review folder, such as the form of a template; the page's own rule decides what it holds (DEC-U54)"
 	assume: args: close({page: #Text, choices?: #Text})
 	guarantee: #Answer
 }
 
 #requests: "pages/form": {
-	asks:     "request"
-	answers:  "answer"
 	does:     "takes the answers of a returned form page: each good one goes into the document or item, and each bad one is named with what is allowed there; a file that somebody else changed since the form went out is refused (PG2.2)"
 	assume: args: close({file: #Text, to?: #DocPath})
 	guarantee: #Answer & {text: =~"^Saved "}
 }
 
 #requests: "items/get": {
-	asks:    "request"
 	answers: "item"
 	does:    "reads one item by path from the warm index"
 	assume: args: close({path: #Text})
@@ -823,21 +776,17 @@ package msg
 }
 
 #requests: "items/query": {
-	asks:    "request"
 	answers: "item"
 	does:    "the items of a template that a filter matches (the filter language, DEC-U5)"
 	assume: args: close({template?: #Text, filter?: #Text})
 	guarantee: #Items
 }
 #requests: "items/requirements": {
-	asks:    "request"
-	answers: "answer"
 	does:    "lists the requirements that a filter matches, one line each with the ID and the title; with json, every field of them as one JSON list"
 	assume: args: close({filter?: #Text, json?: bool})
 	guarantee: #Answer
 }
 #requests: "items/ids": {
-	asks:    "request"
 	answers: "item"
 	does:    "says which of the IDs asked for the project holds, which of them two items name, of which of their letters the project holds an ID (F of F31, DEC of DEC-U81), and how many items there are; with a prefix, also which are in use and how many IDs the prefix has"
 	assume: args: close({ids?: [...string], prefix?: #Text})
@@ -845,7 +794,6 @@ package msg
 }
 
 #requests: "files/since": {
-	asks:    "request"
 	answers: "item"
 	does:    "says which files of the project changed after the mark of an earlier answer, and which IDs came or went with them; all stands for more files than it names, and new for a mark that this start of the index did not give; files holds the bytes of these files, as the files door shares them, so that the asker opens none of them again"
 	assume: args: close({mark?: string})
@@ -853,7 +801,6 @@ package msg
 }
 
 #requests: "items/put": {
-	asks:    "request"
 	answers: "item"
 	does:    "writes an item in a path the caller owns, or the answer fields of a returned form, checked against the template (PG2)"
 	assume: {
@@ -869,7 +816,6 @@ package msg
 }
 
 #requests: "vc/read": {
-	asks:    "request"
 	answers: "item"
 	does:    "log, trailed (the commits with an SE-Step trailer, without their files), show, files, changed, unmerged (the files of a merge with a conflict), remotes (DEC-U11)"
 	wait:    10 // git reads each file of a big or cold tree
@@ -878,8 +824,6 @@ package msg
 }
 
 #requests: "vc/write": {
-	asks:    "request"
-	answers: "answer"
 	does:    "init, commit, branch, merge, fetch, push with the expected remote id, tag (VC1 D1)"
 	assume: args: close({
 		op:       "init" | "commit" | "branch" | "merge" | "fetch" | "push" | "tag"
@@ -895,14 +839,12 @@ package msg
 
 #requests: "log/append": {
 	asks:      "log"
-	answers:   "answer"
 	does:      "appends an operation, finding, override or note to the session's log"
 	assume:    #Log
 	guarantee: #Answer
 }
 
 #requests: "log/read": {
-	asks:    "request"
 	answers: "log"
 	does:    "reads a session's log; takes the filter language"
 	assume: args: close({session?: #Text, filter?: #Text})
@@ -991,23 +933,3 @@ values: {for n, v in #values {
 		default: v.default
 	}
 }}
-
-// The definitions above are no message types: cue exp gengotypes makes no Go type of them (MSG1.4).
-#Fixture:         _ @go(-)
-#Unknown:         _ @go(-)
-#Empty:           _ @go(-)
-#From:            _ @go(-)
-#RequestContract: _ @go(-)
-#ValueContract:   _ @go(-)
-#requests:        _ @go(-)
-#values:          _ @go(-)
-#valueChecks:     _ @go(-)
-#Sessions:        _ @go(-)
-#Items:           _ @go(-)
-#SettingsSet:     _ @go(-)
-#Steps:           _ @go(-)
-#Results:         _ @go(-)
-#Packages:        _ @go(-)
-#Notes:           _ @go(-)
-#Q5Finding:       _ @go(-)
-#Findings:        _ @go(-)
