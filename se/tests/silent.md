@@ -18,15 +18,16 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `checks/check.go Check: x.Files.Read` | the file is there | The check of the file says why it does not read. |
 | `checks/check.go exists: f.Read` | the file is there | It is the strict side: it is checked, and the check says why it does not read. |
 | `checks/check.go gone: x.Files.Read` | the file is there | It is the strict side: its findings stay open. |
+| `checks/check.go Late: Open` | what the look found is told | It was open a moment before. |
 | `checks/check.go level: in.Get` | the default level counts | se push and se release stop at settings that do not read. A check says it as a finding of the settings. |
 | `checks/check.go nearest: x.Files.List` | there is no file of a like name | Only the hint of a refusal rests on it. |
 | `checks/check.go nearest: x.Files.Rel` | there is no file of a like name | Only the hint of a refusal rests on it. |
 | `checks/errs.go doorsIn: t.read` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
 | `checks/errs.go doorsIn: t.x.Files.List` | a function takes no ID | The rule is on the code of SE alone, and its test reads the same files. |
-| `checks/example.go LevelOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
-| `checks/example.go LevelOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/findings.go Blocking: x.Files.Read` | the file is there | It is the strict side: its findings stop the push. |
 | `checks/handover.go LineTakes: private, 2 times` | the last commit does not hold the file | It is the strict side: each file counts as new. The second ask needs no Git, so it cannot fail. |
+| `checks/example.go LevelsOf: p.Read` | the default level counts | The rule holds at the level that the caller gives. |
+| `checks/example.go LevelsOf: portOf` | the default level counts | The rule holds at the level that the caller gives. |
 | `checks/languages.go languages: Get` | the project names no language | se push stops at settings that do not read. |
 | `checks/links.go isDir: f.List` | the link leads nowhere | It is the strict side: a link is called broken. |
 | `checks/olds.go List: f.Files.List` | the file was not there at the last push | A finding is new then, and counts. It is the strict side. |
@@ -184,6 +185,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/golang.go goneFiles: x.Files.Read` | the file is there | It is the strict side: go reads it itself, and says why it cannot. |
 | `testsel/golang.go testdata: x.Files.Read` | the file is there | The hash of the inputs reads it again, and says why it cannot. |
 | `testsel/golisted.go holds: x.Files.Read` | nothing wrong | Go is asked again. |
+| `testsel/golang.go testdata: x.Files.List` | nothing wrong | The folder testdata itself is asked for, and its error is told. |
 | `testsel/golisted.go packages: x.VCS.Tip` | nothing wrong | Go is asked again. |
 | `testsel/golisted.go same: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/golisted.go view: since` | nothing wrong | Go is asked again. |
@@ -198,17 +200,19 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/leg.go leg: x.VCS.Head` | there is no such file | It is refused, with another cause. |
 | `testsel/list.go Checks: x.Files.Read` | nothing wrong | The check runs again. |
 | `testsel/list.go readers: listOf` | the list names no test | The run of the checks reads the same list, and stops. |
-| `testsel/listkept.go beside: x.Files.List` | nothing wrong | Go is asked again. |
-| `testsel/listkept.go beside: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go fromOutside: x.Files.Read` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go listed: x.Files.Read` | nothing wrong | Go is asked again. |
-| `testsel/listkept.go listed: x.VCS.Tip, 2 times` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go listed: s.beside, 2 times` | nothing wrong | Go is asked again, and its answer is not kept. |
+| `testsel/listkept.go listed: treeHashes` | nothing wrong | The answer of go is not kept. |
+| `testsel/listkept.go listed: x.VCS.Tip` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go others: x.Files.Read` | nothing wrong | The file counts as changed, and go is asked. |
 | `testsel/listkept.go remember: since` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go sums: x.Files.Read` | the file has no hash | Git tells of its change, as it did before there was a hash. |
 | `testsel/listkept.go remember: x.VCS.Changed` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remember: x.VCS.Files` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remember: x.VCS.Tip` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go remembered: x.Files.Read` | nothing wrong | Go is asked again. |
-| `testsel/listkept.go remembered: x.VCS.Changed` | nothing wrong | Go is asked again. |
+| `testsel/listkept.go remembered: differ` | nothing wrong | Go is asked again. |
 | `testsel/listkept.go write: x.Files.Write` | nothing wrong | Go is asked again. |
 | `testsel/mutaterun.go Mutate: x.Files.Remove` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
 | `testsel/mutaterun.go chosen: w.x.VCS.Show` | nothing wrong | It breaks a copy of the code to find weak tests. It decides nothing. |
@@ -224,6 +228,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `testsel/suites.go moduleHash: x.Files.Read` | the module has another file | It is the strict side: the suite is stale. |
 | `testsel/tables.go goFiles: x.Files.List` | the test reads no such table | It is the strict side: the case has no result. |
 | `testsel/tables.go reads: r.x.Files.Read` | the test reads no such table | It is the strict side: the case has no result. |
+| `testsel/testsel.go AfterChange: k.afterChange` | no line on the tests | A tree in the middle of an edit often does not list. It only tells the agent early: se push runs the tests itself. |
 | `testsel/testsel.go Test: checks.Open` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.Hub.Port` | no test has an open finding | The end of the run keeps its findings in the same set, and says when it cannot. |
 | `testsel/testsel.go Test: x.VCS.Tip` | there is a commit | It is refused, with the error of the question before. |

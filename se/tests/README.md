@@ -93,6 +93,15 @@ for each act of a normal day, and holds each number under its budget. `strace` c
 - `SE_COST_OUT=<folder>` writes what each act started and touched.
 - `SE_COST_PROJECT=<repository>` counts in a clone of that project too, with no budget.
 
+`TestRealWaitsOnASlowLaptop` says how long a person and an agent wait on such a machine. `strace` makes each start of a program and
+each open of a file longer, for the programs of the test only.
+
+- `SE_OVERHAUL=1 SE_REAL=1 SE_SLOW=300ms,10ms SE_COST_OUT=<folder> se test se/cmd/se/overhaul_test.go` measures; `waits.txt` has the table, and
+  the logs name each call with its time.
+- `SE_SLOW=0s,0s` shows what `strace` itself costs, and `SE_SLOW=plain` is this machine.
+- An open that finds no file, and one of a folder, waits too, though a scanner has nothing to look at there. The table counts them
+  (in vain). A second run with a shorter open shows how much they weigh.
+
 ## Runs
 
 | Command | Runs |

@@ -4,6 +4,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -542,6 +543,7 @@ type Desk struct {
 	turn  module.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
+	late  later
 	said  checks.Said // what each chat heard of the findings
 	back  sync.Map    // the chats whose settings are there, or were restored
 }
@@ -567,6 +569,56 @@ func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
+// later keeps what SE found after its answer to an edit, until an answer to the same agent takes it.
+type later struct {
+	mu sync.Mutex
+	by map[string]map[lateOf]func() string // by the chat; each gives its text when it is told
+}
+
+// lateOf is the edit that a late text is of: the agent of the chat, "" for the one of the session, and the file. The last word on a file counts.
+type lateOf struct{ agent, path string }
+
+// edited gives what the tests say to the change of the file p (testsel.Kept.Soon); what comes late waits for Late.
+func (d *Desk) edited(x sio.IO, chat, agent, p string) ([]checks.Finding, string) {
+	return d.kept.Soon(x, p, func(found []checks.Finding, line string) {
+		tell := checks.Late(x, chat, p, found, line)
+		d.late.mu.Lock()
+		defer d.late.mu.Unlock()
+		if d.late.by == nil {
+			d.late.by = map[string]map[lateOf]func() string{}
+		}
+		if d.late.by[chat] == nil {
+			d.late.by[chat] = map[lateOf]func() string{}
+		}
+		d.late.by[chat][lateOf{agent, p}] = tell
+	})
+}
+
+// Late gives what SE found for the agent of the chat after its answers to the edits, and forgets it: the caller tells it. all takes that of
+// each other agent of the chat too: a subagent that has ended hears nothing more. "" for nothing.
+func (d *Desk) Late(chat, agent string, all bool) string {
+	d.late.mu.Lock()
+	var tell []func() string
+	of := d.late.by[chat]
+	for _, k := range slices.SortedFunc(maps.Keys(of), func(a, b lateOf) int {
+		return cmp.Or(strings.Compare(a.path, b.path), strings.Compare(a.agent, b.agent))
+	}) {
+		if all || k.agent == agent {
+			tell = append(tell, of[k])
+			delete(of, k)
+		}
+	}
+	if len(of) == 0 {
+		delete(d.late.by, chat)
+	}
+	d.late.mu.Unlock()
+	var out []string
+	for _, f := range tell { // it asks the hub, so nobody waits for it
+		out = append(out, f())
+	}
+	return strings.Join(out, "\n")
+}
+
 // deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that
 // never ends costs one hook.
 const deskTurn = 12 * time.Second
@@ -576,7 +628,12 @@ const deskTurn = 12 * time.Second
 func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	x = WithCalls(x)
 	if ev.Kind == "post-tool" {
-		return hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
+		who := struct {
+			Agent string `json:"agent_id"` // of a subagent; "" for the agent of the session
+		}{}
+		_ = json.Unmarshal(ev.Raw, &who)
+		edited := func(x sio.IO, chat, p string) ([]checks.Finding, string) { return d.edited(x, chat, who.Agent, p) }
+		return hooked(x, checks.After(x, ev, &d.said, edited), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "prompt" || ev.Kind == "typed-command" {
 		return d.restored(x, ev)
