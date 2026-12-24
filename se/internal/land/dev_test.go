@@ -59,7 +59,7 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 		t.Fatal(err)
 	}
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
-		Hub: indexHub(t, tree, g)}
+		Hub: testHub(t)}
 	if _, err := checks.Whole(x, "", nil); err != nil { // the whole tree was checked: the open findings are known
 		t.Fatal(err)
 	}
@@ -68,6 +68,14 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 
 // testHub gives a hub on a local machine: the open findings live in it (CK1.5).
 func testHub(t *testing.T) sio.Hub { return indexHub(t, nil, nil) }
+
+// withIndex gives x a hub with the item index of its project, for a push of texts that have an ID. The worlds of the other tests
+// do without: a test of faults makes hundreds, and each index stays until its end.
+func withIndex(t *testing.T, x sio.IO) sio.IO {
+	t.Helper()
+	x.Hub = indexHub(t, x.Files, x.VCS)
+	return x
+}
 
 // indexHub is testHub with the item index of the project of tree and g, as the daemon runs it: a push asks it.
 func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
