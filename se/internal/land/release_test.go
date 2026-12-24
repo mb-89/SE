@@ -134,6 +134,19 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 }
 
+// A release that failed once does not stop the next one: its remedy is "se release again".
+func TestReleaseAfterItsOwnFailure(t *testing.T) {
+	x, _, g, _ := releaseWorld(t)
+	own := api.Finding{Rule: checks.FailRule, Path: "se release", Severity: "warning", Cause: "se release failed", Remedy: "se release again"}
+	if err := checks.Apply(x, []api.Finding{own}); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := release(x, "y\n")
+	if tags, _ := g.Tags(); a.Kind != cli.Done || len(tags) != 1 {
+		t.Errorf("got %+v, tags %v", a, tags)
+	}
+}
+
 // Q9: a rule a chat switched off still finds its breach at release; a release from a work branch releases the dev
 // branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {

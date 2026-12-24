@@ -149,7 +149,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stopped(err, "read the open findings")
 	}
 	open := slices.DeleteFunc(o.Findings, func(f checks.Finding) bool {
-		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
+		own := f.Rule == checks.FailRule && (f.Path == "se push" || f.Path == "se release") // closes when this command answers
 		return f.Severity == "info" || own
 	})
 	risks, err := learn.HighRisks(x.Files)
