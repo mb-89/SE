@@ -1,6 +1,7 @@
 package log
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"slices"
@@ -91,15 +92,20 @@ func (n *Notes) keep(a *msg.Note) ([]msg.Message, error) {
 		return nil, err
 	}
 	old, err := n.load(a.ID)
-	switch {
-	case err != nil:
+	if err != nil {
 		return nil, err
-	case old == nil:
+	}
+	same := *note // the same words of a session are one note, on the file that it named first
+	if old != nil {
+		same.Path, note.Path = old.Path, cmp.Or(old.Path, note.Path)
+	}
+	switch {
+	case old == nil || *old == same && old.Path != note.Path: // one that was kept without its file gets it now
 		if _, err := n.bucket.Put(noteKey(a.ID), data); err != nil {
 			return nil, storeRefusal(a.ID, err)
 		}
 		n.count()
-	case *old != *note:
+	case *old != same:
 		return nil, msg.Refuse(errid.NotesTaken, "notes/local keeps another note under the id "+a.ID,
 			"one note per id", "give the new note a new id; the kept note stays")
 	}
