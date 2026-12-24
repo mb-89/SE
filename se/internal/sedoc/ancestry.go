@@ -39,13 +39,21 @@ func (e *ConflictError) Error() string {
 		errid.DocTemplateConflict, Module, e.Template, e.Field, e.Ancestor, e.Detail)
 }
 
-// labelled gives the first field of the declarations with a name that is right; nil for none.
-func labelled(decls []ast.Decl, right func(name string) bool) *ast.Field {
+// nameOf gives the name of the declaration d and its field; "" for what is no field with a name.
+func nameOf(d ast.Decl) (string, *ast.Field) {
+	if f, ok := d.(*ast.Field); ok {
+		if n, _, err := ast.LabelName(f.Label); err == nil {
+			return n, f
+		}
+	}
+	return "", nil
+}
+
+// labelled gives the first field of the declarations with the name; nil for none.
+func labelled(decls []ast.Decl, name string) *ast.Field {
 	for _, d := range decls {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil && right(n) {
-				return f
-			}
+		if n, f := nameOf(d); n == name {
+			return f
 		}
 	}
 	return nil
@@ -55,9 +63,10 @@ func labelled(decls []ast.Decl, right func(name string) bool) *ast.Field {
 // form/prior-art gives PriorArt. The file writes the name with its large letters: item/stepitem gives StepItem.
 func defName(decls []ast.Decl, name string) string {
 	words := strings.Split(path.Base(name), "-")
-	def := ""
-	if labelled(decls, func(n string) bool { def = n; return strings.EqualFold(n, "#"+strings.Join(words, "")) }) != nil {
-		return def[1:]
+	for _, d := range decls {
+		if n, _ := nameOf(d); strings.EqualFold(n, "#"+strings.Join(words, "")) {
+			return n[1:]
+		}
 	}
 	for i, w := range words {
 		if w != "" {
@@ -78,7 +87,7 @@ func parsed(std fs.FS, p string) (*ast.File, error) {
 
 // metaOf gives the template field of f and the other declarations.
 func metaOf(f *ast.File) (*ast.Field, []ast.Decl) {
-	meta := labelled(f.Decls, func(n string) bool { return n == "template" })
+	meta := labelled(f.Decls, "template")
 	return meta, slices.DeleteFunc(slices.Clone(f.Decls), func(d ast.Decl) bool { return meta != nil && d == ast.Decl(meta) })
 }
 
@@ -205,7 +214,7 @@ func fieldsOfDef(sources map[string]string, decls []ast.Decl, def string) (names
 			names = append(names, fieldsBy(sources, v.Elts, def)...)
 		}
 	}
-	if f := labelled(decls, func(n string) bool { return n == "#"+def }); f != nil {
+	if f := labelled(decls, "#"+def); f != nil {
 		in(f.Value)
 	}
 	return names
@@ -217,7 +226,7 @@ type ancestor struct{ name, def string }
 // openShape gives the declarations of the open shape of the definition def, such as Card: {Item, ...}; none when the
 // template has none.
 func openShape(decls []ast.Decl, def string) []ast.Decl {
-	if f := labelled(decls, func(n string) bool { return n == def }); f != nil {
+	if f := labelled(decls, def); f != nil {
 		if lit, ok := f.Value.(*ast.StructLit); ok {
 			return lit.Elts
 		}
@@ -229,11 +238,9 @@ func openShape(decls []ast.Decl, def string) []ast.Decl {
 // shape in their order.
 func fieldsBy(sources map[string]string, shape []ast.Decl, def string) (names []string) {
 	for _, d := range shape {
-		if f, ok := d.(*ast.Field); ok {
-			if n, _, err := ast.LabelName(f.Label); err == nil {
-				names = append(names, n)
-				sources[n] = cmp.Or(sources[n], def)
-			}
+		if n, f := nameOf(d); f != nil {
+			names = append(names, n)
+			sources[n] = cmp.Or(sources[n], def)
 		}
 	}
 	return names
@@ -247,12 +254,8 @@ func narrows(ctx *cue.Context, name, def string, ancNames []ancestor, anc, own [
 		return nil // reported when the whole is built
 	}
 	for _, e := range openShape(own, def) {
-		f, ok := e.(*ast.Field)
-		if !ok {
-			continue
-		}
-		fname, _, err := ast.LabelName(f.Label)
-		if err != nil {
+		fname, f := nameOf(e)
+		if f == nil {
 			continue
 		}
 		mine := ctx.BuildExpr(f.Value)
