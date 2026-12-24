@@ -27,14 +27,18 @@ func IsLocal(local []string, p string) bool {
 	return false
 }
 
-// tempMark is in the name of each temp file that a write of this door makes: .<file>.tmp-<number>.
-const tempMark = ".tmp-"
+// TempMark is in the name of each temp file that a write of this door makes: .<file>.tmp-<number>. Git never adds a file
+// with such a name (exclude).
+const TempMark = ".tmp-"
+
+// tempNames is the pattern of these names for Git.
+const tempNames = ".*" + TempMark + "[0-9]*"
 
 // IsTemp says whether p is the name of a temp file of a write of this door. It lives for the write only.
 func IsTemp(p string) bool {
 	name := path.Base(p)
-	i := strings.LastIndex(name, tempMark)
-	return i > 0 && name[0] == '.' && strings.Trim(name[i+len(tempMark):], "0123456789") == ""
+	i := strings.LastIndex(name, TempMark)
+	return i > 0 && name[0] == '.' && strings.Trim(name[i+len(TempMark):], "0123456789") == ""
 }
 
 // Installer is the one module that writes the installation (C01).
@@ -184,12 +188,8 @@ func (r Rules) holder(p string, at func(dir string) (repo, se bool)) (sio.Holder
 	}
 }
 
-// abs says whether the cleaned path q is absolute: it starts with / or, on Windows, with a drive letter (C:/). On
-// any system: SE's paths come from the person's machine (CI1.1: a Windows install path read as a project path).
-func abs(q string) bool {
-	return path.IsAbs(q) || len(q) >= 3 && q[1] == ':' && q[2] == '/' &&
-		(q[0] >= 'a' && q[0] <= 'z' || q[0] >= 'A' && q[0] <= 'Z')
-}
+// abs says whether the cleaned path q is absolute, on any system: it starts with / or with a drive.
+func abs(q string) bool { return path.IsAbs(q) || sio.Drive(q) }
 
 // clean cleans a path with "/" for every separator.
 func clean(p string) string { return path.Clean(strings.ReplaceAll(p, "\\", "/")) }

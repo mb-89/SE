@@ -9,6 +9,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
@@ -152,13 +153,13 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 		paths[i] = path.Clean(p)
 		_, no := x.Files.Read(paths[i])
 		if names, err := x.Files.List(paths[i]); no != nil && (err != nil || len(names) == 0) {
-			return cli.Refuse("the leg names "+p+", and there is no such file or folder", "name each path from the top of the repository")
+			return cli.Refuse(errid.TestselUnknown, "the leg names "+p+", and there is no such file or folder", "name each path from the top of the repository")
 		}
 	}
 	changed, err := x.VCS.Changed(since)
 	if err != nil {
 		if _, none := x.VCS.Head("HEAD"); none != nil {
-			return cli.Refuse(err.Error(), "run se test --leg in a Git repository with a commit")
+			return cli.Refuse(errid.VcNoRepository, err.Error(), "run se test --leg in a Git repository with a commit")
 		}
 		return cli.Result("run\nGit does not know the commit " + since + ", so SE cannot say what changed")
 	}
@@ -168,7 +169,7 @@ func leg(x sio.IO, paths []string, since string) cli.Answer {
 	for _, m := range goModules(x, changed) {
 		plain, _, dirs, err := goPackages(x, m)
 		if err != nil {
-			return cli.Fail("cannot say what the leg builds from ("+err.Error()+")", "repair it, or run the leg")
+			return cli.Fail(errid.TestselFailed, "cannot say what the leg builds from ("+err.Error()+")", "repair it, or run the leg")
 		}
 		pkgs := map[string]legPackage{}
 		for ip, p := range plain {

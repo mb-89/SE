@@ -39,6 +39,28 @@ func TestToolPathOnly(t *testing.T) {
 	}
 }
 
+// The cache folder and the program can be written in two ways that name the same place: Windows takes both separators, and
+// a drive letter and a name in either case. The systems differ in filepath, so each one runs its own lines.
+func TestInCacheAsTheSystemWritesPaths(t *testing.T) {
+	type line struct {
+		cache, p string
+		in       bool
+	}
+	table := []line{{"/opt/se/tools", "/opt/se/tools/undo/k/undo", true}, {"/opt/se/tools/", "/opt/se/tools/undo", true},
+		{"/opt/se/tools", "/opt/se/tools2/undo", false}, {"/opt/se/tools", "/opt/SE/tools/undo", false}, {"/opt/se/tools", "tools/undo", false}}
+	if filepath.VolumeName(`C:\`) != "" { // the paths of this system have drives
+		table = []line{{`C:\se\tools`, `C:\se\tools\undo\k\undo.exe`, true}, {"C:/se/tools", `C:\se\tools\undo.exe`, true},
+			{`C:\se\tools`, "C:/se/tools/undo.exe", true}, {`c:\se\tools`, `C:\SE\Tools\undo.exe`, true},
+			{`C:\se\tools`, `C:\se\tools2\undo.exe`, false}, {`C:\se\tools`, `D:\se\tools\undo.exe`, false},
+			{"/se/tools", `\se\tools\undo.exe`, false}} // with no drive a path names no fixed place
+	}
+	for _, l := range table {
+		if err := inCache(l.cache, l.p); (err == nil) != l.in {
+			t.Errorf("the cache %s, the program %s: %v; want inside %t", l.cache, l.p, err, l.in)
+		}
+	}
+}
+
 // T10, the fake: a taught tool inside the cache answers with its output and exit code, and the line is kept. The
 // paths are built with filepath, so they are absolute on Windows too (CI1.4).
 func TestFakeTool(t *testing.T) {

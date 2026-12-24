@@ -7,6 +7,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/std"
 )
@@ -155,7 +156,7 @@ func TestPullPushOnlyRefused(t *testing.T) {
 		t.Fatalf("markdown render: %+v %v", a, err)
 	}
 	_, err = s.Get(req(GetName, map[string]any{"from": "docs/transport.render.md"}))
-	if r, ok := err.(*msg.Refusal); !ok || r.ID != "doc.pull.pushonly" || r.Remedy != "edit the home file" {
+	if r, ok := err.(*msg.Refusal); !ok || r.ID != errid.DocPullPushonly || r.Remedy != "edit the home file" {
 		t.Errorf("pull of the markdown render: %v; want doc.pull.pushonly", err)
 	}
 	if _, err := s.Render(req(RenderName, map[string]any{"path": "docs/transport.md"})); err != nil {

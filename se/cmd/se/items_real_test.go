@@ -55,7 +55,7 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 	}
 	check := func(p, want string) {
 		t.Helper()
-		if out := do(se, "check", p); !strings.Contains(out, want) || want != "ids-001" && strings.Contains(out, "ids-001") {
+		if out := do(se, "check", p); !strings.Contains(out, want) || want != "chk-025" && strings.Contains(out, "chk-025") {
 			t.Errorf("se check %s: %s\nwant %q", p, out, want)
 		}
 	}
@@ -74,13 +74,13 @@ func TestRealIndexFollowsTheFiles(t *testing.T) {
 		write(dir+"/b.md", item("REQ-BBBBB", "REQ-AAAAA"))
 		check("docs/a.md", "0 findings")
 		write(dir+"/c.md", item("REQ-AAAAA", "REQ-BBBBB"))
-		check(dir+"/c.md", "ids-001")
+		check(dir+"/c.md", "chk-025")
 		if err := os.Rename(filepath.Join(proj, fmt.Sprintf("docs/n%d", i)), filepath.Join(proj, "moved")); err != nil {
 			t.Fatal(err)
 		}
 		write("moved/deep/b.md", item("REQ-CCCCC", "REQ-AAAAA")) // an edit in the moved folder
 		check("docs/a.md", "no item REQ-BBBBB")
-		check("moved/deep/c.md", "ids-001")
+		check("moved/deep/c.md", "chk-025")
 		if err := os.RemoveAll(filepath.Join(proj, "moved")); err != nil {
 			t.Fatal(err)
 		}

@@ -19,6 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/settings"
+	"se/internal/state"
 	"se/internal/testkit/fakehub"
 	"se/internal/testkit/itemindex"
 )
@@ -44,6 +45,15 @@ func newOwned(t *testing.T, fs map[string]string) *owned {
 // ownedOn is newOwned with an index that follows the files through src; nil: the index follows none.
 func ownedOn(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 	t.Helper()
+	w := unowned(t, fs, src)
+	w.start(w.x)
+	w.wait()
+	return w
+}
+
+// unowned is ownedOn before its owner starts.
+func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
+	t.Helper()
 	x := ruleWorld(t, fs)
 	cf := &countingFiles{Files: x.Files, reads: map[string]int{}}
 	w := &owned{t: t, reads: cf, src: src, told: make(chan []string, 4096), git: &comparing{VersionControl: x.VCS}}
@@ -55,8 +65,6 @@ func ownedOn(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 	}
 	x.Files, x.VCS = cf, w.git
 	w.x = x
-	w.start(x)
-	w.wait()
 	return w
 }
 
@@ -162,7 +170,7 @@ func TestOwnerFollowsAFile(t *testing.T) {
 		t.Fatalf("a clean project has the findings %v", got)
 	}
 	for _, c := range []struct{ text, want string }{
-		{fs["reqs/R7.md"] + "\n[gone](gone.md)\n", "doc-001 reqs/R7.md"}, {fs["reqs/R7.md"], ""}} {
+		{fs["reqs/R7.md"] + "\n[gone](gone.md)\n", "chk-030 reqs/R7.md"}, {fs["reqs/R7.md"], ""}} {
 		w.edit("reqs/R7.md", c.text)
 		if got := strings.Join(w.open(), ", "); got != c.want {
 			t.Errorf("the open findings are %q; want %q", got, c.want)
@@ -187,7 +195,7 @@ func TestOwnerWokenForNothing(t *testing.T) {
 	}
 }
 
-// trc-002: while each text is what it was, no look can be open, so an edit of a test compares nothing with Git. A change
+// chk-027: while each text is what it was, no look can be open, so an edit of a test compares nothing with Git. A change
 // of a text does, and so does each edit until the text is settled.
 func TestOwnerComparesForAChangedText(t *testing.T) {
 	const test = "# serves: R1\ndef test_max():\n    assert fee(24) == "
@@ -211,6 +219,47 @@ func TestOwnerComparesForAChangedText(t *testing.T) {
 		if got := LookText(w.x); strings.Contains(got, c.look) != true || (got == "") != (c.look == "") {
 			t.Errorf("%s with %q: the open looks are %q; want %q", c.file, c.text, got, c.look)
 		}
+	}
+}
+
+// chk-027: while a se push has its merge checked out, the owner compares nothing with Git: the push looks itself. At the
+// end the owner looks at the tree that is there then. The record of the push can come with a file that all rests on.
+func TestOwnerWaitsForTheEndOfAPush(t *testing.T) {
+	for _, with := range []string{"", "se.yaml"} {
+		t.Run(with, func(t *testing.T) { waitsForAPush(t, with) })
+	}
+}
+
+func waitsForAPush(t *testing.T, with string) {
+	t.Helper()
+	const req = "docs/requirements.md"
+	w := newOwned(t, map[string]string{req: "- R1: a day costs at most 15 euros\n", "tests/test_fee.py": "# serves: R1\ndef test_max():\n    pass\n"})
+	g := w.git.VersionControl.(*vcs.Fake)
+	on, err := g.Branch()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at, _ := g.Head("HEAD")
+	if err := g.Checkout(at.ID); err != nil {
+		t.Fatal(err)
+	}
+	was := w.git.n.Load()
+	if with != "" {
+		_ = w.disk().Seed(with, []byte("rule.doc-003.level: \"error\"\n"))
+		w.src.Emit(with)
+	}
+	w.edit(state.UnderWayPath, "branch: "+on+"\n")
+	w.edit(req, "- R1: a day costs at most 20 euros\n")
+	if n := w.git.n.Load() - was; n != 0 {
+		t.Errorf("during the push the owner compares the files %d times; want 0", n)
+	}
+	if got := w.open(); len(got) != 0 {
+		t.Errorf("during the push: %v; want no look of a tree that goes again", got)
+	}
+	_ = g.Checkout(on)
+	w.edit(state.UnderWayPath, "")
+	if got := w.open(); !slices.Equal(got, []string{"chk-027 tests/test_fee.py"}) {
+		t.Errorf("after the push: %v; want the look that the change of R1 opens", got)
 	}
 }
 
@@ -288,14 +337,14 @@ func (w *owned) tree() []string {
 // the same bytes does not. After lost events it finds what changed.
 func TestOwnerReadsTheTreeAgain(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "src/f.go": "// serves: Q9\npackage src\n", "docs/b.md": "B.\n"})
-	if got := w.open(); !slices.Equal(got, []string{"doc-001 docs/a.md", "trc-001 src/f.go"}) {
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 src/f.go", "chk-030 docs/a.md"}) {
 		t.Fatalf("at the start: %v", got)
 	}
-	w.edit("se.yaml", "rule.doc-001.on: false\n")
-	if got := w.open(); !slices.Equal(got, []string{"trc-001 src/f.go"}) {
-		t.Errorf("with doc-001 off: %v", got)
+	w.edit("se.yaml", "rule.chk-030.on: false\n")
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 src/f.go"}) {
+		t.Errorf("with chk-030 off: %v", got)
 	}
-	if got := w.edit("se.yaml", "rule.doc-001.on: false\n"); got != nil {
+	if got := w.edit("se.yaml", "rule.chk-030.on: false\n"); got != nil {
 		t.Errorf("the settings with the same bytes: checked %v", got)
 	}
 	w.edit("modules.yaml", "format: modules/1\nmodule:\n  - {name: src, folder: src}\n")
@@ -307,24 +356,24 @@ func TestOwnerReadsTheTreeAgain(t *testing.T) {
 	if got := w.wait(); !slices.Contains(got, "docs/new.md") || slices.Contains(got, "docs/b.md") {
 		t.Errorf("after lost events the owner checked %v; want the new file, and not a file with its old bytes", got)
 	}
-	if got := w.open(); !slices.Equal(got, []string{"trc-001 docs/new.md"}) {
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 docs/new.md"}) {
 		t.Errorf("after lost events: %v", got)
 	}
 }
 
-// trc-001: all code with no serves line is one finding while the project has no item, and one for each file from the first
+// chk-028: all code with no serves line is one finding while the project has no item, and one for each file from the first
 // item on.
 func TestOwnerFollowsTheFirstItem(t *testing.T) {
 	w := newOwned(t, map[string]string{"app.py": "x = 1\n", "docs/a.md": "A.\n", "modules.yaml": "format: modules/1\nmodule: []\n"})
-	if got := w.open(); !slices.Equal(got, []string{"trc-001 the code"}) || !slices.Equal(got, w.tree()) {
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 the code"}) || !slices.Equal(got, w.tree()) {
 		t.Fatalf("a project with no item: %v, and a check of the tree gives %v", got, w.tree())
 	}
 	w.edit("docs/a.md", "---\nid: S1\nkind: story\n---\n")
-	if got := w.open(); !slices.Equal(got, []string{"trc-001 app.py"}) {
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 app.py"}) {
 		t.Errorf("with the first item: %v", got)
 	}
 	w.edit("docs/a.md", "A.\n")
-	if got := w.open(); !slices.Equal(got, []string{"trc-001 the code"}) {
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 the code"}) {
 		t.Errorf("without it again: %v", got)
 	}
 }
@@ -334,7 +383,7 @@ func TestOwnerFollowsTheHistory(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/a.md": "A.\n", "docs/b.md": "---\nid: B\nkind: story\n---\n"})
 	_ = w.disk().Seed(".se/ids.local", []byte("# taken\n"))
 	w.edit("docs/a.md", "---\nid: REQ-7K3MQ\nkind: requirement\ntraces: [B]\n---\n")
-	if got := w.open(); !slices.Equal(got, []string{"ids-002 docs/a.md"}) {
+	if got := w.open(); !slices.Equal(got, []string{"chk-026 docs/a.md"}) {
 		t.Fatalf("an ID that was not taken: %v", got)
 	}
 	if _, err := w.x.VCS.(*comparing).VersionControl.(*vcs.Fake).CommitAll("a", false); err != nil {
@@ -358,7 +407,7 @@ func TestCommandsAskTheOwner(t *testing.T) {
 	w.src.Emit("docs/a.md")
 	clear(w.reads.reads)
 	a := After(w.x, sio.Event{Name: "Edit", Args: `{"file_path": "docs/a.md"}`}, nil)
-	if !strings.Contains(a.Result, "trc-001") {
+	if !strings.Contains(a.Result, "chk-028") {
 		t.Errorf("the hook gives %+v; want the finding of the trace rule", a)
 	}
 	if a := Check(w.x, []string{"--all"}); !strings.HasPrefix(a.Result, "checked 3 files: 1 finding\ndocs/a.md") {
@@ -367,7 +416,7 @@ func TestCommandsAskTheOwner(t *testing.T) {
 	if r := w.reads.reads; r["docs/a.md"] != 1 || r["docs/b.md"] > 1 || r["docs/c.md"] != 0 { // the edit of docs/b.md can still be due
 		t.Errorf("read %v; want docs/a.md once, and not docs/c.md", r)
 	}
-	if got := w.open(); !slices.Equal(got, []string{"trc-001 docs/a.md"}) {
+	if got := w.open(); !slices.Equal(got, []string{"chk-028 docs/a.md"}) {
 		t.Errorf("the open findings are %v", got)
 	}
 }
@@ -381,9 +430,9 @@ func TestCheckAllAsksUntilNothingIsDue(t *testing.T) {
 	}
 	w := newOwned(t, fs)
 	w.slow.Store(true)
-	_ = w.disk().Seed("se.yaml", []byte("rule.doc-001.level: error\n"))
+	_ = w.disk().Seed("se.yaml", []byte("rule.chk-030.level: error\n"))
 	w.src.Emit("se.yaml")
-	if a := Check(w.x, []string{"docs/1.md"}); !strings.Contains(a.Result, "doc-001 error") { // at the new level at once
+	if a := Check(w.x, []string{"docs/1.md"}); !strings.Contains(a.Result, "chk-030 error") { // at the new level at once
 		t.Errorf("se check of one file: %+v; want the finding at the level of the new settings", a)
 	}
 	want := fmt.Sprintf("checked %d files: %d findings", len(fs), len(fs))
@@ -395,7 +444,7 @@ func TestCheckAllAsksUntilNothingIsDue(t *testing.T) {
 // IT1.6: a chat with a rule level of its own gets the findings at that level, and the owner keeps those of the project.
 func TestOwnerAnswersAtTheLevelsOfTheChat(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n"})
-	_ = w.disk().Seed(settings.ChatFile("c1"), []byte("format: settings/1\nrule.doc-001.level: error\n"))
+	_ = w.disk().Seed(settings.ChatFile("c1"), []byte("format: settings/1\nrule.chk-030.level: error\n"))
 	for chat, want := range map[string]string{"c1": "error", "c2": "warning"} {
 		if res, ok := asked(w.x, chat, []string{"docs/a.md"}, false); !ok || len(res.Found) != 1 || res.Found[0].Severity != want {
 			t.Errorf("in the chat %s: %+v %v; want one finding, %s", chat, res, ok, want)
@@ -414,7 +463,7 @@ func TestOwnerKnowsTheTree(t *testing.T) {
 		t.Errorf("after the first check: %+v %v; want it known, with no finding", o, err)
 	}
 	a := Check(w.x, []string{"--all"})
-	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "mod-001, tst-003 not checked: modules.yaml is missing") {
+	if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "chk-033, chk-036 not checked: modules.yaml is missing") {
 		t.Errorf("se check --all: %+v; want the rules that have no modules.yaml", a)
 	}
 	open := func() string {
@@ -424,7 +473,7 @@ func TestOwnerKnowsTheTree(t *testing.T) {
 	if got := open(); got != "0 open, 2 rules not checked" {
 		t.Errorf("se findings --open: %q", got)
 	}
-	if got := Findings(w.x, []string{"--open"}).Result; !strings.Contains(got, "\nmod-001 not checked: modules.yaml is missing; remedy: ") {
+	if got := Findings(w.x, []string{"--open"}).Result; !strings.Contains(got, "\nchk-033 not checked: modules.yaml is missing; remedy: ") {
 		t.Errorf("se findings --open names no rule: %q", got)
 	}
 }
@@ -485,7 +534,7 @@ func TestOwnerWithAnIndexThatFollowsNoFile(t *testing.T) {
 	w := ownedOn(t, map[string]string{"docs/a.md": "A.\n", "src/f.go": "package src\n"}, nil)
 	_ = w.disk().Seed("src/f.go", []byte("package src // now\n"))
 	_ = w.disk().Seed("docs/a.md", []byte("[gone](gone.md)\n"))
-	if a := Check(w.x, []string{"--all"}); !strings.Contains(a.Result, "doc-001") {
+	if a := Check(w.x, []string{"--all"}); !strings.Contains(a.Result, "chk-030") {
 		t.Errorf("se check --all: %+v; want the finding of the changed file", a)
 	}
 	time.Sleep(200 * time.Millisecond) // the wake that the ask made
@@ -503,8 +552,68 @@ func TestOwnerWithAnIndexThatFollowsNoFile(t *testing.T) {
 // IT1.6: while no owner answers, a command checks the file itself.
 func TestNoOwner(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"docs/a.md": "[gone](gone.md)\n"})
-	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "doc-001") {
+	if a := Check(x, []string{"docs/a.md"}); !strings.Contains(a.Result, "chk-030") {
 		t.Errorf("se check: %+v; want the finding from the command's own run", a)
+	}
+}
+
+// midway calls do before the call number at of its files, from a run of the checks.
+type midway struct {
+	sio.Files
+	n, at int
+	do    func()
+}
+
+func (m *midway) step() {
+	if m.n++; m.n == m.at {
+		m.do()
+	}
+}
+
+func (m *midway) Read(p string) ([]byte, error) {
+	m.step()
+	return m.Files.Read(p)
+}
+
+func (m *midway) Update(p, owner string, fn func([]byte) ([]byte, error)) error {
+	m.step()
+	return m.Files.Update(p, owner, fn)
+}
+
+// A command checks by itself while no owner answers, as at the start of the hub. The owner comes, and a file is repaired,
+// before each of the steps of that run in turn: the run knows the old text, and still its finding does not stay.
+func TestARunBesideTheOwnerLeavesNoOldFinding(t *testing.T) {
+	for what, run := range map[string]func(x sio.IO){
+		"se check":         func(x sio.IO) { Check(x, []string{"docs/a.md"}) },
+		"the check of all": func(x sio.IO) { _ = First(x, 0) },
+	} {
+		t.Run(what, func(t *testing.T) {
+			for at := 1; ; at++ {
+				w := unowned(t, map[string]string{"docs/a.md": "[gone](gone.md)\n", "docs/b.md": "B.\n"}, watch.NewFake())
+				own := w.x
+				m := &midway{Files: w.x.Files, at: at}
+				m.do = func() {
+					w.start(own)
+					w.wait()
+					w.edit("docs/a.md", "A.\n")
+				}
+				w.x.Files = m
+				run(w.x)
+				if m.n < at {
+					break
+				}
+				var open []string
+				for range 200 {
+					if open = w.open(); len(open) == 0 {
+						break
+					}
+					time.Sleep(time.Millisecond)
+				}
+				if len(open) > 0 {
+					t.Errorf("the owner came before step %d of the run: %v is open; the file is repaired", at, open)
+				}
+			}
+		})
 	}
 }
 
@@ -559,12 +668,13 @@ func TestOwnerSaysWhatItCannotRead(t *testing.T) {
 	if got := w.failing(); !strings.Contains(got, "1 not checked: docs/a.md: access denied") {
 		t.Errorf("the owner's finding is %q; want the file it cannot read", got)
 	}
-	if got := w.open(); !slices.Contains(got, "doc-001 docs/b.md") {
+	if got := w.open(); !slices.Contains(got, "chk-030 docs/b.md") {
 		t.Errorf("the open findings are %v; want the one of docs/b.md too", got)
 	}
 	if a := Check(w.x, []string{"--all"}); a.Kind == cli.Done {
 		t.Errorf("se check --all: %+v; want what it cannot read", a)
 	}
+	w.wait() // the owner checks again what the command kept
 	w.reads.broken = ""
 	w.edit("docs/a.md", "A3.\n")
 	if got := w.failing(); got != "" {
@@ -590,7 +700,7 @@ func TestContractRun(t *testing.T) {
 	if !ok || res.Read != 1 || len(res.Found) != 1 {
 		t.Fatalf("%+v %v; want one finding", res, ok)
 	}
-	if f := res.Found[0]; f.Rule != "doc-001" || f.Path != "docs/plan.md" || f.Line != 1 || !strings.Contains(f.Cause, "docs/budget.md") {
+	if f := res.Found[0]; f.Rule != "chk-030" || f.Path != "docs/plan.md" || f.Line != 1 || !strings.Contains(f.Cause, "docs/budget.md") {
 		t.Errorf("the finding: %+v", f)
 	}
 	_, err := (&Owner{}).answer(&msg.Answer{Type: "answer", V: 1, Text: "x"})

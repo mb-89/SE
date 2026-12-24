@@ -8,6 +8,7 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/process"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -399,7 +400,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	p := programs.NewFake()
 	x.Programs = p
-	model, err := state.Model(x.Files)
+	model, err := state.Model(x.Files, x.VCS)
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)
 	}
@@ -459,6 +460,43 @@ uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]
 	}
 }
 
+// A project that worked in the full process before there were sizes sets none: its commits say it, so it does not start
+// again at the first step of the small one. The first start says so once, with the name of the setting.
+func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
+	for _, c := range []struct{ name, step, output, yaml, want string }{
+		{"a step of the full process", "6.4", "ch6/work-packages/a.md", "project: {}\n", process.Full},
+		{"a step with no output in its commit", "6.4", "notes/a.txt", "project: {}\n", process.Small},
+		{"a step of the process before the sizes, with the id of another one now", "6.1", "ch6/contracts.json", "project: {}\n", process.Small},
+		{"a step of the small process", "need", "docs/need.md", "project: {}\n", process.Small},
+		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  size: small\n", process.Small},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			x, write, _ := small(t)
+			write("se.yaml", c.yaml)
+			write(c.output, "a\n")
+			if _, err := x.VCS.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: c.step}}, []string{"se.yaml", c.output}); err != nil {
+				t.Fatal(err)
+			}
+			st, err := state.ReadStatus(x)
+			if err != nil || st.Size != c.want || (len(st.Model) > 50) != (c.want == process.Full) {
+				t.Errorf("size %q with %d steps, %v; want %s", st.Size, len(st.Model), err, c.want)
+			}
+			said := 0
+			for range 2 {
+				a := new(Desk).Answer(x, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"startup"}`)})
+				if n := strings.Count(a.Notice, process.SizeKey); n != strings.Count(a.Context, process.SizeKey) {
+					t.Errorf("the person reads %q, the agent %q", a.Notice, a.Context)
+				} else {
+					said += n
+				}
+			}
+			if want := map[string]int{process.Full: 1}[c.want]; said != want {
+				t.Errorf("two starts say it %d times; want %d", said, want)
+			}
+		})
+	}
+}
+
 // A project that takes the full process keeps its history: no step of the small one is unknown, and it goes on at the
 // first step of chapter 1.
 func TestFromSmallToFull(t *testing.T) {
@@ -469,7 +507,7 @@ func TestFromSmallToFull(t *testing.T) {
 	}
 	write("se.yaml", "project: {}\nprocess:\n  size: full\n")
 	code, out, errs := run(x, "", "state")
-	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "se-005") {
+	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "chk-040") {
 		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))
 	}
 }
@@ -523,7 +561,7 @@ func TestTheEndOfAStepNamesAMissingExample(t *testing.T) {
 	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Rule == checks.ExampleRule }) {
 		t.Errorf("open findings %v %v; want the one of R3", o.Findings, err)
 	}
-	if strings.Contains(out, "trc-001") { // a rule of the whole tree is for the push and se check
+	if strings.Contains(out, "chk-028") { // a rule of the whole tree is for the push and se check
 		t.Errorf("se need: %q; want no finding of the trace", out)
 	}
 }
@@ -570,7 +608,7 @@ func TestTheShapeIsTheTraceOfASmallProject(t *testing.T) {
 	}
 	var got []string
 	for _, f := range o.Findings {
-		if f.Rule == "trc-001" {
+		if f.Rule == "chk-028" {
 			got = append(got, f.Path+": "+f.Remedy)
 		}
 	}

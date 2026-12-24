@@ -21,12 +21,12 @@ func TestResetIsRebuiltToo(t *testing.T) {
 	}
 	x.Harness.(*harness.Fake).Chats["c1"] = []string{
 		user("/se-config set learn.retro_every 7"),
-		user("/se-config set rule.tst-002.level warning"),
-		user("/se-config reset rule.tst-002.level"),
+		user("/se-config set rule.chk-035.level warning"),
+		user("/se-config reset rule.chk-035.level"),
 	}
 	Start(x, schema, startEvent("resume"))
 	in := Read(x, schema, "c1")
-	if v, err := in.Get("rule.tst-002.level"); err != nil || v != (Value{"error", "default"}) {
+	if v, err := in.Get("rule.chk-035.level"); err != nil || v != (Value{"error", "default"}) {
 		t.Errorf("the reset key: %+v %v; want the default again", v, err)
 	}
 	if v, err := in.Get("learn.retro_every"); err != nil || v != (Value{7, "chat"}) {
@@ -38,8 +38,8 @@ func TestResetIsRebuiltToo(t *testing.T) {
 // was checked (F11). The project's settings and those at their default are no chat settings.
 func TestChatSettingsInForce(t *testing.T) {
 	x, tree, _ := project(t, "work")
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.tst-002.level: warning\nlearn.retro_every: 7\n"))
-	for chat, want := range map[string][]string{"c1": {"learn.retro_every=7", "rule.tst-002.level=warning"}, "c2": nil, "": nil} {
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-035.level: warning\nlearn.retro_every: 7\n"))
+	for chat, want := range map[string][]string{"c1": {"learn.retro_every=7", "rule.chk-035.level=warning"}, "c2": nil, "": nil} {
 		if got, _, err := ChatSettings(x, schema, chat); err != nil || !slices.Equal(got, want) {
 			t.Errorf("chat %q: %q %v; want %q", chat, got, err, want)
 		}

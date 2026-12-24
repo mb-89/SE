@@ -9,7 +9,7 @@
  },
  {
   "person": "a named version",
-  "run": "RUNME setup install --version 7.2.0"
+  "run": "RUNME setup install --version 7.4.0"
  },
  {
   "person": "the help",
@@ -21,12 +21,20 @@
   "run": "RUNME setup install"
  },
  {
-  "person": "a session on that machine",
-  "older": "7.1.0",
+  "person": "a session, when the clone that SE came from has a newer version to take",
+  "newer": true,
   "run": "session"
  },
  {
   "person": "the list that a click on the bar names",
+  "run": "RUNME setup list"
+ },
+ {
+  "person": "please update SE",
+  "run": "se update"
+ },
+ {
+  "person": "the list again",
   "run": "RUNME setup list"
  }
 ]

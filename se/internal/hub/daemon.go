@@ -13,8 +13,10 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/module"
+	"se/internal/msg"
 )
 
 // hostVersion is the version of the module host in the install record: one module host per hub.
@@ -32,6 +34,12 @@ const hostVersion = "1.0.0"
 // A daemon that hands over (HandsOver) leaves its values in d.Left, holds the start claim, so that no client starts a
 // hub in between, and takes nothing with it that the next one needs.
 func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record string, parts ...Part) (end error) {
+	defer func() { // what stops the hub reaches the person as an error of SE, and not as a word of Go
+		if r := (*msg.Refusal)(nil); end != nil && !HandsOver(end) && !errors.As(end, &r) {
+			end = refused(errid.HubStartFailed, "the hub does not run: "+end.Error(), "the hub of this machine runs while se is used",
+				"do what the cause says; se status starts the hub again")
+		}
+	}()
 	m, files, c := Real{Dir: dir, Doors: d}, d.files(dir), d.Clock
 	if _, err := files.Head(folderMark, "se", owner); err != nil { // the lock needs its folder
 		return err
@@ -171,7 +179,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if !known { // no module host outlived the crash to tell of the sessions, so one counts as open (HUB1.11)
 			ph.sessions.seen("open before the crash", true, c.Now())
 		}
-		ph.finding(faultFinding("hub.again", ModuleName, "warning", "SE's hub started again by itself: "+why))
+		ph.finding(faultFinding(string(errid.HubAgain), ModuleName, "warning", "SE's hub started again by itself: "+why))
 	}
 	if why := d.Env[WhyEnv]; why != "" {
 		again(why, known)
@@ -226,7 +234,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(natsConn{nc: hc}, host)
+		f, err := newForward(natsConn{nc: hc}, host, d.ModuleHost[1:])
 		if err != nil {
 			return err
 		}

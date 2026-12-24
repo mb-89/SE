@@ -46,6 +46,7 @@ func Private(dir string, owners map[string]string) sio.Files {
 
 // place makes the folder of the file full, and gives the mode of the module's files.
 func (r Real) place(full string) (os.FileMode, error) {
+	r.exclude(full)
 	if r.Private {
 		return 0o600, privateFolder(filepath.Dir(full))
 	}
@@ -86,6 +87,13 @@ func realPath(p string) string {
 		}
 		dir, rest = up, filepath.Join(filepath.Base(dir), rest)
 	}
+}
+
+// Same says whether a and b are names of one folder or file that is there.
+func Same(a, b string) bool {
+	x, err := os.Stat(filepath.FromSlash(a))
+	y, no := os.Stat(filepath.FromSlash(b))
+	return err == nil && no == nil && os.SameFile(x, y)
 }
 
 func (r Real) full(q string, a area) string {
@@ -215,7 +223,7 @@ func Replace(full string, data []byte, mode os.FileMode) error {
 func Gone(full string) bool {
 	names, _ := os.ReadDir(filepath.Dir(full)) // before the look at the file: a file that comes between the two is there
 	next := slices.ContainsFunc(names, func(e fs.DirEntry) bool {
-		return IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+tempMark)
+		return IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+filepath.Base(full)+TempMark)
 	})
 	_, err := os.Stat(full)
 	return errors.Is(err, os.ErrNotExist) && !next
@@ -224,7 +232,7 @@ func Gone(full string) bool {
 // tempFile writes data to a new temp file next to the file full, with the mode, and gives its name ("" when none was
 // made).
 func tempFile(full, data string, mode os.FileMode) (string, error) {
-	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+tempMark+"*", mode&0o077 == 0)
+	f, err := createTemp(filepath.Dir(full), "."+filepath.Base(full)+TempMark+"*", mode&0o077 == 0)
 	if err != nil {
 		return "", err
 	}

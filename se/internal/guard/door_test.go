@@ -26,7 +26,7 @@ func door(t *testing.T, _ map[string]*string) sio.IO {
 		t.Fatal(err)
 	}
 	_ = g.CheckoutNew("work")
-	_ = tree.Seed("/se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.2.0", "components": {}, "files": {}}`))
+	_ = tree.Seed("/se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "7.4.0", "components": {}, "files": {}}`))
 	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/se"}
 }
@@ -51,8 +51,8 @@ func TestDoorAppliesTheModulesRules(t *testing.T) {
 // C04 error 2: {args} in an entry's remedy is the rest of the command, so the remedy is what the person types.
 func TestDoorRemedyNamesTheCommand(t *testing.T) {
 	x := door(t, nil)
-	a := call(t, x, "env -u SE_CHAT se config set rule.tst-002.level warning")
-	if a.Kind != cli.Refusal || a.Note.Remedy != "/se-config set rule.tst-002.level warning" {
+	a := call(t, x, "env -u SE_CHAT se config set rule.chk-035.level warning")
+	if a.Kind != cli.Refusal || a.Note.Remedy != "/se-config set rule.chk-035.level warning" {
 		t.Errorf("%+v", a)
 	}
 }

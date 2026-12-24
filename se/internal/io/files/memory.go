@@ -36,7 +36,7 @@ const (
 	tick     = 50 * time.Millisecond  // more than a tick of the clock that stamps files: 10 ms on Linux, 16 ms on Windows
 	coarse   = 2 * time.Second        // the tick of a file system that keeps whole seconds
 	biggest  = 8 << 20                // a larger file is not remembered
-	keepPace = 5 * time.Second        // how often Keep looks whether the memory grew
+	keepPace = 5 * time.Second        // how long no file enters before Keep takes the reads for over
 	keepRest = 10 * time.Minute       // the least time between two writes of the kept memory
 	loadWait = 250 * time.Millisecond // how long a read waits at a start for the kept memory: the guard reads too
 	loadLong = 10 * time.Second       // the same for a patient reader (Patient)
@@ -77,11 +77,13 @@ type Memory struct {
 	mu    sync.Mutex
 	files map[string]Known // by the path on the disk
 	grew  int              // how many files entered since the start
+	grown chan struct{}    // closes at the next file that enters; nil: nobody waits for one
 	place *place           // where it is kept (Keep, Recall)
 	left  int              // how many files a command opens before it takes in what is kept there; 0: it did
 	took  bool             // a command found something there
 	loads map[string]*load // by the top folder: the kept memory that comes in (Keep)
 	born  int64            // when the process started, in nanoseconds
+	other map[string]any   // what another door keeps in this process (Beside)
 }
 
 // load is a kept memory that comes in. Each channel closes when it is there, or when a read waited long enough.
@@ -96,6 +98,21 @@ type load struct {
 // NewMemory gives an empty memory: main makes the one of its process, and gives it to each Real.
 func NewMemory() *Memory {
 	return &Memory{files: map[string]Known{}, loads: map[string]*load{}, born: time.Now().UnixNano()}
+}
+
+// Beside gives what another door keeps in this process under name. make makes it the first time; nil: the answer is nil
+// then.
+func (m *Memory) Beside(name string, make func() any) any {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if v, ok := m.other[name]; ok || make == nil {
+		return v
+	}
+	if m.other == nil {
+		m.other = map[string]any{}
+	}
+	m.other[name] = make()
+	return m.other[name]
 }
 
 // Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
@@ -169,7 +186,7 @@ func (m *Memory) read(full string, patient bool) ([]byte, error) {
 	if err == nil && int64(len(b)) == s.Size {
 		m.mu.Lock()
 		m.files[full] = Known{Stamp: s, At: at, Data: slices.Clone(b)}
-		m.grew++
+		m.grow()
 		m.mu.Unlock()
 	}
 	return b, err
@@ -286,7 +303,7 @@ func Learn(f sio.Files, share []byte) {
 	for p, k := range in {
 		if full := r.full(p, repo); k.At > r.Memory.files[full].At {
 			r.Memory.files[full] = k
-			r.Memory.grew++
+			r.Memory.grow()
 		}
 	}
 }
@@ -380,7 +397,7 @@ func (m *Memory) save(p place, end <-chan struct{}) error {
 func (p place) sweep() {
 	es, _ := os.ReadDir(p.dir)
 	for _, e := range es {
-		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+tempMark) {
+		if IsTemp(e.Name()) && strings.HasPrefix(e.Name(), "."+p.name+TempMark) {
 			_ = os.Remove(filepath.Join(p.dir, e.Name()))
 		}
 	}
@@ -441,6 +458,24 @@ func worth(opened int, ago time.Duration) bool {
 	return opened >= many || opened > 0 && ago >= keepRest
 }
 
+// grow counts a file that entered (m.mu held).
+func (m *Memory) grow() {
+	if m.grew++; m.grown != nil {
+		close(m.grown)
+		m.grown = nil
+	}
+}
+
+// size gives how many files entered since the start, and a channel that closes when the next one does.
+func (m *Memory) size() (int, <-chan struct{}) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.grown == nil {
+		m.grown = make(chan struct{})
+	}
+	return m.grew, m.grown
+}
+
 // Keep keeps the memory of the project at top in the file name of the folder dir, for the next start. It takes in what is
 // there in the background: a read waits a moment for it, then opens its file, so a guard starts also while a virus scanner
 // holds the kept memory. It writes the file whole once the reads of a start are over, then when it is worth it. The stop
@@ -467,6 +502,10 @@ func (m *Memory) Keep(dir, name, top string, local []string, c sio.Clock) (stop 
 		l.at, l.brief, l.long = at, within(came, loadWait), within(came, loadLong)
 		go func() {
 			defer close(came)
+			at := p.stamp() // again: another process can have written since
+			m.mu.Lock()
+			l.at = at
+			m.mu.Unlock()
 			if b, err := p.box.Read(name); err == nil {
 				m.load(b, top)
 			}
@@ -485,14 +524,24 @@ func (m *Memory) Keep(dir, name, top string, local []string, c sio.Clock) (stop 
 		}
 		var last time.Time
 		for was := saved; ; {
+			if now, grown := m.size(); now == was && !worth(now-saved, keepPace) { // nothing to do until a file enters
+				var rest <-chan time.Time
+				if now > saved {
+					rest = c.After(keepRest - c.Now().Sub(last))
+				}
+				select {
+				case <-end:
+					return
+				case <-grown:
+				case <-rest:
+				}
+			}
 			select {
 			case <-end:
 				return
 			case <-c.After(keepPace):
 			}
-			m.mu.Lock()
-			now := m.grew
-			m.mu.Unlock()
+			now, _ := m.size()
 			if now == was && worth(now-saved, c.Now().Sub(last)) {
 				if m.save(p, end) == nil { // a failed write costs the next start its reads
 					saved = now

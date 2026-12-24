@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -413,8 +414,8 @@ func FromInstall(v sio.Value) (Rules, error) {
 	for _, m := range v.Messages {
 		it, ok := m.(*msg.Item)
 		if !ok {
-			return r, &msg.Refusal{Cause: "install/record holds a " + msg.NameOf(m) + ", not an item",
-				Expectation: "install/record holds items (contracts.json)", Remedy: "fix the writer of install/record"}
+			return r, msg.Refuse(errid.MsgType, "install/record holds a "+msg.NameOf(m)+", not an item",
+				"install/record holds items (contracts.json)", "fix the writer of install/record")
 		}
 		if cs, ok := it.Fields["components"].(map[string]any); ok {
 			if p, ok := cs["pwsh"]; ok {

@@ -221,7 +221,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    }
@@ -240,12 +240,12 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "7.1.0 -> 7.2.0",
+    "7.1.0 -> 7.4.0",
     "Go on? [y/N]"
    ]
   },
   "status": "ready",
-  "note": "The fake source offers SE 7.1.0 and 7.2.0 (C22 fake, CR-13 #5). The person answers no.",
+  "note": "The fake source offers SE 7.1.0 and 7.4.0 (C22 fake, CR-13 #5). The person answers no.",
   "wave": 1
  },
  {
@@ -283,7 +283,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    }
@@ -308,11 +308,11 @@
     "se 7.1.0"
    ],
    "stdout_not_contains": [
-    "se 7.2.0"
+    "se 7.4.0"
    ]
   },
   "status": "ready",
-  "note": "The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as \"upgrades: se 7.1.0 -> 7.2.0\" (C21.u3), which holds \"7.2.0\" but not \"se 7.2.0\".",
+  "note": "The question and its text are S1.r3b; here the list after the no (lookback-1 #6, lookback-2 B11). A pending upgrade shows as \"upgrades: se 7.1.0 -> 7.4.0\" (C21.u3), which holds \"7.4.0\" but not \"se 7.4.0\".",
   "wave": 1
  },
  {
@@ -326,7 +326,7 @@
    "F3.v"
   ],
   "claims": [
-   "S1.r3: on no, the fallback is not applied: SE stays at 7.2.0",
+   "S1.r3: on no, the fallback is not applied: SE stays at 7.4.0",
    "F3.v: a downgrade waits for confirmation: without it nothing moves"
   ],
   "level": "system",
@@ -349,7 +349,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    }
@@ -371,7 +371,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se 7.2.0"
+    "se 7.4.0"
    ],
    "stdout_not_contains": [
     "se 7.1.0"
@@ -416,7 +416,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    }
@@ -438,7 +438,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se 7.2.0"
+    "se 7.4.0"
    ]
   },
   "status": "ready",
@@ -479,7 +479,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    }
@@ -541,7 +541,7 @@
     "releases": {
      "se": [
       "7.1.0",
-      "7.2.0"
+      "7.4.0"
      ]
     }
    }
@@ -560,7 +560,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "7.1.0 is older than 7.2.0",
+    "7.1.0 is older than 7.4.0",
     "fallback",
     "Go on? [y/N]"
    ]
@@ -580,7 +580,7 @@
    "F40.v"
   ],
   "claims": [
-   "S1.r4: on an operating system the installed release was not tested on, SE runs its OS tests in the background and reports the result as a finding (se-009)",
+   "S1.r4: on an operating system the installed release was not tested on, SE runs its OS tests in the background and reports the result as a finding (chk-044)",
    "S1.r4: without stopping you: the session start answers with the state, exit 0",
    "F40.v: on an operating system the release was not tested on, the OS tests run in the background and the result is a finding; work goes on"
   ],
@@ -613,7 +613,7 @@
   "want": {
    "exit": 0,
    "files": {
-    "{hub}/findings/checks": "se-009"
+    "{hub}/findings/checks": "chk-044"
    },
    "stdout_not_contains": [
     "a systematic engineering agent"
@@ -635,7 +635,7 @@
    "F40.v"
   ],
   "claims": [
-   "S1.r4: the result of the OS tests is reported: a pass is the finding se-009 at the info level (F40, E7.b2)"
+   "S1.r4: the result of the OS tests is reported: a pass is the finding chk-044 at the info level (F40, E7.b2)"
   ],
   "level": "system",
   "reqs": [
@@ -673,7 +673,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "se-009",
+    "chk-044",
     "info"
    ]
   },
@@ -693,7 +693,7 @@
    "F40.v"
   ],
   "claims": [
-   "S1.r4: on an operating system the release was tested on (linux), the OS tests do not run: no se-009"
+   "S1.r4: on an operating system the release was tested on (linux), the OS tests do not run: no chk-044"
   ],
   "level": "system",
   "reqs": [
@@ -724,7 +724,7 @@
   "want": {
    "exit": 0,
    "files_not_contains": {
-    "{hub}/findings/checks": "se-009"
+    "{hub}/findings/checks": "chk-044"
    },
    "stdout_not_contains": [
     "a systematic engineering agent"

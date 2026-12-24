@@ -44,6 +44,23 @@ func TestCountsTheOperationAlone(t *testing.T) {
 	}
 }
 
+// One copy counts several operations, each alone.
+func TestOneCopyCountsEachOperation(t *testing.T) {
+	if child(t, Op{Run: func() { work(1) }}, Op{Run: func() { work(2) }}, Op{Run: func() { work(1) }}) {
+		return
+	}
+	if Why() != "" {
+		t.Skip(Why())
+	}
+	ns := count(t, 3)
+	if r := float64(ns[1]) / float64(ns[0]); r < 1.9 || r > 2.1 {
+		t.Errorf("the second operation counts %.2f times the first; want about 2: %d", r, ns)
+	}
+	if d := float64(ns[2])/float64(ns[0]) - 1; d > 0.01 || d < -0.01 {
+		t.Errorf("one operation before and after another: %d; want within 1%%", ns)
+	}
+}
+
 // AtMost passes an operation within its budget; the budget of a quarter of the operation's time would not hold.
 func TestAtMostHoldsTheBudget(t *testing.T) {
 	if Why() != "" {
@@ -65,7 +82,7 @@ func TestPattern(t *testing.T) {
 }
 
 func TestSummary(t *testing.T) {
-	if _, err := summary(t.TempDir() + "/none"); err == nil || !strings.Contains(err.Error(), "no Cachegrind out file") {
+	if _, err := summary(t.TempDir() + "/none"); err == nil || !strings.Contains(err.Error(), "no Callgrind out file") {
 		t.Errorf("a missing file: %v", err)
 	}
 }

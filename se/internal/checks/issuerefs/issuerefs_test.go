@@ -18,10 +18,10 @@ func rules(fs []msg.Finding) []string {
 // I-T1: a repository document that needs an issue to make sense is a warning.
 func TestARepositoryDocumentThatNeedsAnIssueToMakeSenseIsAWarning(t *testing.T) {
 	fs := Check("a.md", []byte("Title\n\nSee #12 for the rule.\n"))
-	if len(fs) != 1 || fs[0].Rule != "issuerefs.defers" || fs[0].Severity != "warning" || fs[0].Line != 3 {
+	if len(fs) != 1 || fs[0].Rule != "chk-021" || fs[0].Severity != "warning" || fs[0].Line != 3 {
 		t.Fatalf("got %+v", fs)
 	}
-	if fs[0].ID != "issuerefs.defers@a.md:3" {
+	if fs[0].ID != "chk-021@a.md:3" {
 		t.Fatalf("id %q", fs[0].ID)
 	}
 }
@@ -31,7 +31,7 @@ func TestABareReferenceIsAWarning(t *testing.T) {
 	doc := "- #12\n\n| A | B |\n|---|---|\n| https://github.com/o/r/issues/7 | x |\n"
 	fs := Check("a.md", []byte(doc))
 	got := rules(fs)
-	if len(got) != 2 || got[0] != "issuerefs.bare" || got[1] != "issuerefs.bare" {
+	if len(got) != 2 || got[0] != "chk-022" || got[1] != "chk-022" {
 		t.Fatalf("got %+v", fs)
 	}
 	if fs[0].Line != 1 || fs[1].Line != 5 {
@@ -107,7 +107,7 @@ func TestOneFindingPerSentenceAndSortedByLine(t *testing.T) {
 
 func TestForgeURLs(t *testing.T) {
 	fs := Check("a.md", []byte("Details in https://github.com/o/r/pull/9 for you.\n"))
-	if len(fs) != 1 || fs[0].Rule != "issuerefs.defers" {
+	if len(fs) != 1 || fs[0].Rule != "chk-021" {
 		t.Fatalf("got %+v", fs)
 	}
 }

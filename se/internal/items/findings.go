@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/sedoc"
@@ -22,24 +23,24 @@ import (
 
 // The rules of the index findings. Each has the severity error.
 const (
-	RuleLinkMissing   = "items.link-missing"
-	RuleLinkAmbiguous = "items.link-ambiguous"
-	RuleUnreadable    = "items.unreadable"
+	RuleLinkMissing   = string(errid.ItemsLinkMissing)
+	RuleLinkAmbiguous = string(errid.ItemsLinkAmbiguous)
+	RuleUnreadable    = string(errid.ItemsUnreadable)
 )
 
 // The rules of the template check (PS2.2). Each has the severity error.
 const (
-	RuleFieldValue      = "items.field-value"
-	RuleFieldUnknown    = "items.field-unknown"
-	RuleFieldMissing    = "items.field-missing"
-	RuleTemplateUnknown = "items.template-unknown"
+	RuleFieldValue      = string(errid.ItemsFieldValue)
+	RuleFieldUnknown    = string(errid.ItemsFieldUnknown)
+	RuleFieldMissing    = string(errid.ItemsFieldMissing)
+	RuleTemplateUnknown = string(errid.ItemsTemplateUnknown)
 )
 
 // The rules of the versions of the templates (PS2.3, F44.b).
 const (
-	RuleTemplateOld            = "items.template-old" // a warning
-	RuleTemplateVersionMissing = "items.template-version-missing"
-	RuleFrozenEdited           = "templates.frozen-edited"
+	RuleTemplateOld            = string(errid.ItemsTemplateOld) // a warning
+	RuleTemplateVersionMissing = string(errid.ItemsTemplateVersionMissing)
+	RuleFrozenEdited           = string(errid.TemplatesFrozenEdited)
 )
 
 // The parts of findings/items: the links and front matter of the index (IT1.5), the template check of each item
@@ -104,6 +105,12 @@ func (r *Reporter) Index(x *Index) error {
 		return err
 	}
 	return r.Set(partTemplate, r.templateFindings(x))
+}
+
+// versionsRestOn says whether the version findings rest on the file p: it holds the versions of the project's modules, or
+// it is a kept version of a template.
+func versionsRestOn(p string) bool {
+	return p == sio.ProjectFile || strings.HasPrefix(p, sedoc.FrozenDir+"/")
 }
 
 // versionFindings gives the items whose template has another version now, and the kept versions that somebody edited
@@ -181,7 +188,7 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 		c, ok := r.cache[e.Path]
 		if !ok || c.key != key {
 			r.checked++
-			c = checkedItem{key: key, fs: r.checkItem(e, name, t)}
+			c = checkedItem{key: key, fs: checkItem(r.docs, e, name, t)}
 			r.cache[e.Path] = c
 		}
 		out = append(out, c.fs...)
@@ -194,10 +201,42 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 	return out
 }
 
+// TextRules are the rules of CheckText: what one text says of itself.
+func TextRules() []string {
+	return []string{RuleUnreadable, RuleTemplateUnknown, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing}
+}
+
+// CheckText gives the findings of one item from its text alone, for an editor whose text is not saved yet (CK6.1): front
+// matter that is no YAML, and what the template check of the Reporter finds with the set. With no set no template check
+// runs, as in the Reporter. docs are the templates of the documents of the project; nil: those that SE brings.
+func CheckText(p string, text []byte, set *templates.Set, docs *sedoc.Service) []msg.Finding {
+	e := parse(p, text)
+	if e.Problem != "" {
+		if ofATool(p) {
+			return nil
+		}
+		return []msg.Finding{unreadable(p, e.Problem)}
+	}
+	if set == nil || e.Template == "" {
+		return nil
+	}
+	if docs == nil {
+		docs = &sedoc.Service{Std: std.FS}
+	}
+	name := templates.NameOf(e.Template)
+	return checkItem(docs, e, name, set.Get(name))
+}
+
+// unreadable is the finding of front matter that cannot be read.
+func unreadable(p, problem string) msg.Finding {
+	return finding(RuleUnreadable, RuleUnreadable+"@"+p, p, "the front matter of "+p+" is not YAML: "+problem,
+		"the front matter of every item is YAML", "fix the front matter of "+p)
+}
+
 // checkItem gives the template findings of one entry; t is nil for a template the set does not have.
-func (r *Reporter) checkItem(e Entry, name string, t *templates.Template) []msg.Finding {
+func checkItem(docs *sedoc.Service, e Entry, name string, t *templates.Template) []msg.Finding {
 	if t == nil && strings.HasPrefix(name, sedoc.Module+"/") {
-		return gateFindings(r.docs, e)
+		return gateFindings(docs, e)
 	}
 	if t == nil {
 		f := finding(RuleTemplateUnknown, RuleTemplateUnknown+"@"+e.Path, e.Path,
@@ -214,7 +253,7 @@ func (r *Reporter) checkItem(e Entry, name string, t *templates.Template) []msg.
 		}
 		return e.Lines[top]
 	}
-	return templates.Findings("items", e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line)
+	return templates.Findings(e.Path, t.Name, templates.Check(t, templates.ItemOf(t, e.Fields, e.Body)), line)
 }
 
 // Report makes the server write the findings of the index through r after each put.
@@ -230,6 +269,10 @@ func finding(rule, id, p, cause, expectation, remedy string) msg.Finding {
 		Remedy: remedy, Link: "se help " + rule}
 }
 
+// ofATool says whether p is in a folder that a tool keeps for itself, such as .claude or .github. The tool reads the front
+// matter there by its own rule.
+func ofATool(p string) bool { return strings.HasPrefix(p, ".") && strings.Contains(p, "/") }
+
 // IndexFindings gives the findings of the index, sorted by id: an unreadable front matter, and each link target
 // of an item that reaches no item (missing or ambiguous). Two links to one target in one item give one finding.
 func IndexFindings(x *Index) []msg.Finding {
@@ -237,10 +280,9 @@ func IndexFindings(x *Index) []msg.Finding {
 	defer x.mu.RUnlock()
 	byID := map[string]msg.Finding{}
 	for p, e := range x.entries {
-		if e.Problem != "" {
-			id := RuleUnreadable + "@" + p
-			byID[id] = finding(RuleUnreadable, id, p, "the front matter of "+p+" is not YAML: "+e.Problem,
-				"the front matter of every item is YAML", "fix the front matter of "+p)
+		if e.Problem != "" && !ofATool(p) {
+			f := unreadable(p, e.Problem)
+			byID[f.ID] = f
 		}
 		x.valueFindings(p, e, byID)
 		for _, t := range e.Links {
@@ -308,12 +350,12 @@ func gateFindings(g *sedoc.Service, e Entry) []msg.Finding {
 		f.Line = e.Lines["template"]
 		return []msg.Finding{f}
 	}
-	kinds := map[string]string{sedoc.RuleValue: templates.KindValue, sedoc.RuleUnknown: templates.KindUnknown,
-		sedoc.RuleMissing: templates.KindMissing}
+	kinds := map[string]string{sedoc.RuleValue: RuleFieldValue, sedoc.RuleUnknown: RuleFieldUnknown,
+		sedoc.RuleMissing: RuleFieldMissing}
 	var out []msg.Finding
 	for _, er := range errs {
 		field := strings.ReplaceAll(strings.TrimPrefix(er.Path, "/"), "/", ".")
-		rule := "items.field-" + kinds[er.Rule]
+		rule := kinds[er.Rule]
 		top, _, _ := strings.Cut(field, ".")
 		line := e.Lines[top]
 		if top == "body" {

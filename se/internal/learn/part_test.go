@@ -1,9 +1,11 @@
 package learn
 
 import (
+	"errors"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -47,7 +49,7 @@ func TestLearnPartStarts(t *testing.T) {
 			time.Sleep(5 * time.Millisecond) // hang guard only: the restore runs in its own goroutine
 			v, _ = pages.Read("notes/open")
 		}
-		_, askErr := pages.Call("notes/add", &msg.Request{Kind: "notes/add", Args: map[string]any{"text": "x"}})
+		_, askErr := pages.Call("notes/add", &msg.Request{Kind: "notes/add", Args: map[string]any{"text": "x"}, Actor: "agent"})
 		stop()
 		b.Close()
 		if v.Provided != w.project {
@@ -56,8 +58,9 @@ func TestLearnPartStarts(t *testing.T) {
 		if w.project && len(v.Messages) != 1 {
 			t.Errorf("%s: notes/open holds %v; want the one local note", w.what, v.Messages)
 		}
-		if !w.project && askErr == nil {
-			t.Errorf("%s: notes/add answered; want no responder", w.what)
+		var no *msg.Refusal // ER1.4: the refusal has the ID that says why, and se note shows it first
+		if !w.project && (!errors.As(askErr, &no) || no.ID != errid.NotesNoProject) {
+			t.Errorf("%s: notes/add gave %v; want the refusal notes.no-project", w.what, askErr)
 		}
 	}
 }

@@ -127,7 +127,7 @@
  {
   "id": "IT6",
   "source": "ch6/i2/integration.yaml",
-  "text": "IT6 (F4.d): given a new project made with SE 0.4.0; when the project is made; then the person runs `se/RUNME setup upgrade` to 0.4.1; then after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1",
+  "text": "IT6 (F4.d): given a new project made with SE 0.4.0; when the project is made; then the person runs `se/RUNME update`, which takes 0.4.1; then after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1",
   "serves": [
    "IT6",
    "F4.d"

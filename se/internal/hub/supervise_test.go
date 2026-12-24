@@ -307,6 +307,21 @@ func TestSecondCopyExits(t *testing.T) {
 	answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`)
 }
 
+// A copy that stays costs a start of a process at each try: the tries become fewer, and never stop.
+func TestAHeldCopyIsTriedLessOften(t *testing.T) {
+	r := newRig(t, testRecord(), nil)
+	r.procs.Hold(module.LockPath("/run", "echo", echoV))
+	r.sup.Start()
+	for range 60 {
+		<-r.procs.Last(echoBin).Dead()
+		r.c.Advance(time.Second)
+		r.sup.Tick()
+	}
+	if n := r.procs.Started(echoBin); n < 7 || n > 10 {
+		t.Errorf("%d starts in a minute; want the first, the next at once, then one after 2, 4, 8 and each 10 s", n)
+	}
+}
+
 // T6: another protocol, or names that differ from the record, stop the child; a request gets cause and remedy.
 func TestHandshakeMismatch(t *testing.T) {
 	for what, hello := range map[string]func(module.Hello) module.Hello{
@@ -454,8 +469,8 @@ func TestModuleReachesNoWorkspace(t *testing.T) {
 	}
 }
 
-// T11: the hub package imports no element package: only the io doors, msg with its contract checker (MSG1.4), the
-// module SDK of se, and the resolver, a part of the core (MOD1 D2, MOD1.2).
+// T11: the hub package imports no element package: only the io doors, msg with its contract checker (MSG1.4), the IDs of the errors, the
+// module SDK of se, and the resolver and the levels of the findings, parts of the core (MOD1 D2, MOD1.2, ER1.7).
 func TestRouterHasNoElements(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
 	for _, f := range files {
@@ -468,7 +483,7 @@ func TestRouterHasNoElements(t *testing.T) {
 		}
 		for _, imp := range file.Imports {
 			p := strings.Trim(imp.Path.Value, `"`)
-			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/msg/contract" && p != "se/internal/module" && p != "se/internal/resolve" &&
+			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/errid" && p != "se/internal/msg/contract" && p != "se/internal/module" && p != "se/internal/resolve" && p != "se/internal/api" &&
 				p != "se/internal/io" && !strings.HasPrefix(p, "se/internal/io/") {
 				t.Errorf("%s imports %s", f, p)
 			}

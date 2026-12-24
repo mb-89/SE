@@ -15,10 +15,10 @@ import (
 	"se/internal/resolve"
 )
 
-// built is a release source that offers SE 7.2.0, Git 2.43 and this build's programs se and se-hook.
+// built is a release source that offers SE 7.4.0, Git 2.43 and this build's programs se and se-hook.
 type built struct{ dir string }
 
-func (built) SE() ([]string, error)                 { return []string{"7.2.0"}, nil }
+func (built) SE() ([]string, error)                 { return []string{"7.4.0"}, nil }
 func (built) Package(string) (string, error)        { return "2.43", nil }
 func (b built) Program(name string) ([]byte, error) { return os.ReadFile(filepath.Join(b.dir, name)) }
 
