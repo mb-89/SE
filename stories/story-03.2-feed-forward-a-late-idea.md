@@ -31,7 +31,7 @@ the rig also needs a cold start test
 # expect: says "noted"; nothing else happens, and the work goes on
 # expect: the status bar's N count goes up; a click on it opens the open notes
 ```
-Naming an idea is plain words; the agent writes the note. There is no `se idea`: an idea for later is a note. A note is
+Naming an idea is plain words; the agent writes the note. An idea for later is a note. A note is
 the quick, mechanical dump for later: `/se:note` in a session, `se note` in the shell. It is picked up in a later
 session, and a gate does not pass while a note has no disposition. An idea that waits longer becomes an issue, which all can read.
 
@@ -42,7 +42,7 @@ feed it in now
 at the next gate
 # expect: the idea waits as an open note until the next gate
 ```
-Plain words; there is no `se feed`.
+Plain words are enough.
 
 ### Wait, or go on with other work
 ```page
@@ -54,7 +54,6 @@ cockpit: open the process view
 # expect: proposes the earliest out-of-date step, to rework only the suspect items
 # expect: the status bar's S count includes the suspects; a click opens them in the cockpit
 ```
-There is no `se suspects`.
 
 ### Read the rework
 ```session
@@ -63,7 +62,6 @@ There is no `se suspects`.
 yes, remove them
 # expect: the agent removes them; the S count goes down
 ```
-There is no `se unneeded`.
 
 ### Read what changed at each gate it crosses
 At each gate that the change crosses, the reviewer reads only what changed since the last review there. What changed is
@@ -72,7 +70,7 @@ read through the trace filter:
 cockpit: open the trace, filter "iteration: 2 and downstream: F3"
 # expect: only the items that changed in iteration 2 and lie downstream of F3, which the idea changed
 ```
-The gates and their reviews are in the cockpit's process view. There is no `se review`.
+The gates and their reviews are in the cockpit's process view.
 
 ### Go on with the current chapter
 ```session

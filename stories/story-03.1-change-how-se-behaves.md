@@ -59,7 +59,7 @@ as the person's act.
 /se:cfg get *
 # expect: the whole configuration, each value with its source (chat, project or SE) and who set it
 ```
-There is no list command: `get *` lists everything.
+`get *` lists everything.
 
 ### Change any setting, also to override a rule of the sentinel, or every rule that stops a command at once
 ```session

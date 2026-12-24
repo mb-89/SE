@@ -41,10 +41,9 @@ y
 # expect: the commit is on `release`, tagged v1.2.0
 ```
 Confirming a release is a reserved act (F64): the person answers in the terminal, or blesses the issue of the release,
-never the agent. There is no `--yes`.
+never the agent.
 
 ### A day later, open the project's pages
 ```session
 # expect: the status bar's "?" links the documentation; it links the release and the development version beside it
 ```
-There is no `se pages`.

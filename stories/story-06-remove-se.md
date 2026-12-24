@@ -24,4 +24,4 @@ se/RUNME.cmd setup remove
 # expect: the projects keep every file
 ```
 
-`setup remove` is the counterpart of `setup install` (iteration 1). There is no `se uninstall`.
+`setup remove` is the counterpart of `setup install` (iteration 1).

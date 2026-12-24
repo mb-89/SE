@@ -78,7 +78,7 @@ se help gate
 ```
 
 ### Agree, or say what to do instead
-Plain words answer the proposal of `/se:next`; there is no command.
+Plain words answer the proposal of `/se:next`.
 ```session
 yes
 # expect: starts step 3.2; long work goes to its own agents, and the chat stays free
@@ -101,7 +101,7 @@ call it a test rig, not a test bench
 # expect: uses "test rig" for the rest of the session
 # expect: notes the correction; the next retro lists the note and decides whether it becomes a rule
 ```
-There is no `se correct` command. A rule must justify its existence: a correction does not change the rules by
+A rule must justify its existence: a correction does not change the rules by
 itself, also not for a forbidden word.
 
 ### You or your agent push straight to the default branch with git
@@ -115,8 +115,8 @@ push it
 # expect: the agent calls `se push` once, with no script around it
 # expect: a raw `git push` by the agent is refused and names `se push`
 ```
-SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d). `se push` is
-a tool for the agent only, answered by the Work queue (DEC-U24); the shell has no `se push`.
+SE's Git hook applies the same rules to every push in a managed folder, by a person or an agent (F26.d). `se push`
+checks the work and pushes it, in the shell and as a tool of the agent.
 
 ### Read what SE says
 Every answer ends with "Needs you:" and one thing, or "Needs you: nothing".

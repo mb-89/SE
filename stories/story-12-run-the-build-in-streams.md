@@ -34,7 +34,7 @@ se cockpit
 /se:cockpit
 # expect: the link to the cockpit page
 ```
-The cockpit is one of the pages of IF4.c. There is no `se plan`: the plan is read in the cockpit.
+The cockpit is one of the pages of IF4.c. The plan is read in the cockpit.
 
 ### See that three streams do not fit before the deadline
 ```shell
@@ -48,8 +48,8 @@ The deadline is a project setting, not a flag.
 cockpit: on F12, press "Backlog", reason "not needed for the first customer"
 # expect: F12 and everything below it leave the trace and the reviews; the cockpit lists F12 under "backlog"
 ```
-Backlogging is a reserved act (F53, F64), and the cockpit is its one place: there is no `se backlog`, and the agent
-has no tool for it. If the shell ever needs it, it becomes a subcommand of `se cockpit`, with its reason.
+Backlogging is a reserved act (F53, F64), and the cockpit is its one place. The agent
+has no tool for it.
 
 ### Look at the plan again
 ```shell
@@ -64,7 +64,7 @@ cockpit: open the progress map
 # expect: the streams run in parallel; each package is done, in work or waiting
 # expect: each green point is green or red, from its integration test
 ```
-There is no `se build`: the build is the flow of Story 11, run and watched in the cockpit.
+The build is the flow of Story 11, run and watched in the cockpit.
 
 ### Point at a backlogged item from outside its branch
 ```session
@@ -82,4 +82,4 @@ cockpit: on gate 6, open the review
 cockpit: on gate 6, press "Bless"
 # expect: refused while an item has no answer
 ```
-The gate verdict is a reserved act (F61, F64), blessed in the cockpit's process view; there is no `se gate`.
+The gate verdict is a reserved act (F61, F64), blessed in the cockpit's process view.

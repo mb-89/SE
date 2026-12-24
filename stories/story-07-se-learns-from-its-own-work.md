@@ -22,7 +22,7 @@ As a user, I want SE to learn from its own work, so that steps we repeat become 
 ## Usage
 
 ### Work as usual
-SE logs each step with its time and the commands it ran. There is no `se log`: the retro reads the log, and the
+SE logs each step with its time and the commands it ran. The retro reads the log, and the
 agent answers a question about it.
 
 ### Say "make a note of this", at any time
@@ -32,7 +32,7 @@ agent answers a question about it.
 ```
 
 ### Let a worker finish its package
-A worker writes its field report when its work is done, after the private check. There is no `se reports`: the retro reads them, and it collects the open notes of the local sessions.
+A worker writes its field report when its work is done, after the private check. The retro reads the reports, and it collects the open notes of the local sessions.
 
 ### Read the retro, which comes every few iterations, or when you ask for it
 ```session
@@ -54,4 +54,4 @@ I answered the retro on its issue
 # expect: an overhaul is due: runs it first, then the retro; the retro report includes the overhaul
 # expect: proposes guidance, tools or guardrails to switch off, each with its evidence
 ```
-There is no `/se:overhaul`: the retro checks whether an overhaul is due before it starts.
+The retro checks whether an overhaul is due before it starts.
