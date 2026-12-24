@@ -110,7 +110,7 @@ func (d Doors) installed() (Contracts, []Component, error) {
 	var out []Component
 	for _, m := range c.Installed.Modules {
 		program, stamp := d.Modules.Program(m.Element)
-		out = append(out, Component{Name: m.Element, Version: VersionOf(hostVersion, []byte(stamp)), Program: program, Hub: true, Enabled: true, parts: []string{m.Element}})
+		out = append(out, Component{Name: m.Element, Version: VersionOf(hostVersion, []byte(stamp)), Program: program, Hub: true, Enabled: true, Parts: []string{m.Element}})
 	}
 	return c, out, err
 }
@@ -150,8 +150,6 @@ const (
 	folderMark = "hub.folder"
 	// jsMark is the same for the store folder of a hub with no Doors.Store, by the hub that has the lock.
 	jsMark = jsFolder + "/.made"
-	// StreamMax is the size of the log stream of a workspace: 1 GB (LOG1.4 L1).
-	StreamMax = 1 << 30
 	// FileBucketMax is the size of a bucket of file storage: the local notes are small (LOG1.4 L4).
 	FileBucketMax = 64 << 20
 	// MaxStore is what a workspace may keep on disk in the hub: its log stream and one bucket of file storage. A

@@ -8,13 +8,10 @@ package hub
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -39,7 +36,6 @@ var ErrNoResponders = errors.New("nats: no responders available for request")
 var (
 	workspaceForm = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 	nameForm      = regexp.MustCompile(`^[a-z0-9-]+/[a-z0-9-]+$`)
-	notInName     = regexp.MustCompile(`[^A-Za-z0-9_-]+`)
 )
 
 const (
@@ -152,17 +148,6 @@ func Subject(workspace, name string) (string, error) {
 		return "", fmt.Errorf("the name %q is not a standard name of two parts", name)
 	}
 	return "se." + workspace + "." + strings.Replace(name, "/", ".", 1), nil
-}
-
-// Workspace gives the workspace of the project whose top folder is top: its base name, as letters, digits, - and
-// _, and 8 hex digits of the SHA-256 of the full path, so that two projects of one folder name stay apart.
-func Workspace(top string) string {
-	base := strings.Trim(notInName.ReplaceAllString(filepath.Base(top), "-"), "-")
-	if base == "" {
-		base = "project"
-	}
-	sum := sha256.Sum256([]byte(top))
-	return base + "-" + hex.EncodeToString(sum[:4])
 }
 
 // Options are the choices of a bus that a test may change.

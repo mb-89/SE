@@ -28,7 +28,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	retrospect "se/internal/learn/retro"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
@@ -539,7 +539,7 @@ func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
 // started before the project's plugin was renewed still calls that. The start after a clear reads the handover that the
 // end before it writes, so these events go one after the other. A start whose end takes too long writes its own.
 type Desk struct {
-	turn  module.Turn
+	turn  host.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
 	said  checks.Said // what each chat heard of the findings

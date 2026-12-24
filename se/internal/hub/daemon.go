@@ -143,10 +143,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	rec := readRecordFile(d, record)
 	if len(d.ModuleHost) > 0 { // the module host runs the modules' parts (MOD1.9.2 H3)
 		rec.Components = append(rec.Components, Component{Name: module.HostName, Version: hostVersion,
-			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, parts: d.ModuleHost[1:]})
+			Program: d.ModuleHost[0], Args: d.ModuleHost[1:], Hub: true, Enabled: true, Parts: d.ModuleHost[1:]})
 		for _, x := range d.Apart {
 			rec.Components = append(rec.Components, Component{Name: x.Name, Version: hostVersion,
-				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, parts: []string{x.Module}})
+				Program: d.ModuleHost[0], Args: []string{d.ModuleHost[1], x.Name}, Hub: true, Enabled: true, Parts: []string{x.Module}})
 		}
 	}
 	rec.Components = append(rec.Components, installed...)
@@ -241,7 +241,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		Finding: ph.finding, Clear: ph.clear, Env: d.Env,
 		Each: ph.starts.each, Session: func(id string, open bool) { ph.session(id, open, c.Now()) }}
 	for _, x := range rec.Components {
-		if len(x.parts) == 0 {
+		if len(x.Parts) == 0 {
 			continue
 		}
 		hc, err := into(ModuleAccount(x.Name, x.Version))
@@ -249,7 +249,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(hc, host, x.parts)
+		f, err := newForward(hc, host, x.Parts)
 		if err != nil {
 			return err
 		}

@@ -14,7 +14,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/items"
-	"se/internal/module"
+	"se/internal/module/host"
 )
 
 // This file keeps the last answer of go list for the hook after an edit. An edit inside a function changes nothing that
@@ -24,7 +24,7 @@ import (
 
 // Kept keeps the listing of each module of one project between two edits.
 type Kept struct {
-	turn module.Turn        // go starts for one edit at a time
+	turn host.Turn          // go starts for one edit at a time
 	mu   sync.Mutex         // held for a moment only
 	by   map[string]listing // by the folder of the module
 	look sync.Mutex         // held by view

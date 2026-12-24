@@ -14,7 +14,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/module"
+	"se/internal/module/host"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -46,8 +46,8 @@ type Door interface {
 
 // Part is the part of the module (MOD1.9.2): in each workspace that the hub opens it takes the project's tool files and
 // answers tool/run. side is as for Load; door gives the door of the project at top.
-func Part(side func(name string) bool, door func(h module.Host, top string) Door) module.Part {
-	return func(h module.Host) (func(), error) {
+func Part(side func(name string) bool, door func(h host.Host, top string) Door) host.Part {
+	return func(h host.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() { return Start(hb, door(h, top), side) })
 		return func() {}, nil
 	}

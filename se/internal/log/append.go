@@ -10,7 +10,7 @@ import (
 	"sync"
 
 	"se/internal/errid"
-	"se/internal/hub"
+	"se/internal/hub/known"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -22,7 +22,7 @@ const Name = "log/append"
 const TimeFormat = "2006-01-02T15:04:05.000Z"
 
 // StreamLimit is the size of a workspace's log stream: the oldest lines go past it, never by age (LOG1.4 L1).
-const StreamLimit = hub.StreamMax
+const StreamLimit = known.StreamMax
 
 // StreamName is the stream of the log of workspace (LOG1.4 L1).
 func StreamName(workspace string) string { return "LOG_" + workspace }
