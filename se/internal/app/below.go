@@ -9,8 +9,10 @@ import (
 
 	"se/internal/cli"
 	"se/internal/errid"
+	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/port"
 	"se/internal/state"
 	"se/internal/work/known"
 )
@@ -69,7 +71,7 @@ func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone 
 			out, errs, end = o, e, func() { o.end(); e.end() }
 		}
 		if !p.project.SE && p.args[0] == "status" {
-			fmt.Fprintln(out, flowLine(known.SavedQueue(nil, x.Env, x.Path(p.project.Name))()))
+			fmt.Fprintln(out, flowLine(queueOf(x, x.Path(p.project.Name))))
 			end()
 			continue
 		}
@@ -79,6 +81,15 @@ func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone 
 		end()
 	}
 	return code
+}
+
+// queueOf gives the queue of the repository at top; not known where the Git door of x reads no other repository.
+func queueOf(x sio.IO, top string) known.Waiting {
+	g, ok := gate.As[interface{ Of(dir string) port.Origins }](x.VCS, gate.Call{Thing: "vcs", Name: "Of"})
+	if !ok {
+		return known.Waiting{}
+	}
+	return known.SavedQueue(g.Of(top), x.Env, top)()
 }
 
 // flowLine is the status of a project that only se-flow manages, whose queue is w.

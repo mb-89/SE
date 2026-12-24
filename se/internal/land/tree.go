@@ -12,7 +12,6 @@ import (
 	"se/internal/errid"
 	doors "se/internal/gate"
 	sio "se/internal/io"
-	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -63,12 +62,12 @@ func tell(a cli.Answer, notes []cli.Note) cli.Answer {
 	return a
 }
 
-// topOf gives the top folder of the working tree of x; the Git door that x has knows it.
+// topOf gives the top folder of the working tree of x; the Git door of the real machine knows it, and a fake one is at x.Dir.
 func topOf(x sio.IO) string {
 	if g, ok := doors.As[interface{ Top() string }](x.VCS, doors.Call{Thing: "vcs", Name: "Top"}); ok {
 		return g.Top()
 	}
-	return vcs.Top(x.Dir)
+	return x.Dir
 }
 
 // lock takes the working tree for this process; the system gives it free when the process ends, however it ends. With no

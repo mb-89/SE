@@ -24,6 +24,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/files/owns"
+	"se/internal/io/port"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -240,10 +241,9 @@ func saysNo(err error) bool {
 // Top gives the folder in which r works: for one of At, the top folder.
 func (r *Real) Top() string { return r.Dir }
 
-// Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign).
-func Top(dir string) string {
-	return At(dir).Dir
-}
+// Top gives the top folder of the work tree that holds the folder dir, or dir when none does (C13: foreign). What a memory of the
+// process knows is not asked again.
+func Top(dir string, mem ...*files.Memory) string { return In(append(mem, nil)[0], dir).Dir }
 
 // Known says whether git told At where the repository is, or that there is none: false when it did not in time.
 func (r *Real) Known() bool { return !r.late }
@@ -1006,8 +1006,13 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 // on is the port of the working tree dir, with the settings of r: what git said, and its programs, are of one tree and stay behind.
 func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: r.Local} }
 
+// Of gives the remotes and their tags of the repository at the folder dir.
+func (r *Real) Of(dir string) port.Origins { return r.on(dir) }
+
+// Init: see sio.VersionControl.
 func (r *Real) Init(branch string) error { return r.run("", "init", "-q", "-b", branch) }
 
+// AddRemote: see sio.VersionControl.
 func (r *Real) AddRemote(name, url string) error { return r.run("", "remote", "add", name, url) }
 
 // RealIdentity is the identity door (sio.Identity) on the git program. Env is added to the process environment.

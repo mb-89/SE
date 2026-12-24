@@ -75,11 +75,12 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 			switch {
 			case !ok || x.Path != ".":
 			case x.SE:
-				hubs := vcs.In(files.Of(files.Of(h.Memory)), filepath.FromSlash(x.Top)).Dir // the name that git gives, by which the hub knows a project
+				hubs := vcs.Top(filepath.FromSlash(x.Top), files.Of(files.Of(h.Memory))) // the name that git gives, by which the hub knows a project
 				ps, se = append(ps, statusbar.Below{Top: hubs, Name: n}), append(se, hubs)
 			case wstate.FlowIn(list, n):
 				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
-				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(files.Of(files.Of(h.Memory)), h.Env, filepath.FromSlash(x.Top)))
+				at := filepath.FromSlash(x.Top)
+				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(&vcs.Real{Dir: at, Memory: files.Of(files.Of(h.Memory))}, h.Env, at))
 				if q := queue.(func() known.Waiting)(); !q.Read.IsZero() {
 					b.Counts = map[string]int{"Q": len(q.Packages)}
 				}
