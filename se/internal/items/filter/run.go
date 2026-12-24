@@ -30,6 +30,23 @@ type Record interface {
 	LinksOf(path string) []string     // the paths that the item at path links to
 }
 
+// Row is a record with no file: a row of a list. Text is its se.text, by which a word finds it.
+type Row struct {
+	Fields map[string]any
+	Text   string
+}
+
+func (r Row) Property(name string) (any, bool) { v, ok := r.Fields[name]; return v, ok }
+func (r Row) File(string) (any, bool)          { return nil, false }
+func (r Row) Resolve(string) string            { return "" }
+func (r Row) LinksOf(string) []string          { return nil }
+func (r Row) SE(name string) (any, bool) {
+	if name == "text" {
+		return strings.ToLower(r.Text), true
+	}
+	return nil, false
+}
+
 // LinkHolder is a record that tells at no cost whether it links to a path; file.hasLink uses it when it can.
 type LinkHolder interface {
 	HasLink(path string) bool

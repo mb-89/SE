@@ -24,20 +24,8 @@ import (
 func sorted[V any](m map[string]V) []string { return slices.Sorted(maps.Keys(m)) }
 
 // row is one setting as a record of the filter.
-type row struct{ s *msg.Settings }
-
-func (r row) Property(name string) (any, bool) {
-	v, ok := map[string]any{"key": r.s.Key, "value": r.s.Value, "source": r.s.Source, "by": r.s.By, "why": r.s.Why}[name]
-	return v, ok
-}
-func (r row) File(string) (any, bool) { return nil, false }
-func (r row) Resolve(string) string   { return "" }
-func (r row) LinksOf(string) []string { return nil }
-func (r row) SE(name string) (any, bool) {
-	if name == "text" {
-		return strings.ToLower(fmt.Sprint(r.s.Key, " ", r.s.Value)), true
-	}
-	return nil, false
+func row(s *msg.Settings) filter.Row {
+	return filter.Row{Fields: map[string]any{"key": s.Key, "value": s.Value, "source": s.Source, "by": s.By, "why": s.Why}, Text: fmt.Sprint(s.Key, " ", s.Value)}
 }
 
 // keyChars finds a text that holds only the characters of a key and *.
@@ -86,7 +74,7 @@ func Match(es []register.Entry, ss []*msg.Settings, query string) ([]*msg.Settin
 			"a key, a key pattern with *, or a filter", "give a key; se cfg get '*' lists them")
 	}
 	run := filter.NewRunner(n)
-	return pick(func(s *msg.Settings) bool { ok, err := run.Match(row{s}); return ok && err == nil }), nil
+	return pick(func(s *msg.Settings) bool { ok, err := run.Match(row(s)); return ok && err == nil }), nil
 }
 
 // notFound is the refusal of a query that names no one setting: it gives the keys it can mean (F11.g).

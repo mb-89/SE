@@ -9,6 +9,7 @@ A user would not notice any of them. Each answer, exit code and help is the same
 - **The notes that a person has read** are read once at the end of a step. A second read came before the write.
 - **The hand-in of a step or a gate after its commit** is one branch. Both cases gave the same answer.
 - **`entryOf`, `builtOf` and `holds`** look up a note, a component and a file of the plugin. Each lookup stood three or four times.
+- **A skill that is left out** gets its reason in one switch, and one place writes the warning.
 - **`toolsOf`** gives the tool files of a project, for the command line and the retro.
 - **`programs.Variables`** makes names and values of an environment. Four programs and the door had it each.
 - **The version that the setup takes** is chosen in one switch, and the newest one is named once.

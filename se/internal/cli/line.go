@@ -795,35 +795,6 @@ func kinds() []kind {
 	}
 }
 
-// countRow is one count as a record of the filter: kind: <letter>, count: <n> (a number, or null when not
-// known), and its letter and words as se.text.
-type countRow struct {
-	k kind
-	n string
-}
-
-func (r countRow) Property(name string) (any, bool) {
-	switch name {
-	case "kind":
-		return r.k.letter, true
-	case "count":
-		if x, err := strconv.Atoi(r.n); err == nil {
-			return x, true
-		}
-		return nil, true
-	}
-	return nil, false
-}
-func (r countRow) File(string) (any, bool) { return nil, false }
-func (r countRow) Resolve(string) string   { return "" }
-func (r countRow) LinksOf(string) []string { return nil }
-func (r countRow) SE(name string) (any, bool) {
-	if name == "text" {
-		return strings.ToLower(r.k.letter + " " + r.k.what), true
-	}
-	return nil, false
-}
-
 // shortKind reads one letter of the seven, in either case, as kind: <letter> (AB5.2).
 func shortKind(w string) (string, string, bool) {
 	u := strings.ToUpper(w)
@@ -840,13 +811,13 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 	var b strings.Builder
 	run := filter.NewRunner(sel)
 	for _, k := range kinds() {
-		n := at(s, k.letter)
-		if ok, _ := run.Match(countRow{k, n}); !ok {
-			continue
-		}
+		var count any // null: not known
 		cell := "??"
-		if x, err := strconv.Atoi(n); err == nil {
-			cell = fmt.Sprintf("%02d", x)
+		if x, err := strconv.Atoi(at(s, k.letter)); err == nil {
+			count, cell = x, fmt.Sprintf("%02d", x)
+		}
+		if ok, _ := run.Match(filter.Row{Fields: map[string]any{"kind": k.letter, "count": count}, Text: k.letter + " " + k.what}); !ok {
+			continue
 		}
 		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, cmp.Or(k.more, "the findings below"))
 		if k.more == "" { // a finding count: its items are in the findings family
