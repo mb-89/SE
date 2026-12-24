@@ -25,7 +25,8 @@ import (
 // trace and the open looks come from it.
 type Trail struct {
 	X       sio.IO
-	differs map[string][]string // the files that differ now from a commit (since)
+	base    *string             // the last push; nil while nobody asked (Base)
+	differs map[string][]string // the files that differ now from a commit (Since)
 	Texts   map[string][]byte   // the files that the run holds, read once
 	asked   map[string]bool     // the IDs that the index was asked for
 	Known   map[string]bool     // those that the project holds
@@ -221,8 +222,20 @@ func (t *Trail) Tree() []string {
 	return slices.DeleteFunc(slices.Clone(t.Listed), items.Planted)
 }
 
-// since gives the files that differ now from the commit base: one question to Git in a run.
-func (t *Trail) since(base string) ([]string, error) {
+// Base gives the last push (LastPush) as this run sees it: one question to Git in a run.
+func (t *Trail) Base() (string, error) {
+	if t.base == nil {
+		id, _, err := LastPush(t.X)
+		if err != nil {
+			return "", err
+		}
+		t.base = &id
+	}
+	return *t.base, nil
+}
+
+// Since gives the files that differ now from the commit base: one question to Git in a run.
+func (t *Trail) Since(base string) ([]string, error) {
 	if ps, ok := t.differs[base]; ok {
 		return ps, nil
 	}

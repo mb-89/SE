@@ -173,7 +173,7 @@ func (t *checkRun) past() (*checkRun, error) {
 	}
 	f := before{Files: t.X.Files, git: t.X.VCS, rev: rev}
 	var err error
-	if f.changed, err = t.X.VCS.Changed(f.rev); err != nil {
+	if f.changed, err = t.Since(rev); err != nil {
 		return nil, err
 	}
 	x := t.X

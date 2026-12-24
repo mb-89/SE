@@ -66,11 +66,11 @@ func looksIn(x sio.IO) (*trace.Graph, []Look, error) {
 	if !t.IsSE() {
 		return nil, nil, nil
 	}
-	base, _, err := LastPush(x)
+	base, err := t.Base()
 	if err != nil || base == "" {
 		return nil, nil, err
 	}
-	changed, err := t.since(base)
+	changed, err := t.Since(base)
 	if err != nil || !slices.ContainsFunc(changed, func(p string) bool { return path.Ext(p) == ".md" }) {
 		return nil, nil, err // no text changed since the last push: no file is opened
 	}
@@ -200,7 +200,7 @@ func had(g sio.VersionControl, rev string) (bool, error) {
 // change of a test or of code can open a look. Where nothing has a text, nothing can be open.
 func OpenIn(t *Trail, g *trace.Graph) (open []Look, still bool, err error) {
 	texts := slices.ContainsFunc(g.Nodes, trace.Node.Wants)
-	base, _, err := LastPush(t.X) // also with no text: a project that SE did not make gets its line at the first look
+	base, err := t.Base() // also with no text: a project that SE did not make gets its line at the first look
 	if err != nil || base == "" || !texts {
 		return nil, err == nil && base != "", err
 	}
@@ -225,7 +225,7 @@ func OpenIn(t *Trail, g *trace.Graph) (open []Look, still bool, err error) {
 
 // at gives the project as it was at the commit base. Only the files that changed since are read there.
 func (t *Trail) at(base string) (*past, error) {
-	ps, err := t.since(base)
+	ps, err := t.Since(base)
 	if err != nil {
 		return nil, err
 	}

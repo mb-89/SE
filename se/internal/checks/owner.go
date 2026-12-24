@@ -315,7 +315,8 @@ func (o *Owner) look() error {
 	if err := o.judge(); err != nil {
 		return err
 	}
-	base, _, err := looks.LastPush(o.x)
+	t := looks.TrailOn(o.x, o.ground)
+	base, err := t.Base()
 	if err != nil {
 		return err
 	}
@@ -329,7 +330,7 @@ func (o *Owner) look() error {
 	texts := revs + " " + trace.HashOf(string(wants))
 	open, still := []looks.Look(nil), true
 	if o.still != texts {
-		if open, still, err = looks.OpenIn(looks.TrailOn(o.x, o.ground), g); err != nil {
+		if open, still, err = looks.OpenIn(t, g); err != nil {
 			return err
 		}
 	}
