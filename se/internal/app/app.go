@@ -515,7 +515,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		a := state.Start(x, schema(), ev)
+		a := state.Start(x, schema(), ev, install.Verify, install.TestedOn())
 		if line := setHooks(x, ev.Chat); line != "" {
 			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
 		}

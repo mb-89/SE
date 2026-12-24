@@ -47,6 +47,7 @@ imports:
     - internal/agent
     - internal/agent/bridgehead
     - internal/cli
+    - internal/install
     - internal/items
     - internal/items/index
     - internal/learn/privacy
@@ -65,7 +66,6 @@ imports:
     - std
   settings:
     - internal/cli
-    - internal/install
     - internal/items/filter
     - internal/learn/oplog
     - internal/process
@@ -98,6 +98,7 @@ imports:
     - internal/sedoc/part
     - internal/sentinel/part
     - internal/settings
+    - internal/settings/component
     - internal/state
     - internal/testsel
     - internal/testsel/part

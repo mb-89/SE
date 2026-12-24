@@ -10,7 +10,6 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/learn/oplog"
@@ -58,7 +57,8 @@ func (s Schema) entries(ls []layer) []entry {
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
 // does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
-func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
+// verify gives what is wrong with the installed SE, and tested the systems that its suites ran on (install).
+func Start(x sio.IO, schema Schema, ev sio.Event, verify func(x sio.IO) []string, tested []string) cli.Answer {
 	shell := agentShell(x)
 	if Mode(x) != "SE" {
 		lines := shell
@@ -84,7 +84,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		}
 		return cli.Result(strings.Join(lines, "\n"))
 	}
-	lines, own := Machinery(x)
+	lines, own := Machinery(verify(x))
 	lines = append(lines, shell...)
 	if cause, fix, ok := OnDefault(x.VCS); ok { // the sentinel tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
@@ -116,7 +116,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		details = append(details, oplog.TranscriptDetail(ev.Transcript))
 	}
 	found, _ := oplog.Log(x, "hook", "session start", "ok", details...)
-	found = append(found, osSuite(x)...)
+	found = append(found, osSuite(x, tested)...)
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
@@ -173,11 +173,10 @@ func agentShell(x sio.IO) []string {
 	return []string{"critical: se does not run in the agent's shell (not on its PATH); remedy: add " + bin + " to the PATH"}
 }
 
-// Machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
-// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
+// Machinery tells what is wrong with SE's own machinery (C25 use 3): causes come from the check of the installation against its lockfile
+// and of the shell door in each harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
 // keeps them, or the closed finding when the check passes.
-func Machinery(x sio.IO) ([]string, api.Finding) {
-	causes := install.Verify(x)
+func Machinery(causes []string) ([]string, api.Finding) {
 	if len(causes) == 0 {
 		return nil, api.Closed(machineryRule, "installed SE")
 	}
@@ -195,11 +194,10 @@ const machineryRule = string(errid.SetupBroken)
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
 // its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
 // when it cannot run. The work goes on either way.
-func osSuite(x sio.IO) []api.Finding {
+func osSuite(x sio.IO, tested []string) []api.Finding {
 	if x.OS == nil {
 		return nil
 	}
-	tested := install.TestedOn()
 	name, _, err := x.OS.Name()
 	if err != nil || slices.Contains(tested, name) || osSuiteKept(x, name) {
 		return nil
