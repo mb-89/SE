@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -114,7 +113,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 		return cli.Fail(errid.StateRead, "cannot read the backlog ("+err.Error()+")", "se "+s.ID+" again")
 	}
 	for _, it := range items {
-		says += "\nin the backlog, and it stays there: " + it.says() + ", " + cmp.Or(it.Reason, "no reason given")
+		says += "\n" + it.line()
 	}
 	if !t.Confirm(says + "\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
@@ -150,16 +149,22 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	b.WriteString("\n## Result\n\nOutcome: " + s.ID + " is passed, and the next chapter may start.\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
 	b.WriteString(row("S1", "What is the result?", "yes", "", "the reviewer says "+said.Words()+"; the report is in "+state.Places(s)))
 	b.WriteString(row("S2", "Does the step pass its checks?", "yes", "", "`se "+s.ID+"` ended the gate: the preparation is done, and each open point has its place"))
-	if len(points) > 0 {
+	seen := func(it parked) bool { return it.Proof != "" } // SE sees in Git that it is done: nothing is asked
+	left := slices.DeleteFunc(slices.Clone(items), func(it parked) bool { return !seen(it) })
+	if items = slices.DeleteFunc(items, seen); len(points)+len(left) > 0 {
 		b.WriteString("\n### Choices\n\n| ID | Choice | Instead of | Why |\n| --- | --- | --- | --- |\n")
 		for i, p := range byWeight(points) {
 			b.WriteString(row("CH"+strconv.Itoa(i+1), p.Criticality+": point "+p.ID+" of the report goes to "+p.Disposition+": "+p.Point, "settle it before this gate", cmp.Or(p.Problem, p.Proposal)))
+		}
+		for i, it := range left {
+			b.WriteString(row("CH"+strconv.Itoa(len(points)+i+1), it.says()+" is out of the backlog", "it stays there", it.Became+" with "+it.Proof))
 		}
 	}
 	if len(items) > 0 {
 		b.WriteString("\n### Open points\n\n| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 		for i, it := range items {
-			b.WriteString(row("OP"+strconv.Itoa(i+1), it.says()+" is in the backlog ("+it.Where+")", "Reason: "+cmp.Or(it.Reason, "no reason given"), "decision", it.ways(), "it stays", ""))
+			what, why, ways, proposal := it.ask()
+			b.WriteString(row("OP"+strconv.Itoa(i+1), what, why, "decision", ways, proposal, ""))
 		}
 	}
 	b.WriteString("\nBottom line: the reviewer says " + said.Word + ". " + smallFix + "\n")
@@ -169,61 +174,6 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 // smallFix tells the person that a bless with changes is a bless, and a fix that the flow tool brings to another issue. It
 // stands in the bottom line, which the page shows at the top; a chapter is folded there.
 const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
-
-// parked is a thing in the backlog: an item with its file, or an open point that the review of an earlier gate sent there.
-type parked struct{ Name, What, Where, Reason string }
-
-// says names the thing for the person.
-func (p parked) says() string { return strings.TrimSpace(p.Name + " " + p.What) }
-
-// ways are the two answers to a thing in the backlog, each with what the person does for it (F53.d).
-func (p parked) ways() string {
-	return "`it stays`: a plain bless. `into the work`: bless with the line \"forward to #12: work on " + p.Name + "\", where 12 is an open issue that you have not blessed yet. " +
-		"Does no issue fit? Bless, and say in the chat: \"take " + p.Name + " out of the backlog\""
-}
-
-// backlogged gives what is in the backlog at the gate g: the items of the project, and the points that the reviews of earlier gates
-// sent there. A point is gone once a preparation says that it is done or dropped.
-func backlogged(x sio.IO, g state.Step) ([]parked, error) {
-	items, err := checks.Backlog(x)
-	if err != nil {
-		return nil, err
-	}
-	var out []parked
-	for _, it := range items {
-		out = append(out, parked{it.ID, it.Title, it.Path, it.Reason})
-	}
-	model, err := state.Model(x.Files, x.VCS)
-	if err != nil {
-		return nil, err
-	}
-	preps := ""
-	for _, s := range model {
-		if _, ok := gateOf(model, s); ok {
-			text, err := outputOf(x, s)
-			if err != nil {
-				return nil, err
-			}
-			preps += text + "\n"
-		}
-	}
-	for _, e := range model {
-		if chapterNumber(e) == 0 || chapterNumber(e) >= chapterNumber(g) {
-			continue
-		}
-		report, err := outputOf(x, e)
-		if err != nil {
-			return nil, err
-		}
-		ps, _ := wstate.Points(report)
-		for _, p := range ps {
-			if w := becameOf(preps, e.ID, p.ID); p.Disposition == "backlog" && w != "done" && w != "dropped" {
-				out = append(out, parked{e.ID + " " + p.ID, p.Point, state.Places(e), p.Problem})
-			}
-		}
-	}
-	return out, nil
-}
 
 // outputOf gives the text of what the step wrote.
 func outputOf(x sio.IO, s state.Step) (string, error) {

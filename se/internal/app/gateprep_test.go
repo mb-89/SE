@@ -126,6 +126,28 @@ func TestASecondPreparationKeepsTheFirstNotes(t *testing.T) {
 	if b, _ := x.Files.Read(report); strings.Count(string(b), settledOne) != 2 {
 		t.Errorf("the report lost an entry:\n%s", b)
 	}
+	// After "passed with fixes" the repair is no new preparation, and a note that came since is for the next gate. After "failed" it is one.
+	again := func(time, says string) {
+		t.Helper()
+		write("ch5/gate/r.md", time+" "+review("passed with fixes")+"\nFix: name the unit\n")
+		if says == "failed" {
+			write("ch5/gate/r.md", time+" "+review("failed"))
+		}
+		ends(t, x, "", "gate-5", "committed")
+		open["n-3"] = "a late word"
+		write("ch5/a/a.md", "the text of the chapter, repaired "+time)
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "handed over, "+time)
+	}
+	again("the third time", "with fixes")
+	ends(t, x, "", "5.2", "committed")
+	if len(open) != 1 {
+		t.Errorf("the note was taken with nobody asked: %v", open)
+	}
+	write("ch5/gate/r.md", review("passed with fixes")+"\nFix: name the unit. Done: a.md:1\n")
+	ends(t, x, "", "gate-5", "as an issue")
+	again("the fourth time", "failed")
+	refuses(t, x, "", "5.2", "1 note open before gate-5: n-3: a late word")
 }
 
 // serves: F61.g
@@ -176,6 +198,14 @@ func TestPointsForALaterChapter(t *testing.T) {
 	if _, _, errs := run(x, "", "6.2"); strings.Contains(errs, "OP1") {
 		t.Errorf("it asks for the point of chapter 7: %q", errs)
 	}
+	write("ch6/gate-prep/p.md", "Points from earlier chapters\n- gate-5 OP2: open, the chamber is not here yet")
+	ends(t, x, "", "6.2", "committed")
+	write("ch6/gate/r.md", review("passed"))
+	refuses(t, x, "", "gate-6", "has no row in its table \"Open points\" for these points, which the preparation leaves open: gate-5 OP2")
+	write("ch6/gate/r.md", review("passed", "test the cold start (gate-5 OP2)", "chapter 7"))
+	ends(t, x, "", "gate-6", "as an issue")
+	write("ch6/a/a.md", "the next chapter, with a test")
+	ends(t, x, "", "6.1", "committed")
 	write("ch6/gate-prep/p.md", "Points from earlier chapters\n- gate-5 OP2: done, in ch6/a/a.md")
 	ends(t, x, "", "6.2", "committed")
 }

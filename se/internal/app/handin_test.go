@@ -248,24 +248,31 @@ func TestThePointsOfAGateReachTheirPlace(t *testing.T) {
 }
 
 // serves: F53.d, F61.e
-// Each gate asks for all that is in the backlog: each item wherever its file is, and each point that the review of an earlier gate sent
-// there. A point is gone once a later preparation says that it is done or dropped.
+// Each gate asks for all that is in the backlog: each item wherever its file is, each point that the review of an earlier gate sent
+// there, and each note. What is done stands in one more issue, with the issue or the commit where Git shows one; else the bless of the
+// person takes it off the list.
 func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
-	x, write := gates(t, nil, true)
+	x, write := gates(t, map[string]string{"n-1": "the pump is loud"}, true)
 	item := func(id string) string {
 		return "---\nid: " + id + "\ntitle: Title of " + id + "\nstate: backlogged\nreason: later\n---\nText.\n"
 	}
+	free := func(id string) string { return strings.Replace(item(id), "state: backlogged\n", "", 1) }
 	write("requirements/f12.md", item("F12"))
 	write("docs/f13.md", item("F13"))
-	write("requirements/f14.md", strings.Replace(item("F14"), "state: backlogged\n", "", 1))
+	write("requirements/f14.md", free("F14"))
 	if _, err := x.VCS.Commit("items", nil, []string{"requirements/f12.md", "docs/f13.md", "requirements/f14.md"}); err != nil {
 		t.Fatal(err)
 	}
-	through := func(ch, prep string, points ...string) string {
+	through := func(ch, prep string, points ...string) (choices, asks string) {
 		t.Helper()
 		write("ch"+ch+"/a/a.md", "the text of the chapter "+ch)
 		ends(t, x, "", ch+".1", "committed")
 		write("ch"+ch+"/gate-prep/p.md", "the chapter is handed over\n"+prep)
+		if ch == "5" {
+			refuses(t, x, "", "5.2", "n-1: the pump is loud")
+			b, _ := x.Files.Read("docs/gates/notes-5.2.md")
+			write("docs/gates/notes-5.2.md", strings.Replace(string(b), "disposition:", "disposition: backlogged\nreason: after the release", 1))
+		}
 		ends(t, x, "", ch+".2", "committed")
 		write("ch"+ch+"/gate/r.md", ch+" "+review("passed", points...))
 		ends(t, x, "", "gate-"+ch, "as an issue")
@@ -274,26 +281,40 @@ func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
 			t.Fatal(err)
 		}
 		blesses(t, x, "gate-"+ch)
-		_, asks, _ := strings.Cut(string(b), "### Open points")
-		return asks
+		choices, asks, _ = strings.Cut(string(b), "### Open points")
+		return choices, asks
 	}
-	has := func(gate, asks string, want bool, texts ...string) {
+	has := func(gate, text string, want bool, texts ...string) {
 		t.Helper()
 		for _, w := range texts {
-			if strings.Contains(asks, w) != want {
-				t.Errorf("%s asks for %q: %v, want %v:\n%s", gate, w, !want, want, asks)
+			if strings.Contains(text, w) != want {
+				t.Errorf("%s has %q: %v, want %v:\n%s", gate, w, !want, want, text)
 			}
 		}
 	}
-	const pays, unit = "gate-5 OP1 who pays is in the backlog (ch5/gate/)", "gate-5 OP2 the unit is in the backlog (ch5/gate/)"
-	five := through("5", "", "who pays", "backlog", "the unit", "backlog")
-	has("gate-5", five, true, "F12 Title of F12 is in the backlog (requirements/f12.md)", "F13 Title of F13 is in the backlog (docs/f13.md)")
-	has("gate-5", five, false, "F14", "who pays") // the points of its own review stand under Choices
-	six := through("6", "")
-	has("gate-6", six, true, "F12 ", pays, unit, `forward to #12: work on gate-5 OP1`)
-	seven := through("7", "Points from earlier chapters\n- gate-5 OP1: done, in ch7/a/a.md")
-	has("gate-7", seven, true, "F12 ", unit)
-	has("gate-7", seven, false, pays)
+	const pays, unit, colour = "gate-5 OP1 who pays", "gate-5 OP2 the unit", "gate-5 OP3 the colour"
+	_, five := through("5", "", "who pays", "backlog", "the unit", "backlog", "the colour", "backlog")
+	has("gate-5", five, true, "F12 Title of F12 is in the backlog (requirements/f12.md)", "F13 Title of F13 is in the backlog (docs/f13.md)",
+		"n-1 (a note) is in the backlog (docs/gates/notes-5.2.md) | Reason: after the release")
+	has("gate-5", five, false, "F14", "who pays", "loud") // the points of its own review stand under Choices
+
+	write("requirements/f12.md", free("F12"))
+	if _, err := x.VCS.Commit("Merge work/12", sio.Trailers{{Key: "SE-Issue", Value: "o/r#12"}, {Key: "SE-Blessed", Value: "kim 2026-12-24T21:08:00Z"}}, []string{"requirements/f12.md"}); err != nil {
+		t.Fatal(err)
+	}
+	fixed, err := x.VCS.CommitEmpty("who pays stands in the contract", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	choices, six := through("6", "- gate-5 OP1: done, "+fixed+"\n- gate-5 OP2: done, see table 2\n- n-1 is open\n- gate-5 OP3: done, #99")
+	has("gate-6", choices, true, "F12 Title of F12 is out of the backlog | it stays there | done with o/r#12 |", pays+" is out of the backlog | it stays there | done with the commit "+fixed[:7]+" |")
+	has("gate-6", six, true, "F13 ", "n-1 (a note) is in the backlog", unit+" leaves the backlog (ch5/gate/) | The preparation says that it is done. SE cannot see that", colour+" leaves the backlog", "| it is done |",
+		`forward to #12: work on n-1`)
+	has("gate-6", six, false, "F12 ", pays)
+
+	choices, seven := through("7", "")
+	has("gate-7", seven, true, "F13 ", "n-1 (a note) is in the backlog")
+	has("gate-7", choices+seven, false, "F12 ", pays, unit, colour)
 }
 
 // review gives the report of a gate that proposes the verdict word, with the open points: each a text and where it goes.

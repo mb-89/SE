@@ -635,7 +635,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 44 tests
+### process (Process steps): 45 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -887,7 +887,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### work (Work queue): 111 tests
+### work (Work queue): 112 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume

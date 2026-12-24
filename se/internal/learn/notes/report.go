@@ -30,6 +30,9 @@ const (
 // OpenPoint is the disposition of a note that stays open: its entry is an open point in the one shape (msg.OpenPoint).
 const OpenPoint = "open point"
 
+// Backlogged is the disposition of a note that goes into the backlog: each gate shows it there.
+const Backlogged = "backlogged"
+
 // Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, those it may
 // have, and the values its field state takes (none: it has no state).
 type Disposition struct {
@@ -48,7 +51,7 @@ func Dispositions() []Disposition {
 			States: []string{"done", "proposed"}},
 		{Name: "applied", Says: "done already", Needs: []string{"reason"}},
 		{Name: "dropped", Says: "not worth doing", Needs: []string{"reason"}},
-		{Name: "backlogged", Says: "parked in backlog.md (DEC-U74)", Needs: []string{"reason"}},
+		{Name: Backlogged, Says: "parked in the backlog: each gate shows it (DEC-U74)", Needs: []string{"reason"}},
 		{Name: OpenPoint, Says: "what this work cannot settle; needs is decision, mechanism, access or design, criticality is high, medium or low, " +
 			"goes_to is an issue (#12), a later chapter (chapter 6), backlog or person", Needs: []string{"point", "problem", "needs", "why_not", "proposal", "criticality"},
 			Optional: []string{"goes_to"}},

@@ -14,35 +14,47 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Unrepaired gives what the reviewer said in the last report of the gate that is committed, while nobody handed a repair over: with
-// "failed", or with fixes that have no word yet, a new preparation comes before a new word (F61.d). "" when the report may end.
-func Unrepaired(x sio.IO, gate Step) (string, error) {
+// LastSaid gives what the reviewer said in the last report of the gate that is committed; false for a gate that nobody reviewed.
+func LastSaid(x sio.IO, gate Step) (said wstate.Said, ok bool, err error) {
+	said, _, ok, err = lastSaid(x, gate)
+	return said, ok, err
+}
+
+// lastSaid is LastSaid; repaired says that a preparation is newer than that report.
+func lastSaid(x sio.IO, gate Step) (said wstate.Said, repaired, ok bool, err error) {
 	if _, err := x.VCS.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
-		return "", nil
+		return said, false, false, nil
 	}
 	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
 	if err != nil {
-		return "", err
+		return said, false, false, err
 	}
 	for _, c := range vc.Marks(cs) {
 		id := c.Trailers.Get(vc.TrailerStep)
 		if slices.Contains(gate.Inputs, id) {
-			return "", nil
+			repaired = true
 		}
 		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || c.Trailers.Get(wstate.TrailerReview) != "" {
 			continue
 		}
 		f, err := wstate.AtCommit(x.VCS, c.ID)
 		if err != nil {
-			return "", err
+			return said, false, false, err
 		}
-		p, _, err := wstate.Proposal(gate.Holds, f)
-		if p.Word == wstate.Failed || p.Word == wstate.WithFixes && len(p.Unanswered()) == len(p.Fixes) {
-			return p.Words(), err
-		}
-		return "", err
+		said, _, err = wstate.Proposal(gate.Holds, f)
+		return said, repaired, err == nil, err
 	}
-	return "", nil
+	return said, false, false, nil
+}
+
+// Unrepaired gives what the reviewer said in the last report of the gate that is committed, while nobody handed a repair over: with
+// "failed", or with fixes that have no word yet, a new preparation comes before a new word (F61.d). "" when the report may end.
+func Unrepaired(x sio.IO, gate Step) (string, error) {
+	p, repaired, ok, err := lastSaid(x, gate)
+	if ok && !repaired && (p.Word == wstate.Failed || p.Word == wstate.WithFixes && len(p.Unanswered()) == len(p.Fixes)) {
+		return p.Words(), nil
+	}
+	return "", err
 }
 
 // BlessStep records the bless of the person on the step id in a project without issues: a commit with the lines that the merge

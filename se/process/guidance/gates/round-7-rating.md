@@ -18,4 +18,5 @@ Write the open points into a section "Open points", or the word none. The sectio
   passes only when no point says `person` or nothing. SE brings a point for a later chapter back at the gate of that chapter, and
   takes no chapter that is not later or has no gate.
 
+Give each point of an earlier gate that the preparation leaves open a row again, with its name and a new place to go.
 Give each open question of the notes a row there, with the name of its note: SE takes a sentence elsewhere for no answer.

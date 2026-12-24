@@ -105,7 +105,15 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return refuse(state.Places(s)+" says nothing of these points for chapter "+chapterOf(g)+": "+strings.Join(lack, "; "),
 			`write each into a section "Points from earlier chapters", with done, dropped or open and where one sees it`)
 	}
-	open, settle, err := learn.OpenNotes(x)
+	last, reviewed, err := state.LastSaid(x, g)
+	if err != nil {
+		return refuse("the last review of "+g.ID+" cannot be read ("+err.Error()+")", "se state")
+	}
+	var open []notes.Open
+	settle := func() error { return nil }
+	if !reviewed || last.Word == wstate.Failed { // after another word the repair is no new preparation: a note that came since is for the next gate
+		open, settle, err = learn.OpenNotes(x)
+	}
 	if err != nil {
 		return refuse("the open notes cannot be read ("+err.Error()+")", "se status starts SE")
 	}
@@ -290,22 +298,8 @@ func count(n int, what string) string {
 // stateWord is what became of a point.
 var stateWord = regexp.MustCompile(`(?i)\b(done|dropped|open)\b`)
 
-// hasName says whether a text has the name of the note id as a word: n-2 is not in n-21.
-func hasName(text, id string) bool {
-	return regexp.MustCompile(`(?:^|[^A-Za-z0-9-])` + regexp.QuoteMeta(id) + `(?:[^A-Za-z0-9-]|$)`).MatchString(text)
-}
-
-// becameOf gives what a text says that became of the point of the gate on one line, "gate-5 OP2: done": done, dropped or open; "" for
-// nothing. The last line that says it counts.
-func becameOf(text, gate, point string) string {
-	form, out := regexp.MustCompile(`\b`+gate+`\b.*\b`+point+`\b`), ""
-	for _, l := range strings.Split(text, "\n") {
-		if w := stateWord.FindString(l); w != "" && form.MatchString(l) {
-			out = strings.ToLower(w)
-		}
-	}
-	return out
-}
+// hasName says whether a text has the name of the note id as a word.
+func hasName(text, id string) bool { return wordAt(text, id) >= 0 }
 
 // earlier gives the points that the reports of the other gates send to the chapter and that text does not name with their
 // state on one line: "gate-5 OP2: ...".
@@ -324,7 +318,7 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 			if p.Chapter() != chapter {
 				continue
 			}
-			if becameOf(text, g.ID, p.ID) == "" {
+			if w, _ := became(text, g.ID+" "+p.ID); w == "" {
 				out = append(out, g.ID+" "+p.ID)
 			}
 		}
@@ -353,6 +347,12 @@ func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 			return refuse(p.ID+" of "+state.Places(g)+" goes to "+p.Disposition+", which is no later chapter with a gate, so nobody would ask for it again", "name a later chapter that has a gate, an issue or backlog")
 		}
 	}
+	if lack, err := stillOpen(x, g, model, points); err != nil {
+		return refuse("the points of the earlier gates cannot be read ("+err.Error()+")", "check their folders")
+	} else if len(lack) > 0 {
+		return refuse(state.Places(g)+" has no row in its table \"Open points\" for these points, which the preparation leaves open: "+strings.Join(lack, ", "),
+			"write a row for each with its name, and a new place to go")
+	}
 	var lack []string
 	for _, in := range g.Inputs {
 		r, _, err := settled(x, in)
@@ -361,7 +361,7 @@ func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 		}
 		for _, id := range questions(r) {
 			if !slices.ContainsFunc(points, func(p msg.OpenPoint) bool {
-				return hasName(strings.Join([]string{p.Point, p.Problem, p.WhyNot, p.Proposal}, " | "), id)
+				return hasName(cells(p), id)
 			}) {
 				lack = append(lack, id)
 			}
@@ -372,4 +372,34 @@ func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 			`write a row for each with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
 	}
 	return nil
+}
+
+// cells gives the texts of a point on one line.
+func cells(p msg.OpenPoint) string {
+	return strings.Join([]string{p.Point, p.Problem, p.WhyNot, p.Proposal}, " | ")
+}
+
+// stillOpen gives the points of earlier gates for the chapter of g that its preparation leaves open and that have no row among points:
+// their old place is this gate, so they need a new one.
+func stillOpen(x sio.IO, g state.Step, model []state.Step, points []msg.OpenPoint) ([]string, error) {
+	prep := ""
+	for _, s := range model {
+		if slices.Contains(g.Inputs, s.ID) {
+			text, err := outputOf(x, s)
+			if err != nil {
+				return nil, err
+			}
+			prep += text + "\n"
+		}
+	}
+	all, err := earlier(x, model, chapterOf(g), "")
+	return slices.DeleteFunc(all, func(name string) bool {
+		w, _ := became(prep, name)
+		return w != "open" || slices.ContainsFunc(points, func(p msg.OpenPoint) bool { return namesAll(cells(p), name) })
+	}), err
+}
+
+// namesAll says whether the text has each word of the name.
+func namesAll(text, name string) bool {
+	return !slices.ContainsFunc(strings.Fields(name), func(w string) bool { return !hasName(text, w) })
 }

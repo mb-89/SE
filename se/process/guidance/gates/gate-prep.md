@@ -15,6 +15,8 @@ The template `se-std/step/gate-preparation` has the form of the output: `se doc 
 5. End the preparation with `se`: SE names each open note. Give each one its answer, with the person, in the file that SE
    names. An open question goes to the reviewer: name its note in the section Handover.
 6. List each point of an earlier gate for this chapter in a section "Points from earlier chapters": done, dropped or open.
+   List there too what is done of the backlog, each with its name and its issue or commit: `gate-5 OP1: done, #12`, or `n-12: done, 3f2a91c`.
+   SE shows it at this gate once more, and then no more.
 7. A reviewer opens no other chapter. So write into the section Handover what they need from there: the goals and the value
    propositions that the chapter serves, what earlier chapters ask of it, and each open point of the last review with its state.
 8. List each item with a link to the output that shows it. Then the gate starts a reviewer with a fresh context.
