@@ -39,8 +39,14 @@ func hostParts(door *localdoor.Socket) map[string]host.Part {
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
-	parts["clock"], parts["judge"] = clockpart.Run, remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
+	parts["clock"], parts["judge"] = clockPart, remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
 	return parts
+}
+
+// clockPart is the part of the clock.
+func clockPart(h host.Host) (func(), error) {
+	clockpart.Run(h.Each)
+	return func() {}, nil
 }
 
 // theSentinel gives the part of the sentinel, with its questions to the checks and to the tests.
