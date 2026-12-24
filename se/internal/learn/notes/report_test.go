@@ -112,6 +112,27 @@ func TestNoReportForEmptySession(t *testing.T) {
 	}
 }
 
+// F54.c: a note that is left to the next retro needs no field, and the report that names it leaves it open.
+// serves: F54.c
+func TestANoteLeftToTheRetroIsNotDeleted(t *testing.T) {
+	left := workerNotes()[:1]
+	r, _ := Draft("WP-12", left)
+	r.Entries[0].Disposition = ForRetro
+	h := hubkit.New(t, instance)
+	h.Script(putCall(t))
+	if fs, err := (Reporter{Port: h.Port(), List: private.Public()}).File(r, left); err != nil || len(fs) != 0 {
+		t.Fatalf("%v %v", rules(fs), err)
+	}
+	if got := sent(h, LocalName); len(got) != 0 {
+		t.Errorf("the note is gone: %+v", got)
+	}
+	for text, want := range map[string]bool{"form form/context: no climate": true, "form pugh: no unit": true, "form a team": false, "form x:": false, "the form pugh: no unit": false} {
+		if OfForm(text) != want {
+			t.Errorf("%q: %v", text, !want)
+		}
+	}
+}
+
 // putCall is the scripted items/put of the field report of WP-12, with the reply of the Items element.
 func putCall(t *testing.T) hubkit.Call {
 	t.Helper()

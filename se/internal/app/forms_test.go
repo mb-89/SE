@@ -224,7 +224,8 @@ func TestAFormMayBeLeftOut(t *testing.T) {
 	x, seed, ask := formed(t)
 	before(t, x, seed, "5.3", "5.2")
 	_, out, _ := run(x, "", "5.2")
-	for _, w := range []string{"made ch5/spikes/sp1.md ", "se doc create se-std/form/spike ch5/spikes/sp2.md", `write "Skipped: <why>" in ch5/spikes/skipped.md`} {
+	for _, w := range []string{"made ch5/spikes/sp1.md ", "se doc create se-std/form/spike ch5/spikes/sp2.md", `write "Skipped: <why>" in ch5/spikes/skipped.md`,
+		"; fill it from what the project says, and ask the person only what that does not answer, then se 5.2", `se note "form form/spike: <what it lacks>"`} {
 		if !strings.Contains(out, w) {
 			t.Errorf("se 5.2 does not say %q: %q", w, out)
 		}

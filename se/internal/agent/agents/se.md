@@ -36,6 +36,9 @@ When the person gives you a problem or tells you to do something, in an SE proje
   `se <step> --decided "<what>" --yes "<their words>"`. Never write a yes that they did not say. A yes is for this step only.
 - In every other step, work to the end after the answer, without another question. Do not ask the person to approve the text you wrote. There are two exceptions: a decision that nobody
   foresaw and that is hard to undo, and a new requirement with no example.
+- When `se <step>` makes a form, as it does from chapter 5 on, fill it yourself from what the project says. Ask only what
+  that does not answer. A question that the form itself should have is a gap: keep it with
+  `se note "form <name>: <what it lacks>"` and go on. The next retro reads it, and no gate asks for it.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
   example of your own and go on. "Yes" to your proposal makes it the person's.

@@ -6,8 +6,10 @@ package notes
 // when a forge is there, and its notes are deleted from the note stores and from notes/open.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -29,6 +31,15 @@ const (
 // OpenPoint is the disposition of a note that stays open: its entry is an open point in the one shape (msg.OpenPoint).
 const OpenPoint = "open point"
 
+// ForRetro is the disposition of a note that no gate settles: it stays open, and the next retro takes it.
+const ForRetro = "retro"
+
+var ofForm = regexp.MustCompile(`^form \S+: \S`)
+
+// OfForm says whether the note with the text names a gap in the form of a step, as SE tells the agent to write it: "form <name>: <what
+// it lacks>". Such a note is ForRetro, and nobody is asked.
+func OfForm(text string) bool { return ofForm.MatchString(text) }
+
 // Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, those it may
 // have, and the values its field state takes (none: it has no state).
 type Disposition struct {
@@ -40,7 +51,7 @@ type Disposition struct {
 }
 
 // Dispositions gives the dispositions table (LN1.4, the person's change at bless: "keep the possible dispositions
-// dynamic"). A row added or removed here changes no other code. Every note gets one; no note stays open.
+// dynamic"). A row added or removed here changes no other code. Every note gets one; only one that is ForRetro stays open.
 func Dispositions() []Disposition {
 	return []Disposition{
 		{Name: "learning", Says: "a learning (DEC-U29)", Needs: []string{"wrong", "fix", "owner", "place", "state"},
@@ -48,6 +59,7 @@ func Dispositions() []Disposition {
 		{Name: "applied", Says: "done already", Needs: []string{"reason"}},
 		{Name: "dropped", Says: "not worth doing", Needs: []string{"reason"}},
 		{Name: "backlogged", Says: "parked in backlog.md (DEC-U74)", Needs: []string{"reason"}},
+		{Name: ForRetro, Says: "it stays open, and the next retro reads it", Optional: []string{"reason"}},
 		{Name: OpenPoint, Says: "what this work cannot settle; needs is decision, mechanism, access or design, criticality is high, medium or low, " +
 			"goes_to is an issue (#12), a later chapter (chapter 6), backlog or person", Needs: []string{"point", "problem", "needs", "why_not", "proposal", "criticality"},
 			Optional: []string{"goes_to"}},
@@ -221,7 +233,7 @@ func (r Report) Render() string {
 	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
 	for _, d := range Dispositions() {
-		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))
+		b.WriteString("- " + d.Name + " (" + d.Says + "): " + cmp.Or(strings.Join(d.Needs, ", "), "no field"))
 		if len(d.Optional) > 0 {
 			b.WriteString("; it may have " + strings.Join(d.Optional, ", "))
 		}
@@ -404,7 +416,7 @@ func (rp Reporter) put(r Report) error {
 	return err
 }
 
-// close deletes every reported note from notes/local, then from notes/open: no note is left (LN1.4).
+// close deletes every reported note from notes/local, then from notes/open: only what waits for the retro is left (LN1.4).
 func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	session := map[string]string{}
 	for _, n := range notes {
@@ -412,6 +424,9 @@ func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	}
 	var done []string
 	for _, e := range r.Entries {
+		if e.Disposition == ForRetro {
+			continue
+		}
 		if _, err := rp.Port.Call(LocalName, &msg.Note{Op: "delete", ID: e.Note, Session: session[e.Note]}); err != nil {
 			return err
 		}

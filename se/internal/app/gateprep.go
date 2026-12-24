@@ -58,6 +58,43 @@ func settled(x sio.IO, prep string) (notes.Report, []byte, error) {
 	return r, b, err
 }
 
+// forRetro gives those of the open notes that wait for the next retro, so that no gate asks for them: a note on a gap in a form, and
+// each that the preparation of a gate left to the retro. The report r of the preparation that runs counts before the others.
+func forRetro(x sio.IO, open []notes.Open, r notes.Report) (map[string]bool, error) {
+	names, err := x.Files.List(strings.TrimSuffix(state.GateNotes, "/"))
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil, err
+	}
+	said := map[string]string{}
+	for _, name := range names { // unbatched: a small file for each gate
+		prep, notesOf := strings.CutPrefix(strings.TrimSuffix(name, ".md"), "notes-")
+		if !notesOf || prep == r.At {
+			continue
+		}
+		old, _, err := settled(x, prep)
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range old.Entries {
+			if e.Disposition == notes.ForRetro {
+				said[e.Note] = notes.ForRetro
+			}
+		}
+	}
+	for _, e := range r.Entries {
+		if e.Disposition != "" {
+			said[e.Note] = e.Disposition
+		}
+	}
+	out := map[string]bool{}
+	for _, n := range open {
+		if said[n.ID] == notes.ForRetro || said[n.ID] == "" && n.Path == "" && notes.OfForm(n.Text) {
+			out[n.ID] = true
+		}
+	}
+	return out, nil
+}
+
 // questions gives the notes of the report that stay an open question.
 func questions(r notes.Report) []string {
 	var out []string
@@ -107,6 +144,11 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if err != nil {
 		return refuse(notesPath(s.ID)+" cannot be read: "+why(err), "write it as SE drafted it")
 	}
+	waits, err := forRetro(x, open, r)
+	if err != nil {
+		return refuse("the notes of an earlier gate in "+state.GateNotes+" cannot be read ("+why(err)+")", "write them as SE drafted them")
+	}
+	open = slices.DeleteFunc(open, func(n notes.Open) bool { return waits[n.ID] })
 	var blank, texts []string
 	var now notes.Report // the entries of the open notes: those of an earlier preparation stand in the file and count no more
 	var list []*msg.Note
@@ -168,17 +210,20 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if lack := slices.DeleteFunc(slices.Clone(asks), func(id string) bool { return strings.Contains(text, id) }); len(lack) > 0 {
 		return refuse(state.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each in the section Handover")
 	}
-	if len(open) == 0 {
-		return same, nil
-	}
 	return func(a cli.Answer) cli.Answer {
 		if a = same(a); a.Kind != cli.Done {
+			return a
+		}
+		if len(waits) > 0 {
+			a.Result += "\n" + count(len(waits), "note") + map[bool]string{true: " stays", false: " stay"}[len(waits) == 1] + " open for the next retro"
+		}
+		if len(open) == 0 {
 			return a
 		}
 		if err := keepSettled(x, g, open, now); err != nil { // the store deletes each text for good
 			return a.Warn("the notes stay open: cannot keep what they said ("+err.Error()+")", "se "+s.ID+" names them again at the next preparation")
 		}
-		if err := settle(); err != nil {
+		if err := settle(open); err != nil {
 			return a.Warn("cannot close the settled notes ("+err.Error()+")", "se "+s.ID+" names them again at the next preparation")
 		}
 		a.Result += "\n" + count(len(open), "note") + " settled, " + count(len(asks), "open question") + " for " + g.ID +

@@ -111,7 +111,8 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if err != nil { // the step takes a file of any form
 		return a.Warn("cannot make the file of the step from the form "+s.Form+" ("+err.Error()+")", "write the file by hand, or run se "+s.ID+" again")
 	}
-	return cli.Result(s.Label() + ": run (" + from + "): made " + file + " from the form " + s.Form + "; answer its questions, then se " + s.ID +
+	asks = append(asks, `the form lacks something that it should have? go on, and keep it for the retro: se note "form `+s.Form+`: <what it lacks>"`)
+	return cli.Result(s.Label() + ": run (" + from + "): made " + file + " from the form " + s.Form + "; fill it from what the project says, and ask the person only what that does not answer, then se " + s.ID +
 		state.WithYou(s) + done + "\n" + strings.Join(append(asks, state.Traces(s)...), "\n"))
 }
 

@@ -9,7 +9,7 @@ You run a retro for SE. You look and report. You change nothing: you have no too
    report. Its answer names the folder of the report.
 2. Read the report. Start with `manifest.md` and `what-we-change.md`, then `notes.md`, "Your notes", when it is there.
 3. Judge what the measures cannot tell. Each note in "Your notes" gives a finding with `note: <its id>`, or an entry with only
-   `note` and `what`, which says why none is needed. The report took the notes, and they are deleted: it is the one place that keeps them. A note that corrects an agent is a finding of the class "Corrections without a rule", with the
+   `note` and `what`, which says why none is needed. The report took the notes, and they are deleted: it is the one place that keeps them. A note `form <name>: ...` is a gap in that form: a finding of the class "Gaps in a form". A note that corrects an agent is a finding of the class "Corrections without a rule", with the
    action "make it a rule". Read the code and the documents where a finding needs evidence.
 4. Give your findings to `se_retro` as `findings`, all in one call. They join the report. When it refuses, correct what
    it names and give all of them again.

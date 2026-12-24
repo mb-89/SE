@@ -136,6 +136,33 @@ func TestASecondPreparationKeepsTheFirstNotes(t *testing.T) {
 	}
 }
 
+// F61.g, F54.c: a note on a gap in a form waits for the next retro and is no question at a gate, and so does a note that somebody left
+// to the retro. Both stay open, and the next gate does not ask for them again. An earlier answer that is no answer now counts for nothing.
+// serves: F61.g, F54.c
+func TestANoteLeftToTheRetroStaysOpen(t *testing.T) {
+	open := map[string]string{"n-1": "form form/context: it has no place for the climate", "n-2": "the examples took long", "n-3": "form a team"}
+	x, write := gates(t, open, true)
+	const report = "docs/gates/notes-5.2.md"
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over")
+	refuses(t, x, "", "5.2", "2 notes open before gate-5: n-2: the examples took long; n-3: form a team")
+	b, _ := x.Files.Read(report)
+	filled := strings.Replace(string(b), "## n-2\n\ndisposition:", "## n-2\n\ndisposition: retro", 1)
+	write(report, strings.Replace(filled, "## n-3\n\ndisposition:", "## n-3\n\ndisposition: applied\nreason: it is there", 1))
+	ends(t, x, "", "5.2", "1 note settled, 0 open questions for gate-5")
+	if len(open) != 2 || open["n-1"] == "" || open["n-2"] == "" {
+		t.Fatalf("open: %v; want the two for the retro", open)
+	}
+	write("ch6/a/a.md", "the next chapter")
+	ends(t, x, "", "6.1", "committed")
+	write("ch6/gate-prep/p.md", "the chapter is handed over")
+	ends(t, x, "", "6.2", "2 notes stay open for the next retro")
+	if len(open) != 2 {
+		t.Errorf("the second gate closed a note of the retro: %v", open)
+	}
+}
+
 // F61.e: a point of gate 5 for chapter 6 comes back at the preparation of gate 6, with its state; one for chapter 7 does not.
 func TestPointsForALaterChapter(t *testing.T) {
 	x, write := gates(t, nil, true)
