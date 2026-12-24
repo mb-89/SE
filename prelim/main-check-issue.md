@@ -121,4 +121,9 @@ Bottom line: the check of the development branch comes to main first, and nothin
 | ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
 
+### After the merge, for the agent
+
+Start the workflow `check` by hand once on main. The merges of the flow tool start no run there, so the caches of main would stay empty. Each new
+branch would then install the browser again, and a machine on Windows could come close to its 14 minutes.
+
 Bottom line: built on the branch, and not yet run on GitHub.
