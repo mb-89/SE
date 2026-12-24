@@ -57,6 +57,16 @@ func TestRealLines(t *testing.T) {
 	if _, err := l.Ask([]byte("hang"), 200*time.Millisecond); !errors.As(err, &late) {
 		t.Errorf("a process that hangs: %v", err)
 	}
+	go func() { _, _ = l.Ask([]byte("hang"), 2*time.Second) }()
+	for end := time.Now().Add(10 * time.Second); l.turn.TryLock(); time.Sleep(time.Millisecond) { // until it has the turn
+		l.turn.Unlock()
+		if time.Now().After(end) {
+			t.Fatal("the ask does not begin")
+		}
+	}
+	if b, err := l.Ask([]byte("next"), time.Second); err != nil || !strings.HasPrefix(string(b), "next ") {
+		t.Errorf("an ask that waited 2 s for its turn, with 1 s for itself: %q %v", b, err)
+	}
 	l.Idle = 50 * time.Millisecond
 	ask("d")
 	for end := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {

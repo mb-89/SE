@@ -486,6 +486,7 @@ func Errors() []Entry {
 		{ID: errid.ToolfileAnswer, Name: "toolfile.answer", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: errid.ToolfileLate, Name: "toolfile.late", Level: "error", Fixed: "the part that answers cannot go on"},
 		{ID: errid.ToolfileNode, Name: "toolfile.node", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: errid.ToolfileBusy, Name: "toolfile.busy", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: errid.VcGit, Name: "vc.git", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: errid.VcOwner, Name: "vc.owner", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: errid.VcNoRepository, Name: "vc.no-repository", Level: "error", Fixed: "what the command needs is not there"},

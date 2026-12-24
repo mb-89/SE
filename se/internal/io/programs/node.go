@@ -72,9 +72,8 @@ type running struct {
 }
 
 // Ask gives the process one line and gives the line that it answers. A process that takes longer than limit is ended
-// (*sio.Late). The next ask starts a new one.
+// (*sio.Late); the wait for the ask before it counts for nothing. The next ask starts a new one.
 func (l *Lines) Ask(line []byte, limit time.Duration) ([]byte, error) {
-	begin := time.Now()
 	l.turn.Lock()
 	defer l.turn.Unlock()
 	p, err := l.start()
@@ -82,7 +81,7 @@ func (l *Lines) Ask(line []byte, limit time.Duration) ([]byte, error) {
 		return nil, err
 	}
 	defer l.rests()
-	t := time.AfterFunc(max(limit-time.Since(begin), 0), func() { _ = p.cmd.Process.Kill() })
+	t := time.AfterFunc(limit, func() { _ = p.cmd.Process.Kill() })
 	_, werr := p.in.Write(append(bytes.TrimRight(line, "\n"), '\n'))
 	out, err := p.out.ReadBytes('\n')
 	late := !t.Stop()

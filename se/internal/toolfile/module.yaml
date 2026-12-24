@@ -90,6 +90,12 @@ rules:
     remedy: install Node.js, then run the command again
     level: error
     fixed: what the command needs is not there
+  - id: tlf-015
+    name: toolfile.busy
+    description: The tool works on another command of the same session, and that one takes long. SE did not run the command.
+    remedy: wait for the command that the line names, then run it again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: tool file
     kind: topic
