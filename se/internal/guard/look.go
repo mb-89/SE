@@ -50,6 +50,9 @@ func (e *Element) named(a *msg.Action, runs []shell.Run) []line.Entry {
 	}
 	var out []line.Entry
 	for _, w := range e.writes {
+		if strings.HasPrefix(w.Match, ".git/") { // the hooks: the next call sets them anew
+			continue
+		}
 		in := func(text string) bool { // the first part of the path is enough: rm -rf .se
 			for i, n := 0, strings.Split(w.Match, "/")[0]; ; i += len(n) {
 				j := strings.Index(text[i:], n)

@@ -424,6 +424,9 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 		if line := setHooks(x, ev.Chat); line != "" {
 			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
 		}
+		if v := x.Harness.Version(x.Env, ev.Chat, ev.Transcript); harness.Unmarked(v) && state.Mode(x) == "SE" {
+			a = a.Warn("Claude Code "+v+" does not mark what an agent starts: SE judges the words of its git commands only, and a script passes for the person", "update Claude Code (claude update)")
+		}
 		return a
 	case "session-end":
 		return state.End(x, ev)

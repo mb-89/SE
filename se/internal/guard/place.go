@@ -44,6 +44,9 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	for _, h := range rd.Standing(at.VCS, release, at.flow) {
 		out = append(out, h.Entry)
 	}
+	if at.Unhooked {
+		out = append(out, e.unhooked(rd, rel, at)...)
+	}
 	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
 		if cause := at.Handover(); cause != "" {
 			out = append(out, line.Entry{Rule: handover, Cause: cause})

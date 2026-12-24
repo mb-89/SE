@@ -35,6 +35,8 @@ type Reading struct {
 	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
 	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
 
+	Ran []Ran // the git commands of the line, in their order (ran.go)
+
 	Unread bool // the line has too much to read
 
 	paths    []Entry // the paths of the repository a rule guards
@@ -234,6 +236,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
+		if len(args) > 1 && shell.Program(args[0]) == "git" {
+			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir})
+		}
 		if len(args) > 0 && path.Base(args[0]) == "git" {
 			writesIn := gitWritesIn(args)
 			if moved && gitAt != unknownDir && writesIn {
@@ -583,7 +588,7 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 		for _, e := range rd.paths {
 			in := inside(e)
 			folder := strings.HasSuffix(e.Match, "/")
-			if reaches(p, in) && tr.takes(path.Base(in)) && (folder || !tr.untracked) {
+			if reaches(p, in) && tr.takes(path.Base(in)) && (folder && !strings.HasPrefix(e.Match, ".git/") || !tr.untracked) {
 				add(e, e.Match)
 			}
 		}

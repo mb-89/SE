@@ -28,16 +28,30 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 		return nil, err
 	}
 	keys := schemaOf(ms)
-	var hooks sync.Once
+	var marked sync.Map // the chats whose version sets a mark: a chat keeps its version, and its transcript is read once
+	unmarked := func(x sio.IO, chat string) bool {
+		if old, known := marked.Load(chat); known {
+			return old.(bool)
+		}
+		v := x.Harness.Version(x.Env, chat, "")
+		if v != "" {
+			marked.Store(chat, harness.Unmarked(v))
+		}
+		return harness.Unmarked(v)
+	}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
-		hooks.Do(func() { setHooks(x, a.Session) }) // a call can work in a project where no session starts
+		unhooked := false
+		if guard.Line(a) && state.Mode(x) == "SE" {
+			// at each call: one can work where no session starts, and a tool can have put its own hook there since
+			unhooked = x.Install == "" || setHooks(x, a.Session) != "" || unmarked(x, a.Session)
+		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit
 			u, c, err := x.VCS.Uncommitted()
 			return open{u, c}, err
 		})
-		return guard.Place{IO: x,
+		return guard.Place{IO: x, Unhooked: unhooked,
 			Release: func() string { return releaseBranch(x, keys, a.Session) },
 			Handover: func() string {
 				o, err := uncommitted()
