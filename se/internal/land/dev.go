@@ -409,6 +409,7 @@ func (l Land) checked(x sio.IO, work string, to target, id string, untracked []s
 	case tests.Kind == cli.Refusal:
 		stop, details = append(stop, tests.Note), append(details, tests.Details...)
 	case len(stop) == 0:
+		tests.Findings = nil // they are for the push alone, and none to keep
 		return tests, ""
 	default:
 		stop = append(stop, cli.Note{Cause: cmp.Or(tests.Note.Cause, "the tests of the merged tree did not run"), Remedy: cmp.Or(tests.Note.Remedy, "se test")})
