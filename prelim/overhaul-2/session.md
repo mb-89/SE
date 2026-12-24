@@ -14,12 +14,6 @@
    run said in its own words, and what the owner would miss. Name what was not tested. Then wait: the judge may send one review for the winner. Pass it to that agent.
 6. **When a hook or a permission check refuses something,** do not go around it. Leave it out and tell the session that started you.
 
-Each commit message ends with these two lines:
+Each commit message ends with the lines for commits that your own session gives you.
 
-```
-Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01HPuFoJJtg1f3XuzLBcnzPz
-```
-
-**Files that others change now,** so stay out of them where you can: the ports in `se/internal/io/io.go`, `se/internal/land`, `se/internal/testsel`, `se/internal/checks`, `se/internal/app`.
-When you must touch one, name it when you hand in. One session renames packages for the reach (`reach.md`, cuts 1 and 2) at the same time: it moves names out of `io/vcs`, `cli`, `api` and `work/state`.
+**Files that others change now,** the session that started you names in its message. When you must touch one, name it when you hand in.

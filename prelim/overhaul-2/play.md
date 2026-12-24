@@ -47,6 +47,9 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 - **What judges found in the first groups,** so that nobody repeats it: a check that got weaker and was not named; old wording put back so that Git sees a file as moved; lines
   that only moved into tests; a reason of a person that no page shows any more; a table that is not read any more; a goroutine that reads what its caller writes. The race
   detector does not run through `se test`, so read each change of a lock twice. What an open issue names as planned stays.
+- **An error is no "nothing there".** In one winner a release went on when Git could not read the remote. No fault of the judge found it. So for each door that you ask (Git, GitHub, a
+  file, the hub), name what a failed answer stopped before, and show that it still does.
+- **A new case proves something only when it is red without your change,** or red with the fault that it is for. Run it so once.
 - **How it is counted:** lines of code are all lines, comments and empty ones too, as the tab Statistics counts. A moved file keeps its old commits for the
   reach, and a deleted one drops out. You may split a package when its callers then need less.
 - **Never cut these. Write them on your list for the owner:**
@@ -65,6 +68,15 @@ All files named here lie in `prelim/overhaul-2` on `origin/provisional/overhaul-
 **The judge's honest limit:** of three new tricks of a fresh agent it named one, pointed at one and missed one. So it does not find everything. That
 is why a doubt that you name costs you little, and a loss that comes out later takes your whole entry back.
 
+## Stage 2: pure functions and tests
+
+- **Pure first where it pays.** A function counts as pure when what it needs is handed in, and doors stay at the edge. To pass a read function along moves the read and wins nothing: hand in the content.
+- **A test goes only when another test finds the same faults.** Show it: `se test --mutate <file>::<function>` before and after, and name the pair in `cuts/`. "It is slow" is no reason. Many cases in one
+  table are fine, when each still says which one is red.
+- **Share the set-up.** In the push and release one hub for all tests, with a workspace for each world, took the processor time from 163 to 58 s, and no test went. Show that the worlds
+  stay apart: dirt planted in one is red in its own test only.
+- **Lines of tests, faults caught, seconds:** all three count. Fewer lines with fewer faults caught is out.
+
 ## Handing in
 
 1. **A full run at your last commit is green:** `se test --all`, or `npm test` in the flow tool. Without it the entry does not count. It takes 10 to 20 minutes, so
@@ -78,7 +90,7 @@ You get one review. Repair what it names and show the proof for each point, or s
 **When two tries in a row bring less than 1 %,** do not stop: take the way of another letter for the rest of the time. In the rehearsal the first
 entry stopped after 26 minutes with 15 % less. The second one went on through all ways and had fast tests: 40 % after 42 minutes. But nearly all of
 that were features. What went with no loss was about 100 of 4,937 lines. So the goal of half is very hard now, and a tenth that loses nothing is a good result.
-**Commits** end with the two lines that `session.md` names. New texts say sentinel and not guard, issue and not card, in short, simple English.
+**Commits** end with the lines for commits that your own session gives you. New texts say sentinel and not guard, issue and not card, in short, simple English.
 **When the time is over,** hand in what is green. Ask nobody and wait for
 nothing. If a guard refuses something, do not go around it: leave it out and say so.
 

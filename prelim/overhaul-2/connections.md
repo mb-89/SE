@@ -1,11 +1,13 @@
 # Contracts that force rework, and the blocks of SE
 
-**Bottom line.** Hardly any part of SE can be split off with no work: only three packages hold parts that have no link. The real find is a circle. 16 modules with 60 % of the
-program need each other, so none of them can be changed, built or tested alone. Only 36 uses hold that circle, and 11 of its 12 links are five names or fewer. Do these first:
+**Bottom line.** The circle is open: no folder of the code needs another one in a circle any more, and a test keeps it so. The parts with no link are apart, and each module has its
+contracts in a file of its own. A change now breaks at most 27 % of SE, and 48 % at the start. What is left to do:
 
-1. **Open the circle.** 12 links, most of them one name in the wrong place. No feature changes.
-2. **Part the three packages** with no link between their halves: `msg`, `io/harness`, `mcp`. Together 0.3 points of reach.
-3. **Then the contests** on the packages where parting pays most: the doors (`io`, under way), `checks`, `resolve`, `io/files`, `state`, `cli`.
+1. **Part these next:** `resolve`, `io`, `cli`, each used by 39 to 60 % of SE for different things. Together they hold about 9 points.
+2. **Leave these pairs apart:** `hub` with `module`, and `settings` with `settings/settingsfile`. Each was joined on trial, and the reach got worse.
+3. **At each overhaul,** run the matrix again (below).
+
+The rest of this page is the way there: what was found before the circle was opened.
 
 Measured at 3d80a9f4f, over 1,186 different commits of the last two weeks, with `matrix.py`.
 
@@ -51,7 +53,7 @@ Points of reach that lie between "by packages" and "by declarations". One packag
 
 One cut alone wins little: the best single one, out of `state`, 1.4 points. The way through another package stays open until several are cut. So a contest needs a plan for a few at once.
 
-## The circle of 16
+## The circle of 16, as it was
 
 `agent checks cli install items land learn lsp process release sedoc sentinel settings state testsel work`. These links close it:
 
@@ -104,10 +106,10 @@ nobody should part them further.
 
 ## Pairs that always change together
 
-| Pair | Together | Proposal |
+| Pair | Together | Reach of SE when joined, on trial |
 |---|---|---|
-| `hub` and `module` | 30 of 32 commits | Open. The session that opens the circle works out what one package would cost and win |
-| `settings` and `settings/settingsfile` | 11 of 13 | The same |
+| `hub` and `module` | 30 of 32 commits | 35.4 to 35.6 %: a module from outside would link the hub with its whole server |
+| `settings` and `settings/settingsfile` | 11 of 13 | 35.4 to 35.9 %: three parts read the file alone |
 
 ## What was not measured
 
