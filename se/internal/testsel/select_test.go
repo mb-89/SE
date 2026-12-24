@@ -54,6 +54,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	}
 	p := programs.NewFake()
 	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList})
+	p.Teach(programs.Line("go", goEnvArgs()), sio.Result{Stdout: `{"GOVERSION": "go1.27.5"}`})
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/c"})), sio.Result{Stdout: `{"ImportPath": "m/c"}`}) // no test compiles c
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hubkit.Machine(t, c) // the open findings live in the hub (CK1.5)
