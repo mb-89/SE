@@ -236,6 +236,15 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})
+	others, err := checks.Beside(x) // such as a setting that SE does not know: the project meant something, and the release would not do it
+	if err != nil {
+		return stopped(err, "read the open findings")
+	}
+	for _, f := range others { // one that names no file is of this machine
+		if f.Severity != "info" && slices.Contains(files, f.Path) {
+			open = append(open, f)
+		}
+	}
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
