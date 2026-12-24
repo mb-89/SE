@@ -57,6 +57,10 @@ func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
 		ast.Inspect(x, func(n ast.Node) bool {
 			var pkg, name string
 			switch n := n.(type) {
+			case *ast.TypeAssertExpr: // behind the gate the door is another type, so the answer would be a silent no
+				if _, field := of(n.X); slices.Contains([]string{"Files", "VCS", "OS", "Programs", "Harness", "Forge"}, field) && open[filepath.ToSlash(f)] == "" {
+					t.Errorf("%s asks what kind of door x.%s is: ask gate.As, which looks behind the gate", f, field)
+				}
 			case *ast.CallExpr:
 				if pkg, name = of(n.Fun); pkg == "gate" {
 					return false

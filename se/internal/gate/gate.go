@@ -85,6 +85,23 @@ func For(module string, x sio.IO) sio.IO {
 // Files gives the module of SE the files f, as far as its manifest names them.
 func Files(module string, f sio.Files) sio.Files { return For(module, sio.IO{Files: f}).Files }
 
+// As gives the ability T that only the door of the real machine has, such as a lock that does not wait: through the gate, where
+// the module may make the call c, and of a door with no gate too. ok is false where the door has none.
+func As[T any](door any, c Call) (t T, ok bool) {
+	if g, gated := door.(interface{ behind() (any, May) }); gated {
+		inner, may := g.behind()
+		if may(c) != nil {
+			return t, false
+		}
+		return As[T](inner, c)
+	}
+	t, ok = door.(T)
+	return t, ok
+}
+
+func (g git) behind() (any, May)    { return g.VersionControl, g.may }
+func (g system) behind() (any, May) { return g.OS, g.may }
+
 // ReadOnly ends the name of a thing that a module only reads.
 const ReadOnly = " read-only"
 
