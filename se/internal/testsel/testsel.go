@@ -86,6 +86,7 @@ type ran struct {
 	asked         []string  // what again asked for
 	listed        []listing // what go list said of each Go module
 	overTime      []string  // each package that go stopped at its time limit, with the tests that had not finished
+	xfail         []string  // each test of which its text says that it may fail
 	unknown       []string  // each selected test that gave no result and did not skip itself
 	deselected    int       // the tests that the settings of pytest leave out
 	printed       string    // all that the runner printed, when the caller wants it (extra.shows)
@@ -96,6 +97,7 @@ func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
 	r.asked, r.overTime, r.unknown = append(r.asked, o.asked...), append(r.overTime, o.overTime...), append(r.unknown, o.unknown...)
+	r.xfail = append(r.xfail, o.xfail...)
 	r.deselected += o.deselected
 	r.listed = append(r.listed, o.listed...)
 	r.printed += o.printed
@@ -166,6 +168,7 @@ type Outcome struct {
 	listed  []listing           // what go list said of each Go module, when the run asked it
 	// skipped holds the reason of each test, or case of one, that skipped itself.
 	skipped map[string]string
+	xfail   []string // each test of which its text says that it may fail
 	unknown []string // each selected test that gave no result and did not skip itself
 }
 
@@ -328,7 +331,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.skipped, o.OverTime, o.unknown, o.listed = all.built, all.asked, all.skipped, all.overTime, all.unknown, all.listed
+	o.built, o.asked, o.skipped, o.OverTime, o.xfail, o.unknown, o.listed = all.built, all.asked, all.skipped, all.overTime, all.xfail, all.unknown, all.listed
 	o.Deselected = all.deselected
 	o.Selected, o.Printed = len(o.Tests), all.printed
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {

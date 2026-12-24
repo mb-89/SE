@@ -92,18 +92,40 @@ func whole(x sio.IO, files []string, tree string, reuse bool) (Outcome, error) {
 // Covered is what a suite looked at.
 type Covered struct {
 	Ran     []string // the tests with a result
-	Skipped []string // those that skipped themselves, and the cases of one
+	Skipped []string // what gave none on purpose: a test or a case that skips itself, one that may fail, and a file for another system or tag
+	Apart   []string // the files of tests that only the command of the project runs: SE sees no test in them
+	Left    int      // the tests that the settings of pytest leave out
 }
 
-// Covers gives what the run looked at.
-func (o Outcome) Covers() Covered {
-	c := Covered{Skipped: slices.Sorted(maps.Keys(o.skipped))}
+// Covers gives what the run of the files looked at.
+func (o Outcome) Covers(x sio.IO, files []string) (Covered, error) {
+	c := Covered{Skipped: slices.Concat(slices.Sorted(maps.Keys(o.skipped)), o.xfail), Left: o.Deselected}
+	heard := map[string]bool{}
 	for _, t := range o.Tests {
+		file, _, _ := strings.Cut(t.ID, "::")
+		heard[file] = true
 		if t.Result == "pass" || t.Result == "fail" {
 			c.Ran = append(c.Ran, t.ID)
 		}
 	}
-	return c
+	for _, p := range files {
+		if heard[p] || aside.MatchString(p) || !named.MatchString(p) && !script(p) {
+			continue
+		}
+		b, err := x.Files.Read(p)
+		if err != nil {
+			return c, err
+		}
+		if !holds(p, b) || slices.ContainsFunc(c.Skipped, func(id string) bool { return strings.HasPrefix(id, p+":") }) {
+			continue
+		}
+		if path.Ext(p) == ".go" {
+			c.Skipped = append(c.Skipped, p)
+		} else {
+			c.Apart = append(c.Apart, p)
+		}
+	}
+	return c, nil
 }
 
 // Looks gives what the suite of the files looks at, green or red, with no word on what did not run. It takes the passes of a suite before.
@@ -111,7 +133,10 @@ func Looks(x sio.IO, files []string, tree string) (Covered, error) {
 	x.VCS = sio.OneLook(x.VCS)
 	langs, _ := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true, suite: around(x), extra: extra{sure: true}}, tree)
-	return o.Covers(), err
+	if err != nil {
+		return Covered{}, err
+	}
+	return o.Covers(x, files)
 }
 
 // around gives the hash of the environment, which a test can read and no hash of its files says.

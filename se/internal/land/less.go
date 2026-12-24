@@ -46,18 +46,14 @@ func rank(level string) int {
 // lacks gives what now looks at less than then.
 func lacks(then, now covers) (out []string) {
 	var gone, skipped []string
-	for _, id := range then.Ran {
-		switch {
-		case slices.Contains(now.Ran, id):
-		case slices.Contains(now.Skipped, id):
+	for _, id := range now.Skipped { // an old test or a new one: nobody saw at a release that it does not count
+		if !slices.Contains(then.Skipped, id) {
 			skipped = append(skipped, id)
-		default:
-			gone = append(gone, id)
 		}
 	}
-	for _, id := range now.Skipped { // a case of a test that runs
-		if test, _, is := cutCase(id); is && slices.Contains(then.Ran, test) && !slices.Contains(then.Skipped, id) {
-			skipped = append(skipped, id)
+	for _, id := range then.Ran {
+		if !slices.Contains(now.Ran, id) && !slices.Contains(now.Skipped, id) {
+			gone = append(gone, id)
 		}
 	}
 	count := func(ids []string, one, many string) {
@@ -65,8 +61,11 @@ func lacks(then, now covers) (out []string) {
 			out = append(out, strconv.Itoa(len(ids))+map[bool]string{true: one, false: many}[len(ids) == 1]+" ("+testsel.Brief(ids)+")")
 		}
 	}
-	count(skipped, " test is skipped now", " tests are skipped now")
+	count(skipped, " test is skipped or may fail now", " tests are skipped or may fail now")
 	count(gone, " test does not run any more", " tests do not run any more")
+	if now.Left > then.Left {
+		out = append(out, "the settings of pytest leave out "+strconv.Itoa(now.Left)+" tests, and "+strconv.Itoa(then.Left)+" then")
+	}
 	var rules []string
 	for id, was := range then.levels {
 		if is, on := now.levels[id]; !on {
@@ -89,13 +88,6 @@ func lacks(then, now covers) (out []string) {
 	return out
 }
 
-// cutCase gives the test and the case of an ID such as a_test.go::TestA/one.
-func cutCase(id string) (test, name string, is bool) {
-	file, rest, ok := strings.Cut(id, "::")
-	t, name, is := strings.Cut(rest, "/")
-	return file + "::" + t, name, ok && is
-}
-
 // lessThan compares the release with the last one that is out, than; "" for none.
 func lessThan(x sio.IO, schema state.Schema, remote string, tags []sio.Tag, log []sio.Commit, now ran) (than string, _ []string, err error) {
 	if tags, err = sent(x, remote, tags); err != nil {
@@ -109,7 +101,16 @@ func lessThan(x sio.IO, schema state.Schema, remote string, tags []sio.Tag, log 
 	if err != nil {
 		return than, nil, err
 	}
-	return than, lacks(then, now.covers), nil
+	out := lacks(then, now.covers)
+	changed, err := x.VCS.Changed(log[len(since)].ID + "..HEAD")
+	if err != nil {
+		return than, nil, err
+	}
+	apart := slices.Concat(now.covers.Apart, then.Apart)
+	if ps := slices.DeleteFunc(changed, func(p string) bool { return !slices.Contains(apart, p) }); len(ps) > 0 {
+		out = append(out, "only the test command runs the tests of "+testsel.Brief(ps)+", which changed: SE does not see whether one is skipped")
+	}
+	return than, out, nil
 }
 
 // sent gives those of the tags that are of a release which is out: the remote has them, or, with no remote, SE's record of it stands there. An

@@ -78,13 +78,18 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		}
 		return y, nil
 	}
-	defer func() { r.covers.Covered = r.Outcome.Covers() }()
+	over := func(y sio.IO) (ran, error) { // the suite in the folder of y
+		if r.Outcome, err = run(y, files, tip); err != nil {
+			return r, err
+		}
+		r.covers.Covered, err = r.Outcome.Covers(y, files)
+		return r, err
+	}
 	if !ok || x.At == nil {
 		if x, err = among(x, x); err != nil {
 			return r, err
 		}
-		r.Outcome, err = run(x, files, tip)
-		return r, err
+		return over(x)
 	}
 	dir, end, err := g.Apart(tip)
 	if err != nil {
@@ -105,8 +110,7 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 		if len(left) > 0 {
 			r.inPlace += ", with what Git does not have: " + strings.Join(left, ", ")
 		}
-		r.Outcome, err = run(x, files, tip)
-		return r, err
+		return over(x)
 	}
 	if slices.Contains(files, ".gitmodules") {
 		left = append(left, "the files of the submodules")
@@ -127,8 +131,7 @@ func suite(x sio.IO, schema state.Schema, files []string, tip string) (r ran, er
 	if t, err = among(t, t); err != nil {
 		return r, err
 	}
-	r.Outcome, err = run(t, files, tip)
-	return r, err
+	return over(t)
 }
 
 // also adds to the open findings of the folder those that only the copy has: Git does not show there what hides them.

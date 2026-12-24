@@ -407,9 +407,12 @@ func TestRealNothingRedGetsOut(t *testing.T) {
 		then  string
 		says  string
 	}{
-		{"it skips the test", map[string]string{"a_test.go": test(` t.Skip("red, later") `) + "\nfunc TestB(t *testing.T) {}\n"}, "", "1 test is skipped now (a_test.go::TestA)"},
-		{"it skips a case", map[string]string{"a_test.go": test(` t.Run("one", func(t *testing.T) { t.Skip("later") }) `) + "\nfunc TestB(t *testing.T) {}\n"}, "", "1 test is skipped now (a_test.go::TestA/one)"},
+		{"it skips the test", map[string]string{"a_test.go": test(` t.Skip("red, later") `) + "\nfunc TestB(t *testing.T) {}\n"}, "", "1 test is skipped or may fail now (a_test.go::TestA)"},
+		{"it skips a case", map[string]string{"a_test.go": test(` t.Run("one", func(t *testing.T) { t.Skip("later") }) `) + "\nfunc TestB(t *testing.T) {}\n"}, "", "1 test is skipped or may fail now (a_test.go::TestA/one)"},
 		{"it puts the test behind a tag", map[string]string{"a_test.go": "//go:build slow\n\n" + test(` t.Fatal("red") `), "b_test.go": "package m\n\nimport \"testing\"\n\nfunc TestN(t *testing.T) {}\n"}, "", "do not run any more"},
+		{"it skips a new test", map[string]string{"n_test.go": "package m\n\nimport \"testing\"\n\nfunc TestN(t *testing.T) { t.Skip(\"red, later\") }\n"}, "", "1 test is skipped or may fail now (n_test.go::TestN)"},
+		{"it puts a new test behind a tag", map[string]string{"n_test.go": "//go:build slow\n\npackage m\n\nimport \"testing\"\n\nfunc TestN(t *testing.T) { t.Fatal(\"red\") }\n"}, "", "1 test is skipped or may fail now (n_test.go)"},
+		{"it skips a test that only the command runs", map[string]string{"test/lib.js": "require('node:test')('a', {skip: true}, () => { throw 1 });\n"}, "", "only the test command runs the tests of test/lib.js, which changed"},
 		{"it takes the test command out", map[string]string{"se.yaml": settings}, "", "the test command is gone, it was sh check.sh"},
 		{"it switches a rule off", map[string]string{"se.yaml": settings + "rule.chk-030.level: {value: \"off\", why: later, by: person}\n" + command, "x.md": "See [y](gone.md).\n"}, "", "chk-030 is off"},
 		{"it switches a rule off, and tags by hand", map[string]string{"se.yaml": settings + "rule.chk-030.level: {value: \"off\", why: later, by: person}\n" + command, "x.md": "See [y](gone.md).\n"},

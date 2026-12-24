@@ -75,6 +75,9 @@ func pytestRan(stdout string) ran {
 				t.Cases = map[string]string{strings.TrimSuffix(name, "]"): res}
 			}
 			out.tests = append(out.tests, t)
+			if word == "XFAIL" || word == "XPASS" {
+				out.xfail = append(out.xfail, id)
+			}
 		} else if word == "SKIPPED" {
 			place, why, _ := strings.Cut(id, ": ")
 			_, place, _ = strings.Cut(place, "] ") // "[1] tests/test_s.py:3"

@@ -220,3 +220,25 @@ func TestATestCommandThatHangsIsEnded(t *testing.T) {
 		}
 	}
 }
+
+// A test that may fail, a test that skips itself and a file that SE runs no test of are told apart from what ran.
+func TestWhatASuiteCovers(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	p.TeachProgram("go", goPasses(new([]string), nil))
+	p.TeachProgram("pytest", func([]string, string) sio.Result {
+		return sio.Result{Stdout: "PASSED tests/test_x.py::test_a\nXFAIL tests/test_x.py::test_b - later\nSKIPPED [1] tests/test_x.py:9: later\n1 passed, 1 xfailed, 1 skipped in 0.01s\n"}
+	})
+	fs := committed(t, x, tree, map[string]string{"tests/test_x.py": "def test_a():\n    pass\n", "src/lib_test.cc": "TEST(A, B) {}\n", "a/a_windows_test.go": "package a\n\nimport \"testing\"\n\nfunc TestW(t *testing.T) {}\n"})
+	c, err := Looks(x, fs, "t1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"tests/test_x.py::test_b", "tests/test_x.py:9", "a/a_windows_test.go"} {
+		if !slices.Contains(c.Skipped, id) {
+			t.Errorf("%s is not among the skipped: %q", id, c.Skipped)
+		}
+	}
+	if !slices.Contains(c.Ran, "tests/test_x.py::test_a") || !slices.Equal(c.Apart, []string{"src/lib_test.cc"}) {
+		t.Errorf("ran %q, apart %q", c.Ran, c.Apart)
+	}
+}

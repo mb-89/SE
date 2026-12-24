@@ -18,17 +18,18 @@ func TestWhatAReleaseChecksLess(t *testing.T) {
 	for want, change := range map[string]func(c *covers){
 		"": func(c *covers) {
 			c.Ran, c.levels["chk-2"], c.env = append(c.Ran, "n_test.go::TestN"), "error", nil
-			c.Skipped = append(c.Skipped, "n_test.go::TestM") // a new one
 		},
-		"1 test is skipped now (a_test.go::TestB)":          func(c *covers) { c.Ran, c.Skipped = c.Ran[:1], append(c.Skipped, "a_test.go::TestB") },
-		"1 test is skipped now (a_test.go::TestB/one)":      func(c *covers) { c.Skipped = append(c.Skipped, "a_test.go::TestB/one") },
-		"1 test does not run any more (a_test.go::TestB)":   func(c *covers) { c.Ran = c.Ran[:1] },
-		"chk-1 is warning, it was error":                    func(c *covers) { c.levels["chk-1"] = "warning" },
-		"chk-2 is off, it was warning":                      func(c *covers) { delete(c.levels, "chk-2") },
-		"the test command is gone, it was make check":       func(c *covers) { c.command = "" },
-		"the test command is true, it was make check":       func(c *covers) { c.command = "true" },
-		"the tests run in the folder itself (release.copy)": func(c *covers) { c.folder = true },
-		"the tests get more variables (release.env): X":     func(c *covers) { c.env = append(c.env, "X") },
+		"1 test is skipped or may fail now (a_test.go::TestB)":     func(c *covers) { c.Ran, c.Skipped = c.Ran[:1], append(c.Skipped, "a_test.go::TestB") },
+		"1 test is skipped or may fail now (a_test.go::TestB/one)": func(c *covers) { c.Skipped = append(c.Skipped, "a_test.go::TestB/one") },
+		"1 test is skipped or may fail now (n_test.go::TestM)":     func(c *covers) { c.Skipped = append(c.Skipped, "n_test.go::TestM") }, // a new one
+		"the settings of pytest leave out 2 tests, and 0 then":     func(c *covers) { c.Left = 2 },
+		"1 test does not run any more (a_test.go::TestB)":          func(c *covers) { c.Ran = c.Ran[:1] },
+		"chk-1 is warning, it was error":                           func(c *covers) { c.levels["chk-1"] = "warning" },
+		"chk-2 is off, it was warning":                             func(c *covers) { delete(c.levels, "chk-2") },
+		"the test command is gone, it was make check":              func(c *covers) { c.command = "" },
+		"the test command is true, it was make check":              func(c *covers) { c.command = "true" },
+		"the tests run in the folder itself (release.copy)":        func(c *covers) { c.folder = true },
+		"the tests get more variables (release.env): X":            func(c *covers) { c.env = append(c.env, "X") },
 	} {
 		now := then()
 		change(&now)
