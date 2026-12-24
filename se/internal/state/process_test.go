@@ -66,7 +66,7 @@ func TestProjectProcessCUE(t *testing.T) {
 	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
 	got, err = Model(old, nil)
-	inst, _ := installedModel(files.NewFake(files.Rules{}), process.Small)
+	inst, _ := Model(files.NewFake(files.Rules{}), nil)
 	if err != nil || !reflect.DeepEqual(got, inst) {
 		t.Errorf("model.toml alone: %+v %v", got, err)
 	}

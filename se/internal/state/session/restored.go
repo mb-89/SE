@@ -59,8 +59,7 @@ func Restored(x sio.IO, chat string, replay Replay) (lost string, err error) {
 	}
 	if len(rs) == 0 {
 		return "", nil
-	}
-	if x.Hub == nil {
+	} else if x.Hub == nil {
 		return "", errors.New("the hub does not answer")
 	}
 	port, err := x.Hub.Port(settingsfile.ModuleName)
@@ -103,7 +102,7 @@ const typedCfg = "/se:cfg"
 // (agent/typed), with the inputs of its manifest, so no form of the line counts there and not here.
 func typedChange(tools *resolve.Registry, line string) (request string, args map[string]any, ok bool) {
 	words := cli.Fields(line)
-	if tools == nil || len(words) < 2 || words[0] != typedCfg || slices.ContainsFunc(words, cli.HelpWord) {
+	if len(words) < 2 || words[0] != typedCfg || slices.ContainsFunc(words, cli.HelpWord) {
 		return "", nil, false
 	}
 	words[0] = strings.TrimPrefix(words[0], "/se:")

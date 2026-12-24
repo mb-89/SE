@@ -10,7 +10,6 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/msg"
 	"se/internal/process"
 	wstate "se/internal/work/state"
 )
@@ -32,20 +31,26 @@ type Step struct {
 	End      string // what ends it: process.EndGreen, EndYes or EndBless
 }
 
-// Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
-func (s Step) Title() string {
+// Label is the step as the user reads it: "6.1 Interfaces", or "kickoff" when the name is the same word in another letter case.
+func (s Step) Label() string {
 	if strings.EqualFold(s.Name, s.ID) {
-		return ""
+		return s.ID
 	}
-	return s.Name
+	return strings.TrimSpace(s.ID + " " + s.Name)
 }
-
-// Label is the step as the user reads it: "6.1 Interfaces", or "kickoff" when the name is the same word.
-func (s Step) Label() string { return strings.TrimSpace(s.ID + " " + s.Title()) }
 
 // Owner gives the step of the model whose owned paths hold p, or false.
 func Owner(model []Step, p string) (Step, bool) {
-	i := slices.IndexFunc(model, func(s Step) bool { return s.Owned(p) })
+	return first(model, func(s Step) bool { return s.Owned(p) })
+}
+
+// Find gives the step id of the model, or false.
+func Find(model []Step, id string) (Step, bool) {
+	return first(model, func(s Step) bool { return s.ID == id })
+}
+
+func first(model []Step, is func(Step) bool) (Step, bool) {
+	i := slices.IndexFunc(model, is)
 	if i < 0 {
 		return Step{}, false
 	}
@@ -55,15 +60,6 @@ func Owner(model []Step, p string) (Step, bool) {
 // Owned says whether p is in the step's owned paths (wstate.OwnerOf).
 func (s Step) Owned(p string) bool { return wstate.OwnerOf(s.Owns, p) != "" }
 
-// Find gives the step id of the model, or false.
-func Find(model []Step, id string) (Step, bool) {
-	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
-	if i < 0 {
-		return Step{}, false
-	}
-	return model[i], true
-}
-
 // Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
 // process of the installation. Both are CUE, read by the process element's loader (PS1.1).
 func Model(f sio.Files, g wstate.Git) ([]Step, error) {
@@ -72,7 +68,11 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		return nil, err
 	}
 	if len(project) == 0 {
-		return installedModel(f, process.SizeOf(f, g))
+		m, faults := process.Installed(process.SizeOf(f, g)) // SE's own process in CUE, embedded in the se program (PS1.1)
+		if len(faults) > 0 {
+			return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: faults[0].Cause}
+		}
+		return steps(f, m), nil
 	}
 	folder, err := fs.Sub(project, processDir) // the remedy of a fault names the file by its name in the folder
 	if err != nil {
@@ -80,21 +80,14 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 	}
 	m, faults := process.Load(folder)
 	if len(faults) > 0 {
-		at := faults[0].Path
+		at, cause := faults[0].Path, faults[0].Cause
 		if at != "." && !strings.HasPrefix(at, processDir+"/") && !strings.HasPrefix(at, "se/process/") {
 			at = path.Join(processDir, at)
 		}
-		return nil, ProcessFault{Path: at, Cause: findingCause(faults[0]), Remedy: faults[0].Remedy, Line: faults[0].Line}
-	}
-	return steps(f, m), nil
-}
-
-// installedModel gives the process of the installation of the size (C42, C01): SE's own process in CUE, embedded in the se
-// program (PS1.1).
-func installedModel(f sio.Files, size string) ([]Step, error) {
-	m, fs := process.Installed(size)
-	if len(fs) > 0 {
-		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
+		if faults[0].Line > 0 {
+			cause = fmt.Sprintf("line %d: %s", faults[0].Line, cause)
+		}
+		return nil, ProcessFault{Path: at, Cause: cause, Remedy: faults[0].Remedy, Line: faults[0].Line}
 	}
 	return steps(f, m), nil
 }
@@ -111,14 +104,6 @@ func (e ProcessFault) Error() string { return e.Path + ": " + e.Cause }
 // Refusal gives the ID, the cause and the remedy of the refusal (C43).
 func (e ProcessFault) Refusal() (id errid.ID, cause, remedy string) {
 	return errid.StateProcess, e.Path + " cannot be read (" + e.Cause + ")", e.Remedy + "; then run the command again"
-}
-
-// findingCause is the cause of a finding of the load, with its line.
-func findingCause(f msg.Finding) string {
-	if f.Line > 0 {
-		return fmt.Sprintf("line %d: %s", f.Line, f.Cause)
-	}
-	return f.Cause
 }
 
 // steps gives the uses of a loaded process as steps.

@@ -306,8 +306,8 @@ func (t *text) entries(lines []string, at int, n *yaml.Node) (es []entry, col in
 // pair gives for each entry the value it gets, nil for one that goes, and the new entries behind each; -1 is the top.
 func pair(es []entry, n, to *yaml.Node) (was []*yaml.Node, becomes map[int][]entry) {
 	was, becomes = make([]*yaml.Node, len(es)), map[int][]entry{}
-	last := -1
 	if n.Kind == yaml.MappingNode {
+		last := -1
 		for i := 0; i < len(to.Content); i += 2 {
 			k, v := to.Content[i], to.Content[i+1]
 			j := slices.IndexFunc(es, func(e entry) bool { return e.key.Value == k.Value })
@@ -347,33 +347,32 @@ func pair(es []entry, n, to *yaml.Node) (was []*yaml.Node, becomes map[int][]ent
 			}
 		}
 	}
-	i, j := 0, 0
-	for i < len(a) || j < len(b) {
-		x, y := i, j
-		for (x < len(a) || y < len(b)) && !(x < len(a) && y < len(b) && a[x] == b[y]) {
-			if y == len(b) || x < len(a) && long[x+1][y] >= long[x][y+1] {
-				x++
-			} else {
-				y++
-			}
-		}
-		if x-i == y-j {
-			for ; i < x; i, j = i+1, j+1 {
-				was[i], last = to.Content[j], i
-			}
-		} else {
-			if x > i {
-				last = x - 1
-			}
-			for ; j < y; j++ {
-				becomes[last] = append(becomes[last], entry{val: to.Content[j]})
-			}
-			i = x
-		}
-		if i < len(a) && j < len(b) {
-			was[i], last = to.Content[j], i
+	var row [][2]int // the items that stay, by their place in both, and then the end of both
+	for i, j := 0, 0; i < len(a) && j < len(b); {
+		switch {
+		case a[i] == b[j]:
+			row = append(row, [2]int{i, j})
 			i, j = i+1, j+1
+		case long[i+1][j] >= long[i][j+1]:
+			i++
+		default:
+			j++
 		}
+	}
+	i, j := 0, 0
+	for _, at := range append(row, [2]int{len(a), len(b)}) {
+		x, y := at[0], at[1]
+		if x-i == y-j {
+			copy(was[i:x], to.Content[j:y])
+		} else {
+			for _, v := range to.Content[j:y] {
+				becomes[x-1] = append(becomes[x-1], entry{val: v})
+			}
+		}
+		if x < len(a) {
+			was[x] = to.Content[y]
+		}
+		i, j = x+1, y+1
 	}
 	return was, becomes
 }

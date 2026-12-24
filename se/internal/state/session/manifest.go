@@ -37,10 +37,9 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 		return "", nil
 	}
 	names, err := x.Files.List(strings.TrimSuffix(docsDir, "/"))
-	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) {
-			return "", nil
-		}
+	if errors.Is(err, sio.ErrNotFound) {
+		return "", nil
+	} else if err != nil {
 		return "", err
 	}
 	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(later, docsDir+n) })
@@ -102,11 +101,10 @@ func list(x sio.IO, model []state.Step, step state.Step, later []string) (string
 			at++
 		}
 	}
-	for _, d := range order {
-		out = slices.Insert(out, at, docLine(d, docs[d])+eol)
-		at++
+	for i, d := range order {
+		order[i] = docLine(d, docs[d]) + eol
 	}
-	text := strings.Join(out, "")
+	text := strings.Join(slices.Insert(out, at, order...), "")
 	if text == string(read) {
 		return "", nil
 	}

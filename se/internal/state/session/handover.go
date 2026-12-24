@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -144,17 +145,9 @@ func handoverLacks(text string) (out []string) {
 
 // handoverBody gives the open step, what was done and what is next (handoverParts).
 func handoverBody(st Status) string {
-	open := "none"
-	if len(st.Open) > 0 {
-		var parts []string
-		for _, id := range st.Open {
-			parts = append(parts, id+" (changed: "+strings.Join(st.Changed[id], ", ")+")")
-		}
-		open = strings.Join(parts, "; ")
-	}
-	done := "none"
-	if len(st.Done) > 0 {
-		done = st.ranges(st.Done)
+	var open []string
+	for _, id := range st.Open {
+		open = append(open, id+" (changed: "+strings.Join(st.Changed[id], ", ")+")")
 	}
 	next := "none, the work is done"
 	if st.Flow {
@@ -162,7 +155,7 @@ func handoverBody(st Status) string {
 	} else if st.Next != nil {
 		next = st.Next.Label()
 	}
-	return "Open step: " + open + ".\nDone: " + done + ".\nNext: " + next + "."
+	return "Open step: " + cmp.Or(strings.Join(open, "; "), "none") + ".\nDone: " + cmp.Or(st.ranges(st.Done), "none") + ".\nNext: " + next + "."
 }
 
 // LastHandover gives the text of the last handover note without its front matter (F6: a session start reads it),

@@ -62,7 +62,6 @@ func goneItems(x sio.IO, step state.Step, h msg.Hold) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	has := func(id string) bool { return slices.ContainsFunc(now, func(i wstate.Item) bool { return i.ID == id }) }
 	marks, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
 	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return nil, nil
@@ -76,14 +75,14 @@ func goneItems(x sio.IO, step state.Step, h msg.Hold) ([]string, error) {
 			continue
 		}
 		was, err := x.VCS.Show(c.ID, h.In)
+		if errors.Is(err, sio.ErrNotFound) {
+			continue
+		}
 		if err != nil {
-			if errors.Is(err, sio.ErrNotFound) {
-				continue
-			}
 			return nil, err
 		}
 		for _, i := range wstate.ItemTexts(h, string(was)) {
-			if !has(i.ID) && !slices.Contains(gone, i.ID) {
+			if !slices.Contains(gone, i.ID) && !slices.ContainsFunc(now, func(n wstate.Item) bool { return n.ID == i.ID }) {
 				gone = append(gone, i.ID)
 			}
 		}

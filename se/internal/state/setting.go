@@ -179,10 +179,10 @@ func (s Schema) closest(name string) []string {
 	}
 	of := map[string][]string{} // a dotted start -> the keys that start with it
 	for _, k := range keys {
-		parts := strings.Split(k, ".")
-		for i := range parts {
-			start := strings.Join(parts[:i+1], ".")
-			of[start] = append(of[start], k)
+		for i, c := range k + "." {
+			if c == '.' {
+				of[k[:i]] = append(of[k[:i]], k)
+			}
 		}
 	}
 	for _, start := range spelling.Closest(name, slices.Sorted(maps.Keys(of))) {
