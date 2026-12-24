@@ -80,7 +80,7 @@ func TestCommandsWithAFault(t *testing.T) {
 			check:   func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},
 	} {
 		t.Run(name, func(t *testing.T) {
-			faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+			faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 				x, tree, g := project(t, "work")
 				if c.given != nil {
 					c.given(tree, g)
@@ -123,6 +123,30 @@ func TestNoFaultLetsAStepWriteTheDefaultBranch(t *testing.T) {
 		a := CommitStep(d.Wrap(x), "kickoff")
 		if now, _ := g.Head("main"); a.Kind == cli.Done || now.ID != was.ID {
 			t.Errorf("%s fails, and the step is on the default branch: %+v", d.Last, a)
+		}
+	})
+}
+
+// Work that no remote has is never told as pushed: when Git does not say it, se state fails or says that nobody knows.
+func TestNoFaultTellsThatAllIsPushed(t *testing.T) {
+	faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
+		x, tree, g := project(t, "work")
+		g.InitBare("/far")
+		if err := errors.Join(g.AddRemote("origin", "/far"), g.Push("origin", "main")); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+		if _, err := g.CommitAll("work", false); err != nil {
+			t.Fatal(err)
+		}
+		_ = tree.Seed(UnderWayPath, []byte("branch: work\n"))
+		st, err := ReadStatus(d.Wrap(x))
+		if _, _, broken := ReadUnderWay(d.Wrap(x).Files); err == nil && (st.Local == "" || broken != nil && !strings.Contains(st.Local, faults.Err.Error())) {
+			t.Errorf("%s fails, and the state says %q of the push", d.Last, st.Local)
+		}
+		tree.Delete(UnderWayPath)
+		if st, err := ReadStatus(d.Wrap(x)); err == nil && st.Local == "" && !strings.HasSuffix(d.Last, "Branch") {
+			t.Errorf("%s fails, and the state says nothing of the push", d.Last)
 		}
 	})
 }

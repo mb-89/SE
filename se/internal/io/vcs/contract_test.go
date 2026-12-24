@@ -718,6 +718,22 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})
+	t.Run("the remote of a push", func(t *testing.T) {
+		r := make(t)
+		for _, c := range []struct{ key, value, want string }{
+			{"", "", ""}, {"branch.main.remote", "a", "a"}, {"remote.pushDefault", "b", "b"}, {"branch.main.pushRemote", "c", "c"},
+		} {
+			if c.key != "" {
+				r.config(c.key, c.value)
+			}
+			if got, err := r.g.PushRemote("main"); err != nil || got != c.want {
+				t.Fatalf("with %s: %q %v, want %q", c.key, got, err, c.want)
+			}
+		}
+		if _, err := make(t).norepo(t).PushRemote("main"); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
+		}
+	})
 	t.Run("a hook of SE", func(t *testing.T) {
 		r := make(t)
 		set := func(g sio.VersionControl, name, script string) (string, error) {

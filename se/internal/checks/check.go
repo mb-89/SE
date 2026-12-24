@@ -21,6 +21,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/learn/retro"
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
 )
@@ -352,7 +353,11 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 	res, err := unfolded(x, chat, ps, tree, whole)
 	if x.Hub != nil && len(ps) > 0 {
 		// Without an answer there is no owner, and one that comes later reads each file after this run.
-		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+		var r *msg.Refusal
+		_, no := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+		if errors.As(no, &r) && !(r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder")) {
+			res.Missed = append(res.Missed, Missed{NotChecked: sio.NotChecked{Input: "the word of the owner of the findings (" + r.Cause + ")", Remedy: "se check --all"}, Rules: []string{"the open findings"}})
+		}
 	}
 	res.fold()
 	return res, err

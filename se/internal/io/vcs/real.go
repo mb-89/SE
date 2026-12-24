@@ -1055,6 +1055,18 @@ func (r *Real) DefaultBranch() (string, string, error) {
 	return branch, remote, nil
 }
 
+// PushRemote: see sio.VersionControl.
+func (r *Real) PushRemote(b string) (string, error) {
+	if _, err := r.where(); err != nil {
+		return "", err
+	}
+	c, err := r.config()
+	if err != nil {
+		return "", err
+	}
+	return cmp.Or(c.get("branch."+b+".pushremote"), c.get("remote.pushdefault"), c.get("branch."+b+".remote")), nil
+}
+
 // New: see sio.VersionControl.
 func (r *Real) New(dir string) (sio.VersionControl, error) {
 	if err := folder(dir); err != nil {

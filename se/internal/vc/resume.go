@@ -82,7 +82,10 @@ func (r *Report) remote(g sio.VersionControl, fetch bool) {
 	}
 	far, err := sio.WithTrailer(g, "HEAD.."+remote+"/"+branch, TrailerVersion, 0)
 	if err != nil {
-		return // the branch is not on the remote yet
+		if !errors.Is(err, sio.ErrNotFound) { // else the branch is not on the remote yet
+			r.Warning = firstLine(err)
+		}
+		return
 	}
 	for _, c := range far {
 		if cp, ok := Read(c); ok {

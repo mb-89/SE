@@ -556,10 +556,13 @@ type OpenFindings struct {
 	Known    bool
 }
 
-// Critical gives the open critical findings, SE's own failures (F10), as notes; none when they cannot be read.
+// Critical gives the open critical findings, SE's own failures (F10), as notes; one says why when they cannot be read.
 func Critical(x sio.IO) []cli.Note {
-	fs, _ := critical(x)
+	fs, err := critical(x)
 	var out []cli.Note
+	if err != nil {
+		out = append(out, cli.Note{Cause: "nobody knows the critical findings: they do not read (" + err.Error() + ")", Remedy: remedyOf(err)})
+	}
 	for _, f := range fs {
 		out = append(out, cli.Note{Cause: f.Cause, Remedy: f.Remedy})
 	}

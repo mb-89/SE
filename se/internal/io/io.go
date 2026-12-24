@@ -267,6 +267,9 @@ type VersionControl interface {
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
 	// is the branch's upstream remote, else the only remote, else "".
 	DefaultBranch() (branch, remote string, err error)
+	// PushRemote gives the remote that a push with no words sends the local branch b to; "" when no setting names one, and Git takes
+	// origin.
+	PushRemote(b string) (string, error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
 	// Cut gives a mark of where a shallow clone is cut, "" for a whole repository. A fetch that brings older commits

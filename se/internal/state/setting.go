@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -77,8 +78,21 @@ func (s *Layers) add(l layer, err error) {
 	}
 }
 
-// Unread says why a layer was skipped: its file does not read, or is no settings file. nil: each one counts.
-func (s Layers) Unread() error { return errors.Join(s.errs...) }
+// Unread says why a layer, or a value in it, was skipped: its file does not read, or is no settings file, or the value is none that
+// the key takes. nil: all of it counts.
+func (s Layers) Unread() error {
+	errs := slices.Clone(s.errs)
+	for _, l := range s.ls {
+		for _, key := range slices.Sorted(maps.Keys(l.keys)) {
+			if _, known := s.schema[key]; known {
+				if _, err := s.schema.value(key, l.keys[key], l.whys[key]); err != nil {
+					errs = append(errs, fmt.Errorf("%s: %w", l.path, err))
+				}
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
 
 // Get is the value of key in force. The value is always one to use; an error names a layer that was skipped, or
 // the unknown key.
@@ -244,7 +258,10 @@ func Restored(x sio.IO, chat string) (lost string, err error) {
 	if _, err := x.Files.Read(p); !errors.Is(err, sio.ErrNotFound) {
 		return "", nil // a file SE cannot read stays: its reader says so
 	}
-	entries, _ := x.Harness.Transcript(chat) // no transcript: nothing to rebuild
+	entries, err := x.Harness.Transcript(chat)
+	if err != nil && !errors.Is(err, harness.ErrNoTranscript) { // none: nothing to rebuild
+		return "", err
+	}
 	var tools *resolve.Registry
 	var rs []*msg.Request
 	var lines []string

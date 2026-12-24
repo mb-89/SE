@@ -174,6 +174,20 @@ func TestDefaultBranchIsRefused(t *testing.T) {
 	}
 }
 
+// While Git does not say what is checked out, no checkpoint is made: it can be the default branch.
+func TestNoCheckpointWhileGitIsSilent(t *testing.T) {
+	f, tree := repo(t)
+	if err := f.Checkout("main"); err != nil {
+		t.Fatal(err)
+	}
+	seed(t, tree, "docs/requirements/F1.md", "F1\n")
+	was, _ := f.Tip("main")
+	_, err := Commit(silent{f}, step32(), owners)
+	if now, _ := f.Tip("main"); err == nil || now != was {
+		t.Errorf("%v, and main is at %s; want a refusal, and main at %s", err, now, was)
+	}
+}
+
 // K-6 (Q19.a): a worker stops in the middle of a package; a new session finds the last checkpoint, the next step and
 // the half-written file. A worker that stops before any checkpoint loses no file either.
 // serves: Q19.a

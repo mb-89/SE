@@ -52,6 +52,7 @@ func TestAFailingGitIsAnError(t *testing.T) {
 		"Branches":      func(r *Real) (any, error) { return pair(r.Branches()) },
 		"Tips":          func(r *Real) (any, error) { tips, err := r.Tips(); return len(tips), err },
 		"DefaultBranch": func(r *Real) (any, error) { b, remote, err := r.DefaultBranch(); return b + " " + remote, err },
+		"PushRemote":    func(r *Real) (any, error) { return r.PushRemote("main") },
 		"SetHooks":      func(r *Real) (any, error) { return r.SetHooks("#!/bin/sh\n# SE's\n", "pre-push") },
 		"Shallow":       func(r *Real) (any, error) { return pair(r.Shallow()) },
 		"Checkout":      func(r *Real) (any, error) { return nil, r.Checkout("same") },

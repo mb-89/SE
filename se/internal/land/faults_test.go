@@ -35,7 +35,7 @@ func lines() []string {
 // Whatever call fails during a push, the person reads it, has every change, and the next push does the whole job.
 func TestPushWithAFault(t *testing.T) {
 	for _, remote := range []bool{true, false} {
-		faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+		faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 			x, tree, g := world(t)
 			if remote {
 				far(t, g)
@@ -117,9 +117,7 @@ func redCommand() *programs.Fake {
 
 // faulty runs the command with each fault, once and for good.
 func faulty(t *testing.T, run func(t *testing.T, d *faults.Doors)) {
-	faults.Each(t, func(d *faults.Doors) { // a test of its own closes its hub at its end: hundreds of them take gigabytes
-		t.Run("once", func(t *testing.T) { run(t, d) })
-	}, inLand)
+	faults.Each(t, run, inLand)
 	faults.Lasting(t, run)
 }
 
@@ -226,7 +224,7 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 }
 
 func TestReleaseWithAFault(t *testing.T) {
-	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+	faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
 		x, tree, g, _ := releaseWorld(t)
 		if err := g.Tag("v0.1.0", ""); err != nil {
 			t.Fatal(err)
@@ -272,6 +270,14 @@ func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
 // A settings file that does not read stops a push and a release: the defaults would count, and a rule that the person made an error
 // would be none. A push by hand goes, and says it.
 func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
+	y, _, h := world(t)
+	_ = y.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-028.level: eror\n")) // it reads, and is no level
+	if _, err := h.Commit("settings", nil, []string{"se.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(y, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-028") {
+		t.Errorf("a level that is none: %+v", a)
+	}
 	broken := func(x sio.IO, g *vcs.Fake) {
 		t.Helper()
 		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-011.level: error\nproject: [\n"))

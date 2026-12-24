@@ -89,6 +89,9 @@ func (g git) Trailed(ref string, key string) ([]sio.Commit, []string, error) {
 func (g git) Show(ref string, path string) ([]byte, error) {
 	return ask(g.may, reads("Show", ref, path), func() ([]byte, error) { return g.VersionControl.Show(ref, path) })
 }
+func (g git) PushRemote(b string) (string, error) {
+	return ask(g.may, reads("PushRemote", b), func() (string, error) { return g.VersionControl.PushRemote(b) })
+}
 func (g git) Object(name string, most int) (int64, []byte, error) {
 	return ask2(g.may, reads("Object", name), func() (int64, []byte, error) { return g.VersionControl.Object(name, most) })
 }

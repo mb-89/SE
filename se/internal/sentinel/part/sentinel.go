@@ -74,7 +74,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			p.Adds = func(rd line.Reading) []line.Entry {
 				o, err := uncommitted()
 				if err != nil {
-					return nil
+					return []line.Entry{unseen("commit", err, "git show --stat")}
 				}
 				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
 			}
@@ -89,6 +89,12 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 		}
 		return p, done
 	}), nil
+}
+
+// unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
+func unseen(act string, err error, look string) line.Entry {
+	return line.Entry{Rule: checks.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + vcs.Line(err) + ")",
+		Remedy: "look at what it takes: " + look}
 }
 
 // breaks gives sentinel.Place.Breaks over the files of x.

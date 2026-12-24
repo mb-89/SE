@@ -2,6 +2,7 @@ package vcs
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
@@ -875,6 +876,15 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 		remote = slices.Collect(maps.Keys(f.remotes))[0]
 	}
 	return branch, remote, nil
+}
+
+// PushRemote: see sio.VersionControl.
+func (f *Fake) PushRemote(b string) (string, error) {
+	defer f.lock()()
+	if !f.repo {
+		return "", ErrNoRepo
+	}
+	return cmp.Or(f.config["branch."+b+".pushRemote"], f.config["remote.pushDefault"], f.config["branch."+b+".remote"]), nil
 }
 
 // Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.

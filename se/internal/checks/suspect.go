@@ -463,8 +463,8 @@ const exitKey = "tests.exit"
 
 // ExitsRed says whether the exit code tells the result of the tests and the requirements (tests.exit on).
 func ExitsRed(x sio.IO) bool {
-	v, _ := state.Read(x, state.Schema{exitKey: "off"}, "").Get(exitKey) // the project's value: a chat does not change a CI job
-	return fmt.Sprint(v.Value) == "on" || v.Value == true
+	v, err := state.Read(x, state.Schema{exitKey: "off"}, "").Get(exitKey) // the project's value: a chat does not change a CI job
+	return err != nil || fmt.Sprint(v.Value) == "on" || v.Value == true
 }
 
 // AfterTests is what se test tells of the requirements after its run: nothing for a project with none, else one line with
