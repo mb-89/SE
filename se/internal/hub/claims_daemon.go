@@ -25,23 +25,20 @@ func holderOf(c *server.ClientInfo) string {
 }
 
 // exportClaims makes the admin account export the claim requests and the count stream.
-func exportClaims(s *server.Server) (*server.Account, error) {
+func exportClaims(s *server.Server) error {
 	admin, _ := s.LookupOrRegisterAccount(adminAccount)
 	for _, subj := range claimSubjects() {
 		if err := admin.AddServiceExport(subj, nil); err != nil {
-			return nil, err
+			return err
 		}
 	}
-	return admin, admin.AddStreamExport(countPrefix+">", nil)
+	return admin.AddStreamExport(countPrefix+">", nil)
 }
 
 // importClaims makes the workspace account acc import the claims of the admin account, with the request info
 // shared.
 func importClaims(s *server.Server, acc *server.Account) error {
-	admin, err := exportClaims(s)
-	if err != nil {
-		return err
-	}
+	admin, _ := s.LookupOrRegisterAccount(adminAccount)
 	for _, subj := range claimSubjects() {
 		if err := acc.AddServiceImport(admin, subj, subj); err != nil {
 			return err
@@ -56,7 +53,7 @@ func importClaims(s *server.Server, acc *server.Account) error {
 // serveClaims answers the claims on the admin connection nc and drops the claims of each client that disconnects,
 // heard on a connection to the system account with the token sys. It gives the stop function.
 func serveClaims(s *server.Server, nc *nats.Conn, sys string) (stop func(), err error) {
-	if _, err := exportClaims(s); err != nil {
+	if err := exportClaims(s); err != nil {
 		return nil, err
 	}
 	var ends []func()

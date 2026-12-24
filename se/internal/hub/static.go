@@ -65,13 +65,13 @@ type sub struct {
 	fn    func([]byte) []byte
 }
 
-// give gives a count to its subscribers, as the hub's exported count stream does.
-func (s *Static) give(c counted) {
+// send gives data to the subscribers of subject, as the hub does with a message and with its stream of counts.
+func (s *Static) send(subject string, data []byte) {
 	s.mu.Lock()
-	subs := slices.Clone(s.subs[c.subject])
+	subs := slices.Clone(s.subs[subject])
 	s.mu.Unlock()
 	for _, x := range subs {
-		x.fn(slices.Clone(c.data))
+		x.fn(slices.Clone(data))
 	}
 }
 
@@ -92,11 +92,11 @@ func (c *memConn) subs(subject string) ([]*sub, error) {
 }
 
 func (c *memConn) Publish(subject string, data []byte) error {
-	subs, err := c.subs(subject)
-	for _, s := range subs {
-		s.fn(slices.Clone(data))
+	if err := c.Flush(); err != nil {
+		return err
 	}
-	return err
+	c.r.send(subject, data)
+	return nil
 }
 
 func (c *memConn) Subscribe(subject string, fn func([]byte) []byte) (func(), error) {
@@ -132,7 +132,7 @@ func (c *memConn) Request(subject string, data []byte, timeout time.Duration) ([
 	if isClaim(subject) { // the hub answers the claims, with the connection as holder
 		reply, changed := c.r.claims.answer(subject, data, c.holder())
 		if changed != nil {
-			c.r.give(*changed)
+			c.r.send(changed.subject, changed.data)
 		}
 		return reply, nil
 	}
@@ -175,7 +175,7 @@ func (c *memConn) holder() string { return fmt.Sprintf("%p", c) }
 func (c *memConn) Close() {
 	defer func() {
 		for _, x := range c.r.claims.drop(c.holder()) {
-			c.r.give(x)
+			c.r.send(x.subject, x.data)
 		}
 	}()
 	c.r.mu.Lock()
