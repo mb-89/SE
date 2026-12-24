@@ -5,8 +5,9 @@
 # Code that only tests use, by folder. A fake beside its door is known by its name.
 test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks/deps, internal/msg/kit, internal/testkit, tests, tools/benchmark]
 
-# The number of functions that no program and no test tool reaches.
-most: 422
+# The number of functions that no program and no test tool reaches. An entry below adds its more: to it (a minus takes away),
+# so that two branches that move the number do not write the same line.
+most: 423
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -25,6 +26,7 @@ waiting:
       - internal/io/programs.Runner.RunRaw
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.keptPid
+  - {card: "MSG2 #2862", more: -1}
   - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.ReadInstallRaw]}
   - card: "RD1.4 #2803"
     parts:
