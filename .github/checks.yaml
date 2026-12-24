@@ -23,6 +23,11 @@ checks:
     run: cd se && GOOS=windows go vet ./...
     touches: ["*.go", go.mod]
     with: push
+  # A side tool is a Go module of its own, so the checks of se/ do not see how it builds for Windows.
+  - name: call listener
+    run: cd tools/call-listener && GOOS=windows go vet ./... && GOOS=windows go build -o /dev/null ./... && go test -count=1 ./...
+    touches: [tools/call-listener/]
+    with: push
   # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
   - name: tidy
     run: cd se && go mod tidy -diff
