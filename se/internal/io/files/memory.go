@@ -262,11 +262,10 @@ func (m *Memory) again(full string) bool {
 
 // stamp gives the stamp of the kept memory; the zero one when there is none.
 func (p place) stamp() Stamp {
-	fi, err := os.Stat(filepath.Join(p.dir, p.name))
-	if err != nil {
-		return Stamp{}
+	if fi, err := os.Stat(filepath.Join(p.dir, p.name)); err == nil {
+		return Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
 	}
-	return Stamp{Size: fi.Size(), Time: fi.ModTime().UnixNano()}
+	return Stamp{}
 }
 
 // shareMost is the most bytes of one share: it goes in a message of the hub, which holds 8 MB, as text.
@@ -459,13 +458,8 @@ func (m *Memory) End() {
 // recall counts an open, and takes in the kept memory when it is time.
 func (m *Memory) recall() bool {
 	m.mu.Lock()
-	p := m.place
-	if m.left > 0 {
-		m.left--
-	} else {
-		p = nil
-	}
-	now := p != nil && m.left == 0
+	p, now := m.place, m.place != nil && m.left == 1
+	m.left = max(m.left-1, 0)
 	m.mu.Unlock()
 	if !now {
 		return false

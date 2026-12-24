@@ -249,15 +249,21 @@ func NewReal(root string, env map[string]string) Real {
 
 // folders are the folders that hold the project's transcripts: the folder of the transcript a hook event named,
 // and the project's folder under Config.
-func (r Real) folders(at string) []string {
-	var out []string
-	if at != "" {
-		out = append(out, filepath.Dir(at))
-	}
-	if r.Config != "" && r.Root != "" {
-		out = append(out, filepath.Join(r.Config, "projects", chats.ProjectFolder(r.Root)))
+func (r Real) folders(at string) (out []string) {
+	for _, file := range []string{at, r.chat("any")} {
+		if file != "" {
+			out = append(out, filepath.Dir(file))
+		}
 	}
 	return out
+}
+
+// chat gives the file with the transcript of the chat; "" where the adapter knows no folder or chat.
+func (r Real) chat(chat string) string {
+	if chat == "" || r.Config == "" || r.Root == "" {
+		return ""
+	}
+	return filepath.Join(r.Config, "projects", chats.ProjectFolder(r.Root), chat+".jsonl")
 }
 
 func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
@@ -357,10 +363,8 @@ func (r Real) Version(env map[string]string, chat, at string) string {
 	if v, err := newest(at); err == nil {
 		return v
 	}
-	for _, d := range r.folders("") {
-		if v, err := newest(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
-			return v
-		}
+	if v, err := newest(r.chat(chat)); err == nil {
+		return v
 	}
 	return named(env)
 }
@@ -396,12 +400,11 @@ func newest(p string) (string, error) {
 }
 
 func (r Real) Transcript(chat string) ([]string, error) {
-	for _, d := range r.folders("") {
-		if b, err := os.ReadFile(filepath.Join(d, chat+".jsonl")); err == nil && chat != "" {
-			return lines(string(b)), nil
-		}
+	b, err := os.ReadFile(r.chat(chat))
+	if err != nil {
+		return nil, sio.ErrNoTranscript
 	}
-	return nil, sio.ErrNoTranscript
+	return lines(string(b)), nil
 }
 
 func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {

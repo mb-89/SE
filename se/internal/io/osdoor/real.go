@@ -90,16 +90,10 @@ func (Real) Mode(path string, mode uint32) error { return chmod(path, mode) }
 func (Real) Lines(b []byte) ([]string, error) { return sys(runtime.GOOS).lines(b), nil }
 
 // Install installs the package through apt (Linux, with sudo when SE does not run as root) or winget (Windows).
-func (r Real) Install(pkg string) error {
-	m, args := sys(runtime.GOOS).manager(pkg)
-	return r.manage(m, args)
-}
+func (r Real) Install(pkg string) error { return r.manage(sys(runtime.GOOS).manager(pkg)) }
 
 // Remove removes the package through apt or winget.
-func (r Real) Remove(pkg string) error {
-	m, args := sys(runtime.GOOS).remover(pkg)
-	return r.manage(m, args)
-}
+func (r Real) Remove(pkg string) error { return r.manage(sys(runtime.GOOS).remover(pkg)) }
 
 // Users: see sio.OS. apt says what a removal would do, and does nothing.
 func (r Real) Users(pkg string) ([]string, error) {
