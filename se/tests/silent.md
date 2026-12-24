@@ -110,7 +110,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
 | `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
-| `sentinel/part/sentinel.go Sentinel: Get, 2 times` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
+| `sentinel/part/sentinel.go Sentinel: Get` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
 | `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `sentinel/part/sentinel.go Sentinel: uncommitted` | nothing wrong | The rule of the commit says that it was not checked. |
@@ -118,9 +118,9 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/place.go outside: at.Files.Rel, 2 times` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/place.go read: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/send.go pushes: g.Branch` | no branch is checked out | The push counts for origin then, as Git does it. |
-| `sentinel/send.go sends: at.Files.Look` | the word is a text and names no file | A file that is there and does not read is refused. |
-| `sentinel/send.go sends: at.Files.Read, 2 times` | the word is a text and names no file | A file that is there and does not read is refused. |
-| `sentinel/send.go sends: g.Remotes` | the text goes to the public GitHub | It is the strict side: the text is read for private data. |
+| `sentinel/send.go goes: at.Files.Look` | the word is a text and names no file | A file that is there and does not read is refused. |
+| `sentinel/send.go goes: at.Files.Read, 2 times` | the word is a text and names no file | A file that is there and does not read is refused. |
+| `sentinel/send.go goes: g.Remotes` | the text goes to the public GitHub | It is the strict side: the text is read for private data. |
 | `sentinel/verdict.go breaks: at.Files.Rel` | the path is outside the project | The question is just that: the error is the answer. |
 | `sentinel/verdict.go breaks: e.switches` | no rule of a text is at block | The edit goes on while the settings do not read. The finding after the edit tells the break. |
 | `sentinel/verdict.go log: e.port.Call` | nothing wrong | The log marks its own gap. A verdict does not wait for it. |
