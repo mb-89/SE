@@ -155,44 +155,37 @@ func parseFilter(f string) (func(*msg.Log) bool, error) {
 			"write the filter in that form; or, not, brackets and /regular expressions/ come with the "+
 				"filter language (IT3)")
 	}
-	var terms []func(*msg.Log) bool
 	if strings.TrimSpace(f) == "" {
 		return func(*msg.Log) bool { return true }, nil
 	}
 	if strings.ContainsAny(f, "()") {
 		return nil, bad("brackets are not read yet")
 	}
+	var terms []func(*msg.Log) bool
 	for _, t := range splitAnd(f) {
 		t = strings.TrimSpace(t)
 		low := strings.ToLower(t)
-		if t == "" || low == "or" || low == "not" || strings.HasPrefix(low, "not ") || strings.Contains(low, " or ") {
-			return nil, bad("only \"and\" joins terms yet")
-		}
-		name, value, ok := strings.Cut(t, ":")
-		if !ok {
-			if strings.Contains(t, " ") {
-				return nil, bad("two words need \"and\" between them")
-			}
-			w := strings.ToLower(t)
-			terms = append(terms, func(e *msg.Log) bool { return strings.Contains(strings.ToLower(e.Text), w) })
-			continue
-		}
+		name, value, named := strings.Cut(t, ":")
 		name, value = strings.ToLower(strings.TrimSpace(name)), strings.TrimSpace(value)
-		if value == "" {
+		switch {
+		case t == "" || low == "or" || low == "not" || strings.HasPrefix(low, "not ") || strings.Contains(low, " or "):
+			return nil, bad("only \"and\" joins terms yet")
+		case !named && strings.Contains(t, " "):
+			return nil, bad("two words need \"and\" between them")
+		case !named:
+			terms = append(terms, func(e *msg.Log) bool { return strings.Contains(strings.ToLower(e.Text), low) })
+		case value == "":
 			return nil, bad("the term " + name + " has no value")
-		}
-		if name == "since" {
+		case name == "since":
 			terms = append(terms, func(e *msg.Log) bool { return e.At >= value })
-			continue
-		}
-		if !slices.Contains([]string{"time", "source", "kind", "text", "step", "tokens"}, name) {
+		case !slices.Contains([]string{"time", "source", "kind", "text", "step", "tokens"}, name):
 			return nil, bad("no field " + name)
-		}
-		if len(value) > 1 && strings.HasPrefix(value, "/") && strings.HasSuffix(value, "/") {
+		case len(value) > 1 && strings.HasPrefix(value, "/") && strings.HasSuffix(value, "/"):
 			return nil, bad("regular expressions are not read yet")
+		default:
+			re := wildcard(value)
+			terms = append(terms, func(e *msg.Log) bool { return re.MatchString(field(e, name)) })
 		}
-		re := wildcard(value)
-		terms = append(terms, func(e *msg.Log) bool { return re.MatchString(field(e, name)) })
 	}
 	return func(e *msg.Log) bool {
 		return !slices.ContainsFunc(terms, func(t func(*msg.Log) bool) bool { return !t(e) })
