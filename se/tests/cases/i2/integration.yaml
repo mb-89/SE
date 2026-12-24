@@ -5,6 +5,7 @@
   proof:
     - internal/learn::TestRaidChecks
     - internal/learn::TestRetroNamesTheSessionsOfOtherMachines
+    - tests/cases/RF.yaml::F22.vd
   note: 'the clause on a session without a field report has no test'
 - id: IT5
   source: ch6/i2/integration.yaml
@@ -12,6 +13,9 @@
   serves: [IT5, F31.a]
   proof:
     - internal/checks::TestTraceListsWhatEachPartServes
+    - internal/checks::TestItems
+    - internal/checks::TestTraceOfItems
+    - internal/checks::TestASampleProjectShowsBothBranches
 - id: IT6
   source: ch6/i2/integration.yaml
   text: 'IT6 (F4.d): given a new project made with SE 0.4.0; when the project is made; then the person runs `se/RUNME update`, which takes 0.4.1; then after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1'
@@ -50,6 +54,7 @@
     - internal/process::TestStepUsedTwiceWithDifferentParameters
     - internal/process::TestUndeclaredParameterRefused
     - internal/work/state::TestDefinitionChangeMakesUsesOutOfDate
+    - internal/process::TestDefinitionChangeTouchesEveryUse
 - id: IT9
   source: ch6/i2/integration.yaml
   text: 'IT9 (F44.c): given a work package with its design input and output in its issue body on the GitHub fake, and one requirement file in the sandbox repository; when the cockpit renders both as a view and a form, the tool schema of the requirement template is made, a data field and then a text outside the data fields change; then a commit adds a rendered view file; then the input and output exist only in the issue body, the requirement only in its file; the data field change changes the view, the form and the schema, the other change changes none; the repository holds no view, form or schema file; the commit that adds the derived file is refused with Q5'
@@ -58,7 +63,7 @@
     - internal/land::TestPushDevRefusesADerivedPage
     - internal/guard::TestGuardRefusesACommitOfADerivedPage
     - internal/state::TestCheckpointTakesNoDerivedPage
-  note: 'what stands in an issue is the flow tool''s'
+  note: 'what stands in an issue is the flow tool''s; the view, the form and the schema after a changed data field have no test'
 - id: IT10
   source: ch6/i2/integration.yaml
   text: 'IT10 (F44.d): given a requirement item with a wrong type, an unknown field and a missing required field; when the item check runs from the shell, from a hook and from the language server; then each gives the same three errors, one per field, with Q5'
@@ -74,6 +79,7 @@
   proof:
     - internal/agent/doors::TestAnAgentCannotSetTheMark
     - internal/sedoc::TestAPatchMovesNoMarkOfTheBacklog
+    - internal/checks::TestClipRemovesBranch
   note: 'the mark by the person goes through an issue (#2985); no button is tested'
 - id: IT20
   source: ch6/i2/integration.yaml
@@ -110,6 +116,7 @@
   serves: [IT32, Q17.c]
   proof:
     - internal/install::TestMissingNamesBoth
+  note: 'the use of B is an upgrade and the list; no test starts B itself'
 - id: IT34
   source: ch6/i2/integration.yaml
   text: 'IT34 (Q20): given a cloud session with no shell, and the command manifests; when each act of a person in the stories is made once, through a session command or a page; the agent tries each reserved act; then each command in the stories declares its places; each act applies; each reserved act is refused from the agent with Q5 and applies on the page'
@@ -117,6 +124,9 @@
   proof:
     - internal/resolve::TestStoryCommandsAreInOneManifest
     - internal/guard::TestAgentRefusedEachAct
+    - internal/guard::TestPersonActApplies
+    - internal/guard::TestActWithProofAllowed
+    - internal/guard::TestUnknownActorAndAct
 - id: IT35
   source: ch6/i2/integration.yaml
   text: 'IT35 (Q3.a): given a sample session on a clean machine, with a file tree snapshot outside SE''s installation and the project; when the session runs a full step with a note and a log line, a check and a push; then the check result is in the project, the note and the log line are in the person''s state folder of SE (LOG1 D1), and the push is on the remote; the rest of the file tree outside SE''s installation and the project''s repository is unchanged'

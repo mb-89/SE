@@ -413,8 +413,8 @@ func TestTables(t *testing.T) {
 	}
 }
 
-// A line that Go tests hold names them, and the runner does not get it. A changed line is open again. A name that no Go test
-// has is an error, so a proof cannot get lost.
+// A line that Go tests hold names them, and the runner does not get it. A changed line is open again. A proof that
+// proves nothing is an error: no Go test has the name, or it cannot fail. So is a run beside a proof.
 func TestAProofStandsInPlaceOfARun(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 	put := func(p, text string) {
@@ -449,22 +449,53 @@ func TestAProofStandsInPlaceOfARun(t *testing.T) {
 		return ids
 	}
 	put(StoriesDir+"/story-02-start.md", story)
-	put("se/internal/work/a_test.go", "package work\n\nfunc TestTheCap(t *testing.T) {\n}\n")
-	put("se/internal/work/a.go", "package work\n\nfunc TestNoTest(t *testing.T) {\n}\n")
+	put("se/internal/work/a.go", "package work\n\nfunc TestNoTest(t *testing.T) { t.Fatal() }\n")
+	put("se/internal/work/a_test.go", "package work\n\nfunc TestTheCap(t *testing.T) {\n\tif cap(x) == 0 {\n\t\tt.Skip()\n\t}\n\tt.Fatal()\n}\n\n"+
+		"/*\nfunc TestInAComment(t *testing.T) { t.Fatal() }\n*/\n\nfunc helper(t *testing.T) { t.Fatal() }\n\nfunc TestTwo(t *testing.T, n int) { t.Fatal() }\n\n"+
+		"func TestEmpty(t *testing.T) {\n}\n\nfunc TestLazy(t *testing.T) { _ = cap(x) }\n\nfunc TestSkips(t *testing.T) {\n\tt.Skipf(\"later\")\n\tt.Fatal()\n}\n\n"+
+		"func (s suite) TestOfAType(t *testing.T) { t.Fatal() }\n")
+	put("se/internal/work/never_test.go", "//go:build never\n\npackage work\n\nfunc TestNever(t *testing.T) { t.Fatal() }\n")
+	put("se/internal/work/b_windows_test.go", "package work\n\nfunc TestOnWindows(t *testing.T) { t.Fatal() }\n")
+	put("se/tests/cases/RF.yaml", "- {id: F1.v, status: ready, run: {cmd: se}}\n- {id: F2.v, status: pending, run: {call: pending}}\n- {id: F3.v, status: ready}\n")
 	line("c")
-	proof("internal/work::TestTheCap")
-	if got := run(); !slices.Equal(got, []string{"IT2"}) {
-		t.Errorf("the runner gets %v; want IT2 alone", got)
+	for _, name := range []string{"internal/work::TestOnWindows", "tests/cases/RF.yaml::F1.v", "internal/work::TestTheCap"} {
+		proof(name)
+		if got := run(); !slices.Equal(got, []string{"IT2"}) {
+			t.Errorf("%s: the runner gets %v; want IT2 alone", name, got)
+		}
 	}
 	line("d")
 	if got := run(); !slices.Equal(got, []string{"IT1", "IT2"}) {
 		t.Errorf("after a change of the line the runner gets %v; want IT1 again", got)
 	}
 	line("c")
-	for _, name := range []string{"internal/work::TestTheCa", "internal/work::TestNoTest", "internal/none::TestTheCap", "TestTheCap"} {
-		proof(name)
-		if _, _, _, err := Tables(tree); err == nil || !strings.Contains(err.Error(), p+":1: "+name+" is no Go test") {
-			t.Errorf("%s: %v", name, err)
+	refused := func(name, why string) {
+		t.Helper()
+		if _, _, _, err := Tables(tree); err == nil || !strings.Contains(err.Error(), p+":1: "+why) {
+			t.Errorf("%s: %v; want %q", name, err, why)
 		}
 	}
+	for name, why := range map[string]string{
+		"internal/work::TestTheCa":      "is no Go test",
+		"internal/work::TestNoTest":     "is no Go test",
+		"internal/none::TestTheCap":     "is no Go test",
+		"TestTheCap":                    "is no Go test",
+		"internal/work::TestInAComment": "is no Go test",
+		"internal/work::helper":         "is no Go test",
+		"internal/work::TestTwo":        "is no Go test",
+		"internal/work::TestOfAType":    "is no Go test",
+		"internal/work::TestEmpty":      "checks nothing",
+		"internal/work::TestLazy":       "checks nothing",
+		"internal/work::TestSkips":      "always skips",
+		"internal/work::TestNever":      "stands in a file that neither Linux nor Windows builds",
+		"tests/cases/RF.yaml::F2.v":     "is no case that runs",
+		"tests/cases/RF.yaml::F3.v":     "is no case that runs",
+		"tests/cases/RF.yaml::F4.v":     "is no case that runs",
+		"tests/cases/RG.yaml::F1.v":     "is no case",
+	} {
+		proof(name)
+		refused(name, name+" "+why)
+	}
+	put(p, "- id: IT1\n  text: 'IT1 (C1.a): given a; when b; then c'\n  proof: ['internal/work::TestTheCap']\n  run: {cmd: se}\n")
+	refused("a run and a proof", "the case has a proof and a run")
 }
