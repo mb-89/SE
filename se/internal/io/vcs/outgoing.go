@@ -215,31 +215,25 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 	if text, ok := f.tagged[strings.TrimPrefix(ref, "refs/tags/")]; ok {
 		out = append(out, sio.Sent{Commit: sio.Commit{ID: "tag " + strings.TrimPrefix(ref, "refs/tags/"), Message: text}})
 	}
-	old := f.sorted(ids)
-	slices.Reverse(old)
-	for _, id := range old {
+	for _, id := range slices.Backward(f.sorted(ids)) {
 		c, err := f.Head(id)
 		if err != nil {
 			return nil, nil, err
 		}
 		s := sio.Sent{Commit: c}
-		var before []map[string]bool
-		for _, p := range f.parents(id) {
-			had := map[string]bool{}
-			for path, b := range f.treeOf(p) {
-				for l := range strings.Lines(string(b)) {
-					had[path+"\x00"+strings.TrimSuffix(l, "\n")] = true
-				}
-			}
-			before = append(before, had)
-		}
 		tree := f.treeOf(id)
 		for _, path := range slices.Sorted(maps.Keys(tree)) {
+			had := map[string]bool{} // the lines of the parents
+			for _, p := range f.parents(id) {
+				for l := range strings.Lines(string(f.treeOf(p)[path])) {
+					had[strings.TrimSuffix(l, "\n")] = true
+				}
+			}
 			n, next := 0, 0
 			for l := range strings.Lines(string(tree[path])) {
 				n++
 				l = strings.TrimSuffix(l, "\n")
-				if slices.ContainsFunc(before, func(had map[string]bool) bool { return had[path+"\x00"+l] }) {
+				if had[l] {
 					continue
 				}
 				if size += len(l) + 1; most > 0 && size > most {

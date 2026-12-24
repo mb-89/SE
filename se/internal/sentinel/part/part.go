@@ -11,6 +11,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sentinel"
@@ -54,7 +55,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 		return func() {}
 	}
 	tests := x // what se test needs to say whether it can run the tests here
-	tests.VCS, tests.Programs = world.Git(mem, top), programs.Real{Dir: top}
+	tests.VCS, tests.Programs = mygit.Of(mem, top), programs.Real{Dir: top}
 	tests = gate.For(sentinel.ModuleName, tests)
 	stop, err := e.WithSettings(o.look).
 		Unless(func(s sentinel.Step, at sentinel.Place) string {

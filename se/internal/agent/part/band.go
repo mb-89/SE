@@ -13,7 +13,6 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	sio "se/internal/io/port"
-	"se/internal/io/vcs"
 	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/work/known"
@@ -40,7 +39,7 @@ func band(h host.Host, notes func(top string) func() statusbar.Notes, above *sta
 // below keeps the feed of the folder above the projects, for the events of a session that started there: a cloud session
 // with several repositories does. The projects are the folders one down that are of SE, or that se-flow manages. The hub
 // opens each of SE, as if a session worked there. A tool call looks only where a project can be new (statusbar.Above.Looks).
-func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
+func (c Commands) below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 	fs := world.Disk(files.Of(h.Memory), h.Env, "")
 	var queues sync.Map // the reader of the queue of each project that is not of SE, by its top folder
 	return func(event, cwd string) {
@@ -75,11 +74,11 @@ func below(h host.Host, above *statusbar.Above) func(event, cwd string) {
 			switch {
 			case !ok || x.Path != ".":
 			case x.SE:
-				hubs := vcs.In(files.Of(files.Of(h.Memory)), filepath.FromSlash(x.Top)).Dir // the name that git gives, by which the hub knows a project
+				hubs, _ := c.Top(files.Of(files.Of(h.Memory)), filepath.FromSlash(x.Top)) // the name that git gives, by which the hub knows a project
 				ps, se = append(ps, statusbar.Below{Top: hubs, Name: n}), append(se, hubs)
 			case wstate.FlowIn(list, n):
 				b := statusbar.Below{Top: x.Top, Name: n, Step: statusbar.Flow}
-				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(h.Env, filepath.FromSlash(x.Top), world.Origin(files.Of(files.Of(h.Memory)))))
+				queue, _ := queues.LoadOrStore(x.Top, known.SavedQueue(h.Env, filepath.FromSlash(x.Top), func(dir string) (string, error) { return sio.Origin(c.Git(files.Of(files.Of(h.Memory)), dir)) }))
 				if q := queue.(func() known.Waiting)(); !q.Read.IsZero() {
 					b.Counts = map[string]int{"Q": len(q.Packages)}
 				}

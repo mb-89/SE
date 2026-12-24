@@ -22,6 +22,10 @@ import (
 type Commands struct {
 	// IO gives the I/O modules of the workspace at top, as a command there has them.
 	IO func(mem *files.Memory, env map[string]string, top string) sio.IO
+	// Git opens the Git of the repository at top. Top gives the top folder of the repository that holds dir, or dir where none does;
+	// known is false where git did not say it in time.
+	Git func(mem *files.Memory, top string) sio.VersionControl
+	Top func(mem *files.Memory, dir string) (top string, known bool)
 	// Desk gives the desk of a project.
 	Desk func() Desk
 	// Prompt gives the text that SE adds to a prompt of the person in the chat; false: none. open gives the I/O modules of

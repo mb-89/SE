@@ -22,7 +22,6 @@ func raw() map[string]string {
 		"cmd/se/vcread.go":               "one Git for the workspace, which the part closes; the gate is around what it reads",
 		"internal/agent/part/door.go":    "which project a folder belongs to, before any module is asked",
 		"internal/agent/part/band.go":    "the same, for the folder above the projects",
-		"internal/agent/part/lsp.go":     "the same, for a file in the editor",
 		"internal/agent/part/part.go":    "the gate is two lines below",
 		"internal/agent/part/notes.go":   "the gate is at the end of the function",
 		"internal/pages/forms/part.go":   "whether obs is installed",
@@ -31,14 +30,14 @@ func raw() map[string]string {
 		"internal/sedoc/modules.go":      "the folder of a component that the person names (home-folder)",
 		"internal/testsel/part/part.go":  "the files wait for the background first; the gate is in startChecks",
 		"internal/work/known/queue.go":   "the queue that se-flow saved",
-		"cmd/se/modules.go":              "the Git of the work, whose part puts it behind the gate",
+		"cmd/se/modules.go":              "the Git of the work, whose part puts it behind the gate, and which project a folder belongs to, before the agent's part asks a module",
 	}
 }
 
 // A module gets the doors through the gate, which lets through what its manifest names (se/internal/gate). So no module opens one
 // by itself: the call stands in a call of the gate, or its file is in raw. The same holds for code that is of no module.
 func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
-	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "Git", "IO", "Installation", "Origin"}}
+	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "IO", "Installation"}, "mygit": {"Real", "Of"}}
 	code, open := codeOf(t), raw()
 	root, all := goFiles(t)
 	for _, f := range all {

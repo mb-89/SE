@@ -39,6 +39,7 @@ import (
 	"se/internal/module"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/process"
 	processpart "se/internal/process/part"
 	"se/internal/release"
@@ -194,7 +195,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
 		},
 		Repository: func(d string) sio.VersionControl { return vcs.Beside(top, d) },
-		Origin:     world.Origin(nil),
+		Origin:     func(d string) (string, error) { return sio.Origin(mygit.Of(nil, d)) },
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},

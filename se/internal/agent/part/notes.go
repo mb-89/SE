@@ -31,7 +31,7 @@ func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Cl
 		one.Lock()
 		defer one.Unlock()
 		if tops[top] == nil {
-			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top, told) })
+			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return c.notesIO(mem, env, top, told) })
 		}
 		return tops[top]
 	}
@@ -61,8 +61,8 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 }
 
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
-func notesIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
-	x, ok := world.IO(mem, env, top)
+func (c Commands) notesIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
+	x, ok := world.IO(mem, env, top, c.Git)
 	home := sio.Home(env)
 	x.Home, x.Install, x.Refused = home, home+"/.se", told
 	return gate.For(agent.ModuleName, x), ok

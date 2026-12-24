@@ -1,18 +1,20 @@
 # The door of Git has fewer users
 
-A change of `se/internal/io/vcs` reaches 8 % of SE, before 15 %. `land`, `work`, `work/known` and with them `app` no longer hang on it, and the hub does not either.
+A change of `se/internal/io/vcs` reaches 7 % of SE, before 15 %. `land`, `work`, `work/known`, the part of `agent` and with them `app` no longer hang on it, and the hub does not either.
 
 - **The harm that the imports prevented:** none. Each module took the whole door for one small thing.
 - **The one rule:** who builds the program opens Git, and a module gets it handed in.
 - **What is different:** `sio.IO` has one more function, `Origin`: owner/name of the GitHub origin of the repository in a folder. The queue of se-flow (`known.SavedQueue`) asks it, and no longer opens
-  Git itself. `world.Origin` gives it to the programs. `work.Part` gets the function that opens its Git from `se/cmd/se/modules.go`, with the same Git as before: no local paths.
+  Git itself. `work.Part` gets the function that opens its Git from `se/cmd/se/modules.go`, with the same Git as before: no local paths.
+- **The part of `agent`** gets two functions more from the command line, beside those that it has (`agentpart.Commands`): `Git` opens the Git of a repository, and `Top` says which repository a folder is of.
+- **`module/world` gives the files of a workspace, and `module/world/mygit` its Git.** They were one package, so who asked for a file hung on Git. `world.IO` gets the function that opens the Git.
 - **`land` asks the Git that it has for the top folder.** For a Git without that answer it took a new look with a real git. Only the double in a test is such a one, and a test started a real git by it.
   Now the folder of the call counts there. `vcs.Top` had no other user and went: it was `vcs.At(dir).Dir`.
 - **`gitwords` gives less:** the first line of an error, the two errors with their question, and the shared folder of Git. `From` stands in `Common`, its one user, and `Lines` in the door, which reads
-  Git's answers with it. The count of the reach took old changes of `port.Lines` and `port.From` for these two. So about 5 of the 10 points that went are an end of that mistake, and no gain for a person.
+  Git's answers with it. The count of the reach took old changes of `port.Lines` and `port.From` for these two. So about 5 of the 11 points that went are an end of that mistake, and no gain for a person.
 - **The program of the hub holds no Git.** It took two things from the door: the names of the variables that bind Git to a repository (`Bound`, now in `gitwords`), and the removal of old folders in the
   temp folder (`Sweep`). The module host does that now, when it starts, beside `Tidy`. The hub starts the module host, so it still happens at each start of the hub.
-- **The rule that no module opens a door past the gate** (`se/tests/modules/doors_test.go`) looks at `world.Origin` too now. `se/cmd/se/modules.go` is on its list of reasons: it opens the Git of the work, and the
+- **The rule that no module opens a door past the gate** (`se/tests/modules/doors_test.go`) looks at `mygit.Real` and `mygit.Of` in place of `world.Git`. `se/cmd/se/modules.go` is on its list of reasons: it opens the Git of the work, and the
   part of the work puts it behind the gate, as before.
 - **For whom:** a developer. A user would not notice it.
 - **What is lost:** a program that builds `sio.IO` and gives no `Origin` does not know the queue of se-flow. Both programs give it.

@@ -17,6 +17,7 @@ import (
 	"se/internal/learn"
 	"se/internal/log"
 	"se/internal/module/host"
+	"se/internal/module/world/mygit"
 	"se/internal/pages/forms"
 	"se/internal/process"
 	processpart "se/internal/process/part"
@@ -53,7 +54,8 @@ func merges(f sio.Files, g sio.VersionControl) work.Merges { return &state.Merge
 
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
-	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
+	top := func(mem *files.Memory, dir string) (string, bool) { g := vcs.In(mem, dir); return g.Dir, g.Known() }
+	return agentpart.Commands{Git: mygit.Of, Top: top, Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
 		ReleaseDue: func() func(x sio.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
 		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})

@@ -11,7 +11,6 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/releases"
-	"se/internal/io/vcs"
 	"se/internal/lsp"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -38,21 +37,21 @@ func catalog(installed fs.FS) (msg.Names, []*resolve.Manifest, error) {
 const readPause = 250 * time.Millisecond
 
 // languageServer is the server of the route lsp of the host h.
-func languageServer(h host.Host) *lsp.Server {
+func (c Commands) languageServer(h host.Host) *lsp.Server {
 	return lsp.New(lsp.Options{Version: releases.This(), Clock: clock.Real{}, Pause: readPause, Catalog: func() (msg.Names, []*resolve.Manifest, error) { return catalog(world.Modules(h.Env)) },
 		At: func(dir string) (lsp.Place, bool, bool) {
-			at := vcs.At(dir)
-			if !at.Known() { // git did not say in time
+			top, known := c.Top(nil, dir)
+			if !known { // git did not say in time
 				return lsp.Place{}, false, true
 			}
-			if at.Dir == "" {
+			if top == "" {
 				return lsp.Place{}, false, false
 			}
-			fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(files.Of(h.Memory)), h.Env, at.Dir), h.Refused)
+			fs := gate.Files(agent.ModuleName, h.Env, world.Disk(files.Of(files.Of(h.Memory)), h.Env, top), h.Refused)
 			if !sio.IsProject(fs) { // SE keeps no findings there (C13)
 				return lsp.Place{}, false, false
 			}
-			hb, ok := h.Workspace(at.Dir)
-			return lsp.Place{Top: at.Dir, Hub: hb, Files: fs}, ok, true
+			hb, ok := h.Workspace(top)
+			return lsp.Place{Top: top, Hub: hb, Files: fs}, ok, true
 		}})
 }

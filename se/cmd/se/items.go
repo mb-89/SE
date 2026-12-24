@@ -20,6 +20,7 @@ import (
 	"se/internal/items/index"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -112,7 +113,7 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 			if err != nil {
 				return nil, err
 			}
-			return world.Git(mem, top).Follow(w), nil // the parts then share a look at the tree
+			return mygit.Real(mem, top).Follow(w), nil // the parts then share a look at the tree
 		}
 	}
 	stop, err := index.Keep(o)
