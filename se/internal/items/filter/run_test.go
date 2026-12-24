@@ -147,6 +147,9 @@ func TestRunErrorDoesNotMatch(t *testing.T) {
 	if got := matches(t, "priority > 2"); got != "a.md" {
 		t.Errorf("a comparison of a text with a number: %q", got)
 	}
+	if got := matches(t, "note.keys().isEmpty()"); got != "" { // note is no object that SE lists
+		t.Errorf("a method of an object on note: %q", got)
+	}
 }
 
 // R4: a function or field that SE does not run is refused with its place.
