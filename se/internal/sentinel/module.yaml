@@ -248,7 +248,7 @@ rules:
     expects: each item ID was taken from the ID service (se id)
   - id: chk-027
     name: trace.look
-    description: What rests on a story, a use case or a requirement fits the text it has now. A finding says that this text changed since the last push, and that the named use case, requirement or test is still the one of then.
+    description: What rests on a story, a use case or a requirement fits the text it has now. A finding says that this text changed since the last push, and that the named use case, requirement or test is still the one of then. A design or a work package follows the text at once - there the finding is an information for the agent, which asks nobody and stops nothing.
     remedy: change what the finding names; when it fits as it is, se fits <id> --why "<reason>"; when a person must decide the new text, put it into an issue, then se fits <id> --issue <number>. Only such a place waits for the yes of the person, se fits --yes
     level: error
     expects: what rests on a text was looked at after the text changed
@@ -818,7 +818,7 @@ help:
     see: [cfg get]
   - topic: suspect
     kind: term
-    text: A suspect is an item that is out of date. Something that it rests on has changed, and nobody has looked at the item since. It is up to date again when it is changed too, or when you say that it still fits.
+    text: A suspect is an item that is out of date. Something that it rests on has changed, and nobody has looked at the item since. It is up to date again when it is changed too, or when an agent or you say that it still fits. A design and a work package are no suspects - they change with the text at once.
     see: [trace, fits]
   - topic: sentinel
     kind: term

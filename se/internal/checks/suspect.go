@@ -330,6 +330,14 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 			for _, r := range rows {
 				lines = append(lines, "  "+r)
 			}
+			change, shown := followers(open)
+			lines = append(lines, followLines(change, looksAsked)...)
+			if len(shown) > 0 {
+				lines = append(lines, unwanted)
+			}
+			for _, r := range shown {
+				lines = append(lines, "  "+r)
+			}
 		}
 		more, err := parts(x, g)
 		if err != nil {
@@ -341,7 +349,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		lines = append(lines, "SE keeps no test results and no looks here: this is no SE project. A file se.yaml at the top of the repository, empty or not, makes it one")
 	}
 	a := cli.Result(strings.Join(lines, "\n"))
-	if ExitsRed(x) && (len(open) > 0 && len(names) == 0 || slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State != StateFine })) {
+	if ExitsRed(x) && (len(todo(open))+len(preparedOf(open)) > 0 && len(names) == 0 || slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State != StateFine })) {
 		a.Exit = 1
 	}
 	return a
@@ -441,6 +449,29 @@ func lookLines(ls []Look, shown int) []string {
 	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
 }
 
+// unwanted begins what an agent shows the person of a design or a work package that follows a changed text.
+const unwanted = "a consequence that nobody wanted, says the agent; it stops nothing:"
+
+// followLines names the designs and the work packages that follow a changed text, at most shown.
+func followLines(ls []Look, shown int) []string {
+	if len(ls) == 0 {
+		return nil
+	}
+	out := []string{fmt.Sprintf("form follows function: change these %d with the text, and ask nobody:", len(ls))}
+	if len(ls) == 1 {
+		out[0] = "form follows function: change this one with the text, and ask nobody:"
+	}
+	for i, l := range ls {
+		if i == shown {
+			out = append(out, fmt.Sprintf("  %d more; se check --trace names the next ones", len(ls)-i))
+			break
+		}
+		f, kind := l.finding(), kindName(l.At.Kind)
+		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kind, place(f), strings.TrimPrefix(f.Cause, kind+" "), f.Remedy))
+	}
+	return out
+}
+
 func place(f Finding) string {
 	if f.Line > 0 {
 		return f.Path + ":" + itoa(f.Line)
@@ -515,11 +546,19 @@ func LookText(x sio.IO) string {
 		return ""
 	}
 	res, ok := askOwner(x, "", map[string]any{"looks": true})
-	if !ok || len(todo(res.Looks)) == 0 { // what waits for the person is no work of the agent
+	if !ok {
 		return ""
 	}
+	follow, _ := followers(res.Looks)
+	lines := followLines(follow, looksPrompt)
+	if len(todo(res.Looks)) == 0 { // what waits for the person is no work of the agent
+		if len(lines) > 0 {
+			lines[0] = "se: a text changed. Form follows function: change what rests on it at once, and ask nobody."
+		}
+		return strings.Join(lines, "\n")
+	}
 	return "se: a text changed, and what rests on it was not looked at again. Do these with what the person asks for, one after the " +
-		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(lookLines(todo(res.Looks), looksPrompt), "\n")
+		"other, and tell the person. The next step opens when one is done.\n" + strings.Join(append(lookLines(todo(res.Looks), looksPrompt), lines...), "\n")
 }
 
 // few names the first three of the ids and counts the rest.

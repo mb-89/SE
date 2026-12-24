@@ -127,6 +127,15 @@ type Report struct {
 	Result
 	Blocking []Finding
 	Waits    string // the looks that wait for the yes of the person, with what the agent says of each; "" for none
+	Shown    string // the consequences of a changed text that nobody wanted, as an agent says; they stop nothing. "" for none
+}
+
+// Tell adds to the answer of a push what it shows the person and stops for nothing, and the missing inputs.
+func (r Report) Tell(a cli.Answer) cli.Answer {
+	if r.Shown != "" {
+		a = a.Warn(unwanted+" "+r.Shown, "read the issue; the push does not wait for it")
+	}
+	return r.Result.Tell(a)
 }
 
 // Count gives the number of findings of the severity.
@@ -232,10 +241,13 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 	if head, rows := preparedLines(open); len(rows) > 0 {
 		r.Waits = head + ": " + strings.Join(rows, "; ")
 	}
+	if _, shown := followers(open); len(shown) > 0 {
+		r.Shown = strings.Join(shown, "; ")
+	}
 	if severity, on := level(state.Read(x, Settings(), chat), lookRule, ""); on {
 		for _, l := range open {
 			f := l.finding()
-			if l.Prepared != "" { // it waits for the person, who reads it with the work
+			if l.Prepared != "" || l.Follows { // it waits for the person, who reads it with the work, or for nobody
 				r.Found = append(r.Found, f)
 				continue
 			}
@@ -369,7 +381,7 @@ func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, er
 			if !on {
 				continue
 			}
-			if f.Rule != lookRule || f.Severity != "info" { // a prepared look waits for the person, at no other level
+			if f.Rule != lookRule || f.Severity != "info" { // what waits for the person, or follows with nobody asked, has no other level
 				f.Severity = severity
 			}
 			s, err := Shape(f)

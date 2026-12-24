@@ -421,6 +421,9 @@ func traceOf(g *graph, open []Look) *msg.Trace {
 		}
 	}
 	for _, l := range open {
+		if l.Follows { // it is about to change, and nobody has to look at it
+			continue
+		}
 		tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
 	}
 	return tr

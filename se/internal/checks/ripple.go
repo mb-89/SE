@@ -23,7 +23,10 @@ import (
 // The ripple of a change (stories 3 and 3.2). When the text of a node changed, each node that rests on it is open: look
 // again. Only what rests on it directly is open: when a requirement follows its use case, its own text changed, and that
 // opens the look at its tests. When it still fits, the ripple ends there. The looks are for what a person wants and for its
-// tests: a story, a use case, a requirement, a test. A design, a work package and code get none, for there a look was seldom right.
+// tests: a story, a use case, a requirement, a test. Code gets none.
+//
+// A design and a work package follow the text: form follows function. They are an information for the agent (Follows), which asks
+// nobody and stops nothing. The person sees only a consequence that nobody wanted, which the agent puts into an issue.
 //
 // Two states count, and none between them: the last push, and now. A place that rests on a changed text is open while the place
 // itself is what it was at the last push. So a place that changed before the text did, in the same work, counts as looked at. Nothing
@@ -55,6 +58,8 @@ type Look struct {
 	// number of the issue in which the new text waits.
 	Prepared string `json:"prepared,omitempty"`
 	Issue    string `json:"issue,omitempty"`
+	// Follows says that At is a design or a work package: it follows On with nobody asked, and it is no suspect.
+	Follows bool `json:"follows,omitempty"`
 }
 
 // textHash is the short hash of a text, as the trailer names it.
@@ -332,14 +337,15 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 		followed := false
 		for _, e := range g.below[on] {
 			at, to := g.nodes[e.to], n.as(e)
-			if !at.looked() || h.before(to) == "" { // no part of the looks, or it names a facet that did not change
+			follows := at.follows() && e.why == whyServes
+			if !at.looked() && !follows || h.before(to) == "" { // no part of the looks, or it names a facet that did not change
 				continue
 			}
 			was, said, err := h.fits(at, to)
 			if err != nil {
 				return nil, err
 			}
-			l := Look{At: at, On: to, Was: was, Why: e.why, Prepared: said.prepared, Issue: said.issue}
+			l := Look{At: at, On: to, Was: was, Why: e.why, Prepared: said.prepared, Issue: said.issue, Follows: follows}
 			switch {
 			case was == "":
 				followed = followed || at.Kind == kindTest && said.what == ""
@@ -371,6 +377,12 @@ func (h *past) open(g *graph, moved map[int]bool) ([]Look, error) {
 // looked says whether the node takes part in the looks: what a person wants, in each form of it, and its tests.
 func (n Node) looked() bool { return n.wants() || n.Kind == kindTest }
 
+// follows says whether the node is a design or a work package. A plan is none: it lists IDs, and says nothing of them.
+// Nor is a row of a table that no page and no kind calls a design: there it would be one of many, such as the list of all packages.
+func (n Node) follows() bool {
+	return stage(n.Kind) == stage(items.KindDesign) && n.Kind != kindPlan && n.Kind != ""
+}
+
 // sameTest is what a test keeps when it moves to another file: its name and its lines.
 func (n Node) sameTest() string { return n.Name + "\n" + n.Hash }
 
@@ -379,7 +391,7 @@ func (h *past) same(n Node) bool {
 	if !h.changed[n.Path] {
 		return true
 	}
-	if n.wants() {
+	if n.wants() || n.follows() {
 		was, ok := h.texts[n.ID]
 		return ok && was.Hash == n.Hash
 	}
@@ -528,6 +540,17 @@ func (l Look) finding() Finding {
 		why = l.Why
 	}
 	on := l.On.name()
+	if l.Follows {
+		f := Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: "info",
+			Cause: fmt.Sprintf("%s %s rests on %s, whose text changed from %q to %q", kindName(l.At.Kind), name, on, was, now),
+			Remedy: fmt.Sprintf(`change %s with it: form follows function; or say that it holds: se fits %[2]s --why "<reason>"; show the person only a consequence that nobody wanted: se fits %[2]s --issue <number>`,
+				name, quoted(l.At.ID))}
+		if l.Prepared != "" {
+			f.Cause += "; a consequence that nobody wanted, says the agent: " + l.Prepared
+			f.Remedy = "read issue #" + l.Issue + "; it stops nothing"
+		}
+		return f
+	}
 	if l.Prepared != "" {
 		return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: "info",
 			Cause:  fmt.Sprintf("%s waits for the yes of the person: %s %s, whose text changed from %q to %q; the agent says: %s", name, why, on, was, now, l.Prepared),
@@ -927,13 +950,28 @@ func sayYes(x sio.IO, names []string) cli.Answer {
 	return cli.Result(head + ": " + looksOf(closedOf(open, left)) + " closed; " + openLine(left)).Report(lookFindings(left, slices.Concat(open, left))...)
 }
 
-// preparedOf gives the looks that wait for the yes of the person; todo gives the others.
+// preparedOf gives the looks that wait for the yes of the person; todo gives the others. What follows is in neither.
 func preparedOf(ls []Look) []Look {
-	return slices.DeleteFunc(slices.Clone(ls), func(l Look) bool { return l.Prepared == "" })
+	return slices.DeleteFunc(slices.Clone(ls), func(l Look) bool { return l.Prepared == "" || l.Follows })
 }
 
 func todo(ls []Look) []Look {
-	return slices.DeleteFunc(slices.Clone(ls), func(l Look) bool { return l.Prepared != "" })
+	return slices.DeleteFunc(slices.Clone(ls), func(l Look) bool { return l.Prepared != "" || l.Follows })
+}
+
+// followers gives the designs and work packages that follow a changed text: those that the agent has to change, and what it says of
+// those with a consequence that nobody wanted.
+func followers(ls []Look) (change []Look, shown []string) {
+	for _, l := range ls {
+		switch {
+		case !l.Follows:
+		case l.Prepared == "":
+			change = append(change, l)
+		case !slices.Contains(shown, l.Prepared):
+			shown = append(shown, l.Prepared)
+		}
+	}
+	return change, shown
 }
 
 // waitLine says how many looks wait for the yes of the person; "" for none.
@@ -957,7 +995,10 @@ func (p fitsPart) close(n string, open []Look, by string) (what string, tr sio.T
 		switch n {
 		case l.At.ID, l.At.Name:
 		case l.On.ID: // the changed item itself, whole
-			if below = append(below, l.At.ID); by == "agent" || p.issue != "" {
+			if !l.Follows {
+				below = append(below, l.At.ID)
+			}
+			if by == "agent" || p.issue != "" {
 				continue
 			}
 			at, itself, l.On.part = n, true, ""

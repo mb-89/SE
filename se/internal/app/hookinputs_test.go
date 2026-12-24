@@ -405,6 +405,15 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	if got := ask(); got != "" { // a look was open, and the change of the test closes it
 		t.Errorf("the test follows the text: %q", got)
 	}
+	_ = tree.Seed("docs/design/D1.md", []byte("---\nid: D1\nkind: element\nserves: [R1]\n---\n\nA cap of 15.\n"))
+	if _, err := x.VCS.Commit("the design", sio.Trailers{{Key: "SE-Push-Dev", Value: "2"}}, []string{"."}); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 25 euros\n- R2: no test\n"))
+	_ = tree.Seed("tests/test_fee.py", []byte("# serves: R1\ndef test_max():\n    assert fee(24) == 25\n"))
+	if got := ask(); !strings.HasPrefix(got, "se: a text changed. Form follows function: change what rests on it at once, and ask nobody.\n  element (docs/design/D1.md:7): D1 rests on R1") {
+		t.Errorf("the design does not follow yet: %q", got)
+	}
 	if err := x.Files.Remove("se.yaml", "settings"); err != nil {
 		t.Fatal(err)
 	}

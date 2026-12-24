@@ -73,7 +73,7 @@ func pushed(t *testing.T, x sio.IO) {
 	}
 }
 
-// openLooks gives "R1<UC1" for each open look, in the order of work.
+// openLooks gives "R1<UC1" for each open look, in the order of work, without what follows with nobody asked (following).
 func openLooks(t *testing.T, x sio.IO) string {
 	t.Helper()
 	ls, err := Looks(x)
@@ -82,9 +82,33 @@ func openLooks(t *testing.T, x sio.IO) string {
 	}
 	var out []string
 	for _, l := range ls {
+		if l.Follows {
+			continue
+		}
 		at := l.At.short() + "<" + l.On.ID
 		if l.Prepared != "" { // it does not fit, and waits for the yes of the person
 			at += "?"
+		}
+		out = append(out, at)
+	}
+	return strings.Join(out, " ")
+}
+
+// following gives "D1<R1" for each design and work package that follows a changed text, with a "!" when an agent shows a consequence.
+func following(t *testing.T, x sio.IO) string {
+	t.Helper()
+	ls, err := Looks(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, l := range ls {
+		if !l.Follows {
+			continue
+		}
+		at := l.At.ID + "<" + l.On.ID
+		if l.Prepared != "" {
+			at += "!"
 		}
 		out = append(out, at)
 	}
@@ -449,6 +473,74 @@ func TestWhoSaidThatItFits(t *testing.T) {
 	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, want) {
 		t.Errorf("%s", a.Result)
 	}
+}
+
+// Form follows function: a design and a work package that rest on a changed requirement are named to the agent as an information. Nobody
+// is asked, nothing stops, and the item is no suspect. It ends when it changed in the same work, or with the word of an agent. Code gets
+// none, nor does a design that rests on the requirement through another one.
+// serves: F37.c
+func TestADesignFollowsItsRequirement(t *testing.T) {
+	x, write, commit := chain(t)
+	write("docs/design/D2.md", "---\nid: D2\nkind: element\nserves: [D1]\n---\n\nThe display shows the fee.\n")
+	write("docs/packages/WP1.md", "---\nid: WP1\nkind: package\nserves: [R1]\n---\n\nBuild the cap.\n")
+	write("docs/list.md", "| ID | Work | Serves |\n|---|---|---|\n| WP2 | A row of a list, which nobody calls a design | R1 |\n")
+	commit("a package")
+	pushed(t, x)
+	write("docs/requirements.md", strings.Replace(chainReq, "at most 15 euros", "at most 20 euros", 1))
+	write("tests/test_fee.py", strings.Replace(chainTst, "== 15", "== 20", 1))
+	commit("the cap and its test")
+	x.Env = map[string]string{"SE_CHAT": "c1"}
+	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
+	follow := func(when, want string) {
+		t.Helper()
+		if got := following(t, x); got != want {
+			t.Errorf("%s: %q follow; want %q", when, got, want)
+		}
+		wantOpen(t, x, when, "")
+		g, ls, err := looksIn(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tr := traceOf(g, ls); len(tr.Suspects) != 0 {
+			t.Errorf("%s: suspects %v", when, tr.Suspects)
+		}
+		r, err := Blocking(x, []string{"docs/requirements.md"})
+		if err != nil || r.Waits != "" || slices.ContainsFunc(r.Blocking, func(f Finding) bool { return f.Rule == lookRule }) {
+			t.Errorf("%s: a push waits for %q, blocked by %v, %v", when, r.Waits, r.Blocking, err)
+		}
+		if shown := strings.Contains(want, "!"); shown != (r.Shown != "") {
+			t.Errorf("%s: a push shows %q", when, r.Shown)
+		}
+	}
+	follow("the cap changed", "D1<R1 WP1<R1")
+	ls, _ := Looks(x)
+	i := slices.IndexFunc(ls, func(l Look) bool { return l.At.ID == "D1" })
+	want := Finding{Rule: lookRule, Path: "docs/design/D1.md", Line: 7, Severity: "info",
+		Cause:  `element D1 rests on R1, whose text changed from "costs at most 15 euros" to "costs at most 20 euros"`,
+		Remedy: `change D1 with it: form follows function; or say that it holds: se fits D1 --why "<reason>"; show the person only a consequence that nobody wanted: se fits D1 --issue <number>`}
+	if f := ls[i].finding(); f != want {
+		t.Errorf("got  %+v\nwant %+v", f, want)
+	}
+	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, "form follows function: change these 2 with the text, and ask nobody:\n  element (docs/design/D1.md:7): D1 rests on R1") {
+		t.Errorf("se check --trace: %s", a.Result)
+	}
+	if a := Fits(x, []string{"WP1", "--why", "it names no cap"}); a.Kind != cli.Done || a.Result != "WP1 still fits R1: 1 look closed; nothing is open" {
+		t.Errorf("%+v", a)
+	}
+	follow("the package fits", "D1<R1")
+	if a := Fits(x, []string{"D1", "--issue", "7"}); a.Kind != cli.Done || a.Result != "D1 does not fit R1, see issue #7; nothing is open" {
+		t.Errorf("%+v", a)
+	}
+	follow("nobody wanted this", "D1<R1!")
+	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, "a consequence that nobody wanted, says the agent; it stops nothing:\n  D1 does not fit R1, see issue #7") {
+		t.Errorf("se check --trace: %s", a.Result)
+	}
+	x.Env = nil
+	if a := Fits(x, []string{"--yes"}); a.Kind != cli.Refusal || a.Note.Cause != "nothing waits for your yes" {
+		t.Errorf("it needs a yes: %+v", a)
+	}
+	write("docs/design/D1.md", strings.Replace(chainDes, "with a cap", "with a cap of 20", 1))
+	follow("the design changed too", "")
 }
 
 // agentChain is the chain with a new price in the use case, and an agent that works on it.
@@ -884,7 +976,7 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, f := range o.Findings {
-			if f.Rule == lookRule {
+			if f.Rule == lookRule && f.Severity != "info" {
 				out = append(out, f.Path)
 			}
 		}
@@ -1147,7 +1239,7 @@ func TestAFitOfOneTestLeavesTheOthers(t *testing.T) {
 				t.Fatal(err)
 			}
 			var open []string
-			for _, l := range ls {
+			for _, l := range todo(ls) {
 				open = append(open, l.At.ID)
 			}
 			slices.Sort(open)
