@@ -13,6 +13,7 @@ import (
 	"se/internal/process"
 	"se/internal/sedoc"
 	"se/internal/settings"
+	"se/internal/tally"
 	wstate "se/internal/work/state"
 	"se/std"
 )
@@ -117,8 +118,8 @@ func Steps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return stop
 	}
-	still, err := p.Watch(wstate.Name, func(v sio.Value) {
-		now, gates := wstate.StepsOf(v)
+	still, err := p.Watch(tally.Name, func(v sio.Value) {
+		now, gates := tally.StepsOf(v)
 		maps.Copy(now, gates)
 		mu.Lock()
 		defer mu.Unlock()

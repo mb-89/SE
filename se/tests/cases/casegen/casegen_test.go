@@ -457,9 +457,10 @@ func TestAProofStandsInPlaceOfARun(t *testing.T) {
 		"func (s suite) TestOfAType(t *testing.T) { t.Fatal() }\n")
 	put("se/internal/work/never_test.go", "//go:build never\n\npackage work\n\nfunc TestNever(t *testing.T) { t.Fatal() }\n")
 	put("se/internal/work/b_windows_test.go", "package work\n\nfunc TestOnWindows(t *testing.T) { t.Fatal() }\n")
+	put("tools/listener/a_test.go", "package main\n\nfunc TestBeside(t *testing.T) { t.Fatal() }\n")
 	put("se/tests/cases/RF.yaml", "- {id: F1.v, status: ready, run: {cmd: se}}\n- {id: F2.v, status: pending, run: {call: pending}}\n- {id: F3.v, status: ready}\n")
 	line("c")
-	for _, name := range []string{"internal/work::TestOnWindows", "tests/cases/RF.yaml::F1.v", "internal/work::TestTheCap"} {
+	for _, name := range []string{"internal/work::TestOnWindows", "../tools/listener::TestBeside", "tests/cases/RF.yaml::F1.v", "internal/work::TestTheCap"} {
 		proof(name)
 		if got := run(); !slices.Equal(got, []string{"IT2"}) {
 			t.Errorf("%s: the runner gets %v; want IT2 alone", name, got)
@@ -481,6 +482,8 @@ func TestAProofStandsInPlaceOfARun(t *testing.T) {
 		"internal/work::TestNoTest":     "is no Go test",
 		"internal/none::TestTheCap":     "is no Go test",
 		"TestTheCap":                    "is no Go test",
+		"../tools/listener::TestBesid":  "is no Go test",
+		"../tools/none::TestBeside":     "is no Go test",
 		"internal/work::TestInAComment": "is no Go test",
 		"internal/work::helper":         "is no Go test",
 		"internal/work::TestTwo":        "is no Go test",

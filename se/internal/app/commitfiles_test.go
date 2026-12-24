@@ -146,6 +146,42 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 	}
 }
 
+// The hook of a push stops what a commit took where nobody looked.
+func TestAPushByTheAgentLooksAtItsFiles(t *testing.T) {
+	x, tree, git, _ := guarded(t, "{}\n")
+	git.InitBare("/o.git")
+	if err := errors.Join(git.AddRemote("origin", "/o.git"), git.Push("origin", "main"), git.Fetch("origin", "main")); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("handover.md", []byte("# H\n"))
+	id, err := git.CommitAll("a commit that no hook saw", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var said strings.Builder
+	if code := gitHook(x, []string{"sent", "origin", id, strings.Repeat("0", 40)}, strings.NewReader(""), &said); code != 1 || !strings.Contains(said.String(), "git.handover: ") {
+		t.Errorf("a handover goes out: %d %q", code, said.String())
+	}
+	said.Reset()
+	if code := gitHook(x, []string{"sent", "origin", id, id}, strings.NewReader(""), &said); code != 0 || said.Len() > 0 {
+		t.Errorf("the remote has it: %d %q", code, said.String())
+	}
+	if code := gitHook(x, []string{"sent", "/elsewhere.git", id, ""}, strings.NewReader(""), &said); code != 1 || !strings.Contains(said.String(), "git.handover: ") {
+		t.Errorf("no remote has it, so it is new at any place: %d %q; want a refusal", code, said.String())
+	}
+	on, _ := git.Branch()
+	if err := errors.Join(git.Push("origin", on), git.Fetch("origin", on)); err != nil {
+		t.Fatal(err)
+	}
+	said.Reset()
+	if code := gitHook(x, []string{"sent", "/elsewhere.git", id, ""}, strings.NewReader(""), &said); code != 0 || !strings.Contains(said.String(), "never fetched") || strings.Contains(said.String(), "a join") {
+		t.Errorf("another remote has it, so this place can have it too: %d %q; want a warning", code, said.String())
+	}
+	if code := gitHook(x, []string{"sent", "origin", "nothing", ""}, strings.NewReader(""), &said); code != 2 {
+		t.Errorf("a commit that Git does not know: %d; want 2, so the hook says that nobody judged it", code)
+	}
+}
+
 // heavy is a Git with one blob of the size, whose text it does not give.
 type heavy struct {
 	sio.VersionControl

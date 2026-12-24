@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -12,10 +13,21 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/items"
 	"se/internal/msg"
 )
+
+// namedList is goList with the names and the imports of the packages, as go gives them.
+func namedList() string {
+	list := strings.NewReplacer(`"GoFiles"`, `"Name": "NAME", "GoFiles"`, `"TestGoFiles"`, `"TestImports": ["testing"], "TestGoFiles"`,
+		`"XTestGoFiles"`, `"XTestImports": ["testing"], "XTestGoFiles"`).Replace(goList)
+	for _, n := range []string{"a", "b", "c"} {
+		list = strings.Replace(list, `"Dir": "/r/`+n+`", "Name": "NAME"`, `"Dir": "/r/`+n+`", "Name": "`+n+`"`, 1)
+	}
+	return list
+}
 
 // The hook after an edit starts go once, and again only when a change since then alters what go list says: an import, the
 // package's name, a build line, a file that came or went, the module file. The index names the files that changed; the
@@ -24,11 +36,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	x, tree, _, _ := goWorld(t)
 	p := programs.NewFake()
 	x.Programs = p
-	list := strings.NewReplacer(`"GoFiles"`, `"Name": "NAME", "GoFiles"`, `"TestGoFiles"`, `"TestImports": ["testing"], "TestGoFiles"`,
-		`"XTestGoFiles"`, `"XTestImports": ["testing"], "XTestGoFiles"`).Replace(goList)
-	for _, n := range []string{"a", "b", "c"} {
-		list = strings.Replace(list, `"Dir": "/r/`+n+`", "Name": "NAME"`, `"Dir": "/r/`+n+`", "Name": "`+n+`"`, 1)
-	}
+	list := namedList()
 	starts, kept := 0, new(Kept)
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if programs.Line("go", args) != programs.Line("go", goListArgs()) {
@@ -107,6 +115,12 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("another start, and a file came meanwhile", "c/new.go", "package c\n", 1)
 	kept, x.Env = new(Kept), map[string]string{"GOFLAGS": "-tags=x"}
 	edit("another start, and other settings of go", "a/a.go", "package a\n", 1)
+	tree.Delete("c/new.go") // the taught list never had it
+	before := starts
+	_, _ = goTests(x, selection{changed: []string{"a/a.go"}, work: true}) // a command after the hook; the taught go runs no test
+	if starts != before {
+		t.Errorf("a command after the hook starts go list %d times; want none", starts-before)
+	}
 	if !slices.Contains(goListArgs(), "-buildvcs=false") {
 		t.Error("go list asks git for the state of the repository, which nothing here reads")
 	}
@@ -185,7 +199,7 @@ func TestTheNextCommandTakesTheGoList(t *testing.T) {
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if programs.Line("go", args) == programs.Line("go", goListArgs()) {
 			starts++
-			return sio.Result{Stdout: goList}
+			return sio.Result{Stdout: namedList()}
 		}
 		return sio.Result{}
 	})
@@ -209,8 +223,14 @@ func TestTheNextCommandTakesTheGoList(t *testing.T) {
 	run("the first command", 1)
 	run("the next one", 0)
 	put("a/a.go", "package a\n\nfunc G() {}\n")
-	run("a changed file", 1)
+	run("a change inside a function", 0)
+	put("a/a.go", "package a\n\nimport \"os\"\n\nfunc G() { os.Exit(1) }\n")
+	run("a new import", 1)
 	run("the same tree again", 0)
+	put("a/new.go", "package a\n")
+	run("a new file", 1)
+	tree.Delete("a/new.go")
+	run("the new file goes", 1)
 	x.Env = map[string]string{"GOFLAGS": "-tags=x"}
 	run("another setting of go", 1)
 	run("the same setting", 0)
@@ -219,4 +239,190 @@ func TestTheNextCommandTakesTheGoList(t *testing.T) {
 	put("go.mod", "module m\n\nreplace other => ../other\n")
 	run("a module outside", 1)
 	run("a module outside, again", 1)
+}
+
+// A package has no folder testdata in most cases, and its list of names says so: on a slow disk a question for each package costs.
+func TestTheListOfAFolderSaysWhetherItHasTestdata(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	if err := tree.Seed("b/testdata/in/x.txt", []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	asked := &asksOfLists{Files: x.Files, of: map[string]int{}}
+	x.Files = asked
+	got, err := testdata(x, selection{}, map[string]string{"m/a": "a", "m/b": "b", "m": "."})
+	if err != nil || len(got["m/a"])+len(got["m"]) != 0 || !slices.Equal(got["m/b"], []string{"b/testdata/in/x.txt"}) {
+		t.Errorf("the files of testdata: %v", got)
+	}
+	if asked.of["a/testdata"]+asked.of["testdata"] != 0 || asked.of["b/testdata"] == 0 {
+		t.Errorf("asked for the folders %v; want b/testdata, and no testdata that is not there", asked.of)
+	}
+}
+
+// asksOfLists counts the questions for a folder.
+type asksOfLists struct {
+	sio.Files
+	of map[string]int
+}
+
+func (a *asksOfLists) List(p string) ([]string, error) { a.of[p]++; return a.Files.List(p) }
+
+// commands gives a project whose go list was asked once, and a function that runs the tests as se test does and gives how often it
+// asked go list for it.
+func commands(t *testing.T) (x *sio.IO, tree *files.Fake, run func() int) {
+	t.Helper()
+	y, tree, _, _ := goWorld(t)
+	x = &y
+	starts := 0
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if programs.Line("go", args) == programs.Line("go", goListArgs()) {
+			starts++
+			return sio.Result{Stdout: namedList()}
+		}
+		return sio.Result{}
+	})
+	x.Programs = p
+	run = func() int {
+		before := starts
+		_, _ = goTests(*x, selection{changed: []string{"a/a.go"}, work: true}) // a question that fails can stop the run
+		return starts - before
+	}
+	if run() != 1 || run() != 0 {
+		t.Fatal("the first command asks go once, and the next one takes its answer")
+	}
+	return x, tree, run
+}
+
+// Each change that go list can see makes a command ask it again; one that it cannot see does not.
+func TestACommandAsksGoAfterEachChangeThatGoSees(t *testing.T) {
+	constrained, err := os.ReadFile("testdata/constrained.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		what, file, text string // text "": the file goes
+		asks             int
+	}{
+		{"an edit in a function", "a/a.go", "package a\n\nfunc G() {}\n", 0},
+		{"a text of the project", "docs/a.md", "Text.\n", 0},
+		{"go.mod", "go.mod", "module m\n\ngo 1.25\n", 1},
+		{"go.sum", "go.sum", "x v1.0.0 h1:x\n", 1},
+		{"go.work", "go.work", "go 1.24\n\nuse .\n", 1},
+		{"a build tag", "a/a.go", string(constrained), 1},
+		{"a new import", "a/a.go", "package a\n\nimport \"os\"\n\nfunc G() { os.Exit(1) }\n", 1},
+		{"another package name", "a/a.go", "package z\n", 1},
+		{"an embedded file", "a/a.go", "package a\n\nimport _ \"embed\"\n\n//go:embed x.txt\nvar X string\n", 1},
+		{"a new file", "a/new.go", "package a\n", 1},
+		{"a file goes", "a/a.go", "", 1},
+		{"a new package", "d/d.go", "package d\n", 1},
+	} {
+		t.Run(c.what, func(t *testing.T) {
+			_, tree, run := commands(t)
+			if c.text == "" {
+				tree.Delete(c.file)
+			} else if err := tree.Seed(c.file, []byte(c.text)); err != nil {
+				t.Fatal(err)
+			}
+			if got := run(); got != c.asks {
+				t.Errorf("%d starts of go list; want %d", got, c.asks)
+			}
+		})
+	}
+}
+
+// brokenGit is a Git that does not say what changed; brokenFiles a disk on which one path does not read.
+type brokenGit struct{ sio.VersionControl }
+
+func (brokenGit) Changed(string) ([]string, error) { return nil, errors.New("git was cut off") }
+
+type brokenFiles struct {
+	sio.Files
+	p string
+}
+
+func (b brokenFiles) Read(p string) ([]byte, error) {
+	if p == b.p {
+		return nil, errors.New("access denied")
+	}
+	return b.Files.Read(p)
+}
+
+func (b brokenFiles) List(p string) ([]string, error) {
+	if p == b.p {
+		return nil, errors.New("access denied")
+	}
+	return b.Files.List(p)
+}
+
+// A question that fails is no answer: the kept list never stands on it, and no list is kept that does. After it, all is as before.
+func TestAFailedQuestionTakesNoKeptList(t *testing.T) {
+	const imports = "package a\n\nimport \"os\"\n\nfunc G() { os.Exit(1) }\n"
+	t.Run("Git does not say what changed", func(t *testing.T) {
+		x, tree, run := commands(t)
+		_ = tree.Seed("a/a.go", []byte(imports))
+		git := x.VCS
+		x.VCS = brokenGit{git}
+		run()
+		x.VCS = git
+		if got := run(); got != 1 {
+			t.Errorf("after it: %d starts of go list; want 1, for the new import", got)
+		}
+	})
+	for _, c := range []struct{ what, path, seed string }{
+		{"a Go file that Git ignores", "a/made.go", "package a\n"},
+		{"the folder of a package", "a", ""},
+		{"go.mod", "go.mod", ""},
+		{"a changed Go file that the list does not know", "a/new.go", "package a\n"},
+	} {
+		t.Run(c.what+" does not read", func(t *testing.T) {
+			x, tree, run := commands(t)
+			if c.path == "a/made.go" {
+				_ = tree.Seed(".gitignore", []byte(".se/\nmade.go\n"))
+				run()
+			}
+			if c.seed != "" {
+				_ = tree.Seed(c.path, []byte(c.seed))
+			}
+			whole := x.Files
+			x.Files = brokenFiles{whole, c.path}
+			if got := run(); got != 1 {
+				t.Errorf("%d starts of go list; want 1: nobody knows what changed", got)
+			}
+			want := 0 // the list of before still stands
+			if c.seed != "" {
+				want = 1
+			}
+			if x.Files = whole; run() != want {
+				t.Errorf("after it: want %d starts of go list", want)
+			}
+		})
+	}
+}
+
+// What changes while go looks counts as changed: go can have read it.
+func TestAFileThatChangesWhileGoLooks(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	starts, during := 0, func() { _ = tree.Seed("b/b.go", []byte("package b\n\nimport \"os\"\n\nfunc B() { os.Exit(1) }\n")) }
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if programs.Line("go", args) != programs.Line("go", goListArgs()) {
+			return sio.Result{}
+		}
+		if starts++; starts == 1 {
+			during()
+			return sio.Result{Stdout: strings.Replace(namedList(), `"Name": "b", `, `"Name": "b", "Imports": ["os"], `, 1)}
+		}
+		return sio.Result{Stdout: namedList()}
+	})
+	x.Programs = p
+	run := func() { _, _ = goTests(x, selection{changed: []string{"a/a.go"}, work: true}) }
+	run()
+	if b, err := x.VCS.Show("HEAD", "b/b.go"); err != nil {
+		t.Fatal(err)
+	} else {
+		_ = tree.Seed("b/b.go", b) // as in the commit again
+	}
+	if run(); starts != 2 {
+		t.Errorf("%d starts of go list; want 2: the first answer holds an import that is gone", starts)
+	}
 }

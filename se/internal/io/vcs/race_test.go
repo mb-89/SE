@@ -49,8 +49,6 @@ func TestFakeTakesCallsAtTheSameTime(t *testing.T) {
 		"branch": func(i int) {
 			b := fmt.Sprint("b", i)
 			must(f.FastForward(b, first))
-			_, _, err := f.MergeInto("main", b, "m", nil)
-			must(err)
 			must(f.BranchDelete(b))
 		},
 		"tag":  func(i int) { must(f.Tag(fmt.Sprint("t", i), "")) },

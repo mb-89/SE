@@ -284,8 +284,8 @@ Each requirement with its source. "Gate" means a hard gate in the matrix.
 | R3 | Workspaces cannot see each other | DEC17; SP1 prediction 3; the person's point 1 | all options pass; judged in "Workspace separation" |
 | R4 | Each workspace runs the element versions of its own build | DEC-U11 ("Rejected: one version per machine") | yes |
 | R5 | A hook answers within 50 ms | HUB1.4; DEC-U44; `TestRealHookTime` budget 471.7 M instructions | yes, max 50,000 µs |
-| R6 | Search, link and state queries within 100 ms* at 50,000* items | Q21.a to Q21.c (`ch6/i2/verification.md`) | yes, max 100 ms |
-| R7 | An outside edit reaches the index and the hub within 1 s | Q21.d; IT test in `ch6/i2/verification.md` | no: the patch update (spike C) fixes it in every option |
+| R6 | Search, link and state queries within 100 ms* at 50,000* items | Q21.a to Q21.c (`requirements/Q21.md`) | yes, max 100 ms |
+| R7 | An outside edit reaches the index and the hub within 1 s | Q21.d; its verification in `requirements/Q21.md` | no: the patch update (spike C) fixes it in every option |
 | R8 | Runs on Windows 11 and Ubuntu LTS | Q12 | no: nothing is measured on Windows; judged as "Windows risk" |
 | R9 | Few processes per machine; once per workspace, not once per SE instance | The person's point 2; old SE issue #2355 (about 12 per session, 50 per machine) | yes, max 50 |
 | R10 | Memory | No budget; spike C index sizes | no |

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/localdoor"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -287,5 +288,59 @@ func TestTheWorkOfTheElements(t *testing.T) {
 	context("SessionEnd", "")
 	if context("PostToolUse", edit); got["PATH"] != "" || got["Path"] != "/daemon" {
 		t.Errorf("an edit of a session whose start this daemon did not see: %v; want the daemon's PATH", got)
+	}
+}
+
+// What SE found after its answer to an edit goes out once, and only with an answer that the agent reads: a refusal and the
+// end of a session leave it for the next one. An answer that came too late takes nothing.
+func TestTheLateTextGoesWithAnAnswerThatTheAgentReads(t *testing.T) {
+	refuses := kit.Load(t, "verdict/a-force-push-refused.yaml")[0].(*msg.Verdict)
+	const bash = `"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"ls"}`
+	for name, c := range map[string]struct {
+		event string
+		judge *msg.Verdict // nil: nobody asks the sentinel
+		slow  bool
+		takes bool
+	}{
+		"a call that goes on":    {event: bash, judge: allow(), takes: true},
+		"a refused call":         {event: bash, judge: refuses},
+		"an edit":                {event: `"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"a.md"}`, takes: true},
+		"an edit answered late":  {event: `"hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{"file_path":"a.md"}`, slow: true},
+		"a prompt":               {event: `"hook_event_name":"UserPromptSubmit","prompt":"go on"`, takes: true},
+		"a start":                {event: `"hook_event_name":"SessionStart","source":"compact"`, takes: true},
+		"the end of the session": {event: `"hook_event_name":"SessionEnd","reason":"exit"`},
+		"what the person typed":  {event: `"hook_event_name":"UserPromptExpansion","command_name":"se:status"`},
+		"the context goes":       {event: `"hook_event_name":"PreCompact","trigger":"auto"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := hubkit.New(t, Instance)
+			if c.judge != nil {
+				h.Script(hubkit.Call{Name: "sentinel/check", Reply: reply(c.judge)})
+			}
+			taken, clk, held := 0, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), make(chan bool)
+			b := Bridge{Env: idEnv(""), Clock: clk, Late: func(chat, _ string, _ bool) string {
+				if chat != "s-1" {
+					t.Errorf("asked for the chat %q", chat)
+				}
+				taken++
+				return "[SE] checked now"
+			}, At: func(string) (Place, bool) {
+				return Place{Hub: h.Hub(), Files: barWorld(), Work: func(ev sio.Event, _ map[string]string) sio.Answer {
+					if c.slow {
+						clk.Advance(time.Minute)
+						<-held
+					}
+					return sio.Answer{Event: ev.Kind, Context: "the work"}
+				}}, true
+			}}
+			a := string(b.Route("claude", []byte(`{"session_id":"s-1","cwd":"/work/proj",`+c.event+`}`), barHeaders().Get))
+			close(held)
+			if says := strings.Contains(a, "[SE] checked now"); says != c.takes || (taken == 1) != c.takes {
+				t.Errorf("the answer %s takes the text %d times; want it there: %v", a, taken, c.takes)
+			}
+			if answerOf(t, name, []byte(a)); c.event != bash && c.takes && !strings.Contains(a, "the work") {
+				t.Errorf("the answer %s has lost its own text", a)
+			}
+		})
 	}
 }

@@ -46,6 +46,36 @@ func TestRecordedTranscriptGivesDrafts(t *testing.T) {
 	}
 }
 
+// Story 15: the agent reads the text while the call goes on. After each line that the dictation app wrote, each passage has its item, and
+// a later line changes none of them. An item that nobody spoke of yet is named.
+func TestTheTextAsItComes(t *testing.T) {
+	items := []Item{{"RC1", "Why a queue between the hub and the log?"}, {"RC2", "The sign-in ends after ten minutes."}, {"RC3", "The export page has no button."}}
+	about := func(text string) (out []string) {
+		m := Map(items, text)
+		for _, s := range m.Items {
+			for _, p := range s.Passages {
+				out = append(out, s.ID+" "+p.Text)
+			}
+		}
+		return append(out, "nobody: "+strings.Join(m.Silent, " "))
+	}
+	text := ""
+	for _, step := range []struct {
+		line string
+		want []string
+	}{
+		{"Hello, can you hear me?", []string{"nobody: RC1 RC2 RC3"}},
+		{"About comment one. We keep it.", []string{"RC1 About comment one.", "RC1 We keep it.", "nobody: RC2 RC3"}},
+		{"The sign-in lasts an hour, not ten minutes.", []string{"RC1 About comment one.", "RC1 We keep it.", "RC2 The sign-in lasts an hour, not ten minutes.", "nobody: RC3"}},
+		{"RC 3: the button goes to the top.", []string{"RC1 About comment one.", "RC1 We keep it.", "RC2 The sign-in lasts an hour, not ten minutes.", "RC3 RC 3: the button goes to the top.", "nobody: "}},
+	} {
+		text += step.line + "\n"
+		if got := about(text); !slices.Equal(got, step.want) {
+			t.Errorf("after %q: %q; want %q", step.line, got, step.want)
+		}
+	}
+}
+
 // T11: where a transcript is cut.
 func TestSplitPassages(t *testing.T) {
 	long := strings.TrimSpace(strings.Repeat("word ", 60))

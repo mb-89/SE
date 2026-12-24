@@ -18,6 +18,7 @@ import (
 type extra struct {
 	flags  []string
 	partly bool // only cases of a test run
+	sure   bool // a push or a release rests on the run: go is asked for the packages of this tree, whatever is kept
 }
 
 // flagsOf cuts the arguments of se test at --: what stands behind it is the runner's. -v is short for it.

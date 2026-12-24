@@ -13,7 +13,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
-	"se/internal/resolve"
+	"se/internal/resolve/spelling"
 	"se/internal/sedoc"
 )
 
@@ -83,7 +83,7 @@ func noTemplate(docs *sedoc.Service, e Entry, err error) []msg.Finding {
 		most = 2
 	}
 	for _, n := range slices.Sorted(maps.Keys(docs.ItemTemplates())) {
-		if near == "" && resolve.Distance(strings.ToLower(name), n) <= most {
+		if near == "" && spelling.Distance(strings.ToLower(name), n) <= most {
 			near = n
 		}
 	}

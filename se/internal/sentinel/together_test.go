@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/io/vcs"
+	"se/internal/io/vcs/gitwords"
 )
 
 // The folders of a line are read at the same time, so ten of them take as long as one. A folder that is no repository sends nothing, and
@@ -13,7 +13,7 @@ import (
 func TestTheFoldersOfALineAreReadTogether(t *testing.T) {
 	a, b := make(chan bool), make(chan bool)
 	meets := map[string][]func() error{ // each of the two ends only while the other one runs
-		"a": {func() error { a <- true; <-b; return vcs.ErrNoRepo }},
+		"a": {func() error { a <- true; <-b; return gitwords.ErrNoRepo }},
 		"b": {func() error { <-a; b <- true; return nil }},
 	}
 	if err := together(meets); err != nil {

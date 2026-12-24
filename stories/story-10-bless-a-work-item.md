@@ -49,6 +49,7 @@ WP-12: keep each switch at its proposal, then press "Bless"
 # expect: the design input is frozen with its fingerprint
 ```
 A bless is a reserved act (F56, F64): only the person blesses, on the page. The agent has no tool for it.
+On your own machine this stops slips and short cuts, and is no proof: every program there runs as you. Only a yes on GitHub is a proof, because you sign in there.
 
 ### Go on with other work
 ```page

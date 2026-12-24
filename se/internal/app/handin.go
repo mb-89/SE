@@ -20,10 +20,9 @@ import (
 // hands it in with the flow tool, and the bless comes back with the merge of the branch (wstate.BlessIn). SE asks GitHub nothing.
 // A project without the flow tool has no issues: there the person answers y in a terminal of their own (blessHere).
 
-// ownTerminal says whether a person typed the command in a terminal of their own: no agent, and nothing inside a session.
+// ownTerminal says whether a person typed the command in a terminal of their own.
 func ownTerminal(x sio.IO, t cli.Term) bool {
-	c := x.Harness.Caller(x.Env)
-	return c.By == "person" && !c.Within && t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In)
+	return state.ByPerson(x) && t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In)
 }
 
 // issueID gives the ID of the next issue of the gate: its name, and after a bless the name with a number, as gate-6.2. The flow
@@ -84,7 +83,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	}
 	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + state.Places(s)
 	if !ownTerminal(x, t) {
-		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own")
+		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
 	items, err := backlogged(x)
 	if err != nil {
