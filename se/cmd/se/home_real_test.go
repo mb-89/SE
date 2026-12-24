@@ -64,7 +64,7 @@ func TestRealABuildBesideTheInstalledSE(t *testing.T) {
 	if n := len(homes()); n != 1 {
 		t.Fatalf("%d homes; want one", n)
 	}
-	if out := by(build, "note", "a thought"); !strings.Contains(out, "refused") || !strings.Contains(out, installed) {
+	if out := by(build, "note", "a thought"); !strings.Contains(out, "refused") || !strings.Contains(out, filepath.Join("home", ".se", "bin", filepath.Base(r.se))) { // Windows has a short form (RUNNER~1) of the folders above
 		t.Errorf("a note through the build: %s; want a refusal that names %s", out, installed)
 	}
 	if out := by(installed, "note", "a thought"); strings.Contains(out, "refused") {
