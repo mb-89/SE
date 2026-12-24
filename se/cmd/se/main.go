@@ -242,7 +242,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 					startAnswers(mem, env, top, b, a, nil)
 				}
 				startItems(mem, env, top, b, false, nil)
-				work.Start(top, disk(work.ModuleName, mem, env, top, nil), b)
+				work.Start(top, disk(work.ModuleName, mem, env, top, nil), process.Source{}, b)
 			}
 			return b, err
 		}

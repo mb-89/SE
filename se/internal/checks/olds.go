@@ -11,7 +11,7 @@ import (
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/keep"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // This file tells what stood in the project at the last push. A new rule finds faults in work that nobody touched: an old
@@ -106,7 +106,7 @@ func byFile(_ *checkRun, _ string, b []byte, found []Finding) []string {
 func byItem(_ *checkRun, _ string, b []byte, found []Finding) []string {
 	out := make([]string, len(found))
 	for i := range out {
-		out[i] = vc.NormalID(vc.ItemID(b))
+		out[i] = idform.NormalID(idform.ItemID(b))
 	}
 	return out
 }

@@ -6,9 +6,10 @@ import (
 	"strings"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/tally"
+	"se/internal/work/known"
 )
 
 // Need is the one decision that waits for the person (F7.e). Its zero value says that SE does not know.
@@ -32,14 +33,9 @@ func OneThing(v sio.Value, read time.Time) Need {
 		return Need{}
 	}
 	need := Need{known: true, Waiting: n, read: read}
-	for _, m := range v.Messages {
-		if p, ok := m.(*msg.Package); ok && n == 1 {
-			switch p.State {
-			case "input waiting":
-				need.what = "the design of " + p.Issue
-			case "output waiting":
-				need.what = "the output of " + p.Issue
-			}
+	for _, p := range of[*msg.Package](v) {
+		if part := map[string]string{"input waiting": "the design of ", "output waiting": "the output of "}[p.State]; part != "" {
+			need.what = part + p.Issue // Line says it when it is the only one
 		}
 	}
 	return need
@@ -56,7 +52,7 @@ func unknown(err error) Need {
 func (n Need) Line() string {
 	var l string
 	switch {
-	case !n.known && n.why != "":
+	case n.why != "":
 		return "need: not known: " + n.why
 	case !n.known:
 		return "need: none known, for this repository has no cards of se-flow"
@@ -76,7 +72,7 @@ func (n Need) Line() string {
 // need gives the need of now. While Q is "?", work/packages can hold the queue of the repository that the origin named
 // before: that is no need here.
 func (m *Module) need() Need {
-	v, err := m.Port.Read(PackagesName)
+	v, err := m.Port.Read(known.PackagesName)
 	if err != nil {
 		return unknown(err)
 	}

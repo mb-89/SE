@@ -9,7 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 )
 
@@ -62,7 +62,7 @@ func goneItems(x sio.IO, step state.Step, h msg.Hold) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	marks, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	marks, _, err := x.VCS.Trailed("HEAD", trail.TrailerStep)
 	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return nil, nil
 	}
@@ -71,7 +71,7 @@ func goneItems(x sio.IO, step state.Step, h msg.Hold) ([]string, error) {
 	}
 	var gone []string
 	for _, c := range marks {
-		if c.Trailers.Get(vc.TrailerStep) != step.ID {
+		if c.Trailers.Get(trail.TrailerStep) != step.ID {
 			continue
 		}
 		was, err := x.VCS.Show(c.ID, h.In)

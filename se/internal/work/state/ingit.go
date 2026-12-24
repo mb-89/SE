@@ -39,9 +39,8 @@ type inGit struct {
 	loaded  atomic.Bool // what follows is set
 	all     bool
 	file    map[string]bool            // the files of the tree; a submodule is one
-	dir     map[string]bool            // each folder that holds one
 	moved   map[string]bool            // each folder with a change below it: a file that is gone is in file, too
-	in      map[string]map[string]bool // what each folder holds, by name
+	in      map[string]map[string]bool // what each folder that holds one of them holds, by name
 }
 
 func (t *inGit) load() {
@@ -55,15 +54,16 @@ func (t *inGit) load() {
 		t.all = true
 		return
 	}
-	t.file, t.dir = map[string]bool{}, map[string]bool{".": true}
-	t.moved, t.in = map[string]bool{".": len(changed) > 0}, map[string]map[string]bool{}
+	t.file, t.moved, t.in = map[string]bool{}, map[string]bool{}, map[string]map[string]bool{".": {}}
 	for _, p := range slices.Concat(committed, changed) {
 		t.file[p] = true
-		for d := path.Dir(p); !t.dir[d]; d = path.Dir(d) {
-			t.dir[d] = true
-			t.holds(d)
+		for more := true; more; p = path.Dir(p) { // p in its folder, and each folder that is new in the one above it
+			d := path.Dir(p)
+			if more = t.in[d] == nil; more {
+				t.in[d] = map[string]bool{}
+			}
+			t.in[d][path.Base(p)] = true
 		}
-		t.holds(p)
 	}
 	for _, p := range changed {
 		for d := path.Dir(p); !t.moved[d]; d = path.Dir(d) {
@@ -78,23 +78,14 @@ var errFolder = errors.New("it is a folder")
 // still says whether p is a folder with no change below it, so that Git knows all of it. t is loaded.
 func (t *inGit) still(p string) bool {
 	d := path.Clean(p)
-	return !t.all && t.dir[d] && !t.moved[d] && !t.file[d]
-}
-
-// holds notes p in its folder.
-func (t *inGit) holds(p string) {
-	d := path.Dir(p)
-	if t.in[d] == nil {
-		t.in[d] = map[string]bool{}
-	}
-	t.in[d][path.Base(p)] = true
+	return !t.all && t.in[d] != nil && !t.moved[d] && !t.file[d]
 }
 
 // has says whether Git has p: a file, a folder that holds one, or a path in a submodule.
 func (t *inGit) has(p string) bool {
 	t.once.Do(t.load)
 	p = path.Clean(p)
-	if t.all || t.file[p] || t.dir[p] {
+	if t.all || t.file[p] || t.in[p] != nil {
 		return true
 	}
 	for d := path.Dir(p); d != "." && d != "/"; d = path.Dir(d) {

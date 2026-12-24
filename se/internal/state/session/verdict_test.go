@@ -11,7 +11,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 )
 
@@ -163,7 +163,7 @@ func squash(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, branch, step 
 	if step == "" {
 		bless = bless[:2]
 	}
-	own, _, err := g.Trailed("main.."+branch, vc.TrailerStep)
+	own, _, err := g.Trailed("main.."+branch, trail.TrailerStep)
 	must(err)
 	text := map[string][]byte{}
 	for _, p := range paths {
@@ -193,14 +193,14 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 	if err := g.Checkout("work"); err != nil {
 		t.Fatal(err)
 	}
-	again, _, err := g.Trailed("work", vc.TrailerStep)
+	again, _, err := g.Trailed("work", trail.TrailerStep)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := g.Checkout("after-work"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := g.CommitEmpty("Merge work/other", outputs.Squashed(again, sio.Trailers{{Key: vc.TrailerIssue, Value: "o/r#8"}, {Key: vc.TrailerBlessed, Value: "kim 2026-12-23T21:08:00Z"}})); err != nil {
+	if _, err := g.CommitEmpty("Merge work/other", outputs.Squashed(again, sio.Trailers{{Key: trail.TrailerIssue, Value: "o/r#8"}, {Key: trail.TrailerBlessed, Value: "kim 2026-12-23T21:08:00Z"}})); err != nil {
 		t.Fatal(err)
 	}
 	stands(t, x, "the same checkpoints again", wstate.GatePassed, "2.1", "")

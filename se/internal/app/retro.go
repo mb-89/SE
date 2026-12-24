@@ -12,13 +12,14 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/state"
-	"se/internal/work"
+	"se/internal/work/known"
 )
 
 // retro is `se retro` and the agent's se_retro (C31, LN2): it writes the report and gives the bottom line and the place.
@@ -38,7 +39,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	case judged:
 		r, err = learn.AddFindings(x, findings)
 	default:
-		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: checks.IsTest})
+		r, err = learn.RunRetro(x, learn.Ask{Overhaul: asked, Rules: switchable(), Commands: droppable(x), Live: liveAsk(x), IsTest: keep.IsTest})
 	}
 	var refused *msg.Refusal
 	switch {
@@ -96,7 +97,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 	var out []learn.Outcome
 	var page string
 	var err error
-	var issue work.SavedIssue
+	var issue known.SavedIssue
 	flow, no := state.Flow(x.VCS)
 	switch {
 	case no != nil: // the answer of the person counts in one of the two ways, and nobody knows in which
@@ -108,7 +109,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 		err = msg.Refuse(errid.LearnRetroUnanswered, "this project has no se-flow, so SE reads no issue", "the words of the person, a line for each decision, such as 1 yes",
 			"ask the person in the chat, and give their words")
 	case flow:
-		if issue, err = work.ReadIssue(x, number); err == nil {
+		if issue, err = known.ReadIssue(x, number); err == nil {
 			var said []retrospect.Said
 			for _, c := range issue.Person {
 				said = append(said, retrospect.Said(c))

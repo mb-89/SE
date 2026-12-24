@@ -252,6 +252,15 @@ func TestElementTestsImportNoOtherElement(t *testing.T) {
 	if len(f) != 2 || !strings.Contains(f[0]+f[1], "se/internal/items") || !strings.Contains(f[0]+f[1], `"se/internal/hub"`) {
 		t.Errorf("faults %v; want the element items and the real hub", f)
 	}
+	const work = "se/internal/work/writer_test.go"
+	for im, refused := range map[string]bool{"se/internal/work": false, "se/internal/work/state": false, "se/internal/vc": true, "se/internal/vc/trail": true,
+		"se/internal/workbench": false, Hub: true} {
+		c := claims(t, map[string]string{work: strings.Replace(claimOne, `"se/internal/testkit/hubkit"`, `"se/internal/testkit/hubkit"
+	"`+im+`"`, 1)})
+		if f := ImportFaults(c, elems); (len(f) == 1) != refused || len(f) > 1 {
+			t.Errorf("a test of work imports %s: faults %v; want one: %v", im, f, refused)
+		}
+	}
 	real, err := ScanClaims(repo, "se/internal")
 	if err != nil {
 		t.Fatal(err)

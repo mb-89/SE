@@ -6,7 +6,7 @@ import (
 	"se/internal/errid"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // This file answers items/ids: which IDs the project's items hold.
@@ -25,7 +25,7 @@ func (x *Index) IDs(prefix string, ids []string) items.IDs {
 		if k := items.Letters(id); len(x.kinds[k]) > 0 { // nobody can tell a wrong ID of a kind that the project does not hold
 			out.Kinds = append(out.Kinds, k)
 		}
-		n := vc.NormalID(id)
+		n := idform.NormalID(id)
 		if len(x.items[n]) > 1 {
 			out.Twice[n] = slices.Clone(x.items[n])
 		}

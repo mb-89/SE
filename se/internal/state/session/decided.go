@@ -13,7 +13,7 @@ import (
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 )
 
 // This file keeps the yes of the person that ends a step (F8.d). An agent brings the words, and SE writes who wrote them down and
@@ -71,11 +71,11 @@ func decidedThis(x sio.IO, s state.Step) (bool, error) {
 	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
 		return false, err
 	}
-	ends, err := sio.WithTrailer(x.VCS, "HEAD", vc.TrailerStep, 0)
+	ends, err := sio.WithTrailer(x.VCS, "HEAD", trail.TrailerStep, 0)
 	if err != nil {
 		return false, err
 	}
-	i := slices.IndexFunc(ends, func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == s.ID })
+	i := slices.IndexFunc(ends, func(c sio.Commit) bool { return c.Trailers.Get(trail.TrailerStep) == s.ID })
 	if i < 0 {
 		return false, nil
 	}

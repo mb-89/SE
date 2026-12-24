@@ -12,6 +12,7 @@ import (
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/internal/state"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -23,7 +24,7 @@ func ToForm(f sio.Files, s state.Step) bool {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return false
 	}
-	docs, other, err := wstate.Documents(f, s.Holds[0].In)
+	docs, other, err := output.Documents(f, s.Holds[0].In)
 	return err == nil && len(docs) == 0 && !other
 }
 
@@ -81,7 +82,7 @@ func formFaults(x sio.IO, s state.Step) *cli.Answer {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return nil
 	}
-	docs, other, err := wstate.Documents(x.Files, s.Holds[0].In)
+	docs, other, err := output.Documents(x.Files, s.Holds[0].In)
 	var refused []string
 	for _, d := range docs {
 		var no *msg.Refusal

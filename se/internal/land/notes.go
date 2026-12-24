@@ -10,7 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 )
 
@@ -95,7 +95,7 @@ func undone(x sio.IO) ([]string, error) {
 func asDerived(x sio.IO) (wstate.States, error) {
 	_, st, err := state.States(x, x.VCS)
 	if err == nil && !wstate.HasFlow(x.Files) { // a card's branch joins the newest state when it is handed in
-		_, err = vc.Behind(x.VCS)
+		_, err = trail.Behind(x.VCS)
 	}
 	return st, err
 }

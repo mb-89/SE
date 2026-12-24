@@ -14,6 +14,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/testkit/faults"
 	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // Whatever call of a door fails during a take, no ID is given twice: none that the ledger, another branch or the working
@@ -47,7 +48,7 @@ func TestNoFaultGivesAnIDTwice(t *testing.T) {
 			t.Fatal(err)
 		}
 		seed("docs/decisions/REQ-CCCCC.md", "---\nid: REQ-CCCCC\n---\n")
-		seed(vc.Ledger, "# format: ids/1\nREQ-AAAAA\n")
+		seed(idform.Ledger, "# format: ids/1\nREQ-AAAAA\n")
 		x := d.Wrap(sio.IO{Files: tree, VCS: g})
 		draws := bytes.NewReader(slices.Concat(bytes.Repeat([]byte{10}, 5), bytes.Repeat([]byte{11}, 5), bytes.Repeat([]byte{12}, 5))) // A, B, C
 		ids, err := vc.Take(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work", IDs: vc.NewIDs(), Branches: vc.NewBranchIDs(),
@@ -61,7 +62,7 @@ func TestNoFaultGivesAnIDTwice(t *testing.T) {
 		if slices.Contains(inUse, ids[0]) {
 			t.Errorf("%s fails, and the take gives %s, which is in use", d.Last, ids[0])
 		}
-		if b, _ := tree.Read(vc.Ledger); !strings.Contains(string(b), ids[0]) {
+		if b, _ := tree.Read(idform.Ledger); !strings.Contains(string(b), ids[0]) {
 			t.Errorf("%s fails, and the ledger lacks %s", d.Last, ids[0])
 		}
 	})

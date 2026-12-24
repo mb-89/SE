@@ -21,6 +21,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/settings/settingsfile"
 	"se/internal/state"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -243,7 +244,7 @@ func ignoring(old string, local []string, fresh bool) string {
 	}
 	old += "# files SE keeps on this machine only; do not commit them\n" + strings.Join(lack, "\n") + "\n"
 	if fresh { // no test run of a new project may stand in the way of a checkpoint
-		old += "# files that a build or a test run makes\n" + strings.Join(wstate.Junk(), "/\n") + "/\n"
+		old += "# files that a build or a test run makes\n" + strings.Join(output.Junk(), "/\n") + "/\n"
 	}
 	return old
 }

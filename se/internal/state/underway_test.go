@@ -32,6 +32,10 @@ func TestMerges(t *testing.T) {
 	if on = errors.New("no branch"); m.Now() {
 		t.Error("the push ended, and it still has the tree")
 	}
+	_ = tree.Seed(UnderWayPath, []byte("branch: work\n"))
+	if m.HeardAny(); !m.Now() {
+		t.Error("after a change that names no file the record is not read again")
+	}
 }
 
 type branchFunc func() error

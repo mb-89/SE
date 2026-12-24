@@ -1,7 +1,6 @@
 package state
 
 import (
-	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -13,6 +12,7 @@ import (
 	sio "se/internal/io/port"
 	"se/internal/keep"
 	"se/internal/msg"
+	"se/internal/work/output"
 )
 
 // This file checks what the output of a step says (#Hold, step.cue). SE can check that an output says something, that
@@ -22,31 +22,33 @@ import (
 // the files as they are now and runs nothing: the tests of a hold are the checkpoint's (TestCommand).
 func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	var out []string
+	lacks := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
 	for _, h := range holds {
-		text, err := textOf(f, h.In)
+		text, err := output.Text(f, h.In)
 		if err != nil {
 			return nil, err
 		}
-		if h.Skip && says(line(text, "Skipped")) {
+		if skipped(h, text) {
 			continue
 		}
-		docs, _, err := Documents(f, h.In)
+		docs, _, err := output.Documents(f, h.In)
 		if err != nil {
 			return nil, err
 		}
 		draft, formed := false, false
 		for _, d := range docs {
-			if d.Draft && strings.HasPrefix(d.Template, FormPrefix) {
+			form := strings.HasPrefix(d.Template, FormPrefix)
+			if d.Draft && form {
 				draft = true
-				out = append(out, d.Path+" is a draft: answer its open questions")
+				lacks("%s is a draft: answer its open questions", d.Path)
 			}
-			formed = formed || !d.Draft && (d.Template == matrix || strings.HasPrefix(d.Template, FormPrefix))
+			formed = formed || !d.Draft && (d.Template == matrix || form)
 		}
 		if draft {
 			continue
 		}
 		if len(words(text)) == 0 {
-			out = append(out, h.In+" says nothing; it must have "+Asks(h))
+			lacks("%s says nothing; it must have %s", h.In, Asks(h))
 			continue
 		}
 		plain := len(h.Sections)+len(h.Lines)+len(h.Names) == 0 && h.Items == nil && !h.Verdict
@@ -54,27 +56,27 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			h.Sections, h.Items = nil, nil
 		}
 		if (plain || h.Tests != "") && !says(text) {
-			out = append(out, h.In+" says too little; it must have "+Asks(h))
+			lacks("%s says too little; it must have %s", h.In, Asks(h))
 		}
 		seen := map[string]string{} // the text of a section -> its heading
 		for _, s := range h.Sections {
 			body, ok := section(text, s.Name)
 			switch first, twice := seen[squeeze(body)]; {
 			case !ok:
-				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
+				lacks("%s has no heading %q: %s", h.In, s.Name, s.Says)
 			case len(words(body)) > 0 && !says(body):
-				out = append(out, fmt.Sprintf("%s says too little below %q, three words at least: %s", h.In, s.Name, s.Says))
+				lacks("%s says too little below %q, three words at least: %s", h.In, s.Name, s.Says)
 			case !says(body) || squeeze(body) == squeeze(s.Says):
-				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
+				lacks("%s says nothing below %q: %s", h.In, s.Name, s.Says)
 			case twice:
-				out = append(out, fmt.Sprintf("%s says the same below %q as below %q: %s", h.In, s.Name, first, s.Says))
+				lacks("%s says the same below %q as below %q: %s", h.In, s.Name, first, s.Says)
 			default:
 				seen[squeeze(body)] = s.Name
 			}
 		}
 		for _, l := range h.Lines {
 			if len(words(line(text, l.Name))) == 0 {
-				out = append(out, fmt.Sprintf(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says))
+				lacks(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says)
 			}
 		}
 		if h.Items != nil {
@@ -84,24 +86,21 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, verdictFaults(h, text)...)
 		}
 		for _, n := range h.Names {
-			from, err := textOf(f, n.From)
+			from, err := output.Text(f, n.From)
 			if err != nil {
 				return nil, err
 			}
-			var lack []string
-			for _, id := range itemIDs(from, n.Prefix) {
-				if !names(text, id) {
-					lack = append(lack, id)
-				}
-			}
+			lack := slices.DeleteFunc(itemIDs(from, n.Prefix), func(id string) bool { return names(text, id) })
 			if len(lack) > 0 {
-				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", h.In,
-					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))
+				lacks("%s does not name %s of %s: each %s<number> there needs its answer here", h.In, strings.Join(lack, ", "), n.From, n.Prefix)
 			}
 		}
 	}
 	return out, nil
 }
+
+// skipped says whether the output says why the step was skipped, where its hold allows that.
+func skipped(h msg.Hold, text string) bool { return h.Skip && says(line(text, "Skipped")) }
 
 // The documents that stand for the headings and items of a hold (TPL1): each form of se-std, and the Pugh matrix. A draft of
 // a matrix can be older than the forms, beside a text that says all: it holds up no step.
@@ -160,8 +159,8 @@ func ItemTexts(h msg.Hold, text string) []ItemText {
 		return nil
 	}
 	var out []ItemText
-	for _, id := range itemIDs(text, h.Items.Prefix) {
-		out = append(out, ItemText{id, strings.TrimSpace(strings.TrimLeft(item(text, h.Items.Prefix, id), ":.* "))})
+	for _, i := range itemsIn(text, h.Items.Prefix) {
+		out = append(out, ItemText{i.id, strings.TrimSpace(strings.TrimLeft(i.body, ":.* "))})
 	}
 	return out
 }
@@ -175,8 +174,8 @@ type Item struct {
 // Items gives the items that the output of a hold defines, in their order; none for an output that is not there or says
 // that it was skipped.
 func Items(h msg.Hold, f sio.Files) ([]Item, error) {
-	text, err := textOf(f, h.In)
-	if err != nil || h.Skip && says(line(text, "Skipped")) {
+	text, err := output.Text(f, h.In)
+	if err != nil || skipped(h, text) {
 		return nil, err
 	}
 	var out []Item
@@ -193,37 +192,37 @@ func Items(h msg.Hold, f sio.Files) ([]Item, error) {
 // itemFaults gives the faults of the items a hold defines.
 func itemFaults(h msg.Hold, text string) []string {
 	i := h.Items
-	ids := itemIDs(text, i.Prefix)
-	if len(ids) == 0 {
+	items := itemsIn(text, i.Prefix)
+	if len(items) == 0 {
 		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
 	}
 	var out []string
-	if i.Results && len(openIn(h, text)) == len(ids) {
+	if i.Results && len(openIn(h, text)) == len(items) {
 		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
 	}
-	for _, id := range ids {
-		body := item(text, i.Prefix, id)
-		lead, labels := body, asWritten(i.Labels, body)
+	for _, x := range items {
+		of := x.id + " of " + h.In
+		lead, labels := x.body, asWritten(i.Labels, x.body)
 		for _, l := range labels {
 			if at := labelAt(lead, l.Name); at >= 0 {
 				lead = lead[:at]
 			}
-			switch value := label(body, l.Name, labels); {
-			case labelAt(body, l.Name) < 0:
-				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
+			switch value := label(x.body, l.Name, labels); {
+			case labelAt(x.body, l.Name) < 0:
+				out = append(out, fmt.Sprintf(`%s has no "%s: ...": %s`, of, l.Name, l.Says))
 			case l.Short && !tells(value), !l.Short && !says(value):
-				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
+				out = append(out, fmt.Sprintf(`%s: "%s:" says too little; write %s`, of, l.Name, l.Says))
 			}
 		}
-		if i.Results {
-			switch r := words(label(body, "Result", i.Labels)); {
-			case len(r) > 0 && strings.HasPrefix(r[0], "fail"):
-				out = append(out, id+" of "+h.In+" failed: repair the build and look again, or change what "+id+" asks for")
-			case len(r) == 0 || !strings.HasPrefix(r[0], "pass") && r[0] != resultOpen:
-				out = append(out, id+` of `+h.In+` has no "Result: pass", "Result: fail" or "Result: open"`)
+		switch r := result(h, x); {
+		case !i.Results:
+			if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
+				out = append(out, of+" says nothing: "+i.Says)
 			}
-		} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
-			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
+		case strings.HasPrefix(r, "fail"):
+			out = append(out, of+" failed: repair the build and look again, or change what "+x.id+" asks for")
+		case !strings.HasPrefix(r, "pass") && r != resultOpen:
+			out = append(out, of+` has no "Result: pass", "Result: fail" or "Result: open"`)
 		}
 	}
 	return out
@@ -245,12 +244,20 @@ func asWritten(labels []msg.Named, body string) []msg.Named {
 // resultOpen is the result of a check that only the person can do.
 const resultOpen = "open"
 
+// result gives the first word after the label "Result" of an item, or "".
+func result(h msg.Hold, i item) string {
+	if w := words(label(i.body, "Result", h.Items.Labels)); len(w) > 0 {
+		return w[0]
+	}
+	return ""
+}
+
 // openIn gives the items of a hold whose result is open.
 func openIn(h msg.Hold, text string) []string {
 	var out []string
-	for _, id := range itemIDs(text, h.Items.Prefix) {
-		if r := words(label(item(text, h.Items.Prefix, id), "Result", h.Items.Labels)); len(r) > 0 && r[0] == resultOpen {
-			out = append(out, id)
+	for _, i := range itemsIn(text, h.Items.Prefix) {
+		if result(h, i) == resultOpen {
+			out = append(out, i.id)
 		}
 	}
 	return out
@@ -263,7 +270,7 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 		if h.Items == nil || !h.Items.Results {
 			continue
 		}
-		text, err := textOf(f, h.In)
+		text, err := output.Text(f, h.In)
 		if err != nil {
 			continue
 		}
@@ -281,7 +288,7 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 		if h.Tests == "" {
 			continue
 		}
-		text, err := textOf(f, h.Command)
+		text, err := output.Text(f, h.Command)
 		if err != nil {
 			return "", "", err
 		}
@@ -298,55 +305,6 @@ func commandIn(v string) string {
 		}
 	}
 	return strings.Trim(v, "`*. ")
-}
-
-// Junk are the names of the folders that a build or a test run makes. They are no output of a step.
-func Junk() []string {
-	return []string{"__pycache__", ".pytest_cache", "node_modules", ".venv", "target", "dist", "coverage"}
-}
-
-// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. A
-// document that SE keeps gives the text of its fields.
-func textOf(f sio.Files, p string) (string, error) {
-	var out []string
-	err := eachText(f, p, func(_, text string) {
-		if form, ok := formText(text); ok {
-			text = form
-		}
-		out = append(out, text)
-	})
-	return strings.Join(out, "\n"), err
-}
-
-// eachText calls do with the text of the file p, or of every text file below the folder p, by its path.
-func eachText(f sio.Files, p string, do func(p, text string)) error {
-	p = strings.TrimSuffix(p, "/")
-	b, err := f.Read(p)
-	if err == nil {
-		if !slices.Contains(b, 0) && !strings.HasSuffix(p, HistorySuffix) {
-			do(p, strings.ReplaceAll(string(b), "\r\n", "\n"))
-		}
-		return nil
-	}
-	names, lerr := f.List(p)
-	if lerr != nil {
-		switch {
-		case !errors.Is(err, sio.ErrNotFound):
-			return err
-		case !errors.Is(lerr, sio.ErrNotFound): // it is a folder, and it does not read
-			return lerr
-		}
-		return nil
-	}
-	for _, n := range names {
-		if slices.Contains(Junk(), path.Base(n)) {
-			continue
-		}
-		if err := eachText(f, p+"/"+path.Base(n), do); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // fillers gives the words that stand where a text is still to come.
@@ -404,15 +362,13 @@ func section(text, name string) (string, bool) {
 	for _, l := range strings.Split(text, "\n") {
 		code := fence.In(l)
 		if m := heading.FindStringSubmatch(l); m != nil && !code {
-			switch {
-			case level > 0 && len(m[1]) <= level:
-				return strings.Join(out, "\n"), true
-			case level == 0 && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" "):
+			if level > 0 && len(m[1]) <= level {
+				break
+			}
+			if level == 0 && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" ") {
 				level = len(m[1])
 			}
-			continue
-		}
-		if level > 0 {
+		} else if level > 0 {
 			out = append(out, l)
 		}
 	}
@@ -437,40 +393,43 @@ func line(text, name string) string {
 	return ""
 }
 
-// itemStart finds the lines that define an item of the prefix: "- R1: ...", "### R1 ...", "**R1** ...", "| R1 | ...".
-func itemStart(prefix string) *regexp.Regexp {
-	return regexp.MustCompile(`(?m)^[\s>#*|+-]*` + prefix + `([0-9]+)\b`)
+// item is an item as a text defines it: its id, where that stands, and the text from there to the next item, or to the next
+// heading that is no item.
+type item struct {
+	id, body string
+	at       int
 }
 
-// itemIDs gives the ids of the items that a text defines, in their order.
-func itemIDs(text, prefix string) []string {
-	var out []string
-	for _, m := range itemStart(prefix).FindAllStringSubmatch(text, -1) {
-		if n, _ := strconv.Atoi(m[1]); !slices.Contains(out, prefix+strconv.Itoa(n)) {
-			out = append(out, prefix+strconv.Itoa(n))
+var headingStart = regexp.MustCompile(`(?m)^#{1,6}\s`)
+
+// itemsIn gives the items of the prefix that a text defines, in their order: "- R1: ...", "### R1 ...", "**R1** ...",
+// "| R1 | ...". Of an id that comes twice, the first counts.
+func itemsIn(text, prefix string) []item {
+	starts := regexp.MustCompile(`(?m)^[\s>#*|+-]*`+prefix+`([0-9]+)\b`).FindAllStringSubmatchIndex(text, -1)
+	var out []item
+	for i, m := range starts {
+		n, _ := strconv.Atoi(text[m[2]:m[3]])
+		x := item{prefix + strconv.Itoa(n), text[m[1]:], m[2]}
+		if i+1 < len(starts) {
+			x.body = text[m[1]:starts[i+1][0]]
+		}
+		if h := headingStart.FindStringIndex(x.body); h != nil {
+			x.body = x.body[:h[0]]
+		}
+		if !slices.ContainsFunc(out, func(o item) bool { return o.id == x.id }) {
+			out = append(out, x)
 		}
 	}
 	return out
 }
 
-// item gives the text of the item id: from its line to the next item, or to the next heading that is no item.
-func item(text, prefix, id string) string {
-	starts := itemStart(prefix).FindAllStringSubmatchIndex(text, -1)
-	for i, m := range starts {
-		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) != id {
-			continue
-		}
-		end := len(text)
-		if i+1 < len(starts) {
-			end = starts[i+1][0]
-		}
-		body := text[m[1]:end]
-		if h := regexp.MustCompile(`(?m)^#{1,6}\s`).FindStringIndex(body); h != nil {
-			body = body[:h[0]]
-		}
-		return body
+// itemIDs gives the ids of the items that a text defines, in their order.
+func itemIDs(text, prefix string) []string {
+	var out []string
+	for _, i := range itemsIn(text, prefix) {
+		out = append(out, i.id)
 	}
-	return ""
+	return out
 }
 
 // labelAt gives the place of the label "<name>:" in a text, or -1.
@@ -503,11 +462,8 @@ func label(text, name string, all []msg.Named) string {
 func Needs(holds []msg.Hold) []string {
 	var out []string
 	for _, h := range holds {
-		if h.Tests == "" {
-			continue
-		}
 		for _, n := range h.Names {
-			if !slices.Contains(out, n.From) {
+			if h.Tests != "" && !slices.Contains(out, n.From) {
 				out = append(out, n.From)
 			}
 		}
@@ -569,20 +525,10 @@ func NoExample(h msg.Hold, text string) []Lack {
 	}
 	var out []Lack
 	for _, l := range h.Items.Labels {
-		if !l.Example {
-			continue
-		}
-		for _, id := range itemIDs(text, h.Items.Prefix) {
-			if concrete.MatchString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels)) {
-				continue
+		for _, i := range itemsIn(text, h.Items.Prefix) {
+			if l.Example && !concrete.MatchString(label(i.body, l.Name, h.Items.Labels)) {
+				out = append(out, Lack{i.id, 1 + strings.Count(text[:i.at], "\n")})
 			}
-			line := 0
-			for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
-				if n, _ := strconv.Atoi(text[m[2]:m[3]]); line == 0 && h.Items.Prefix+strconv.Itoa(n) == id {
-					line = 1 + strings.Count(text[:m[2]], "\n")
-				}
-			}
-			out = append(out, Lack{id, line})
 		}
 	}
 	return out
@@ -598,7 +544,7 @@ func names(text, id string) bool {
 // Named gives those of ids that the output of the hold has as its own, an item with a result or the name of a test (TestR3Limit,
 // test_r3_limit), and those that only stand in it, as the word R3. A variable r3 is no such name.
 func Named(h msg.Hold, f sio.Files, ids []string) (own, named []string, err error) {
-	text, err := textOf(f, h.In)
+	text, err := output.Text(f, h.In)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -618,28 +564,17 @@ func Named(h msg.Hold, f sio.Files, ids []string) (own, named []string, err erro
 
 // Count gives how many items of the prefix the file p defines.
 func Count(f sio.Files, p, prefix string) int {
-	text, _ := textOf(f, p) // a file that cannot be read defines none
+	text, _ := output.Text(f, p) // a file that cannot be read defines none
 	return len(itemIDs(text, prefix))
 }
 
 // Files gives how many files are below the folder p, without the folders that a build makes.
-func Files(f sio.Files, p string) int {
-	p = strings.TrimSuffix(p, "/")
-	names, err := f.List(p)
-	if err != nil {
-		return 0
-	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
+func Files(f sio.Files, p string) (n int) {
+	_ = output.EachFile(f, strings.TrimSuffix(p, "/"), func(_ string, _ []byte, err error) error {
+		if err == nil { // one that does not read does not count
 			n++
-		} else {
-			n += Files(f, p+"/"+name)
 		}
-	}
+		return nil
+	})
 	return n
 }

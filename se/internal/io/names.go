@@ -57,7 +57,6 @@ const (
 
 func Drive(p string) bool                                               { return port.Drive(p) }
 func Forget(f Files, ps ...string)                                      { port.Forget(f, ps...) }
-func HasFlow(f Files) bool                                              { return port.HasFlow(f) }
 func Home(env map[string]string) string                                 { return port.Home(env) }
 func IsProject(f port.Reader) bool                                      { return port.IsProject(f) }
 func MarkOf(data []byte) Mark                                           { return port.MarkOf(data) }

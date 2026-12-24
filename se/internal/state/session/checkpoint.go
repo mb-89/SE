@@ -19,7 +19,7 @@ import (
 	"se/internal/process"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 	wstate "se/internal/work/state"
 )
 
@@ -293,7 +293,7 @@ func trailers(x sio.IO, model []state.Step, s state.Step) (sio.Trailers, error) 
 		return nil, err
 	}
 	out, err := wstate.OutputHash(s.Step, f)
-	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: releases.This()}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
+	return sio.Trailers{{Key: trail.TrailerStep, Value: s.ID}, {Key: trail.TrailerVersion, Value: releases.This()}, {Key: trail.TrailerInputs, Value: in}, {Key: trail.TrailerOutput, Value: out}}, err
 }
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
