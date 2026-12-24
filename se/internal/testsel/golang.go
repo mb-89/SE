@@ -809,6 +809,9 @@ func testdata(x sio.IO, s selection, dirs map[string]string) map[string][]string
 		}
 	}
 	for ip, dir := range dirs {
+		if names, err := x.Files.List(dir); err == nil && !slices.Contains(names, "testdata") {
+			continue
+		}
 		for _, f := range below(x.Files, path.Join(dir, "testdata"), maxDepth) {
 			if slices.Contains(out[ip], f) {
 				continue

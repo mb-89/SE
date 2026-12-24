@@ -17,6 +17,16 @@ import (
 	"se/internal/msg"
 )
 
+// namedList is goList with the names and the imports of the packages, as go gives them.
+func namedList() string {
+	list := strings.NewReplacer(`"GoFiles"`, `"Name": "NAME", "GoFiles"`, `"TestGoFiles"`, `"TestImports": ["testing"], "TestGoFiles"`,
+		`"XTestGoFiles"`, `"XTestImports": ["testing"], "XTestGoFiles"`).Replace(goList)
+	for _, n := range []string{"a", "b", "c"} {
+		list = strings.Replace(list, `"Dir": "/r/`+n+`", "Name": "NAME"`, `"Dir": "/r/`+n+`", "Name": "`+n+`"`, 1)
+	}
+	return list
+}
+
 // The hook after an edit starts go once, and again only when a change since then alters what go list says: an import, the
 // package's name, a build line, a file that came or went, the module file. The index names the files that changed; the
 // edited file counts also when the index has not seen it yet. The findings are those of a new answer of go.
@@ -24,11 +34,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	x, tree, _, _ := goWorld(t)
 	p := programs.NewFake()
 	x.Programs = p
-	list := strings.NewReplacer(`"GoFiles"`, `"Name": "NAME", "GoFiles"`, `"TestGoFiles"`, `"TestImports": ["testing"], "TestGoFiles"`,
-		`"XTestGoFiles"`, `"XTestImports": ["testing"], "XTestGoFiles"`).Replace(goList)
-	for _, n := range []string{"a", "b", "c"} {
-		list = strings.Replace(list, `"Dir": "/r/`+n+`", "Name": "NAME"`, `"Dir": "/r/`+n+`", "Name": "`+n+`"`, 1)
-	}
+	list := namedList()
 	starts, kept := 0, new(Kept)
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if programs.Line("go", args) != programs.Line("go", goListArgs()) {
@@ -107,6 +113,12 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 	edit("another start, and a file came meanwhile", "c/new.go", "package c\n", 1)
 	kept, x.Env = new(Kept), map[string]string{"GOFLAGS": "-tags=x"}
 	edit("another start, and other settings of go", "a/a.go", "package a\n", 1)
+	tree.Delete("c/new.go") // the taught list never had it
+	before := starts
+	_, _ = goTests(x, selection{changed: []string{"a/a.go"}, work: true}) // a command after the hook; the taught go runs no test
+	if starts != before {
+		t.Errorf("a command after the hook starts go list %d times; want none", starts-before)
+	}
 	if !slices.Contains(goListArgs(), "-buildvcs=false") {
 		t.Error("go list asks git for the state of the repository, which nothing here reads")
 	}
@@ -185,7 +197,7 @@ func TestTheNextCommandTakesTheGoList(t *testing.T) {
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if programs.Line("go", args) == programs.Line("go", goListArgs()) {
 			starts++
-			return sio.Result{Stdout: goList}
+			return sio.Result{Stdout: namedList()}
 		}
 		return sio.Result{}
 	})
@@ -209,8 +221,14 @@ func TestTheNextCommandTakesTheGoList(t *testing.T) {
 	run("the first command", 1)
 	run("the next one", 0)
 	put("a/a.go", "package a\n\nfunc G() {}\n")
-	run("a changed file", 1)
+	run("a change inside a function", 0)
+	put("a/a.go", "package a\n\nimport \"os\"\n\nfunc G() { os.Exit(1) }\n")
+	run("a new import", 1)
 	run("the same tree again", 0)
+	put("a/new.go", "package a\n")
+	run("a new file", 1)
+	tree.Delete("a/new.go")
+	run("the new file goes", 1)
 	x.Env = map[string]string{"GOFLAGS": "-tags=x"}
 	run("another setting of go", 1)
 	run("the same setting", 0)
@@ -220,3 +238,28 @@ func TestTheNextCommandTakesTheGoList(t *testing.T) {
 	run("a module outside", 1)
 	run("a module outside, again", 1)
 }
+
+// A package has no folder testdata in most cases, and its list of names says so: on a slow disk a question for each package costs.
+func TestTheListOfAFolderSaysWhetherItHasTestdata(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	if err := tree.Seed("b/testdata/in/x.txt", []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	asked := &asksOfLists{Files: x.Files, of: map[string]int{}}
+	x.Files = asked
+	got := testdata(x, selection{}, map[string]string{"m/a": "a", "m/b": "b", "m": "."})
+	if len(got["m/a"])+len(got["m"]) != 0 || !slices.Equal(got["m/b"], []string{"b/testdata/in/x.txt"}) {
+		t.Errorf("the files of testdata: %v", got)
+	}
+	if asked.of["a/testdata"]+asked.of["testdata"] != 0 || asked.of["b/testdata"] == 0 {
+		t.Errorf("asked for the folders %v; want b/testdata, and no testdata that is not there", asked.of)
+	}
+}
+
+// asksOfLists counts the questions for a folder.
+type asksOfLists struct {
+	sio.Files
+	of map[string]int
+}
+
+func (a *asksOfLists) List(p string) ([]string, error) { a.of[p]++; return a.Files.List(p) }

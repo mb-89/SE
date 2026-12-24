@@ -14,7 +14,7 @@ import (
 
 // This file keeps the last answer of go list for the next run of the tests, also of another command: se push after se test
 // asks for the same tree. go list opens each Go file of the project several times. The answer holds while the tree is the
-// same, to the byte, with the settings of go that the environment gives.
+// same, to the byte, with the settings of go that the environment gives; and after an edit that go list does not see (listing.holds).
 //
 // The hook after an edit asks too, and there the tree is never the same. It takes the kept answer when none of the files that
 // changed since can alter what go list says (listing.holds): Git names them, from the commit and the files that differed from
@@ -87,22 +87,39 @@ func (s selection) listed(x sio.IO, m string) (plain, mains map[string]goPackage
 		return goPackages(x, m)
 	}
 	var k keptListing
-	key := hash([]byte("1 " + m + " " + s.whole))
-	if b, err := x.Files.Read(listFile(m)); err == nil && json.Unmarshal(b, &k) == nil && k.Key == key {
-		if age := x.Clock.Now().Sub(k.At); age >= 0 && age < goListFor && sameBeside(k.Beside, s.beside(x, k.Dirs)) {
-			return k.Plain, k.Mains, k.Dirs, nil
+	key, beside := hash([]byte("1 "+m+" "+s.whole)), map[string]string(nil)
+	head, no := x.VCS.Tip("HEAD")
+	keep := func(l listing, at time.Time) { // for the next command
+		k := l.kept()
+		k.Key, k.At, k.Beside, k.Asked, k.Loose = key, at, beside, asking(x, m), s.differ
+		if now, err := x.VCS.Tip("HEAD"); err == nil && no == nil && now == head {
+			k.Head = head
+		}
+		k.write(x, m)
+	}
+	if b, err := x.Files.Read(listFile(m)); err == nil && json.Unmarshal(b, &k) == nil {
+		beside = s.beside(x, k.Dirs)
+		if age := x.Clock.Now().Sub(k.At); age >= 0 && age < goListFor && sameBeside(k.Beside, beside) {
+			if k.Key == key {
+				return k.Plain, k.Mains, k.Dirs, nil
+			}
+			l, changed, ok := remembered(x, m, func(from string) ([]string, error) {
+				if no == nil && from == head {
+					return s.differ, nil
+				}
+				return x.VCS.Changed(from)
+			})
+			if ok && l.holds(x, changed) { // an edit that go list does not see
+				keep(l, k.At)
+				return l.plain, l.mains, l.dirs, nil
+			}
 		}
 	}
-	head, no := x.VCS.Tip("HEAD")
 	if plain, mains, dirs, err = goPackages(x, m); err != nil {
 		return nil, nil, nil, err
 	}
-	k = listing{plain: plain, mains: mains, dirs: dirs}.kept()
-	k.Key, k.At, k.Beside, k.Asked, k.Loose = key, x.Clock.Now(), s.beside(x, dirs), asking(x, m), s.differ
-	if now, err := x.VCS.Tip("HEAD"); err == nil && no == nil && now == head {
-		k.Head = head
-	}
-	k.write(x, m)
+	beside = s.beside(x, dirs)
+	keep(listing{plain: plain, mains: mains, dirs: dirs}, x.Clock.Now())
 	return plain, mains, dirs, nil
 }
 
@@ -133,7 +150,7 @@ func (l listing) remember(x sio.IO, m, head, mark string) {
 		return
 	}
 	k := l.kept()
-	k.Asked, k.Head, k.Loose = asking(x, m), head, slices.Concat(loose, during.Paths)
+	k.At, k.Asked, k.Head, k.Loose = x.Clock.Now(), asking(x, m), head, slices.Concat(loose, during.Paths)
 	committed, err := x.VCS.Files("HEAD")
 	if err != nil {
 		return
@@ -151,15 +168,15 @@ func (l listing) remember(x sio.IO, m, head, mark string) {
 }
 
 // remembered gives the listing that is kept for the module in the folder m, for the hook after an edit, and the files that can have
-// changed since; false: there is none, it is the answer to another question, or it is of files that Git tells
+// changed since, as differ gives them from the commit then; false: there is none, it is the answer to another question, or it is of files that Git tells
 // nothing of.
-func remembered(x sio.IO, m string) (l listing, changed []string, ok bool) {
+func remembered(x sio.IO, m string, differ func(from string) ([]string, error)) (l listing, changed []string, ok bool) {
 	b, err := x.Files.Read(listFile(m))
 	var k keptListing
 	if err != nil || json.Unmarshal(b, &k) != nil || k.Head == "" || k.Asked != asking(x, m) || len(k.Beside) > 0 || fromOutside(x, m) {
 		return l, nil, false
 	}
-	if changed, err = x.VCS.Changed(k.Head); err != nil { // the commit is gone
+	if changed, err = differ(k.Head); err != nil { // the commit is gone
 		return l, nil, false
 	}
 	return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs}, slices.Concat(k.Loose, changed), true

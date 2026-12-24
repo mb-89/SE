@@ -78,7 +78,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	}
 	if !ok || c.New { // SE started since
 		var changed []string
-		l, changed, ok = remembered(x, m)
+		l, changed, ok = remembered(x, m, x.VCS.Changed)
 		ok = ok && l.holds(x, slices.Concat(changed, edited))
 	} else {
 		ok = !c.All && l.holds(x, slices.Concat(c.Paths, edited))
