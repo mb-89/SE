@@ -15,3 +15,6 @@ New issue to file with these: HUB1.14 (HUB1.14.new.md), build provisional/main-t
 #2526 must let an agent write the backlog lines on the branch of an issue (text of 2517, part 3), before #2526 is built.
 2628 (TL2.3) has a new text since 17:50 UTC. The call build with its repairs: provisional/calls-in-order (2626 ends at 312e4e7eb, 2627 at c25801fc3, 2628 at c8fa1cfdc). The gates come as provisional/gates-in-order.
 Dispositions of the open points: the integrator writes them when it files the texts (a worker may not). 2516 OP1: #2985, OP2: #2517, OP3: #3035. 2517 OP1: #2662. 2628 OP1: #2627. For the person: 2712 OP1, 2627 OP1. Else the owner sees questions that are none.
+
+How to put them on GitHub (after 20:00 UTC, by the integrator): `python3 -I file.py` in this folder says what it would do; `python3 -I file.py --write` does it. All 15 issues wait for the person already ("Design waits"), so the text changes in its place and no state moves. It leaves an issue alone when its text or state changed since the draft; it writes the dispositions; it adds the missing links and removes none. HUB1.14 is a new issue: `flow.html new work-item HUB1.14.new.md`.
+Links that go only after the person's yes to that design, with a comment that says why: 2516 waits for 2512, 2518 for 2527, 2712 for 2558.
