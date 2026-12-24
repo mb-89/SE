@@ -83,7 +83,9 @@ func (l *Lines) Ask(line []byte, limit time.Duration) ([]byte, error) {
 	if err == nil && werr == nil {
 		return bytes.TrimSpace(out), nil
 	}
-	l.drop(p)
+	l.mu.Lock()
+	l.run = nil // l.turn is held, so it is p still
+	l.mu.Unlock()
 	end := p.end()
 	if late {
 		return nil, &sio.Late{Limit: limit}
@@ -146,14 +148,6 @@ func (l *Lines) rests() {
 				l.quit()
 			}
 		})
-	}
-}
-
-func (l *Lines) drop(p *running) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.run == p {
-		l.run = nil
 	}
 }
 

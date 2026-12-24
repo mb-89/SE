@@ -141,11 +141,7 @@ func (s Setup) socket() (net.Listener, hookport.Config, error) {
 	var cfg hookport.Config
 	isolated := s.Env[sio.HubDirEnv] != "" && !s.Again
 	if isolated {
-		rnd := s.Rand
-		if rnd == nil {
-			rnd = rand.Reader
-		}
-		token, err := hookport.NewToken(rnd)
+		token, err := hookport.NewToken(cmp.Or(s.Rand, rand.Reader))
 		if err != nil {
 			return nil, cfg, err
 		}
@@ -244,26 +240,21 @@ func Open(s Setup) (stop func(), err error) {
 }
 
 // conns are the connections with a post on its way or in hand.
-type conns struct {
-	mu sync.Mutex
-	m  map[net.Conn]bool
-}
+type conns struct{ sync.Map }
 
 // state follows a connection (http.Server.ConnState).
 func (c *conns) state(x net.Conn, s http.ConnState) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if s != http.StateNew && s != http.StateActive {
-		delete(c.m, x)
-		return
+	if s == http.StateNew || s == http.StateActive {
+		c.Store(x, true)
+	} else {
+		c.Delete(x)
 	}
-	if c.m == nil {
-		c.m = map[net.Conn]bool{}
-	}
-	c.m[x] = true
 }
 
-func (c *conns) any() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.m) > 0 }
+func (c *conns) any() (some bool) {
+	c.Range(func(_, _ any) bool { some = true; return false })
+	return some
+}
 
 // letGo is how long a door that ends still serves, so that callers at work leave their kept connections.
 const letGo = 50 * time.Millisecond

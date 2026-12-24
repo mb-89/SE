@@ -10,3 +10,9 @@
 - The OS door asks for one package, Git, and no longer goes through a list of one.
 - The connection to a server in the same program waits on a condition, and not on a channel and a word in it.
 - The fake system finds the longest taught line in one pass, and the name of a Linux is read line by line without a scanner.
+- What a part asks of a door that remembers is one interface, `filerules.Remembers`, and `filerules.Of(files)` gives it. Five functions that only asked the door and
+  handed its answer on are gone. A door with no memory still answers nothing.
+- The state folder writes and removes with no lock of its own: each of the two is one step of the system already, and other programs never saw the lock.
+- The fakes of the programs and the files, and the connections of a door that ends, use what Go has: an atomic number and a map for many callers.
+- The time of a socket that the hub holds comes in when it is held, and `localdoor.Setup` and the files door take the system's clock and chance where none is given.
+- The refusal of a wrong file name in the state folder says "the state file" as before; the general form of it had no other caller.

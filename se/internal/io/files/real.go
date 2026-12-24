@@ -4,6 +4,7 @@ package files
 
 import (
 	"bufio"
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -272,7 +273,7 @@ var errNoLock = errors.New("no lock")
 
 // lockAt takes the lock of the file full on the lock file l; errNoLock when l cannot be used.
 func (r Real) lockAt(full, l string) (unlock func(), err error) {
-	c := r.clock()
+	c := cmp.Or[sio.Clock](r.Clock, clock.Real{})
 	for end := c.Now().Add(lockWait); ; c.Sleep(2 * time.Millisecond) {
 		unlock, held, err := osdoor.Real{}.TryLock(l)
 		if err != nil {
@@ -285,14 +286,6 @@ func (r Real) lockAt(full, l string) (unlock func(), err error) {
 			return nil, fmt.Errorf("%s: locked for %v by another se (lock file %s)", full, lockWait, l)
 		}
 	}
-}
-
-// clock gives the module's clock: the system clock unless the module names one.
-func (r Real) clock() sio.Clock {
-	if r.Clock == nil {
-		return clock.Real{}
-	}
-	return r.Clock
 }
 
 // Append opens the file for appending only (O_APPEND) and writes the line with its line break in one write, so

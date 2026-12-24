@@ -145,8 +145,8 @@ func (s *Server) since(r *msg.Request) ([]msg.Message, error) {
 	ch := s.x.Since(mark)
 	ps := ch.Paths
 	if ch.New { // each file may have changed: what this process had to open, it changed since the last run
-		ps = filerules.Opened(s.tree)
+		ps = filerules.Of(s.tree).Opened()
 	}
-	ch.Files = filerules.Share(s.tree, ps)
+	ch.Files = filerules.Of(s.tree).Share(ps)
 	return Record(SinceName, ch)
 }

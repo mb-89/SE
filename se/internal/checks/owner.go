@@ -428,7 +428,7 @@ func (o *Owner) pull() error {
 	if err != nil {
 		return err
 	}
-	filerules.Learn(o.x.Files, ch.Files)
+	filerules.Of(o.x.Files).Learn(ch.Files)
 	var tree map[string]bool // the files of the tree, asked at the first need
 	inTree := func() (map[string]bool, error) {
 		if tree != nil {
@@ -742,7 +742,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	defer o.mu.Unlock()
 	if !all && !trace { // a hook waits, after an edit or with a prompt
 		fs := o.x.Files
-		o.x.Files = filerules.Hurried(fs)
+		o.x.Files = filerules.Of(fs).Waits(false)
 		defer func() { o.x.Files = fs }()
 	}
 	o.after()

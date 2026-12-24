@@ -280,52 +280,33 @@ type Memory interface {
 	Files(top string) sio.Files
 }
 
-// Remembers is a door with a Memory (files.Real). The functions below ask it, and do nothing for a door with none.
+// Remembers is a door that may have a Memory, as files.Real.
 type Remembers interface {
 	sio.Files
+	// Waits gives the files for a reader that has time (patient): it rather waits a moment than opens a file for nothing, for the kept
+	// memory at a start and for a file that changed just now. Else an agent or a person waits, as after an edit: it opens a file that
+	// changed just now, and the next reader opens it once more.
 	Waits(patient bool) sio.Files
+	// Opened gives the files that this process opened itself, for Share.
 	Opened() []string
+	// Share gives what this process remembers of the files ps, for another process that reads them now (Learn): a file that changed is
+	// opened once on the machine, and not once in each process. It leaves out what no longer fits in a message; nil: nothing.
 	Share(ps []string) []byte
+	// Learn takes in what another process shared. A read still asks for the stamp of the file, so a share that comes late does no harm.
 	Learn(share []byte)
 }
 
-// Patient gives the files f for a reader that has time: it rather waits a moment than opens a file for nothing. It waits
-// for the kept memory at a start, and for a file that changed just now.
-func Patient(f sio.Files) sio.Files { return waits(f, true) }
-
-// Hurried gives the files f for a reader in whose place an agent or a person waits, as after an edit: it opens a file that
-// changed just now, and the next reader opens it once more.
-func Hurried(f sio.Files) sio.Files { return waits(f, false) }
-
-func waits(f sio.Files, patient bool) sio.Files {
+// Of gives the door f, which remembers nothing when it has no Memory.
+func Of(f sio.Files) Remembers {
 	if r, ok := f.(Remembers); ok {
-		return r.Waits(patient)
+		return r
 	}
-	return f
+	return forgets{f}
 }
 
-// Opened gives the files of f that this process opened itself, for Share.
-func Opened(f sio.Files) []string {
-	if r, ok := f.(Remembers); ok {
-		return r.Opened()
-	}
-	return nil
-}
+type forgets struct{ sio.Files }
 
-// Share gives what this process remembers of the files ps of f, for another process that reads them now (Learn): a file
-// that changed is opened once on the machine, and not once in each process. It leaves out what no longer fits in a
-// message; nil: nothing.
-func Share(f sio.Files, ps []string) []byte {
-	if r, ok := f.(Remembers); ok {
-		return r.Share(ps)
-	}
-	return nil
-}
-
-// Learn takes in what another process shared of the files of f. A read still asks for the stamp of the file, so a share
-// that comes late does no harm.
-func Learn(f sio.Files, share []byte) {
-	if r, ok := f.(Remembers); ok {
-		r.Learn(share)
-	}
-}
+func (f forgets) Waits(bool) sio.Files { return f.Files }
+func (forgets) Opened() []string       { return nil }
+func (forgets) Share([]string) []byte  { return nil }
+func (forgets) Learn([]byte)           {}

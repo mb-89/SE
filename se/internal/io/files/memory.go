@@ -116,7 +116,7 @@ func (m *Memory) Beside(name string, make func() any) any {
 	return m.other[name]
 }
 
-// Waits gives r for a reader that has time, or for one in a hurry (filerules.Patient, filerules.Hurried).
+// Waits: see filerules.Remembers.
 func (r Real) Waits(patient bool) sio.Files { r.patient = patient; return r }
 
 // place is where the memory of one project is kept.
@@ -262,7 +262,7 @@ func (r Real) memory() *Memory {
 	return m
 }
 
-// Opened: see filerules.Opened.
+// Opened: see filerules.Remembers.
 func (r Real) Opened() (ps []string) {
 	m := r.memory()
 	if m == nil {
@@ -278,7 +278,7 @@ func (r Real) Opened() (ps []string) {
 	return ps
 }
 
-// Share: see filerules.Share.
+// Share: see filerules.Remembers.
 func (r Real) Share(ps []string) []byte {
 	m := r.memory()
 	if m == nil {
@@ -303,7 +303,7 @@ func (r Real) Share(ps []string) []byte {
 	return b.Bytes()
 }
 
-// Learn: see filerules.Learn.
+// Learn: see filerules.Remembers.
 func (r Real) Learn(share []byte) {
 	m, in := r.memory(), map[string]Known{}
 	if m == nil || len(share) == 0 || gob.NewDecoder(bytes.NewReader(share)).Decode(&in) != nil {

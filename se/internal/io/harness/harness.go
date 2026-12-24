@@ -259,19 +259,6 @@ func NewReal(root string, env map[string]string) Real {
 	return Real{Root: root, Config: c}
 }
 
-// folders are the folders that hold the project's transcripts: the folder of the transcript a hook event named,
-// and the project's folder under Config.
-func (r Real) folders(at string) []string {
-	var out []string
-	if at != "" {
-		out = append(out, filepath.Dir(at))
-	}
-	if r.Config != "" && r.Root != "" {
-		out = append(out, filepath.Join(r.Config, "projects", sio.ProjectFolder(r.Root)))
-	}
-	return out
-}
-
 func (Real) Answer(a sio.Answer) (int, string, string) { return answer(a) }
 
 func (Real) Export(env map[string]string) (string, error) {
@@ -425,8 +412,15 @@ func (r Real) Transcript(chat string) ([]string, error) {
 }
 
 func (r Real) Transcripts(since time.Time, at string) (map[string][]string, error) {
+	var folders []string // the one of the transcript that a hook event named, and the project's own
+	if at != "" {
+		folders = append(folders, filepath.Dir(at))
+	}
+	if own := r.file("any"); own != "" {
+		folders = append(folders, filepath.Dir(own))
+	}
 	all := map[string][]string{}
-	for _, d := range r.folders(at) {
+	for _, d := range folders {
 		for _, n := range chatFiles(d) {
 			rel, _ := filepath.Rel(d, strings.TrimSuffix(n, ".jsonl"))
 			chat := strings.Replace(filepath.ToSlash(rel), "/subagents/", "/", 1)

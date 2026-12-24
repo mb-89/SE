@@ -77,23 +77,16 @@ func outside(dir, repo, what string) error {
 	return nil
 }
 
-// name refuses a file name that is not one plain name.
-func name(n string) error { return FileName("the state file", n) }
-
-// FileName refuses a name that is no plain file name: empty, ".", "..", or with a path separator. what names the
-// name in the refusal.
-func FileName(what, n string) error {
+// name refuses a name that is no plain file name: empty, ".", "..", or with a path separator.
+func name(n string) error {
 	if n == "" || n == "." || n == ".." || strings.ContainsAny(n, `/\:`) {
-		return fmt.Errorf("%s %q is no file name", what, n)
+		return fmt.Errorf("the state file %q is no file name", n)
 	}
 	return nil
 }
 
 // Real is the door on disk: whole files in one folder.
-type Real struct {
-	dir string
-	mu  sync.Mutex
-}
+type Real struct{ dir string }
 
 // Open gives the door of the folder dir and makes the folder. It refuses a folder that is not absolute, or that
 // lies in the repository repo.
@@ -128,8 +121,6 @@ func (r *Real) Write(n string, data []byte) error {
 	if err := name(n); err != nil {
 		return err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	return wholefile.Replace(filepath.Join(r.dir, n), data, 0o600)
 }
 
@@ -138,8 +129,6 @@ func (r *Real) Delete(n string) error {
 	if err := name(n); err != nil {
 		return err
 	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
 	err := os.Remove(filepath.Join(r.dir, n))
 	if errors.Is(err, fs.ErrNotExist) {
 		return sio.ErrNotFound

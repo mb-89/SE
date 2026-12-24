@@ -314,7 +314,7 @@ func (w *Watcher) follow(source sio.Watcher) {
 func (w *Watcher) flush(pending map[string]bool, lost, waited bool) Burst {
 	tree := w.o.Tree
 	if waited {
-		tree = filerules.Hurried(tree)
+		tree = filerules.Of(tree).Waits(false)
 	}
 	w.flushing.Lock()
 	defer w.flushing.Unlock()

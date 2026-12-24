@@ -246,7 +246,7 @@ func TestRealMemoryIsShared(t *testing.T) {
 	if _, err := f.Read("a.md"); err != nil {
 		t.Fatal(err)
 	}
-	b := filerules.Share(f, []string{"a.md", "gone.md"})
+	b := filerules.Of(f).Share([]string{"a.md", "gone.md"})
 	forget := func() { delete(f.memory().files, file) }
 	opened := func() int {
 		was := f.memory().grew
@@ -256,16 +256,16 @@ func TestRealMemoryIsShared(t *testing.T) {
 		return f.memory().grew - was
 	}
 	forget()
-	if filerules.Learn(f, b); opened() != 0 {
+	if filerules.Of(f).Learn(b); opened() != 0 {
 		t.Error("a file that is learned was opened")
 	}
 	forget()
 	put(t, file, "two")
 	time.Sleep(2 * tick)
-	if filerules.Learn(f, b); opened() != 1 {
+	if filerules.Of(f).Learn(b); opened() != 1 {
 		t.Error("the bytes of an older file were taken")
 	}
-	if filerules.Learn(f, b); opened() != 0 {
+	if filerules.Of(f).Learn(b); opened() != 0 {
 		t.Error("an older share took the place of a newer read")
 	}
 	for p, n := range map[string]int{"big1": shareMost / 2, "big2": shareMost, "small": 9} {
@@ -278,17 +278,17 @@ func TestRealMemoryIsShared(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := slices.Sorted(slices.Values(filerules.Opened(f))); !slices.Equal(got, []string{"a.md", "big1", "big2", "small"}) {
+	if got := slices.Sorted(slices.Values(filerules.Of(f).Opened())); !slices.Equal(got, []string{"a.md", "big1", "big2", "small"}) {
 		t.Errorf("this process opened %v", got)
 	}
-	b = filerules.Share(f, ps)
+	b = filerules.Of(f).Share(ps)
 	clear(f.memory().files)
-	filerules.Learn(f, b)
+	filerules.Of(f).Learn(b)
 	if len(f.memory().files) != 2 {
 		t.Errorf("a share holds %d files; want the two that fit in a message", len(f.memory().files))
 	}
-	filerules.Learn(f, []byte("no share"))
-	if filerules.Share(f, []string{"gone.md"}) != nil || filerules.Share(fakefiles.NewFake(filerules.Rules{}), []string{"a.md"}) != nil {
+	filerules.Of(f).Learn([]byte("no share"))
+	if filerules.Of(f).Share([]string{"gone.md"}) != nil || filerules.Of(fakefiles.NewFake(filerules.Rules{})).Share([]string{"a.md"}) != nil {
 		t.Error("a share of nothing")
 	}
 }
@@ -421,7 +421,7 @@ func TestRealMemoryRemovesTheRestOfASave(t *testing.T) {
 // A patient reader waits until the bytes of a file that changed just now stand for its stamp, so nobody opens it again.
 func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 	top, file := project(t)
-	f := filerules.Patient(Real{Root: top, Memory: NewMemory()}).(Real)
+	f := filerules.Of(Real{Root: top, Memory: NewMemory()}).Waits(true).(Real)
 	put(t, file, "two")
 	for range 3 {
 		if b, err := f.Read("a.md"); err != nil || string(b) != "two" {
@@ -437,7 +437,7 @@ func TestRealPatientReaderOpensANewFileOnce(t *testing.T) {
 // for that read only: the next change in the same tick is not missed.
 func TestRealHurriedReaderWaitsForNothing(t *testing.T) {
 	top, file := project(t)
-	f := filerules.Hurried(filerules.Patient(Real{Root: top, Memory: NewMemory()})).(Real)
+	f := filerules.Of(filerules.Of(Real{Root: top, Memory: NewMemory()}).Waits(true)).Waits(false).(Real)
 	if f.patient {
 		t.Error("the hurried reader is patient")
 	}

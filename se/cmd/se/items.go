@@ -97,7 +97,7 @@ func startItems(mem filerules.Memory, env map[string]string, top string, h sio.H
 	}
 	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
-	fs, local := gate.For(items.ModuleName, doorset.IO{Env: env, Refused: told, Files: filerules.Patient(tree)}).Files, table.Local
+	fs, local := gate.For(items.ModuleName, doorset.IO{Env: env, Refused: told, Files: filerules.Of(tree).Waits(true)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
 	o := items.KeepOptions{Options: items.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },

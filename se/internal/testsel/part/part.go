@@ -52,7 +52,7 @@ func startChecks(_ string, x doorset.IO, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	x.Files = filerules.Patient(x.Files) // it reads the whole project, in the background
+	x.Files = filerules.Of(x.Files).Waits(true) // it reads the whole project, in the background
 	x = gate.For(sentinelname.ModuleName, x)
 	b := testsel.NewBackground(x)
 	var stopOwner func()

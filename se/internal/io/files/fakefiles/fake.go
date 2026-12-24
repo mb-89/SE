@@ -177,6 +177,22 @@ func (f *Fake) Update(p, by string, change func(old []byte) ([]byte, error)) err
 }
 
 func (f *Fake) Append(p, line, by string) error {
+	return f.oneLine(p, line, by, func(q string) error { return f.put(q, append(f.m[q], line+"\n"...)) })
+}
+
+func (f *Fake) Head(p, first, by string) (l string, err error) {
+	err = f.oneLine(p, first, by, func(q string) (err error) {
+		if _, ok := f.m[q]; !ok {
+			err = f.put(q, []byte(first+"\n"))
+		}
+		l, _, _ = strings.Cut(string(f.m[q]), "\n")
+		return err
+	})
+	return l, err
+}
+
+// oneLine checks a write of line to p by the element by, and does it with the key of the file (f.disk held).
+func (f *Fake) oneLine(p, line, by string, do func(q string) error) error {
 	q, err := f.CanWrite(p, by)
 	if err == nil {
 		err = filerules.OneLine(p, line)
@@ -189,29 +205,7 @@ func (f *Fake) Append(p, line, by string) error {
 	q, _ = f.at(q)
 	f.disk.Lock()
 	defer f.disk.Unlock()
-	return f.put(q, append(f.m[q], line+"\n"...))
-}
-
-func (f *Fake) Head(p, first, by string) (string, error) {
-	q, err := f.CanWrite(p, by)
-	if err == nil {
-		err = filerules.OneLine(p, first)
-	}
-	if err != nil {
-		return "", err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	q, _ = f.at(q)
-	f.disk.Lock()
-	defer f.disk.Unlock()
-	if _, ok := f.m[q]; !ok {
-		if err := f.put(q, []byte(first+"\n")); err != nil {
-			return "", err
-		}
-	}
-	l, _, _ := strings.Cut(string(f.m[q]), "\n")
-	return l, nil
+	return do(q)
 }
 
 // put writes the file with the key q (f.disk held).

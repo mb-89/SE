@@ -30,20 +30,12 @@ type Held struct {
 	starts int
 	watch  func()           // ends the look at the queue of the socket; nil: nobody looks
 	serves *served          // the program that runs the door
-	now    func() time.Time // the time; nil: that of the system
+	now    func() time.Time // the time; Hold sets that of the system when it is nil
 	after  time.Duration    // in place of round; 0: that
 }
 
 // wasEnv tells the program that runs the door which port the door had before it moved.
 const wasEnv = "SE_DOOR_WAS"
-
-// time gives the time now.
-func (h *Held) time() time.Time {
-	if h.now != nil {
-		return h.now()
-	}
-	return clock.Real{}.Now()
-}
 
 // served is a program that runs the door.
 type served struct {
@@ -56,6 +48,9 @@ type served struct {
 // Hold gives h with the socket of the last hub, nil: none.
 func Hold(h *Held, file *os.File) *Held {
 	h.socket.File, h.again = file, file != nil
+	if h.now == nil {
+		h.now = clock.Real{}.Now
+	}
 	return h
 }
 
@@ -69,7 +64,7 @@ func (h *Held) Start(program string, args []string, env map[string]string, exite
 		env = maps.Clone(env)
 		env[wasEnv] = strconv.Itoa(h.was)
 	}
-	s := &served{from: h.time()}
+	s := &served{from: h.now()}
 	p, err := h.Modules(f).Start(program, args, env, func(code int, text string) {
 		h.mu.Lock()
 		if s.hung {
@@ -98,7 +93,7 @@ func (h *Held) wait(rounds int) (answered bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	s := h.serves
-	if rounds >= hungAt && s != nil && s.proc != nil && !s.hung && (s.took || h.time().Sub(s.from) >= settled) {
+	if rounds >= hungAt && s != nil && s.proc != nil && !s.hung && (s.took || h.now().Sub(s.from) >= settled) {
 		s.hung = true
 		s.proc.Kill()
 	}
@@ -118,14 +113,6 @@ func (h *Held) took() {
 func (h *Held) look() {
 	if h.watch == nil && h.socket.File != nil {
 		h.watch, _ = watchQueue(h.socket.File, cmp.Or(h.after, round), h.wait, h.took) // where the system does not say it, a hang shows by the calls that pass
-	}
-}
-
-// unlook ends it (h.mu held).
-func (h *Held) unlook() {
-	if h.watch != nil {
-		h.watch()
-		h.watch = nil
 	}
 }
 
@@ -151,7 +138,10 @@ func (h *Held) open() (*os.File, int) {
 func (h *Held) Take() *os.File {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	h.unlook()
+	if h.watch != nil {
+		h.watch()
+		h.watch = nil
+	}
 	f := h.socket.File
 	h.socket.File = nil
 	h.starts++ // the program that runs serves the socket of the next hub

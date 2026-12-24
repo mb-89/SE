@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	sio "se/internal/io"
@@ -359,11 +360,11 @@ type Program func(args []string, stdin string) sio.Result
 // Fake answers from what the test taught it. It behaves like Real for the list and for a missing program. Sealed
 // answers as Run does and keeps its command line in SealedLines; Detach keeps its arguments in Detached.
 type Fake struct {
-	List         []string // nil: the default List
-	Headless     bool     // Terminal answers false: no terminal (a benchmark)
-	SealedLines  []string // the command lines run sealed
-	Interactives []string // the command lines run with the terminal handed over
-	sealing      int      // the Sealed calls that run: a taught program reads it with InSealed
+	List         []string     // nil: the default List
+	Headless     bool         // Terminal answers false: no terminal (a benchmark)
+	SealedLines  []string     // the command lines run sealed
+	Interactives []string     // the command lines run with the terminal handed over
+	sealing      atomic.Int32 // the Sealed calls that run: a taught program reads it with InSealed
 	Detached     [][]string
 	// Tools is the cache of built side tools: Tool runs only a program inside it. ToolLines are the command lines
 	// Tool ran (the path, then the arguments).
@@ -405,30 +406,21 @@ func (f *Fake) TeachProgram(name string, p Program) { teach(f, f.programs, name,
 func (f *Fake) Missing(name string) { teach(f, f.missing, name, true) }
 
 func (f *Fake) Sealed(name string, args []string, stdin string) (sio.Result, error) {
-	seal := func(n int) {
-		f.mu.Lock()
-		defer f.mu.Unlock()
-		f.sealing += n
-	}
-	f.keep(&f.SealedLines, Line(name, args))
-	seal(1)
-	defer seal(-1)
+	keep(f, &f.SealedLines, Line(name, args))
+	f.sealing.Add(1)
+	defer f.sealing.Add(-1)
 	return f.Run(name, args, stdin)
 }
 
 // InSealed says whether the running call came through Sealed: a taught program that reaches git or the network
 // fails there, as the real one would (C9).
-func (f *Fake) InSealed() bool {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return f.sealing > 0
-}
+func (f *Fake) InSealed() bool { return f.sealing.Load() > 0 }
 
-// keep adds the line to the lines that the fake keeps.
-func (f *Fake) keep(lines *[]string, line string) {
+// keep adds what to the calls that the fake keeps.
+func keep[T any](f *Fake, calls *[]T, what T) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	*lines = append(*lines, line)
+	*calls = append(*calls, what)
 }
 
 // Terminal is the stdin a taught program sees in an interactive run: the terminal was handed over (CR-13 #845).
@@ -441,7 +433,7 @@ func (f *Fake) Interactive(name string, args []string, _ io.Reader, stdout, stde
 	if err != nil {
 		return 0, err
 	}
-	f.keep(&f.Interactives, Line(name, args))
+	keep(f, &f.Interactives, Line(name, args))
 	write(r, stdout, stderr)
 	return r.Exit, nil
 }
@@ -477,7 +469,7 @@ func (f *Fake) Tool(path string, args []string, _ io.Reader, stdout, stderr io.W
 		return 0, notTaught(Line(path, args))
 	}
 	r := p(args, Terminal)
-	f.keep(&f.ToolLines, Line(path, args))
+	keep(f, &f.ToolLines, Line(path, args))
 	write(r, stdout, stderr)
 	return r.Exit, nil
 }
@@ -503,12 +495,7 @@ func (f *Fake) Where(name string) (string, bool) {
 // File: see sio.Programs; the fake's system is GOOS.
 func (f *Fake) File(name string) string { return name + Exe(f.GOOS) }
 
-func (f *Fake) Detach(args []string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.Detached = append(f.Detached, args)
-	return nil
-}
+func (f *Fake) Detach(args []string) error { keep(f, &f.Detached, args); return nil }
 
 func (f *Fake) Run(name string, args []string, stdin string) (sio.Result, error) {
 	if err := onList(f.List, name); err != nil {
