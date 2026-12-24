@@ -53,7 +53,8 @@ module that asks Git changes. A test kit is no cause: the kits count as tests. T
   such places. No test of what SE does failed. The spike stops there; the list below is the work that is left.
 - Names clash. `words`, `names`, `closest` and `said` are names of variables in many files. Choose a package name that no variable has.
 - A name can draw its own imports along. The counts of the status bar stood in one file with the writer of the state, so the file had to be parted in two.
-- The spike is not pushed. It touched 159 files: 945 lines in, 818 out.
+- The spike is on the branch `provisional/spike-reach`, on 307adf008 of the sentinel. It is there to read, not to join: ten rules are red. It touched 159 files: 945 lines
+  in, 818 out.
 
 ### The ten red rules, and what each asks for
 
@@ -68,6 +69,31 @@ module that asks Git changes. A test kit is no cause: the kits count as tests. T
 | `TestEveryPartIsReached` | `internal/pages` held only its name, and no program needs the package any more |
 
 The list `se/tests/modules/testdata/between.yaml` holds every import from one module into another. It may only get shorter. Read it before cuts 3 to 10.
+
+## Making cuts 1 and 2: the brief for the session that does it
+
+Start when the sentinel and `provisional/unfinished` are in dev, on the newest dev. The branch is `provisional/reach-1-2`.
+
+1. **Make it again, do not join the spike.** Between the spike and the newest sentinel are 35 commits already, and more files will clash than the two that do today. Read
+   `git diff 307adf008 provisional/spike-reach` for where each word went, and move the words by a script: `imports.py` here corrects the imports.
+2. **Cut 1 first, with its own commit, and green.** Then cut 2. Each can go back alone.
+3. **Keep the ten rules.** Change one only where it asks for something that the cut makes pointless, and name each in the commit. One looks like that:
+   `TestNamesInSeesModuleName` knows only the old place of a name.
+4. **Measure** with `python3 compare.py <before> <after>`. Before is a checkout of the dev you started from. It takes the same commits for both, and a moved file keeps its commits.
+   For 307adf008 and the spike it says 42.5 and 38.6.
+5. **Finished** needs vet for both systems, the full suite and `se check --all`. The walks on the real program run once too: `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`.
+
+Where the spike put the words, and what to do otherwise:
+
+| Words | In the spike | In the real cut |
+|---|---|---|
+| `None`, `ErrNoRepo`, `Line`, `Lines`, `Common`, `From` of the Git door | `io/vcs/gitwords` | The same, without `os/exec`: `None` also takes "no git on this machine", so the door has to answer that with an error of its own |
+| The name of each module | One list, `module/modname` | A package below each module, with that one constant. Nothing may list them all |
+| `Closest`, `Near`, `Distance` of `cli` | `spelling` | The same |
+| The address of the cockpit and of the source, and the error of a YAML file in one line | `said` | The same package. The name `said` clashes with variables in tests: choose another |
+| The counts of the status bar (`Counts`, `ReadCounts`, `Critical`, `Queue`, `StepsOf`, and their kin) | `work/counts` | Outside `work`, for three other modules read them. A request on the hub is the other way, and dearer |
+
+One trap: the first run of the suite after the move did not count, for some test packages did not compile. Run `go vet ./...` before the suite.
 
 ## What the number does not tell
 
