@@ -30,7 +30,7 @@ func oldHelp() map[string]string {
 		"showcase":    "show SE at work: a scratch project in the temp folder, and your agent with the SE agent on a small goal",
 		"state":       "show the steps done, open and next: se state [--json]",
 		"step":        "mark a step done without its tool: se step done <id> --reason <why>",
-		"test":        "run the tests: se test (what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] (which faults no test sees)",
+		"test":        "run the tests: se test (what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] (which faults no test sees) | --leg <path>... [--since <commit>] (whether the change reaches a test run on one system: run or skip, with the reason)",
 		"release-run": "merge the default branch into the release branch in the background: se release starts it",
 		"update":      "take the new version of SE and install it; an open session goes on with it: se update",
 		"trace":       "tell what an item, a code file or a test rests on, and what a change of it touches: se trace <id>",

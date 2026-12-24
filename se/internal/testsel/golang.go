@@ -98,7 +98,8 @@ func moduleFiles(m string) []string {
 }
 
 // goTests is the Go adapter (C19 standard: `go test` with `go list -deps`): a package's tests are affected when a
-// changed file is in a package its test binary builds from (one of moduleFiles changed: every package of the module).
+// changed file is in a package its test binary builds from (one of moduleFiles changed: every package of the module),
+// or in the contract of another module that it builds from.
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
@@ -251,6 +252,10 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		return ran{}, err
 	}
 	data, gone := testdata(x, s, dirs), goneFiles(x, s.changed, dirs)
+	var contracts map[string]string
+	if !s.dry { // the hook after an edit opens no test of a user
+		contracts = contractsOf(x.Files, modules, s.changed)
+	}
 	out := ran{left: map[string]string{}, skipped: map[string]string{}}
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
@@ -266,6 +271,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		}
 		deps := goDeps(plain, mains, ip)
 		files := buildFiles(plain, dirs, deps, data[ip])
+		for c, folder := range contracts { // it is part of the tests of a user (Q11.e): a pass from before says nothing of it
+			if !under(dirs[ip], folder) && slices.ContainsFunc(deps, func(d string) bool { return under(dirs[d], folder) }) && !slices.Contains(files, c) {
+				files = append(files, c)
+			}
+		}
 		touched := every || slices.ContainsFunc(s.changed, func(c string) bool {
 			was, isGone := gone[c]
 			return slices.Contains(files, c) || isGone && (was == dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
