@@ -129,17 +129,23 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	if err != nil {
 		return nil, nil // no repository or no commit: nothing is open
 	}
-	now := b.x.Clock.Now()
+	now, seen := b.x.Clock.Now(), map[string]touch{}
 	var quiet, busy []string
-	gos := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return reads.Language(p) != "go" })
-	b.look(changed, gos, now)
-	for _, p := range gos {
-		if now.Sub(b.seen[p].at) >= m.Quiet {
+	for _, p := range changed {
+		if reads.Language(p) != "go" {
+			continue
+		}
+		s := b.seen[p] // a file not seen yet has no hash
+		if h := b.hash(p); s.hash != h {
+			s = touch{hash: h, at: now}
+		}
+		if seen[p] = s; now.Sub(s.at) >= m.Quiet {
 			quiet = append(quiet, p)
 		} else {
 			busy = append(busy, p)
 		}
 	}
+	b.seen = seen
 	if len(quiet) == 0 {
 		return nil, nil
 	}
@@ -179,29 +185,7 @@ func (b *Background) open(ps []string) []string {
 	if err != nil {
 		return nil
 	}
-	var ids []string
-	for _, t := range r.tests {
-		if t.Result == "pending" {
-			ids = append(ids, t.ID)
-		}
-	}
-	slices.Sort(ids)
-	return slices.Compact(ids)
-}
-
-// look forgets the files seen that are no longer changed, and notes for each of ps its content and when that content
-// was first seen.
-func (b *Background) look(changed, ps []string, now time.Time) {
-	for p := range b.seen {
-		if !slices.Contains(changed, p) {
-			delete(b.seen, p)
-		}
-	}
-	for _, p := range ps {
-		if h := b.hash(p); b.seen[p].hash != h { // a file not seen yet has no hash
-			b.seen[p] = touch{hash: h, at: now}
-		}
-	}
+	return slices.Sorted(slices.Values(idsOf(r.tests, "pending")))
 }
 
 // stateOf is one hash of the changed files seen, with their hashes: the state of the inputs.

@@ -314,7 +314,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
 	}
-	o.Passed, o.Failed = len(o.ids("pass")), len(o.ids("fail"))
+	o.Passed, o.Failed = len(idsOf(o.Tests, "pass")), len(idsOf(o.Tests, "fail"))
 	o.Took, x.VCS = x.Clock.Now().Sub(start), now
 	o.SkippedUnaffected = max(o.Total-o.Selected, 0)
 	if o.Skips = skipLine(o.skipped); o.Skips != "" {
@@ -596,7 +596,7 @@ func (k *Kept) afterChange(x sio.IO, p string) ([]api.Finding, string, error) {
 		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
 			"; when go is there: start a new session, which gives SE its PATH)", nil
 	}
-	return found, effectiveMode(x).Line(len(found)), err
+	return found, ReadMode(inForce(x)).Line(len(found)), err
 }
 
 // EditWait is how long the answer to an edit waits for the tests that the edit affects. Go says it in tens of
@@ -636,17 +636,16 @@ func (k *Kept) Soon(x sio.IO, p string, late func(found []api.Finding, line stri
 	return nil, "[SE] not checked yet: which tests the change of " + p + " affects. SE looks on, and says it with one of your next calls"
 }
 
-// effectiveMode reads the mode from settings/effective on the hub as the instance checks.
-func effectiveMode(x sio.IO) Mode {
-	v := sio.Value{Name: SettingsName}
+// inForce reads settings/effective on the hub as the instance checks; without a writer it is a value with no message.
+func inForce(x sio.IO) sio.Value {
 	if x.Hub != nil {
 		if port, err := x.Hub.Port(sentinelname.ModuleName); err == nil {
 			if got, err := port.Read(SettingsName); err == nil {
-				v = got
+				return got
 			}
 		}
 	}
-	return ReadMode(v)
+	return sio.Value{Name: SettingsName}
 }
 
 // pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
@@ -691,7 +690,7 @@ func Line(o Outcome) string {
 	if o.Failed > 0 {
 		s += fmt.Sprintf(", %d failed", o.Failed)
 	}
-	late := len(o.ids("stopped"))
+	late := len(idsOf(o.Tests, "stopped"))
 	if late > 0 {
 		s += fmt.Sprintf(", %d not finished", late)
 	}
@@ -742,12 +741,12 @@ func (o Outcome) Read(then string) string {
 }
 
 // FailedIDs gives the ids of the tests that failed.
-func (o Outcome) FailedIDs() []string { return o.ids("fail") }
+func (o Outcome) FailedIDs() []string { return idsOf(o.Tests, "fail") }
 
-// ids gives the ids of the tests with the result.
-func (o Outcome) ids(result string) []string {
+// idsOf gives the ids of the tests with the result.
+func idsOf(tests []Result, result string) []string {
 	var ids []string
-	for _, t := range o.Tests {
+	for _, t := range tests {
 		if t.Result == result {
 			ids = append(ids, t.ID)
 		}

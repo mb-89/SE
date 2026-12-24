@@ -201,10 +201,10 @@ func leveled(x sio.IO, fs []api.Finding) []api.Finding {
 		return nil
 	}
 	var out []api.Finding
-	level := checks.LevelsOf(x)
+	in := inForce(x)
 	for _, f := range fs {
 		if on := true; f.Severity != "" && f.Rule != TestRule {
-			if f.Severity, on = level(f.Rule, f.Severity); !on {
+			if f.Severity, on = api.LevelOf(in, f.Rule, f.Severity); !on {
 				continue
 			}
 		}

@@ -32,10 +32,7 @@ func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.TestselFailed, "cannot select the tests ("+err.Error()+")", "se test")
 	}
-	ids := make([]string, len(r.tests))
-	for i, t := range r.tests {
-		ids[i] = t.ID
-	}
+	ids := idsOf(r.tests, "pending")
 	if ask.All { // a test with an open finding runs too, changed or not
 		open, err := checks.Open(x)
 		if err != nil {
