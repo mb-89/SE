@@ -59,7 +59,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
 				return cause, remedy
 			},
-			Changed: func(ps []string) { go checks.SettingsChanged(x, ps) }, // the verdict does not wait for the hub
+			Changed: func(ps []string) { checks.SettingsChanged(x, ps) },
 			Flow:    sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
 }

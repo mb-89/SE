@@ -89,6 +89,9 @@ func TestRealTheLookAfterACall(t *testing.T) {
 		if b, _ := os.ReadFile(p); string(b) == string(was) || !strings.Contains(got, "settings.files") || !strings.Contains(got, event) || !strings.Contains(got, "tell the person") {
 			t.Errorf("%s: %s; se.yaml: %s", event, got, b)
 		}
+		if got := r.run("status", "W"); !strings.Contains(got, "se.yaml changed while a command of the agent ran") {
+			t.Errorf("%s: the status does not say it: %s", event, got)
+		}
 		if err := os.WriteFile(p, was, 0o600); err != nil {
 			t.Fatal(err)
 		}
