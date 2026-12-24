@@ -16,12 +16,11 @@ import (
 // time, as a disk does: SE writes in the background too.
 type Fake struct {
 	Rules
-	m     map[string][]byte
-	dirs  map[string]bool
+	m     map[string][]byte // a folder that Mkdir made ends in "/"
 	links map[string]string // absolute link path to its absolute target: Link
 	base  string            // the folder of the repository in the map ("" for the root): At
 	mu    *sync.Mutex       // Update's lock; its change may call the fake
-	disk  *sync.RWMutex     // guards m, dirs and links for the time of one look or change; at and canWrite take it
+	disk  *sync.RWMutex     // guards m and links for the time of one look or change; at and canWrite take it
 	// Repos are the other repositories on the disk, by their absolute top folder: true for an SE project (Holder). The test
 	// sets them before the first call.
 	Repos map[string]bool
@@ -30,7 +29,7 @@ type Fake struct {
 }
 
 func NewFake(r Rules) *Fake {
-	f := &Fake{Rules: r, m: map[string][]byte{}, dirs: map[string]bool{}, links: map[string]string{}, mu: &sync.Mutex{},
+	f := &Fake{Rules: r, m: map[string][]byte{}, links: map[string]string{}, mu: &sync.Mutex{},
 		disk: &sync.RWMutex{}}
 	f.real = f.resolve
 	return f
@@ -101,7 +100,7 @@ func (f *Fake) At(dir string) (*Fake, error) {
 	if r.Repo != "" {
 		r.Repo = path.Join(r.Repo, q)
 	}
-	return &Fake{Rules: r, m: f.m, dirs: f.dirs, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
+	return &Fake{Rules: r, m: f.m, links: f.links, base: f.key(q, a), mu: f.mu, disk: f.disk, Repos: f.Repos, Missing: f.Missing}, nil
 }
 
 func (f *Fake) In(dir string) (sio.Files, error) { return f.At(dir) }
@@ -227,9 +226,6 @@ func (f *Fake) put(q string, data []byte) error {
 
 // isDir says whether q is a folder (f.disk held).
 func (f *Fake) isDir(q string) bool {
-	if f.dirs[q] {
-		return true
-	}
 	for p := range f.m {
 		if strings.HasPrefix(p, q+"/") {
 			return true
@@ -248,18 +244,13 @@ func (f *Fake) List(dir string) ([]string, error) {
 		prefix = ""
 	}
 	seen := map[string]bool{}
-	add := func(p string) {
-		if strings.HasPrefix(p, prefix) {
-			seen[strings.SplitN(strings.TrimPrefix(p, prefix), "/", 2)[0]] = true
-		}
-	}
 	f.disk.RLock()
 	defer f.disk.RUnlock()
 	for p := range f.m {
-		add(p)
-	}
-	for p := range f.dirs {
-		add(p)
+		if in, ok := strings.CutPrefix(p, prefix); ok && in != "" { // "": the folder itself
+			name, _, _ := strings.Cut(in, "/")
+			seen[name] = true
+		}
 	}
 	if len(seen) == 0 {
 		return nil, sio.ErrNotFound
@@ -290,7 +281,7 @@ func (f *Fake) Mkdir(p string) error {
 		return &sio.Refused{Msg: q + " is a file"}
 	}
 	for d := q; d != "." && d != "/"; d = path.Dir(d) {
-		f.dirs[d] = true
+		f.m[d+"/"] = nil
 	}
 	return nil
 }
@@ -304,11 +295,12 @@ func (f *Fake) Remove(p, by string) error {
 	f.disk.Lock()
 	defer f.disk.Unlock()
 	if _, file := f.m[k]; !file && f.isDir(k) {
-		inside := func(q string) bool { return strings.HasPrefix(q, k+"/") }
-		if slices.ContainsFunc(slices.AppendSeq(slices.Collect(maps.Keys(f.dirs)), maps.Keys(f.m)), inside) {
-			return &sio.Refused{Msg: p + " is a folder with files in it"}
+		for q := range f.m {
+			if strings.HasPrefix(q, k+"/") && q != k+"/" {
+				return &sio.Refused{Msg: p + " is a folder with files in it"}
+			}
 		}
-		delete(f.dirs, k)
+		delete(f.m, k+"/")
 	}
 	delete(f.m, k)
 	return nil
@@ -320,11 +312,9 @@ func (f *Fake) RemoveAll(dir, by string) error {
 	if err != nil {
 		return err
 	}
-	in := func(q string) bool { return q == k || strings.HasPrefix(q, k+"/") }
 	f.disk.Lock()
 	defer f.disk.Unlock()
-	maps.DeleteFunc(f.m, func(q string, _ []byte) bool { return in(q) })
-	maps.DeleteFunc(f.dirs, func(q string, _ bool) bool { return in(q) })
+	maps.DeleteFunc(f.m, func(q string, _ []byte) bool { return q == k || strings.HasPrefix(q, k+"/") })
 	return nil
 }
 
@@ -343,6 +333,9 @@ func (f *Fake) Snapshot() map[string][]byte {
 	defer f.disk.RUnlock()
 	out := make(map[string][]byte, len(f.m))
 	for k, v := range f.m {
+		if strings.HasSuffix(k, "/") {
+			continue
+		}
 		if f.base != "" {
 			var ok bool
 			if k, ok = strings.CutPrefix(k, f.base+"/"); !ok {
