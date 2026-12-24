@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/msg"
+	"se/internal/msg/wiring"
 	"se/tests/contracts"
 	"se/tests/runner"
 )
@@ -98,18 +98,18 @@ func Run(cs Cases, claims contracts.Claims, run RunFunc) Result {
 		}
 		src := contracts.ContractsSource
 		switch c.Dir {
-		case msg.DirAnswer, msg.DirOut:
+		case wiring.DirAnswer, wiring.DirOut:
 			res.Red = append(res.Red, Item{ID: c.ID, Source: src, Reason: runner.ReasonNotImplemented,
 				Cause: "not implemented: no Go test claims " + c.ID})
-		case msg.DirCall, msg.DirIn:
-			other := msg.DirAnswer
-			if c.Dir == msg.DirIn {
-				other = msg.DirOut
+		case wiring.DirCall, wiring.DirIn:
+			other := wiring.DirAnswer
+			if c.Dir == wiring.DirIn {
+				other = wiring.DirOut
 			}
 			switch {
 			case sideGreen(cs.Contract, state, c.Name, other):
 				res.Pending = append(res.Pending, Item{ID: c.ID, Source: src, Name: c.Name})
-			case c.Dir == msg.DirCall:
+			case c.Dir == wiring.DirCall:
 				res.Red = append(res.Red, Item{ID: c.ID, Source: src, Reason: runner.ReasonNoResponder, Cause: "no responder: " + c.Name})
 			default:
 				res.Red = append(res.Red, Item{ID: c.ID, Source: src, Reason: runner.ReasonNotImplemented,
@@ -126,7 +126,7 @@ func Run(cs Cases, claims contracts.Claims, run RunFunc) Result {
 }
 
 // sideGreen says whether the other side of a name is built: it has cases, and every one of them is green.
-func sideGreen(cs []contracts.Case, state map[string]contracts.State, name string, dir msg.Dir) bool {
+func sideGreen(cs []contracts.Case, state map[string]contracts.State, name string, dir wiring.Dir) bool {
 	n := 0
 	for _, c := range cs {
 		if c.Name != name || c.Dir != dir {

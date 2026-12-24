@@ -9,6 +9,7 @@ import (
 
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/work/output"
 )
 
 // The test command is read as people write it: bare, in marks, with a remark after it, in a list, or in a block below.
@@ -73,7 +74,7 @@ func TestAFormStandsForItsStep(t *testing.T) {
 		"names nothing":       {"a.md", doc("se-std/form/walk", "complete", "it gives light"), "does not name F1"},
 		"a draft":             {"a.md", doc("se-std/form/walk", "draft", "F1 gives light"), "ch5/a/a.md is a draft"},
 		"another document":    {"a.md", doc("acme/risk", "complete", "F1 gives light"), `no heading "Walk"`},
-		"a history":           {"a" + HistorySuffix, "F1 gives light in the night\n## Walk\nF1 gives light", "says nothing"},
+		"a history":           {"a" + output.HistorySuffix, "F1 gives light in the night\n## Walk\nF1 gives light", "says nothing"},
 		"a text":              {"a.md", "## Walk\n\nF1 gives light in the night.\n", ""},
 		"a text with no walk": {"a.md", "F1 gives light in the night.\n", `no heading "Walk"`},
 	} {
@@ -140,7 +141,7 @@ func (s shut) List(p string) ([]string, error) {
 func TestAFolderThatDoesNotReadHasNoText(t *testing.T) {
 	f := files.NewFake(files.Rules{})
 	_ = f.Seed("docs/a.md", []byte("words\n"))
-	if text, err := Text(shut{f}, "docs"); err == nil {
+	if text, err := output.Text(shut{f}, "docs"); err == nil {
 		t.Errorf("%q and no error", text)
 	}
 }

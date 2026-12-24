@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
@@ -16,15 +17,12 @@ import (
 
 	"se/internal/agent/statusbar"
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/io/localdoor"
+	"se/internal/io/harness/chatwords"
+	"se/internal/io/localdoor/talk"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
-
-// Name is the plugin's name: Claude Code shows the skills as /se:<word>, the agent as se:se and the MCP server as
-// plugin:se:se.
-const Name = "se"
 
 // Input is what the plugin is generated from.
 type Input struct {
@@ -39,34 +37,22 @@ type Input struct {
 	Exe     string            // the suffix of an installed program's file: .exe on Windows, else "" (CI1.2)
 }
 
-// Door is the port and token of SE's local door (localdoor.Config, H3).
-type Door struct {
-	Port  int
-	Token string
-}
+// Door is the port and token of SE's local door (talk.Config, H3).
+type Door = talk.Config
 
 // Hook is one row of the hook table: on Event, for the tools that Matcher names ("" for all), Claude Code runs
-// Command, or with HTTP posts the event to the local door (AB1.5).
-type Hook struct {
-	Event, Matcher, Command string
-	HTTP                    bool
-}
+// Command, or with Door posts the event to the local door as an HTTP hook (AB1.5).
+type Hook = resolve.Hook
 
 // Hooks gives the hook table H (AB1.1, AB1.5) from the rows of the modules' hooks: (MOD1.7), with {install} the
-// installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2). A row with door posts
-// its event to the local door as an HTTP hook.
-func Hooks(rows []resolve.Hook, install, exe string) []Hook {
-	out := make([]Hook, 0, len(rows))
-	for _, r := range rows {
-		c := installed().ReplaceAllString(r.Command, "${1}"+exe)
-		out = append(out, Hook{Event: r.Event, Matcher: r.Matcher, HTTP: r.Door,
-			Command: strings.ReplaceAll(c, "{install}", install)})
+// installation folder. An installed program {install}/bin/<name> gets the suffix exe (CI1.2).
+func Hooks(rows []Hook, install, exe string) []Hook {
+	program, out := regexp.MustCompile(`(\{install\}/bin/[A-Za-z0-9-]+)`), slices.Clone(rows)
+	for i, r := range out {
+		out[i].Command = strings.ReplaceAll(program.ReplaceAllString(r.Command, "${1}"+exe), "{install}", install)
 	}
 	return out
 }
-
-// installed finds an installed program in a hook command: {install}/bin/<name>.
-func installed() *regexp.Regexp { return regexp.MustCompile(`(\{install\}/bin/[A-Za-z0-9-]+)`) }
 
 // Generate gives the plugin's files: path in the plugin folder to bytes. The same input gives the same bytes. A
 // hook entry that fails the check gives the error and no files (H13).
@@ -77,7 +63,7 @@ func Generate(in Input) (map[string][]byte, error) {
 	}
 	out := map[string][]byte{
 		".claude-plugin/plugin.json": jsonFile(map[string]any{
-			"name":        Name,
+			"name":        chatwords.Plugin,
 			"version":     in.Version,
 			"description": "SE, a systematic engineering agent: its hooks, its MCP tools, its /se: commands and its agents",
 			"mcpServers":  map[string]any{"se": map[string]any{"command": in.Install + "/bin/se" + in.Exe, "args": []string{"mcp"}}},
@@ -120,12 +106,6 @@ func events() []string {
 		"PostToolUseFailure", "PreCompact", "Stop", "SessionEnd"}
 }
 
-// httpEvents gives the events that take an HTTP hook (SP13: SessionStart and Setup take only command hooks).
-func httpEvents() []string {
-	return []string{"UserPromptExpansion", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure", "PreCompact",
-		"Stop", "SessionEnd"}
-}
-
 // entry is one hook of hooks.json.
 type entry struct {
 	Type           string            `json:"type"`
@@ -138,7 +118,7 @@ type entry struct {
 
 // HooksFile gives hooks.json of the table: per event, one entry per row, in the table's order. Each entry is built
 // from a Go struct and checked before it is given (H13): a known event; for HTTP, an event that takes it, the
-// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (localdoor.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
+// door's literal loopback URL with a port of the range, a token of 64 hex, a timeout (talk.Wait); for a command, a command. A failed check gives the error errid.AgentHookInvalid and no file. The band's mod is the hooks module (AB5).
 func HooksFile(table []Hook, d Door) ([]byte, error) {
 	type group struct {
 		Matcher string  `json:"matcher,omitempty"`
@@ -158,19 +138,19 @@ func HooksFile(table []Hook, d Door) ([]byte, error) {
 			return nil, bad(h, "the matcher is no regular expression")
 		}
 		e := entry{Type: "command", Command: h.Command}
-		if h.HTTP {
+		if h.Door {
 			switch {
-			case !slices.Contains(httpEvents(), h.Event):
+			case h.Event == "SessionStart" || h.Event == "Setup": // SP13
 				return nil, bad(h, "Claude Code takes no HTTP hook on "+h.Event)
-			case d.Port < localdoor.First || d.Port > localdoor.Last:
+			case d.Port < talk.First || d.Port > talk.Last:
 				return nil, bad(h, "the port "+strconv.Itoa(d.Port)+" is out of the door's range")
 			case !isToken(d.Token):
 				return nil, bad(h, "the token is no 64 hex")
 			}
-			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(localdoor.Wait(h.Event).Seconds()),
+			e = entry{Type: "http", URL: "http://127.0.0.1:" + strconv.Itoa(d.Port) + "/hook/claude", Timeout: int(talk.Wait(h.Event).Seconds()),
 				Headers: map[string]string{"Authorization": "Bearer " + d.Token}}
-			for _, hd := range []string{localdoor.PackageHeader, localdoor.RoleHeader} { // what a tool call and a session's end need
-				v := localdoor.Headers()[hd]
+			for _, hd := range []string{talk.PackageHeader, talk.RoleHeader} { // what a tool call and a session's end need
+				v := talk.Headers()[hd]
 				e.Headers[hd], e.AllowedEnvVars = "$"+v, append(e.AllowedEnvVars, v)
 			}
 		} else if strings.TrimSpace(h.Command) == "" {
@@ -222,9 +202,9 @@ func jsonFile(v any) []byte {
 	return append(b, '\n')
 }
 
-// ToolSkill gives the path, below the plugin, and the text of the session command /se:<name> of the tool files that are
+// ToolSkill gives the path at, below the plugin, and the text of the session command /se:<name> of the tool files that are
 // called name (TF2). The text depends on the name alone: two projects with a tool of one name share the file.
-func ToolSkill(name string) (path string, text []byte) {
+func ToolSkill(name string) (at string, text []byte) {
 	return "skills/" + name + "/SKILL.md", fmt.Appendf(nil, `---
 name: %[1]s
 description: %[2]s
@@ -241,13 +221,8 @@ The arguments: $ARGUMENTS
 `, name, yamlText("SE: run a command of the project's tool "+name))
 }
 
-// IsToolSkill says whether the file at path, below the plugin, is the session command of a tool file.
-func IsToolSkill(path string, text []byte) bool {
-	name, ok := strings.CutPrefix(path, "skills/")
-	name, end := strings.CutSuffix(name, "/SKILL.md")
-	if !ok || !end {
-		return false
-	}
-	_, want := ToolSkill(name)
-	return bytes.Equal(text, want)
+// IsToolSkill says whether the file at p, below the plugin, is the session command of a tool file.
+func IsToolSkill(p string, text []byte) bool {
+	at, want := ToolSkill(path.Base(path.Dir(p)))
+	return p == at && bytes.Equal(text, want)
 }

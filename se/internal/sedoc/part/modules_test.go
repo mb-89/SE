@@ -9,6 +9,7 @@ import (
 
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/msg"
 	"se/internal/sedoc"
 	"se/std"
@@ -26,7 +27,7 @@ func company(t *testing.T) string {
 }
 
 // checkout is the Fetcher of the tests: the module is the folder that its remote names.
-func checkout(name string, c sedoc.Component) (fs.FS, error) { return files.Folder(c.Remote), nil }
+func checkout(name string, c sedoc.Component) (fs.FS, error) { return owns.Folder(c.Remote), nil }
 
 func refusal(t *testing.T, err error, id string) *msg.Refusal {
 	t.Helper()

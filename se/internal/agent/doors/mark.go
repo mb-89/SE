@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
 )
@@ -22,33 +22,30 @@ var aMark = regexp.MustCompile(`state["']?\s*:\s*["'\\]*backlogged\b`)
 // it (items.Mark), and the program that joins the modules gives it.
 type Reader func(page []byte) (item bool, reason string, parked bool)
 
-// Mark gives the reserved act that the tool call ev does on an item of the project with the files f: item/backlog, or "" for
-// none. It reads the file that the call writes, and no other.
-func Mark(f sio.Files, ev sio.Event, read Reader) string {
-	if a, ok := Action(ev); ok && ev.Kind == "pre-tool" && shells()[ev.Name] != "" {
-		return marked(f, a, func(t string) (string, bool) { p, ok := in(f, ev, t); return p, ok && strings.HasSuffix(p, ".md") }, read)
-	}
+// Edits writes into the action a what the tool call ev makes of a file of the project with the files f. It reads the file that the call
+// writes, once, and no other but the pages of a shell line that names the mark.
+//   - Text is the text of the file as the call will leave it, "" for a very long one.
+//   - Words: the edit leaves the data of a document as it is: its front matter and its blocks of SE (```se:). se doc patch changes the
+//     data and no word around it, so the sentinel lets such an edit through.
+//   - Act is item/backlog when the call moves the mark of an item, as read says; nil: nobody asks.
+func Edits(f sio.Files, ev sio.Event, a *msg.Action, read Reader) {
 	p, old, text, ok := edited(f, ev)
-	if !ok || !strings.HasSuffix(p, ".md") {
-		return ""
+	page := ok && strings.HasSuffix(p, ".md")
+	if len(text) <= maxText {
+		a.Text = text
 	}
-	_, was, before := read([]byte(old))
-	_, is, after := read([]byte(text))
-	if before != after || is != was {
-		return moveMark
+	a.Words = page && old != "" && dataIn(old) == dataIn(a.Text)
+	switch {
+	case read == nil:
+	case shells()[ev.Name] != "":
+		a.Act = marked(f, a, func(t string) (string, bool) { p, ok := in(f, ev, t); return p, ok && strings.HasSuffix(p, ".md") }, read)
+	case page:
+		_, was, before := read([]byte(old))
+		_, is, after := read([]byte(text))
+		if before != after || is != was {
+			a.Act = moveMark
+		}
 	}
-	return ""
-}
-
-// Edit gives the text of the file of the project as the tool call ev will leave it, "" for any other call and for a very long one.
-// words: the edit leaves the data of a document as it is: its front matter and its blocks of SE (```se:). se doc patch changes the
-// data and no word around it, so the sentinel lets such an edit through.
-func Edit(f sio.Files, ev sio.Event) (text string, words bool) {
-	p, old, text, ok := edited(f, ev)
-	if len(text) > maxText {
-		text = ""
-	}
-	return text, ok && strings.HasSuffix(p, ".md") && old != "" && dataIn(old) == dataIn(text)
 }
 
 // maxText bounds the text that goes to the sentinel.
@@ -57,19 +54,17 @@ const maxText = 1 << 20
 // dataIn gives the lines of a document that hold its data, with their fences.
 func dataIn(text string) string {
 	var out strings.Builder
-	front, block := false, false
+	end := "" // of the data in which the line stands; "" for a line with no data
 	for i, l := range strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n") {
-		at := strings.TrimRight(l, " \t")
-		switch {
+		switch at := strings.TrimRight(l, " \t"); {
+		case end != "" && at == end:
+			end = ""
+		case end != "":
 		case i == 0 && at == "---":
-			front = true
-		case front && at == "---":
-			front = false
-		case block && at == "```":
-			block = false
-		case !front && !block && strings.HasPrefix(at, "```se:"):
-			block = true
-		case !front && !block:
+			end = at
+		case strings.HasPrefix(at, "```se:"):
+			end = "```"
+		default:
 			continue
 		}
 		out.WriteString(l + "\n")

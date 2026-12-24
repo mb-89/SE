@@ -1,27 +1,5 @@
-// Package api is the registry of the calls one element offers another (the contracts that are not commands,
-// such as C04 setting(...)), and the values that cross between elements. Chapter 8 registers each element's calls.
+// Package api holds the values that cross between elements. The calls that one element offers another are sio.Calls.
 package api
-
-import (
-	"encoding/json"
-	"errors"
-	"fmt"
-
-	sio "se/internal/io"
-)
-
-// ErrNotImplemented is the stand-in answer of every call that no element has registered yet.
-var ErrNotImplemented = errors.New("not implemented")
-
-// Call runs the call name of the registry x.Calls, or answers ErrNotImplemented. A call gets the I/O modules of
-// the caller: the real ones in `se`, the fakes in a test.
-func Call(x sio.IO, name string, args json.RawMessage) (any, error) {
-	f, ok := x.Calls[name]
-	if !ok {
-		return nil, fmt.Errorf("%s: %w", name, ErrNotImplemented)
-	}
-	return f(x, args)
-}
 
 // Finding is one finding (C05): rule, path, line, severity (info, warning, error or critical: F10), cause and
 // remedy. A read gives the findings it met as values; the command reports them (E6). A finding with no severity

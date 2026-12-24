@@ -1,15 +1,15 @@
 package programs
 
 import (
-	"bytes"
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Modules starts the hub's module programs (the hub's Procs port, HUB1.4 S17); it moved here from the hub, which
@@ -66,7 +66,7 @@ type realProc struct{ p *os.Process }
 
 func (r realProc) Kill() { _ = r.p.Kill() }
 
-// tailBuffer keeps the last 4 KB a process wrote to its error stream.
+// tailBuffer keeps the last 8 to 16 KB that a process wrote to its error stream.
 type tailBuffer struct {
 	mu sync.Mutex
 	b  []byte
@@ -75,23 +75,32 @@ type tailBuffer struct {
 func (t *tailBuffer) Write(p []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	t.b = append(t.b, p...)
-	if len(t.b) > 4096 {
-		t.b = t.b[len(t.b)-4096:]
+	if t.b = append(t.b, p...); len(t.b) > 1<<14 {
+		t.b = slices.Clone(t.b[len(t.b)-1<<13:])
 	}
 	return len(p), nil
+}
+
+func (t *tailBuffer) lines() []string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return strings.Split(strings.TrimSpace(string(t.b)), "\n")
+}
+
+// String gives the last five lines.
+func (t *tailBuffer) String() string {
+	ls := t.lines()
+	return strings.TrimSpace(strings.Join(ls[max(len(ls)-5, 0):], "\n"))
 }
 
 // last gives what the program said at its end: the line of a panic or a fatal error, else the last line that is not
 // empty.
 func (t *tailBuffer) last() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	lines := bytes.Split(bytes.TrimSpace(t.b), []byte("\n"))
-	for _, l := range lines {
-		if bytes.HasPrefix(l, []byte("panic: ")) || bytes.HasPrefix(l, []byte("fatal error: ")) {
-			return strings.TrimSpace(string(l))
+	ls := t.lines()
+	for _, l := range ls {
+		if strings.HasPrefix(l, "panic: ") || strings.HasPrefix(l, "fatal error: ") {
+			return strings.TrimSpace(l)
 		}
 	}
-	return strings.TrimSpace(string(lines[len(lines)-1]))
+	return strings.TrimSpace(ls[len(ls)-1])
 }

@@ -385,16 +385,22 @@ func TestRestartRebuilds(t *testing.T) {
 }
 
 // headless is the port of an element whose Git does not name the head commit.
-type headless struct{ sio.HubPort }
+type headless struct {
+	sio.HubPort
+	said *[]string // the lines that the element logs
+}
 
 func (p headless) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	if r, ok := ask.(*msg.Request); ok && r.Args["op"] == "head" {
 		return nil, errors.New("git hangs")
 	}
+	if l, ok := ask.(*msg.Log); ok {
+		*p.said = append(*p.said, l.Text)
+	}
 	return p.HubPort.Call(name, ask)
 }
 
-// Git fails while a start moves the base: the index is right on the old one, and the next start moves it.
+// Git fails while a start moves the base: the index is right on the old one, the log says it, and the next start moves it.
 func TestAStartThatCannotMoveItsBaseKeepsIt(t *testing.T) {
 	w := newWorld(t)
 	for i := range 60 {
@@ -407,10 +413,14 @@ func TestAStartThatCannotMoveItsBaseKeepsIt(t *testing.T) {
 	}
 	w.commit()
 	o := w.opts()
-	o.Port = headless{w.port}
+	var said []string
+	o.Port = headless{w.port, &said}
 	x, s, err := Start(o)
 	if err != nil || s.Rebuilt || s.Read != 60 || !strings.Contains(s.Warning, "git hangs") {
 		t.Fatalf("stats %+v, %v; want a reconcile of the 60 paths, and the warning", s, err)
+	}
+	if len(said) != 1 || !strings.HasSuffix(said[0], "(60 reread); the base did not move: git hangs") {
+		t.Errorf("the log says %q; want the warning", said)
 	}
 	equalFresh(t, w, x)
 	w.start()

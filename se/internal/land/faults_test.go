@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -18,6 +19,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/state/githook"
 	"se/internal/testkit/faults"
 )
 
@@ -49,7 +51,7 @@ func TestPushWithAFault(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
-		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") }, lines()...)
+		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "", verify) }, lines()...)
 	}
 }
 
@@ -136,7 +138,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 	for name, stop := range stops(t) {
 		x, _, g := world(t)
 		x = stop(x, g)
-		if a := Push(x, schema(), ""); a.Kind != cli.Refusal {
+		if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal {
 			t.Fatalf("%s, with no fault: %+v", name, a)
 		}
 		faulty(t, func(t *testing.T, d *faults.Doors) {
@@ -144,7 +146,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 			b := far(t, g)
 			x = stop(x, g)
 			was := b.Refs["main"]
-			a := Push(d.Wrap(x), schema(), "")
+			a := Push(d.Wrap(x), schema(), "", verify)
 			if a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}
@@ -167,7 +169,7 @@ func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 				t.Fatal(name, err)
 			}
 			was := b.Refs["main"]
-			if a := PushWork(d.Wrap(x), schema(), ""); a.Kind == cli.Done || b.Refs["main"] != was {
+			if a := PushWork(d.Wrap(x), schema(), "", verify); a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s, on main: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}
 		})
@@ -188,7 +190,7 @@ func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 				t.Fatal(err)
 			}
 			was := b.Refs["main"]
-			if a := PushWork(d.Wrap(x), schema(), ""); a.Kind == cli.Done && name != good || b.Refs["main"] != was || b.Refs["work/12"] != "" && name != good {
+			if a := PushWork(d.Wrap(x), schema(), "", verify); a.Kind == cli.Done && name != good || b.Refs["main"] != was || b.Refs["work/12"] != "" && name != good {
 				t.Errorf("%s, of a card: %s fails, and the push goes through: %+v", name, d.Last, a)
 			}
 		})
@@ -214,8 +216,13 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 					t.Errorf("%s, to %s: %s fails, and the push goes without a word", name, branch, d.Last)
 				}
 				if branch == "main" {
-					if a := PrePush(d.Wrap(x), schema(), nil, nil); a.Kind == cli.Done && len(a.Warnings) == 0 {
+					if a := PrePush(d.Wrap(x), schema(), nil, nil, githook.StartHooks, verify); a.Kind == cli.Done && len(a.Warnings) == 0 {
 						t.Errorf("%s, asked by a person: %s fails, and the push may go", name, d.Last)
+					} else if a.Kind == cli.Done && d.Last != "" {
+						unknown := regexp.MustCompile("(DefaultBranch|Head HEAD|Head refs/remotes/origin/main)$").MatchString(d.Last) // what goes, and to which branch
+						if says := a.Result == "a push of this commit to main may go"; says == unknown || !says && a.Result != "" {
+							t.Errorf("%s, asked by a person: %s fails, and it says %q", name, d.Last, a.Result)
+						}
 					}
 				}
 			})
@@ -275,7 +282,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	if _, err := h.Commit("settings", nil, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(y, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-028") {
+	if a := Push(y, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-028") {
 		t.Errorf("a level that is none: %+v", a)
 	}
 	broken := func(x sio.IO, g *vcs.Fake) {
@@ -290,7 +297,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	if a := asked(x, lineTo(t, x, "main", none)); a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.Contains(a.Warnings[0].Cause, "checked with the defaults") {
 		t.Errorf("by hand: %+v", a)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "cannot read the settings (") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "cannot read the settings (") {
 		t.Errorf("se push: %+v", a)
 	}
 	x, _, g, _ = releaseWorld(t)
@@ -319,11 +326,11 @@ func TestNoFaultRaisesTheVersionTwice(t *testing.T) {
 	faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 		x, tree, g := versionWorld(t)
 		put(t, tree, g, "ch6/contracts.json", noUsers)
-		if a := Push(x, versioned(), "patch"); a.Kind != cli.Refusal {
+		if a := Push(x, versioned(), "patch", verify); a.Kind != cli.Refusal {
 			t.Errorf("the first push: %+v", a)
 		}
 		put(t, tree, g, "ch6/contracts.json", `{"contracts": {}}`+"\n")
-		if a := Push(d.Wrap(x), versioned(), "patch"); versionOn(g, "work") != "1.3.1\n" {
+		if a := Push(d.Wrap(x), versioned(), "patch", verify); versionOn(g, "work") != "1.3.1\n" {
 			t.Errorf("%s fails, and the version is %q: %+v", d.Last, versionOn(g, "work"), a)
 		}
 	})
@@ -391,5 +398,47 @@ func released(tag string) func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
 			return errors.New("the remote has no tag, and the answer does not say it")
 		}
 		return nil
+	}
+}
+
+// noFar is a Git that cannot say what the remote's default branch has: nobody knows then what the release leaves out.
+type noFar struct {
+	sio.VersionControl
+	log bool // the commits do not read, else the branch
+}
+
+func (g noFar) Head(ref string) (sio.Commit, error) {
+	if ref == "refs/remotes/origin/main" && !g.log {
+		return sio.Commit{}, errors.New("a broken ref")
+	}
+	return g.VersionControl.Head(ref)
+}
+
+func (g noFar) Log(rng string) ([]sio.Commit, error) {
+	if rng == "HEAD..refs/remotes/origin/main" && g.log {
+		return nil, errors.New("a broken object")
+	}
+	return g.VersionControl.Log(rng)
+}
+
+// A release stops where Git cannot say what the remote's default branch has more, before the question and before any tag.
+func TestAReleaseStopsWhereTheRemoteDoesNotRead(t *testing.T) {
+	for _, draft := range []bool{false, true} {
+		for _, log := range []bool{false, true} {
+			x, tree, g, _ := releaseWorld(t)
+			commit(t, tree, g, "notes/a.txt", "feat: a")
+			far(t, g)
+			if err := g.Push("origin", "main"); err != nil {
+				t.Fatal(err)
+			}
+			if draft {
+				_ = tree.Seed("docs/need.md", []byte("# Need\n"))
+			}
+			x.VCS = noFar{g, log}
+			a, said := release(x, "y\n")
+			if tags, _ := g.Tags(); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "a broken") || strings.Contains(said, "Push and tag?") || len(tags) > 0 {
+				t.Errorf("draft %v, log %v: %+v, said %q, tags %v", draft, log, a, said, tags)
+			}
+		}
 	}
 }

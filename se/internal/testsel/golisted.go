@@ -87,6 +87,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	}
 	if !ok {
 		head, no := x.VCS.Tip("HEAD")
+		w := watch(x, m, nil)
 		if l.plain, l.mains, l.dirs, err = goPackages(x, m); err != nil {
 			k.mu.Lock()
 			delete(k.by, m)
@@ -97,7 +98,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 			k.saving.Add(1)
 			go func(l listing) { // the hook does not wait for it
 				defer k.saving.Done()
-				l.remember(x, m, head, c.Mark)
+				l.remember(x, m, head, c.Mark, w)
 			}(l)
 		}
 	}
@@ -193,6 +194,23 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 	case !slices.Contains(files, f):
 		return false // cgo's, or left out by a build line
 	}
+	b, err := x.Files.Read(path.Join(dir, path.Base(c)))
+	if err != nil {
+		return false
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), "", b, parser.PackageClauseOnly)
+	if err != nil {
+		return false
+	}
+	if head := b[:file.Name.Pos()-1]; bytes.Contains(head, []byte("//go:build")) || bytes.Contains(head, []byte("+build")) {
+		return false
+	}
+	p.Name = name
+	return p.told(x, dir, files, imports, patterns)
+}
+
+// told says whether the Go files of p in the folder dir have its name, these imports and these lines of embedded files.
+func (p goPackage) told(x sio.IO, dir string, files, imports, patterns []string) bool {
 	var now, embeds []string
 	for _, f := range files {
 		b, err := x.Files.Read(path.Join(dir, f))
@@ -200,11 +218,7 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 			return false
 		}
 		file, err := parser.ParseFile(token.NewFileSet(), f, b, parser.ImportsOnly)
-		if err != nil || file.Name.Name != name {
-			return false
-		}
-		if head := b[:file.Name.Pos()-1]; f == path.Base(c) && (bytes.Contains(head, []byte("//go:build")) ||
-			bytes.Contains(head, []byte("+build"))) {
+		if err != nil || file.Name.Name != p.Name {
 			return false
 		}
 		for l := range strings.Lines(string(b)) {

@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"maps"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 
@@ -26,10 +25,10 @@ const NoStep = "-"
 
 // Usage is the four token counts of a message, kept apart: cache reads cost less than new input (T3).
 type Usage struct {
-	Input      int // input_tokens
-	Output     int // output_tokens
-	CacheWrite int // cache_creation_input_tokens
-	CacheRead  int // cache_read_input_tokens
+	Input      int `json:"input_tokens"`
+	Output     int `json:"output_tokens"`
+	CacheWrite int `json:"cache_creation_input_tokens"`
+	CacheRead  int `json:"cache_read_input_tokens"`
 }
 
 // Tokens gives the sum of the four counts.
@@ -74,22 +73,13 @@ type StepCost struct {
 	Calls      []Call
 }
 
-// kept says whether Read keeps an entry of kind k; it skips other kinds silently, so that a new kind does not break
-// it (T5).
-func kept(k string) bool { return k == "user" || k == "assistant" || k == "system" }
-
 // line is what Read takes from one line of Claude Code's JSONL (T3; ported from learn/miner.go).
 type line struct {
 	Type      string `json:"type"`
 	Timestamp string `json:"timestamp"`
 	Message   struct {
-		ID    string `json:"id"`
-		Usage struct {
-			Input      int `json:"input_tokens"`
-			Output     int `json:"output_tokens"`
-			CacheWrite int `json:"cache_creation_input_tokens"`
-			CacheRead  int `json:"cache_read_input_tokens"`
-		} `json:"usage"`
+		ID      string          `json:"id"`
+		Usage   Usage           `json:"usage"`
 		Content json.RawMessage `json:"content"`
 	} `json:"message"`
 }
@@ -113,21 +103,15 @@ func Read(harness string, lines []string) ([]Entry, []Skip, error) {
 			skips = append(skips, Skip{n, "not JSON: " + err.Error()})
 			continue
 		}
-		if !kept(x.Type) {
-			continue
-		}
-		if x.Timestamp == "" {
-			skips = append(skips, Skip{n, "no timestamp"})
+		if !slices.Contains([]string{"user", "assistant", "system"}, x.Type) { // silently, so that a new kind does not break it (T5)
 			continue
 		}
 		t, err := time.Parse(time.RFC3339Nano, x.Timestamp)
 		if err != nil {
-			skips = append(skips, Skip{n, "timestamp " + x.Timestamp + " is no RFC 3339 time"})
+			skips = append(skips, Skip{n, fmt.Sprintf("the timestamp %q is no RFC 3339 time", x.Timestamp)})
 			continue
 		}
-		u := x.Message.Usage
-		e := Entry{Line: n, At: t, Kind: x.Type, Message: x.Message.ID,
-			Usage: Usage{u.Input, u.Output, u.CacheWrite, u.CacheRead}}
+		e := Entry{Line: n, At: t, Kind: x.Type, Message: x.Message.ID, Usage: x.Message.Usage}
 		if x.Type == "assistant" {
 			e.Calls = calls(x.Message.Content)
 		}
@@ -161,13 +145,12 @@ func calls(content json.RawMessage) []Call {
 		c.Command, _ = b.Input["command"].(string)
 		c.Path, _ = b.Input["file_path"].(string)
 		if b.Name == "Skill" || strings.HasPrefix(b.Name, "mcp__") {
-			for _, k := range slices.Sorted(maps.Keys(b.Input)) {
-				if s, ok := b.Input[k].(string); ok && c.Input == "" {
-					c.Input = s
+			if c.Input, _ = b.Input["skill"].(string); c.Input == "" {
+				for _, k := range slices.Sorted(maps.Keys(b.Input)) {
+					if c.Input, _ = b.Input[k].(string); c.Input != "" {
+						break
+					}
 				}
-			}
-			if s, ok := b.Input["skill"].(string); ok {
-				c.Input = s
 			}
 		}
 		out = append(out, c)
@@ -192,23 +175,20 @@ func PerStep(entries []Entry, marks []*msg.Log) []StepCost {
 		seen[m.Step] = true
 		steps = append(steps, StepCost{Step: m.Step, Start: t})
 	}
-	sort.SliceStable(steps, func(i, j int) bool { return steps[i].Start.Before(steps[j].Start) })
-
-	es := append([]Entry(nil), entries...)
-	sort.SliceStable(es, func(i, j int) bool { return es[i].At.Before(es[j].At) })
+	slices.SortStableFunc(steps, func(a, b StepCost) int { return a.Start.Compare(b.Start) })
+	es := slices.SortedStableFunc(slices.Values(entries), func(a, b Entry) int { return a.At.Compare(b.At) })
 	if len(es) > 0 && (len(steps) == 0 || es[0].At.Before(steps[0].Start)) {
 		steps = append([]StepCost{{Step: NoStep, Start: es[0].At}}, steps...)
 	}
 	for i := range steps {
-		switch {
-		case i+1 < len(steps):
-			steps[i].End = steps[i+1].Start
-		case len(es) > 0 && es[len(es)-1].At.After(steps[i].Start):
-			steps[i].End = es[len(es)-1].At
-		default:
-			steps[i].End = steps[i].Start
+		s := &steps[i]
+		s.End = s.Start
+		if i+1 < len(steps) {
+			s.End = steps[i+1].Start
+		} else if n := len(es); n > 0 && es[n-1].At.After(s.Start) {
+			s.End = es[n-1].At
 		}
-		steps[i].Duration = steps[i].End.Sub(steps[i].Start)
+		s.Duration = s.End.Sub(s.Start)
 	}
 	k := 0
 	for _, e := range es {

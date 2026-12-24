@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -248,7 +249,9 @@ type startsOf struct {
 }
 
 func (c startsOf) Run(name string, args []string, in string) (sio.Result, error) {
-	*c.n++
+	if slices.Contains(args, "list") {
+		*c.n++
+	}
 	return c.Real.Run(name, args, in)
 }
 

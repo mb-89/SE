@@ -16,7 +16,7 @@ func TestPushSaysWhatIsDoneAndLeft(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("draft.md", []byte("a draft\n"))
-	a := PushWork(x, schema(), "")
+	a := PushWork(x, schema(), "", verify)
 	for _, want := range []string{"pushed ", "origin/main holds every commit of work", "you are on work", "not committed, so not pushed: draft.md", "nothing is left to do"} {
 		if a.Kind != cli.Done || !strings.Contains(a.Result, want) {
 			t.Errorf("from the work branch: no %q in %+v", want, a)
@@ -25,7 +25,7 @@ func TestPushSaysWhatIsDoneAndLeft(t *testing.T) {
 	if err := g.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
-	if a = PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "origin/main holds every commit of main") ||
+	if a = PushWork(x, schema(), "", verify); a.Kind != cli.Done || !strings.Contains(a.Result, "origin/main holds every commit of main") ||
 		!strings.Contains(a.Result, "you are on main") || !strings.Contains(a.Result, "nothing is left to do") {
 		t.Errorf("again on main: %+v", a)
 	}
@@ -38,7 +38,7 @@ func TestPushSaysThatEveryFileIsCommitted(t *testing.T) {
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "every file is committed") {
+	if a := PushWork(x, schema(), "", verify); a.Kind != cli.Done || !strings.Contains(a.Result, "every file is committed") {
 		t.Errorf("got %+v", a)
 	}
 }
@@ -50,7 +50,7 @@ func TestPushSaysThatTheRemoteRefused(t *testing.T) {
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed, main is as before: ") || !strings.Contains(a.Note.Remedy, "then se push") {
+	if a := PushWork(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed, main is as before: ") || !strings.Contains(a.Note.Remedy, "then se push") {
 		t.Errorf("got %+v", a)
 	}
 }
@@ -72,7 +72,7 @@ func TestPushTakesTheScripts(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("docs/scripts/work/late.py", []byte("print(2)\n"))
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "late.py") {
+	if a := PushWork(x, schema(), "", verify); a.Kind != cli.Done || !strings.Contains(a.Result, "late.py") {
 		t.Errorf("got %+v", a)
 	}
 	if b, err := g.Show("origin/main", "docs/scripts/work/test_a.py"); err != nil || len(b) == 0 {

@@ -12,7 +12,7 @@ import (
 	"se/internal/gate/behind"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/harness"
+	"se/internal/io/harness/chatwords"
 	"se/internal/io/releases"
 	"se/internal/mcp"
 	"se/internal/msg"
@@ -56,8 +56,8 @@ func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if t.In == nil {
 		return cli.Result("")
 	}
-	if s := x.Env[harness.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
-		x.Env = harness.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
+	if s := x.Env[chatwords.SessionVar]; s != "" && x.Harness.Caller(x.Env).Chat == "" { // the harness names its session
+		x.Env = chatwords.WithChat(x.Env, s) // so a push or a retro of the agent reads the settings of its chat
 	} else if s == "" { // the server is never the person's, also where the harness names no session
 		x.Env = maps.Clone(x.Env)
 		if x.Env == nil {

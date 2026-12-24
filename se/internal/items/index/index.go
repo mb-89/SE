@@ -22,11 +22,11 @@ import (
 	"sync"
 
 	"se/internal/errid"
-	sio "se/internal/io"
-	"se/internal/io/statedir"
+	sio "se/internal/io/port"
+	"se/internal/io/statedir/where"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // Entry is one indexed Markdown file.
@@ -46,7 +46,7 @@ type Store interface {
 
 // Folder gives the state folder of the index of a workspace: <state>/se/<workspace>/items.
 func Folder(o sio.OS, workspace string) (string, error) {
-	root, err := statedir.Root(o, workspace)
+	root, err := where.Root(o, workspace)
 	if err != nil {
 		return "", err
 	}
@@ -153,7 +153,7 @@ const (
 )
 
 // Start loads the saved index and reconciles it, or builds the index when it must. It logs the start with
-// log/append. A failed log/append or save does not fail the start: Stats.Warning names it.
+// log/append, with what went wrong. A failed log/append or save does not fail the start: Stats.Warning names it.
 func Start(o Options) (*Index, Stats, error) {
 	c, s := &client{o: o}, Stats{}
 	x, err := c.load(&s)
@@ -174,6 +174,9 @@ func Start(o Options) (*Index, Stats, error) {
 	text := fmt.Sprintf("items: reconciled %d items (%d reread)", s.Items, s.Read)
 	if s.Rebuilt {
 		text = fmt.Sprintf("items: built %d items (%d read): %s", s.Items, s.Read, s.Reason)
+	}
+	if s.Warning != "" {
+		text += "; " + s.Warning
 	}
 	if _, err := o.Port.Call("log/append", &msg.Log{Session: c.session(), Kind: "operation", Text: text}); err != nil {
 		s.Warning = join(s.Warning, "the start was not logged: "+err.Error())
@@ -296,7 +299,7 @@ func refusedWith(err error, id errid.ID) bool {
 func (x *Index) names(ps []string) {
 	for _, p := range ps {
 		if !markdown(p) {
-			x.name(vc.NameID(p))
+			x.name(idform.NameID(p))
 		}
 	}
 }
@@ -400,7 +403,7 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 		do(x.kinds, items.Letters(id))
 	}
 	if names(e) {
-		do(x.items, vc.NormalID(e.Named))
+		do(x.items, idform.NormalID(e.Named))
 	}
 }
 
@@ -431,9 +434,9 @@ func (x *Index) put(e *Entry) {
 	x.entries[e.Path] = e
 	x.keys(e, func(l lookup, key string) { l.add(key, e.Path) })
 	if e.Named != "" {
-		x.use(vc.NormalID(e.Named))
+		x.use(idform.NormalID(e.Named))
 	}
-	x.use(vc.NameID(e.Path))
+	x.use(idform.NameID(e.Path))
 }
 
 // drop takes the entry of p out of the index and its lookups. The caller holds the write lock.

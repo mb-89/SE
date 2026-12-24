@@ -15,7 +15,7 @@ import (
 // adds is asked for here too.
 func TestTheFilesOfAFolderKeepEverySetting(t *testing.T) {
 	rules := Rules{Owners: Owners{"o/": "x"}, Local: []string{"l"}, Install: "/i", Own: []string{"/o"}, Home: "/h", Temp: "/t", Clone: "/c",
-		Repo: "/r", real: func(p string) string { return p }}
+		Repo: "/r", Resolve: func(p string) string { return p }}
 	fake := NewFake(rules)
 	if err := fake.Seed("sub/a", nil); err != nil {
 		t.Fatal(err)

@@ -7,7 +7,7 @@ serves: [F15.a]
 in: [CK1.2, VC1.1]
 do: "Merge dev into the release branch locally while work goes on."
 out: release merge
-where: [se/internal/release/merge.go]
+where: [se/internal/land/release.go]
 test: "work goes on during the merge"
 names: [release/start]
 estimate_min: 90

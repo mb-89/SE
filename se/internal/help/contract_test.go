@@ -146,10 +146,10 @@ func TestContractManifestsReadsTheExample(t *testing.T) {
 	if es, err := EntriesOf(v); err != nil || len(es) == 0 {
 		t.Errorf("EntriesOf: %d entries, %v", len(es), err)
 	}
-	kit.Expects(t, func(m msg.Message) error {
+	kit.Reads(t, func(m msg.Message) error {
 		_, err := EntriesOf(sio.Value{Name: ManifestsName, Messages: []msg.Message{m}, Provided: true})
 		return err
-	}, "item/manifests-built-into-se.yaml", "fields")
+	}, hubkit.Manifests, hubkit.Load(t, hubkit.Manifests), "fields")
 	h.Done()
 }
 

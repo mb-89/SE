@@ -16,6 +16,9 @@ import (
 // Contracts is the file that defines the types. Refusals name it.
 const Contracts = "se/internal/msg/contracts.cue"
 
+// NamesIn is where the names are defined: a refusal about a name says it.
+const NamesIn = "the contract.cue of a module (se/internal/*/contract.cue)"
+
 // types gives an empty message of each type, sorted by name. A function, not a table: SE keeps no package state.
 func types() []Message {
 	return []Message{&Action{}, &Answer{}, &Finding{}, &Item{}, &Log{}, &Note{}, &Package{}, &Request{}, &Result{}, &Session{},

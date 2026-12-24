@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"se/internal/checks/store"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -15,7 +16,6 @@ import (
 	"time"
 
 	"se/internal/api"
-	"se/internal/checks"
 	"se/internal/errid"
 	"se/internal/gate"
 	"se/internal/help"
@@ -36,6 +36,7 @@ import (
 	"se/internal/process"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/itemindex"
 	"se/internal/vc"
 	"se/internal/work"
@@ -71,7 +72,7 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 
 // findingsOf gives the open findings of x in JSON; "" when there are none.
 func findingsOf(x sio.IO) string {
-	o, err := checks.Open(x)
+	o, err := store.Open(x)
 	if err != nil || len(o.Findings) == 0 {
 		return ""
 	}
@@ -188,7 +189,7 @@ func daemon(t *testing.T, x sio.IO) {
 		t.Fatal(err)
 	}
 	t.Cleanup(stopTake)
-	t.Cleanup(work.Start(x.Dir, gate.For(work.ModuleName, x).Files, b))
+	t.Cleanup(work.Start(x.Dir, gate.For(work.ModuleName, x).Files, process.Source{}, b))
 	t.Cleanup(answering(t, x))
 }
 
@@ -272,7 +273,7 @@ func TestAGapOfTheOpLogKeepsItsTime(t *testing.T) {
 // Finding 5 of the wave 2 review, after the repair (CR-6 E7): the next written line closes the chk-039 finding.
 func TestOpLogGapAfterRepair(t *testing.T) {
 	x, _ := world(t, true)
-	if err := checks.Apply(x, []api.Finding{{Rule: "chk-039", Path: ".se/op.log", Severity: "critical",
+	if err := store.Apply(x, []api.Finding{{Rule: "chk-039", Path: ".se/op.log", Severity: "critical",
 		Cause: "op-log not written since 2026-12-01T10:00:00Z", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +325,7 @@ func TestReadsKeepNoFindings(t *testing.T) {
 	}
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 10\n")) // a hand change
 	state.Read(x, schema(), "")
-	if _, err := state.ReadStatus(x); err != nil {
+	if _, err := session.ReadStatus(x); err != nil {
 		t.Fatal(err)
 	}
 	if f := findingsOf(x); f != "" {
@@ -487,7 +488,7 @@ func TestStepTarget(t *testing.T) {
 	_ = tree.Seed("ch6/chapter6.md", []byte("# 6 again")) // 6.3's output: no input of 6.2
 	want("6.2", "up to date")
 	model, _ := state.Model(x.Files, x.VCS)
-	paths, hash, err := state.Inputs(x.Files, model, model[3])
+	paths, hash, err := session.Inputs(x.Files, model, model[3])
 	if l, _ := x.VCS.Log("HEAD"); err != nil || l[0].Trailers.Get("SE-Inputs") != hash || !slices.Equal(paths, []string{"ch6/designs/"}) {
 		t.Fatalf("trailers %v; inputs %v %s %v", l[0].Trailers, paths, hash, err)
 	}

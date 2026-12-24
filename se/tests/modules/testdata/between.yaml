@@ -2,17 +2,20 @@
 # alone (MOD2 #2863) once it has none: what it needs of another module it asks over the hub, and what is no behaviour goes
 # to the kit (se/internal/module, msg, io). TestTheImportsBetweenModulesOnlyShrink holds the list to the code.
 
+# circle: the links that still close a circle of folders (TestNoFoldersNeedEachOther). Never add one: move the question into a package below
+# both, or hand the answer in where cmd/se puts the parts together. A link that is gone comes off.
+circle: []
+
 imports:
   agent:
     - internal/cli
-    - internal/install
     - internal/learn
     - internal/lsp
     - internal/sentinel
     - internal/sentinel/line
     - internal/settings
     - internal/state
-    - internal/work
+    - internal/work/known
     - internal/work/state
   help:
     - internal/cli
@@ -26,11 +29,10 @@ imports:
     - internal/cli
   items:
     - internal/sedoc
-    - internal/vc
+    - internal/vc/idform
     - std
   learn:
     - internal/cli
-    - internal/install
     - internal/private
   pages:
     - internal/help
@@ -40,12 +42,12 @@ imports:
   process:
     - internal/sedoc
     - internal/settings/settingsfile
-    - internal/vc
+    - internal/vc/trail
+    - internal/work/output
     - internal/work/state
     - std
   sedoc:
-    - internal/settings/component
-    - internal/work/state
+    - internal/work/output
   sentinel:
     - internal/agent
     - internal/agent/bridgehead
@@ -62,29 +64,41 @@ imports:
     - internal/sedoc
     - internal/settings
     - internal/state
+    - internal/state/githook
     - internal/vc
-    - internal/work
+    - internal/vc/idform
+    - internal/vc/toperson
+    - internal/vc/trail
+    - internal/work/known
+    - internal/work/output
     - internal/work/state
     - std
   settings:
     - internal/cli
-    - internal/install
     - internal/items/filter
     - internal/learn/oplog
     - internal/process
     - internal/process/foreign
     - internal/sedoc
-    - internal/vc
+    - internal/vc/trail
+    - internal/work/output
     - internal/work/state
   shell:
     - internal/agent/part
     - internal/checks
+    - internal/checks/edits
+    - internal/checks/itemlist
+    - internal/checks/looks
+    - internal/checks/prose
+    - internal/checks/store
+    - internal/checks/takes
+    - internal/checks/worktree
     - internal/delegate
     - internal/help
     - internal/install
     - internal/items
-    - internal/items/index
     - internal/items/filter
+    - internal/items/index
     - internal/land
     - internal/learn
     - internal/learn/notes
@@ -92,6 +106,7 @@ imports:
     - internal/learn/retro
     - internal/log
     - internal/mcp
+    - internal/mcp/follow
     - internal/pages
     - internal/pages/data
     - internal/pages/forms
@@ -101,15 +116,19 @@ imports:
     - internal/sedoc/part
     - internal/sentinel/part
     - internal/settings
+    - internal/settings/component
     - internal/state
+    - internal/state/githook
+    - internal/state/session
     - internal/testsel
     - internal/testsel/part
     - internal/toolfile
     - internal/vc
+    - internal/vc/toperson
+    - internal/vc/trail
     - internal/work
+    - internal/work/known
+    - internal/work/output
     - internal/work/state
   work:
-    - internal/checks
-    - internal/process
-    - internal/state
-    - internal/vc
+    - internal/vc/trail

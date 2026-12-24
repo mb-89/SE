@@ -15,12 +15,12 @@ import (
 	"time"
 
 	"se/internal/app"
-	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/localdoor"
+	"se/internal/io/harness/chatwords"
+	"se/internal/io/localdoor/talk"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -76,7 +76,7 @@ func (m *Machine) newHub(t testing.TB) {
 
 // door is the path of the hook.json of the machine.
 func (m *Machine) door() string {
-	return localdoor.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
+	return talk.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
 }
 
 // Story 2: a new user, an empty folder, a small working tool.
@@ -432,7 +432,7 @@ func typed(ms []*resolve.Manifest, line string) string {
 	words := strings.Fields(line)
 	switch words[0] {
 	case "claude":
-		if len(words) == 1 || len(words) == 3 && words[1] == "--agent" && (words[2] == "se" || words[2] == install.Agent("claude")) {
+		if len(words) == 1 || len(words) == 3 && words[1] == "--agent" && (words[2] == "se" || words[2] == chatwords.Agent("claude")) {
 			return ""
 		}
 		return "SE's agent has another name"

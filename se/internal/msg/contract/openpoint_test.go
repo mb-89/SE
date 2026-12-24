@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"se/internal/msg"
+	"se/internal/msg/openpoint"
 )
 
 // The open points (PS2.12): the shape, its table, and what the contract and Faults say of the same point.
@@ -44,7 +45,7 @@ func TestAnOpenPointHasOneShape(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		fs := p.Faults()
+		fs := openpoint.Faults(p)
 		if err := c.Check(b); (err != nil) != (c2.says != "") || (len(fs) == 0) != (c2.says == "") || !strings.Contains(strings.Join(fs, "; "), c2.says) {
 			t.Errorf("%s: the contract says %v and Faults %q; want %q of both", what, err, fs, c2.says)
 		}
@@ -65,8 +66,8 @@ func TestAPassedGateHasSettledPoints(t *testing.T) {
 	for goes, ok := range map[string]bool{"": false, "person": false, "#12": true, "chapter 7": true, "backlog": true} {
 		p := good()
 		p.Disposition = goes
-		if p.Settled() != ok {
-			t.Errorf("%q: settled %v", goes, p.Settled())
+		if openpoint.Settled(p) != ok {
+			t.Errorf("%q: settled %v", goes, openpoint.Settled(p))
 		}
 		for state, want := range map[string]bool{"passed": ok, "open": true} {
 			b, _ := msg.Encode(&msg.Step{ID: "gate-6", Kind: "gate", State: state, Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{},
@@ -83,21 +84,21 @@ func TestThePointTableReadsBack(t *testing.T) {
 	a, b := good(), good()
 	b.ID, b.Point, b.Criticality, b.Disposition = "OP2", `a | b \ c`, "low", "chapter 7"
 	want := []msg.OpenPoint{a, b}
-	got, faults := msg.Points("Text before.\n\n" + msg.PointTable(want) + "\nText after.\n")
+	got, faults := openpoint.Points("Text before.\n\n" + openpoint.PointTable(want) + "\nText after.\n")
 	if len(faults) > 0 || !reflect.DeepEqual(got, want) {
 		t.Errorf("%+v %q; want %+v", got, faults, want)
 	}
 	a.Problem = "No budget\nnames it."
-	if got, _ := msg.Points(msg.PointTable([]msg.OpenPoint{a})); len(got) != 1 || got[0].Problem != "No budget names it." {
+	if got, _ := openpoint.Points(openpoint.PointTable([]msg.OpenPoint{a})); len(got) != 1 || got[0].Problem != "No budget names it." {
 		t.Errorf("a text over two lines: %+v", got)
 	}
 	for text, says := range map[string]string{
-		msg.PointTable(nil): "", "**None.**": "", "": "does not say none", "All is well.": "does not say none",
-		"| ID | Point |\n|---|---|\n| OP1 | x |":                                   "another header",
-		msg.PointTable(want) + "| OP3 | x |\n":                                     "row of OP3",
-		msg.PointTable(want) + strings.Split(msg.PointTable(want), "\n")[2] + "\n": "two rows OP1",
+		openpoint.PointTable(nil): "", "**None.**": "", "": "does not say none", "All is well.": "does not say none",
+		"| ID | Point |\n|---|---|\n| OP1 | x |":                                               "another header",
+		openpoint.PointTable(want) + "| OP3 | x |\n":                                           "row of OP3",
+		openpoint.PointTable(want) + strings.Split(openpoint.PointTable(want), "\n")[2] + "\n": "two rows OP1",
 	} {
-		if _, faults := msg.Points(text); says == "" && len(faults) > 0 || !strings.Contains(strings.Join(faults, "; "), says) {
+		if _, faults := openpoint.Points(text); says == "" && len(faults) > 0 || !strings.Contains(strings.Join(faults, "; "), says) {
 			t.Errorf("%q: %q; want %q", text, faults, says)
 		}
 	}
@@ -109,7 +110,7 @@ func TestThePointTableIsTheOneOfTheIssues(t *testing.T) {
 	if err != nil {
 		t.Skip("this copy has no flow tool")
 	}
-	head, _, _ := strings.Cut(msg.PointTable([]msg.OpenPoint{good()}), "\n")
+	head, _, _ := strings.Cut(openpoint.PointTable([]msg.OpenPoint{good()}), "\n")
 	if !strings.Contains(string(b), head) {
 		t.Errorf("the flow tool has no table with the header %s", head)
 	}

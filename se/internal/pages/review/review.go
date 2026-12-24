@@ -16,7 +16,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/pages/review/comments"
 )

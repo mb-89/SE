@@ -1,18 +1,22 @@
 package land
 
 import (
+	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"se/internal/resolve"
-	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
 	"slices"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	"se/internal/derived"
 	"se/internal/hub"
@@ -28,7 +32,7 @@ import (
 
 // schema is the key schema of a push and a release.
 func schema() state.Schema {
-	return state.NewSchema(checks.Settings(), state.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
+	return state.NewSchema(store.Settings(), state.Schema{"release.branch": "release", buildKey: "", artifactsKey: "", pagesKey: "", placesKey: ""})
 }
 
 // noUsers is a contracts file with one contract that no element uses: a chk-029 error finding.
@@ -77,20 +81,48 @@ func withIndex(t *testing.T, x sio.IO) sio.IO {
 	return x
 }
 
+// contracts are those of every hub of these tests. A program compiles them once, at its start.
+var contracts = sync.OnceValues(hub.Embedded)
+
+// oneMachine is the machine of every hub of these tests, and worlds counts the workspaces on it. Each world has a workspace of its own, which
+// shares nothing with another. A machine for each world compiled the contracts again, and that was two thirds of the time of these tests.
+var (
+	oneMachine = sync.OnceValues(func() (*hub.Local, error) {
+		store, err := os.MkdirTemp("", "land")
+		return hub.NewLocal(clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), store), err
+	})
+	worlds atomic.Int64
+)
+
+// TestMain ends that machine after the last test.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if on, err := oneMachine(); err == nil {
+		on.Close()
+		_ = os.RemoveAll(on.Store)
+	}
+	os.Exit(code)
+}
+
 // indexHub is testHub with the item index of the project of tree and g, as the daemon runs it: a push asks it.
 func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	m := hubkit.Machine(t, c)
+	m, no := oneMachine()
+	k, err := contracts()
+	if err = errors.Join(no, err); err != nil {
+		t.Fatal(err)
+	}
+	ws := fmt.Sprint("test-", worlds.Add(1))
 	if tree != nil {
-		b, err := m.Own(c, "test", hubkit.Contracts(t), hub.Options{})
+		b, err := m.Own(c, ws, k, hub.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(b.Close)
 		itemindex.Serve(t, b, tree, g)
 	}
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, ws, k, hub.Options{}) })
 	t.Cleanup(h.Close)
 	return h
 }
@@ -98,7 +130,7 @@ func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
 // given makes fs open findings.
 func given(t *testing.T, x sio.IO, fs ...api.Finding) {
 	t.Helper()
-	if err := checks.Apply(x, fs); err != nil {
+	if err := store.Apply(x, fs); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -111,7 +143,7 @@ func TestPushDevProse(t *testing.T) {
 	if _, err := g.Commit("work: leverage", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "checks 0 error, 1 warning") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.Contains(a.Result, "checks 0 error, 1 warning") {
 		t.Fatalf("warning: %+v", a)
 	}
 	_ = g.Checkout("work")
@@ -124,7 +156,7 @@ func TestPushDevProse(t *testing.T) {
 	if _, err := g.Commit("work: note two", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "error chk-011 in notes/a.md:1: ") ||
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "error chk-011 in notes/a.md:1: ") ||
 		a.Note.Remedy != `replace "leverage" with "use"` {
 		t.Fatalf("error: %+v", a)
 	}
@@ -141,7 +173,7 @@ func TestPushDevUncommitted(t *testing.T) {
 	}
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") ||
 		!strings.HasSuffix(a.Result, "; no remote, so nothing is pushed; 2 files stay uncommitted: a.md, ch6/contracts.json") {
 		t.Fatalf("got %+v", a)
@@ -169,7 +201,7 @@ func TestPushDevUncommittedRefused(t *testing.T) {
 	}
 	_ = tree.Seed("a.md", []byte("changed\n"))
 	before, _ := g.Log("main")
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || strings.Contains(a.Note.Cause, "uncommitted") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || strings.Contains(a.Note.Cause, "uncommitted") {
 		t.Fatalf("got %+v", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
@@ -184,7 +216,7 @@ func TestPushDevUncommittedRefused(t *testing.T) {
 func TestUntrackedIgnored(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("scratch/contracts.json", []byte(noUsers))
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") || !strings.HasSuffix(a.Result, "; no remote, so nothing is pushed") {
 		t.Fatalf("got %+v", a)
 	}
@@ -201,7 +233,7 @@ func TestUntrackedIgnored(t *testing.T) {
 func TestFindingsOfThePush(t *testing.T) {
 	x, tree, g := world(t)
 	given(t, x, api.Finding{Rule: "chk-029", Path: "b.md", Severity: "error", Cause: "c", Remedy: "r"})
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Fatalf("a finding on a file the push to dev does not change blocked: %+v", a)
 	}
 	next := func(branch string, change func()) cli.Answer {
@@ -212,12 +244,12 @@ func TestFindingsOfThePush(t *testing.T) {
 		if _, err := g.CommitAll(branch, false); err != nil {
 			t.Fatal(err)
 		}
-		return Push(x, schema(), "")
+		return Push(x, schema(), "", verify)
 	}
 	if a := next("work2", func() { tree.Delete("b.md") }); a.Kind != cli.Done {
 		t.Fatalf("a finding on a deleted file blocked: %+v", a)
 	}
-	if o, _ := checks.Open(x); len(o.Findings) != 0 {
+	if o, _ := store.Open(x); len(o.Findings) != 0 {
 		t.Fatalf("the finding of the deleted file is still open: %+v", o)
 	}
 	a := next("work3", func() { _ = tree.Seed("ch6/contracts.json", []byte(noUsers)) })
@@ -235,7 +267,7 @@ func TestPushLineCounts(t *testing.T) {
 	if _, err := g.CommitAll("a contract with no users, at warning level", false); err != nil {
 		t.Fatal(err)
 	}
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (chk-029 in ch6/contracts.json:1), no test ran, no error finding") {
 		t.Fatalf("got %+v", a)
 	}
@@ -248,7 +280,7 @@ func TestCriticalFindingAnywhereBlocks(t *testing.T) {
 	given(t, x, api.Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical",
 		Cause: "op-log not written since 2026-12-01T10:00:00Z", Remedy: "r"})
 	before, _ := g.Log("main")
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-039") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-039") {
 		t.Fatalf("got %+v", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
@@ -266,7 +298,7 @@ func TestPushDevBehind(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = g.Checkout("work")
-	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "merged ") {
 		t.Fatalf("got %+v", a)
 	}
 	for _, p := range []string{"c.md", "notes/a.md"} {
@@ -295,7 +327,7 @@ func TestPushDevRemoteRefuses(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.Accept()
-	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
 		t.Fatalf("once the remote takes it: %+v", a)
 	}
 	if _, err := g.Show(b.Refs["main"], "notes/a.md"); err == nil {
@@ -308,7 +340,7 @@ func TestPushDevRemoteRefuses(t *testing.T) {
 // with no new work.
 func TestPushDevToANewRemote(t *testing.T) {
 	x, _, g := world(t)
-	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.HasSuffix(a.Result, "; no remote, so nothing is pushed") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.HasSuffix(a.Result, "; no remote, so nothing is pushed") {
 		t.Fatalf("%+v", a)
 	}
 	b := g.InitBare("/far")
@@ -319,7 +351,7 @@ func TestPushDevToANewRemote(t *testing.T) {
 	refusedDev(t, x, "not pushed, main is as before: remote: denied by policy", "fix what the remote names")
 	b.Accept()
 	main, _ := g.Head("main")
-	if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed "+main.ID[:6]+" to main") || b.Refs["main"] != main.ID {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed "+main.ID[:6]+" to main") || b.Refs["main"] != main.ID {
 		t.Errorf("%+v", a)
 	}
 }
@@ -343,7 +375,7 @@ func TestPushDevRefusedForCommitsFromBefore(t *testing.T) {
 		t.Fatal(err)
 	}
 	refusedDev(t, x, "not pushed, main is as before", back)
-	if a := Push(x, schema(), ""); strings.Contains(a.Note.Remedy, "git reset --soft") {
+	if a := Push(x, schema(), "", verify); strings.Contains(a.Note.Remedy, "git reset --soft") {
 		t.Errorf("no new work: %+v", a)
 	}
 }
@@ -356,7 +388,7 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := g.Log("main")
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover (docs/handover.md)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -376,7 +408,7 @@ func TestPushDevRefusesADerivedPage(t *testing.T) {
 	if _, err := g.CommitAll("work: a page", false); err != nil {
 		t.Fatal(err)
 	}
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1 derived file in the commit: docs/a.html (from docs/a.md)") {
 		t.Fatalf("got %+v", a)
 	}
@@ -384,7 +416,7 @@ func TestPushDevRefusesADerivedPage(t *testing.T) {
 	if _, err := g.CommitAll("work: no page", false); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Fatalf("without the page: %+v", a)
 	}
 }
@@ -393,10 +425,10 @@ func TestPushDevRefusesADerivedPage(t *testing.T) {
 func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	x, _, _ := world(t)
 	x.Hub = testHub(t) // the hub started again: it lost the findings
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Errorf("%+v; want the push", a)
 	}
-	if o, err := checks.Open(x); err != nil || !o.Known {
+	if o, err := store.Open(x); err != nil || !o.Known {
 		t.Errorf("after the push: %+v %v; want the open findings known", o, err)
 	}
 }
@@ -415,7 +447,7 @@ func TestPushDevRefusesABigFile(t *testing.T) {
 			t.Fatal(err)
 		}
 		before, _ := g.Tip("main")
-		a := Push(x, schema(), "")
+		a := Push(x, schema(), "", verify)
 		after, _ := g.Tip("main")
 		said := strings.Contains(a.Note.Cause, "big.txt (1 MB); run.zip (1 KB, an archive)")
 		if said != stops || stops && (a.Kind != cli.Refusal || after != before) {
@@ -442,7 +474,7 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	if _, err := g.CommitAll("work: three errors", false); err != nil {
 		t.Fatal(err)
 	}
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	var out strings.Builder
 	if code := a.Write("se push", &out, &out); code != 2 {
 		t.Errorf("exit %d", code)
@@ -488,11 +520,11 @@ func TestPushSparesOldPlaces(t *testing.T) {
 			t.Fatal(err)
 		}
 		put(old + good + bad)
-		if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "C3 has no users") {
+		if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "C3 has no users") {
 			t.Errorf("%s, a new fault: %+v", name, a)
 		}
 		put(old + good)
-		if a := Push(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "1 warning (chk-029") {
+		if a := Push(x, schema(), "", verify); a.Kind != cli.Done || !strings.Contains(a.Result, "1 warning (chk-029") {
 			t.Errorf("%s, the old fault: %+v", name, a)
 		}
 	}
@@ -523,7 +555,7 @@ func TestPushComparesTheMergeOnce(t *testing.T) {
 	_ = tree.Seed(".se/results/looks-from.txt", []byte(at.ID+"\n")) // SE knows the project from its first commit on
 	c := &changes{g, map[string]int{}}
 	x.VCS = c
-	if a := Push(x, schema(), ""); a.Kind != cli.Done {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	// Two commits are compared by their IDs, which Git answers once (vcs.Real): the working tree is not compared again.
@@ -555,7 +587,7 @@ func TestSeededWorkRefusedByPush(t *testing.T) {
 		if _, err := g.Commit("work: ask", nil, []string{"notes/b.md"}); err != nil {
 			t.Fatal(err)
 		}
-		a := Push(x, schema(), "")
+		a := Push(x, schema(), "", verify)
 		if a.Kind != c.want || (bare.Refs["main"] == before) != (c.want == cli.Refusal) {
 			t.Errorf("list %q: %+v, moved %v", c.list, a, bare.Refs["main"] != before)
 		}
@@ -597,7 +629,7 @@ func TestGreenPointStopsThePush(t *testing.T) {
 	green := func(kind string) []string {
 		t.Helper()
 		var out strings.Builder
-		if a := Push(x, schema(), ""); a.Write("se push", &out, &out) != map[string]int{"done": 0, "refused": 2}[kind] {
+		if a := Push(x, schema(), "", verify); a.Write("se push", &out, &out) != map[string]int{"done": 0, "refused": 2}[kind] {
 			t.Errorf("want the push %s; got\n%s", kind, out.String())
 		}
 		var got []string
@@ -629,7 +661,7 @@ func TestAChatThatSwitchedARuleOffPushes(t *testing.T) {
 	if _, err := g.Commit("work: a link", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-030.level=error"}}, []string{"se.yaml", "notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-030") {
+	if a := Push(x, schema(), "", verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-030") {
 		t.Fatalf("another chat: %+v", a)
 	}
 	_ = g.Checkout("work")
@@ -638,7 +670,7 @@ func TestAChatThatSwitchedARuleOffPushes(t *testing.T) {
 	if a := checks.Findings(x, nil); strings.Contains(a.Result, "chk-030 error") || !strings.Contains(a.Result, "off: chk-030 in notes/a.md:1 (rule.chk-030.level off for the chat, by the person: the plan comes later)") {
 		t.Errorf("se findings: %q", a.Result)
 	}
-	a := Push(x, schema(), "")
+	a := Push(x, schema(), "", verify)
 	if a.Kind != cli.Done || !strings.Contains(fmt.Sprint(a.Warnings), "this push counted settings of the chat: rule.chk-030.level = off (person: the plan comes later)") {
 		t.Errorf("the chat of the person: %+v", a)
 	}

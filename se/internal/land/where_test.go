@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/store"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/state/githook"
 	"se/internal/testkit/faults"
 )
 
@@ -109,7 +110,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 			opens("chk-042", "a.md", "warning")(t, c)
 		}, refs, []string{"release"}, "the push to release stops: 2 warnings;", cli.Refusal},
 		"an information, to the release branch":     {opens("chk-042", "b.md", "info"), refs, []string{"release"}, quiet, cli.Done},
-		"what se push kept of its own failure":      {opens(checks.FailRule, "se push", "critical"), refs, []string{"main", "release"}, quiet, cli.Done},
+		"what se push kept of its own failure":      {opens(store.FailRule, "se push", "critical"), refs, []string{"main", "release"}, quiet, cli.Done},
 		"a branch of work, then main with an error": {opens("chk-029", "notes/a.md", "error"), refs, []string{"side", "main"}, "the push to main stops", cli.Refusal},
 		"a repository with no default branch":       {func(_ *testing.T, c *clone) { c.g.DropRef("main") }, refs, []string{"main"}, unread + "no default branch", cli.Done},
 	} {
@@ -122,7 +123,7 @@ func TestWhatAPushByHandHears(t *testing.T) {
 		for _, b := range c.to {
 			lines += lineTo(t, x, b, map[bool]string{true: w.at.Refs["main"], false: none}[b == "main"])
 		}
-		a := PrePush(x, schema(), c.args, strings.NewReader(lines))
+		a := PrePush(x, schema(), c.args, strings.NewReader(lines), githook.StartHooks, verify)
 		says := a.Result + a.Note.Cause
 		for _, w := range a.Warnings {
 			says += w.Cause
@@ -160,27 +161,9 @@ func TestPrePushWithAFault(t *testing.T) {
 			}
 			return nil
 		}
-	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) }, inLand)
-}
-
-// The sentinel lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
-//
-// serves: F26.d
-func TestAPushThatSePushCannotDo(t *testing.T) {
-	for line, want := range map[string]string{"git push origin main": "", "git push": "", "git push mirror main": "", "git push far main": "to far, and se push goes to origin"} {
-		_, _, g := world(t)
-		if got := Beyond(g, line); got != "" {
-			t.Errorf("%s with no remote: %q", line, got)
-		}
-		mustDo(t, g.AddRemote("origin", "/o"), g.AddRemote("mirror", "/o"), g.AddRemote("far", "/f"))
-		if got := Beyond(g, line); got != "main follows none of the remotes, so se push has none" {
-			t.Errorf("%s with no remote of main: %q", line, got)
-		}
-		g.SetConfig("branch.main.remote", "origin")
-		if got := Beyond(g, line); got != want {
-			t.Errorf("%s: %q; want %q", line, got, want)
-		}
-	}
+	}, func(x sio.IO) cli.Answer {
+		return PrePush(x, schema(), []string{"--on"}, nil, githook.StartHooks, verify)
+	}, inLand)
 }
 
 // An agent asks for the release, the owner blesses it, and a call fails on the way: no tag without the yes, and the same command goes on to the end.

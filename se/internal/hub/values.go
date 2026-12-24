@@ -15,7 +15,7 @@ import (
 	"strings"
 	"sync"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Bucket is one key-value bucket of the hub. Each key holds its last entry only.

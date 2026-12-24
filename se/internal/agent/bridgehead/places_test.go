@@ -1,18 +1,23 @@
 package bridgehead
 
-import "testing"
+import (
+	"testing"
+
+	sio "se/internal/io"
+)
 
 // Two projects of one call let it pass: the agent reads what each of them says, and the call gets its new input once.
 func TestTheAnswerOfTwoProjects(t *testing.T) {
-	a := `{"hookSpecificOutput":{"additionalContext":"one","hookEventName":"PreToolUse","updatedInput":{"command":"x"}}}`
-	b := `{"hookSpecificOutput":{"additionalContext":"two","hookEventName":"PreToolUse","updatedInput":{"command":"x"}},"systemMessage":"m"}`
-	c := `{"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":{"command":"x"}}}`
-	for _, w := range []struct{ a, b, want string }{
-		{"", b, b}, {a, "", a}, {a, a, a}, {a, c, a}, {c, a, a},
-		{a, b, `{"hookSpecificOutput":{"additionalContext":"one\ntwo","hookEventName":"PreToolUse","updatedInput":{"command":"x"}},"systemMessage":"m"}`},
+	var none sio.Answer
+	a := sio.Answer{Context: "one", Input: "x"}
+	b := sio.Answer{Context: "two", Input: "x", Notice: "m"}
+	c := sio.Answer{Input: "x"}
+	for _, w := range []struct{ a, b, want sio.Answer }{
+		{none, b, b}, {a, none, a}, {a, a, a}, {a, c, a}, {c, a, a},
+		{a, b, sio.Answer{Context: "one\ntwo", Input: "x", Notice: "m"}}, {a, sio.Answer{Context: "two"}, sio.Answer{Context: "one\ntwo", Input: "x"}},
 	} {
-		if got := both(w.a, w.b); got != w.want {
-			t.Errorf("%s and %s: %s; want %s", w.a, w.b, got, w.want)
+		if got := with(w.a, w.b); got != w.want {
+			t.Errorf("%+v and %+v: %+v; want %+v", w.a, w.b, got, w.want)
 		}
 	}
 }

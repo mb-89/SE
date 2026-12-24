@@ -19,8 +19,9 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/api/phrase"
+	"se/internal/editable"
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 	"se/internal/settings/settingsfile"
 )
@@ -69,7 +70,8 @@ type Plan struct {
 
 // Components gives the install plan of the clone at root (absolute): se.lock where it meets the pins, else a new
 // choice, and each editable component from its working copy. It writes nothing.
-func Components(x sio.IO, root string) Plan {
+func Components(in sio.InRepo, root string) Plan {
+	x := in.Repo()
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}
@@ -79,11 +81,13 @@ func Components(x sio.IO, root string) Plan {
 
 // Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
 // the project, or of another editable component, names. It asks no remote.
-func Editable(x sio.IO, root string) Plan { return (&resolver{x: x, root: root, here: true}).tagged() }
+func Editable(in sio.InRepo, root string) Plan {
+	return (&resolver{x: in.Repo(), root: root, here: true}).tagged()
+}
 
 // tagged resolves the root's list with the editable tags.
 func (r *resolver) tagged() Plan {
-	tags, probs := Tags(r.x)
+	tags, probs := editable.Tags(r.x)
 	r.editable = tags
 	plan := Plan{}
 	if len(tags) > 0 || !r.here {
@@ -95,7 +99,8 @@ func (r *resolver) tagged() Plan {
 
 // Pin resolves the pins that se.lock does not meet and writes se.lock, then gives the install plan. The editable
 // tags have no effect on se.lock (C12). A tree with a refusal writes no lock.
-func Pin(x sio.IO, root string) (Plan, error) {
+func Pin(in sio.InRepo, root string) (Plan, error) {
+	x := in.Repo()
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}, nil
@@ -183,59 +188,6 @@ func ReadList(data []byte, where string) (out []Spec, probs []*msg.Refusal) {
 	return out, probs
 }
 
-// Tags reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
-func Tags(x sio.IO) (map[string]string, []*msg.Refusal) {
-	data, err := x.Files.Read(LocalFile)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
-	only := LocalFile + " holds only components.<name>.editable: <path> (the per-clone tags)"
-	refused := func(id errid.ID, cause, exp, remedy string) (map[string]string, []*msg.Refusal) {
-		return nil, []*msg.Refusal{msg.Refuse(id, cause, exp, remedy)}
-	}
-	if err != nil {
-		return refused(errid.SettingsFileUnreadable, LocalFile+" cannot be read: "+err.Error(), LocalFile+" is readable",
-			"check the file's rights; until then every component comes from its release")
-	}
-	if x.VCS != nil { // a caller with no Git: the setup, which has it, refuses a tracked file
-		if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
-			return refused(errid.SettingsLocalTracked, "Git tracks "+LocalFile,
-				LocalFile+" is per clone and never committed: its paths are true on one machine only",
-				"git rm --cached "+LocalFile+", add it to .gitignore, and commit that")
-		}
-	}
-	var top map[string]any
-	if err := yaml.Unmarshal(data, &top); err != nil {
-		return refused(errid.SettingsFileForm, LocalFile+" is no YAML map: "+phrase.YAMLCause(err), only, "fix the line the cause names in "+LocalFile)
-	}
-	tags := map[string]string{}
-	var probs []*msg.Refusal
-	for _, k := range slices.Sorted(maps.Keys(top)) {
-		if k != "components" {
-			probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+" sets "+k, only,
-				"move "+k+" to "+sio.ProjectFile+" (or set it for this chat with cfg set), and remove it from "+LocalFile))
-		}
-	}
-	comps, _ := top["components"].(map[string]any)
-	for _, name := range slices.Sorted(maps.Keys(comps)) {
-		entry, _ := comps[name].(map[string]any)
-		for _, f := range slices.Sorted(maps.Keys(entry)) {
-			if f != "editable" {
-				probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+": the entry "+name+" has the field "+f, only,
-					"set "+f+" of "+name+" in "+sio.ProjectFile+", and remove it from "+LocalFile))
-			}
-		}
-		written, has := entry["editable"]
-		if p, _ := written.(string); p != "" {
-			tags[name] = p
-		} else if has || len(entry) == 0 {
-			probs = append(probs, msg.Refuse(errid.SettingsLocalPath, LocalFile+": the entry "+name+" has no path",
-				"editable: <path> of the working copy", "write the path, or remove the entry "+name))
-		}
-	}
-	return tags, probs
-}
-
 // use is one pin on a name, from one place of the tree.
 type use struct {
 	pin  pin
@@ -255,7 +207,7 @@ type choice struct {
 
 // resolver resolves one tree. A run starts again when a name needs a release that every pin admits (C5).
 type resolver struct {
-	x        sio.IO
+	x        sio.Repo
 	root     string
 	remotes  []sio.Remote // origin first, then the others in Git's order
 	lock     Lock
@@ -272,7 +224,7 @@ type tagsOf struct {
 	err  error
 }
 
-func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
+func newResolver(x sio.Repo, root string) (*resolver, *msg.Refusal) {
 	rs, err := x.VCS.Remotes()
 	if err != nil {
 		return nil, msg.Refuse(errid.SettingsComponentRemotes, "the remotes cannot be read: "+firstLine(err),

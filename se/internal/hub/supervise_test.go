@@ -501,6 +501,11 @@ func TestRestartLimit(t *testing.T) {
 	if r.procs.Started(echoBin) != 4 {
 		t.Fatalf("started %d; want a start one minute after the third fault", r.procs.Started(echoBin))
 	}
+	r.c.Advance(time.Second)
+	r.sup.Tick()
+	if r.procs.Started(echoBin) != 4 {
+		t.Fatalf("started %d; want no second process beside one that runs", r.procs.Started(echoBin))
+	}
 	answered(t, conn, "ws-a", "echo/ask", `"hi"`)
 }
 
@@ -556,7 +561,7 @@ func TestModuleReachesNoWorkspace(t *testing.T) {
 	}
 }
 
-// T11: the hub package imports no element package: only the io doors, msg with its contract checker (MSG1.4), the IDs of the errors, the
+// T11: the hub package imports no element package: only the io doors, msg with its wiring and its contract checker (MSG1.4), the IDs of the errors, the
 // module SDK of se, and the resolver and the levels of the findings, parts of the core (MOD1 D2, MOD1.2, ER1.7).
 func TestRouterHasNoElements(t *testing.T) {
 	files, _ := filepath.Glob("*.go")
@@ -570,7 +575,7 @@ func TestRouterHasNoElements(t *testing.T) {
 		}
 		for _, imp := range file.Imports {
 			p := strings.Trim(imp.Path.Value, `"`)
-			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/errid" && p != "se/internal/msg/contract" && p != "se/internal/module" && p != "se/internal/module/host" && p != "se/internal/hub/known" && p != "se/internal/resolve" && p != "se/internal/api" &&
+			if strings.HasPrefix(p, "se/") && p != "se/internal/msg" && p != "se/internal/errid" && p != "se/internal/msg/contract" && p != "se/internal/msg/wiring" && p != "se/internal/module" && p != "se/internal/module/host" && p != "se/internal/hub/known" && p != "se/internal/resolve" && p != "se/internal/api" &&
 				p != "se/internal/io" && !strings.HasPrefix(p, "se/internal/io/") {
 				t.Errorf("%s imports %s", f, p)
 			}

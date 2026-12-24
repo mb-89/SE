@@ -6,6 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/checks/looks"
+	"se/internal/checks/store"
+	"se/internal/checks/trace"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
@@ -13,20 +16,20 @@ import (
 )
 
 // goneGraph gives the graph of the files where the IDs gone are gone.
-func goneGraph(fs map[string]string, gone ...string) *graph {
-	var all []Node
+func goneGraph(fs map[string]string, gone ...string) *trace.Graph {
+	var all []trace.Node
 	for p, s := range fs {
-		ns := nodesOf(p, []byte(s), nil)
+		ns := trace.NodesOf(p, []byte(s), nil)
 		for i := range ns {
-			for _, id := range ns[i].names() {
-				if canGo(ns[i].Kind) && slices.Contains(gone, id) {
+			for _, id := range ns[i].Names() {
+				if trace.CanGo(ns[i].Kind) && slices.Contains(gone, id) {
 					ns[i].Gone = append(ns[i].Gone, id)
 				}
 			}
 		}
 		all = append(all, ns...)
 	}
-	return newGraph(all)
+	return trace.NewGraph(all)
 }
 
 func design(id, serves string) string {
@@ -64,7 +67,7 @@ func TestWhatNothingNeedsAnyMore(t *testing.T) {
 			"DEC-1 (d/D1.md:7) names R4, which is gone; the file stays"},
 	} {
 		c.fs["docs/requirements.md"] = "- R1: one\n"
-		got := unneededLines(unneeded(goneGraph(c.fs, "R4", "R5")))
+		got := trace.UnneededLines(trace.NotNeeded(goneGraph(c.fs, "R4", "R5")))
 		if len(got) > 0 {
 			got = got[1:]
 		}
@@ -83,8 +86,8 @@ func TestOrphansAreListed(t *testing.T) {
 		"reqs/R8.md": "---\nid: R8\nkind: requirement\nstate: backlogged\n---\n", "late.py": "# serves: R8\n"})
 	w.x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	orphans := func() string {
-		p, _ := w.x.Hub.Port(Instance)
-		v, err := p.Read(TraceName)
+		p, _ := w.x.Hub.Port(store.Instance)
+		v, err := p.Read(looks.TraceName)
 		if err != nil || len(v.Messages) != 1 {
 			t.Fatalf("the trace on the hub: %+v %v", v, err)
 		}
@@ -135,7 +138,7 @@ func TestWhatADocumentDefinesIsNeeded(t *testing.T) {
 	left := func() string {
 		r := newRun(x)
 		var out []string
-		for _, u := range unneeded(r.graph()) {
+		for _, u := range trace.NotNeeded(r.Graph()) {
 			out = append(out, u.Node.ID)
 		}
 		return strings.Join(out, " ")

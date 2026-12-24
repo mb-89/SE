@@ -23,9 +23,11 @@ import (
 	"se/internal/errid"
 	"se/internal/gate/behind"
 	sio "se/internal/io"
-	"se/internal/io/files"
+	"se/internal/io/files/owns"
+	"se/internal/io/harness/chatwords"
+	"se/internal/io/port"
 	"se/internal/io/releases"
-	"se/internal/io/statedir"
+	"se/internal/io/statedir/where"
 )
 
 // release holds the files of the SE release: what the se component and each package component install (a package
@@ -109,10 +111,10 @@ func readLock(x sio.IO) (lock, error) {
 func writeLock(x sio.IO, l lock) error {
 	p := x.Install + "/" + lockName
 	if l.SE == "" && len(l.Components) == 0 {
-		return x.Files.Remove(p, files.Installer)
+		return x.Files.Remove(p, owns.Installer)
 	}
 	b, _ := json.MarshalIndent(l, "", " ")
-	return x.Files.Write(p, append(b, '\n'), files.Installer)
+	return x.Files.Write(p, append(b, '\n'), owns.Installer)
 }
 
 func sum(b []byte) string {
@@ -215,7 +217,7 @@ func content(x sio.IO, p string) ([]byte, error) {
 func write(x sio.IO, p string) ([]byte, error) {
 	b, err := content(x, p)
 	if err == nil {
-		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
+		err = x.Files.Write(x.Install+"/"+p, b, owns.Installer)
 	}
 	if _, bin := binaries(x)[p]; err == nil && bin {
 		err = x.OS.Mode(x.Install+"/"+p, 0o755)
@@ -263,7 +265,7 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 func dropTools(x sio.IO, l *lock, keep []string) error {
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
 		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
-			if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+			if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil {
 				return err
 			}
 			delete(l.Files, p)
@@ -275,7 +277,7 @@ func dropTools(x sio.IO, l *lock, keep []string) error {
 // drop removes the files of a component from the installation and the lock.
 func drop(x sio.IO, l *lock, name string) error {
 	for _, p := range owned(x, name) {
-		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
+		if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil {
 			return err
 		}
 		delete(l.Files, p)
@@ -284,7 +286,7 @@ func drop(x sio.IO, l *lock, name string) error {
 		if !strings.HasPrefix(p, componentsDir+name+"/") {
 			continue
 		}
-		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
+		if err := x.Files.Remove(x.Install+"/"+p, owns.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return err
 		}
 		delete(l.Files, p)
@@ -556,7 +558,7 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 			s.l.Commit, s.l.Date = c.ID, c.Date.UTC().Format(time.DateOnly)
 		}
 	}
-	err = s.x.Files.Remove(s.x.Install+"/"+UpdatesFile, files.Installer) // of the SE before this one
+	err = s.x.Files.Remove(s.x.Install+"/"+UpdatesFile, owns.Installer) // of the SE before this one
 	if err := errors.Join(err, s.save()); err != nil {
 		return cli.Fail(errid.InstallWrite, err.Error(), again)
 	}
@@ -579,13 +581,13 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		return withWarn(cli.Result(report))
 	}
 	if !s.x.Programs.Terminal(s.t.In) { // headless: no session can take the terminal; the install is done
-		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + Agent(found[0])))
+		return withWarn(cli.Result(report + "\nno terminal: no session started; start one with: " + found[0] + " --agent " + chatwords.Agent(found[0])))
 	}
 	// The report comes first; then the session gets the terminal, and its exit code is the command's (C38 use 6).
 	fmt.Fprintln(s.t.Out, report)
-	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", Agent(found[0])}, s.t.In, s.t.Out, s.progress)
+	exit, err := s.x.Programs.Interactive(found[0], []string{"--agent", chatwords.Agent(found[0])}, s.t.In, s.t.Out, s.progress)
 	if err != nil {
-		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+Agent(found[0])))
+		return withWarn(cli.Result("").Warn("cannot start "+found[0]+" ("+err.Error()+")", found[0]+" --agent "+chatwords.Agent(found[0])))
 	}
 	return withWarn(cli.Answer{Exit: exit})
 }
@@ -830,7 +832,7 @@ func (s *setup) remove(name string) cli.Answer {
 // byHand is the command that removes a package by hand.
 func (s *setup) byHand(name string) string {
 	if s.source == "winget" {
-		return "winget uninstall --id " + sio.WingetID(name)
+		return "winget uninstall --id " + port.WingetID(name)
 	}
 	return "apt remove " + name
 }
@@ -885,12 +887,12 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 		}
 	}
 	for _, dir := range folders {
-		if err := s.x.Files.RemoveAll(dir, files.Installer); err != nil {
+		if err := s.x.Files.RemoveAll(dir, owns.Installer); err != nil {
 			a = a.Warn("could not remove "+dir+": "+err.Error(), "close the sessions of SE, then RUNME setup remove")
 		}
 	}
 	var own []string // what the project of this folder keeps for itself
-	for _, p := range []string{recordPath, sio.LocalFile} {
+	for _, p := range []string{recordPath, port.LocalFile} {
 		if _, err := s.x.Files.Read(p); s.x.Dir != "" && !errors.Is(err, sio.ErrNotFound) {
 			own = append(own, p)
 		}
@@ -924,7 +926,7 @@ func (s *setup) goes() string {
 	for _, dir := range s.x.Own {
 		names, _ := s.x.Files.List(dir)
 		for _, n := range names {
-			if b, err := s.x.Files.Read(dir + "/" + n + "/" + statedir.OpenNotes); err == nil {
+			if b, err := s.x.Files.Read(dir + "/" + n + "/" + where.OpenNotes); err == nil {
 				k, _ := strconv.Atoi(strings.TrimSpace(string(b)))
 				notes += k
 			}

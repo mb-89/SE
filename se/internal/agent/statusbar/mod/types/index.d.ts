@@ -1,4 +1,4 @@
-// The feed .se/status.json, as statusbar.Refresh writes it (statusbar.Feed). A value that is not known is absent.
+// The feed .se/status.json, as statusbar.Writer.Refresh writes it (statusbar.Feed). A value that is not known is absent.
 export type Status = {
   version?: string // the full SE version, for example 1.2.3
   date?: string // the day of the commit that SE was installed from

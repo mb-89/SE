@@ -117,7 +117,7 @@ func TestCompactIsSilent(t *testing.T) {
 	h := hubkit.New(t, Instance)
 	for _, entry := range []string{"remote", "cli"} {
 		code, out, errs := Run(startEvent("compact"), idEnv(entry), h.Hub(), idFiles(t, false))
-		if code != 0 || errs != "" || !strings.HasPrefix(out, "[SE] state after compaction") ||
+		if code != 0 || errs != "" || !strings.HasPrefix(context(t, code, out, errs), "[SE] state after compaction") ||
 			strings.Contains(out, "/se:help") || strings.Contains(out, idReadme) {
 			t.Errorf("compact (%s): exit %d, stdout %q, stderr %q; want exit 0 and the restate only", entry, code, out, errs)
 		}
@@ -140,7 +140,7 @@ func TestBarShowsNothingAdded(t *testing.T) {
 		for _, src := range []string{"startup", "clear", "resume"} {
 			want := ""
 			if src == "resume" { // the restated state only (AB4.3)
-				want = "[SE] state after resume: not known; remedy: run se once in the project to start SE's elements"
+				want = told("[SE] state after resume: not known; remedy: run se once in the project to start SE's elements")
 			}
 			if code, out, errs := Run(startEvent(src), idEnv(entry), h.Hub(), idFiles(t, true)); code != 0 || out != want || errs != "" {
 				t.Errorf("%s %s with SE's band: exit %d, stdout %q, stderr %q; want exit 0 and %q", entry, src, code, out, errs, want)

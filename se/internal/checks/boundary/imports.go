@@ -13,6 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/checks/store"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -24,6 +25,9 @@ const ImportRule = string(errid.BoundaryImport)
 // The folders of the rules (AT1.5 B3, B4), from the module's top. Only a door touches the outside world
 // (DEC-U63); the hub is no door. Test support meets the world on purpose and is never in a shipped program.
 const DoorFolder = "internal/io/"
+
+// contracts holds the contracts of the doors, in their folder. It is no door: it leads nowhere, and touches nothing outside.
+const contracts = "port"
 
 // testSupport are the folders of test support (B4).
 func testSupport() []string { return []string{"tests/", "internal/testkit/"} }
@@ -63,12 +67,6 @@ func wiring() map[string][]string {
 	}
 }
 
-// hit is one break in a file.
-type hit struct {
-	line                       int
-	cause, expectation, remedy string
-}
-
 // Imports gives an error finding for each reach of the outside world outside the doors (AT1.5): an import of B2
 // outside a door or a main, a use of os, os/signal or syscall in a main beyond wiring, a read of the clock outside a
 // door, and an import of test support by code outside it. fsys is the module's top folder. Test files and the
@@ -78,9 +76,7 @@ func Imports(fsys fs.FS) ([]msg.Finding, error) {
 	module := moduleName(fsys)
 	var out []msg.Finding
 	err := walkGo(fsys, "the import check", func(fset *token.FileSet, p string, f *ast.File) {
-		for _, h := range breaks(fset, f, p, module) {
-			out = append(out, newFinding(ImportRule, p, h.line, "", h.cause, h.expectation, h.remedy))
-		}
+		out = append(out, breaks(fset, f, p, module)...)
 	})
 	return out, err
 }
@@ -97,24 +93,29 @@ func moduleName(fsys fs.FS) string {
 }
 
 // breaks gives the breaks of the parsed file f at p.
-func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
-	line := func(n ast.Node) int { return fset.Position(n.Pos()).Line }
+func breaks(fset *token.FileSet, f *ast.File, p, module string) []msg.Finding {
+	var out []msg.Finding
+	hit := func(n ast.Node, cause, expectation, remedy string) {
+		out = append(out, store.New(ImportRule, "error", p, fset.Position(n.Pos()).Line, "", cause, expectation, remedy))
+	}
 	support := slices.ContainsFunc(testSupport(), func(dir string) bool { return strings.HasPrefix(p, dir) })
-	var out []hit
 	for _, im := range f.Imports {
 		ip, _ := strconv.Unquote(im.Path.Value)
 		for _, dir := range testSupport() {
 			if !support && strings.HasPrefix(ip+"/", module+"/"+dir) {
-				out = append(out, hit{line(im), p + " imports the test support " + ip,
+				hit(im, p+" imports the test support "+ip,
 					"only test code and test support import test support, so it is never in a program SE ships (AT1.5 B4)",
-					"move the code it needs out of test support, or move this code into a _test.go file"})
+					"move the code it needs out of test support, or move this code into a _test.go file")
 			}
 		}
 	}
-	if support || strings.HasPrefix(p, DoorFolder) {
+	if support || strings.HasPrefix(p, DoorFolder) && !strings.HasPrefix(p, DoorFolder+contracts+"/") {
 		return out
 	}
-	main := f.Name.Name == "main"
+	main, wires := f.Name.Name == "main", ""
+	if main {
+		wires = "a main only wires doors; "
+	}
 	names := map[string]string{} // local name -> import path, for the packages whose uses count
 	for _, im := range f.Imports {
 		ip, _ := strconv.Unquote(im.Path.Value)
@@ -122,24 +123,19 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 		if im.Name != nil {
 			local = im.Name.Name
 		}
-		_, wires := wiring()[ip]
-		if ip == "time" || (main && wires) {
+		if ip == "time" || main && wiring()[ip] != nil {
 			if local == "." || local == "_" {
-				out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " as " + local +
-					", which hides its uses", "the uses of " + ip + " are named, so the check sees them",
-					"import " + strconv.Quote(ip) + " by its name"})
+				hit(im, p+" imports "+strconv.Quote(ip)+" as "+local+
+					", which hides its uses", "the uses of "+ip+" are named, so the check sees them",
+					"import "+strconv.Quote(ip)+" by its name")
 				continue
 			}
 			names[local] = ip
 			continue
 		}
 		if what, door, ok := outside(ip); ok {
-			exp := "only a door in se/" + DoorFolder + " reaches the outside world (DEC-U63, AT1.5)"
-			if main {
-				exp = "a main only wires doors; " + exp
-			}
-			out = append(out, hit{line(im), p + " imports " + strconv.Quote(ip) + " and so reaches " + what, exp,
-				"use " + door})
+			hit(im, p+" imports "+strconv.Quote(ip)+" and so reaches "+what,
+				wires+"only a door in se/"+DoorFolder+" reaches the outside world (DEC-U63, AT1.5)", "use "+door)
 		}
 	}
 	ast.Inspect(f, func(n ast.Node) bool {
@@ -155,20 +151,16 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 		switch {
 		case !ok:
 		case ip == "time" && slices.Contains(clockReads(), s.Sel.Name):
-			exp := "only the clock door reads the clock, so tests run on a fake clock (CL1, AT1.5 B2)"
-			if main {
-				exp = "a main only wires doors; " + exp
-			}
-			out = append(out, hit{line(s), p + " reads the system clock with time." + s.Sel.Name, exp,
-				"take a sio.Clock and call it"})
+			hit(s, p+" reads the system clock with time."+s.Sel.Name,
+				wires+"only the clock door reads the clock, so tests run on a fake clock (CL1, AT1.5 B2)", "take a sio.Clock and call it")
 		case ip != "time" && !slices.Contains(wiring()[ip], s.Sel.Name):
-			out = append(out, hit{line(s), p + " uses " + x.Name + "." + s.Sel.Name + " in a main",
-				"a main only wires doors: arguments, standard streams, environment, working folder, signals, exit " +
-					"(AT1.5 B10)", "move the work behind a door in se/" + DoorFolder + " and call it"})
+			hit(s, p+" uses "+x.Name+"."+s.Sel.Name+" in a main",
+				"a main only wires doors: arguments, standard streams, environment, working folder, signals, exit "+
+					"(AT1.5 B10)", "move the work behind a door in se/"+DoorFolder+" and call it")
 		}
 		return true
 	})
-	slices.SortStableFunc(out, func(a, b hit) int { return a.line - b.line })
+	slices.SortStableFunc(out, func(a, b msg.Finding) int { return a.Line - b.Line })
 	return out
 }
 
@@ -176,18 +168,7 @@ func breaks(fset *token.FileSet, f *ast.File, p, module string) []hit {
 // outside things it leads to and its files that may run git), and the reason of each outside thing with no door.
 func DoorTable(fsys fs.FS) (leads map[string][]string, noDoor, git map[string]string, err error) {
 	leads, noDoor, git = map[string][]string{}, map[string]string{}, map[string]string{}
-	for _, f := range resolve.Files(fsys) {
-		b, err := fs.ReadFile(fsys, f)
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		var m struct {
-			Door    *resolve.Door              `yaml:"door"`
-			Outside map[string]resolve.Outside `yaml:"outside"`
-		}
-		if err := yaml.Unmarshal(b, &m); err != nil {
-			return nil, nil, nil, fmt.Errorf("%s: %w", f, err)
-		}
+	err = eachManifest(fsys, func(f string, m manifest) {
 		if m.Door != nil && strings.HasPrefix(f, DoorFolder) {
 			door := path.Base(path.Dir(f))
 			leads[door] = m.Door.Leads
@@ -200,8 +181,30 @@ func DoorTable(fsys fs.FS) (leads map[string][]string, noDoor, git map[string]st
 				noDoor[thing] = o.NoDoor
 			}
 		}
+	})
+	return leads, noDoor, git, err
+}
+
+// manifest is what the door map reads of a module.yaml.
+type manifest struct {
+	Door    *resolve.Door              `yaml:"door"`
+	Outside map[string]resolve.Outside `yaml:"outside"`
+}
+
+// eachManifest gives each module.yaml of the module at fsys to each.
+func eachManifest(fsys fs.FS, each func(f string, m manifest)) error {
+	for _, f := range resolve.Files(fsys) {
+		b, err := fs.ReadFile(fsys, f)
+		if err != nil {
+			return err
+		}
+		var m manifest
+		if err := yaml.Unmarshal(b, &m); err != nil {
+			return fmt.Errorf("%s: %w", f, err)
+		}
+		each(f, m)
 	}
-	return leads, noDoor, git, nil
+	return nil
 }
 
 // Doors gives an error finding for each break of the door map (B5) of the module at fsys: a door folder with no
@@ -216,25 +219,13 @@ func Doors(fsys fs.FS) ([]msg.Finding, error) {
 }
 
 func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]msg.Finding, error) {
-	// the outside things: those of every module's module.yaml (MOD1.2)
-	var ports struct{ Outside map[string]any }
-	ports.Outside = map[string]any{}
-	where := map[string]string{} // an outside thing -> the module.yaml that names it
-	for _, f := range resolve.Files(fsys) {
-		b, err := fs.ReadFile(fsys, f)
-		if err != nil {
-			return nil, err
+	where := map[string]string{} // an outside thing (MOD1.2) -> the module.yaml that names it
+	if err := eachManifest(fsys, func(f string, m manifest) {
+		for thing := range m.Outside {
+			where[thing] = f
 		}
-		var m struct {
-			Outside map[string]any `yaml:"outside"`
-		}
-		if err := yaml.Unmarshal(b, &m); err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
-		}
-		for k, v := range m.Outside {
-			ports.Outside[k] = v
-			where[k] = f
-		}
+	}); err != nil {
+		return nil, err
 	}
 	es, err := fs.ReadDir(fsys, strings.TrimSuffix(DoorFolder, "/"))
 	if err != nil {
@@ -242,14 +233,14 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 	}
 	var out []msg.Finding
 	add := func(p, cause, remedy string) {
-		out = append(out, newFinding(ImportRule, p, 0, cause, cause,
+		out = append(out, store.New(ImportRule, "error", p, 0, cause, cause,
 			"each door leads to outside things of the modules, and each outside thing has a door or a reason (AT1.5 B5)",
 			remedy))
 	}
 	const here = "se/internal/checks/boundary/imports.go"
 	folders := map[string]bool{}
 	for _, e := range es {
-		if e.IsDir() {
+		if e.IsDir() && e.Name() != contracts {
 			folders[e.Name()] = true
 			if _, ok := table[e.Name()]; !ok {
 				add(DoorFolder+e.Name(), "the door "+DoorFolder+e.Name()+" leads to no outside thing",
@@ -264,18 +255,18 @@ func doors(fsys fs.FS, table map[string][]string, noDoor map[string]string) ([]m
 		}
 		for _, thing := range table[door] {
 			reached[thing] = true
-			if _, ok := ports.Outside[thing]; !ok {
+			if where[thing] == "" {
 				add(DoorFolder+door, "the door "+door+" leads to "+thing+", which no module names",
 					"name the outside thing in the outside: of its module's module.yaml, or fix the door's leads")
 			}
 		}
 	}
 	for _, thing := range slices.Sorted(maps.Keys(noDoor)) {
-		if _, ok := ports.Outside[thing]; !ok {
+		if where[thing] == "" {
 			add(here, "a nodoor: names "+thing+", which no module names", "remove the nodoor: or name the thing in outside:")
 		}
 	}
-	for _, thing := range slices.Sorted(maps.Keys(ports.Outside)) {
+	for _, thing := range slices.Sorted(maps.Keys(where)) {
 		if _, ok := noDoor[thing]; !reached[thing] && !ok {
 			add(where[thing], "the outside thing "+thing+" has no door", "give it a door in se/"+DoorFolder+
 				" with door: in its module.yaml, or its reason in nodoor: of the outside thing")

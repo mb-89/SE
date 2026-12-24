@@ -6,13 +6,16 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/checks"
+	"se/internal/checks/itemlist"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
+	"se/internal/state/session"
+	"se/internal/vc/toperson"
+	"se/internal/vc/trail"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -28,10 +31,10 @@ func ownTerminal(x sio.IO, t cli.Term) bool {
 // issueID gives the ID of the next issue of the gate: its name, and after a bless the name with a number, as gate-6.2. The flow
 // tool gives each ID, and each branch work/<ID>, to one issue only.
 func issueID(x sio.IO, gate string) (string, error) {
-	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	cs, _, err := x.VCS.Trailed("HEAD", trail.TrailerStep)
 	blessed := map[string]bool{}
-	for _, c := range vc.Marks(cs) {
-		if b, ok := wstate.BlessIn(c); ok && c.Trailers.Get(vc.TrailerStep) == gate {
+	for _, c := range trail.Marks(cs) {
+		if b, ok := wstate.BlessIn(c); ok && c.Trailers.Get(trail.TrailerStep) == gate {
 			blessed[b.Issue] = true
 		}
 	}
@@ -52,7 +55,7 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 		text, err = issueOf(x, s, id)
 	}
 	if err == nil {
-		err = x.Files.Write(vc.AskPath(id), []byte(text), process.ModuleName)
+		err = x.Files.Write(toperson.Path(id), []byte(text), process.ModuleName)
 	}
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the text of the issue of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
@@ -69,8 +72,8 @@ func handIn(x sio.IO, s state.Step, flow bool, t cli.Term) cli.Answer {
 	if !s.Judged() {
 		add = "add a row to its table Choices for each choice, with what stood against it and why\n"
 	}
-	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + vc.AskPath(id) + "\n" + add +
-		"hand it in: git push " + remote + " " + branch + ":work/" + id + ", then new step " + vc.AskPath(id) + " with the flow tool\n" +
+	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + toperson.Path(id) + "\n" + add +
+		"hand it in: git push " + remote + " " + branch + ":work/" + id + ", then new step " + toperson.Path(id) + " with the flow tool\n" +
 		"the bless of the person comes back with the merge of the branch; a send back is work on this branch")
 }
 
@@ -81,7 +84,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	says := s.ID + ": the reviewer says " + said.Words() + "; the report is in " + session.Places(s)
 	if !ownTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
@@ -102,18 +105,18 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if !t.Confirm(says + "\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
 	}
-	return state.BlessStep(x, s.ID)
+	return session.BlessStep(x, s.ID)
 }
 
 // issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate has what the reviewer
 // says, a choice for each thing that the person decided in the chapter (F61.d) and for each open point that has its place, and a
 // question for each backlogged item (F53.d). That of another step has its output, and the agent adds its choices.
 func issueOf(x sio.IO, s state.Step, id string) (string, error) {
-	ask := vc.Ask{ID: id, Step: s.ID, Name: cmp.Or(s.Name, "The gate of the chapter"), Event: "the result of " + s.ID,
+	ask := toperson.Issue{ID: id, Step: s.ID, Name: cmp.Or(s.Name, "The gate of the chapter"), Event: "the result of " + s.ID,
 		Outcome: s.Label() + " is done, and the next step may start.",
-		Result:  "the output is in " + state.Places(s),
+		Result:  "the output is in " + session.Places(s),
 		Check:   "`se " + s.ID + "` ended the step: its output says what it must hold",
-		Bottom:  s.Label() + " is ready. Its output is in " + state.Places(s) + "."}
+		Bottom:  s.Label() + " is ready. Its output is in " + session.Places(s) + "."}
 	if !s.Judged() {
 		return ask.Text(x.Clock.Now()), nil
 	}
@@ -126,7 +129,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 		return "", err
 	}
 	ask.Outcome = s.ID + " is passed, and the next chapter may start."
-	ask.Result = "the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	ask.Result = "the reviewer says " + said.Words() + "; the report is in " + session.Places(s)
 	ask.Check = "`se " + s.ID + "` ended the gate: the preparation is done, and each open point has its place"
 	ask.Bottom = "the reviewer says " + said.Word + ". " + smallFix
 	ds, err := decidedIn(x, s)
@@ -152,7 +155,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 
 // decision is a decision of the person with the step that it ended.
 type decision struct {
-	state.Decision
+	session.Decision
 	step string
 }
 
@@ -167,7 +170,7 @@ func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
 		if s.Gate || !slices.Contains(g.Inputs, s.ID) && !slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID }) {
 			continue
 		}
-		ds, err := state.Decided(x, s)
+		ds, err := session.Decided(x, s)
 		if err != nil {
 			return nil, err
 		}
@@ -192,7 +195,7 @@ func backlogged(x sio.IO) ([]state.Item, error) {
 	for _, s := range model {
 		dirs = append(dirs, s.Owns...)
 	}
-	all, err := checks.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
+	all, err := itemlist.Backlog(wstate.InGit(x.VCS, x.Files), dirs)
 	seen := map[string]bool{}
 	return slices.DeleteFunc(all, func(it state.Item) bool {
 		if seen[it.Path] {
@@ -207,7 +210,7 @@ func backlogged(x sio.IO) ([]state.Item, error) {
 func outputOf(x sio.IO, s state.Step) (string, error) {
 	var out []string
 	for _, p := range s.Owns {
-		t, err := wstate.Text(x.Files, p)
+		t, err := output.Text(x.Files, p)
 		if err != nil {
 			return "", err
 		}

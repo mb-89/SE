@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // OffEnv is the switch: SE_HUB_OFF=1 turns the hub off (S1). The normal tests set it.

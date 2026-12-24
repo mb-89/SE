@@ -62,7 +62,7 @@
   proof:
     - internal/land::TestPushDevRefusesADerivedPage
     - internal/sentinel::TestSentinelRefusesACommitOfADerivedPage
-    - internal/state::TestCheckpointTakesNoDerivedPage
+    - internal/state/session::TestCheckpointTakesNoDerivedPage
   note: 'what stands in an issue is the flow tool''s; the view, the form and the schema after a changed data field have no test'
 - id: IT10
   source: ch6/i2/integration.yaml

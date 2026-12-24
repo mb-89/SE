@@ -23,7 +23,7 @@ func TestTheNotesAreReadOnceInAWhile(t *testing.T) {
 		return func(sio.IO) (bool, error) { reads++; return reads == 1, nil }
 	}}
 	now := clock.NewFake(time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC))
-	notes := c.notesOf(now, func() int { return 7 }, func() (sio.IO, bool) {
+	notes := c.notesOf(now, func() int { return 7 }, func(sio.IO) string { return "2026-12-09" }, func() (sio.IO, bool) {
 		opens++
 		return sio.IO{Files: tree, VCS: g, Clock: now, Home: "/h", Install: "/h/.se"}, true
 	})
@@ -33,7 +33,7 @@ func TestTheNotesAreReadOnceInAWhile(t *testing.T) {
 		due   bool
 	}{{0, 1, true}, {0, 1, true}, {notesEvery - 1, 1, true}, {1, 2, false}, {0, 2, false}} {
 		now.Advance(want.wait)
-		if n := notes(); n.ReleaseDue != want.due || n.Door != 7 || reads != want.reads || opens != 1 {
+		if n := notes(); n.ReleaseDue != want.due || n.Door != 7 || n.Date != "2026-12-09" || reads != want.reads || opens != 1 {
 			t.Errorf("ask %d: %+v, %d reads, %d opens; want %+v", i, n, reads, opens, want)
 		}
 	}
@@ -47,7 +47,7 @@ func TestTheNotesOfAProjectHaveOneReader(t *testing.T) {
 		readers++
 		return func(sio.IO) (bool, error) { return false, nil }
 	}}
-	notes := c.bandNotes(nil, nil, clock.Real{}, func() int { return 7 }, nil)
+	notes := c.bandNotes(nil, nil, clock.Real{}, func() int { return 7 }, func(sio.IO) string { return "2026-12-09" }, nil)
 	for _, top := range []string{"/w/a", "/w/b", "/w/a", "/w/a"} {
 		if notes(top) == nil {
 			t.Fatal("no notes")

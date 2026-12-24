@@ -27,7 +27,7 @@ import (
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
 	"se/internal/settings"
-	"se/internal/vc"
+	"se/internal/vc/trail"
 )
 
 // The standard names the element uses (contracts.json).
@@ -46,7 +46,7 @@ type Element struct {
 	writes   []line.Entry
 	rules    map[string]resolve.Rule
 	follow   func() error
-	does     map[string][]resolve.Command // the commands that do the act which the rule refuses by hand (ByHand), or its step of tools.replaced
+	does     map[string][]resolve.Command // the commands that do the act which the rule judges by hand (ByHand), or its step of tools.replaced
 	unless   func(s Step, at Place) string
 	instead  func(rule string, words []string, at Place) string
 	place    func(a *msg.Action) (Place, func())
@@ -262,6 +262,9 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		defer done()
 		at = p
 	}
+	if a.Tool == sio.GitHook && len(a.Args) > 6 && a.Args[0] == "delete" && at.VCS != nil {
+		return e.deletes(a, at), nil
+	}
 	if a.Tool == sio.GitHook {
 		var found []*msg.Verdict
 		for _, x := range e.acts(a, at) {
@@ -460,7 +463,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		if what, repo := line.Filed(r.Words, r.Vars); what != "" && at.owns(repo) {
 			add(line.Entry{Rule: flowNew, Match: "gh", Cause: "gh files the " + what + " past the checks of the flow"})
 		}
-		if line.Sets(r.Words, vc.YesSection) {
+		if line.Sets(r.Words, trail.YesSection) {
 			add(line.Entry{Rule: Reserved, Cause: "only the prompt of SE keeps which yes the person gave here"})
 		}
 		if line.Unmasks(r.Words, r.Vars) {
@@ -572,7 +575,7 @@ func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
 	if err != nil {
 		return nil, sio.NotChecked{Input: SettingsName, Err: err}
 	}
-	if err := v.Need("restart SE: its daemon writes " + SettingsName); err != nil {
+	if err := sio.Need(v, "restart SE: its daemon writes "+SettingsName); err != nil {
 		return nil, err
 	}
 	return settings.InForce(v, chat)

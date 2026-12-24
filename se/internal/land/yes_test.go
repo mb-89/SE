@@ -128,7 +128,7 @@ func TestAnAgentPushesNoYesOfItsOwn(t *testing.T) {
 				x.Env = map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
 			}
 			before := at.Refs["main"]
-			a := Push(x, schema(), "")
+			a := Push(x, schema(), "", verify)
 			if (a.Kind == cli.Done) != c.goes || (at.Refs["main"] != before) != c.goes {
 				t.Errorf("%+v; want it to go: %v", a, c.goes)
 			}

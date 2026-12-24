@@ -101,6 +101,12 @@ func TestDoorsMayTouch(t *testing.T) {
 	}))
 }
 
+// The contracts of the doors stand in their folder and are no door: a contract that reads a file is a finding, and the folder needs no
+// outside thing.
+func TestTheContractsAreNoDoor(t *testing.T) {
+	one(t, imports(t, map[string]string{"internal/io/port/p.go": osPlant}), "internal/io/port/p.go", 3)
+}
+
 // I-7, DEC-U46 and DEC-U63: the hub is no door. A lock, a file or a clock read in the hub is a finding like in any
 // module; an element package too.
 func TestHubIsNoDoor(t *testing.T) {
@@ -307,8 +313,8 @@ func servers(t *testing.T, fsys fs.FS) (out []string) {
 	return out
 }
 
-// IF4.c, DEC-U90: SE serves no page. The local port for the hooks is the one web server of SE, and no door leads to a
-// browser. A program that only asks a server, as the door to GitHub does, is no server.
+// IF4.c, IF4.h, DEC-U91: SE has one door to the network. The local port for the hooks is the one web server of SE, and shows a
+// form to the person at this computer too. A program that only asks a server, as the door to GitHub does, is no server.
 func TestOnlyTheLocalDoorListens(t *testing.T) {
 	planted := servers(t, tree(map[string]string{
 		"internal/pages/p.go": "package pages\n\nimport (\n\t\"net\"\n\tweb \"net/http\"\n)\n\n" +
@@ -322,10 +328,10 @@ func TestOnlyTheLocalDoorListens(t *testing.T) {
 	}
 	today := os.DirFS(module(t))
 	for _, s := range servers(t, today) {
-		t.Errorf("%s; SE serves no page: give a link or a file", s)
+		t.Errorf("%s; SE has one server, internal/io/localdoor: ask it for an address (door/page), or give a file", s)
 	}
 	if _, err := fs.Stat(today, "internal/io/browser"); err == nil {
-		t.Error("internal/io/browser is back; SE opens no browser")
+		t.Error("internal/io/browser is back; the local door is the one way to a browser, and SE starts none")
 	}
 }
 

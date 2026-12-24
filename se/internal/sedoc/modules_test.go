@@ -9,6 +9,7 @@ import (
 	"testing/fstest"
 
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/msg"
 	"se/std"
 )
@@ -25,7 +26,7 @@ func company(t *testing.T) string {
 }
 
 // checkout is the Fetcher of the tests: the module is the folder that its remote names.
-func checkout(name string, c Component) (fs.FS, error) { return files.Folder(c.Remote), nil }
+func checkout(name string, c Component) (fs.FS, error) { return owns.Folder(c.Remote), nil }
 
 func registry(dir string, tr *Trust) *Registry {
 	return &Registry{Std: std.FS, Fetch: checkout, Components: map[string]Component{
@@ -212,7 +213,7 @@ func TestAnEditableFolderHasTheTemplates(t *testing.T) {
 			at = c.Path
 		}
 		from = append(from, at)
-		return files.Folder(at), nil
+		return owns.Folder(at), nil
 	}
 	load := func() string {
 		t.Helper()

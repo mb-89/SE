@@ -3,7 +3,7 @@ package module
 import (
 	"slices"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Starter is a starter that a part gave Host.Each.

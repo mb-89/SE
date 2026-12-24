@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/state"
+	"se/internal/state/githook"
 )
 
 // lineTo gives the line of Git's hook for a push of what is checked out to the branch, which the remote has at far.
@@ -27,7 +27,7 @@ func lineTo(t *testing.T, x sio.IO, branch, far string) string {
 
 // asked is se pre-push with the lines of Git's hook.
 func asked(x sio.IO, lines string) cli.Answer {
-	return PrePush(x, schema(), []string{"origin", "--refs", "-"}, strings.NewReader(lines))
+	return PrePush(x, schema(), []string{"origin", "--refs", "-"}, strings.NewReader(lines), githook.StartHooks, verify)
 }
 
 // F26.d: a push by hand to the default branch is refused while an error is open, with the counts.
@@ -39,14 +39,14 @@ func TestOpenErrorRefusedWithCounts(t *testing.T) {
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the push to main stops: 1 error;") || !strings.Contains(a.Note.Cause, "TestA failed") {
 		t.Errorf("%+v", a)
 	}
-	if b := PrePush(x, schema(), nil, nil); b.Kind != cli.Refusal || !strings.Contains(b.Note.Cause, "1 error") { // by hand, with no lines
+	if b := PrePush(x, schema(), nil, nil, githook.StartHooks, verify); b.Kind != cli.Refusal || !strings.Contains(b.Note.Cause, "1 error") { // by hand, with no lines
 		t.Errorf("by hand: %+v", b)
 	}
 	given(t, x, api.Closed("chk-034", "a.md"))
 	if a := asked(x, lineTo(t, x, "main", none)); a.Kind != cli.Done || a.Result != "" || len(a.Warnings) > 0 {
 		t.Errorf("nothing open: %+v", a)
 	}
-	if b := PrePush(x, schema(), nil, nil); b.Kind != cli.Done || b.Result != "a push of this commit to main may go" {
+	if b := PrePush(x, schema(), nil, nil, githook.StartHooks, verify); b.Kind != cli.Done || b.Result != "a push of this commit to main may go" {
 		t.Errorf("by hand, nothing open: %+v", b)
 	}
 }
@@ -191,10 +191,10 @@ func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {
 	if g.Config(OnKey) != "" {
 		t.Fatal("switched on by itself")
 	}
-	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
+	if a := PrePush(x, schema(), []string{"--on"}, nil, githook.StartHooks, verify); a.Kind != cli.Done || g.Config(OnKey) != "true" || !strings.Contains(g.Config("hook.pre-push"), OnKey) {
 		t.Errorf("%+v", a)
 	}
-	if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
+	if a := PrePush(x, schema(), []string{"--on"}, nil, githook.StartHooks, verify); a.Kind != cli.Done || strings.Contains(a.Result, "wrote") {
 		t.Errorf("again: %+v", a)
 	}
 	for _, own := range []string{"core.hooksPath", "hook.pre-push"} {
@@ -203,7 +203,7 @@ func TestTheHookIsSwitchedOnByAPerson(t *testing.T) {
 		if err := g.SetConfig(own, "#!/bin/sh\nmake lint\n"); err != nil {
 			t.Fatal(err)
 		}
-		if a := PrePush(x, schema(), []string{"--on"}, nil); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se pre-push") || g.Config(OnKey) != "" || g.Config(own) != "#!/bin/sh\nmake lint\n" {
+		if a := PrePush(x, schema(), []string{"--on"}, nil, githook.StartHooks, verify); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se pre-push") || g.Config(OnKey) != "" || g.Config(own) != "#!/bin/sh\nmake lint\n" {
 			t.Errorf("%s of its own: %+v", own, a)
 		}
 	}
@@ -219,7 +219,7 @@ func TestMachineryBeforeThePush(t *testing.T) {
 		t.Fatalf("as installed: %+v", a)
 	}
 	_ = tree.Seed("/se/bin/se", []byte("another\n"))
-	for name, a := range map[string]cli.Answer{"se pre-push": asked(x, lineTo(t, x, "main", none)), "se push": Push(x, schema(), "")} {
+	for name, a := range map[string]cli.Answer{"se pre-push": asked(x, lineTo(t, x, "main", none)), "se push": Push(x, schema(), "", verify)} {
 		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "bin/se") {
 			t.Errorf("%s: %+v", name, a)
 		}
@@ -265,13 +265,13 @@ func TestHookOfARealPush(t *testing.T) {
 	}
 	answers("2")
 	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Dir(bin))}
-	if missing := state.SetHooks(x, "release"); missing != "" {
+	if _, missing := githook.StartHooks(x, "release"); missing != "" {
 		t.Fatal(missing)
 	}
 	if out, err := run(nil, "git", "push", "-q", "origin", "main:before"); err != nil {
 		t.Errorf("before the switch: %s", out)
 	}
-	if a := hookOn(x, "release"); a.Kind != cli.Done {
+	if a := hookOn(x, "release", githook.StartHooks); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	if out, err := run(nil, "git", "push", "-q", "origin", "main"); err == nil || !strings.Contains(out, "se: refused") {

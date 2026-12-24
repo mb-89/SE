@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
+	"se/internal/checks/worktree"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -44,7 +44,7 @@ func TestIOStale(t *testing.T) {
 
 // F29: a user's package runs after the suites of the other modules it builds from; with a loop, all at once.
 func TestGoReady(t *testing.T) {
-	ms := []checks.Module{{Name: "help", Folder: "help", Suite: "help/c_test.go"}, {Name: "user", Folder: "user", Suite: "user/u_test.go"}}
+	ms := []worktree.Module{{Name: "help", Folder: "help", Suite: "help/c_test.go"}, {Name: "user", Folder: "user", Suite: "user/u_test.go"}}
 	dirs := map[string]string{"m/help": "help", "m/user": "user"}
 	help := goPkg{"m/help", []string{"m/help"}, []goTest{{file: "help/c_test.go"}}}
 	user := goPkg{"m/user", []string{"m/user", "m/help"}, []goTest{{file: "user/u_test.go"}}}

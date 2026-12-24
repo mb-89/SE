@@ -5,8 +5,10 @@ import (
 	"path"
 	"slices"
 
+	"se/internal/checks/store"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/keep"
 )
 
 // This file is the rule of the one form of a text file: UTF-8 without a mark at its start, and one kind of line end. A tool that
@@ -22,13 +24,13 @@ func needsMark() []string { return []string{".cs", ".ps1", ".psm1", ".csv"} }
 
 // isText says whether the rule reads the file at p. A planted file of a test keeps its form.
 func isText(p string) bool {
-	return (isCode(p) || slices.Contains(texts(), path.Ext(p))) && !slices.Contains(needsMark(), path.Ext(p)) && !items.Planted(p)
+	return (keep.IsCode(p) || slices.Contains(texts(), path.Ext(p))) && !slices.Contains(needsMark(), path.Ext(p)) && !items.Planted(p)
 }
 
 // otherForm gives the finding of a text file in another form; none for a right one.
-func otherForm(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	is := func(line int, cause, remedy string) []Finding {
-		return []Finding{{Line: line, Cause: cause, Remedy: remedy}}
+func otherForm(_ sio.IO, _ *checkRun, p string, b []byte) []store.Finding {
+	is := func(line int, cause, remedy string) []store.Finding {
+		return []store.Finding{{Line: line, Cause: cause, Remedy: remedy}}
 	}
 	switch {
 	case bytes.HasPrefix(b, []byte("\xff\xfe")), bytes.HasPrefix(b, []byte("\xfe\xff")):

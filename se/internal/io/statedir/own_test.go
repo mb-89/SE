@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // rig is a machine in a folder of the test.

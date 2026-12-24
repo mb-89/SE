@@ -7,8 +7,9 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
+	"se/internal/work/output"
 	wstate "se/internal/work/state"
 )
 
@@ -107,7 +108,7 @@ func visit(f sio.Files, own string, see func(p string) bool) bool {
 	for _, n := range names {
 		p := path.Join(dir, path.Base(n))
 		switch {
-		case slices.Contains(wstate.Junk(), path.Base(n)):
+		case slices.Contains(output.Junk(), path.Base(n)):
 		case strings.HasPrefix(own, "*"):
 			if wstate.OwnerOf([]string{own}, p) == "" {
 				continue

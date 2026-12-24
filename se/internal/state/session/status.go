@@ -1,0 +1,307 @@
+package session
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"se/internal/api"
+	"se/internal/cli"
+	"se/internal/errid"
+	sio "se/internal/io"
+	"se/internal/io/releases"
+	"se/internal/msg"
+	"se/internal/process"
+	"se/internal/state"
+	"se/internal/vc/trail"
+	wstate "se/internal/work/state"
+)
+
+// unknownRule is the rule of the warning finding of a trailer that names a step the model does not know (C42).
+const unknownRule = string(errid.TrailerStep)
+
+// Status is the project state (C03): what the Work queue derives of each step (wstate.States), from the `SE-Step:` trailers of HEAD's
+// history (DEC3) and the process model (C42). There is no state file.
+type Status struct {
+	wstate.States
+	Model  []state.Step
+	Size   string        // the size of the installed process: small or full
+	Next   *state.Step   // the earliest out-of-date step; nil: the work is done, or the flow has it
+	Local  string        // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Behind string        // what the remote's default branch had more at the last fetch; "" for nothing
+	Flow   bool          // se-flow manages the project: it has the next step (wstate.HasFlow)
+	Found  []api.Finding // the finding of the unknown steps, to keep or to close (C42 error 1)
+}
+
+// ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). A trailer that names a step
+// the model does not know is not counted, and Found holds the warning finding that names it. It writes nothing.
+func ReadStatus(x sio.IO) (Status, error) {
+	var st Status
+	var g sio.VersionControl
+	if state.Mode(x) == "SE" {
+		g, st.Flow = x.VCS, wstate.HasFlow(x.Files)
+	}
+	var err error
+	if st.Model, st.States, err = state.States(x, g); err != nil {
+		return st, err
+	}
+	if next, ok := state.Find(st.Model, st.States.Next); ok && !st.Flow {
+		st.Next = &next
+	}
+	st.Size = process.SizeOf(x.Files, x.VCS)
+	if g == nil {
+		return st, nil
+	}
+	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) { // before the first commit nothing is compared: what is there is written
+		ps, err := changes(g)
+		if err != nil {
+			return st, err
+		}
+		for _, s := range st.Model {
+			if mine := slices.DeleteFunc(slices.Clone(ps), func(p string) bool { return !s.Owned(p) }); len(mine) > 0 {
+				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
+			}
+		}
+	}
+	st.Local = unpushed(x.VCS)
+	if !st.Flow { // a card's branch joins the newest state when it is handed in
+		if st.Behind, err = trail.Behind(x.VCS); err != nil {
+			return st, err
+		}
+	}
+	if u, ok, err := state.ReadUnderWay(x.Files); err != nil {
+		st.Local = err.Error() + "; remedy: se push says how to go on"
+	} else if ok {
+		cause, fix := u.Said()
+		st.Local = cause + "; remedy: " + fix
+	}
+	st.Found = append([]api.Finding{unknownFinding(st.Strange)}, outputFindings(st)...)
+	return st, nil
+}
+
+// Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
+// InputHash, which covers the step's definition hash too).
+func Inputs(f sio.Files, model []state.Step, s state.Step) (paths []string, hash string, err error) {
+	return wstate.InputHash(state.Work(model), s.Step, f)
+}
+
+// held says whether HEAD holds an owned path of the step (C42).
+func held(g sio.VersionControl, s state.Step) (bool, error) {
+	c, err := g.Head("HEAD")
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return wstate.Holds(g, c.ID, s.Step)
+}
+
+// unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has, or that Git does not say it.
+func unpushed(g sio.VersionControl) string {
+	branch, noBranch := g.Branch()
+	main, remote, noMain := g.DefaultBranch()
+	near, err := g.Head("HEAD")
+	if noBranch != nil || noMain != nil || remote == "" || errors.Is(err, sio.ErrNotFound) {
+		return "" // nothing that a remote could have
+	}
+	far, no := g.Head("refs/remotes/" + remote + "/" + branch)
+	at, none := g.Meet("refs/remotes/"+remote+"/"+main, "HEAD") // se push brings the commits of a work branch into the default branch
+	for _, e := range []error{err, no, none} {
+		if e != nil && !errors.Is(e, sio.ErrNotFound) {
+			return "nobody knows whether all is pushed: Git does not say it (" + e.Error() + ")"
+		}
+	}
+	if far.ID == near.ID || at == near.ID {
+		return ""
+	}
+	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)
+}
+
+// Is says whether the step id is in the state (wstate.Green, Unknown or OutOfDate).
+func (st Status) Is(id, is string) bool { return st.Of[id] == is }
+
+// unknownFinding is the one warning finding that names the unknown steps, or with none the one that closes it (C05).
+func unknownFinding(unknown []string) api.Finding {
+	if len(unknown) == 0 {
+		return api.Closed(unknownRule, state.ModelPath)
+	}
+	return api.Finding{Rule: unknownRule, Path: state.ModelPath, Severity: "warning",
+		Cause: "SE-Step trailers name steps the process model does not know: " + strings.Join(unknown, ", ") +
+			"; those commits are not counted",
+		Remedy: "add each id to renamed_from of its step in " + state.ModelPath + ", or mark the step with se step done <id> --reason <why>"}
+}
+
+// OutputRule is the rule of the finding of a step whose output does not say what the step must hold (F61.i).
+const OutputRule = string(errid.StepOutputSays)
+
+// outputFindings gives a finding per step with a checkpoint: what its output does not say, or, when it says all, the
+// one that closes it. A step whose input is not green waits for it: its output is judged once the input is done.
+func outputFindings(st Status) []api.Finding {
+	var out []api.Finding
+	for _, s := range st.Model {
+		if len(s.Holds) == 0 {
+			continue
+		}
+		at := s.Holds[0].In
+		waits := slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Of[in] == wstate.OutOfDate || st.Of[in] == wstate.Unknown })
+		switch m := st.Missing[s.ID]; {
+		case waits || len(m) == 0 && st.Of[s.ID] == wstate.Green:
+			out = append(out, api.Closed(OutputRule, at))
+		case len(m) > 0:
+			out = append(out, api.Finding{Rule: OutputRule, Path: at, Severity: "error",
+				Cause: "step " + s.ID + " is not done: " + strings.Join(m, "; "), Remedy: "write what is missing, then se " + s.ID})
+		}
+	}
+	return out
+}
+
+// The sizes at which the small process stops to be enough: SE then proposes the full one, and the person decides.
+const (
+	grownItems = 12
+	grownFiles = 40
+)
+
+// Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
+func Grown(f sio.Files, st Status) string {
+	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s state.Step) bool { return s.ID == "need" }) {
+		return ""
+	}
+	why := ""
+	if n := wstate.Count(f, "docs/need.md", "R"); n > grownItems {
+		why = fmt.Sprintf("%d requirements", n)
+	} else if n := wstate.Files(f, "src/"); n > grownFiles {
+		why = fmt.Sprintf("%d files of code", n)
+	}
+	if why == "" {
+		return ""
+	}
+	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides, and sends in the chat: /se:cfg set " +
+		process.SizeKey + " " + process.Full + ` --project --why "it grew"`
+}
+
+// Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
+// Designs", then the steps done before an input, then the changed files of each open step (the resume point after
+// a crash). In a project that se-flow manages the lines of the flow come first, and no step of SE is next.
+func (st Status) Lines() []string {
+	var parts []string
+	late := "out of date"
+	if len(st.Done) == 0 {
+		parts, late = []string{"no steps done"}, "to do"
+	}
+	for _, p := range [][2]string{{"green", st.ranges(st.Green)}, {late, st.ranges(st.OutOfDate)}, {"unknown", st.ranges(st.Unknown)}} {
+		if p[1] != "" {
+			parts = append(parts, p[0]+": "+p[1])
+		}
+	}
+	if len(st.Open) > 0 {
+		parts = append(parts, "open: "+strings.Join(st.Open, ", "))
+	}
+	var lines []string
+	if st.Flow {
+		lines = append(lines, wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; "), st.withYou())
+	} else {
+		next := "next: none, the work is done" + changeLine(st)
+		if st.Next != nil {
+			next = "next: " + st.Next.Label()
+			if w := st.Waits[st.Next.ID]; w != "" {
+				next += ": " + w
+			}
+		}
+		lines = append(lines, strings.Join(append(parts, next), "; "))
+		for _, e := range st.Early {
+			lines = append(lines, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
+		}
+	}
+	lines = slices.DeleteFunc(append(lines, st.Behind, st.Local), func(l string) bool { return l == "" })
+	for _, s := range st.Model {
+		if m := st.Missing[s.ID]; len(m) > 0 {
+			lines = append(lines, s.ID+" has an output that is not enough: "+strings.Join(m, "; "))
+		}
+	}
+	for _, id := range st.Open {
+		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
+	}
+	return lines
+}
+
+// withYou names the next step of a project of the flow when the person ends it: no worker of the flow takes it. "" for any other,
+// and for a project that did not take the full process.
+func (st Status) withYou() string {
+	if len(st.OutOfDate) == 0 || st.Size != process.Full { // Next is nil in a project of the flow
+		return ""
+	}
+	next, _ := state.Find(st.Model, st.OutOfDate[0])
+	if next.End != process.EndYes {
+		return ""
+	}
+	in := ""
+	for _, g := range st.Model {
+		if g.Gate && g.Chapter == next.Chapter {
+			in = ", in the issue of " + g.ID
+		}
+	}
+	return "next, with you: " + next.Label() + in + WithYou(next)
+}
+
+// ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id
+// before its last "."), is shown as "first-last".
+func (st Status) ranges(ids []string) string {
+	chapter := func(id string) string { return id[:max(0, strings.LastIndex(id, "."))] }
+	var out []string
+	first := ""
+	for i, s := range st.Model {
+		switch {
+		case !slices.Contains(ids, s.ID):
+		case i > 0 && slices.Contains(ids, st.Model[i-1].ID) && chapter(s.ID) != "" && chapter(s.ID) == chapter(st.Model[i-1].ID):
+			out[len(out)-1] = first + "-" + s.ID
+		default:
+			first = s.ID
+			out = append(out, first)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// mayJoin is what SE still recommends in a project that is not its own: the choice of the person, and no next step.
+const mayJoin = "se new makes it an SE project, when the person wants that"
+
+// State is `se state` (C03); with --json the state as JSON. SE's own failures (E6's open critical findings, such
+// as "op-log not written since <time>", C06 error 1) come as warnings.
+func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
+	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
+		return cli.Refuse(errid.CliUsage, "se state takes no arguments but --json", "se state")
+	}
+	if len(args) == 0 && state.Theirs(x) { // no next step: it would steer the agent away from the project's own rules (F13)
+		return cli.Result(msg.NoMarker + ". Follow its own rules; SE keeps no steps here and refuses nothing\n" +
+			"se check --all gives advice; " + mayJoin)
+	}
+	st, err := ReadStatus(x)
+	if err != nil {
+		return unreadable(err, "check "+state.ModelPath)
+	}
+	var a cli.Answer
+	if len(args) == 1 {
+		// one open step is a string, more than one a list (C03, CR-6 E8)
+		v := map[string]any{"done": append([]string{}, st.Green...), "open": strings.Join(st.Open, ""), "next": "", "se_version": releases.This()}
+		if len(st.Open) > 1 {
+			v["open"] = st.Open
+		}
+		if st.Next != nil {
+			v["next"] = st.Next.ID
+		}
+		if st.Flow {
+			v["flow"] = true
+		}
+		b, _ := json.Marshal(v)
+		a = cli.Result(string(b))
+	} else {
+		a = cli.Result(strings.Join(st.Lines(), "\n"))
+	}
+	for _, n := range failures {
+		a = a.Warn(n.Cause, n.Remedy)
+	}
+	return a.Report(st.Found...)
+}

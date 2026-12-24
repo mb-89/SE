@@ -12,10 +12,10 @@ import (
 	"strconv"
 	"strings"
 
-	"se/internal/io/files"
+	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
-	"se/internal/vc"
+	"se/internal/vc/idform"
 )
 
 // most is the most paths that the journal holds, such as those of a build into a folder that Git ignores.
@@ -99,7 +99,7 @@ func (x *Index) idsMoved(es []*Entry) (after func()) {
 			held[id] = len(x.ids[id]) > 0
 		}
 		if names(e) {
-			id := vc.NormalID(e.Named)
+			id := idform.NormalID(e.Named)
 			named[id] = slices.Clone(x.items[id])
 		}
 	}
@@ -127,8 +127,8 @@ func (s *Server) since(r *msg.Request) ([]msg.Message, error) {
 	ch := s.x.Since(mark)
 	ps := ch.Paths
 	if ch.New { // each file may have changed: what this process had to open, it changed since the last run
-		ps = files.Opened(s.tree)
+		ps = sio.Opened(s.tree)
 	}
-	ch.Files = files.Share(s.tree, ps)
+	ch.Files = sio.Share(s.tree, ps)
 	return items.Record(items.SinceName, ch)
 }

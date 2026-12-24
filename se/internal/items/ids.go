@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
 )
 
@@ -17,7 +17,7 @@ var (
 	// (### DEC-U81 ...): "## Q4 results" and "### F31 crashes at start" define nothing.
 	rowID     = regexp.MustCompile(`^[A-Z][A-Za-z]*(?:-[A-Z]*)?\d+(?:\.\d+)*[a-z]?$`)
 	sectionID = regexp.MustCompile(`^([A-Z]+-[A-Z]*\d+(?:\.\d+)*[a-z]?)(?:[ \t:]|$)`)
-	headingAt = regexp.MustCompile(`^(#+)\s+(.*)$`)
+	headingAt = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	// facetText is the place where the text of an item names a facet: "a. Merge: ...".
 	facetText = regexp.MustCompile(`(?:^|[^\w'’])([a-z])[.:)]\s`)
 	// aRecord is a word that says that a page speaks about items and defines none: a list of bugs or of removed items.

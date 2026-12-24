@@ -11,6 +11,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/releases"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -191,7 +192,7 @@ func TestFeedIsLocal(t *testing.T) {
 	if o := files.Owners(resolve.BuiltinTable().Owners).Owner(File); o != Owner {
 		t.Errorf("owner of %s: %q; want %q", File, o, Owner)
 	}
-	if !files.IsLocal(resolve.BuiltinTable().Local, File) {
+	if !owns.IsLocal(resolve.BuiltinTable().Local, File) {
 		t.Errorf("%s is not machine-local", File)
 	}
 }
@@ -323,5 +324,16 @@ func TestTheFlowOnTheBand(t *testing.T) {
 		Values: map[string]any{"flow": true, "steps": map[string]string{"6.1": "green"}}}}}, sio.Value{})
 	if err != nil || f.Step != "the flow has the next step" {
 		t.Errorf("the band says %q, %v; want that the flow has the next step", f.Step, err)
+	}
+}
+
+// The last state counts when the value holds several, and a state that is no JSON is an error, not a project with nothing in it.
+func TestWhichStateTheBandReads(t *testing.T) {
+	two := sio.Value{Provided: true, Messages: []msg.Message{state(map[string]any{"step": "1.1", "Q": 1}), state(map[string]any{"step": "2.2", "Q": 2})}}
+	if f, err := Render(two, sio.Value{}); err != nil || f.Step != "2.2" || f.Counts["Q"] != 2 {
+		t.Errorf("two states: %+v, %v; want the last", f, err)
+	}
+	if _, err := Render(sio.Value{Provided: true, Messages: []msg.Message{state(map[string]any{"step": func() {}})}}, sio.Value{}); err == nil {
+		t.Error("a state that is no JSON: no error")
 	}
 }

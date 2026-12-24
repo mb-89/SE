@@ -23,6 +23,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/files/owns"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -64,6 +65,8 @@ func (r *Real) limitOf(name string) time.Duration {
 		return cmp.Or(r.limit, 20*time.Second)
 	case "diff", "log", "ls-files", "status", "for-each-ref", "cherry", "merge-base", "merge-tree":
 		return cmp.Or(r.limit, 10*time.Minute)
+	case "ls-remote": // it waits for a remote: only who gives a limit has one (Pulls)
+		return r.limit
 	}
 	return 0
 }
@@ -284,7 +287,7 @@ func (r *Real) all() []string { return r.pathspec([]string{"."}) }
 func (r *Real) pathspec(paths []string) []string {
 	out := []string{"--"}
 	for _, p := range paths {
-		if !files.IsLocal(r.Local, p) {
+		if !owns.IsLocal(r.Local, p) {
 			out = append(out, p)
 		}
 	}
@@ -399,6 +402,11 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 	if err != nil {
 		return nil, err
 	}
+	return commitsIn(out)
+}
+
+// commitsIn reads what such a command wrote.
+func commitsIn(out string) ([]sio.Commit, error) {
 	var cs []sio.Commit
 	for _, part := range strings.Split(out, "\x1e") {
 		f := strings.Split(part, "\x1f")

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/learn/retro"
 )
 
@@ -26,7 +27,7 @@ func committedScripts(all []string, log []sio.Commit) (out []retro.Script) {
 	by, fresh := map[string]*retro.Script{}, map[string]bool{}
 	for _, p := range all {
 		folder, name, ok := strings.Cut(strings.TrimPrefix(p, sio.ScriptsDir), "/")
-		if !ok || !retro.IsScript(name) {
+		if !ok || !keep.IsScript(name) {
 			continue
 		}
 		if by[name] == nil {
@@ -34,7 +35,7 @@ func committedScripts(all []string, log []sio.Commit) (out []retro.Script) {
 		}
 		s, stem := by[name], strings.TrimSuffix(p, path.Ext(p))+"."
 		s.Work = append(s.Work, folder)
-		s.Output = s.Output || slices.ContainsFunc(all, func(o string) bool { return strings.HasPrefix(o, stem) && !retro.IsScript(o) })
+		s.Output = s.Output || slices.ContainsFunc(all, func(o string) bool { return strings.HasPrefix(o, stem) && !keep.IsScript(o) })
 		fresh[name] = fresh[name] || brought[p]
 	}
 	for _, name := range slices.Sorted(maps.Keys(by)) {

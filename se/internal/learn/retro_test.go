@@ -224,6 +224,10 @@ func TestRetroDue(t *testing.T) {
 		t.Errorf("two retros: due %v, %v, with %d records read; want the newest alone", due, err, reads.n)
 	}
 	x.Files = tree
+	_ = tree.Seed(".se/retros/retro-3/retro.yaml", []byte("retro: 3\n"))
+	if due, err := (&Pushes{}).RetroDue(x, 1); due || err != nil {
+		t.Errorf("the newest record says no time: due %v, %v; want the time of the one before", due, err)
+	}
 	var kept Pushes
 	for i, want := range []bool{false, false, true} {
 		if i == 2 {
@@ -742,5 +746,25 @@ func TestRetroInAShallowClone(t *testing.T) {
 		if want := map[bool]int{true: 4, false: 2}[reach]; r.Commits != want || (len(r.Redone) == 1) != reach {
 			t.Errorf("with a remote %v: %d commits, done again %+v; want %d commits", reach, r.Commits, r.Redone, want)
 		}
+	}
+}
+
+// F22.g: a link is no second home of the text that it leads to, and a text outside the project is not read.
+// serves: F22.g
+func TestALinkIsNoSecondHome(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	const fact = "The pump never runs above 80 percent of its full speed.\n"
+	_ = tree.Seed("AGENTS.md", []byte(fact))
+	_ = tree.Seed("CLAUDE.md", []byte(fact))
+	_ = tree.Seed("notes.md", []byte("None.\n"))
+	if _, err := g.CommitAll("texts", true); err != nil {
+		t.Fatal(err)
+	}
+	if two := mustRetro(t, x, Ask{Overhaul: true}).Report.Overhaul.Prose.Twice; len(two) != 1 {
+		t.Fatalf("two files with one text: %+v", two)
+	}
+	tree.Link("CLAUDE.md", "AGENTS.md")
+	if two := mustRetro(t, x, Ask{Overhaul: true}).Report.Overhaul.Prose.Twice; len(two) != 0 {
+		t.Errorf("a link counts as a second home: %+v", two)
 	}
 }

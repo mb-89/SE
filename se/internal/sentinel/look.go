@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	sio "se/internal/io"
+	"se/internal/io/programs/quote"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
@@ -39,7 +40,7 @@ const maxOpen = 64
 
 // callOf names the call of a. The door puts the chat after each se of a line (line.WithChat), so the end of the call can have it.
 func callOf(a *msg.Action) string {
-	return a.Session + "\x00" + strings.ReplaceAll(strings.Join(a.Args, " "), " --chat "+sio.Quote(a.Session), "")
+	return a.Session + "\x00" + strings.ReplaceAll(strings.Join(a.Args, " "), " --chat "+quote.Word(a.Session), "")
 }
 
 // named gives the guarded paths that the line of a names, or a folder of one, where a command can change them. A command that only
