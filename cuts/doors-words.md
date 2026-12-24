@@ -21,7 +21,7 @@ answer is the same for each door.
 - **The one rule:** a constant or a pure function that another module reads does not stand beside a socket.
 - **What is lost:** nothing that somebody can do. A developer finds a word in a second place.
 
-**The memory of the files.** `module.Host` held `*files.Memory`, so each part of SE imported the disk. It holds a small interface now, `module.Memory`, and a part hands it back: `files.Of(h.Memory)`. `Of` gives
+**The memory of the files.** `host.Host` held `*files.Memory`, so each part of SE imported the disk. It holds a small interface now, `host.Memory`, and a part hands it back: `files.Of(h.Memory)`. `Of` gives
 the memory and no door: who opens the disk still names its folder and its rules itself. `Host.IsProject` asks the memory. A host with no memory panics there, in place of a silent second way to the disk.
 
 **Tests inside `io/files` that moved or changed**

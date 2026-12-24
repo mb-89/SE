@@ -31,7 +31,8 @@ imports (`se/internal/checks/boundary`) knows it as the folder of the contracts:
 
 **One test follows.** `TestEveryPartIsReached` finds the parts by the name of the type `HubPort`, which stands in `se/internal/io/port` now. It learns the new place, and checks the same.
 
-**For who joins `yes-proof`.** Its `Marks` and `Running`, and the method `Above` of `Programs`, belong into `port/port.go`, for `programs` and `harness` read `port`. `fewer-reads-4` changes `io.go` where it was.
+**Not taken: `sentinel` without `sio.IO`.** Its `Place` holds the whole `IO`, and seven files of its tests make one so. With the refusal of a missing input and the name of the hooks it is about 15 files, and
+it brings 3 points of the reach of `io.go`.
 
 **The cost, said plainly.** A new question to Git that `vc` asks stands in two places: `VersionControl` and `vc.Git`. The compiler names the second one.
 
