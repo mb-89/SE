@@ -305,6 +305,11 @@ type Process interface {
 	Detached(exe string, args, env []string) error
 }
 
+// Late is the error of a program that did not end in the time that it had.
+type Late struct{ Limit time.Duration }
+
+func (l *Late) Error() string { return "it did not end within " + l.Limit.String() }
+
 // Programs (C38): one adapter per program behind it.
 type Programs interface {
 	Run(name string, args []string, stdin string) (Result, error)

@@ -339,7 +339,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
 	command := testsel.Command(x)
 	if command != "" {
-		ran, red, err := testsel.RunCommand(x, command)
+		ran, red, err := testsel.RunCommand(x, command, false)
 		switch {
 		case err != nil:
 			return stop(cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))

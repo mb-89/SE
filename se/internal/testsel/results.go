@@ -30,7 +30,9 @@ type Result struct {
 	// test needs a pass with the same rest.
 	Rest string `json:"rest,omitempty"`
 	// Flaky says that the test gave a pass and a fail on these inputs (CK3.4).
-	Flaky bool    `json:"flaky,omitempty"`
+	Flaky bool `json:"flaky,omitempty"`
+	// Suite says in which environment the suite of a release gave the result (selection.suite); "" for another run.
+	Suite string  `json:"suite,omitempty"`
 	line  int     // the line of the test in its file, for its finding
 	out   string  // what a failed test printed
 	took  float64 // the seconds that go gives for it
@@ -137,23 +139,24 @@ func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
 // passed gives the passed results with inputs of every tree kept in .se/results/ (F15: a release suite reuses them),
 // each with its rest and without. A result that failed on the same files counts no pass, and a flaky one neither: the files
 // do not decide it.
-func passed(f sio.Files) map[Result]bool { return passedIn(runs(f)) }
+func passed(f sio.Files) map[Result]bool { return passedIn(runs(f), "") }
 
-// passedIn is passed of the kept runs.
-func passedIn(kept []Results) map[Result]bool {
+// passedIn is passed of the kept runs; with a suite only the passes that it gave.
+func passedIn(kept []Results, suite string) map[Result]bool {
 	out := map[Result]bool{}
 	var failed []Result
 	for _, r := range kept {
 		for _, t := range r.Tests {
 			no := t.Result == "fail" || t.Flaky
-			t.Flaky = false
+			mine := suite == "" || t.Suite == suite
+			t.Flaky, t.Suite = false, ""
 			alone := t
 			alone.Rest = ""
 			switch {
 			case t.Inputs == "":
 			case no:
 				failed = append(failed, t, alone)
-			case t.Result == "pass":
+			case t.Result == "pass" && mine:
 				out[t], out[alone] = true, true
 			}
 		}

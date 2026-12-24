@@ -446,7 +446,19 @@ func report(version, kind, branch string, since []sio.Commit, suite testsel.Outc
 	if only := suiteOnlyFailed(suite); len(only) > 0 { // the next se retro is an overhaul (F25)
 		items = append(items, "suite-only test failed: "+strings.Join(only, ", ")+"; overhaul due: run se retro")
 	}
-	if len(suite.NotRun) > 0 { // only when the person switched chk-042 off
+	if suite.Command != "" {
+		items = append(items, "the project's own tests pass: "+suite.Command)
+	}
+	if len(suite.Untested) > 0 {
+		items = append(items, "code with no test that ran: "+strings.Join(suite.Untested, ", "))
+	}
+	if suite.Deselected > 0 {
+		items = append(items, fmt.Sprintf("tests that the settings of pytest leave out: %d", suite.Deselected))
+	}
+	if len(suite.Elsewhere) > 0 {
+		items = append(items, "tests for another system or a build tag, not run: "+testsel.Brief(suite.Elsewhere))
+	}
+	if len(suite.NotRun) > 0 { // the test command stands for them, or a person switched chk-042 off
 		items = append(items, "tests not run: "+strings.Join(suite.NotRun, ", "))
 	}
 	if suite.Skips != "" {
@@ -495,6 +507,10 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 			"make them pass on a work branch, se push, then se release")
 	case len(suite.OverTime) > 0:
 		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
+	case len(suite.Unknown) == 1:
+		a = cli.Refuse(errid.LandReleaseFailed, suite.Unknown[0].Cause, suite.Unknown[0].Remedy+", then se release")
+	case len(suite.Unknown) > 0:
+		a = cli.RefuseAll(errid.LandReleaseFailed, "stop the release", "fix each one below, then se release", suite.Unknown)
 	default:
 		return cli.Result("")
 	}

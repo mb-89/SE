@@ -420,3 +420,23 @@ func TestAnAgentReleasesNothing(t *testing.T) {
 		}
 	}
 }
+
+// A release runs the test command of the project. A red one stops it before the question, and two unknowns are named both; a green one stands in the
+// report.
+//
+// serves: F15.b
+func TestAReleaseRunsTheTestCommandOfTheProject(t *testing.T) {
+	for exit, want := range []string{"", "the project's tests fail: make check ended with exit 1: it says no"} {
+		x, tree, g, p := releaseWorld(t)
+		commit(t, tree, g, "se.yaml", "components: {se: {config: {checks: {tests.command: \"make check\"}}}}")
+		p.TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{Exit: exit, Stdout: "it says no\n"} })
+		a, said := release(x, "y\n")
+		if tags, _ := g.Tags(); a.Note.Cause != want || (want == "") != (len(tags) == 1) || (want == "") != strings.Contains(said, "the project's own tests pass: make check\n") || (want == "") != strings.Contains(said, "Push and tag?") {
+			t.Errorf("exit %d: %+v, tags %v: %s", exit, a, tags, said)
+		}
+	}
+	a := refuseRelease(nil, testsel.Outcome{Unknown: []cli.Note{{Cause: "one", Remedy: "a"}, {Cause: "two", Remedy: "b"}}})
+	if a.Kind != cli.Refusal || len(a.Each) != 2 {
+		t.Errorf("two at once: %+v", a)
+	}
+}

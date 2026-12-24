@@ -353,7 +353,11 @@ func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) 
 		return s.passed[r]
 	}
 	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
-	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK, kept); err != nil {
+	contracts := modules         // those that stand in place of the code of their module
+	if s.suite != "" {
+		contracts = nil
+	}
+	if err := keptContracts(x, s, m, contracts, todo, known, dirs, built, suiteOK, kept); err != nil {
 		return ran{}, err
 	}
 	for len(todo) > 0 {
@@ -364,7 +368,7 @@ func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) 
 		var sel []goTest
 		inputs := map[string]string{}
 		for _, g := range group {
-			sum, contract, err := goInputs(x, m, dirs[g.ip], built[g.ip], modules, suiteOK)
+			sum, contract, err := goInputs(x, m, dirs[g.ip], built[g.ip], contracts, suiteOK)
 			if err != nil {
 				return ran{}, err
 			}
@@ -403,7 +407,7 @@ func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) 
 		}
 		report.explain(sel)
 		for ip, before := range inputs {
-			if now, _, err := goInputs(x, m, dirs[ip], built[ip], modules, suiteOK); !s.dry && (err != nil || now != before) {
+			if now, _, err := goInputs(x, m, dirs[ip], built[ip], contracts, suiteOK); !s.dry && (err != nil || now != before) {
 				inputs[ip] = ""
 			}
 		}
@@ -414,9 +418,9 @@ func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) 
 			res, text := report.of(t)
 			switch {
 			case res == "skip" && report.result[t.key()] == "":
-				out.skipped[t.id()] = "go gave no result for it"
+				out.skipped[t.id()], out.unknown = "go gave no result for it", append(out.unknown, t.id())
 			case res == "pass" && inputs[t.pkg] == "":
-				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
+				res, out.skipped[t.id()], out.unknown = "skip", "a file it builds from or reads changed while it ran", append(out.unknown, t.id())
 			}
 			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]})
 			for id, why := range report.skipped {
