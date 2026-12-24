@@ -409,13 +409,15 @@ func lookLines(ls []Look, shown int) []string {
 		slices.Sort(on)
 		head = fmt.Sprintf("look again at %d. These changed: %s. In the order of work:", len(ls), strings.Join(on, " "))
 	}
-	var out []string
-	for _, l := range ls {
+	out := []string{head}
+	for _, l := range ls[:min(len(ls), shown)] { // a prompt waits for it
 		f := l.finding()
 		out = append(out, fmt.Sprintf("  %s (%s): %s; remedy: %s", kindName(l.At.Kind), place(f), strings.TrimPrefix(f.Cause, "look again at "), f.Remedy))
 	}
-	return slices.Concat([]string{head}, capped(out, shown, "  %d more; se check --trace names the next ones"),
-		[]string{fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID))})
+	if n := len(ls) - shown; n > 0 {
+		out = append(out, fmt.Sprintf("  %d more; se check --trace names the next ones", n))
+	}
+	return append(out, fmt.Sprintf(`  if only the wording of %s changed, the person can close all that rests on it: se fits %s --why "<reason>"`, ls[0].On.ID, quoted(ls[0].On.ID)))
 }
 
 func place(f Finding) string {

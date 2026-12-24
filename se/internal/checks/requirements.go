@@ -86,10 +86,7 @@ func testsIn(p string, b []byte) []ServingTest {
 			t.Serves = append(t.Serves, marked[i]...)
 		}
 		own := solid(lines[s.from:s.end])
-		words := map[string]bool{}
-		for _, w := range word.FindAllString(own, -1) {
-			words[w] = true
-		}
+		words := setOfAll(word.FindAllString(own, -1))
 		for _, c := range parts { // the values and helpers of the file it uses
 			if slices.ContainsFunc(c.names, func(n string) bool { return words[n] }) {
 				own += "\n" + c.text

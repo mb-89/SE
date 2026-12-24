@@ -383,7 +383,7 @@ func publishTrace(x sio.IO, g *graph, open []Look) error {
 	}
 	tr := traceOf(g, open)
 	for _, f := range bare.Findings {
-		tr.Bare = append(tr.Bare, f.Path)
+		tr.Bare = append(tr.Bare, f.Path) // thousands in a project with no item, so each is looked for only after the sort
 	}
 	slices.Sort(tr.Bare)
 	tr.Bare = slices.Compact(tr.Bare)
@@ -446,10 +446,8 @@ func (o *Owner) pull() error {
 		o.merges.Heard(p)
 		delete(o.early, p)
 	}
-	if ch.All || ch.New {
-		o.early = nil
-	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
+		o.early = nil
 		o.merges.Heard(state.UnderWayPath)
 		tree, err := inTree()
 		if err != nil {

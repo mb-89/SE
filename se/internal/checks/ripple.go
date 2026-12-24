@@ -280,7 +280,7 @@ func (t *checkRun) at(base string) (*past, error) {
 	if err != nil {
 		return nil, err
 	}
-	h := &past{x: t.x, base: base, changed: map[string]bool{}, texts: map[string]Node{}}
+	h := &past{x: t.x, base: base, changed: setOfAll(ps), texts: map[string]Node{}}
 	nodes := func(p string) []Node {
 		b, err := t.x.VCS.Show(base, p)
 		if err != nil { // the file came since
@@ -292,7 +292,6 @@ func (t *checkRun) at(base string) (*past, error) {
 		return nodesOf(p, b, t.needs())
 	}
 	for _, p := range ps {
-		h.changed[p] = true
 		if path.Ext(p) != ".md" {
 			continue
 		}

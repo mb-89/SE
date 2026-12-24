@@ -3,6 +3,7 @@ package checks
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -83,11 +84,7 @@ func Costs(x sio.IO) cli.Answer {
 
 // table gives a line for each rule, the dearest first: its time, its share, the files that it read and its findings.
 func (c *costs) table(files int, all time.Duration) string {
-	var rs []*ruleCost
-	for _, r := range c.of {
-		rs = append(rs, r)
-	}
-	slices.SortFunc(rs, func(a, b *ruleCost) int { return cmp.Or(cmp.Compare(b.took, a.took), strings.Compare(a.rule, b.rule)) })
+	rs := slices.SortedFunc(maps.Values(c.of), func(a, b *ruleCost) int { return cmp.Or(cmp.Compare(b.took, a.took), strings.Compare(a.rule, b.rule)) })
 	names := map[string]string{}
 	for _, e := range errid.Rules() {
 		names[e.ID.String()] = e.Name

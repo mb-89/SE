@@ -3,6 +3,7 @@ package checks
 import (
 	"cmp"
 	"errors"
+	"maps"
 	"path"
 	"slices"
 	"strings"
@@ -254,15 +255,9 @@ func (t *checkRun) look(ids []string) {
 			t.index = t.noIndex(err)
 			return
 		}
-		for _, id := range got.Known {
-			t.known[id] = true
-		}
-		for _, k := range got.Kinds {
-			t.kinds[k] = true
-		}
-		for id, ps := range got.Twice {
-			t.twice[id] = ps
-		}
+		maps.Copy(t.known, setOfAll(got.Known))
+		maps.Copy(t.kinds, setOfAll(got.Kinds))
+		maps.Copy(t.twice, got.Twice)
 	}
 }
 
@@ -403,9 +398,7 @@ func (t *checkRun) serves() map[string]bool {
 		if err != nil {
 			continue
 		}
-		for _, id := range servedBy(b) {
-			served[id] = true
-		}
+		maps.Copy(served, setOfAll(servedBy(b)))
 	}
 	return served
 }

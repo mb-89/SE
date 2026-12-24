@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -50,18 +51,13 @@ func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 				if to = path.Join(path.Dir(p), n); strings.HasPrefix(n, "/") {
 					to = strings.TrimPrefix(path.Clean(n), "/")
 				}
-				t.rests.links = append(t.rests.links, to)
-				if found = exists(x.Files, to) || isDir(x.Files, to) || elsewhere(x.Files, n); found {
-					break
+				var pages []string
+				if !page(target) {
+					pages = []string{to + ".md", to + ".mdx"}
 				}
-				for _, e := range []string{".md", ".mdx"} {
-					if page(target) {
-						break
-					}
-					t.rests.links = append(t.rests.links, to+e)
-					found = found || exists(x.Files, to+e)
-				}
-				if found {
+				t.rests.links = append(append(t.rests.links, to), pages...)
+				if found = exists(x.Files, to) || isDir(x.Files, to) || elsewhere(x.Files, n) ||
+					slices.ContainsFunc(pages, func(p string) bool { return exists(x.Files, p) }); found {
 					break
 				}
 			}

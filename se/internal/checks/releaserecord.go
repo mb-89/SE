@@ -14,9 +14,10 @@ import (
 // ReleaseProblems is chk-106 (F44.d): each place where b, the record of a release at p, is not what its template allows.
 // The version is the name of the file, which the template cannot see.
 func ReleaseProblems(p string, b []byte) []Finding {
-	bad := func(cause, remedy string) []Finding {
-		return []Finding{{Rule: string(errid.ReleaseRecordForm), Path: p, Line: 1, Cause: cause, Remedy: remedy}}
+	at := func(line int, cause, remedy string) Finding {
+		return Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: line, Cause: cause, Remedy: remedy}
 	}
+	bad := func(cause, remedy string) []Finding { return []Finding{at(1, cause, remedy)} }
 	tp, err := sedoc.Load(std.FS, "release")
 	if err != nil {
 		return bad("the template of a release does not load ("+err.Error()+")", "install SE again")
@@ -34,13 +35,11 @@ func ReleaseProblems(p string, b []byte) []Finding {
 	var out []Finding
 	for _, e := range tp.Check(inst, sedoc.Complete) {
 		field, _, _ := strings.Cut(strings.TrimPrefix(e.Path, "/"), "/")
-		out = append(out, Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: max(lines[field], 1),
-			Cause: e.Path + " is " + e.Observed + "; the template allows " + e.Allowed, Remedy: e.Remedy})
+		out = append(out, at(max(lines[field], 1), e.Path+" is "+e.Observed+"; the template allows "+e.Allowed, e.Remedy))
 	}
 	name := strings.TrimSuffix(path.Base(p), path.Ext(p))
 	if v, ok := inst["version"].(string); ok && v != name {
-		out = append(out, Finding{Rule: string(errid.ReleaseRecordForm), Path: p, Line: lines["version"],
-			Cause: "the version is " + v + "; the file is named " + name, Remedy: "restore " + p + " from Git"})
+		out = append(out, at(lines["version"], "the version is "+v+"; the file is named "+name, "restore "+p+" from Git"))
 	}
 	return out
 }
