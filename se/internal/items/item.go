@@ -29,6 +29,7 @@ const (
 	GetName      = "items/get"
 	PutName      = "items/put"
 	FindingsName = "findings/items"
+	ownPrefix    = "se." // the names of SE's own fields: a query has them, and no put writes one
 )
 
 // remedy gives the remedy of a writer outside its paths: its module's remedy: (MOD1.5), or else the items paths it
@@ -57,24 +58,18 @@ type Server struct {
 	remedies map[string]string // module -> the remedy of its refused put
 
 	mu   sync.Mutex  // one put at a time: the index and the findings change together
-	port sio.HubPort // the port of Serve; nil before Serve
+	port sio.HubPort // the port of the element; nil before on
 
 	// Fresh, when set, brings the index up to the working tree before a read (Watcher.Fresh).
 	Fresh func() error
-	rep   *Reporter // the one writer of findings/items (IT1.5); nil before Serve or Report
+	rep   *Reporter // the one writer of findings/items (IT1.5); nil before on
 }
 
 // NewServer gives the responder over the index x and the working tree. The template check of a put is the
-// reporter's (PS2.2): give Reporter.CheckItems switches it on.
+// reporter's (PS2.2).
 func NewServer(x *Index, tree sio.Files) *Server {
 	t := resolve.BuiltinTable()
 	return &Server{x: x, tree: tree, items: files.Owners(t.Items), remedies: t.Remedy}
-}
-
-// Serve answers items/get, items/put, items/query and items/ids on the port of the instance items until stop.
-func (s *Server) Serve(p sio.HubPort) (stop func(), err error) {
-	s.on(p)
-	return answerAll(p, s.Ask)
 }
 
 // on makes p the port of the server and of its reporter.
@@ -105,17 +100,6 @@ func answerAll(p sio.HubPort, ask func(msg.Message) ([]msg.Message, error)) (sto
 		stops = append(stops, stop)
 	}
 	return stopAll, nil
-}
-
-// Raw reads an ask strictly from JSON, as the hub does, and answers it. A newer version, an unknown field or
-// another type is refused with Q5 before anything is read or written. The ask's `source` is trusted as the hub's
-// stamp: only the hub hands bytes to Raw.
-func (s *Server) Raw(data []byte) ([]msg.Message, error) {
-	var r msg.Request
-	if err := msg.DecodeInto(data, &r); err != nil {
-		return nil, err
-	}
-	return s.Ask(&r)
 }
 
 // Ask answers one request of the items, by its name.
@@ -169,7 +153,7 @@ func (s *Server) get(r *msg.Request) ([]msg.Message, error) {
 		return nil, refuse(errid.ItemsUnknown, p+" is no item in the index", "items/get reads an item that the warm index holds",
 			"check the path; items/query lists the items")
 	}
-	return []msg.Message{s.x.derived(e)}, nil
+	return []msg.Message{answer(e)}, nil
 }
 
 // answer gives the item message of an entry (#Item).
@@ -211,9 +195,8 @@ func (s *Server) put(r *msg.Request) ([]msg.Message, error) {
 			"give fields, {} for none")
 	}
 	for _, k := range slices.Sorted(maps.Keys(fields)) {
-		if strings.HasPrefix(k, derivedPrefix) {
-			return nil, refuse(errid.ItemsAsk, "the field "+k+" is derived by SE", "a put writes inputs only; fields that start "+
-				"with "+derivedPrefix+" are computed on read (C11)", "leave out "+k)
+		if strings.HasPrefix(k, ownPrefix) {
+			return nil, refuse(errid.ItemsAsk, "the field "+k+" has a name of SE", "the names that start with "+ownPrefix+" are SE's own, for its queries", "leave out "+k)
 		}
 	}
 	body, hasBody := r.Args["body"]
@@ -298,7 +281,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 		o := s.items.Owner(p) // a form may make a new item too (PG2.2)
 		if o == "" {
 			return "", refuse(errid.ItemsOwner, "pages does not own "+p, "a form lies in a path that an element owns",
-				"answer a form under docs/ or tools/benchmark/history/")
+				"answer a form under docs/")
 		}
 		return o, nil
 	}
@@ -306,7 +289,7 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 	if who == "" {
 		who = "an ask with no source"
 	}
-	return "", refuse(errid.ItemsOwner, who+" is no writer of items/put", "learn, pages, process and benchmark write items",
+	return "", refuse(errid.ItemsOwner, who+" is no writer of items/put", "learn, pages and process write items",
 		"put through the element that owns the path")
 }
 

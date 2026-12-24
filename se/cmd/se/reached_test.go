@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"fmt"
 	"go/ast"
 	"go/constant"
 	"go/importer"
@@ -22,7 +21,6 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/resolve"
-	"se/internal/testkit/golden"
 )
 
 // unreached is testdata/unreached.yaml: what no program reaches today, each with the card that will connect it.
@@ -418,9 +416,8 @@ func (c *code) programs() map[string]bool {
 // fake says whether a function is a test's stand-in for an outside thing: it stays beside the door that it copies.
 func (d *decl) fake() bool { return strings.Contains(strings.ToLower(d.name+" "+d.file), "fake") }
 
-// judge gives the faults of the code against the list, and the number of functions that wait.
-func (c *code) judge(l unreached) (faults []string, waiting map[string]int) {
-	waiting = map[string]int{}
+// judge gives the faults of the code against the list.
+func (c *code) judge(l unreached) (faults []string) {
 	parts := c.programs()
 	for _, m := range l.workflow {
 		parts[m] = true
@@ -440,7 +437,6 @@ func (c *code) judge(l unreached) (faults []string, waiting map[string]int) {
 			}
 		}
 	}
-	_, tools := c.reach(parts)
 	for _, w := range l.Waiting {
 		if w.Card == "" {
 			faults = append(faults, "an entry names no card: "+strings.Join(w.Parts, ", "))
@@ -467,15 +463,12 @@ func (c *code) judge(l unreached) (faults []string, waiting map[string]int) {
 		if _, ok := o.(*types.Func); !ok || d.marker {
 			continue
 		}
-		if !tools[o] {
-			waiting[d.pkg]++
-		}
 		if !all[o] && pkgs[d.pkg] {
 			faults = append(faults, d.pkg+"."+d.name+" ("+d.file+") is reached by no program; call it from one or delete it")
 		}
 	}
 	slices.Sort(faults)
-	return faults, waiting
+	return faults
 }
 
 func readList(t *testing.T) unreached {
@@ -503,11 +496,9 @@ func TestEveryPartIsReached(t *testing.T) {
 			l.workflow = append(l.workflow, f+".main")
 		}
 	}
-	faults, waiting := c.judge(l)
-	for _, f := range faults {
+	for _, f := range c.judge(l) {
 		t.Error(f)
 	}
-	checkCounts(t, waiting)
 	for _, f := range c.asksGitHub() {
 		t.Error(f)
 	}
@@ -517,40 +508,6 @@ func TestEveryPartIsReached(t *testing.T) {
 	}
 	for _, f := range c.unnamed(reg, l) {
 		t.Error(f)
-	}
-}
-
-// counts is the file with the number of functions that no program and no test tool reaches, per package: one line each, so that
-// two branches that change two packages both keep their line (.gitattributes joins the file by lines).
-const counts = "testdata/unreached.counts"
-
-// checkCounts compares the functions with no caller in each package with the numbers in the file counts.
-func checkCounts(t *testing.T, waiting map[string]int) {
-	t.Helper()
-	var got []string
-	for _, p := range slices.Sorted(maps.Keys(waiting)) {
-		got = append(got, fmt.Sprintf("%s %d", p, waiting[p]))
-	}
-	if golden.Renew() {
-		if err := os.WriteFile(counts, []byte(strings.Join(got, "\n")+"\n"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
-	b, err := os.ReadFile(counts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := strings.Split(strings.TrimSpace(string(b)), "\n")
-	for _, l := range got {
-		if !slices.Contains(want, l) {
-			t.Errorf("%s: functions with no caller, and %s has another number; call a new one from a program or delete it, and once the number "+
-				"is lower, or after a join of two branches, run %s", l, counts, golden.Remedy(t))
-		}
-	}
-	for _, l := range want {
-		if !slices.Contains(got, l) {
-			t.Errorf("%s: the line of %s is not what the code gives; remedy: %s", l, counts, golden.Remedy(t))
-		}
 	}
 }
 
@@ -688,7 +645,7 @@ func (FakeDoor) Open() int { return 1 }
 	if err := yaml.Unmarshal([]byte("test-tools: [tool]\nwaiting:\n  - {card: X, parts: [a.Listed, a.called, a.Gone, c]}\n"), &l); err != nil {
 		t.Fatal(err)
 	}
-	got, waiting := readCode(t, dir, "plant").judge(l)
+	got := readCode(t, dir, "plant").judge(l)
 	want := []string{
 		"a.Gone is on the list and is no package and no function; take it off",
 		"a.Orphan (a.go) is reached by no program; call it from one or delete it",
@@ -699,8 +656,5 @@ func (FakeDoor) Open() int { return 1 }
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
-	}
-	if !maps.Equal(waiting, map[string]int{"a": 5, "b": 1, "c": 1}) { // Alone, Orphan, below, Listed, belowListed; B; C
-		t.Errorf("%v functions wait", waiting)
 	}
 }

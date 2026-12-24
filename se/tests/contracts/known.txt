@@ -2,9 +2,3 @@
 # shorter: go run ./tests/contracts/write takes out what is gone, and a new error is refused.
 story-09-develop-and-release-se.md: the command "benchmark" reaches no name
 story-16-use-a-tool-with-or-without-se.md: the page action "flow: open the file, give a token and the repository of the side project" reaches no name
-benchmark/history example "the history": from "se benchmark history" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
-benchmark/history example "the last three runs": from "se benchmark history --head 3" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
-benchmark/history example "a filter": from "se benchmark history status: released and model: opus*" (story-09-develop-and-release-se) is no story line that reaches benchmark/history
-benchmark/run example "se benchmark run": from "se benchmark run" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
-benchmark/run example "se benchmark run --no-ask": from "se benchmark run --no-ask" (story-09-develop-and-release-se) is no story line that reaches benchmark/run
-benchmark/run example "/se:benchmark": from "/se:benchmark" (story-09-develop-and-release-se) is no story line that reaches benchmark/run

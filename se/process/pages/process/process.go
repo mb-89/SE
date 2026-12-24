@@ -53,7 +53,6 @@ type Step struct {
 	Now             bool     // the step in work
 	Chapter         string   // "" for a step of no chapter
 	Waits           []string // the inputs that hold it up
-	Changes         []string // the change requests placed in it
 }
 
 // Page gives the entry of the page list.
@@ -95,7 +94,7 @@ func Read(p sio.HubPort) (Model, error) {
 	}
 	for _, d := range defs {
 		s := Step{ID: d.ID, Name: d.Name, State: at[d.ID], Now: !m.Flow && d.ID == text(of["step"]),
-			Chapter: chapter(d), Changes: d.Changes}
+			Chapter: chapter(d)}
 		if s.State == unknown || s.State == notReady {
 			for _, in := range d.Inputs {
 				if v := at[in]; v != green && v != passed && v != asNeeded {
@@ -313,9 +312,6 @@ func table(steps []Step) string {
 		state := dot(s.State) + " " + s.State
 		if w := s.held(); w != "" {
 			state += ", " + cell(w)
-		}
-		if len(s.Changes) > 0 {
-			state += ", changed by " + cell(strings.Join(s.Changes, ", "))
 		}
 		b.WriteString("| " + name + " | " + state + " |\n")
 	}

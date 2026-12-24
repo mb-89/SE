@@ -26,8 +26,7 @@ const requirementSrc = `template: {name: "item/requirement", version: "%s", ance
 }
 `
 
-// withTemplate gives the reporter an se-std that has the one item template name, with the text content, and switches the
-// check on.
+// withTemplate gives the reporter an se-std that has the one item template name, with the text content.
 func withTemplate(t *testing.T, rep *Reporter, name, content string) {
 	t.Helper()
 	layout := "layout: #Document & {node: \"document\", title: \"/id\", children: []}\n"
@@ -40,7 +39,6 @@ func withTemplate(t *testing.T, rep *Reporter, name, content string) {
 		data[p] = &fstest.MapFile{Data: b}
 	}
 	rep.docs = &sedoc.Service{Std: data}
-	rep.CheckItems()
 	if _, err := rep.docs.ItemTemplate(name); err != nil {
 		t.Fatal(err)
 	}
@@ -105,6 +103,16 @@ func TestUnknownTemplate(t *testing.T) {
 		t.Errorf("the finding: %+v", f)
 	}
 	q5(t, fs[id])
+}
+
+// A card names a template that se-flow checks, and a field report has none: neither is a finding.
+func TestACardAndAFieldReportAreNotChecked(t *testing.T) {
+	for _, name := range []string{"work-item", "finding"} {
+		text := "---\ntemplate: " + name + "\ntitle: One\n---\nText.\n"
+		if fs := CheckText("docs/a.md", []byte(text), &sedoc.Service{Std: std.FS}); len(fs) != 0 {
+			t.Errorf("%s has the findings %v", name, fs)
+		}
+	}
 }
 
 // K-7
@@ -183,7 +191,6 @@ func TestCardItemChecksThroughTheGate(t *testing.T) {
 	w.commit()
 	x, _ := w.start()
 	rep := NewReporter(w.port)
-	rep.CheckItems()
 	r := watchWith(t, w, x, rep)
 	fs, _ := r.findings()
 	want := []string{"itm-005@docs/PS2.6.md#kind", "itm-006@docs/PS2.6.md#color", "itm-007@docs/PS2.6.md#estimate_min"}
@@ -270,7 +277,6 @@ func TestFacetsOfARequirement(t *testing.T) {
 		w.commit()
 		x, _ := w.start()
 		rep := NewReporter(w.port)
-		rep.CheckItems()
 		fs, _ := watchWith(t, w, x, rep).findings()
 		var want []string
 		if c.at != "" {

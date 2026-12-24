@@ -81,6 +81,9 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	}
 	name, ok := l.Find(args)
 	if !ok {
+		if no, was := goneRefusal(args); was {
+			return refuse(stderr, no), true
+		}
 		group := l.group(args)
 		if len(group) == 0 {
 			return 0, false

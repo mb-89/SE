@@ -45,10 +45,6 @@ func commands() map[string]command {
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
-		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Change(x, args, checks.Items) },
-		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return learn.Raid(x, args, foreign(x), checks.RaidGate)
-		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
 		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
@@ -111,7 +107,7 @@ func here(x sio.IO, source string) map[string]cli.Here {
 			return report(x, failed(logged(x, run(args, t), source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(args map[string]any, t cli.Term) cli.Answer { return newProject(x, args, t) })
+	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
 	add("push/package", "push", x, func(args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.PushWork(x, schema(), bump)
@@ -320,9 +316,6 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
 	cmd, asks := strings.Join(args, " "), slices.ContainsFunc(args[1:], cli.HelpWord)
 	t := cli.Term{In: stdin, Out: stdout, Err: stderr}
-	if args[0] == "config" {
-		return cli.Refuse(errid.CliCommandUnknown, "config is no command of SE", "it "+oldConfig).Write(cmd, stdout, stderr)
-	}
 	if s := internalStarts()[args[0]]; s.run != nil {
 		if asks {
 			return cli.Result("usage: se "+args[0]+"\n"+s.purpose).Write(cmd, stdout, stderr)
@@ -555,15 +548,14 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	return out
 }
 
-// oldConfig is what SE says to se config and /se-config, the settings command of before.
-const oldConfig = "is se cfg now: se cfg get '*' shows the settings, se cfg set <key> <value> and se cfg reset <key> change one; " +
-	"in a chat, /se:cfg in place of se cfg"
-
 // PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): where the settings command of
 // before went, else the open looks (Suspects); false: nothing.
 func PromptText(open func() sio.IO, _, prompt string) (string, bool) {
-	if name, _, _ := strings.Cut(prompt, " "); name == "/se-config" {
-		return "/se-config " + oldConfig, true
+	name, _, _ := strings.Cut(prompt, " ")
+	for _, g := range cli.Gone() {
+		if name == "/se-"+g.Name {
+			return name + " is gone; " + g.Do, true
+		}
 	}
 	text := Suspects(open())
 	return text, text != ""

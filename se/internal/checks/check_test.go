@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -75,7 +76,7 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 		Hub: kvHub(t)}
 	if err := Apply(x, []Finding{
 		{Rule: "chk-029", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"},
-		{Rule: "chk-038", Path: "docs/raid.md", Severity: "error", Cause: "c", Remedy: "r"},
+		{Rule: "chk-038", Path: "docs/decisions/0001-b.md", Severity: "error", Cause: "c", Remedy: "r"},
 		{Rule: "chk-035", Path: "x/y.py", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -126,30 +127,32 @@ func TestCheckRelativePaths(t *testing.T) {
 	}
 }
 
-// PS2.8 (F44.d): chk-116 names a wrong entry of the RAID register with its line, stands beside chk-038, and closes when the file
-// is right.
-func TestStoredFileAgainstItsTemplate(t *testing.T) {
+// PS2.8 (F44.d): chk-116 names what is wrong in an entry of the RAID register, and closes when the file is right. A page of another
+// template in the folder, or of none, is no entry.
+func TestARiskAgainstItsTemplate(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	const head = "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
+	const head = "---\nid: R1\ntemplate: \"se-std/item/raid\"\ntype: risk\nprobability: 2\n"
 	for _, c := range []struct {
 		text string
 		want string // "" for no finding
 	}{
-		{head + "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n", "docs/raid.md:7: chk-116 error"},
-		{head + "| R1 | risk | Big | 2 | 5 | a sign |  | person |  |\n", ""},
-		{strings.Replace(head, "format: raid/1", "x: y", 1) + "| R1 | risk |\n", "docs/raid.md:1: chk-038 error"},
+		{head + "impact: 5\n---\n\nIt breaks\n", "raid/R1.md:1: chk-116 error (the entry has no tripwire)"},
+		{head + "impact: 9\ntripwire: a sign\n---\n\nIt breaks\n", "raid/R1.md:6: chk-116 error (the field impact is 9)"},
+		{head + "impact: 5\ntripwire: a sign\n---\n\nIt breaks\n", ""},
+		{"---\ntype: rsk\n---\n\nMine\n", ""},
+		{"# Mine\n", ""},
 	} {
-		_ = tree.Seed("docs/raid.md", []byte(c.text))
-		a := Check(x, []string{"docs/raid.md"})
-		if a.Kind != cli.Done || c.want != "" && !strings.HasPrefix(a.Result, "1 finding\n"+c.want) || c.want == "" && strings.Contains(a.Result, "chk-") {
+		_ = tree.Seed("raid/R1.md", []byte(c.text))
+		a := Check(x, []string{"raid/R1.md"})
+		if a.Kind != cli.Done || c.want != "" && !strings.Contains(a.Result, "\n"+c.want) || c.want == "" && strings.Contains(a.Result, "chk-116") {
 			t.Errorf("%+v; want %q", a, c.want)
 		}
 		o, _ := Open(x)
-		if (len(o.Findings) > 0) != (c.want != "") {
+		if slices.ContainsFunc(o.Findings, func(f Finding) bool { return f.Rule == "chk-116" }) != (c.want != "") {
 			t.Errorf("open: %+v; want them to follow the file", o.Findings)
 		}
 	}

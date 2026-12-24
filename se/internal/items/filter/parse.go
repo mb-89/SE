@@ -31,13 +31,13 @@ type token struct {
 // The flags of a JavaScript regular expression. Go applies i, m and s; g, u, d and y change no match.
 const jsFlags = "dgimsuy"
 
-// lex cuts a text into tokens, each at its place in a text whose first character stands at base. In a Bases
-// statement a / starts a regular expression only where an operand is expected.
-func lex(src string, short bool, base Pos) ([]token, error) {
+// lex cuts a text into tokens, each at its place. In a Bases statement a / starts a regular expression
+// only where an operand is expected.
+func lex(src string, short bool) ([]token, error) {
 	rules := regexp.MustCompile(map[bool]string{false: basesTokens, true: shortTokens}[short])
 	var out []token
 	for i, col := 0, 1; i < len(src); {
-		at := place(Pos{Column: col}, base)
+		at := Pos{Column: col}
 		m, kind := rules.FindStringSubmatchIndex(src[i:]), ""
 		for g, name := range rules.SubexpNames() {
 			if kind == "" && name != "" && m != nil && m[2*g] >= 0 {
@@ -72,7 +72,7 @@ func lex(src string, short bool, base Pos) ([]token, error) {
 			out = append(out, t)
 		}
 	}
-	return append(out, token{kind: "end", at: place(Pos{Column: utf8.RuneCountInString(src) + 1}, base)}), nil
+	return append(out, token{kind: "end", at: Pos{Column: utf8.RuneCountInString(src) + 1}}), nil
 }
 
 // operand tells whether the last token ends an operand.
@@ -150,27 +150,13 @@ func Compile(pattern, flags string) (*regexp.Regexp, error) {
 	return regexp.Compile(pattern)
 }
 
-// place moves a place of a one-line text to its place in a larger text that starts at base.
-func place(at, base Pos) Pos {
-	if base == (Pos{}) {
-		return at
-	}
-	return Pos{Line: base.Line, Column: base.Column + at.Column - 1}
-}
-
-// Parse reads one Bases statement. The empty statement is true.
-func Parse(expr string) (*Node, error) { return parseAt(expr, Pos{}) }
-
-// Shorthand reads the short form. The empty text is true.
-func Shorthand(text string) (*Node, error) { return read(text, Pos{}, true, nil) }
-
 // Box reads the text of a search box: a Bases statement when the text has a Bases operator or call, else the short
 // form (design input B4).
 func Box(text string) (*Node, error) { return BoxWith(text, nil) }
 
 // BoxWith reads a box text as Box does. In the short form, short may turn one bare word into name: value.
 func BoxWith(text string, short func(word string) (field, value string, ok bool)) (*Node, error) {
-	return read(text, Pos{}, !looksBases(text), short)
+	return read(text, !looksBases(text), short)
 }
 
 // looksBases tells whether the text has ==, !=, <, >, &&, ||, a leading !, or a name directly before (. Quoted
@@ -181,16 +167,13 @@ func looksBases(text string) bool {
 	return regexp.MustCompile(`[<>]|==|!=|&&|\|\||(^|[\s\v\x{85}\pZ(])!|[\p{L}\p{Nd}_$]\(`).MatchString(rest)
 }
 
-// parseAt reads a statement whose first character stands at base (line, column). A zero base is a one-line text.
-func parseAt(expr string, base Pos) (*Node, error) { return read(expr, base, false, nil) }
-
-func read(text string, base Pos, short bool, words func(string) (string, string, bool)) (*Node, error) {
-	toks, err := lex(text, short, base)
+func read(text string, short bool, words func(string) (string, string, bool)) (*Node, error) {
+	toks, err := lex(text, short)
 	if err != nil {
 		return nil, err
 	}
 	if len(toks) == 1 { // only the end
-		return node("bool", place(Pos{Column: 1}, base), "true"), nil
+		return node("bool", Pos{Column: 1}, "true"), nil
 	}
 	p := &parser{toks: toks, short: short, words: words, binds: bindings()}
 	n, err := p.expr(1)

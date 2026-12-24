@@ -447,7 +447,6 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 		a.Unneeded = m.unneededText(m.unneeded())
 	}
 	if a.Foreign == "" {
-		a.Due = m.due()
 		v, _ := m.Port.Read("notes/open") // while nobody knows the notes, none is named
 		var open []*msg.Note
 		for _, x := range v.Messages {
@@ -459,17 +458,6 @@ func (m *Module) Ask(ask msg.Message) ([]msg.Message, error) {
 	}
 	a.Need = m.need()
 	return []msg.Message{&msg.Answer{Type: "answer", V: msg.Version("answer"), Text: a.Text(), NeedsPerson: a.Need.Waiting > 0}}, nil
-}
-
-// due gives the line on the change requests whose gate came, from the states of the last derivation; "" before the first.
-func (m *Module) due() string {
-	m.mu.Lock()
-	defs, last := m.defs, m.last
-	m.mu.Unlock()
-	if last == nil || m.Files == nil {
-		return ""
-	}
-	return due(*last, state.OpenRequests(m.Files), defs)
 }
 
 // unneeded gives what the trace names as needed by nothing. While a look at a changed text is open it gives none: the rework

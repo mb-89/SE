@@ -39,15 +39,3 @@ package msg
 		reply: refused: {cause: "the form is for a new pugh, and no file is named for it", expectation: "a new document or item gets a file in the project", remedy: "name the file with --to, such as --to docs/pugh.md"}
 	}
 }
-
-#requests: "pages/import": {
-	examples: "se review import a.html b.html": {
-		ask: {args: {files: "a.html b.html"}, actor: "person", proof: "typed command"}
-		answer: text: =~"^took 2 of 2 copies of "
-	}
-	errors: "no copy names its page": {
-		ask:            {args: {files: "bare.html"}, actor: "person", proof: "typed command"}
-		outside_assume: false
-		reply: refused: {cause: "no copy names its page", expectation: "a copy that SE made, or the page named", remedy: "name the page of the copies"}
-	}
-}

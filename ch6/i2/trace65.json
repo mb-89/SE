@@ -1,5 +1,5 @@
 {
- "source": "the verification of each file in requirements/; written by ch6/i2/verify65.py",
+ "source": "the verification of each file in requirements/; written by ch6/i2/trace.py",
  "facets": {
   "C1.a": "Inspection",
   "C1.b": "Test: two workers merge at once; one merge is refused and that worker merges after a fresh merge and a retest. Test: an agent's command to close an issue is blocked",

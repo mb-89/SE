@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -59,64 +58,17 @@ func TestAnOldPlaceStopsNoPush(t *testing.T) {
 	}
 }
 
-// chk-116 is a rule of one line: what the row says is its place, so a row that moves is as old as it was.
-func TestStoredFileOldPlaces(t *testing.T) {
-	const (
-		p    = "docs/raid.md"
-		head = "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
-		old  = "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n"
-		good = "| I1 | issue | Gap |  |  |  |  | person |  |\n"
-	)
-	for name, c := range map[string]struct {
-		text, se string
-		want     string // the severities, by line
-		stops    int    // the findings that stop a push
-	}{
-		"nothing changed":            {head + old, "{}\n", "warning", 0},
-		"a right row above it":       {head + good + old, "{}\n", "warning", 0},
-		"in other white space":       {head + strings.ReplaceAll(old, "  |", " |"), "{}\n", "warning", 0},
-		"its words changed":          {head + strings.Replace(old, "Big", "Bigger", 1), "{}\n", "error", 1},
-		"a new wrong row beside it":  {head + old + "| R2 | risk | New | 9 | 1 |  |  | person |  |\n", "{}\n", "warning error", 1},
-		"a new row with the same ID": {head + old + "| R1 | risk | Other | 1 | 1 |  |  | person |  |\n", "{}\n", "warning error", 1},
-		"the person set the level":   {head + old, "rule.chk-116.level: error\n", "error", 1},
-		"it is right now":            {head + good, "{}\n", "", 0},
-	} {
-		x := ruleWorld(t, map[string]string{p: head + old, "se.yaml": "{}\n"})
-		if err := x.VCS.CheckoutNew("work"); err != nil {
-			t.Fatal(err)
-		}
-		_ = x.Files.(*files.Fake).Seed(p, []byte(c.text))
-		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte(c.se))
-		for _, commit := range []bool{false, true} {
-			if _, err := x.VCS.(*vcs.Fake).CommitAll("work", true); commit && err != nil {
-				t.Fatal(err)
-			}
-			res, err := Paths(x, "", []string{p})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got []string
-			for _, f := range res.of([]string{string(errid.StoredEntry)}).Found {
-				got = append(got, f.Severity)
-			}
-			if strings.Join(got, " ") != c.want {
-				t.Errorf("%s, committed %v: %q; want %q", name, commit, got, c.want)
-			}
-		}
-		r, err := Blocking(x, []string{p, "se.yaml"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		n := 0
-		for _, f := range r.Blocking {
-			if f.Rule == string(errid.StoredEntry) {
-				n++
-			}
-		}
-		if n != c.stops {
-			t.Errorf("%s: %d findings stop the push; want %d", name, n, c.stops)
-		}
-	}
+// chk-116: what was wrong in an entry of the register is old; another wrong field is new.
+func TestARiskOldPlaces(t *testing.T) {
+	const p, head = "raid/R1.md", "---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 5\n"
+	const old = head + "---\n\nIt breaks\n"
+	start := map[string]string{p: old}
+	spares(t, "chk-116", []pastWorld{
+		{"nothing changed", start, nil, map[string]string{p: "warning"}},
+		{"its words changed", start, map[string]string{p: head + "---\n\nIt breaks twice\n"}, map[string]string{p: "warning"}},
+		{"one more wrong field", start, map[string]string{p: strings.Replace(old, "probability: 2", "probability: 9", 1)}, map[string]string{p: "error warning"}},
+		{"a new wrong entry", map[string]string{}, map[string]string{p: old}, map[string]string{p: "error"}},
+	}, nil)
 }
 
 // blocked are the modules of a project where gitio alone may use net/http.
@@ -187,7 +139,7 @@ func TestContractWithNoUserOldPlaces(t *testing.T) {
 
 // chk-038: a stored file with no format line that stood there is old, also with other words in it; one that lost the line now is new.
 func TestNoFormatOldPlaces(t *testing.T) {
-	const p, bare, good = "docs/raid.md", "# Raid\n", "---\nformat: raid/1\n---\n"
+	const p, bare, good = "docs/decisions/0001-a.md", "# A\n", "---\nformat: madr/4\n---\n"
 	spares(t, "chk-038", []pastWorld{
 		{"nothing changed", map[string]string{p: bare}, nil, map[string]string{p: "warning"}},
 		{"other words", map[string]string{p: bare}, map[string]string{p: bare + "More.\n"}, map[string]string{p: "warning"}},
