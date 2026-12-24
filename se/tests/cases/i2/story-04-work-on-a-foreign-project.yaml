@@ -1,6 +1,6 @@
 - id: S4.u1.e1
   source: stories/story-04-work-on-a-foreign-project.md
-  text: 'shell: cd someone-elses-repo && claude --agent se # expect: the status bar stays, with "?" for each count, and says "No SE marker found: SE does not manage this project"; the project''s house rules win'
+  text: 'shell: cd someone-elses-repo && claude --agent se:se # expect: the status bar stays, with "?" for each count, and says "No SE marker found: SE does not manage this project"; the project''s house rules win'
   serves: [S4.r1]
   level: system
   kind: installed
@@ -24,7 +24,7 @@
   note: 'The house rules of the project: a date is day.month.year, and a commit message starts with pump:. SE writes no file of its own there. The words of the bar are a test of its module.'
 - id: S4.u1.e2
   source: stories/story-04-work-on-a-foreign-project.md
-  text: 'shell: cd someone-elses-repo && claude --agent se # expect: findings are advice only: the counts show, and the sentinel refuses nothing'
+  text: 'shell: cd someone-elses-repo && claude --agent se:se # expect: findings are advice only: the counts show, and the sentinel refuses nothing'
   serves: [S4.r1]
   level: system
   kind: installed

@@ -1,6 +1,6 @@
 - id: S2.u1.e1
   source: stories/story-02-start-a-project.md
-  text: 'shell: claude --agent se # expect: the status bar shows "SE 0", no findings, "no project here yet" and "?"'
+  text: 'shell: claude --agent se:se # expect: the status bar shows "SE 0", no findings, "no project here yet" and "?"'
   serves: [S2.r1]
   level: system
   kind: installed

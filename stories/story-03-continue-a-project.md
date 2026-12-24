@@ -51,7 +51,7 @@ folder down. The state names its project, and goes to the next one every 10 seco
 The bar always has two lines; `[+]` opens the list under them. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
 
 A plain `claude` starts SE in an SE project: the project's `.claude/settings.json` names SE as its agent. Outside a
-project, `claude --agent se` starts it.
+project, `claude --agent se:se` starts it.
 
 ### Meet a term or an abbreviation you do not know
 ```session

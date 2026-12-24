@@ -20,7 +20,7 @@ As a user, I want SE's help in a project that SE does not manage. Then I can wor
 
 ### Start SE in a repository without SE's marker file
 ```shell
-cd someone-elses-repo && claude --agent se
+cd someone-elses-repo && claude --agent se:se
 # expect: the status bar stays, with "?" for each count, and says "No SE marker found: SE does not manage this project"; the project's house rules win
 # expect: findings are advice only: the counts show, and the sentinel refuses nothing
 ```

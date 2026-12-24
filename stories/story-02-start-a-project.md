@@ -25,7 +25,7 @@ Assumes: your harness can load SE as an agent; today Claude Code.
 
 ### Start a new session in your harness and pick SE as the agent
 ```shell
-claude --agent se
+claude --agent se:se
 # expect: the status bar shows "SE 0", no findings, "no project here yet" and "?"
 ```
 Outside an SE project, `--agent se` picks SE; inside one, a plain `claude` does (Story 3). Without SP6, a start
