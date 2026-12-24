@@ -157,15 +157,6 @@ func (c *Checker) unify(v cue.Value, b []byte) error {
 	return fmt.Errorf("%s", plain(cueerrors.Errors(err)))
 }
 
-// ruleTexts are the texts of SE's rules, each named by its hidden field in comments.cue; %s is the key under it.
-var ruleTexts = map[string]string{
-	"_unique":  "the id %s is used twice",
-	"_inNames": "%s is by an author not in names",
-	"_answers": "the reply %s answers no comment of the set",
-	"_stateOf": "the state %s names no comment of the set",
-	"_decided": "%s decides one target twice",
-}
-
 // plain gives one error of CUE's list as a cause. obs's schema goes first: a rule of SE's may fail only because
 // the schema did. A rule of SE's is given by its text; else the place and CUE's message in plain words.
 func plain(errs []cueerrors.Error) string {
@@ -185,8 +176,15 @@ func plain(errs []cueerrors.Error) string {
 
 // ruleOf gives the text of SE's rule that the path is under, or "".
 func ruleOf(p []string) string {
+	texts := map[string]string{ // each rule by its hidden field in comments.cue; %s is the key under it
+		"_unique":  "the id %s is used twice",
+		"_inNames": "%s is by an author not in names",
+		"_answers": "the reply %s answers no comment of the set",
+		"_stateOf": "the state %s names no comment of the set",
+		"_decided": "%s decides one target twice",
+	}
 	for i, el := range p[:max(len(p)-1, 0)] {
-		if text := ruleTexts[el]; text != "" {
+		if text := texts[el]; text != "" {
 			key, err := strconv.Unquote(p[i+1])
 			if err != nil {
 				key = p[i+1]

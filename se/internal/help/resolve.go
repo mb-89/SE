@@ -28,9 +28,6 @@ import (
 // SettingsName is the value of the effective settings that help reads (the wiring, help.settings).
 const SettingsName = settings.Name
 
-// labels are the one-word labels of the sources of settings/effective; each other source is its own label.
-var labels = map[string]string{settings.FromProject: settings.ProjectFile, settings.FromSession: "chat"}
-
 // SettingsOf gives the settings of the project from a value of settings/effective. Help keeps no copy (DEC-U46), and an
 // ask names no chat, so a chat's own value is left out.
 func SettingsOf(v sio.Value, chat string) ([]*msg.Settings, error) {
@@ -128,7 +125,8 @@ func value(s *msg.Settings, es []Entry) *msg.Answer {
 			lines = append(lines, e.Text)
 		}
 	}
-	return &msg.Answer{Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, cmp.Or(labels[s.Source], s.Source)),
+	source := cmp.Or(map[string]string{settings.FromProject: settings.ProjectFile, settings.FromSession: "chat"}[s.Source], s.Source) // in one word
+	return &msg.Answer{Text: fmt.Sprintf("%s: %s, source: %s", s.Key, v, source),
 		Link: "se help " + s.Key, Lines: lines}
 }
 
