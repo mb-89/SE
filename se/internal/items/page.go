@@ -37,23 +37,16 @@ func uncoded(body string) string {
 
 // bracketed gives what stands inside every [[ ]] of a text. A link that names a placeholder in angle brackets,
 // like [[<name>]], is no link. Ported from quackitect (src/index/front.go).
-func bracketed(said string) []string {
-	var out []string
-	rest := said
+func bracketed(said string) (out []string) {
 	for {
-		open := strings.Index(rest, "[[")
-		if open < 0 {
+		_, after, open := strings.Cut(said, "[[")
+		target, rest, shut := strings.Cut(after, "]]")
+		if !open || !shut {
 			return out
 		}
-		rest = rest[open+2:]
-		shut := strings.Index(rest, "]]")
-		if shut < 0 {
-			return out
-		}
-		target := strings.TrimSpace(rest[:shut])
-		if target != "" && !strings.ContainsAny(target, "<>\n") {
+		if target = strings.TrimSpace(target); target != "" && !strings.ContainsAny(target, "<>\n") {
 			out = append(out, target)
 		}
-		rest = rest[shut+2:]
+		said = rest
 	}
 }

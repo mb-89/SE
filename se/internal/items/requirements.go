@@ -14,8 +14,8 @@ import (
 	"se/internal/vc"
 )
 
-// This file reads the requirements of the pages, with their texts. What defines an ID is one rule: partsOf (ids.go) takes
-// the requirements from here, and both take the head of a table and the record from isIDColumn and aRecord.
+// This file reads the pages: the requirements with their texts, and each other thing with an ID. What defines an ID is one rule,
+// in read: Parts (ids.go) listens to it.
 
 // Requirement is one requirement: its ID, where it is, and its text on one line. Listed says that its place names it a
 // requirement: the page, the heading above it or the kind of the item. Any other item of a page (a decision, a risk) is
@@ -72,7 +72,7 @@ var (
 	// asideName are the names of a column, or of a line below a requirement, that is about it and not its text.
 	asideName = regexp.MustCompile(`(?i)^(?:status|state|tests?|tested by|verified by|verification|priority|prio|owner|source|traces?|serves)$`)
 	asideLine = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?[*_]*(?:status|state|tests?|tested by|verified by|priority|prio|owner|source|traces?|serves)[*_]*\s*:`)
-	// reqColumn is the head of the IDs of a table of requirements; isIDColumn is the one of any table.
+	// reqColumn is the head of the IDs of a table of requirements; "ID" is the one of any table.
 	reqColumn = regexp.MustCompile(`(?i)^(?:req(?:uirement)?(?: ?id)?|nr|no\.?|#|key)$`)
 	// later begins the text of a requirement that is in the backlog, where it has no front matter for state: backlogged.
 	later = regexp.MustCompile(`(?i)^backlogged\s*:`)

@@ -1,5 +1,7 @@
 package items
 
+// This file has the words of files/since, which says what changed after a mark. The package part answers it, and says how.
+
 const (
 	// SinceName is the request for the changes after a mark.
 	SinceName = "files/since"
