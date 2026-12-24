@@ -5,7 +5,7 @@ package index
 // also writes what the check of the fields finds (items.CheckItem).
 //
 // The findings are msg.Finding, the hub's message. CK1.1 (one finding shape) is to give every check one way to
-// build them; until then this file builds them itself (finding).
+// build them; until then items.NewFinding builds them.
 
 import (
 	"encoding/json"
