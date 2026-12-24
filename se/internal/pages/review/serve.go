@@ -1,7 +1,6 @@
 package review
 
 import (
-	"errors"
 	"fmt"
 	"html"
 	"regexp"
@@ -124,8 +123,8 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	rep, err := m.Intake.Import(page, datas)
 	if err != nil {
-		var ref *sio.Refused
-		if !errors.As(err, &ref) {
+		ref, ok := err.(*sio.Refused)
+		if !ok { // a wrapped one is of the store: no copy that came is wrong
 			return nil, err
 		}
 		var early []string
@@ -183,8 +182,11 @@ func (m *Importer) Answer(ask msg.Message) ([]msg.Message, error) {
 // refusalOf makes the module's refusal text, "cause; expected X; remedy: Y", the three parts of Q5. The copies that
 // were refused before the import are added to the cause.
 func refusalOf(text string, early []string) *msg.Refusal {
-	cause, rest, _ := strings.Cut(text, "; expected ")
-	exp, remedy, _ := strings.Cut(rest, "; remedy: ")
+	cause, exp, remedy := text, "", ""
+	if i := strings.LastIndex(text, "; expected "); i >= 0 { // the last one: the cause may hold the refusal of each copy, with its own
+		cause = text[:i]
+		exp, remedy, _ = strings.Cut(text[i+len("; expected "):], "; remedy: ")
+	}
 	if len(early) > 0 {
 		cause += " (" + strings.Join(early, "; ") + ")"
 	}

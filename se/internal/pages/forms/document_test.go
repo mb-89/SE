@@ -133,9 +133,11 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	w := newWorld(t, map[string]string{"docs/shape.md": shape})
 	w.pages.Build = blocks
 	var notes []string
+	var from msg.Request // who asked for the last note
 	stop, err := w.learn.Answer("notes/add", func(ask msg.Message) ([]msg.Message, error) {
-		notes = append(notes, fmt.Sprint(ask.(*msg.Request).Args["text"]))
-		return []msg.Message{&msg.Answer{Text: "noted"}}, nil
+		from = *ask.(*msg.Request)
+		notes = append(notes, fmt.Sprint(from.Args["text"]))
+		return []msg.Message{&msg.Answer{Text: "noted as n-1a"}}, nil
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +167,7 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	_ = w.tree.Seed("back/ben.html", []byte(commented(t, page, "The reader", "Ben", "Reads whom?")))
 	ann := ask(Name, map[string]any{"file": "back/ann (1).html"})
 	ben := ask(Name, map[string]any{"file": "back/ben.html"})
-	if len(notes) != 2 || !strings.HasSuffix(notes[0], `Ann on docs/shape.md, at "The store keeps the notes.": What does it hide?`) || !strings.Contains(strings.Join(ann.Lines, "\n"), "What does it hide?") {
+	if len(notes) != 2 || from.Session != "s-1" || !strings.HasSuffix(notes[0], `Ann on docs/shape.md, at "The store keeps the notes.": What does it hide?`) || !strings.Contains(strings.Join(ann.Lines, "\n"), "\nn-1a: Ann on ") {
 		t.Errorf("%q\n%q", notes, ann.Lines)
 	}
 	if s := strings.Join(ben.Lines, "\n"); !strings.Contains(s, "place gone, of the comment of Ben") {
@@ -205,6 +207,12 @@ func TestADocumentGoesOutAndItsCommentsComeBack(t *testing.T) {
 	}
 	if b, _ = w.tree.Read("docs/shape.md"); string(b) != changed {
 		t.Errorf("the document changed:\n%s", b)
+	}
+	// a form that comes back is asked for in the name of whoever sent it
+	_ = w.tree.Seed("back/form.html", append(w.requirement("", map[string]any{}, aRequirement("F2")), `<textarea id="se-comment">Too slow.</textarea>`...))
+	form := &msg.Request{Kind: Name, Actor: "person", Proof: "typed command", Session: "s-7", Args: map[string]any{"file": "back/form.html", "to": f1}}
+	if _, err := w.agent.Call(Name, form); err != nil || from.Session != "s-7" || from.Actor != "person" || from.Proof != "typed command" {
+		t.Errorf("the comment of a form: %+v %v", from, err)
 	}
 	for _, bad := range []string{"docs/none.md", "../out.md"} {
 		if _, err := w.agent.Call(data.SnapshotName, &msg.Request{Kind: data.SnapshotName, Actor: "agent", Args: map[string]any{"page": bad}}); err == nil {
