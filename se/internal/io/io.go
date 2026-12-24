@@ -312,11 +312,6 @@ type VersionControl interface {
 	// Merge merges ref into HEAD with a merge commit (never a fast-forward) and answers its id. On a conflict
 	// nothing changes, and it answers the conflicting paths.
 	Merge(ref, message string, trailers Trailers) (id string, conflicts []string, err error)
-	// MergeInto merges branch onto into with no checkout: the working tree, the index and HEAD stay (CK5.1). into
-	// must not be checked out in any working tree. A missing into starts at the tip of branch; an into that holds
-	// branch already gives its tip. On a conflict nothing changes, and it answers the conflicting paths. It needs Git
-	// 2.38 or later (git merge-tree --write-tree).
-	MergeInto(branch, into, message string, trailers Trailers) (id string, conflicts []string, err error)
 	// SameContent says whether a merge of branch into base would change no file: base has the content of branch, whatever
 	// its commits, as after a merge by squash. A conflict gives false. It changes no branch, and needs Git 2.38 or later.
 	SameContent(base, branch string) (bool, error)

@@ -47,17 +47,17 @@ func IOStale(x sio.IO, module, folder string) (bool, error) {
 
 // moduleHash is the hash of the files of the folder in the work tree, each by its path and bytes.
 func moduleHash(x sio.IO, folder string) (string, error) {
-	committed, err := x.VCS.Files("HEAD")
+	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return "", err
 	}
-	changed, err := x.VCS.Changed("HEAD")
+	files, err := inTree(x, changed)
 	if err != nil {
 		return "", err
 	}
 	prefix := strings.TrimSuffix(folder, "/") + "/"
 	var paths []string
-	for _, p := range slices.Compact(slices.Sorted(slices.Values(append(committed, changed...)))) {
+	for _, p := range slices.Compact(slices.Sorted(slices.Values(files))) {
 		if _, err := x.Files.Read(p); err == nil && strings.HasPrefix(p, prefix) {
 			paths = append(paths, p)
 		}

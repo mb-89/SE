@@ -139,9 +139,8 @@ func lspWords(sio.IO, []string, cli.Term) cli.Answer {
 
 func internalStarts() map[string]internalStart {
 	return map[string]internalStart{
-		"lsp":         {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
-		"mcp":         {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
-		"release-run": {"merge the default branch into the release branch in the background; se release starts it", releaseRun},
+		"lsp": {"show SE's findings in an editor; the editor starts it as a language server (se help lsp)", lspWords},
+		"mcp": {"serve the agent tools to the agent over MCP on stdin and stdout; the harness starts it", serveMCP},
 	}
 }
 
