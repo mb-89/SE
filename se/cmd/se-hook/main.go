@@ -68,12 +68,7 @@ func main() {
 		}
 	}
 	in, _ := io.ReadAll(io.LimitReader(os.Stdin, talk.MaxBody)) // an unreadable input passes
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
+	env := programs.Process{}.Env()
 	if se, err := beside("se"); err == nil {
 		statedir.Settle(env, se)
 	}

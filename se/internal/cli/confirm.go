@@ -2,6 +2,7 @@ package cli
 
 import (
 	"cmp"
+	"fmt"
 	"io"
 
 	"se/internal/errid"
@@ -42,13 +43,9 @@ func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (stri
 			cmp.Or(chat, "act on the SE page, or run it yourself in a terminal that no session started")+c.Below())
 	}
 	if !(Term{In: l.Stdin, Out: stderr}).Confirm("se: " + t.Name + " is a reserved act: " + t.Purpose + ". Go on?") {
-		fmtNewline(stderr)
+		fmt.Fprintln(stderr) // the answer did not end the line of the prompt
 		return "", msg.Refuse(errid.CliDeclined, "the person did not confirm se "+t.Name,
 			"y at the y/N prompt for a reserved act", "run it again and answer y to go on")
 	}
 	return ProofPrompt, nil
 }
-
-// fmtNewline ends the prompt's line when the answer did not (no answer, or end of input), so the refusal starts a
-// line of its own.
-func fmtNewline(w io.Writer) { _, _ = io.WriteString(w, "\n") }

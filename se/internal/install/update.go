@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files/owns"
+	"se/internal/io/releases"
 )
 
 // The updates of SE. RUNME, the start file of the folder that SE was installed from, knows what is new and takes it: SE
@@ -83,6 +84,22 @@ func inShell(p string) string {
 		return p
 	}
 	return "(in PowerShell with & before it) \"" + p + "\""
+}
+
+// Commands are the commands of se that this module answers, beside the setup of RUNME.
+func Commands() map[string]func(x sio.IO, words []string, t cli.Term) cli.Answer {
+	return map[string]func(x sio.IO, words []string, t cli.Term) cli.Answer{
+		"update":  func(x sio.IO, words []string, t cli.Term) cli.Answer { return Update(x, words, t.Err) },
+		"version": func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(version(x)) },
+	}
+}
+
+// version is `se version`: the release, and the day of the commit that the installed SE is of (Date).
+func version(x sio.IO) string {
+	if d := Date(x); d != "" {
+		return releases.This() + ", " + d
+	}
+	return releases.This()
 }
 
 // Update is `se update`: it calls RUNME's update, which builds the new version and installs it, or goes back. A session

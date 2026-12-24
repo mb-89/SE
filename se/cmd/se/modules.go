@@ -1,6 +1,7 @@
 package main
 
 import (
+	"se/internal/hub"
 	sentinelpart "se/internal/sentinel/part"
 	"time"
 
@@ -14,6 +15,8 @@ import (
 	clockpart "se/internal/io/clock/part"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	"se/internal/io/programs"
+	"se/internal/io/releases"
 	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/land"
@@ -34,18 +37,34 @@ import (
 // hostParts gives the part of each module that has one (module.yaml part: true), by the module's name, and each part that runs apart, by its own. door is the socket
 // of the local door that the hub holds.
 func hostParts(door *localdoor.Socket) map[string]host.Part {
-	mem := newMemory(environ())
+	mem := newMemory(programs.Process{}.Env())
 	vcs.Tidy(mem, clock.Real{}.Now())
 	vcs.Sweep(clock.Real{}.Now())
 	keeps := remembers(mem, memoryFile)
 	parts := map[string]host.Part{"agent": agentpart.Run(agentCommands(), install.Installed, install.Date, door), "sentinel": part.Run, "help": answers(helpAnswers()), "install": func(h host.Host) (func(), error) { return updatesPart(h, door.News) },
-		"items": itemsPart, "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
-		"settings": settingsPart, "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": vcPart, "work": work.Part(process.Source{}, plainGit, merges)}
+		"items": each(watched), "learn": learn.Run, "log": log.Part(openCount), "pages": both(answers(pagesAnswers()), forms.Run), "process": processpart.Run, "sedoc": sedocpart.Run,
+		"settings": each(startSettings), "shell": answers(app.Answerers()...), "toolfile": toolFiles(), "vc": each(startVC()), "work": work.Part(process.Source{}, plainGit, merges)}
 	for name, p := range parts {
 		parts[name] = keeps(p)
 	}
 	parts["clock"], parts["judge"] = clockPart, remembers(mem, "judge-"+memoryFile)(theSentinel().Judge)
 	return parts
+}
+
+// watched starts the item index with a look at each change of the files.
+func watched(h host.Host, top string, hb sio.Hub) func() { return startItems(h, top, hb, true) }
+
+// alone gives the parts of one workspace that a process with no hub runs itself, on its bus b, in the order of their start.
+func alone(b *hub.Bus) []host.Part {
+	return []host.Part{each(startSettings), processpart.Run, each(func(h host.Host, top string, hb sio.Hub) func() {
+		stop := theSentinel().Start(files.Of(h.Memory), h.Env, top, hb, nil, h.Refused)
+		_, _ = hub.ServeServices(b, releases.This(), nil)
+		return stop
+	}, startVC()), answers(append(app.Answerers(), pagesAnswers(), helpAnswers())...), each(func(h host.Host, top string, hb sio.Hub) func() {
+		return startItems(h, top, hb, false)
+	}, func(h host.Host, top string, hb sio.Hub) func() {
+		return work.Start(top, disk(work.ModuleName, files.Of(h.Memory), h.Env, top, h.Refused), process.Source{}, hb)
+	})}
 }
 
 // plainGit opens the Git of the repository at top, with no local paths.

@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strings"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -46,13 +45,7 @@ func environment() map[string]string {
 	for _, k := range []string{"MSYS_NO_PATHCONV", "MSYS2_ARG_CONV_EXCL"} {
 		osdoor.Real{}.Forget(k)
 	}
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
-	return env
+	return programs.Process{}.Env()
 }
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main

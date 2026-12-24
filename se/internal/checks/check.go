@@ -31,6 +31,11 @@ import (
 	"se/internal/state"
 )
 
+// Commands are the commands of se that this module answers.
+func Commands() map[string]func(x sio.IO, words []string) cli.Answer {
+	return map[string]func(x sio.IO, words []string) cli.Answer{"check": Check, "findings": Findings, "fits": looks.Fits}
+}
+
 // Check is `se check` (C17): `se check <path>...`, `se check --changed` (every file changed since the last
 // checkpoint) or `se check --all` (every file of the tree: committed, and untracked but not ignored). With
 // `--release` it reads the project settings and the defaults only, never a chat's (Q9: E8 at release). A relative

@@ -29,7 +29,6 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/harness/chatwords"
-	"se/internal/io/releases"
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/learn/oplog"
@@ -48,12 +47,13 @@ import (
 	side "se/internal/tools"
 )
 
-type command func(x sio.IO, args []string, t cli.Term) cli.Answer
+type command = func(x sio.IO, args []string, t cli.Term) cli.Answer
 
 // commands give the function that answers each command that reads its words itself. The module.yaml of its element
-// declares it, with its usage.
+// declares it, with its usage. A module that needs nothing of another one for its commands has its own table of them; here
+// stand those to which this package hands something.
 func commands() map[string]command {
-	return map[string]command{
+	out := map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
@@ -64,20 +64,20 @@ func commands() map[string]command {
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer {
 			return land.PrePush(x, schema(), args, t.In, githook.StartHooks, install.Verify)
 		},
-		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
 		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return itemlist.Trace(x, args) },
-		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return looks.Fits(x, args) },
-		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
 		"step":     stepDone,
-		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return session.State(x, args, store.Critical(x))
 		},
-		"check": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"mode":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":  func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+		"mode": func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"test": func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
+	for name, run := range checks.Commands() {
+		out[name] = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return run(x, args) }
+	}
+	maps.Copy(out, install.Commands())
+	return out
 }
 
 // doors gives each command, by its name or by its request, the doors of x that the manifest of its module names.
@@ -127,18 +127,18 @@ func spoken(run func(told func(error)) cli.Answer) cli.Answer {
 func own(x sio.IO) map[string]cli.Own {
 	out, handed := map[string]cli.Own{}, doors(x)
 	for name, run := range commands() {
-		run := func(_ sio.IO, words []string, t cli.Term) cli.Answer {
-			return spoken(func(told func(error)) cli.Answer { return run(handed(name, told), words, t) })
+		out[name] = func(words []string, t cli.Term) cli.Answer {
+			a := spoken(func(told func(error)) cli.Answer { return run(handed(name, told), words, t) })
+			return ended(x, a, name, words, name == "step")
 		}
-		out[name] = func(words []string, t cli.Term) cli.Answer { return ended(x, run, name, words, t, name == "step") }
 	}
 	return out
 }
 
-// ended runs one command with its words: it logs the line, asks for the step states again when the command may have ended
-// a step, and reports the findings.
-func ended(x sio.IO, run command, name string, words []string, t cli.Term, step bool) cli.Answer {
-	a := logged(x, run(x, words, t), "cli", strings.Join(append([]string{name}, words...), " "))
+// ended takes the answer a of one command with its words: it logs the line, asks for the step states again when the command
+// may have ended a step, and reports the findings.
+func ended(x sio.IO, a cli.Answer, name string, words []string, step bool) cli.Answer {
+	a = logged(x, a, "cli", strings.Join(append([]string{name}, words...), " "))
 	if a.Kind == cli.Done && step {
 		derived(x)
 	}
@@ -173,7 +173,7 @@ func here(x sio.IO, source string) map[string]cli.Here {
 			return report(x, failed(logged(x, a, source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(x sio.IO, args map[string]any, t cli.Term) cli.Answer { return newProject(x, args, t) })
+	add(newName, "new", x, newProject)
 	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.PushWork(x, schema(), bump, install.Verify)
@@ -385,7 +385,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 		if asks {
 			return cli.Result("usage: se "+args[0]+"\n"+s.purpose).Write(cmd, stdout, stderr)
 		}
-		return ended(x, s.run, args[0], args[1:], t, false).Write(cmd, stdout, stderr)
+		return ended(x, s.run(x, args[1:], t), args[0], args[1:], false).Write(cmd, stdout, stderr)
 	}
 	model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 	var steps []string
@@ -419,8 +419,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 	if asks {
 		return cli.Result("usage: se "+s.ID+"\nstep "+s.Label()+": write "+strings.Join(s.Owns, ", ")+", then se "+s.ID).Write(cmd, stdout, stderr)
 	}
-	run := func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
-	return ended(x, run, s.ID, args[1:], t, true).Write(cmd, stdout, stderr)
+	return ended(x, target(x, s, model, args[1:], t), s.ID, args[1:], true).Write(cmd, stdout, stderr)
 }
 
 // caseFix gives the one name of names that is name in another letter case (C43: a tool corrects input only when
@@ -456,7 +455,8 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 	if a.Logged || state.Mode(x) != "SE" {
 		return a
 	}
-	found, _ := oplog.Log(x, source, "se "+cmd, results()[a.Kind], a.Details...)
+	became := map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}[a.Kind]
+	found, _ := oplog.Log(x, source, "se "+cmd, became, a.Details...)
 	a.Logged = true
 	return a.Report(found...)
 }
@@ -483,11 +483,6 @@ func report(x sio.IO, a cli.Answer) cli.Answer {
 		a = a.Warn("findings not kept ("+err.Error()+")", "run the command again: se starts or joins the hub, which keeps the findings")
 	}
 	return a
-}
-
-// results name the kind of an answer in the op log.
-func results() map[cli.Kind]string {
-	return map[cli.Kind]string{cli.Done: "ok", cli.Refusal: "refused", cli.Critical: "failed", cli.NotBuilt: "not built"}
 }
 
 // hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event, its kind, and
@@ -698,12 +693,4 @@ func Suspects(x sio.IO) string {
 		return ""
 	}
 	return looks.LookText(WithCalls(x))
-}
-
-// version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
-func version(x sio.IO) cli.Answer {
-	if d := install.Date(x); d != "" {
-		return cli.Result(releases.This() + ", " + d)
-	}
-	return cli.Result(releases.This())
 }

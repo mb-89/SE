@@ -27,15 +27,6 @@ import (
 	"se/internal/state"
 )
 
-// itemsPart is the part of the module items: it runs the item index in each workspace (IT1.1, IT1.2), answers the requests
-// of items and follows the changes of the files.
-func itemsPart(h host.Host) (func(), error) {
-	h.Each(func(top string, hb sio.Hub) func() {
-		return startItems(files.Of(h.Memory), h.Env, top, hb, true, h.Refused)
-	})
-	return func() {}, nil
-}
-
 // indexFolder gives the folder in which SE keeps what it knows of the files of the workspace at top.
 func indexFolder(env map[string]string, top string) (string, error) {
 	if env[hub.DirEnv] != "" { // a hub of its own folder, of a test or of development, never touches the person's index
@@ -86,10 +77,11 @@ func remembers(mem *files.Memory, name string) func(host.Part) host.Part {
 	}
 }
 
-// startItems answers the requests of items on h for the workspace at top, and gives the stop. With watches the index
+// startItems runs the item index (IT1.1, IT1.2): it answers the requests of items for the workspace at top, and gives the stop. With watches the index
 // of an SE project starts at once, so that the first ask finds it warm; a folder that is no SE project gets its index
 // at the first ask, as no command of SE may come. A process with no daemon watches no files: it ends soon.
-func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub, watches bool, told func(error)) func() {
+func startItems(in host.Host, top string, h sio.Hub, watches bool) func() {
+	mem, env := files.Of(in.Memory), in.Env
 	p, err := h.Port(items.ModuleName)
 	if err != nil {
 		return func() {}
@@ -100,14 +92,14 @@ func startItems(mem *files.Memory, env map[string]string, top string, h sio.Hub,
 	}
 	table, tree := resolve.BuiltinTable(), world.Disk(mem, env, top)
 	maps.Copy(tree.Rules.Owners, table.Items) // items/put writes these for their modules, and no other part does
-	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: told, Files: sio.Patient(tree)}).Files, table.Local
+	fs, local := gate.For(items.ModuleName, sio.IO{Env: env, Refused: in.Refused, Files: sio.Patient(tree)}).Files, table.Local
 	owned, stopSteps := followSteps(p)
-	o := index.KeepOptions{Options: index.Options{Port: p, Tree: fs, Store: &lateStore{dir: folder, repo: top}, Root: top}, Clock: clock.Real{},
+	o := index.KeepOptions{Options: index.Options{Port: p, Tree: fs, Store: lateStore(sync.OnceValues(func() (*statedir.Real, error) { return statedir.Open(folder, top) })), Root: top}, Clock: clock.Real{},
 		Also: func(p string) bool { return process.ModelFile(p) || owned(p) || p == state.UnderWayPath },
 		// The record of a se push tells the parts that wait for its end.
 		Local: func(p string) bool { return p != state.UnderWayPath && owns.IsLocal(local, p) || owns.IsTemp(p) }}
 	if watches {
-		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top, told)) // the start of the workspace waits for this one
+		o.Now = sio.IsProject(disk(items.ModuleName, mem, env, top, in.Refused)) // the start of the workspace waits for this one
 		o.Open = func() (sio.Watcher, error) {
 			w, err := watch.Open(top)
 			if err != nil {
@@ -148,29 +140,21 @@ func followSteps(p sio.HubPort) (owned func(path string) bool, stop func()) {
 	return func(path string) bool { return owners.Load().Owner(path) != "" }, stop
 }
 
-// lateStore is the state folder dir, made at the first read or write: a process that never asks the index makes none.
-type lateStore struct {
-	dir, repo string
-	once      sync.Once
-	r         *statedir.Real
-	err       error
-}
+// lateStore is a state folder that is made at the first read or write: a process that never asks the index makes none.
+type lateStore func() (*statedir.Real, error)
 
-func (s *lateStore) open() error {
-	s.once.Do(func() { s.r, s.err = statedir.Open(s.dir, s.repo) })
-	return s.err
-}
-
-func (s *lateStore) Read(name string) ([]byte, error) {
-	if err := s.open(); err != nil {
+func (open lateStore) Read(name string) ([]byte, error) {
+	r, err := open()
+	if err != nil {
 		return nil, err
 	}
-	return s.r.Read(name)
+	return r.Read(name)
 }
 
-func (s *lateStore) Write(name string, data []byte) error {
-	if err := s.open(); err != nil {
+func (open lateStore) Write(name string, data []byte) error {
+	r, err := open()
+	if err != nil {
 		return err
 	}
-	return s.r.Write(name, data)
+	return r.Write(name, data)
 }

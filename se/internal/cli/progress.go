@@ -8,12 +8,9 @@ import (
 	"se/internal/resolve"
 )
 
-// Timer is the part of the clock module (C36) a progress line needs: the one resolve.Progress needs.
-type Timer = resolve.Timer
-
 // Slow runs op and prints "se: progress: <what>, <n> s" on w each whole minute since start until op ends (C43
 // use 8, Q15). A nil w prints nothing.
-func Slow(c Timer, w io.Writer, start time.Time, what string, op func() error) error {
+func Slow(c resolve.Timer, w io.Writer, start time.Time, what string, op func() error) error {
 	if w == nil {
 		return op()
 	}

@@ -13,7 +13,6 @@ import (
 	"se/internal/io/localdoor/talk"
 	"se/internal/io/statedir/where"
 	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -39,15 +38,11 @@ import (
 	"se/internal/module/host"
 	"se/internal/module/world"
 	"se/internal/module/world/mygit"
-	"se/internal/process"
-	processpart "se/internal/process/part"
 	"se/internal/release"
 	"se/internal/resolve"
 	"se/internal/settings"
 	"se/internal/toolfile"
 	"se/internal/tools"
-	"se/internal/vc"
-	"se/internal/work"
 )
 
 func main() {
@@ -55,7 +50,7 @@ func main() {
 	if err != nil {
 		dir = "."
 	}
-	env := environ()
+	env := programs.Process{}.Env()
 	statedir.Settle(env, self())
 	if len(os.Args) == 2 && os.Args[1] == "hub" { // the hub daemon that the first se call spawns (HUB1.1)
 		os.Exit(core.Serve(coreProgram(env)))
@@ -131,17 +126,6 @@ func following() follow.Follow {
 			_, err := door.Tool(start, []string{"mcp"}, in, out, os.Stderr)
 			return err
 		}}
-}
-
-// environ gives the environment of this process.
-func environ() map[string]string {
-	env := map[string]string{}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok {
-			env[k] = v
-		}
-	}
-	return env
 }
 
 // hookEnd gives when the hook of the agent that args name waits no longer for a hub that starts: one time for all its
@@ -233,17 +217,10 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
-				startSettings(disk(settings.ModuleName, mem, env, top, nil), b, clock.Real{})
-				x := gate.For(process.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: gitOf(mem, top)})
-				processpart.Steps(x.Files, x.VCS, b)
-				theSentinel().Start(mem, env, top, b, nil, nil)
-				_, _ = hub.ServeServices(b, releases.This(), nil)
-				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs(), nil)
-				for _, a := range append(app.Answerers(), pagesAnswers(), helpAnswers()) {
-					startAnswers(mem, env, top, b, a, nil)
+				h := host.Host{Env: env, Memory: mem, Each: func(start func(string, sio.Hub) func()) { start(top, b) }}
+				for _, p := range alone(b) {
+					_, _ = p(h)
 				}
-				startItems(mem, env, top, b, false, nil)
-				work.Start(top, disk(work.ModuleName, mem, env, top, nil), process.Source{}, b)
 			}
 			return b, err
 		}

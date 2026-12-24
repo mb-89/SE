@@ -4,7 +4,6 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/module/host"
 	"se/internal/module/world"
@@ -14,32 +13,24 @@ import (
 	"se/internal/vc"
 )
 
-// vcPart is the part of the module vc: it answers vc/read in each workspace, over the workspace's Git (PS1.5): the Work
+// startVC gives the starter of the module vc: it answers vc/read in a workspace, over the workspace's Git (PS1.5): the Work
 // module reads the history through it, with no command line in between. It also answers ids/take (VC2.6), with one set of
-// given IDs for the process, so two takers never get one ID.
-func vcPart(h host.Host) (func(), error) {
+// given IDs for the process, so two takers never get one ID. Its stop closes the Git.
+func startVC() starter {
 	ids := vc.NewIDs()
-	h.Each(func(top string, hb sio.Hub) func() {
-		g := gitOf(files.Of(h.Memory), top)
-		return startVCRead(g, files.Of(h.Memory), h.Env, top, hb, ids, h.Refused)
-	})
-	return func() {}, nil
+	return func(h host.Host, top string, hb sio.Hub) func() { return answerVC(h, top, hb, ids) }
 }
 
-// gitOf gives the Git that answers vc/read for the workspace at top.
-func gitOf(mem *files.Memory, top string) *vcs.Real {
-	return mygit.Real(mem, top)
-}
-
-// startVCRead answers vc/read and ids/take on h over the Git g and the files of the workspace at top, and gives the
-// stop, which closes g.
-func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top string, h sio.Hub, ids *vc.IDs, told func(error)) func() {
-	p, err := h.Port(vc.ModuleName)
+func answerVC(h host.Host, top string, hb sio.Hub, ids *vc.IDs) func() {
+	mem := files.Of(h.Memory)
+	g := mygit.Real(mem, top)
+	none := func() { _ = g.Close() }
+	p, err := hb.Port(vc.ModuleName)
 	if err != nil {
-		_ = g.Close()
+		none()
 		return func() {}
 	}
-	x := gate.For(vc.ModuleName, sio.IO{Env: env, Refused: told, Files: world.Disk(mem, env, top), VCS: g})
+	x := gate.For(vc.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(mem, h.Env, top), VCS: g})
 	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
 		if err != nil {
@@ -52,19 +43,19 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		return []msg.Message{m}, nil
 	})
 	if err != nil {
-		_ = g.Close()
+		none()
 		return func() {}
 	}
 	w := vc.Workspace{Files: x.Files, VCS: x.VCS, IDs: ids, By: files.Owners(resolve.BuiltinTable().Owners).Owner("se.yaml"),
 		Branches: vc.NewBranchIDs(),
 		Used: func(prefix string, ids []string) ([]string, int, error) {
-			return items.AskUsed(h, vc.ModuleName, prefix, ids)
+			return items.AskUsed(hb, vc.ModuleName, prefix, ids)
 		}}
 	stopTake, err := p.Answer("ids/take", func(ask msg.Message) ([]msg.Message, error) { return vc.TakeAsk(w, ask) })
 	if err != nil {
 		stop()
-		_ = g.Close()
+		none()
 		return func() {}
 	}
-	return func() { stopTake(); stop(); _ = g.Close() }
+	return func() { stopTake(); stop(); none() }
 }

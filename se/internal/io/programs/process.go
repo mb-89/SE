@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
 // Process is this program as a process on this machine (sio.Process). Ported from the hub's own start (HUB1.1),
@@ -13,6 +14,17 @@ import (
 type Process struct{}
 
 func (Process) Exe() (string, error) { return os.Executable() }
+
+// Env gives the environment of this process.
+func (Process) Env() map[string]string {
+	env := map[string]string{}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			env[k] = v
+		}
+	}
+	return env
+}
 
 // Installed gives the path of this program with its links resolved: the file of the installed copy that runs
 // (TL1.1 L3). A link that cannot be resolved gives the path as it is.
