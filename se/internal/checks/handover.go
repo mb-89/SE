@@ -274,7 +274,11 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 	})
 	allowed := AllowedIn(x, chat)
 	allowed.Quick = true
-	return slices.Concat(private(x, "HEAD", all), heavy(x, []string{"HEAD", "MERGE_HEAD"}, slices.Concat(all, named), allowed))
+	out, err := private(x, "HEAD", all)
+	if err != nil { // nobody knows whether HEAD holds them, so each counts as new
+		out, _ = private(x, "", all)
+	}
+	return slices.Concat(out, heavy(x, []string{"HEAD", "MERGE_HEAD"}, slices.Concat(all, named), allowed))
 }
 
 // Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.
@@ -289,16 +293,15 @@ func Takes(x sio.IO, base string, files []string, allowed Allowed) ([]Taken, err
 // look gives the entries of the private and the derived files among files, and of the heavy ones among all. bases are the commits whose
 // files are not new.
 func look(x sio.IO, bases, files, all []string, allowed Allowed) ([]Taken, error) {
-	for _, b := range bases { // each look asks it, and says nothing when Git does not tell
-		if _, err := x.VCS.Files(b); err != nil {
-			return nil, err
-		}
-	}
 	base := ""
 	if len(bases) > 0 {
 		base = bases[0]
 	}
-	out := slices.Concat(private(x, base, files), heavy(x, bases, all, allowed))
+	out, err := private(x, base, files)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, heavy(x, bases, all, allowed)...) // where Git does not say what it holds, each file is new
 	if cause, remedy := derived.Home(x.Files, files); cause != "" {
 		out = append(out, Taken{Rule: GuardHome, Cause: cause, Remedy: remedy})
 	}
@@ -306,16 +309,23 @@ func look(x sio.IO, bases, files, all []string, allowed Allowed) ([]Taken, error
 }
 
 // private gives the entries of the handovers and the retros among files that base does not hold.
-func private(x sio.IO, base string, files []string) (out []Taken) {
-	if ps, err := Handovers(x, files, base); err == nil && len(ps) > 0 {
+func private(x sio.IO, base string, files []string) (out []Taken, err error) {
+	ps, err := Handovers(x, files, base)
+	if err != nil {
+		return nil, err
+	}
+	if len(ps) > 0 {
 		cause, remedy := HandoverRefusal(ps)
 		out = append(out, Taken{Rule: GuardHandover, Cause: cause, Remedy: remedy})
 	}
-	if ps, err := Retros(x, files, base); err == nil && len(ps) > 0 {
+	if ps, err = Retros(x, files, base); err != nil {
+		return nil, err
+	}
+	if len(ps) > 0 {
 		cause, remedy := RetroRefusal(ps)
 		out = append(out, Taken{Rule: GuardRetro, Cause: cause, Remedy: remedy})
 	}
-	return out
+	return out, nil
 }
 
 // heavy gives the entries of the large and the many binary files among files.
