@@ -116,11 +116,9 @@ func (m *Memory) Beside(name string, make func() any) any {
 }
 
 // The questions to a door that remembers, whatever door it is (package port).
-func Patient(f sio.Files) sio.Files         { return sio.Patient(f) }
-func Hurried(f sio.Files) sio.Files         { return sio.Hurried(f) }
-func Opened(f sio.Files) []string           { return sio.Opened(f) }
-func Share(f sio.Files, ps []string) []byte { return sio.Share(f, ps) }
-func Learn(f sio.Files, share []byte)       { sio.Learn(f, share) }
+func Patient(f sio.Files) sio.Files   { return sio.Patient(f) }
+func Hurried(f sio.Files) sio.Files   { return sio.Hurried(f) }
+func Learn(f sio.Files, share []byte) { sio.Learn(f, share) }
 
 // Pace gives r for a reader that waits a moment rather than open a file for nothing: for the kept memory at a start, and for a
 // file that changed just now. Or for one that does not.

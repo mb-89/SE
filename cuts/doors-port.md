@@ -34,8 +34,8 @@ nobody can overwrite one. `errors.Is` finds them as before. Only `err := sio.Err
 
 **What the numbers do not say**
 
-- Two of the last 15 changes of `io.go` were about `Files`. That contract is in `port` now, so such a change still reaches 91 %. The judge counts them for `io.go`, which stays where it is.
+- Two of the last 15 changes of `io.go` were about `Files`. That contract is in `port` now, so such a change still reaches 91 %. The judge counts them for `io.go`, which stays where it is. With these two counted for `port`, the reach is about 41 %, and not 36.9 %.
 - The count "not pure" of the whole repository falls from 775 to 262. **That is no gain.** The analyzer takes only `se/internal/io` for doors. With `-doors se/internal/io,se/internal/io/port`
-  it says 761 at the second commit of this branch.
+  it says 758 at the end of this branch.
 
 **How it comes back.** Take back the commit "The contracts that nearly each module names stand in io/port".
