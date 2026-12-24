@@ -25,23 +25,6 @@ import (
 	"se/std"
 )
 
-// The rules of the findings. Each has the severity error, but for the two warnings.
-const (
-	RuleLinkMissing            = string(errid.ItemsLinkMissing)
-	RuleLinkAmbiguous          = string(errid.ItemsLinkAmbiguous)
-	RuleUnreadable             = string(errid.ItemsUnreadable)
-	RuleTooMany                = string(errid.ItemsTooMany) // a warning
-	RuleFieldValue             = string(errid.ItemsFieldValue)
-	RuleFieldUnknown           = string(errid.ItemsFieldUnknown)
-	RuleFieldMissing           = string(errid.ItemsFieldMissing)
-	RuleTemplateUnknown        = string(errid.ItemsTemplateUnknown)
-	RuleTemplateOld            = string(errid.ItemsTemplateOld) // a warning
-	RuleTemplateVersionMissing = string(errid.ItemsTemplateVersionMissing)
-	RuleFrozenEdited           = string(errid.TemplatesFrozenEdited)
-	// RuleFacet is the rule of the letters, the names and the texts of the facets of a requirement.
-	RuleFacet = string(errid.ItemsFacet)
-)
-
 // FindingsName is the value that the element writes.
 const FindingsName = "findings/items"
 
@@ -131,7 +114,7 @@ func bounded(ms []msg.Message) ([]msg.Message, []byte, error) {
 			return nil, nil, err
 		}
 		if size += len(b) + 1; size > mostFindings {
-			f := finding(RuleTooMany, "", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
+			f := finding(errid.ItemsTooMany, "", "", fmt.Sprintf("the items have %d findings, and SE shows the first %d", all, i),
 				"the findings of the items fit into one message", "repair those that are shown; the others come then")
 			f.Severity = "warning"
 			ms = append(ms[:i:i], &f)
@@ -167,17 +150,17 @@ func (r *Reporter) versionFindings(x *Index) []msg.Finding {
 			v = r.docs.Standing(ref)
 			asked[ref] = v
 			for _, dir := range v.Edited {
-				out = append(out, finding(RuleFrozenEdited, dir, dir, "a file in "+dir+" is not as SE wrote it; the folder is not used",
+				out = append(out, finding(errid.TemplatesFrozenEdited, dir, dir, "a file in "+dir+" is not as SE wrote it; the folder is not used",
 					"the kept version of a template does not change", "restore "+dir+" from Git"))
 			}
 		}
-		f := finding(RuleTemplateOld, e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
+		f := finding(errid.ItemsTemplateOld, e.Path, e.Path, e.Path+" is on "+ref+"; the template is now "+v.Now,
 			"a person moves an item to the new version of its template", "set template: "+v.Now+" in "+e.Path+" to move it")
 		switch v.State {
 		case sedoc.VersionOld:
 			f.Severity = "warning"
 		case sedoc.VersionMissing:
-			f = finding(RuleTemplateVersionMissing, e.Path, e.Path,
+			f = finding(errid.ItemsTemplateVersionMissing, e.Path, e.Path,
 				e.Path+" is on "+ref+", which neither SE nor "+sedoc.FrozenDir+" has; the template is now "+v.Now,
 				"SE has the version of the template that an item names", f.Remedy)
 		default:
@@ -221,7 +204,9 @@ func (r *Reporter) templateFindings(x *Index) []msg.Finding {
 // matter that is no YAML, and what the template check of the Reporter finds with the templates that docs has. rules are those by
 // which a text alone says what is wrong with it. That a template is unknown, the project says.
 func CheckText(p string, text []byte, docs *sedoc.Service) (fs []msg.Finding, rules []string) {
-	rules = []string{RuleUnreadable, RuleFieldValue, RuleFieldUnknown, RuleFieldMissing, RuleFacet}
+	for _, id := range []errid.ID{errid.ItemsUnreadable, errid.ItemsFieldValue, errid.ItemsFieldUnknown, errid.ItemsFieldMissing, errid.ItemsFacet} {
+		rules = append(rules, id.String())
+	}
 	e := parse(p, text)
 	switch {
 	case e.Problem != "":
@@ -235,7 +220,7 @@ func CheckText(p string, text []byte, docs *sedoc.Service) (fs []msg.Finding, ru
 
 // unreadable is the finding of front matter that cannot be read.
 func unreadable(p, problem string) msg.Finding {
-	return finding(RuleUnreadable, p, p, "the front matter of "+p+" is not YAML: "+problem,
+	return finding(errid.ItemsUnreadable, p, p, "the front matter of "+p+" is not YAML: "+problem,
 		"the front matter of every item is YAML", "fix the front matter of "+p)
 }
 
@@ -265,14 +250,14 @@ func nameOf(ref string) string {
 // fieldFinding turns an error that the gate gives for a field of the item at p into a finding (Q5).
 func fieldFinding(p, template string, er sedoc.Error) msg.Finding {
 	field := er.Field()
-	rule, cause := RuleFieldValue, field+" is "+er.Observed+"; the template "+template+" allows "+er.Constraint
+	rule, cause := errid.ItemsFieldValue, field+" is "+er.Observed+"; the template "+template+" allows "+er.Constraint
 	expectation, remedy := "each field has a value that its template allows", "set "+field+" in "+p+" to a value that "+template+" allows: "+er.Constraint
 	switch er.Rule {
 	case sedoc.RuleUnknown:
-		rule, cause = RuleFieldUnknown, "the template "+template+" has no field "+field
+		rule, cause = errid.ItemsFieldUnknown, "the template "+template+" has no field "+field
 		expectation, remedy = "an item has only the fields of its template", "remove "+field+" from "+p+", or name a template that has it"
 	case sedoc.RuleMissing:
-		rule, cause = RuleFieldMissing, field+" is missing; the template "+template+" requires it"
+		rule, cause = errid.ItemsFieldMissing, field+" is missing; the template "+template+" requires it"
 		expectation, remedy = "an item has every field that its template requires", "add "+field+" to the front matter of "+p
 		if sec, ok := strings.CutPrefix(field, "body.sections."); ok && !strings.Contains(sec, ".") {
 			remedy = "add the section \"## " + sec + "\" to " + p
@@ -300,7 +285,7 @@ func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg
 		if near != "" {
 			remedy = "write template: " + near + " in " + e.Path
 		}
-		f := finding(RuleTemplateUnknown, e.Path, e.Path, err.Error(), "every item names a template that the project has", remedy+", or add the template "+name)
+		f := finding(errid.ItemsTemplateUnknown, e.Path, e.Path, err.Error(), "every item names a template that the project has", remedy+", or add the template "+name)
 		f.Line = e.Lines["template"]
 		return []msg.Finding{f}
 	}
@@ -332,9 +317,9 @@ func checkItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg
 }
 
 // finding builds one finding on the path p (Q5: cause, expectation, remedy, link). Its ID is the rule and the place at (CK1.1, checks.ID).
-func finding(rule, at, p, cause, expectation, remedy string) msg.Finding {
-	return msg.Finding{ID: rule + "@" + at, Rule: rule, Severity: "error", Path: p, Cause: cause, Expectation: expectation,
-		Remedy: remedy, Link: "se help " + rule}
+func finding(rule errid.ID, at, p, cause, expectation, remedy string) msg.Finding {
+	return msg.Finding{ID: rule.String() + "@" + at, Rule: rule.String(), Severity: "error", Path: p, Cause: cause, Expectation: expectation,
+		Remedy: remedy, Link: "se help " + rule.String()}
 }
 
 // ofATool says whether p is in a folder that a tool keeps for itself, such as .claude or .github. The tool reads the front
@@ -361,10 +346,10 @@ func IndexFindings(x *Index) []msg.Finding {
 				if name == "" || x.resolve(t) != "" {
 					continue
 				}
-				rule, cause := RuleLinkMissing, "link [["+t+"]] names no item"
+				rule, cause := errid.ItemsLinkMissing, "link [["+t+"]] names no item"
 				expectation, remedy := "every link names an existing item", "fix the link or add "+name
 				if files := x.byName[strings.TrimSuffix(name, ".md")]; len(files) > 1 {
-					rule, cause = RuleLinkAmbiguous, "link [["+t+"]] names more than one item: "+strings.Join(files, ", ")
+					rule, cause = errid.ItemsLinkAmbiguous, "link [["+t+"]] names more than one item: "+strings.Join(files, ", ")
 					expectation, remedy = "every link names exactly one item", "write the link with the folder, for example [["+strings.TrimSuffix(files[0], ".md")+"]]"
 				}
 				f := finding(rule, p+"#"+t, p, cause, expectation, remedy)
@@ -389,7 +374,7 @@ func facetFindings(e Entry) []msg.Finding {
 	}
 	var out []msg.Finding
 	add := func(i int, cause, remedy string) {
-		f := finding(RuleFacet, fmt.Sprintf("%s#facets.%d", e.Path, i), e.Path, cause,
+		f := finding(errid.ItemsFacet, fmt.Sprintf("%s#facets.%d", e.Path, i), e.Path, cause,
 			"the facets of a requirement have the letters a, b, c and so on, each with a name and a text; one with no letter stands alone", remedy)
 		f.Line = e.Lines["facets"]
 		out = append(out, f)

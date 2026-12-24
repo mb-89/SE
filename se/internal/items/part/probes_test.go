@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -114,3 +115,20 @@ func (x *Index) State(key string, compute func() any) any {
 	defer x.mu.RUnlock()
 	return derived(x, key, compute)
 }
+
+// The rules of the findings, as a finding names them. Each has the severity error, but for the two warnings.
+const (
+	RuleLinkMissing            = string(errid.ItemsLinkMissing)
+	RuleLinkAmbiguous          = string(errid.ItemsLinkAmbiguous)
+	RuleUnreadable             = string(errid.ItemsUnreadable)
+	RuleTooMany                = string(errid.ItemsTooMany) // a warning
+	RuleFieldValue             = string(errid.ItemsFieldValue)
+	RuleFieldUnknown           = string(errid.ItemsFieldUnknown)
+	RuleFieldMissing           = string(errid.ItemsFieldMissing)
+	RuleTemplateUnknown        = string(errid.ItemsTemplateUnknown)
+	RuleTemplateOld            = string(errid.ItemsTemplateOld) // a warning
+	RuleTemplateVersionMissing = string(errid.ItemsTemplateVersionMissing)
+	RuleFrozenEdited           = string(errid.TemplatesFrozenEdited)
+	// RuleFacet is the rule of the letters, the names and the texts of the facets of a requirement.
+	RuleFacet = string(errid.ItemsFacet)
+)
