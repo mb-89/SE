@@ -408,44 +408,36 @@ func useFindings(root cue.Value, s useSite, err error) []msg.Finding {
 		params = declared(root.LookupPath(cue.MakePath(cue.Def(s.step), cue.Def("params"))))
 	}
 	var out []msg.Finding
-	seen := map[string]bool{}
-	var order []string
-	paths := map[string][]string{}
-	texts := map[string][]string{}
+	say := func(rule, cause, expect, remedy string) { // each once, however many errors tell it
+		f := finding(rule, s.pos.File, s.pos.Line, s.id+cause, expect, remedy)
+		if !slices.ContainsFunc(out, func(o msg.Finding) bool { return o.Cause == f.Cause }) {
+			out = append(out, f)
+		}
+	}
+	var paths [][]string
+	texts := map[string][]string{} // by the path
 	for _, e := range cueerrors.Errors(err) {
 		p := e.Path()
 		if len(p) == 4 && p[2] == "with" && params != nil && !slices.Contains(params, p[3]) {
-			if !seen["with:"+p[3]] {
-				seen["with:"+p[3]] = true
-				out = append(out, finding(ruleParam, s.pos.File, s.pos.Line,
-					fmt.Sprintf("%s sets %s, which %s does not declare", s.id, p[3], s.step),
-					"a use sets only the parameters its step declares",
-					fmt.Sprintf("remove %s, or set one of the parameters %s declares: %s", p[3], s.step,
-						strings.Join(params, ", "))))
-			}
+			say(ruleParam, fmt.Sprintf(" sets %s, which %s does not declare", p[3], s.step), "a use sets only the parameters its step declares",
+				fmt.Sprintf("remove %s, or set one of the parameters %s declares: %s", p[3], s.step, strings.Join(params, ", ")))
 			continue
 		}
 		if len(p) == 4 && p[2] == "_inputs" { // the schema's input check (PS1.3 C9)
-			if in := strings.Trim(p[3], `"`); !seen["in:"+in] {
-				seen["in:"+in] = true
-				out = append(out, finding(ruleModel, s.pos.File, s.pos.Line,
-					fmt.Sprintf("%s takes %s, which is no step of the process", s.id, in),
-					"each input names a step of the process, or is a path with a /",
-					fmt.Sprintf("name a step in the inputs of %s, or add the step %s", s.id, in)))
-			}
+			in := strings.Trim(p[3], `"`)
+			say(ruleModel, " takes "+in+", which is no step of the process", "each input names a step of the process, or is a path with a /",
+				fmt.Sprintf("name a step in the inputs of %s, or add the step %s", s.id, in))
 			continue
 		}
 		key := strings.Join(p, ".")
-		if _, ok := paths[key]; !ok {
-			order = append(order, key)
-			paths[key] = p
+		if _, ok := texts[key]; !ok {
+			paths, texts[key] = append(paths, p), nil
 		}
 		if m := message(e); m != "" && !slices.Contains(texts[key], m) {
 			texts[key] = append(texts[key], m)
 		}
 	}
-	for _, key := range order {
-		p := paths[key]
+	for _, p := range paths {
 		field := strings.Join(p[min(2, len(p)):], ".")
 		expect := "each use resolves to concrete values its step allows"
 		if len(p) == 4 && p[2] == "with" && s.step != "" {
@@ -454,9 +446,7 @@ func useFindings(root cue.Value, s useSite, err error) []msg.Finding {
 				expect = fmt.Sprintf("%s of %s is %s", p[3], s.step, b)
 			}
 		}
-		out = append(out, finding(ruleModel, s.pos.File, s.pos.Line,
-			fmt.Sprintf("%s: %s: %s", s.id, field, strings.Join(texts[key], "; ")), expect,
-			"fix the value of "+field+" in "+s.id))
+		say(ruleModel, ": "+field+": "+strings.Join(texts[strings.Join(p, ".")], "; "), expect, "fix the value of "+field+" in "+s.id)
 	}
 	return out
 }

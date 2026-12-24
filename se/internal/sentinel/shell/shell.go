@@ -260,17 +260,13 @@ func nested(prog string, c command) string {
 				i++
 				continue
 			}
-			if !strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "/") {
-				if prog == "powershell" { // Windows PowerShell takes a bare argument as a command, pwsh as a file
-					return hit("(a command as a bare argument)")
-				}
+			bare := !strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "/")
+			switch {
+			case bare && prog == "powershell": // Windows PowerShell takes a bare argument as a command, pwsh as a file
+				return hit("(a command as a bare argument)")
+			case bare, t == "-f", prefixOf(t, "-file", 3):
 				return ""
-			}
-			if t == "-f" || prefixOf(t, "-file", 3) {
-				return ""
-			}
-			if t == "-c" || t == "-e" || t == "-ec" || t == "-enc" || prefixOf(t, "-command", 4) ||
-				prefixOf(t, "-encodedcommand", 4) || t == "/c" || t == "/command" {
+			case slices.Contains([]string{"-c", "-e", "-ec", "-enc", "/c", "/command"}, t), prefixOf(t, "-command", 4), prefixOf(t, "-encodedcommand", 4):
 				return hit(w.text)
 			}
 		}

@@ -22,8 +22,7 @@ func PersonAct(words []string) string {
 		return ""
 	}
 	if i := strings.LastIndex(words[0], "__"); strings.HasPrefix(words[0], "mcp__") && i > len("mcp__") {
-		name := strings.ReplaceAll(words[0][i+2:], "_", "-")
-		if slices.Contains(PersonActs(), name) {
+		if name := strings.ReplaceAll(words[0][i+2:], "_", "-"); slices.Contains(PersonActs(), name) {
 			return name
 		}
 		return ""

@@ -173,27 +173,26 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	var found []*msg.Verdict
 	for _, w := range e.named(a, simple(a, at.Env)) {
 		is := texts(at.Files, w)
-		unknown := func(p string) bool { // before the call, or after it
-			for _, ts := range []map[string][]byte{was, is} {
-				for _, q := range []string{p, w.Match} {
-					if b, there := ts[q]; there && b == nil {
-						return true
-					}
-				}
-			}
-			return false
+		unread := func(p string) bool { // before the call, or after it
+			b, before := was[p]
+			now, there := is[p]
+			return before && b == nil || there && now == nil
 		}
-		var changed []string
-		for _, p := range slices.Sorted(maps.Keys(is)) {
-			if b, there := was[p]; !unknown(p) && (!there || !bytes.Equal(b, is[p])) && !gits(p, is[p]) {
+		all := maps.Clone(is)
+		maps.Copy(all, was)
+		var changed, gone []string
+		for _, p := range slices.Sorted(maps.Keys(all)) {
+			b, before := was[p]
+			now, there := is[p]
+			switch {
+			case unread(p) || unread(w.Match):
+			case there && !(before && bytes.Equal(b, now)) && !gits(p, now):
 				changed = append(changed, p)
+			case !there && (p == w.Match || strings.HasPrefix(p, w.Match)):
+				gone = append(gone, p)
 			}
 		}
-		for _, p := range slices.Sorted(maps.Keys(was)) {
-			if _, there := is[p]; !there && !unknown(p) && (p == w.Match || strings.HasPrefix(p, w.Match)) {
-				changed = append(changed, p)
-			}
-		}
+		changed = append(changed, gone...)
 		if len(changed) == 0 {
 			continue
 		}

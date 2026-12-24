@@ -68,7 +68,7 @@ func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
 // answer. A note CUE refuses is left out with an error; a note no use gets, and a use whose notes drift from its
 // pins, give a warning. Resolve keeps no state (DEC-U46).
 func Resolve(m *Model, fsys fs.FS) (*Resolution, []msg.Finding) {
-	r := &Resolution{}
+	r := &Resolution{uses: []Resolved{}}
 	ctx := cuecontext.New()
 	base := ctx.CompileBytes(mustRead(guidanceFile), cue.Filename("se/process/"+guidanceFile))
 	tags := map[string]any{}

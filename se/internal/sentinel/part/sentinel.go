@@ -32,7 +32,10 @@ import (
 // levels of the rules come from settings/effective: WithSettings names its owner. ms are the manifests with the rules; nil:
 // SE's own.
 func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio.IO, func())) (*sentinel.Element, error) {
-	e, err := element(port, ms)
+	e, err := sentinel.New(port, sentinel.ModuleName) // its log session is its instance (LOG1.1)
+	if ms != nil {
+		e, err = sentinel.NewFrom(port, sentinel.ModuleName, ms), nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -73,8 +76,9 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			// Else the hook of a commit looks at its files. A look here walks the whole tree before each commit, and guesses what the line takes.
 			p.Adds = func(rd line.Reading) []line.Entry {
 				o, err := uncommitted()
-				if err != nil {
-					return []line.Entry{unseen("commit", err, "git show --stat")}
+				if err != nil { // nobody looked at the files, and the rule warns
+					return []line.Entry{{Rule: checks.ManyName, Cause: "this commit was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
+						Remedy: "look at what it takes: git show --stat"}}
 				}
 				var out []line.Entry
 				for _, t := range checks.LineTakes(x, o.untracked, o.changed, names(rd), a.Session) {
@@ -99,12 +103,6 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 func names(rd line.Reading) checks.Named {
 	takes := func(adds []string) func(string) bool { return func(p string) bool { return line.Takes(adds, p) } }
 	return checks.Named{Adds: takes(rd.Adds), Updates: takes(rd.Updates), Forced: rd.Forced}
-}
-
-// unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
-func unseen(act string, err error, look string) line.Entry {
-	return line.Entry{Rule: checks.ManyName, Cause: "this " + act + " was not checked for large files, a handover or a retro: Git does not say what it takes (" + gitwords.Line(err) + ")",
-		Remedy: "look at what it takes: " + look}
 }
 
 // breaks gives sentinel.Place.Breaks over the files of x.
@@ -160,14 +158,6 @@ func repo(x sio.IO) func(dir string) sio.VersionControl {
 		}
 		return gate.For(sentinel.ModuleName, sio.IO{Env: x.Env, Refused: x.Refused, VCS: vcs.At(filepath.FromSlash(dir))}).VCS
 	}
-}
-
-// element gives the sentinel on port with the rules of ms, or of SE's own manifests. Its log session is its instance (LOG1.1).
-func element(port sio.HubPort, ms []*resolve.Manifest) (*sentinel.Element, error) {
-	if ms == nil {
-		return sentinel.New(port, sentinel.ModuleName)
-	}
-	return sentinel.NewFrom(port, sentinel.ModuleName, ms), nil
 }
 
 // Foreign gives the judge of a call from a folder of no SE project (sentinel.Foreign), with the I/O parts x: nil when the
