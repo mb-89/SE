@@ -6,6 +6,8 @@ Nobody notices these. Each one is the same thing said once, or with what the lan
   number in it stands by its number now, `a2` before `a10`. No page of SE has such a field.
 - **The path of a file in the vault** (`frame.go`): `fs.ValidPath` says what a clean path inside the folder is.
 - **The temporary vault** (`frame.go`): one loop removes the files and the folders, the longest path first.
+- **The name of the temp folder of a page** (`frame.go`): `rand.Text` gives it, with 130 random bits for 64 before. It is still `se-page-` and letters.
+- **The branch of the style** (`frame.go`): it stands in `se/internal/io` alone, and has no second name in the frame.
 - **The search of the help** (`help.go`): the best entries are gathered, and a tie is two topics among them. The everyday words that `words` leaves out
   anyway stand only there.
 - **The island of a copy** (`comments.go`): one pattern finds the script elements, and the JSON library reads the comments. A copy with a
