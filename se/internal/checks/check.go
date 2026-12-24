@@ -662,8 +662,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 			found = append(found, f)
 		}
 	}
-	if t.se() {
-		err = t.keep(p, ids, alone(found))
+	if t.se() { // what a rule that did not check found before stays open
+		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
 }
