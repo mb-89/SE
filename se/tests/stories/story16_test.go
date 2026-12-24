@@ -42,7 +42,7 @@ func TestStory16UseAToolInSE(t *testing.T) {
 	if out, code := m.Run(t, dir, "", "git", "remote", "set-url", "origin", "https://github.com/mb-89/rig.git"); code != 0 {
 		t.Fatalf("git remote: %d\n%s", code, out)
 	}
-	m.stopHub() // the next one has the stand-in for GitHub in its environment, and gives it to the tool that it starts
+	m.newHub(t) // it has the stand-in for GitHub in its environment, and gives it to the tool that it starts
 	walkOf(t, m, dir, "story-16-in-an-se-project", "story-16-use-a-tool-with-or-without-se")
 }
 
