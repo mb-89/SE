@@ -1,6 +1,6 @@
 # 6.4 Work packages, iteration 2: the cut. Draft; published when the cut is done (CR-19).
 # Each preliminary card of prelim/plan.yaml is a group here and keeps its ID; its work packages are GROUP.n, and a
-# group of one package keeps the group ID. New groups take new IDs.
+# group of one package keeps the group ID. New groups take new IDs. packages.md shows them as tables.
 #
 # A card is prepared, not designed (DEC-U30): a worker writes the design input in the loop from it. Calibration: a
 # waiting card is about 40 words. Fields:
@@ -112,7 +112,7 @@ groups:
     review: person
     packages:
       PL1.1: {title: Plan read and checked, kind: tool, serves: [F57.a], in: [IS1.1], estimate_min: 120, do: "Read the plan from the issues and check it.", out: plan check, where: [se/internal/plan/read.go], test: "a cycle, a missing field, an uncovered requirement and a missing enabler phase each give one finding; same findings as the cut had"}
-      PL1.2: {title: Schedule by count, kind: tool, serves: [F58.a], in: [PL1.1], estimate_min: 75, do: "Schedule the packages by count on N workers, enablers first.", out: schedule, where: [se/internal/plan/schedule.go], test: "same order as the rounds of the cut; its own tests pass on Windows and Linux before a worker uses it", names: [plan/schedule]}
+      PL1.2: {title: Schedule by count, kind: tool, serves: [F58.a], in: [PL1.1], estimate_min: 75, do: "Schedule the packages by count on N workers, enablers first.", out: schedule, where: [se/internal/plan/schedule.go], test: "same order as the rounds of packages.md; its own tests pass on Windows and Linux before a worker uses it", names: [plan/schedule]}
       PL1.3: {title: Card checks, kind: tool, serves: [F57.h], in: [PL1.1], estimate_min: 45, do: "Warn on long cards and on two unordered packages owning one file.", out: card checks, where: [se/internal/plan/cards.go], test: "a 120-word card and a shared file outside the registration points each give a warning"}
       PL1.4: {title: Projection, kind: feature, serves: [F58.b], in: [PL1.2, IS1.4], estimate_min: 90, do: "Project each stream's end from packages left and measured times.", out: projection, where: [se/internal/plan/projection.go], test: "projections with and without a deadline; no measured time in the repository"}
 

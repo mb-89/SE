@@ -24,7 +24,7 @@ of the flow tool, and the trace that this tool reads.
 | The listener of tool calls, a side tool | 23 | 2,904 | 2,904 | 100 | 100 |
 | Rules, settings and workflows | 27 | 1,514 | 1,510 | 77 | 77 |
 
-The contest for the size came after this table. It took 1.67 MB of documents and the picture, so 13.8 MB are left. Of these, 8.7 MB are Go, and 1.5 MB are
+The contest for the size came after this table. It took 1.62 MB of documents and the picture, so 13.8 MB are left. Of these, 8.7 MB are Go, and 1.5 MB are
 the copy of the flow tool. `cards/size.md` has what only the owner can let go.
 
 "Before" is the state before the cuts. "Now" is the head that joins the cuts with MOD2, own-hub-2 and smaller-rules, so it is not the cuts alone.
@@ -37,8 +37,8 @@ A KB is 1,000 bytes. The size of obs-html stands in `size-obs-html.md`.
 | The copy of the flow tool, `.flow/flow.html` | 1,548 | 25,181 | Stays: without it the first start needs the network. |
 | The picture of the box in `ch4/i2/box` | 1,266 | 0 | Gone: its facts stand in `box.yaml`. |
 | The contract cases, `se/tests/contracts/cases.yaml` | 372 | 11,408 | Gone: the test makes them. |
-| 19 documents that no other file names | 201 | 2,565 | 14 are gone, with 165 KB: Git keeps them. Five stay. |
-| Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Seven are gone: their sources stay. Of `ch6/i2/plan.md` the table stays that a test reads. |
+| 19 documents that no other file names | 201 | 2,565 | 13 are gone, with 164 KB: Git keeps them. Six stay. |
+| Eight pages of scripts that are gone, in `ch6/i2` and `prelim` | 195 | 2,713 | Six are gone: their sources stay. `ch6/i2/packages.md` stays, for `se check --trace` reads its tables. Of `ch6/i2/plan.md` the table stays that a test reads. |
 | The trace for the flow tool, `ch6/i2/trace65.json` | 138 | 677 | Stays until the flow tool changes: it reads the file. |
 | The page of the contracts, `ch6/i2/contracts.md` | 114 | 1,496 | Gone: `go run ./tests/contracts/write contracts.md` makes it. |
 | The cases that nobody has written yet | 59 | 1,600 | Gone: the runner makes them. |
@@ -55,6 +55,7 @@ The code that no program called is no big thing: about 1,000 lines of the progra
 
 ## The documents that no other file names
 
-Nineteen were found by the name of the file. A second search was for the IDs in them. Fourteen went. Five stay, and `cards/size.md` says why:
-`ch4/i2/open-questions.md`, `ch5/i2/hub-faults.md`, `ch6/i2/consistency.md`, `ch7/i2/packages/ER1.md` and `ch7/i2/packages/MOD1.12.md`.
+Nineteen were found by the name of the file. A second search was for the IDs in them. Thirteen went. Six stay, and `cards/size.md` says why:
+`ch4/i2/open-questions.md`, `ch5/i2/hub-faults.md`, `ch6/i2/consistency.md`, `ch7/i2/packages/ER1.md`,
+`ch7/i2/packages/MOD1.12.md` and `prelim/design-input/TF2.md`.
 The ID of each record of a package that went stands in `ch7/i2/packages/archived.txt`, which a test reads.
