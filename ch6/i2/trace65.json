@@ -83,7 +83,7 @@
   "F32.f": "Demonstration with a document that breaks each rule; a tool decides b, d and g where it can",
   "F32.g": "Demonstration with a document that breaks each rule; a tool decides b, d and g where it can",
   "F32.h": "Test: a message that breaks a rule brings one hint with the next prompt. At off it brings none. At error the agent writes the message again, and the third one stands. Code, quotes, tables, commands and links bring no finding. In a foreign project nothing is read.",
-  "F32.i": "Test: an edit and then the message \"Done\" bring a hint. A test before the message, or the words \"not checked\", bring none. On invented messages, at most one in twenty has a false hint.",
+  "F32.i": "Test: an edit and then the message \"Done\" bring a hint, also when a test ran before the edit. So does an install or a deploy. A test after the last change, also with a commit or a push behind it, or the words \"not checked\", bring none. On invented messages, at most one in twenty has a false hint.",
   "F33": "Test: a near-miss input is corrected and reported; an input with two possible corrections is refused (Q5)",
   "F37.a": "Demonstration on a seeded change; test: the suspects are exactly the items that trace to the change",
   "F37.b": "Demonstration on a seeded change; test: the suspects are exactly the items that trace to the change",

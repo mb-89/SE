@@ -68,6 +68,6 @@ func Unchecked(text string) []msg.Finding {
 	if s == "" {
 		return nil
 	}
-	return []msg.Finding{finding(string(errid.VoiceUnchecked), 1, fmt.Sprintf("the message says %q, and no test, check or look ran before it", clip(s)),
+	return []msg.Finding{finding(string(errid.VoiceUnchecked), 1, fmt.Sprintf("the message says %q, and no test, check or look ran since the last change", clip(s)),
 		`look first, or write "not checked" in the message`)}
 }

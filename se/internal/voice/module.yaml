@@ -14,7 +14,7 @@ rules:
 help:
   - topic: messages of the agent
     kind: topic
-    text: 'SE checks each message of the agent to you against its prose rules: long sentences (chk-009), uncommon words (chk-011), and a number or an ID that says nothing alone (chk-021, chk-022). It also looks for a word such as done, green or live where no test, check or look ran before (vce-001). Code, quotes, tables, commands and links are not read. A message can have any length. A finding is a hint: the agent gets it with your next prompt, once, and nothing stops. With /se:cfg set rule.chk-009.level error, the agent writes such a message again, at most two times. The level off ends the rule. SE keeps no message, and it reads none in a project that is not an SE project.'
+    text: 'SE checks each message of the agent to you against its prose rules: long sentences (chk-009), uncommon words (chk-011), and a number or an ID that says nothing alone (chk-021, chk-022). It also looks for a word such as done, green or live where no test, check or look ran since the last change (vce-001). Code, quotes, tables, commands and links are not read. A message can have any length. A finding is a hint: the agent gets it with your next prompt, once, and nothing stops. With /se:cfg set rule.chk-009.level error, the agent writes such a message again, at most two times. The level off ends the rule. SE keeps no message, and it reads none in a project that is not an SE project.'
     see: [cfg set]
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

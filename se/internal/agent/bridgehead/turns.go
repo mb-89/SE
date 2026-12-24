@@ -30,7 +30,6 @@ type Turns struct {
 type turn struct {
 	known  []string // the numbers and the IDs in the prompt of the person
 	looked bool     // a test, a check or a look ran since the last change, or SE cannot know it
-	now    bool     // one of them ran in this turn
 	again  int      // how often the agent was told to write the message of this turn again
 	hint   string   // what the next prompt brings to the agent, once
 }
@@ -61,7 +60,7 @@ func (t *Turns) heard(ev sio.Event) {
 		delete(t.of, ev.Chat)
 	case "prompt":
 		n := t.at(ev.Chat)
-		n.known, n.again, n.now = issuerefs.Refs(ev.Args), 0, false
+		n.known, n.again = issuerefs.Refs(ev.Args), 0
 	case "session-start":
 		if src := source(ev); src == "startup" || src == "clear" {
 			t.at(ev.Chat).looked = false
@@ -73,10 +72,9 @@ func (t *Turns) heard(ev sio.Event) {
 		}
 		switch n := t.at(ev.Chat); sentinel.Shows(a) {
 		case sentinel.Looked:
-			n.looked, n.now = true, true
+			n.looked = true
 		case sentinel.Changed:
-			// The report of a subagent is a look of the agent at what it did. An edit after a look of the same turn is mostly a small one.
-			if !n.now && !ofSubagent(ev) {
+			if !ofSubagent(ev) { // its report is a look of the agent at what it did
 				n.looked = false
 			}
 		}
