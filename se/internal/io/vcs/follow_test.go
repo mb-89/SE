@@ -80,6 +80,13 @@ func TestALookCountsUntilSomethingChanges(t *testing.T) {
 	if look(r); len(n()) > 0 {
 		t.Error("a local file of SE, which no look sees, made git look again")
 	}
+	door := files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners{files.Root: "x"}}}
+	if err := door.Write(".se/log", []byte("y"), "x"); err != nil { // through a temp file beside it
+		t.Fatal(err)
+	}
+	if look(r); len(n()) > 0 {
+		t.Error("the temp file of a write of SE made git look again")
+	}
 	for i := range 30 {
 		name := fmt.Sprint("new", i)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600); err != nil {
