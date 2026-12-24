@@ -1,6 +1,7 @@
 package vc
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -212,6 +213,35 @@ func TestReadOps(t *testing.T) {
 		if r := kit.Refused(t, err); r == nil || r.ID != errid.VcPathUnknown {
 			t.Fatalf("%v of a missing file: %v; want the refusal vc.path.unknown", args["op"], err)
 		}
+	}
+}
+
+// unsure is a Git that cannot say what changed.
+type unsure struct{ *vcs.Fake }
+
+func (unsure) Changed(string) ([]string, error) { return nil, errors.New("git status: signal: killed") }
+
+// Where Git cannot say what changed since a commit, the new files alone are no answer: the read and the take of an ID are refused. With no
+// commit yet they are the answer.
+func TestChangedIsNotGuessed(t *testing.T) {
+	f, tree := world(t)
+	if err := tree.Seed("new.md", []byte("n\n")); err != nil {
+		t.Fatal(err)
+	}
+	read := func(g Git) (msg.Message, error) {
+		return Serve(g, ask(t, "vc/read", map[string]any{"op": "changed", "ref": "HEAD"}, "agent", "s-41"))
+	}
+	if got, err := read(unsure{f}); err == nil {
+		t.Errorf("vc/read changed gives %+v; want the refusal", got)
+	}
+	if ids, err := Take(Workspace{Files: tree, VCS: unsure{f}, By: "work", IDs: NewIDs(), Branches: NewBranchIDs(), Rand: rand.Reader,
+		Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, ""); err == nil {
+		t.Errorf("the take gives %v; want the refusal", ids)
+	}
+	bare := vcs.NewFake(tree)
+	bare.Init("main")
+	if got, err := read(unsure{bare}); err != nil {
+		t.Errorf("with no commit: %+v %v; want the new files", got, err)
 	}
 }
 
