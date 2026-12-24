@@ -10,7 +10,6 @@ import (
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/learn/retro/tracked"
-	"se/internal/sentinel/line"
 	"se/internal/state"
 )
 
@@ -73,8 +72,15 @@ func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
 	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
 }
 
-// Taken is a refusal of one of the looks at the files of a commit or a push.
-type Taken = line.Entry
+// Taken is a refusal of one of the looks at the files of a commit or a push: the rule, and the cause and the remedy of its verdict.
+type Taken struct{ Rule, Cause, Remedy string }
+
+// Named is what a git commit in a shell line takes beside what is staged, as the sentinel read the line: whether git add takes a file, whether
+// git add -u, git commit -a or the commit itself does, and the files that git add takes by force, also when Git ignores them.
+type Named struct {
+	Adds, Updates func(p string) bool
+	Forced        []string
+}
 
 // Staged is a file as a commit takes it from the index: the id of its blob, "" for one that the commit takes away, and that of the blob
 // which HEAD has there, "" for a new name.
@@ -292,13 +298,13 @@ func (c committed) Look(p string, most int) (int64, []byte, error) {
 	return c.git.Object(c.id+":"+p, most)
 }
 
-// LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
+// LineTakes gives the refusals of the commit of a shell line that names l, before it runs: what CommitTakes gives, as far as the line
 // says what it takes, but for the files that SE derived (Views). It is for a repository where no hook of SE stands. untracked and
 // changed are the files that are not committed.
-func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []Taken {
+func LineTakes(x sio.IO, untracked, changed []string, l Named, chat string) []Taken {
 	// a file that Git does not track only when the line adds it; the others are staged or known
-	all := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
-	named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
+	all := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !l.Adds(p) }), changed)
+	named := slices.DeleteFunc(slices.Clone(l.Forced), func(p string) bool { // git add -f takes a file that Git ignores
 		return slices.Contains(untracked, p) || slices.Contains(changed, p)
 	})
 	allowed := AllowedIn(x, chat)
@@ -372,20 +378,20 @@ func heavy(x sio.IO, bases, files []string, allowed Allowed) (out []Taken) {
 // fewReads is how many changed files Views reads before it asks Git which of them are staged.
 const fewReads = 20
 
-// Views gives the cause and the remedy of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or "".
+// Views gives the cause and the remedy of the git commit of a shell line that names l and takes a file which SE derived (PS2.4), or "".
 // untracked and changed are the files that are not committed, as VersionControl.Uncommitted gives them. A commit takes
 // what is staged and what the line names; any other file, also a derived one that Git holds, does not stop it.
-func Views(x sio.IO, untracked, changed []string, rd line.Reading) (cause, remedy string, err error) {
+func Views(x sio.IO, untracked, changed []string, l Named) (cause, remedy string, err error) {
 	var takes, rest []string
 	for _, p := range untracked {
-		if derived.Viewable(p) && line.Takes(rd.Adds, p) {
+		if derived.Viewable(p) && l.Adds(p) {
 			takes = append(takes, p)
 		}
 	}
 	for _, p := range changed {
 		switch {
 		case !derived.Viewable(p):
-		case line.Takes(rd.Adds, p) || line.Takes(rd.Updates, p):
+		case l.Adds(p) || l.Updates(p):
 			takes = append(takes, p)
 		default:
 			rest = append(rest, p)

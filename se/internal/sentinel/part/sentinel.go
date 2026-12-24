@@ -77,19 +77,29 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				if err != nil {
 					return []line.Entry{unseen("commit", err, "git show --stat")}
 				}
-				return checks.LineTakes(x, o.untracked, o.changed, rd, a.Session)
+				var out []line.Entry
+				for _, t := range checks.LineTakes(x, o.untracked, o.changed, names(rd), a.Session) {
+					out = append(out, line.Entry{Rule: t.Rule, Cause: t.Cause, Remedy: t.Remedy})
+				}
+				return out
 			}
 			p.Home = func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
 				if err != nil {
 					return "", ""
 				}
-				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
+				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, names(rd)) // Git that does not answer stops the commit itself
 				return cause, remedy
 			}
 		}
 		return p, done
 	}), nil
+}
+
+// names gives what the commit of the shell line rd takes beside what is staged.
+func names(rd line.Reading) checks.Named {
+	takes := func(adds []string) func(string) bool { return func(p string) bool { return line.Takes(adds, p) } }
+	return checks.Named{Adds: takes(rd.Adds), Updates: takes(rd.Updates), Forced: rd.Forced}
 }
 
 // unseen says that nobody looked at the files of the act, for Git did not answer; look is the command that shows them. It warns.
