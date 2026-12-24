@@ -58,17 +58,11 @@ func readRPC(line []byte) (m rpc, answer bool, e *rpcError) {
 	return m, true, nil
 }
 
-// reply is the JSON-RPC answer to the request id: the result, or the error. An error to a message whose id could
+// reply is the JSON-RPC answer to the request ID: the result, or the error. An error to a message whose id could
 // not be read has no id.
-func reply(id json.RawMessage, result any, e *rpcError) map[string]any {
-	r := map[string]any{"jsonrpc": "2.0"}
-	if id != nil {
-		r["id"] = id
-	}
-	if e != nil {
-		r["error"] = e
-	} else {
-		r["result"] = result
-	}
-	return r
+type reply struct {
+	Error   *rpcError       `json:"error,omitempty"`
+	ID      json.RawMessage `json:"id,omitempty"`
+	JSONRPC string          `json:"jsonrpc"`
+	Result  any             `json:"result,omitempty"`
 }

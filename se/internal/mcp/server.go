@@ -111,7 +111,7 @@ func (s Server) Serve(in io.Reader, out io.Writer) error {
 		if e == nil {
 			result, e = s.serve(m, enc.Encode)
 		}
-		if err := enc.Encode(reply(m.ID, result, e)); err != nil {
+		if err := enc.Encode(reply{e, m.ID, "2.0", result}); err != nil {
 			return fmt.Errorf("cannot answer the MCP client: %w", err)
 		}
 	}

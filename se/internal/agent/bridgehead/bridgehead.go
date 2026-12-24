@@ -111,7 +111,10 @@ func (p Place) typed(ev sio.Event, env map[string]string) sio.Answer {
 // and at a start who SE is, its state and the step context (AB1.4).
 func (p Place) session(ev sio.Event, env map[string]string) sio.Answer {
 	s, _ := session(ev, env)
-	written := write(p.Hub, s)
+	h, err := port(p.Hub)
+	if err == nil {
+		err = h.Write(EventsName, s)
+	}
 	a := with(p.work(ev, env), identify(ev, env, p.Files))
 	if ev.Kind != "session-start" {
 		return a
@@ -120,7 +123,7 @@ func (p Place) session(ev sio.Event, env map[string]string) sio.Answer {
 	if p.Hub == nil && p.project() {
 		a = with(a, unfinished("SessionStart", noHub, ev))
 	}
-	if written == nil {
+	if err == nil { // the hub takes what the session says, so it can say what it knows
 		a = with(with(a, p.restate(ev, env)), p.guide(ev))
 	}
 	if p.Files != nil {
@@ -302,15 +305,6 @@ func port(h sio.Hub) (sio.HubPort, error) {
 			"the hub opens the workspace of each session", "run se status in the project; it starts or joins the hub")
 	}
 	return h.Port(Instance)
-}
-
-// write writes the session message on session/events.
-func write(h sio.Hub, s *msg.Session) error {
-	p, err := port(h)
-	if err != nil {
-		return err
-	}
-	return p.Write(EventsName, s)
 }
 
 // How long a tool call waits for a sentinel that starts, and how often it asks: well under the wait of the hook.
