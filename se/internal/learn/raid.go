@@ -9,13 +9,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
-	"se/internal/cli"
-	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
 )
@@ -24,8 +21,6 @@ const (
 	raidPath   = "docs/raid.md" // the RAID register (C09)
 	raidFormat = "raid/1"       // C41
 	raidFolder = "raid"         // the entries that are a file each, from the template se-std/item/raid
-	raidUsage  = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
-	closeUsage = `se raid close <id> --reason "<why>"`
 	// closedHead heads the list of closed entries below the table: "- R46 closed 2026-12-09 by person: <why>".
 	closedHead = "## Closed"
 	// highImpact: a risk of this impact or more needs a tripwire (C09 error 1) and is a high risk for a release.
@@ -48,111 +43,6 @@ func prefix(kind string) string {
 	return map[string]string{"risk": "R", "assumption": "A", "issue": "I", "dependency": "D"}[kind]
 }
 
-// Raid is `se raid add <type> "<entry>" --p 3 --i 3 --tripwire "..."` (C09): it adds one row to docs/raid.md,
-// with the next id of its type ("R46 added"), after the rows there and the files in raid/. A risk names its probability and impact (1 to 5); a risk with
-// impact 4 or more needs a tripwire. The source is the caller's chat, else the person. Only in an SE project:
-// outside one, foreign is the se new that makes the place one (state.NewRemedy); "" in an SE project.
-func Raid(x sio.IO, args []string, foreign string, gate Gate) cli.Answer {
-	if foreign != "" {
-		return cli.Refuse(errid.StateForeign, "foreign project: SE keeps no RAID register here", foreign)
-	}
-	if len(args) > 0 && args[0] == "close" {
-		return closeRaid(x, args[1:])
-	}
-	if len(args) == 0 || args[0] != "add" {
-		return cli.Refuse(errid.CliUsage, "se raid knows add and close", raidUsage+"; "+closeUsage)
-	}
-	e, a := parseRaid(x, args[1:], gate)
-	if a.Kind != cli.Done {
-		return a
-	}
-	filed, _, err := filedRaid(x.Files)
-	if err != nil {
-		return cli.Fail(errid.StateWrite, "cannot give the entry a number ("+err.Error()+")", "check the files in "+raidFolder+"/, then se raid add again")
-	}
-	err = x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
-		rows, _, err := readRaid(old)
-		if err != nil {
-			return nil, err
-		}
-		top := 0
-		for _, r := range append(rows, filed...) { // a number that a file has is taken too
-			if n, err := strconv.Atoi(strings.TrimPrefix(r[0], prefix(e[1]))); err == nil {
-				top = max(top, n)
-			}
-		}
-		e[0] = fmt.Sprintf("%s%d", prefix(e[1]), top+1)
-		if old == nil {
-			old = []byte("---\nformat: " + raidFormat + "\n---\n\n# RAID register\n\n" + columns().row() + "\n" +
-				strings.Repeat("|---", len(e)) + "|\n")
-		}
-		return insertRow(old, e.row()), nil
-	})
-	if id, cause, remedy, ok := api.AsRefusal(err); ok {
-		return cli.Refuse(id, cause, remedy)
-	}
-	if err != nil {
-		return cli.Fail(errid.StateWrite, "cannot add to "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid add again")
-	}
-	return cli.Result(e[0] + " added")
-}
-
-// parseRaid reads the type, the entry and the options of `se raid add`, or answers the refusal.
-func parseRaid(x sio.IO, args []string, gate Gate) (entry, cli.Answer) {
-	var e entry
-	refuse := func(cause string) (entry, cli.Answer) { return e, cli.Refuse(errid.LearnRaidEntry, cause, raidUsage) }
-	if len(args) == 0 {
-		return refuse("se raid add needs a type and an entry")
-	}
-	if prefix(args[0]) == "" {
-		near := cli.Closest(args[0], []string{"assumption", "dependency", "issue", "risk"})
-		return e, cli.Refuse(errid.LearnRaidEntry, "no RAID type "+args[0], "use "+strings.Join(near, " or "))
-	}
-	e[1] = args[0]
-	var words []string
-	for i := 1; i < len(args); i++ {
-		name, value, eq := strings.Cut(args[i], "=")
-		col := map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7, "--check": 8}[name]
-		switch {
-		case col > 0 && eq: // --p=3
-		case col > 0 && i+1 < len(args):
-			i++
-			value = args[i]
-		case col > 0:
-			return refuse(name + " needs a value")
-		case strings.HasPrefix(args[i], "-"):
-			return refuse("unknown option " + name)
-		default:
-			words = append(words, args[i])
-			continue
-		}
-		e[col] = strings.Join(strings.Fields(value), " ")
-	}
-	e[2] = strings.Join(strings.Fields(strings.Join(words, " ")), " ")
-	if e[2] == "" {
-		return refuse("the entry has no text")
-	}
-	wrong, err := gate(e.instance(""))
-	if err != nil {
-		return e, cli.Fail(errid.LearnRaidTemplate, "cannot read the template of a RAID entry ("+err.Error()+")", "RUNME setup repair")
-	}
-	if len(wrong) > 0 {
-		return e, refusedRaid(e, wrong)
-	}
-	if e[7] == "" {
-		e[7] = source(x)
-	}
-	return e, cli.Result("")
-}
-
-// source names the caller: its chat, or the session that started it, else the person.
-func source(x sio.IO) string {
-	if s := x.Harness.Starter(x.Env); s != "" {
-		return "chat " + s
-	}
-	return x.Harness.Caller(x.Env).Said()
-}
-
 // uncoded gives the lines with an empty one for each of a block of code: what stands there is quoted, and no entry. open is the line, from 1,
 // of a block that never ends; 0: none.
 func uncoded(lines []string) (out []string, open int) {
@@ -164,110 +54,6 @@ func uncoded(lines []string) (out []string, open int) {
 		}
 	}
 	return out, fence.Open()
-}
-
-// insertRow puts the row after the last line of the table, so a list of closed entries below it stays below.
-func insertRow(b []byte, row string) []byte {
-	lines := strings.SplitAfter(string(b), "\n")
-	at := len(lines)
-	read, _ := uncoded(lines)
-	for i := len(lines) - 1; i >= 0; i-- {
-		if n := len(cellsOf(read[i])); n == len(entry{}) || n == len(entry{})-1 {
-			at = i + 1
-			break
-		}
-	}
-	return insert(lines, at, row)
-}
-
-// insert puts the line l before lines[at] and changes nothing else: l has the line end of the file, and a file with none at
-// its end keeps none.
-func insert(lines []string, at int, l string) []byte {
-	eol := keep.EOL(strings.Join(lines, ""))
-	if at > 0 && !strings.HasSuffix(lines[at-1], "\n") { // behind the last line
-		l = eol + strings.ReplaceAll(l, "\n", eol)
-	} else {
-		l = strings.ReplaceAll(l, "\n", eol) + eol
-	}
-	return []byte(strings.Join(lines[:at], "") + l + strings.Join(lines[at:], ""))
-}
-
-// insertClosed puts the line of a closed entry behind the last one of the list of closed entries, which is made at the end
-// of the file when there is none.
-func insertClosed(b []byte, l string) []byte {
-	lines := strings.SplitAfter(string(b), "\n")
-	read, _ := uncoded(lines)
-	at := slices.IndexFunc(read, func(l string) bool { return strings.TrimSpace(l) == closedHead })
-	if at < 0 {
-		for at = len(lines); at > 0 && strings.TrimSpace(lines[at-1]) == ""; at-- {
-		}
-		return insert(lines, at, "\n"+closedHead+"\n\n"+l)
-	}
-	last := -1
-	for i := at + 1; i < len(lines) && !strings.HasPrefix(read[i], "## "); i++ {
-		if strings.HasPrefix(read[i], "- ") || last >= 0 && strings.HasPrefix(read[i], "  ") { // an entry, or its next line
-			last = i
-		}
-	}
-	if last < 0 {
-		return insert(lines, at+1, "\n"+l)
-	}
-	return insert(lines, last+1, l)
-}
-
-// closeRaid is `se raid close <id> --reason "<why>"` (C09 error 2): the entry is closed, with the date, the caller
-// and the reason in the list of closed entries below the table. A closed risk is no longer a high risk.
-func closeRaid(x sio.IO, args []string) cli.Answer {
-	if len(args) != 3 || args[1] != "--reason" || strings.TrimSpace(args[2]) == "" {
-		return cli.Refuse(errid.CliUsage, "se raid close takes an id and a reason", closeUsage)
-	}
-	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
-	if b, err := x.Files.Read(raidFolder + "/" + id + ".md"); err == nil && b != nil {
-		return cli.Refuse(errid.LearnRaidUnknown, id+" is a file of its own, no row of "+raidPath,
-			"write in "+raidFolder+"/"+id+".md: state: 'closed: "+strings.ReplaceAll(why, "'", "''")+"'")
-	}
-	var refusal cli.Answer
-	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
-		rows, closed, err := readRaid(old)
-		if err != nil {
-			return nil, err
-		}
-		ids := make([]string, len(rows))
-		for i, r := range rows {
-			ids[i] = r[0]
-		}
-		switch {
-		case !slices.Contains(ids, id) && len(ids) == 0:
-			refusal = cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "add it with se raid add")
-			return nil, nil
-		case !slices.Contains(ids, id):
-			refusal = cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "use "+strings.Join(cli.Closest(id, ids), " or "))
-			return nil, nil
-		case closed[id]:
-			refusal = cli.Refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
-			return nil, nil
-		}
-		return insertClosed(old, fmt.Sprintf("- %s closed %s by %s: %s", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil
-	})
-	if id, cause, remedy, ok := api.AsRefusal(err); ok {
-		return cli.Refuse(id, cause, remedy)
-	}
-	if err != nil {
-		return cli.Fail(errid.StateWrite, "cannot close "+id+" in "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid close again")
-	}
-	if refusal.Kind == cli.Refusal {
-		return refusal
-	}
-	return cli.Result(id + " closed")
-}
-
-// row is the entry as one Markdown table row; a "|" in a cell is escaped.
-func (e entry) row() string {
-	out := make([]string, len(e))
-	for i, c := range e {
-		out[i] = strings.ReplaceAll(c, "|", `\|`)
-	}
-	return "| " + strings.Join(out, " | ") + " |"
 }
 
 // readRaid reads the register (raid/1): the format line of its front matter, the rows of its table and the ids in

@@ -395,14 +395,6 @@ const (
 	LanguageNew known = "chk-109"
 	// LearnBenchFailed: The benchmark could not time its task with the agent.
 	LearnBenchFailed known = "lrn-012"
-	// LearnRaidClosed: This entry of the list of risks is closed already.
-	LearnRaidClosed known = "lrn-015"
-	// LearnRaidEntry: The entry for the list of risks lacks something, or has a wrong value.
-	LearnRaidEntry known = "lrn-013"
-	// LearnRaidTemplate: SE cannot read its own form of an entry for the list of risks.
-	LearnRaidTemplate known = "lrn-022"
-	// LearnRaidUnknown: The list of risks has no entry of this number.
-	LearnRaidUnknown known = "lrn-014"
 	// LearnReportIncomplete: The report on the notes still has empty fields, so the retro cannot use it.
 	LearnReportIncomplete known = "lrn-001"
 	// LearnRetroAnswer: The answer does not fit the decision, so SE did not write it.
@@ -1331,16 +1323,12 @@ func Errors() []Entry {
 		{ID: NotesReportIncomplete, Name: "notes.report.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesReportIssue, Name: "notes.report.issue", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnBenchFailed, Name: "learn.bench.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: LearnRaidEntry, Name: "learn.raid.entry", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: LearnRaidUnknown, Name: "learn.raid.unknown", Level: "error", Fixed: "what the command needs is not there"},
-		{ID: LearnRaidClosed, Name: "learn.raid.closed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroFailed, Name: "learn.retro.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroNone, Name: "learn.retro.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroDecision, Name: "learn.retro.decision", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroAnswer, Name: "learn.retro.answer", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRetroUnanswered, Name: "learn.retro.unanswered", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: LearnRetroFinding, Name: "learn.retro.finding", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: LearnRaidTemplate, Name: "learn.raid.template", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: NotesUnknown, Name: "notes.unknown", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: PagesUnknown, Name: "pages.unknown", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: PagesChoice, Name: "pages.choice", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

@@ -43,7 +43,6 @@ func shellSmoke() map[string][]string {
 		"note done":                 {"n-000000000000", "--why", "it is worked in"},
 		"pre-push":                  {},
 		"push":                      {},
-		"raid":                      {"add", "risk", "the pump is late", "--p", "2", "--i", "3"},
 		"requirements":              {"kind: functional"},
 		"retro":                     {},
 		"release":                   {},

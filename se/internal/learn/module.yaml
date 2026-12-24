@@ -72,13 +72,6 @@ commands:
     help: Times each use of SE. With --agent it times a fixed task of your agent. With --live your agent runs twice in a scratch project, as an overhaul does - a clean start, and a small change that lands. That costs the tokens of two small runs.
     words: '[--agent | --live]'
     replaces: ["time SE with a clock"]
-  - name: raid
-    purpose: add or close an entry of the RAID register docs/raid.md
-    by-hand: {free: "it adds and closes an entry, and only an edit changes the words of one"}
-    places:
-      shell: writes the entry
-    words: 'add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>'
-    replaces: ["edit the list of risks by hand"]
   - name: retro answer
     purpose: write the person's answers into the report of the retro
     replaces: ["copy the answers of the person into the report of the retro"]
@@ -121,6 +114,7 @@ parameters:
     help: the paths that the overhaul does not measure, such as docs/**, with commas between them
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [13, 14, 15, 22]
 errors:
   - id: lrn-001
     name: learn.report-incomplete
@@ -193,24 +187,6 @@ errors:
     remedy: check that the agent runs by itself, then run se bench --agent again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-013
-    name: learn.raid.entry
-    description: The entry for the list of risks lacks something, or has a wrong value.
-    remedy: add what the line names; the line shows the form
-    level: error
-    fixed: the request lacks what SE needs to do it
-  - id: lrn-014
-    name: learn.raid.unknown
-    description: The list of risks has no entry of this number.
-    remedy: use the number that the line proposes; docs/raid.md has the list
-    level: error
-    fixed: what the command needs is not there
-  - id: lrn-015
-    name: learn.raid.closed
-    description: This entry of the list of risks is closed already.
-    remedy: nothing to do
-    level: error
-    fixed: the command stopped here, and nothing after it ran
   - id: lrn-016
     name: learn.retro.failed
     description: The retro could not finish.
@@ -247,12 +223,6 @@ errors:
     remedy: repair each one that the line names, then hand all of them in again
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-022
-    name: learn.raid.template
-    description: SE cannot read its own form of an entry for the list of risks.
-    remedy: run RUNME setup repair
-    level: error
-    fixed: SE cannot read what it needs
   - id: lrn-023
     name: notes.unknown
     description: No open note has the number that you gave, or nothing says what became of it.

@@ -10,7 +10,6 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -122,8 +121,6 @@ func writers(t *testing.T) []writer {
 	const record = "---\nid: CR-00001\ntemplate: change-request\ntitle: \"An idea\"   # said twice\n\nmine: [a,b]\nstate: open\n---\n\n\nText.\n\n\n"
 	const item = "---\nid: F1\n\n# asked for\ntemplate: finding   # its form\nlist: [a,b]\nstate:   'open'\n---\nBody.  \n\n\n\ttabs\n"
 	const config = "# mine\nproject: {name: rig}\n\nlearn.x:   3   # three\n\n\n# the end\n"
-	const raid = "---\nformat: raid/1\nmine: x\n---\n\nWords.\n\n" + "| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n" +
-		"| I1 | issue | one | | | | | me | |\n\nBetween.\n\n## Closed\n\n- I0 closed 2026-12-01 by me: done\n\n## Mine\n\nLast words.\n\n\n"
 	const trust = "# mine\nproject: {name: rig}\n\ncomponents:\n  acme:\n    remote:   r   # ours\n    version: v1.0.0\n\n# the end\n"
 	one := func(o, n string) (a, b [2]string) { return [2]string{o}, [2]string{n} }
 	add := func(name, p, file, old, now string, run func(x sio.IO) error) {
@@ -159,12 +156,6 @@ func writers(t *testing.T) []writer {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
 			return sedoc.SetTrust(b, "acme", sedoc.Trust{Version: "v1.0.0", Hash: "ab"})
 		})
-	})
-	add("se raid add", "docs/raid.md", raid, "| me | |\n", "| me | |\n| I2 | issue | two |  |  |  |  | you |  |\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"add", "issue", "two", "--source", "you"}, "", checks.RaidGate))
-	})
-	add("se raid close", "docs/raid.md", raid, "by me: done\n", "by me: done\n- I1 closed 2026-12-23 by person: over\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, "", checks.RaidGate))
 	})
 	add("se change enter", "docs/changes/CR-1.md", strings.Replace(change, "enters: s2", "enters: 6.1", 1), "mine: 'x'\n", "mine: 'x'\nwhen: now\n", func(x sio.IO) error {
 		return said(state.Change(x, []string{"enter", "CR-1", "now"}, nil))

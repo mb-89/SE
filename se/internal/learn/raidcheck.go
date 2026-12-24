@@ -8,13 +8,10 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"se/internal/cli"
-	"se/internal/errid"
 )
 
-// This file holds an entry of the RAID register to its template, se-std/item/raid (PS2.8): for se raid add, and for the check
-// of a register that somebody edited by hand (RaidProblems).
+// This file holds an entry of the RAID register to its template, se-std/item/raid (PS2.8), for a person writes
+// the register by hand (RaidProblems).
 
 // RaidPath is the file of the register.
 const RaidPath = raidPath
@@ -60,26 +57,6 @@ func (e entry) instance(state string) map[string]any {
 	return inst
 }
 
-// refusedRaid gives the refusal of se raid add for the errors of the gate, in the words of the command.
-func refusedRaid(e entry, errs []Wrong) cli.Answer {
-	at := func(missing bool, paths ...string) bool {
-		return slices.ContainsFunc(errs, func(x Wrong) bool { return x.Missing == missing && slices.Contains(paths, x.Path) })
-	}
-	for _, c := range []int{3, 4} {
-		if at(false, "/"+fields()[c]) {
-			return cli.Refuse(errid.LearnRaidEntry, columns()[c]+" "+e[c]+" is not 1 to 5", raidUsage)
-		}
-	}
-	switch {
-	case at(true, "/probability", "/impact"):
-		return cli.Refuse(errid.LearnRaidEntry, "a risk needs its probability and impact (--p, --i)", raidUsage)
-	case at(true, "/tripwire"):
-		return cli.Refuse(errid.LearnRaidEntry, fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
-			`add --tripwire "<the sign that it comes true>"`)
-	}
-	return cli.Refuse(errid.LearnRaidEntry, "the entry has a wrong field: "+errs[0].Path+" is "+errs[0].Observed, raidUsage)
-}
-
 // closedLine is a line of the closed entries: "- R46 closed 2026-12-09 by person: <why>".
 var closedLine = regexp.MustCompile(`^- (\S+) closed (\d{4}-\d{2}-\d{2}) by (\S.*?):(?:\s+(.*))?$`)
 
@@ -114,7 +91,7 @@ func RaidProblems(b []byte, gate Gate) ([]Problem, error) {
 			case l == "":
 			case m == nil || !isDay(m[2]):
 				add(n, "the line of a closed entry is not \"- <id> closed <YYYY-MM-DD> by <who>: <why>\", with a real day: "+short(l),
-					"write it in that form, or take it out and run se raid close <id> --reason \"<why>\"")
+					"write it in that form, or take it out")
 			default:
 				closings = append(closings, closing{m[1], strings.TrimSpace(m[4]), n})
 			}

@@ -836,7 +836,7 @@ errors:
   - id: chk-116
     name: stored.entry
     description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
-    remedy: correct the entry as the finding says, or let se raid write it
+    remedy: correct the entry as the finding says
     level: error
     expects: each entry of a stored file holds what its template allows
   - id: chk-117

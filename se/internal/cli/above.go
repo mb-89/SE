@@ -44,7 +44,7 @@ func reachOf(words []string) reach {
 		return ofOne
 	case "id", "mode":
 		return ofOneIf
-	case "bench", "change", "config", "doc", "fits", "form", "next", "note", "push", "raid", "release", "requirements", "retro", "snapshot", "state",
+	case "bench", "change", "config", "doc", "fits", "form", "next", "note", "push", "release", "requirements", "retro", "snapshot", "state",
 		"step", "test", "trace", "trust":
 		return ofOne
 	}
