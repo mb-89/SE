@@ -32,7 +32,7 @@ type Entry struct {
 	Named    string         `json:"named,omitempty"`     // the ID that the front matter names, also when it cannot be read
 }
 
-// hashOf gives the hash of the bytes of a file, and "" for no file.
+// HashOf gives the hash of the bytes of a file, and "" for no file.
 func HashOf(b []byte) string {
 	if b == nil {
 		return ""
@@ -41,7 +41,7 @@ func HashOf(b []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
-// parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
+// Parse reads the bytes of the Markdown file at p into an entry. Bad front matter gives an entry with its
 // problem, so that a check can report it (IT1.5).
 func Parse(p string, data []byte) Entry {
 	e := Entry{Path: p, ID: strings.TrimSuffix(path.Base(p), ".md"), Hash: HashOf(data)}

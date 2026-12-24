@@ -61,7 +61,7 @@ func CheckText(p string, text []byte, docs *sedoc.Service) []msg.Finding {
 	return CheckItem(docs, e, t, err)
 }
 
-// unreadable is the finding of front matter that cannot be read.
+// Unreadable is the finding of front matter that cannot be read.
 func Unreadable(p, problem string) msg.Finding {
 	return NewFinding(RuleUnreadable, RuleUnreadable+"@"+p, p, "the front matter of "+p+" is not YAML: "+problem,
 		"the front matter of every item is YAML", "fix the front matter of "+p)
@@ -94,7 +94,7 @@ func asMade(t *sedoc.Template, e Entry) (fields map[string]any, draft bool) {
 	return fields, draft
 }
 
-// checkItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
+// CheckItem gives the template findings of one entry under its template t of docs, in the words of the findings on fields; err
 // says why it has none.
 func CheckItem(docs *sedoc.Service, e Entry, t *sedoc.Template, err error) []msg.Finding {
 	if err != nil {
@@ -212,7 +212,7 @@ func fieldFindings(p, template string, errs []sedoc.Error, line func(field strin
 	return out
 }
 
-// finding builds one finding of the index (Q5: cause, expectation, remedy, link).
+// NewFinding builds one finding of the items (Q5: cause, expectation, remedy, link).
 func NewFinding(rule, id, p, cause, expectation, remedy string) msg.Finding {
 	return msg.Finding{ID: id, Rule: rule, Severity: "error", Path: p, Cause: cause, Expectation: expectation,
 		Remedy: remedy, Link: "se help " + rule}

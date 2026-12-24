@@ -7,12 +7,14 @@ import (
 	"slices"
 	"strings"
 
+	"go.yaml.in/yaml/v3"
+
 	"se/internal/keep"
 	"se/internal/sedoc"
 	"se/internal/vc"
 )
 
-// This file reads the requirements of the pages, with their texts. What defines an ID is one rule: Parts (ids.go) takes
+// This file reads the requirements of the pages, with their texts. What defines an ID is one rule: Parts (parts.go) takes
 // the requirements from here, and both take the head of a table and the record from isIDColumn and aRecord.
 
 // Requirement is one requirement: its ID, where it is, and its text on one line. Listed says that its place names it a
@@ -398,6 +400,7 @@ func IsRaid(ref string) bool { name, _ := sedoc.ItemName(ref); return name == "r
 // itemHead is what the front matter of a page says of the item that the page is.
 type itemHead struct {
 	id, state, title string
+	reason           string   // why the item is in the backlog
 	kind             string   // that of the template when the item names none
 	said             string   // its text, where the front matter has it (saidIn)
 	on               []string // the IDs that it serves or traces to
@@ -409,14 +412,16 @@ func headOf(b []byte) (h itemHead) {
 	head, _, _ := Fenced(string(b))
 	template, entry, from, raid := "", "", "", false
 	for l := range strings.Lines(head) {
-		k, v, _ := strings.Cut(l, ":")
-		switch v = strings.Trim(strings.TrimSpace(v), `"'`); k {
+		k, written, _ := strings.Cut(l, ":")
+		switch v := strings.Trim(strings.TrimSpace(written), `"'`); k {
 		case "kind":
 			h.kind = v
 		case "state":
 			h.state = v
 		case "title":
 			h.title = v
+		case "reason":
+			_ = yaml.Unmarshal([]byte(written), &h.reason)
 		case "type":
 			entry = v
 		case "template":

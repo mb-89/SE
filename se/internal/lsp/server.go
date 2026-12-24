@@ -549,18 +549,14 @@ func (c *session) open() {
 		}
 		c.mu.Lock()
 		f.space = sp
+		paths := sp.paths()
 		for _, d := range c.docs {
-			c.place(d)
-		}
-		c.mu.Unlock()
-		c.publishAll(sp, sp.paths())
-		c.mu.Lock()
-		for _, d := range c.docs {
-			if d.space == sp {
-				c.publish(sp, d.path)
+			if c.place(d); d.space == sp {
+				paths = append(paths, d.path)
 			}
 		}
 		c.mu.Unlock()
+		c.publishAll(sp, paths)
 	}
 }
 

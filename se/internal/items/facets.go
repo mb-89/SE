@@ -9,7 +9,7 @@ import (
 )
 
 // This file reads the facets that a requirement item has in its front matter (PS2.7). The ID of a facet is the ID of the
-// requirement, a dot and its letter. The rules between two facets are here, for the check of a template sees one field at a
+// requirement, a dot and its letter. The rules between two facets are in facetFindings, for the check of a template sees one field at a
 // time.
 
 // facet is one unit of a requirement as the front matter has it; Letter is "" where the requirement is one sentence.
