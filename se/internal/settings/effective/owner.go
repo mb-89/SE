@@ -20,6 +20,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/settings/components"
 )
 
 // FindingsName is the member of the findings family that holds the settings which are not in force.
@@ -238,7 +239,7 @@ func (o *Service) layers(files []file) (layers, error) {
 	var own []string
 	for _, f := range files {
 		if f.chat == "" && f.err == nil {
-			specs, _ := settings.ReadList(f.data, f.path) // what is wrong there is a finding of the setup
+			specs, _ := components.ReadList(f.data, f.path) // what is wrong there is a finding of the setup
 			for _, s := range specs {
 				own = append(own, s.Name)
 			}

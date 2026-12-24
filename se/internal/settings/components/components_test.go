@@ -1,4 +1,4 @@
-package settings
+package components
 
 import (
 	"slices"
@@ -12,6 +12,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 // world is a clone at /w/app with two remotes: origin on the owner a and alpha on the owner b. alpha sorts before
@@ -36,7 +37,7 @@ func newWorld(t *testing.T, seYAML string) *world {
 		}
 	}
 	w := &world{t: t, tree: tree, g: g, x: sio.IO{Files: tree, VCS: g}}
-	w.write(ProjectFile, seYAML)
+	w.write(settings.ProjectFile, seYAML)
 	return w
 }
 
@@ -52,7 +53,7 @@ func (w *world) write(p, s string) {
 func (w *world) release(owner, name, version, deps string) string {
 	fs := map[string]string{MarkFile: "name: " + name + "\nhelp: the " + name + " component\n"}
 	if deps != "" {
-		fs[ProjectFile] = deps
+		fs[settings.ProjectFile] = deps
 	}
 	return w.g.Release("/srv/"+owner+"/"+name+".git", "v"+version, fs)
 }
@@ -61,7 +62,7 @@ func (w *world) release(owner, name, version, deps string) string {
 func (w *world) workingCopy(dir, name, deps string) {
 	w.write("/w/"+dir+"/"+MarkFile, "name: "+name+"\n")
 	if deps != "" {
-		w.write("/w/"+dir+"/"+ProjectFile, deps)
+		w.write("/w/"+dir+"/"+settings.ProjectFile, deps)
 	}
 }
 
@@ -279,7 +280,7 @@ func TestLockMetIsNotResolvedAgain(t *testing.T) {
 	if p := w.pin(); w.lock().Components["obs"].Commit != id {
 		t.Fatalf("lock moved to %+v; the pin ^4.0 met 4.0.0 already", p.Items)
 	}
-	w.write(ProjectFile, "components:\n  obs: {version: \"^4.1\"}\n")
+	w.write(settings.ProjectFile, "components:\n  obs: {version: \"^4.1\"}\n")
 	w.pin()
 	if got := w.lock().Components["obs"]; got.Version != "4.2.0" || got.Commit != newer {
 		t.Fatalf("lock %+v, want 4.2.0: the new pin ^4.1 does not admit 4.0.0", got)
@@ -293,7 +294,7 @@ func TestEditableReplacesTheRelease(t *testing.T) {
 	w.pin()
 	before, _ := w.tree.Read(LockFile)
 	w.workingCopy("obs", "obs", "")
-	w.write(LocalFile, "components:\n  obs:\n    editable: ../obs\n")
+	w.write(settings.LocalFile, "components:\n  obs:\n    editable: ../obs\n")
 	p := w.pin()
 	clean(t, p)
 	if after, _ := w.tree.Read(LockFile); string(after) != string(before) {
@@ -312,7 +313,7 @@ func TestEditableDependenciesNotLocked(t *testing.T) {
 	w.release("a", "style", "2.0.0", "")
 	w.release("a", "vale", "1.0.0", "")
 	w.workingCopy("obs", "obs", "components:\n  vale: {version: \"^1.0\"}\n")
-	w.write(LocalFile, "components:\n  obs: {editable: ../obs}\n")
+	w.write(settings.LocalFile, "components:\n  obs: {editable: ../obs}\n")
 	p := w.pin()
 	clean(t, p)
 	if _, ok := planned(p, "vale"); !ok {
@@ -339,7 +340,7 @@ func TestEditableMeetsEveryPin(t *testing.T) {
 		t.Fatalf("without the tag, the pins conflict: want one refusal, got\n%s", says(p.Refused))
 	}
 	w.workingCopy("obs", "obs", "")
-	w.write(LocalFile, "components:\n  obs: {editable: ../obs}\n")
+	w.write(settings.LocalFile, "components:\n  obs: {editable: ../obs}\n")
 	p := w.plan()
 	clean(t, p)
 	if names(p) != "obs style" {
@@ -360,7 +361,7 @@ func TestEditablePathMissingRefused(t *testing.T) {
 			w := newWorld(t, "components:\n  obs: {version: \"^4.0\"}\n")
 			w.release("a", "obs", "4.0.0", "")
 			w.workingCopy("vale", "vale", "")
-			w.write(LocalFile, c.local)
+			w.write(settings.LocalFile, c.local)
 			p := w.plan()
 			if len(p.Refused) != 1 {
 				t.Fatalf("want one refusal:\n%s", says(p.Refused))
@@ -381,8 +382,8 @@ func TestEditablePathMissingRefused(t *testing.T) {
 // C-12: the tag lives only in se.local.yaml, which holds nothing else, is never committed, and names only
 // components of the tree.
 func TestEditableOnlyInLocalFile(t *testing.T) {
-	if !files.IsLocal(resolve.BuiltinTable().Local, LocalFile) {
-		t.Errorf("%s is not a machine-local path: Git could take it", LocalFile)
+	if !files.IsLocal(resolve.BuiltinTable().Local, settings.LocalFile) {
+		t.Errorf("%s is not a machine-local path: Git could take it", settings.LocalFile)
 	}
 	for _, c := range []struct {
 		name, se, local string
@@ -390,15 +391,15 @@ func TestEditableOnlyInLocalFile(t *testing.T) {
 		want            []string
 	}{
 		{name: "editable in se.yaml", se: "components:\n  obs: {version: \"^4.0\", editable: ../obs}\n",
-			want: []string{ProjectFile, "editable", LocalFile}},
+			want: []string{settings.ProjectFile, "editable", settings.LocalFile}},
 		{name: "another key in se.local.yaml", local: "rule:\n  links: off\n",
-			want: []string{LocalFile, "rule", ProjectFile}},
+			want: []string{settings.LocalFile, "rule", settings.ProjectFile}},
 		{name: "another field in se.local.yaml", local: "components:\n  obs: {editable: ../obs, version: \"^5\"}\n",
-			want: []string{LocalFile, "version"}},
+			want: []string{settings.LocalFile, "version"}},
 		{name: "tracked se.local.yaml", local: "components:\n  obs: {editable: ../obs}\n", commit: true,
-			want: []string{LocalFile, "git rm --cached"}},
+			want: []string{settings.LocalFile, "git rm --cached"}},
 		{name: "a name outside the tree", local: "components:\n  vale: {editable: ../vale}\n",
-			want: []string{"vale", ProjectFile}},
+			want: []string{"vale", settings.ProjectFile}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			se := c.se
@@ -410,7 +411,7 @@ func TestEditableOnlyInLocalFile(t *testing.T) {
 			w.workingCopy("obs", "obs", "")
 			w.workingCopy("vale", "vale", "")
 			if c.local != "" {
-				w.write(LocalFile, c.local)
+				w.write(settings.LocalFile, c.local)
 			}
 			if c.commit {
 				if _, err := w.g.CommitAll("by hand", false); err != nil {
@@ -437,7 +438,7 @@ func TestSEEditableInItsOwnClone(t *testing.T) {
 	w := newWorld(t, "components:\n  obs: {version: \"^4.0\"}\n")
 	w.release("a", "obs", "4.0.0", "")
 	w.write(MarkFile, "name: se\n")
-	w.write(LocalFile, "components:\n  se: {editable: .}\n")
+	w.write(settings.LocalFile, "components:\n  se: {editable: .}\n")
 	p := w.plan()
 	clean(t, p)
 	if it, ok := planned(p, "se"); !ok || !it.Editable || it.Path != root {
@@ -495,7 +496,7 @@ func TestLockFileShape(t *testing.T) {
 
 // TF2: an entry with a hash is a tool file, which the module toolfile reads: it is no component to install and no fault.
 func TestAToolFileIsNoComponentToInstall(t *testing.T) {
-	list, probs := ReadList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), ProjectFile)
+	list, probs := ReadList([]byte("components:\n  flow: {source: .flow/flow.html, version: 0.1.0, sha256: ab}\n  a: {version: ^1.0}\n"), settings.ProjectFile)
 	if len(probs) != 0 || len(list) != 1 || list[0].Name != "a" {
 		t.Errorf("%+v %v; want a alone, and no problem", list, probs)
 	}

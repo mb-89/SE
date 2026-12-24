@@ -21,6 +21,7 @@ import (
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
+	"se/internal/settings/components"
 )
 
 // machine is a Linux machine with apt, the harness claude and the default release source.
@@ -40,9 +41,9 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 
 // ownTags are the tags of the settings themselves, as app.Editable gives them to the program.
 func ownTags() Tags {
-	return Tags{Read: settings.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
+	return Tags{Read: settings.Tags, Set: components.SetEditable, Drop: components.DropEditable, Run: components.RunOf, On: components.On,
 		Folders: func(x sio.IO, root string) (out []Folder, _ []*msg.Refusal) {
-			plan := settings.Editable(x, root)
+			plan := components.Editable(x, root)
 			for _, it := range plan.Items {
 				out = append(out, Folder{it.Name, it.Path})
 			}

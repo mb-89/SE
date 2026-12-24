@@ -165,7 +165,7 @@ func Find(p string, src []byte, of Project) []Place {
 		case *ast.CompositeLit:
 			s.byHand(n)
 		case *ast.SelectorExpr:
-			if x, ok := n.X.(*ast.Ident); ok && x.Obj == nil && s.imports[x.Name] == idPath && !slices.Contains([]string{"ID", "Name", "Text", "Entry", "Entries", "Rules", "Errors"}, n.Sel.Name) && s.in != msgPath && !(n.Sel.Name == "Read" && strings.HasSuffix(path.Dir(p), "internal/settings")) &&
+			if x, ok := n.X.(*ast.Ident); ok && x.Obj == nil && s.imports[x.Name] == idPath && !slices.Contains([]string{"ID", "Name", "Text", "Entry", "Entries", "Rules", "Errors"}, n.Sel.Name) && s.in != msgPath && !(n.Sel.Name == "Read" && strings.HasSuffix(path.Dir(p), "internal/settings/effective")) &&
 				!s.Registered(n.Sel.Name) {
 				s.place(n, "no module registers the error "+x.Name+"."+n.Sel.Name, Register)
 			}

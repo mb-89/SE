@@ -12,6 +12,7 @@ imports:
     - internal/sentinel
     - internal/sentinel/line
     - internal/settings
+    - internal/settings/effective
     - internal/state
     - internal/work
     - internal/work/state
@@ -100,6 +101,7 @@ imports:
     - internal/sedoc
     - internal/sentinel/part
     - internal/settings
+    - internal/settings/effective
     - internal/state
     - internal/testsel
     - internal/testsel/part

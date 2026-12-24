@@ -1,6 +1,9 @@
+// Package settings holds what others read of the settings: their names, the settings files as they are written, and the
+// settings in force. Their owner is the package effective, and the components of a project stand in the package components.
 package settings
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -106,4 +109,15 @@ func Closest(keys []string, name string) []string {
 // comes with one, when somebody turns it down.
 func NeedsReason(v, def any, why string) bool {
 	return def == block && fmt.Sprint(v) != fmt.Sprint(def) && strings.TrimSpace(why) == ""
+}
+
+// Look asks the owner of the settings over the port p to look at the settings files: an edit of a moment ago holds then.
+// With no owner the settings stay as they were written last, and a reader of them says that nobody writes them.
+func Look(p sio.HubPort) error {
+	_, err := p.Call(GetName, &msg.Request{Kind: GetName, Args: map[string]any{"query": "project.name"}, Actor: "agent"})
+	var r *msg.Refusal
+	if errors.As(err, &r) && r.ID == errid.HubUnanswered {
+		return nil
+	}
+	return err
 }

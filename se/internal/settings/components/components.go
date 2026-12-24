@@ -3,7 +3,7 @@
 // chooses the release its pin admits, keeps the choice in se.lock, and gives the install plan. It installs nothing:
 // only `RUNME setup` installs (IN1.8). The design is old SE's docs/components.md, in YAML (DEC-U11).
 
-package settings
+package components
 
 import (
 	"cmp"
@@ -22,18 +22,17 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // The files of the components (DEC-U11).
 const (
-	// LocalFile is the clone's own file: the editable tags. Git never takes it (files.Local).
-	LocalFile = sio.LocalFile
 	// LockFile holds the release each pin chose. It is committed.
 	LockFile = "se.lock"
 	// MarkFile marks a release, or a working copy, as a component.
 	MarkFile = "component.yaml"
 	// Owner is the element that writes se.lock.
-	Owner = ModuleName
+	Owner = settings.ModuleName
 	// self is SE: an entry of every tree, so SE's own clone can run SE from its working tree (Story 9).
 	self = "se"
 )
@@ -74,7 +73,7 @@ func Components(x sio.IO, root string) Plan {
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}
 	}
-	tags, probs := readLocal(x)
+	tags, probs := settings.Tags(x)
 	r.editable = tags
 	plan := r.run()
 	plan.Refused = append(probs, plan.Refused...)
@@ -84,7 +83,7 @@ func Components(x sio.IO, root string) Plan {
 // Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
 // the project, or of another editable component, names. It asks no remote.
 func Editable(x sio.IO, root string) Plan {
-	tags, probs := readLocal(x)
+	tags, probs := settings.Tags(x)
 	r := &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), editable: tags, here: true}
 	plan := Plan{}
 	if len(tags) > 0 {
@@ -182,8 +181,8 @@ func ReadList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 				ok = false
 				probs = append(probs, msg.Refuse(errid.SettingsLocalEditable,
 					where+" tags "+name+" editable",
-					"the editable tag is per clone: it goes into "+LocalFile+", which Git never takes",
-					"move editable of "+name+" from "+where+" to "+LocalFile))
+					"the editable tag is per clone: it goes into "+settings.LocalFile+", which Git never takes",
+					"move editable of "+name+" from "+where+" to "+settings.LocalFile))
 			default:
 				ok = false
 				probs = append(probs, bad("the entry "+name+" has the field "+f)...)
@@ -198,60 +197,6 @@ func ReadList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 		}
 	}
 	return out, probs
-}
-
-// readLocal reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
-func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
-	data, err := x.Files.Read(LocalFile)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
-	only := "only components.<name>.editable: <path> (the per-clone tags)"
-	if err != nil {
-		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be read: "+err.Error(), LocalFile+
-			" is readable", "check the file's rights; until then every component comes from its release")}
-	}
-	if x.VCS == nil { // the caller has no Git: the setup, which has it, refuses a tracked file
-	} else if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
-		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsLocalTracked, "Git tracks "+LocalFile,
-			LocalFile+" is per clone and never committed: its paths are true on one machine only",
-			"git rm --cached "+LocalFile+", add it to .gitignore, and commit that")}
-	}
-	var top map[string]any
-	if err := yaml.Unmarshal(data, &top); err != nil {
-		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsFileForm, LocalFile+" is no YAML map: "+phrase.YAMLCause(err), LocalFile+
-			" holds "+only, "fix the line the cause names in "+LocalFile)}
-	}
-	tags := map[string]string{}
-	var probs []*msg.Refusal
-	for _, k := range slices.Sorted(maps.Keys(top)) {
-		if k != "components" {
-			probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+" sets "+k, LocalFile+" holds "+only,
-				"move "+k+" to "+ProjectFile+" (or set it for this chat with cfg set), and remove it from "+LocalFile))
-			continue
-		}
-		comps, _ := top[k].(map[string]any)
-		for _, name := range slices.Sorted(maps.Keys(comps)) {
-			entry, _ := comps[name].(map[string]any)
-			for _, f := range slices.Sorted(maps.Keys(entry)) {
-				if f != "editable" {
-					probs = append(probs, msg.Refuse(errid.SettingsLocalKey, LocalFile+": the entry "+name+" has the field "+f,
-						LocalFile+" holds "+only,
-						"set "+f+" of "+name+" in "+ProjectFile+", and remove it from "+LocalFile))
-				}
-			}
-			p, ok := entry["editable"].(string)
-			if !ok || p == "" {
-				if _, has := entry["editable"]; has || len(entry) == 0 {
-					probs = append(probs, msg.Refuse(errid.SettingsLocalPath, LocalFile+": the entry "+name+" has no path",
-						"editable: <path> of the working copy", "write the path, or remove the entry "+name))
-				}
-				continue
-			}
-			tags[name] = p
-		}
-	}
-	return tags, probs
 }
 
 // use is one pin on a name, from one place of the tree.
@@ -311,12 +256,12 @@ func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
 
 // run resolves the root's list, with the editable tags when the resolver has them.
 func (r *resolver) run() Plan {
-	data, err := r.x.Files.Read(ProjectFile)
+	data, err := r.x.Files.Read(settings.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return Plan{Refused: []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, ProjectFile+" cannot be read: "+err.Error(),
-			ProjectFile+" at the top of the project is readable", "check the file's rights")}}
+		return Plan{Refused: []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, settings.ProjectFile+" cannot be read: "+err.Error(),
+			settings.ProjectFile+" at the top of the project is readable", "check the file's rights")}}
 	}
-	list, probs := ReadList(data, ProjectFile)
+	list, probs := ReadList(data, settings.ProjectFile)
 	for range 20 { // each start again adds a pin to a name, so it ends; 20 is far above a real tree
 		r.chosen, r.plan = map[string]*choice{}, Plan{}
 		if !r.walk(list, []string{r.name}, true) {
@@ -382,13 +327,13 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 			continue
 		}
 		c.v, _ = parseVersion("v" + c.item.Version)
-		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, ProjectFile)
+		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, settings.ProjectFile)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
-			r.refuse(errid.SettingsComponentRelease, s.Name+" v"+c.item.Version+": its "+ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
+			r.refuse(errid.SettingsComponentRelease, s.Name+" v"+c.item.Version+": its "+settings.ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
 				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
 			continue
 		}
-		sub, probs := ReadList(deps, s.Name+" v"+c.item.Version+"'s "+ProjectFile)
+		sub, probs := ReadList(deps, s.Name+" v"+c.item.Version+"'s "+settings.ProjectFile)
 		r.plan.Refused = append(r.plan.Refused, probs...)
 		if r.walk(sub, append(slices.Clone(via), s.Name), false) {
 			return true
@@ -410,20 +355,20 @@ func (r *resolver) fromWorkingCopy(s Spec, u use, written string) bool {
 	if abs == filepath.ToSlash(r.root) { // the root itself (SE in its own clone): its list is the root's
 		return false
 	}
-	data, err := r.x.Files.Read(abs + "/" + ProjectFile)
+	data, err := r.x.Files.Read(abs + "/" + settings.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		r.refuse(errid.SettingsComponentCopy, s.Name+" (editable "+written+"): its "+ProjectFile+" cannot be read: "+err.Error(),
+		r.refuse(errid.SettingsComponentCopy, s.Name+" (editable "+written+"): its "+settings.ProjectFile+" cannot be read: "+err.Error(),
 			"the working copy is readable", "check the folder's rights")
 		return false
 	}
-	sub, probs := ReadList(data, s.Name+" (editable "+written+")'s "+ProjectFile)
+	sub, probs := ReadList(data, s.Name+" (editable "+written+")'s "+settings.ProjectFile)
 	r.plan.Refused = append(r.plan.Refused, probs...)
 	return r.walk(sub, append(slices.Clone(u.via), s.Name+" (editable "+written+")"), false)
 }
 
 // checkWorkingCopy checks that the path holds the mark of the component name (C15). There is no quiet release.
 func (r *resolver) checkWorkingCopy(name, written, abs string) bool {
-	remedy := "fix the path of " + name + " in " + LocalFile + ", or remove its tag there to use the release"
+	remedy := "fix the path of " + name + " in " + settings.LocalFile + ", or remove its tag there to use the release"
 	b, err := r.x.Files.Read(abs + "/" + MarkFile)
 	mark, ok := markOf(b)
 	switch {
@@ -462,9 +407,9 @@ func (r *resolver) tagsNotMet() {
 			r.fromWorkingCopy(Spec{Name: self}, use{via: []string{r.name}}, r.editable[name])
 			continue
 		}
-		r.refuse(errid.SettingsComponentUnused, LocalFile+" tags "+name+" editable, but no components list of the tree names "+name,
+		r.refuse(errid.SettingsComponentUnused, settings.LocalFile+" tags "+name+" editable, but no components list of the tree names "+name,
 			"an editable tag replaces a component the tree needs",
-			"add "+name+" to the components of "+ProjectFile+", or remove its tag from "+LocalFile)
+			"add "+name+" to the components of "+settings.ProjectFile+", or remove its tag from "+settings.LocalFile)
 	}
 }
 
