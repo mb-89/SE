@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/session"
 	wstate "se/internal/work/state"
 )
 
@@ -85,7 +86,7 @@ func undone(x sio.IO) ([]string, error) {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
 		return nil, nil
 	}
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	return st.OutOfDate, err
 }
 

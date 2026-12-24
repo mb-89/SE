@@ -9,7 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
-	"se/internal/state"
+	"se/internal/state/session"
 )
 
 // newName is the request that se new and the agent's tool se_new send (F4).
@@ -22,7 +22,7 @@ func newProject(x sio.IO, args map[string]any) cli.Answer {
 	if name, _ := args["name"].(string); name != "" {
 		words = []string{name}
 	}
-	var starters []state.Starter
+	var starters []session.Starter
 	if args["kind"] == "module" {
 		s, err := process.Module(strings.Join(words, ""))
 		var r *msg.Refusal
@@ -31,7 +31,7 @@ func newProject(x sio.IO, args map[string]any) cli.Answer {
 		}
 		starters = append(starters, s)
 	}
-	a := state.New(x, words, starters...)
+	a := session.New(x, words, starters...)
 	if len(starters) > 0 { // the writer knows projects only: the answer names what was made
 		a.Result = strings.Replace(a.Result, "new SE project ", "new module repository ", 1)
 	}

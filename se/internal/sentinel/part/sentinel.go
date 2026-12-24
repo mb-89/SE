@@ -23,6 +23,7 @@ import (
 	"se/internal/sentinel/line"
 	"se/internal/sentinel/shell"
 	"se/internal/state"
+	"se/internal/state/githook"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
 )
@@ -44,7 +45,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
 			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 			branch, _ := v.Value.(string)
-			missing = state.MissingHooks(x, branch)
+			missing = githook.MissingHooks(x, branch)
 		}
 		type open struct{ untracked, changed []string }
 		uncommitted := sync.OnceValues(func() (open, error) { // asked once for the rules of a commit

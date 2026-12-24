@@ -16,6 +16,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/session"
 	wstate "se/internal/work/state"
 )
 
@@ -42,7 +43,7 @@ func chapterOf(g state.Step) string {
 }
 
 // notesPath is the report of the notes that the preparation prep settles.
-func notesPath(prep string) string { return state.GateNotes + "notes-" + prep + ".md" }
+func notesPath(prep string) string { return session.GateNotes + "notes-" + prep + ".md" }
 
 // settled gives the report of the notes at the preparation prep, with its file; an empty one when there is none.
 func settled(x sio.IO, prep string) (notes.Report, []byte, error) {
@@ -84,7 +85,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	}
 	text, err := outputOf(x, s)
 	if err != nil {
-		return refuse("its output cannot be read ("+err.Error()+")", "check "+state.Places(s))
+		return refuse("its output cannot be read ("+err.Error()+")", "check "+session.Places(s))
 	}
 	unseen, a := followed(x, s, g, model, text)
 	if a != nil {
@@ -96,7 +97,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if lack, err := earlier(x, model, chapterOf(g), text); err != nil {
 		return refuse("the reports of the earlier gates cannot be read ("+err.Error()+")", "check their folders")
 	} else if len(lack) > 0 {
-		return refuse(state.Places(s)+" says nothing of these points for chapter "+chapterOf(g)+": "+strings.Join(lack, "; "),
+		return refuse(session.Places(s)+" says nothing of these points for chapter "+chapterOf(g)+": "+strings.Join(lack, "; "),
 			`write each into a section "Points from earlier chapters", with done, dropped or open and where one sees it`)
 	}
 	open, settle, err := learn.OpenNotes(x)
@@ -166,7 +167,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	}
 	asks := questions(r)
 	if lack := slices.DeleteFunc(slices.Clone(asks), func(id string) bool { return strings.Contains(text, id) }); len(lack) > 0 {
-		return refuse(state.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each in the section Handover")
+		return refuse(session.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each in the section Handover")
 	}
 	if len(open) == 0 {
 		return same, nil
@@ -261,7 +262,7 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 			}
 		}
 	}
-	return done(state.StepCmd(x, args))
+	return done(session.StepCmd(x, args))
 }
 
 // why gives the cause of an error in words.
@@ -321,7 +322,7 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 	}
 	report, err := outputOf(x, g)
 	if err != nil {
-		return refuse("its report cannot be read ("+err.Error()+")", "check "+state.Places(g))
+		return refuse("its report cannot be read ("+err.Error()+")", "check "+session.Places(g))
 	}
 	var lack []string
 	for _, in := range g.Inputs {
@@ -336,7 +337,7 @@ func unsettled(x sio.IO, g state.Step) *cli.Answer {
 		}
 	}
 	if len(lack) > 0 {
-		return refuse(state.Places(g)+" does not name the open questions "+strings.Join(lack, ", "),
+		return refuse(session.Places(g)+" does not name the open questions "+strings.Join(lack, ", "),
 			`write each into the table "Open points" with the name of its note, and an issue, a later chapter or backlog as its Disposition; ask the person where one says person`)
 	}
 	return nil

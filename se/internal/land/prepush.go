@@ -14,6 +14,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
+	"se/internal/state/githook"
+	"se/internal/state/session"
 )
 
 // `se pre-push` (PS3.3) says before a push by hand what se push would say: the findings that stop it, and what the private
@@ -283,13 +285,13 @@ func counts(fs []checks.Finding) string {
 // Machinery looks at the installed SE now, not only at the start of a session, and keeps what it finds (F10.b): a push
 // stops while a file of SE was changed or is gone.
 func Machinery(x sio.IO) error {
-	_, f := state.Machinery(x)
+	_, f := session.Machinery(x)
 	return checks.Apply(x, []checks.Finding{f})
 }
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
 func hookOn(x sio.IO, release string) cli.Answer {
-	moved, missing := state.StartHooks(x, release)
+	moved, missing := githook.StartHooks(x, release)
 	if missing != "" {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)
 	}

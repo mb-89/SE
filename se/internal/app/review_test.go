@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
-	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/fivesteps"
 )
 
@@ -73,7 +73,7 @@ func TestALateChangeIsReviewedAsAWhole(t *testing.T) {
 	}
 	write("ch3/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
 	ends(t, x, "", "gate-3", "gate-3: ready for the person, as an issue")
-	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-3"] == "passed" {
+	if st, err := session.ReadStatus(x); err != nil || st.Gate["gate-3"] == "passed" {
 		t.Errorf("the gate is %q before the bless, %v", st.Gate["gate-3"], err)
 	}
 	blesses(t, x, "gate-3")
@@ -96,7 +96,7 @@ func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
 		t.Errorf("step done of a gate: %d %q", code, errs)
 	}
 	code, out, errs := run(x, "", "gate-5")
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil || st.Gate["gate-5"] == "passed" {
 		t.Errorf("the gate is %q after se gate-5: %d %q %q %v", st.Gate["gate-5"], code, out, errs, err)
 	}

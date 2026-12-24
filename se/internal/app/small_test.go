@@ -10,6 +10,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/outputs"
 	"se/internal/testsel"
 )
@@ -79,7 +80,7 @@ func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out strin
 
 func green(t *testing.T, x sio.IO) []string {
 	t.Helper()
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +364,7 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 	if _, err := x.VCS.Commit("step need", sio.Trailers{{Key: "SE-Step", Value: "need"}}, []string{"docs/need.md"}); err != nil {
 		t.Fatal(err)
 	}
-	st, err := state.ReadStatus(x)
+	st, err := session.ReadStatus(x)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -372,12 +373,12 @@ func TestEmptiedOutputIsAFinding(t *testing.T) {
 	}
 	found := false
 	for _, f := range st.Found {
-		found = found || f.Rule == state.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Who and why")
+		found = found || f.Rule == session.OutputRule && f.Path == "docs/need.md" && strings.Contains(f.Cause, "Who and why")
 	}
 	if !found {
 		t.Errorf("no finding names what docs/need.md lacks: %+v", st.Found)
 	}
-	if _, _, errs := run(x, "", "state"); errs != "" || !strings.Contains(findingsOf(x), state.OutputRule) {
+	if _, _, errs := run(x, "", "state"); errs != "" || !strings.Contains(findingsOf(x), session.OutputRule) {
 		t.Errorf("the finding is not kept: %q %s", errs, findingsOf(x))
 	}
 }
@@ -394,7 +395,7 @@ func TestANewRequirementIsNoErrorOfTheNextSteps(t *testing.T) {
 		if _, _, errs := run(x, "", "state"); errs != "" {
 			t.Fatal(errs)
 		}
-		return strings.Contains(findingsOf(x), state.OutputRule)
+		return strings.Contains(findingsOf(x), session.OutputRule)
 	}
 	write("docs/need.md", strings.Replace(goodNeed, "- R1:", "- R7: It is quick. Check: run it on 10 photos and see the end in 1 s.\n- R1:", 1))
 	if lacks() {
@@ -522,7 +523,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		t.Fatalf("%d steps, %v", len(model), err)
 	}
 	for i, s := range model {
-		st, err := state.ReadStatus(x)
+		st, err := session.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
 		}
@@ -558,7 +559,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
 		if s.Gate {
-			if st, err := state.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != s.ID {
+			if st, err := session.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != s.ID {
 				t.Fatalf("%s passed with no bless of the person: next is %+v, %v", s.ID, st.Next, err)
 			}
 			blesses(t, x, s.ID)
@@ -586,7 +587,7 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 			if _, err := x.VCS.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: c.step}}, []string{"se.yaml", c.output}); err != nil {
 				t.Fatal(err)
 			}
-			st, err := state.ReadStatus(x)
+			st, err := session.ReadStatus(x)
 			if err != nil || st.Size != c.want || (len(st.Model) > 50) != (c.want == process.Full) {
 				t.Errorf("size %q with %d steps, %v; want %s", st.Size, len(st.Model), err, c.want)
 			}

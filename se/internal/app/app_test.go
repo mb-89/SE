@@ -36,6 +36,7 @@ import (
 	"se/internal/process"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testkit/itemindex"
 	"se/internal/vc"
 	"se/internal/work"
@@ -324,7 +325,7 @@ func TestReadsKeepNoFindings(t *testing.T) {
 	}
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: 10\n")) // a hand change
 	state.Read(x, schema(), "")
-	if _, err := state.ReadStatus(x); err != nil {
+	if _, err := session.ReadStatus(x); err != nil {
 		t.Fatal(err)
 	}
 	if f := findingsOf(x); f != "" {
@@ -487,7 +488,7 @@ func TestStepTarget(t *testing.T) {
 	_ = tree.Seed("ch6/chapter6.md", []byte("# 6 again")) // 6.3's output: no input of 6.2
 	want("6.2", "up to date")
 	model, _ := state.Model(x.Files, x.VCS)
-	paths, hash, err := state.Inputs(x.Files, model, model[3])
+	paths, hash, err := session.Inputs(x.Files, model, model[3])
 	if l, _ := x.VCS.Log("HEAD"); err != nil || l[0].Trailers.Get("SE-Inputs") != hash || !slices.Equal(paths, []string{"ch6/designs/"}) {
 		t.Fatalf("trailers %v; inputs %v %s %v", l[0].Trailers, paths, hash, err)
 	}

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -77,7 +78,7 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 		return Results{}, fmt.Errorf("%s: %w", p, err)
 	}
 	if r.Format != "" {
-		if err := state.CheckFormat(r.Format, resultsFormat); err != nil {
+		if err := api.CheckFormat(r.Format, resultsFormat); err != nil {
 			return Results{}, fmt.Errorf("%s: %w", p, err)
 		}
 	}

@@ -35,6 +35,7 @@ import (
 	"se/internal/resolve/spelling"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testsel"
 	side "se/internal/tools"
 )
@@ -56,10 +57,12 @@ func commands() map[string]command {
 		"showcase": showcase,
 		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return session.State(x, args, checks.Critical(x))
+		},
+		"check": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"mode":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"test":  func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
 }
 
@@ -223,8 +226,6 @@ func calls() sio.Calls {
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			return state.SettingCall(x, schema(), args)
 		},
-		"E2.step":        state.StepCall,
-		"E2.gates":       state.GatesCall,
 		"E5.delegate":    delegate.DelegateCall,
 		"E7.results_for": testsel.ResultsCall,
 		"E7.io_stale":    testsel.IOStaleCall,
@@ -241,7 +242,7 @@ func calls() sio.Calls {
 
 // WithCalls gives x with the calls of the elements beside those that the program handed in.
 func WithCalls(x sio.IO) sio.IO {
-	if _, has := x.Calls["E2.step"]; !has {
+	if _, has := x.Calls["E5.delegate"]; !has {
 		c := calls()
 		maps.Copy(c, x.Calls)
 		x.Calls = c
@@ -514,15 +515,15 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
-		a := state.Start(x, schema(), ev)
+		a := session.Start(x, schema(), ev)
 		if line := setHooks(x, ev.Chat); line != "" {
 			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
 		}
 		return a
 	case "session-end":
-		return state.End(x, ev)
+		return session.End(x, ev)
 	case "pre-compact":
-		return state.Handover(x) // before a compaction (F5, C39)
+		return session.Handover(x) // before a compaction (F5, C39)
 	case "post-tool":
 		return checks.After(x, ev, said, kept.AfterChange)
 	}
@@ -553,10 +554,10 @@ type Desk struct {
 // answer. A change of a setting waits for that: it would make the file that the others are then not written to.
 func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
 	out := sio.Answer{Event: ev.Kind}
-	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && state.Source(ev) != "resume" { // the machine may have started again since the last turn
+	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && session.Source(ev) != "resume" { // the machine may have started again since the last turn
 		return out
 	}
-	lost, err := state.Restored(x, ev.Chat, settings.Replay)
+	lost, err := session.Restored(x, ev.Chat, settings.Replay)
 	switch {
 	case err == nil:
 		d.back.Store(ev.Chat, true)
@@ -642,12 +643,12 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 	defer d.turn.Take(x.Clock, deskTurn)()
 	if ev.Kind == "session-start" {
 		d.said.Forget(ev.Chat)
-		if src := state.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
+		if src := session.Source(ev); !d.noted.Swap(false) && (src == "compact" || src == "clear") {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
-			hooked(x, state.Handover(x), "hook pre-compact")
+			hooked(x, session.Handover(x), "hook pre-compact")
 		}
 		out := hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
-		for _, line := range []string{state.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
+		for _, line := range []string{session.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.Trim(out.Notice+"\n"+line, "\n"), strings.Trim(out.Context+"\n"+line, "\n")
 		}
 		return out

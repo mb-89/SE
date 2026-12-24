@@ -61,6 +61,7 @@ imports:
     - internal/sedoc
     - internal/settings
     - internal/state
+    - internal/state/githook
     - internal/vc
     - internal/work
     - internal/work/state
@@ -99,6 +100,8 @@ imports:
     - internal/sentinel/part
     - internal/settings
     - internal/state
+    - internal/state/githook
+    - internal/state/session
     - internal/testsel
     - internal/testsel/part
     - internal/toolfile

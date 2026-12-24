@@ -1,11 +1,10 @@
 package state
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -25,19 +24,12 @@ const (
 
 // Step is one step of the process model (C42).
 type Step struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Inputs      []string   `json:"inputs"`
-	Owns        []string   `json:"owns"`
-	Gate        bool       `json:"gate"`
-	Repeatable  bool       `json:"repeatable"`
-	RenamedFrom []string   `json:"renamed_from"`
-	Chapter     int        `json:"chapter,omitempty"`  // the chapter that it belongs to; 0 for none
-	Template    string     `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
-	Holds       []msg.Hold `json:"holds,omitempty"`    // what its output must say
-	Form        string     `json:"form,omitempty"`     // the form that it makes its file from (TPL1)
-	End         string     `json:"-"`                  // what ends it: process.EndGreen, EndYes or EndBless
-	DefHash     string     `json:"-"`                  // the hash of its CUE definition (PS1.1)
+	wstate.Step
+	Name     string
+	Chapter  int    // the chapter that it belongs to; 0 for none
+	Template string // the template of its outputs: templates/<template>.md (C15)
+	Form     string // the form that it makes its file from (TPL1)
+	End      string // what ends it: process.EndGreen, EndYes or EndBless
 }
 
 // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
@@ -53,19 +45,24 @@ func (s Step) Label() string { return strings.TrimSpace(s.ID + " " + s.Title()) 
 
 // Owner gives the step of the model whose owned paths hold p, or false.
 func Owner(model []Step, p string) (Step, bool) {
-	for _, s := range model {
-		if s.owned(p) {
-			return s, true
-		}
+	i := slices.IndexFunc(model, func(s Step) bool { return s.Owned(p) })
+	if i < 0 {
+		return Step{}, false
 	}
-	return Step{}, false
+	return model[i], true
 }
 
-// owned says whether p is in the step's owned paths. The paths have the forms of wstate.OwnerOf.
-func (s Step) owned(p string) bool { return s.ownerOf(p) != "" }
+// Owned says whether p is in the step's owned paths (wstate.OwnerOf).
+func (s Step) Owned(p string) bool { return wstate.OwnerOf(s.Owns, p) != "" }
 
-// ownerOf gives the owned path of the step that holds p, or "".
-func (s Step) ownerOf(p string) string { return wstate.OwnerOf(s.Owns, p) }
+// Find gives the step id of the model, or false.
+func Find(model []Step, id string) (Step, bool) {
+	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
+	if i < 0 {
+		return Step{}, false
+	}
+	return model[i], true
+}
 
 // Model is the process model (C42): the project's process, the .cue files directly in process/ (ST1.9), else the
 // process of the installation. Both are CUE, read by the process element's loader (PS1.1).
@@ -129,47 +126,9 @@ func steps(f sio.Files, m *process.Model) []Step {
 	var out []Step
 	with, flow := process.WithPerson(f), wstate.HasFlow(f)
 	for _, u := range m.Uses() {
-		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, End: u.End(with, flow), Template: u.Template, Holds: u.Holds, Form: u.Form, DefHash: u.DefHash})
+		out = append(out, Step{Step: wstate.Step{ID: u.ID, Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable,
+			Gate: u.Kind == "gate", RenamedFrom: u.RenamedFrom, Holds: u.Holds},
+			Name: u.Name, Chapter: u.Chapter, Template: u.Template, Form: u.Form, End: u.End(with, flow)})
 	}
 	return out
 }
-
-// StepCall is the call E2.step: {"id"} -> the step of the process model (C42).
-func StepCall(x sio.IO, args json.RawMessage) (any, error) {
-	var a struct{ ID string }
-	if err := json.Unmarshal(args, &a); err != nil || a.ID == "" {
-		return nil, errors.New("step needs an id")
-	}
-	model, err := Model(x.Files, x.VCS)
-	if err != nil {
-		return nil, err
-	}
-	if s, ok := findStep(model, a.ID); ok {
-		return s, nil
-	}
-	return nil, fmt.Errorf("no step %s in the process model", a.ID)
-}
-
-// Gates gives the ids of the gates of the process model, in model order: the steps with `gate: true` (C42).
-func Gates(model []Step) []string {
-	ids := []string{}
-	for _, s := range model {
-		if s.Gate {
-			ids = append(ids, s.ID)
-		}
-	}
-	return ids
-}
-
-// GatesCall is the call E2.gates: {} -> the gate ids of the process model (C42).
-func GatesCall(x sio.IO, _ json.RawMessage) (any, error) {
-	model, err := Model(x.Files, x.VCS)
-	if err != nil {
-		return nil, err
-	}
-	return Gates(model), nil
-}
-
-// Judged says whether the person decides on the step by its report: it is a gate.
-func (s Step) Judged() bool { return workStep(s).Judged() }

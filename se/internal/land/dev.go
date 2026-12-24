@@ -18,6 +18,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/testsel"
 )
 
@@ -53,7 +54,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 	flow, no := state.Flow(x.VCS)
 	switch {
 	case err != nil:
-		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), state.NameDefault+", then se push")
+		return cli.Refuse(errid.VcDefaultNone, gitwords.Line(err), session.NameDefault+", then se push")
 	case no != nil:
 		return noFlow(no)
 	case flow:
@@ -348,7 +349,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 		return cli.Fail(errid.VcGit, "cannot compare the joins of "+work+" with their parents ("+gitwords.Line(err)+")", "se push again"), ""
 	}
 	r, err := checks.Blocking(asked, changed)
-	var nw state.Newer
+	var nw api.Newer
 	var not sio.NotChecked
 	switch {
 	case errors.As(err, &nw):

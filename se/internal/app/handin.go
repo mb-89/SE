@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/session"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
@@ -81,7 +82,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	says := s.ID + ": the reviewer says " + said.Word + "; the report is in " + session.Places(s)
 	if !ownTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
@@ -102,7 +103,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if !t.Confirm(says + "\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
 	}
-	return state.BlessStep(x, s.ID)
+	return session.BlessStep(x, s.ID)
 }
 
 // issueOf gives the text of the issue id of the step s, in the form "step" of the flow tool. That of a gate has what the reviewer
@@ -111,9 +112,9 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 	ask := vc.Ask{ID: id, Step: s.ID, Name: cmp.Or(s.Name, "The gate of the chapter"), Event: "the result of " + s.ID,
 		Outcome: s.Label() + " is done, and the next step may start.",
-		Result:  "the output is in " + state.Places(s),
+		Result:  "the output is in " + session.Places(s),
 		Check:   "`se " + s.ID + "` ended the step: its output says what it must hold",
-		Bottom:  s.Label() + " is ready. Its output is in " + state.Places(s) + "."}
+		Bottom:  s.Label() + " is ready. Its output is in " + session.Places(s) + "."}
 	if !s.Judged() {
 		return ask.Text(x.Clock.Now()), nil
 	}
@@ -126,7 +127,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 		return "", err
 	}
 	ask.Outcome = s.ID + " is passed, and the next chapter may start."
-	ask.Result = "the reviewer says " + said.Word + "; the report is in " + state.Places(s)
+	ask.Result = "the reviewer says " + said.Word + "; the report is in " + session.Places(s)
 	ask.Check = "`se " + s.ID + "` ended the gate: the preparation is done, and each open point has its place"
 	ask.Bottom = "the reviewer says " + said.Word + ". " + smallFix
 	ds, err := decidedIn(x, s)
@@ -152,7 +153,7 @@ func issueOf(x sio.IO, s state.Step, id string) (string, error) {
 
 // decision is a decision of the person with the step that it ended.
 type decision struct {
-	state.Decision
+	session.Decision
 	step string
 }
 
@@ -167,7 +168,7 @@ func decidedIn(x sio.IO, g state.Step) ([]decision, error) {
 		if s.Gate || !slices.Contains(g.Inputs, s.ID) && !slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID }) {
 			continue
 		}
-		ds, err := state.Decided(x, s)
+		ds, err := session.Decided(x, s)
 		if err != nil {
 			return nil, err
 		}

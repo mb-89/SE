@@ -12,7 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
-	"se/internal/state"
+	"se/internal/state/githook"
 )
 
 // lineTo gives the line of Git's hook for a push of what is checked out to the branch, which the remote has at far.
@@ -265,7 +265,7 @@ func TestHookOfARealPush(t *testing.T) {
 	}
 	answers("2")
 	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Dir(bin))}
-	if missing := state.SetHooks(x, "release"); missing != "" {
+	if missing := githook.SetHooks(x, "release"); missing != "" {
 		t.Fatal(missing)
 	}
 	if out, err := run(nil, "git", "push", "-q", "origin", "main:before"); err != nil {
