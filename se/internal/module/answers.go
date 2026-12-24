@@ -15,13 +15,14 @@ func Answers(p sio.HubPort, fns map[string]func(*msg.Request) ([]msg.Message, er
 		}
 	}
 	for name, fn := range fns {
-		s, err := p.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
+		answer := func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
 				return nil, msg.Refuse(errid.MsgType, name+" got a "+msg.NameOf(ask), "a request message", "send a request")
 			}
 			return fn(r)
-		})
+		}
+		s, err := p.Answer(name, answer) // the name alone: the check that each name is given reads it from the callers
 		if err != nil {
 			stop()
 			return nil, err
