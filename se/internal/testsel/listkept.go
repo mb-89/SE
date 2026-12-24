@@ -180,41 +180,53 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	return l, nil
 }
 
-// watched is what go is about to read for the module in the folder m, and the key of its settings; no reads where nobody knows them.
+// watched is what go is about to read for the module in the folder m, and its settings; no reads where nobody knows them.
 type watched struct {
 	m     string
 	reads *reads
-	set   string
+	set   goSet
+	state string // of all that set comes from (goSet.state); "": go is asked for its settings once more
 }
 
-// watch looks at both from the disk of now, whatever x remembers, before go list is asked. known is that of listReads.
-// The settings are those of the last answer that is kept: saw compares them, so go says them once for each go list, and not twice.
+// watch looks at both from the disk of now, whatever x remembers, before go list is asked. known is that of listReads. It asks go for
+// the settings, and so does saw.
 func watch(x sio.IO, m string, known map[string]bool) watched {
+	return watchBy(x, m, known, func(x sio.IO) (goSet, string, error) { set, err := goSettings(x, m); return set, "", err })
+}
+
+// watchBy is watch with settings, which gives the settings with their state.
+func watchBy(x sio.IO, m string, known map[string]bool, settings func(x sio.IO) (goSet, string, error)) watched {
 	x.Files = sio.Still(x.Files)
 	r, err := listReads(x, m, known)
 	if err != nil {
 		return watched{}
 	}
-	var k keptListing
-	if b, err := x.Files.Read(listFile(m)); err == nil && json.Unmarshal(b, &k) == nil && k.Set != "" && k.Asked == asking(x, m) {
-		return watched{m, r, k.Set}
-	}
-	set, err := goSettings(x, m)
+	set, state, err := settings(x)
 	if err != nil {
 		return watched{}
 	}
-	return watched{m, r, set.key}
+	return watched{m, r, set, state}
 }
 
 // saw gives the keys of the two for the answer l of go: "" where go can have read something else.
 func (w watched) saw(x sio.IO, l listing) (read, set string) {
-	if w.reads == nil || !w.reads.covers(l) {
+	if w.reads == nil || !w.reads.covers(l) || !l.agrees(x, w.set) {
 		return "", ""
 	}
-	if now, err := goSettings(x, w.m); err != nil || now.key != w.set || !l.agrees(x, now) || !w.reads.still(x) { // the stamps last: agrees read the files too
+	if !w.same(x) || !w.reads.still(x) { // the stamps last: agrees read the files too
 		return "", ""
 	}
-	return w.reads.key, w.set
+	return w.reads.key, w.set.key
+}
+
+// same says whether the settings of go are those of before.
+func (w watched) same(x sio.IO) bool {
+	if w.state != "" {
+		now, err := w.set.state(x, w.m, time.Time{})
+		return err == nil && now == w.state
+	}
+	now, err := goSettings(x, w.m)
+	return err == nil && now.key == w.set.key
 }
 
 // asked is goPackages as a listing.

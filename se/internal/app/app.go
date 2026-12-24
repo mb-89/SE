@@ -653,6 +653,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
 		out := hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
+		d.kept.Ahead(x)
 		for _, line := range []string{state.SizeNote(x), d.restored(x, ev).Notice} { // for the person, and the agent knows it too
 			out.Notice, out.Context = strings.Trim(out.Notice+"\n"+line, "\n"), strings.Trim(out.Context+"\n"+line, "\n")
 		}

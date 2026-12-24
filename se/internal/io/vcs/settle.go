@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -46,18 +47,39 @@ func settledName(index string, st os.FileInfo) string {
 	return fmt.Sprintf("%s%s%d-%d", index, settledMark, st.ModTime().UnixNano(), st.Size())
 }
 
-// settle lets git look at each file of the copy own of the index and write it again, and keeps the result as settled, in
-// the place of the copies of older states. ok is false when git goes on opening the files.
-func settle(git gitFunc, own, index, settled string) (ok bool) {
+// laterSecond says whether the clock that stamps files is now in a later second than at.
+func laterSecond(at, now time.Time) bool { return now.Add(-clockStep).Unix() > at.Unix() }
+
+// settling gives the git of a look at the tree that settles the index on its way: git status writes the copy own again, as each
+// git status does with the index of a person. So the first look is no start more than the next one. Where SE can keep no
+// copy, the look answers all the same.
+func (r *Real) settling(env []string, own, index, settled string) gitFunc {
+	return func(stdin string, args ...string) (out string, err error) {
+		asked := false
+		settle(func() {
+			asked = true
+			out, err = r.gitAt(append(slices.Clone(env), "GIT_OPTIONAL_LOCKS=1"), trusting(), stdin, args...)
+		}, own, index, settled)
+		if !asked {
+			return r.gitWith(env, stdin, args...)
+		}
+		return out, err
+	}
+}
+
+// settle lets look, a start of git that looks at each file of the copy own of the index, write that copy again, and keeps the
+// result as settled, in the place of the copies of older states. ok is false when git goes on opening the files.
+func settle(look func(), own, index, settled string) (ok bool) {
 	dir, mine := filepath.Dir(index), filepath.Base(index)+settledMark
 	f, err := os.CreateTemp(dir, mine+"*") // first: where SE can keep no copy, git does not look at each file for one
 	if err != nil {
 		return false
 	}
 	start := time.Now().Add(-clockStep)
-	_, _ = git("", "update-index", "-q", "--refresh", "--force-write-index") // an error tells of a changed file
+	before, _ := os.Stat(own)
+	look()
 	b, at := []byte(nil), start
-	if st, err := os.Stat(own); err == nil {
+	if st, err := os.Stat(own); err == nil && (before == nil || !st.ModTime().Equal(before.ModTime())) { // else git did not write it
 		if b, err = os.ReadFile(own); err != nil || young(b, start, time.Now()) {
 			b = nil
 		} else {
@@ -100,11 +122,21 @@ func young(b []byte, start, now time.Time) bool {
 	return !ok
 }
 
-// entry has the times of a file in the index, in seconds.
-type entry struct{ changed, written int64 }
+// submodules says whether the index b has one, or SE cannot read b. git status starts one more git status in each, which would write
+// the index of the submodule where it may write that of SE.
+func submodules(b []byte) bool {
+	es, ok := entries(b)
+	return !ok || slices.ContainsFunc(es, func(e entry) bool { return e.mode == 0o160000 })
+}
+
+// entry has the times of a file in the index, in seconds, and its mode.
+type entry struct {
+	changed, written int64
+	mode             uint32
+}
 
 // entries reads the forms 2 and 3 of an index, which git writes unless a person sets another one; ok is false for
-// another. An entry has the time of the change in bytes 0 to 3, that of the last write in 8 to 11, flags with the length
+// another. An entry has the time of the change in bytes 0 to 3, that of the last write in 8 to 11, the mode in 24 to 27, flags with the length
 // of the name in 60 and 61, the name from 62 or 64, and one to eight zeros to a length that eight divides.
 func entries(b []byte) (es []entry, ok bool) {
 	if len(b) < 12 || binary.BigEndian.Uint32(b[4:]) > 3 {
@@ -123,7 +155,7 @@ func entries(b []byte) (es []entry, ok bool) {
 		if long := int(binary.BigEndian.Uint16(b[i+60:]) & 0xfff); end != long && (end < long || long < 0xfff) {
 			return nil, false // the entries of a repository with SHA-256 are longer
 		}
-		es = append(es, entry{changed: int64(binary.BigEndian.Uint32(b[i:])), written: int64(binary.BigEndian.Uint32(b[i+8:]))})
+		es = append(es, entry{changed: int64(binary.BigEndian.Uint32(b[i:])), written: int64(binary.BigEndian.Uint32(b[i+8:])), mode: binary.BigEndian.Uint32(b[i+24:])})
 		i += (name + end + 8) &^ 7
 	}
 	return es, true
