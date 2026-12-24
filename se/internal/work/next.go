@@ -14,6 +14,7 @@ import (
 type Fault struct {
 	Cause, Remedy string
 	unknown       string // the step of a checkpoint that the process does not know
+	wait          bool   // nothing is broken: SE did not read the steps yet
 }
 
 // Answer is the answer of next/get. Exactly one holds: Broken, Next or Done.
@@ -23,8 +24,12 @@ type Answer struct {
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
 	Broken []Fault
+	// Flow says that se-flow manages the project. It has the next step, so the text names none of SE: only what is broken.
+	Flow bool
 	// Foreign is the folder of a foreign project (no se.yaml marks it, C13): SE keeps no state there (WQ1.7).
 	Foreign string
+	// Below names the checkouts in a foreign folder that se-flow manages (state.FlowBelow).
+	Below string
 	// Handover is the handover note when it is newer than the last checkpoint: the agent reads it first (AB5.7).
 	Handover string
 }
@@ -150,10 +155,22 @@ func cycle(steps []state.Step) []string {
 	return nil
 }
 
-// Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault.
+// Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault. In a
+// project that se-flow manages the lines of the flow come first, and no step of SE follows.
 func (a Answer) Text() string {
 	var lines []string
+	if a.Flow {
+		lines = append(lines, state.FlowNext, state.FlowRole)
+		for _, f := range a.Broken {
+			if !f.wait {
+				lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
 	switch {
+	case a.Foreign != "" && a.Below != "":
+		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here", a.Below)
 	case a.Foreign != "":
 		lines = append(lines, "foreign: "+a.Foreign+" is no SE project: SE keeps no state here",
 			"remedy: se new makes this folder an SE project")

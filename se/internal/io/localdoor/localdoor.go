@@ -20,8 +20,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/msg"
@@ -40,13 +42,6 @@ const MaxBody = 64 << 20
 // and keeps its config in that folder (H4).
 const HubDirEnv = sio.HubDirEnv
 
-// The IDs of the door's errors (DEC-U81).
-const (
-	IDNone   = "hub.port.none"   // no free port in the range
-	IDTaken  = "hub.port.taken"  // the port of hook.json is taken at the daemon's start
-	IDConfig = "hub.port.config" // hook.json cannot be read
-)
-
 // Remedy is what the person does when the port is taken or none is free.
 const Remedy = "run RUNME setup install --new-port; it takes another free port and writes the hooks again"
 
@@ -62,7 +57,7 @@ func (c Config) Bytes() []byte {
 	return append(b, '\n')
 }
 
-// Decode reads hook.json; a broken file, no port or no token is the error IDConfig.
+// Decode reads hook.json; a broken file, no port or no token is the error errid.HubPortConfig.
 func Decode(b []byte) (Config, error) {
 	var c Config
 	if err := json.Unmarshal(b, &c); err != nil || c.Port <= 0 || c.Port > 65535 || c.Token == "" {
@@ -70,7 +65,7 @@ func Decode(b []byte) (Config, error) {
 		if err != nil {
 			cause = "hook.json is broken: " + err.Error()
 		}
-		return Config{}, refusal(IDConfig, cause, `hook.json is {"port": <1..65535>, "token": "<hex>"}`,
+		return Config{}, refusal(errid.HubPortConfig, cause, `hook.json is {"port": <1..65535>, "token": "<hex>"}`,
 			"run RUNME setup install --new-port; it writes hook.json again")
 	}
 	return c, nil
@@ -108,7 +103,7 @@ func StartAt(user string) int {
 }
 
 // Choose gives the first port of the range, from the user's start and round the range, where nothing answers;
-// none: the error IDNone.
+// none: the error errid.HubPortNone.
 func Choose(user string, answers func(port int) bool) (int, error) {
 	n := Last - First + 1
 	s := StartAt(user) - First
@@ -117,7 +112,7 @@ func Choose(user string, answers func(port int) bool) (int, error) {
 			return p, nil
 		}
 	}
-	return 0, refusal(IDNone, "every port of "+strconv.Itoa(First)+" to "+strconv.Itoa(Last)+" answers",
+	return 0, refusal(errid.HubPortNone, "every port of "+strconv.Itoa(First)+" to "+strconv.Itoa(Last)+" answers",
 		"a free loopback port for SE's local door", "stop a program that holds these ports, then "+Remedy)
 }
 
@@ -143,8 +138,8 @@ func NewToken(r io.Reader) (string, error) {
 func addr(port int) string { return "127.0.0.1:" + strconv.Itoa(port) }
 
 // refusal gives the error with its ID (DEC-U81).
-func refusal(id, cause, expectation, remedy string) *msg.Refusal {
-	return &msg.Refusal{ID: id, Cause: cause, Expectation: expectation, Remedy: remedy}
+func refusal(id errid.ID, cause, expectation, remedy string) *msg.Refusal {
+	return msg.Refuse(id, cause, expectation, remedy)
 }
 
 // Route answers one post on the route: name is the rest of the path (the harness of a hook), body the JSON body,
@@ -176,6 +171,10 @@ func (d *Door) Handle(name string, r Route) {
 // Touch sets fn, which the door calls on each post that passes its checks: the hub's idle timer (H11).
 func (d *Door) Touch(fn func()) { d.mu.Lock(); d.touch = fn; d.mu.Unlock() }
 
+// Alive is the path on which the door says that SE runs: a GET with no token gets 204. Its answer holds nothing, and
+// nobody's session is at work because of it, so it does not touch the idle timer.
+const Alive = "/alive"
+
 // ServeHTTP checks a post and hands it to its route (H6): 405 for no POST, 421 for a Host other than the
 // door's, 401 for a wrong token (in constant time), 415 for a body that is not JSON, 413 for a body over MaxBody,
 // 404 for no route.
@@ -184,6 +183,9 @@ func (d *Door) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	cfg, touch := d.cfg, d.touch
 	d.mu.RUnlock()
 	switch {
+	case r.Method == http.MethodGet && r.URL.Path == Alive && r.Host == addr(cfg.Port):
+		w.WriteHeader(http.StatusNoContent)
+		return
 	case r.Method != http.MethodPost:
 		http.Error(w, "POST only", http.StatusMethodNotAllowed)
 		return
@@ -288,7 +290,7 @@ func Open(s Setup) (stop func(), err error) {
 	}
 	ln, err := s.Listen(addr(cfg.Port))
 	if err != nil {
-		refuse(refusal(IDTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
+		refuse(refusal(errid.HubPortTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
 			"SE's daemon listens on the port of hook.json; while it does not, every hook passes", Remedy))
 		return nothing, nil
 	}
@@ -350,17 +352,38 @@ func (c *conns) any() bool { c.mu.Lock(); defer c.mu.Unlock(); return len(c.m) >
 // letGo is how long a door that ends still serves, so that callers at work leave their kept connections.
 const letGo = 50 * time.Millisecond
 
+// How often, and how long apart, a door tries to open the socket of the last daemon. Windows can refuse it while an
+// operation on the socket is at work. A new socket on the same port drops the hooks that wait in this one.
+const (
+	handTries = 10
+	handPause = 10 * time.Millisecond
+)
+
 // Socket is the socket the door listens on, past the end of the door: a daemon that hands over gives it to the next
 // one. A hook that comes between the two waits in the socket's queue, and is not lost.
 type Socket struct {
 	File *os.File // from the last daemon until the door opens, and this door's own once it has ended; nil: none
+	port atomic.Int32
+	open func(*os.File) (net.Listener, error) // nil: net.FileListener
 }
+
+// Port gives the port that the door listens on, also when it has ended; 0 when none opened.
+func (s *Socket) Port() int { return int(s.port.Load()) }
 
 // listen listens on the address a: on the socket of the last daemon when it is the one of a, else on a new one.
 func (s *Socket) listen(a string) (net.Listener, error) {
 	var ln net.Listener
 	if s.File != nil {
-		ln, _ = net.FileListener(s.File)
+		open := s.open
+		if open == nil {
+			open = net.FileListener
+		}
+		var err error
+		ln, err = open(s.File)
+		for n := 1; err != nil && n < handTries; n++ {
+			clock.Real{}.Sleep(handPause)
+			ln, err = open(s.File)
+		}
 		_ = s.File.Close()
 		s.File = nil
 		if ln != nil && ln.Addr().String() != a { // a new install took another port
@@ -374,6 +397,7 @@ func (s *Socket) listen(a string) (net.Listener, error) {
 			return nil, err
 		}
 	}
+	s.port.Store(int32(ln.Addr().(*net.TCPAddr).Port))
 	return &kept{TCPListener: ln.(*net.TCPListener), socket: s}, nil
 }
 

@@ -18,12 +18,13 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/templates"
 )
 
 // schema is the key schema of a push: E6.s settings and E8.s.
 func schema() state.Schema { return state.NewSchema(checks.Settings(), Settings()) }
 
-// noUsers is a contracts file with one contract that no element uses: a des-004 error finding.
+// noUsers is a contracts file with one contract that no element uses: a chk-029 error finding.
 const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
 
 // world is an SE project with a.md and b.md on main and a work branch, checked out, that adds notes/a.md.
@@ -89,15 +90,15 @@ func TestPushDevProse(t *testing.T) {
 	}
 	_ = g.Checkout("work")
 	seed := func(p, s string) { _ = tree.Seed(p, []byte(s)) }
-	seed("se.yaml", "rule.doc-003.level: \"error\"\n")
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.doc-003.level=error"}}, []string{"se.yaml"}); err != nil {
+	seed("se.yaml", "rule.chk-011.level: \"error\"\n")
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-011.level=error"}}, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	seed("notes/a.md", "We leverage note two.\n")
 	if _, err := g.Commit("work: note two", nil, []string{"notes/a.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "error doc-003 in notes/a.md:1: ") ||
+	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "error chk-011 in notes/a.md:1: ") ||
 		a.Note.Remedy != `replace "leverage" with "use"` {
 		t.Fatalf("error: %+v", a)
 	}
@@ -173,7 +174,7 @@ func TestUntrackedIgnored(t *testing.T) {
 // file are gone; a committed file with an error finding blocks.
 func TestFindingsOfThePush(t *testing.T) {
 	x, tree, g := world(t)
-	given(t, x, api.Finding{Rule: "des-004", Path: "b.md", Severity: "error", Cause: "c", Remedy: "r"})
+	given(t, x, api.Finding{Rule: "chk-029", Path: "b.md", Severity: "error", Cause: "c", Remedy: "r"})
 	if a := Push(x, schema()); a.Kind != cli.Done {
 		t.Fatalf("a finding on a file the push to dev does not change blocked: %+v", a)
 	}
@@ -194,7 +195,7 @@ func TestFindingsOfThePush(t *testing.T) {
 		t.Fatalf("the finding of the deleted file is still open: %+v", o)
 	}
 	a := next("work3", func() { _ = tree.Seed("ch6/contracts.json", []byte(noUsers)) })
-	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "des-004 in ch6/contracts.json") {
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-029 in ch6/contracts.json") {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -203,13 +204,13 @@ func TestFindingsOfThePush(t *testing.T) {
 // tests of the selection; it is no fixed text.
 func TestPushLineCounts(t *testing.T) {
 	x, tree, g := world(t)
-	_ = tree.Seed("se.yaml", []byte("rule.des-004.level: \"warning\"\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.chk-029.level: \"warning\"\n"))
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	if _, err := g.CommitAll("a contract with no users, at warning level", false); err != nil {
 		t.Fatal(err)
 	}
 	a := Push(x, schema())
-	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (des-004 in ch6/contracts.json:1), no test ran, no error finding") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, ": checks 0 error, 1 warning (chk-029 in ch6/contracts.json:1), no test ran, no error finding") {
 		t.Fatalf("got %+v", a)
 	}
 }
@@ -218,10 +219,10 @@ func TestPushLineCounts(t *testing.T) {
 // sits, also on a machine-local file the push to dev does not change; SE is down (C25).
 func TestCriticalFindingAnywhereBlocks(t *testing.T) {
 	x, _, g := world(t)
-	given(t, x, api.Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical",
+	given(t, x, api.Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical",
 		Cause: "op-log not written since 2026-12-01T10:00:00Z", Remedy: "r"})
 	before, _ := g.Log("main")
-	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "se-003") {
+	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-039") {
 		t.Fatalf("got %+v", a)
 	}
 	if after, _ := g.Log("main"); after[0].ID != before[0].ID {
@@ -341,6 +342,26 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
+// PS2.4 (F44.c): a push refuses a derived page that a commit took with no guard, and one that Git lost passes.
+func TestPushDevRefusesADerivedPage(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/a.html", templates.Stamp("a.html", "docs/a.md", "note@1", []byte("<html></html>")))
+	if _, err := g.CommitAll("work: a page", false); err != nil {
+		t.Fatal(err)
+	}
+	a := Push(x, schema())
+	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "1 derived file in the commit: docs/a.html (from docs/a.md)") {
+		t.Fatalf("got %+v", a)
+	}
+	_ = tree.Remove("docs/a.html", "")
+	if _, err := g.CommitAll("work: no page", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("without the page: %+v", a)
+	}
+}
+
 // A push to dev with a hub that knows no findings, such as one that stood idle, checks the whole tree itself.
 func TestPushChecksTheTreeWhenNothingIsKnown(t *testing.T) {
 	x, _, _ := world(t)
@@ -373,10 +394,10 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	if code := a.Write("se push", &out, &out); code != 2 {
 		t.Errorf("exit %d", code)
 	}
-	want := []string{"se: refused: 3 errors stop the push; remedy: fix each one below, commit, then se push",
+	want := []string{"se: refused: chk-048: 3 errors stop the push; remedy: fix each one below, commit, then se push",
 		"  1. the commit adds a handover (docs/handover.md)",
-		"  2. error trc-002 in docs/requirements.md:1: look again at R1: it serves UC1, whose text changed from",
-		"  3. error des-004 in ch6/contracts.json:1: "}
+		"  2. error chk-027 in docs/requirements.md:1: look again at R1: it serves UC1, whose text changed from",
+		"  3. error chk-029 in ch6/contracts.json:1: "}
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	if len(lines) != len(want) {
 		t.Fatalf("got\n%s", out.String())
@@ -388,5 +409,71 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	}
 	if b, _ := g.Branch(); b != "work" {
 		t.Errorf("on %s", b)
+	}
+}
+
+// A fault that stood on the dev branch before the work is a warning in a push that changes its file, and a new one beside it
+// stops the push: with a remote, with none, and in the first push to a remote that holds nothing.
+func TestPushSparesOldPlaces(t *testing.T) {
+	for name, remote := range map[string]func(g *vcs.Fake){
+		"a remote":        func(g *vcs.Fake) { far(t, g) },
+		"no remote":       func(*vcs.Fake) {},
+		"an empty remote": func(g *vcs.Fake) { g.InitBare("/far.git"); _ = g.AddRemote("origin", "/far.git") },
+	} {
+		x, tree, g := world(t)
+		put := func(contracts string) {
+			_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {`+contracts+"}}\n"))
+			if _, err := g.Commit("contracts", nil, []string{"ch6/contracts.json"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		const old, good, bad = `"C1": {"users": []}`, `, "C2": {"users": ["A"]}`, `, "C3": {"users": []}`
+		_ = g.Checkout("main")
+		put(old)
+		remote(g)
+		if err := g.CheckoutNew("more"); err != nil {
+			t.Fatal(err)
+		}
+		put(old + good + bad)
+		if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "C3 has no users") {
+			t.Errorf("%s, a new fault: %+v", name, a)
+		}
+		put(old + good)
+		if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 warning (chk-029") {
+			t.Errorf("%s, the old fault: %+v", name, a)
+		}
+	}
+}
+
+// changes counts the comparisons of the files with each commit: each starts programs.
+type changes struct {
+	*vcs.Fake
+	n map[string]int
+}
+
+func (c *changes) Changed(base string) ([]string, error) {
+	c.n[base]++
+	return c.Fake.Changed(base)
+}
+
+// The push compares its merge with the dev branch once, also when the checks look at what the change of a text opens.
+func TestPushComparesTheMergeOnce(t *testing.T) {
+	x, tree, g := world(t)
+	_ = tree.Seed("docs/requirements.md", []byte("- R1: a day costs at most 15 euros\n"))
+	if _, err := g.Commit("work: a requirement", nil, []string{"docs/requirements.md"}); err != nil {
+		t.Fatal(err)
+	}
+	at, err := g.Head("main")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed(".se/results/looks-from.txt", []byte(at.ID+"\n")) // SE knows the project from its first commit on
+	c := &changes{g, map[string]int{}}
+	x.VCS = c
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if c.n[at.ID] != 1 {
+		t.Errorf("compared %d times; want once: %v", c.n[at.ID], c.n)
 	}
 }

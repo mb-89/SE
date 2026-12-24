@@ -34,10 +34,10 @@ func TestCheckForms(t *testing.T) {
 		t.Fatal(err)
 	}
 	if a := Check(x, []string{"--changed"}); a.Kind != cli.Done || a.Result != "checked 1 files: 1 finding\n"+
-		"b/contracts.json:1: des-004 error (C2 has no users); remedy: name the elements that use C2 in its users, or remove C2" {
+		"b/contracts.json:1: chk-029 error (C2 has no users); remedy: name the elements that use C2 in its users, or remove C2" {
 		t.Fatalf("since the checkpoint: %+v", a)
 	}
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.des-004.on: false\n")) // a release reads no chat layer (Q9)
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-029.on: false\n")) // a release reads no chat layer (Q9)
 	if a := Check(x, []string{"--all", "--release"}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "checked 2 files: 2 findings") {
 		t.Fatalf("all: %+v", a)
 	}
@@ -66,9 +66,9 @@ func TestCheckAllClosesGoneFiles(t *testing.T) {
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: kvHub(t)}
 	if err := Apply(x, []Finding{
-		{Rule: "des-004", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"},
-		{Rule: "se-002", Path: "docs/raid.md", Severity: "error", Cause: "c", Remedy: "r"},
-		{Rule: "tst-002", Path: "x/y.py", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
+		{Rule: "chk-029", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"},
+		{Rule: "chk-038", Path: "docs/raid.md", Severity: "error", Cause: "c", Remedy: "r"},
+		{Rule: "chk-035", Path: "x/y.py", Severity: "error", Cause: "c", Remedy: "r"}}); err != nil {
 		t.Fatal(err)
 	}
 	if a := Check(x, []string{"--all"}); a.Kind != cli.Done {
@@ -91,7 +91,7 @@ func TestCheckRelativePaths(t *testing.T) {
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {"C1": {"users": []}}}`))
 	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Dir: "/r/ch6", Hub: kvHub(t)}
 	for _, p := range []string{"contracts.json", "./contracts.json", "../ch6/contracts.json", "/r/ch6/contracts.json"} {
-		if a := Check(x, []string{p}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "1 finding\nch6/contracts.json:1: des-004") {
+		if a := Check(x, []string{p}); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "1 finding\nch6/contracts.json:1: chk-029") {
 			t.Errorf("%s: %+v", p, a)
 		}
 	}

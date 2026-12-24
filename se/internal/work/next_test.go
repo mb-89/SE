@@ -8,6 +8,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/work/state"
 )
@@ -133,4 +134,82 @@ func broken(t *testing.T, a Answer, what string) {
 		!strings.Contains(text, "\nremedy: ") || strings.Contains(text, "next:") || a.Next != "" || a.Done {
 		t.Fatalf("want a broken answer that names %s, got %+v:\n%s", what, a, text)
 	}
+}
+
+// flowLine is the first line of se next in a project that se-flow manages.
+const flowLine = "flow: se-flow has the next step of this project: to go on with it, call the tool how of the server flow (mcp__flow__how) with role dispatcher"
+
+// In a project that se-flow manages the flow has the next step: se next says it first, in one sentence, and names no step
+// of SE and no handover. What SE has to say comes after it, and only when it is there: a conflict, a broken state. A
+// session with a role in the flow is not called back to the dispatcher.
+func TestTheFlowHasTheNextStep(t *testing.T) {
+	flow := func(x *bus) { _ = x.tree.Seed(state.FlowTool, []byte("the tool")) }
+	text := func(x *bus) string {
+		t.Helper()
+		x.resolved()
+		x.start()
+		return next(t, x)
+	}
+	calm := newBus(t, newRig(t))
+	flow(calm)
+	_ = calm.tree.Seed(HandoverPath, []byte("---\nformat: handover/1\n---\n\nNext: 3.1.\n"))
+	got := text(calm)
+	if first, _, _ := strings.Cut(got, "\n"); first != flowLine {
+		t.Errorf("se next says %q first; want %q", first, flowLine)
+	}
+	for _, not := range []string{"next: ", "then: ", "3.1", "handover", "broken", "remedy"} {
+		if strings.Contains(got, not) {
+			t.Errorf("se next holds %q in a project of the flow: %q", not, got)
+		}
+	}
+	if !strings.Contains(got, "a worker or an integrator of the flow goes on with its own role") {
+		t.Errorf("se next calls each session to the dispatcher: %q", got)
+	}
+
+	torn := newBus(t, newRig(t))
+	flow(torn)
+	torn.all()
+	_ = torn.tree.Seed("3.1.md", []byte("<<<<<<< ours\na\n=======\nb\n>>>>>>> theirs\n"))
+	if got := text(torn); !strings.HasPrefix(got, flowLine+"\n") || !strings.Contains(got, "broken: ") || !strings.Contains(got, "3.1.md") {
+		t.Errorf("se next with a conflict in a project of the flow: %q; want the flow first, then the conflict", got)
+	}
+
+	// SE did not read the steps yet: that is no broken state, and the flow does not wait for it.
+	early := newBus(t, newRig(t))
+	flow(early)
+	early.start()
+	if got := next(t, early); !strings.HasPrefix(got, flowLine) || strings.Contains(got, "broken") {
+		t.Errorf("se next before the steps are known: %q; want the flow alone", got)
+	}
+}
+
+// The step in work/state is what the status bar, the state after a compaction and the guidance of the step follow. The flow
+// has the next step, so work/state names none, and says why.
+func TestNoStepOfSEInAProjectOfTheFlow(t *testing.T) {
+	for _, flow := range []bool{true, false} {
+		x := newBus(t, newRig(t))
+		if flow {
+			_ = x.tree.Seed(state.FlowTool, []byte("the tool"))
+		}
+		x.resolved()
+		x.start()
+		v, err := x.shell.Read(state.Name)
+		if err != nil || len(v.Messages) != 1 {
+			t.Fatal(v, err)
+		}
+		vs := v.Messages[0].(*msg.State).Values
+		if _, step := vs["step"]; step == flow || (vs["flow"] == true) != flow || (vs["out_of_date"] == nil) != flow || vs["steps"] == nil {
+			t.Errorf("flow %v: work/state holds %v", flow, vs)
+		}
+	}
+}
+
+// next gives the text of one ask of next/get.
+func next(t *testing.T, x *bus) string {
+	t.Helper()
+	ms, err := x.shell.Call(NextName, &msg.Request{Type: "request", V: msg.Version("request"), Kind: NextName, Actor: "agent", Args: map[string]any{}})
+	if err != nil || len(ms) != 1 {
+		t.Fatalf("next/get: %v %v", ms, err)
+	}
+	return ms[0].(*msg.Answer).Text
 }

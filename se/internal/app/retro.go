@@ -7,6 +7,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/learn"
 	"se/internal/msg"
@@ -25,9 +26,9 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 	var refused *msg.Refusal
 	switch {
 	case errors.As(err, &refused):
-		return cli.Refuse(refused.Cause, refused.Remedy)
+		return cli.Refuse(refused.ID, refused.Cause, refused.Remedy)
 	case err != nil:
-		return cli.Fail("the retro did not finish: "+err.Error(), "repair what the cause names, then se retro again")
+		return cli.Fail(errid.LearnRetroFailed, "the retro did not finish: "+err.Error(), "repair what the cause names, then se retro again")
 	}
 	lines := []string{r.Text}
 	if t.In != nil {
@@ -47,7 +48,7 @@ func switchable() []string {
 	var rules []string
 	for k := range checks.Settings() {
 		if id, ok := strings.CutPrefix(k, "rule."); ok && strings.HasSuffix(id, ".on") {
-			if id = strings.TrimSuffix(id, ".on"); id != "all" && !strings.HasPrefix(id, "se-") {
+			if id = strings.TrimSuffix(id, ".on"); id != "all" && !checks.OwnFault(id) {
 				rules = append(rules, id)
 			}
 		}

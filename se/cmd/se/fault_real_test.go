@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -72,8 +73,9 @@ func newFaultRig(t *testing.T) *faultRig {
 		t.Fatal(err)
 	}
 	for _, kv := range os.Environ() {
-		switch k, _, _ := strings.Cut(kv, "="); strings.ToUpper(k) {
-		case hub.DirEnv, "XDG_RUNTIME_DIR", "XDG_CONFIG_HOME", "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE":
+		switch k, _, _ := strings.Cut(strings.ToUpper(kv), "="); {
+		case strings.HasPrefix(k, "XDG_"): // each folder that SE keeps something in is below tmp
+		case slices.Contains([]string{hub.DirEnv, "HOME", "LOCALAPPDATA", "APPDATA", "USERPROFILE"}, k):
 		default:
 			r.env = append(r.env, kv)
 		}
@@ -116,8 +118,12 @@ func (r *faultRig) pid() int {
 
 // hook posts a force push, as the harness does: "deny" is the guard's answer, "" no answer.
 func (r *faultRig) hook() string {
-	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": r.proj, "hook_event_name": "PreToolUse",
-		"tool_name": "Bash", "tool_input": map[string]any{"command": "git push --force origin main"}})
+	return r.post(r.proj, "PreToolUse", "Bash", map[string]any{"command": "git push --force origin main"})
+}
+
+// post posts an event of a session in the folder cwd, as the harness does.
+func (r *faultRig) post(cwd, event, tool string, input map[string]any) string {
+	ev, _ := json.Marshal(map[string]any{"session_id": "s-1", "cwd": cwd, "hook_event_name": event, "tool_name": tool, "tool_input": input})
 	q, _ := http.NewRequest(http.MethodPost, r.url, bytes.NewReader(ev))
 	q.Header.Set("Authorization", "Bearer "+r.token)
 	q.Header.Set("Content-Type", "application/json")

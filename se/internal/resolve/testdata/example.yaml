@@ -1,6 +1,7 @@
 # A sample manifest with every field of manifest/1. It is test data, not an element of SE.
 template: manifest/1
 element: sample
+short: smp
 commands:
   - name: sample run
     purpose: run the sample over the project
@@ -48,6 +49,21 @@ sentinel:
       - {pattern: se sample run --delete, cause: --delete removes items}
     expectation: items stay; a change goes through se sample run
     remedy: run se sample run without --delete
+errors:
+  - id: smp-001
+    name: sample.clean
+    description: Each folder that the sample changed is clean again.
+    remedy: undo the change that the finding names
+    level: warning
+    expects: no folder holds a change of the sample
+    was: sample-clean # the ID that it had in a setting before
+  - id: smp-003
+    name: sample.no-target
+    description: The folder to run on is not there.
+    remedy: name a folder that exists
+    level: error
+    fixed: there is nothing to run on
+gone: [2] # its entry went, and no other gets the number
 help:
   - topic: sample
     kind: term

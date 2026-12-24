@@ -10,11 +10,14 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/learn"
 	"se/internal/process"
+	"se/internal/process/foreign"
 	"se/internal/settings"
+	wstate "se/internal/work/state"
 )
 
 // Config is `se config` (C04) for the caller the harness names (C39): `set` and `reset` from the agent's shell call
@@ -22,7 +25,8 @@ import (
 func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 	c := x.Harness.Caller(x.Env)
 	if len(args) > 0 && Changes(args[0]) && c.By == "agent" {
-		return cli.Refuse(PersonOnly(args))
+		cause, remedy := PersonOnly(args)
+		return cli.Refuse(errid.SettingsPersonOnly, cause, remedy)
 	}
 	return config(x, schema, c.Chat, "cli", "se config "+cli.Join(args), args)
 }
@@ -62,25 +66,25 @@ func commandIn(source string) string {
 func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
 	verbs := "show, set <key> <value> or reset <key>"
 	if err := restore(x, schema, chat); err != nil {
-		return cli.Fail("cannot restore the chat settings ("+err.Error()+")", "type the command again")
+		return cli.Fail(errid.StateWrite, "cannot restore the chat settings ("+err.Error()+")", "type the command again")
 	}
 	switch {
 	case len(args) == 0:
-		return cli.Refuse("no verb", verbs)
+		return cli.Refuse(errid.CliUsage, "no verb", verbs)
 	case args[0] == "set":
 		return set(x, schema, chat, source, op, args[1:])
 	case args[0] == "reset":
 		return reset(x, schema, chat, source, op, args[1:])
 	case args[0] != "show":
-		return cli.Refuse("unknown verb "+args[0], verbs)
+		return cli.Refuse(errid.CliUsage, "unknown verb "+args[0], verbs)
 	case len(args) == 1:
 		return show(x, schema, chat, source)
 	case len(args) == 2 && !strings.HasPrefix(args[1], "-"):
 		return showKey(x, schema, chat, args[1])
 	case strings.HasPrefix(args[1], "-"):
-		return cli.Refuse("unknown option "+args[1]+" for show", "show, with nothing after it")
+		return cli.Refuse(errid.CliUsage, "unknown option "+args[1]+" for show", "show, with nothing after it")
 	}
-	return cli.Refuse("unknown word "+args[1]+" after show", "show, with nothing after it")
+	return cli.Refuse(errid.CliUsage, "unknown word "+args[1]+" after show", "show, with nothing after it")
 }
 
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
@@ -93,7 +97,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	me := commandIn(source)
 	usage := me + " set <key> <value> [--project --reason \"why\"]"
 	if len(words) != 2 {
-		return cli.Refuse("set takes a key and a value", usage)
+		return cli.Refuse(errid.CliUsage, "set takes a key and a value", usage)
 	}
 	key, text := words[0], words[1]
 	v, err := schema.parse(key, text)
@@ -103,25 +107,28 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	toProject := me + " set " + key + " " + text + " --project --reason \"why\""
 	switch {
 	case err != nil && schema[key] == nil:
-		return cli.Refuse(err.Error(), schema.nearest(me, key, text))
+		if r := settings.NoLevel(errid.Entries(), key, "se config"); r != nil {
+			return cli.Refuse(r.ID, r.Cause, r.Remedy)
+		}
+		return cli.Refuse(errid.SettingsKeyUnknown, err.Error(), schema.nearest(me, key, text))
 	case err != nil:
-		return cli.Refuse(err.Error(), usage)
+		return cli.Refuse(errid.SettingsValue, err.Error(), usage)
 	case project && strings.TrimSpace(reason) == "":
-		return cli.Refuse("a project setting needs a reason", toProject)
+		return cli.Refuse(errid.SettingsNoReason, "a project setting needs a reason", toProject)
 	case settings.IsGuard(key) && strings.TrimSpace(reason) == "": // also for the default, as se cfg set has it
 		remedy := toProject // a terminal has no chat
 		if settings.ChatFile(chat) != "" {
 			remedy = me + " set " + key + " " + text + " --reason \"why\""
 		}
-		return cli.Refuse("the guard "+key+" needs a reason", remedy)
+		return cli.Refuse(errid.SettingsNoReason, "the guard "+key+" needs a reason", remedy)
 	case !project && settings.ChatFile(chat) == "":
-		return cli.Refuse("no chat to set it for", toProject)
+		return cli.Refuse(errid.SettingsNoChat, "no chat to set it for", toProject)
 	}
 	scope, p, done := "chat", settings.ChatFile(chat), "set for this chat"
 	write, trailers := schema.set, sio.Trailers(nil)
 	if project {
 		if cause, fix, ok := OnDefault(x.VCS); ok {
-			return cli.Refuse(cause, fix+", then type the command again")
+			return cli.Refuse(errid.VcBranchDefault, cause, fix+", then type the command again")
 		}
 		scope, p, done = "project", projectFile, "set for the project; committed"
 		write = schema.setProject
@@ -166,14 +173,14 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 		return Foreign(x, "SE keeps no settings here", "")
 	}
 	if len(args) != 1 {
-		return cli.Refuse("reset takes a key", commandIn(source)+" reset <key>")
+		return cli.Refuse(errid.CliUsage, "reset takes a key", commandIn(source)+" reset <key>")
 	}
 	key, p := args[0], settings.ChatFile(chat)
 	switch {
 	case schema[key] == nil:
-		return cli.Refuse(schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
+		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "use "+strings.Join(schema.closest(key), " or "))
 	case p == "":
-		return cli.Refuse("no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
+		return cli.Refuse(errid.SettingsNoChat, "no chat to reset it for", "se config set "+key+" <value> --project --reason \"why\"")
 	}
 	l, refused := layerFor(x, "chat", chat)
 	if refused != nil {
@@ -210,14 +217,14 @@ func layerFor(x sio.IO, scope, chat string) (layer, *cli.Answer) {
 // store writes the layer p with data and logs the write with the file's hash (C04, C06). With trailers it commits p alone (a project setting); done names what changed.
 func store(x sio.IO, p string, data []byte, trailers sio.Trailers, message, source, op, done string) cli.Answer {
 	if err := x.Files.Write(p, data, settings.ModuleName); err != nil {
-		return cli.Fail("cannot write "+p+" ("+err.Error()+")", "type the command again")
+		return cli.Fail(errid.StateWrite, "cannot write "+p+" ("+err.Error()+")", "type the command again")
 	}
 	details := []string{learn.Hash(p, data)}
 	if trailers != nil {
 		id, err := x.VCS.Commit(message, trailers, []string{p})
 		if err != nil {
 			found, _ := learn.Log(x, source, op, "not committed", details...)
-			a := cli.Fail("cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
+			a := cli.Fail(errid.VcGit, "cannot commit "+p+" ("+err.Error()+")", "commit "+p+" yourself").Report(found...)
 			a.Logged = true
 			return a
 		}
@@ -264,7 +271,8 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 	in := Read(x, schema, chat)
 	var nw Newer
 	if errors.As(errors.Join(in.errs...), &nw) {
-		return cli.Refuse(nw.Refusal())
+		id, cause, remedy := nw.Refusal()
+		return cli.Refuse(id, cause, remedy)
 	}
 	var lines []string
 	for _, e := range schema.entries(in.ls) {
@@ -291,7 +299,7 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 	for _, e := range in.errs {
 		remedy := commandIn(source) + " set <key> <value> sets the layer again"
 		if nt, ok := e.(notYAML); ok {
-			_, remedy = nt.Refusal()
+			_, _, remedy = nt.Refusal()
 		}
 		a = a.Warn(e.Error(), remedy)
 	}
@@ -301,11 +309,14 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 // showKey is `show <key>`: the value of the key in force and its scope.
 func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 	if _, ok := schema[key]; !ok {
+		if r := settings.NoLevel(errid.Entries(), key, "se config"); r != nil {
+			return cli.Refuse(r.ID, r.Cause, r.Remedy)
+		}
 		near := schema.closest(key)
 		if len(near) > 3 { // nothing close: show lists the keys
-			return cli.Refuse("no setting "+key, "se config show, which lists the keys")
+			return cli.Refuse(errid.SettingsKeyUnknown, "no setting "+key, "se config show, which lists the keys")
 		}
-		return cli.Refuse(schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
+		return cli.Refuse(errid.SettingsKeyUnknown, schema.unknown(key).Error(), "se config show "+strings.Join(near, " or se config show "))
 	}
 	in := Read(x, schema, chat)
 	v, _ := in.Get(key)
@@ -315,10 +326,10 @@ func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 // Start is the session start (C25). SE's status band is SE's identity and shows the state (DEC-U4, DEC-U61), so a
 // new or resumed session gets no identity, no mode line and no state (AB5.5). The start gives: a critical line where
 // SE cannot run, with its remedy; and the state, the next step and the last handover after a compaction or a clear,
-// when the agent lost them (F6). The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
+// when the agent lost them (F6). Where no commit may stand, as on the default branch, it says so. The other notes have new owners (AB5.7): upgrades and a due retro show on the band,
 // the handover is in se next, and se cfg lists the changed settings (C33).
 // In an SE project it logs the SE version and the harness (C06). In a foreign project it says the mode and what SE
-// does there (C25 use 3; UC6, Q3): no state and no next step steer the agent away from the project's own rules
+// does there (C25 use 3; UC6, Q3), and states the house rules (F13.a): no state and no next step steer the agent away from the project's own rules
 // (F13, F14).
 func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	shell := agentShell(x)
@@ -326,15 +337,30 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		lines := shell
 		if !InRepo(x.VCS) { // se new needs a name here
 			lines = append(lines, "mode: foreign: not a Git repository; SE writes nothing of its own here",
-				"next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)")
+				cmp.Or(wstate.FlowBelow(x.Files), "next: se new <name> (starts an SE project here when the folder is empty, else in a new folder)"))
 		} else {
-			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here",
-				"next: se new (makes it an SE project)")
+			lines = append(lines, "mode: foreign project: SE follows the house rules and writes nothing of its own here")
+			if empty(x.Files) {
+				lines = append(lines, "next: se new (makes it an SE project)")
+			} else {
+				lines = append(lines, mayJoin) // a next step would lead away from the project's rules
+			}
+			if Source(ev) != "resume" && !empty(x.Files) { // a chat that goes on has them; an empty folder has none
+				rules, err := foreign.Read(x.Files, x.VCS)
+				a := cli.Result(strings.Join(append(lines, rules.Text()), "\n"))
+				if err != nil {
+					a = a.Warn("cannot read all house rules ("+err.Error()+")", "look for them yourself")
+				}
+				return a
+			}
 		}
 		return cli.Result(strings.Join(lines, "\n"))
 	}
 	lines, own := machinery(x)
 	lines = append(lines, shell...)
+	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
+		lines = append(lines, cause+": before the first commit, "+fix)
+	}
 	var st Status
 	var err, herr, serr error
 	switch Source(ev) {
@@ -420,7 +446,7 @@ func agentShell(x sio.IO) []string {
 }
 
 // machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
-// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding se-008 that
+// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
 // keeps them, or the closed finding when the check passes.
 func machinery(x sio.IO) ([]string, api.Finding) {
 	causes := install.Verify(x)
@@ -435,11 +461,11 @@ func machinery(x sio.IO) ([]string, api.Finding) {
 		Cause: strings.Join(causes, "; "), Remedy: "RUNME setup repair"}
 }
 
-// machineryRule is SE's rule of its own machinery not in force (C05 se-008).
-const machineryRule = "se-008"
+// machineryRule is SE's rule of its own machinery not in force (C05 chk-043).
+const machineryRule = string(errid.SetupBroken)
 
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
-// its finding se-009 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
+// its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
 // when it cannot run. The work goes on either way.
 func osSuite(x sio.IO) []api.Finding {
 	if x.OS == nil {
@@ -459,10 +485,10 @@ func osSuite(x sio.IO) []api.Finding {
 	return nil
 }
 
-// osSuiteKept tells whether the result of the OS door's suite on that system is kept: its se-009 (E6). The next
+// osSuiteKept tells whether the result of the OS door's suite on that system is kept: its chk-044 (E6). The next
 // start does not run the suite again.
 func osSuiteKept(x sio.IO, name string) bool {
-	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "se-009"}`))
+	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
 	kept, _ := r.([]api.Finding)
 	return err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name })
 }

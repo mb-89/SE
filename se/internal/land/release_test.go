@@ -46,7 +46,7 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake)
 func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 	t.Helper()
 	text, paths := msg+"\n", []string{p}
-	if path.Ext(p) == ".rs" || path.Ext(p) == ".go" || path.Ext(p) == ".rb" { // traces to a module: no trc-001
+	if path.Ext(p) == ".rs" || path.Ext(p) == ".go" || path.Ext(p) == ".rb" { // traces to a module: no chk-028
 		text, paths = "// traces: app\n"+text, append(paths, "modules.yaml")
 		_ = tree.Seed("modules.yaml", []byte("format: modules/1\nmodule:\n  - {name: app, folder: app}\n"))
 	}
@@ -62,19 +62,34 @@ func release(x sio.IO, answer string) (cli.Answer, string) {
 	return a, out.String()
 }
 
+// VC2.7 (F15.e): an agent cannot say yes to a release: with no terminal of a person there is no question, and no tag.
+func TestReleaseNeedsAPerson(t *testing.T) {
+	x, _, g, _ := releaseWorld(t)
+	var out bytes.Buffer
+	a := Release(x, schema(), cli.Term{Out: &out})
+	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal" ||
+		strings.Contains(out.String(), "Push and tag?") {
+		t.Fatalf("got %+v\n%q", a, out.String())
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 {
+		t.Fatalf("tags %v", tags)
+	}
+}
+
+// VC2.7 (F15.e): the yes of a person releases a project with no tag.
 // C32 uses 1 to 3: the report, the question, and on yes the release branch with the record (.se/releases/), and a
 // tag on its tip.
 func TestReleaseTags(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed("se.yaml", []byte("rule.tst-002.level: \"warning\"\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.tst-002.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.yaml"}); err != nil {
+	_ = tree.Seed("se.yaml", []byte("rule.chk-035.level: \"warning\"\n"))
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-035.level=warning"}, {Key: "SE-Reason", Value: "slow suite"}}, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
-	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.des-004.on=false"}})
+	_, _ = g.CommitEmpty("push work to dev", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}, {Key: "SE-Chat-Setting", Value: "rule.chk-029.on=false"}})
 	a, out := release(x, "n\n")
 	want := "0.1.0 (first release) on release: 1 push to dev\npasses: all checks\nproject settings off default: " +
-		"rule.tst-002.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
-		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.des-004.on=false)\n" +
+		"rule.chk-035.level = warning (since 1 Jan, by the person: reason slow suite)\nchat settings: ignored, checks run " +
+		"again with project settings\npushes to dev under chat settings since the last tag: 1 (push 1: rule.chk-029.on=false)\n" +
 		"high risks: none\ntested on: linux\nPush and tag? [y/N] "
 	if a.Kind != cli.Done || a.Result != "no push, no tag" || out != want {
 		t.Fatalf("got %+v\n%q", a, out)
@@ -86,7 +101,7 @@ func TestReleaseTags(t *testing.T) {
 		t.Fatalf("got %+v", a)
 	}
 	if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.yaml"); err != nil || !strings.HasPrefix(string(b), "format: release/1\n") ||
-		!strings.Contains(string(b), "rule.tst-002.level = warning") || !strings.Contains(string(b), "tested on: linux") {
+		!strings.Contains(string(b), "rule.chk-035.level = warning") || !strings.Contains(string(b), "tested on: linux") {
 		t.Fatalf("record %q %v", b, err)
 	}
 	if h, _ := g.Branch(); h != "main" {
@@ -106,11 +121,11 @@ func TestReleaseTags(t *testing.T) {
 // C32 error 1 (F16): an open warning gives no tag, with the finding.
 func TestReleaseOpenWarning(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
-	if err := checks.Apply(x, []api.Finding{{Rule: "doc-003", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
+	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
 		t.Fatal(err)
 	}
 	a, out := release(x, "y\n")
-	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in se.yaml:1 (main point late)" ||
+	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || a.Note.Cause != "no tag: 1 open finding: chk-031 warning in se.yaml:1 (main point late)" ||
 		a.Note.Remedy != "put the main point first; then se release" {
 		t.Fatalf("got %+v %q", a, out)
 	}
@@ -123,14 +138,14 @@ func TestReleaseOpenWarning(t *testing.T) {
 // branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
-	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.des-004.on: false\n"))
+	_ = tree.Seed(".se/sessions/c1.yaml", []byte("rule.chk-029.on: false\n"))
 	x.Env["SE_CHAT"] = "c1"
 	commit(t, tree, g, "ch6/contracts.json", "x")
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	if _, err := g.Commit("contracts", nil, []string{"ch6/contracts.json"}); err != nil {
 		t.Fatal(err)
 	}
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "des-004 error in ch6/contracts.json:1 (C1 has no users)") {
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-029 warning in ch6/contracts.json:1 (C1 has no users)") {
 		t.Fatalf("got %+v", a)
 	}
 	_ = tree.Seed("ch6/contracts.json", []byte(`{"contracts": {}}`+"\n"))
@@ -182,24 +197,24 @@ func TestLastTag(t *testing.T) {
 }
 
 // Finding 3 of the wave 3 review (C32 error 2, CR-7 G4): tests that did not run (a language with no runner, a
-// runner that did not start) give the warning se-007, which stops the tag until fixed or switched off; the tag
+// runner that did not start) give the warning chk-042, which stops the tag until fixed or switched off; the tag
 // record then does not name a release suite for them.
 func TestReleaseTestsNotRun(t *testing.T) {
 	x, tree, g, p := releaseWorld(t)
 	commit(t, tree, g, "src/lib.rs", "feat: add")
 	a, out := release(x, "y\n")
 	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.HasPrefix(a.Note.Cause,
-		"no tag: 1 open finding: se-007 warning in src/lib.rs (tests not run: SE has no test runner for rust)") {
+		"no tag: 1 open finding: chk-042 warning in src/lib.rs (tests not run: SE has no test runner for rust)") {
 		t.Fatalf("no runner: %+v %q", a, out)
 	}
 	p.Missing("go")
 	commit(t, tree, g, "main.go", "feat: main")
 	if a, _ = release(x, "y\n"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "2 open findings") ||
-		!strings.Contains(a.Note.Cause, "se-007 warning in main.go (tests not run: go is not installed)") {
+		!strings.Contains(a.Note.Cause, "chk-042 warning in main.go (tests not run: go is not installed)") {
 		t.Fatalf("runner missing: %+v", a)
 	}
-	_ = tree.Seed("se.yaml", []byte("rule.se-007.on: false\n"))
-	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.se-007.on=false"}, {Key: "SE-Reason", Value: "ran by hand"}}, []string{"se.yaml"}); err != nil {
+	_ = tree.Seed("se.yaml", []byte("rule.chk-042.on: false\n"))
+	if _, err := g.Commit("setting", sio.Trailers{{Key: "SE-Setting", Value: "rule.chk-042.on=false"}, {Key: "SE-Reason", Value: "ran by hand"}}, []string{"se.yaml"}); err != nil {
 		t.Fatal(err)
 	}
 	a, out = release(x, "y\n")
@@ -217,7 +232,7 @@ func TestReleaseTestsNotRun(t *testing.T) {
 func TestReleaseProse(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	commit(t, tree, g, "README.md", "We leverage it.")
-	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "no tag: 1 open finding: doc-003 warning in "+
+	if a, _ := release(x, "y\n"); a.Kind != cli.Refusal || a.Note.Cause != "no tag: 1 open finding: chk-011 warning in "+
 		"README.md:1 (SE.Words: Use the common word 'use', not 'leverage' (ASD-STE100).)" {
 		t.Fatalf("break: %+v", a)
 	}
@@ -262,7 +277,7 @@ func mustLog(t *testing.T, g *vcs.Fake, ref string) string {
 // Finding 8 of the wave 3 review: a finding on a file that is gone does not stop the release; it is closed.
 func TestReleaseClosesGoneFindings(t *testing.T) {
 	x, _, _, _ := releaseWorld(t)
-	given(t, x, api.Finding{Rule: "des-004", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"})
+	given(t, x, api.Finding{Rule: "chk-029", Path: "ch6/contracts.json", Line: 1, Severity: "error", Cause: "c", Remedy: "r"})
 	if a, _ := release(x, "n\n"); a.Kind != cli.Done || a.Result != "no push, no tag" {
 		t.Fatalf("got %+v", a)
 	}
@@ -272,9 +287,9 @@ func TestReleaseClosesGoneFindings(t *testing.T) {
 }
 
 // Finding 1 of the wave 4 review (C32, C04, Q9): no level and no on/off in a release comes from a chat, also for
-// SE's own rule se-007.
+// SE's own rule chk-042.
 func TestReleaseIgnoresTheChat(t *testing.T) {
-	for _, set := range []string{"rule.se-007.on false", "rule.se-007.level info"} {
+	for _, set := range []string{"rule.chk-042.on false", "rule.chk-042.level info"} {
 		x, tree, g, _ := releaseWorld(t)
 		// the person types /se-config set in chat c1
 		if a := state.Typed(x, schema(), sio.Event{Name: "se-config", Chat: "c1", Args: "set " + set}); a.Kind != cli.Done {
@@ -283,7 +298,7 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 		x.Env["SE_CHAT"] = "c1"
 		commit(t, tree, g, "x.rb", "feat: x")
 		a, out := release(x, "y\n")
-		if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "se-007 warning in x.rb") {
+		if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "chk-042 warning in x.rb") {
 			t.Fatalf("chat %q: %+v %q", set, a, out)
 		}
 	}
@@ -305,12 +320,20 @@ func TestSuiteOnlyFailed(t *testing.T) {
 	}
 }
 
+// A suite that go stopped at its time limit has no failed test, and no release goes on with it.
+func TestNoReleaseWithASuiteOverItsTime(t *testing.T) {
+	o := testsel.Outcome{OverTime: []string{"the package a was stopped after 10m"}}
+	if a := refuseRelease(nil, o); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, o.OverTime[0]) {
+		t.Fatalf("%+v", a)
+	}
+}
+
 // Finding 5 of the round 2 review (C32 use 5): after the suite ran, every refusal logs the failed suite-only tests,
 // also when open findings stop the release first.
 func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o := testsel.Outcome{SuiteOnly: []string{"m/a.TestE2E"}}
 	o.Tests = []testsel.Result{{ID: "m/a.TestE2E", Result: "fail"}}
-	open := []checks.Finding{{Rule: "trc-001", Path: "a.go", Severity: "warning", Remedy: "r"}}
+	open := []checks.Finding{{Rule: "chk-028", Path: "a.go", Severity: "warning", Remedy: "r"}}
 	a := refuseRelease(open, o)
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "no tag: 1 open finding") ||
 		strings.Join(a.Details, " ") != "findings=1 suite-only=m/a.TestE2E" {

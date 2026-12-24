@@ -60,7 +60,7 @@ func TestRedRightReason(t *testing.T) {
 	for name, r := range map[string]Result{
 		"exit 3":             {Exit: 3, Stderr: "se: not implemented: new: not built yet: no element of this build answers project/new"},
 		"api":                {Err: fmt.Errorf("E2.setting: %w", api.ErrNotImplemented)},
-		"not built refusal":  {Err: &msg.Refusal{Cause: "not built yet: no element of this build answers item/plan", Expectation: "e", Remedy: "r"}},
+		"not built refusal":  {Err: msg.Refuse(nil, "not built yet: no element of this build answers item/plan", "e", "r")},
 		"no responder (hub)": {Err: noResponder(t)},
 		"no responder (cli)": {Exit: 2, Stderr: "se: no responder answers log/append\nremedy: run the command again"},
 	} {
@@ -87,7 +87,7 @@ func TestRedWrongReason(t *testing.T) {
 		"exit 3 with no text":  {Exit: 3},
 		"a refusal":            {Exit: 2, Stderr: "se: the setting is guarded\nremedy: ask the person"},
 		"an api error":         {Err: errors.New("bad args")},
-		"a responder's answer": {Err: &msg.Refusal{Cause: "the responder of log/append did not answer: timeout", Expectation: "e", Remedy: "r"}},
+		"a responder's answer": {Err: msg.Refuse(nil, "the responder of log/append did not answer: timeout", "e", "r")},
 	} {
 		if v := Judge(red, c, s, s, r); v.Outcome != WrongRed {
 			t.Errorf("%s: %s; want %s", name, v.Outcome, WrongRed)
@@ -229,6 +229,7 @@ func TestEveryWantKeyCanFail(t *testing.T) {
 		{"stdout_not_contains", "other", nil},
 		{"stdout_starts", "first line", nil},
 		{"stdout_ends", "last", nil},
+		{"stdout_says", "no such word | first line", nil},
 		{"remedy", "se fix", nil},
 		{"transcript_contains", "se_note", nil},
 		{"files", map[string]any{"b.md": "made", "gone.md": nil}, nil},

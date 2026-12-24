@@ -87,7 +87,7 @@ func TestToolWithoutSourceExit3(t *testing.T) {
 		Copy: "/opt/se", CopyFiles: src}
 	code, out, errs := toolLine(t, x, "tool", "call-listener", "stop")
 	_, help, _ := toolLine(t, x, "tool", "call-listener", "stop", "-h")
-	if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: tool call-listener stop: tool-not-built: not built yet") ||
+	if code != 3 || out != help || !strings.HasPrefix(errs, "se: not implemented: tool call-listener stop: cli-002: not built yet") ||
 		!strings.Contains(errs, "tools/call-listener/") {
 		t.Errorf("%d %q %q; want the help, then not built yet naming tools/call-listener/, exit 3", code, out, errs)
 	}

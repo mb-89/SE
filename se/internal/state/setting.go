@@ -13,6 +13,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -49,7 +50,7 @@ func choices(key string) []string {
 	}
 	switch key[strings.LastIndex(key, ".")+1:] {
 	case "level":
-		return []string{"info", "warning", "error"}
+		return settings.Levels()
 	}
 	return nil
 }
@@ -160,6 +161,9 @@ func (s Schema) value(key, text, why string) (any, error) {
 }
 
 func (s Schema) unknown(key string) error {
+	if r := settings.NoLevel(errid.Entries(), key, "se.yaml"); r != nil {
+		return errors.New(r.Cause + "; " + r.Remedy)
+	}
 	return fmt.Errorf("no setting %s; closest: %s", key, strings.Join(s.closest(key), " or "))
 }
 
@@ -318,8 +322,8 @@ type notYAML struct {
 func (e notYAML) Error() string { return e.path + " is no settings YAML (" + e.cause + ")" }
 
 // Refusal is the refusal of a change of the layer (C43).
-func (e notYAML) Refusal() (cause, remedy string) {
-	return e.Error(), "fix " + e.path + ", or undo the change"
+func (e notYAML) Refusal() (id errid.ID, cause, remedy string) {
+	return errid.SettingsFileForm, e.Error(), "fix " + e.path + ", or undo the change"
 }
 
 // settingKeys reads a settings file (DEC-U13: se.yaml, read by ST1.1's reader): each key, dotted with its maps, and

@@ -7,6 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/state"
 )
@@ -75,17 +76,17 @@ func load(x sio.IO, step string, notes []entry) error {
 }
 
 // Explain is `se explain` (C27): the guidance loaded for this step in the caller's chat, from the load ledger:
-// "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004 (...)". Where the harness sent no
+// "loaded for this step: skill interfaces (why: ..., source: ...), rule chk-029 (...)". Where the harness sent no
 // load event and the chat has none in the ledger, the guidance of the open step's context (C15). No step open: a
 // refusal (C27 error 1).
 func Explain(x sio.IO) cli.Answer {
 	b, err := x.Files.Read(ledgerPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return cli.Fail("cannot read "+ledgerPath+" ("+err.Error()+")", "check the file and run se explain again")
+		return cli.Fail(errid.StateRead, "cannot read "+ledgerPath+" ("+err.Error()+")", "check the file and run se explain again")
 	}
 	all, err := ledger(b)
-	if cause, remedy, ok := api.AsRefusal(err); ok {
-		return cli.Refuse(cause, remedy)
+	if id, cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(id, cause, remedy)
 	}
 	chat := x.Harness.Caller(x.Env).Chat
 	var loaded []entry
@@ -107,7 +108,7 @@ func Explain(x sio.IO) cli.Answer {
 		for _, step := range steps {
 			ns, _, err := notes(x, step)
 			if err != nil {
-				return cli.Fail("cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
+				return cli.Fail(errid.GuidanceBroken, "cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
 			}
 			loaded = append(loaded, ns...)
 		}
@@ -116,7 +117,7 @@ func Explain(x sio.IO) cli.Answer {
 		return cli.Result("loaded for this step: nothing for " + next + "; follow the answer of se " + next)
 	}
 	if len(loaded) == 0 {
-		return cli.Refuse("no step open; explain works once a step starts", "start the next step (se <step>), then run se explain")
+		return cli.Refuse(errid.GuidanceNoStep, "no step open; explain works once a step starts", "start the next step (se <step>), then run se explain")
 	}
 	parts := make([]string, len(loaded))
 	for i, e := range loaded {

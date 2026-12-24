@@ -15,14 +15,23 @@ import (
 #Key:     =~"^[a-z][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)*$"
 #Command: =~"^[a-z][a-z0-9-]*( [a-z][a-z0-9-]*)*$"
 #Request: =~"^[a-z][a-z0-9-]*/[a-z][a-z0-9-]*$"
+#Short:   =~"^[a-z]{2,5}$"
 #Text:    string & =~"[^\\s\\p{Z}]" // a no-break space is no text
 
 #Module: {
 	template!:   "manifest/1" @remedy("write template: manifest/1")
 	element!:    #ID          @remedy("write element as a module's name (a-z, 0-9, -)")
+	// The prefix of all that the module registers: chk of chk-048. No other module has it.
+	short!:      #Short @remedy("write short as 2 to 5 letters (a-z) that no other module has")
 	commands?:   [...#Cmd]
 	parameters?: [...#Parameter]
 	sentinel?:   [...#Rule]
+	// The register of the module: each error that it gives and each rule that it checks. A number that was used is never given
+	// again: gone holds the numbers of the entries that went.
+	errors?: [...#Error & {id!: =~"^\(short)-" @remedy("write id as <short>-<number>, with the short name of this module")}]
+	gone?:   [...int & >=1]
+	// The first number of the module, where another module used the ones below it with the same prefix.
+	from?: int & >=1 @remedy("give from the first number of the module")
 	help?:       [...#Entry]
 
 	// The module's place in the wiring (MOD1.2).
@@ -41,8 +50,10 @@ import (
 	agents?: [...string]
 	part?:   bool
 
-	// Each command is declared once, and each setting key: a parameter's key or guard. and a rule's name.
+	// Each command is declared once, each error, and each setting key: a parameter's key or guard. and a rule's name.
 	"command names": list.UniqueItems() & [for c in *commands | [] {c.name}]                                                                @remedy("declare each command once")
+	"error IDs":     list.UniqueItems() & [for e in *errors | [] {e.id}]                                                                    @remedy("declare each error once")
+	"error names":   list.UniqueItems() & [for e in *errors | [] {e.name}]                                                                  @remedy("give each error a name of its own")
 	"setting keys":  list.UniqueItems() & list.Concat([[for p in *parameters | [] {p.key}], [for r in *sentinel | [] {"guard.\(r.name)"}]]) @remedy("declare each parameter key and sentinel rule once")
 }
 
@@ -117,6 +128,23 @@ import (
 		expectation!: #Text @remedy("give expectation a text")
 		remedy!:      #Text @remedy("give remedy a text")
 	}
+}
+
+// #Error is an entry of the register (ER1.7): an error that stops what was asked, or a rule whose finding stands until
+// somebody corrects it. The person sees the id and the text; the code says the name.
+#Error: {
+	id!:          =~"^[a-z]{2,5}-[0-9]{3}$"            @remedy("write id as <short>-<number>, three digits, the next one that no entry had")
+	name!:        =~"^[a-z0-9-]+(\\.[a-z0-9-]+)+$" @remedy("write name as <what>.<which> (a-z, 0-9, -): it is the name of the constant in the code")
+	description!: #Text                              @remedy("give description a text")
+	remedy!:      #Text                              @remedy("give remedy a text")
+	// The level that it has until the person sets rule.<id>.level.
+	level!: "info" | "warning" | "error" | "critical" @remedy("write level: info, warning, error or critical")
+	// Why nobody can turn it down: what was asked cannot go on. Without it, the person sets the level.
+	fixed?: #Text @remedy("say why the level is fixed, or leave fixed out")
+	// What a rule expects, in one sentence, for its findings.
+	expects?: #Text @remedy("give expects a text")
+	// The ID that it had in the settings before. A setting with it is refused, and the refusal names the new one.
+	was?: #Text @remedy("give was the old ID")
 }
 
 #Pattern: {

@@ -2,7 +2,7 @@ package hub
 
 // A client outlasts its hub: when another daemon takes over (handover.go), or starts after a crash, a command that
 // works goes on with that one. The hub that leaves first answers what it took, refuses what comes later with
-// idLeaves, and ends its clients' connections before it reads its values. So the client knows what to do again:
+// hub.leaves, and ends its clients' connections before it reads its values. So the client knows what to do again:
 //   - an ask that the hub refused, or never got, goes to the next hub;
 //   - an ask that nobody answers yet waits for its responder a moment (startsWait);
 //   - an ask that was cut is not asked again: its responder may have done it;
@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -30,22 +31,19 @@ var (
 	errLeaves = errors.New("the hub leaves its place to another one")
 )
 
-// idLeaves is the ID of the refusal of a hub that leaves.
-const idLeaves = "hub.leaves"
-
 // leavesReply is the reply of a hub that leaves.
 func leavesReply() []byte {
-	return refusedReply(refusedID(idLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
+	return refusedReply(refused(errid.HubLeaves, "the hub leaves its place to a new one", "the new hub answers in a moment",
 		"run the command again"))
 }
 
 // leaves says whether raw is the reply of a hub that leaves.
 func leaves(raw []byte) bool {
-	if !bytes.Contains(raw, []byte(idLeaves)) {
+	if !bytes.Contains(raw, []byte(errid.HubLeaves.String())) {
 		return false
 	}
 	var r msg.Reply
-	return json.Unmarshal(raw, &r) == nil && r.Refused != nil && r.Refused.ID == idLeaves
+	return json.Unmarshal(raw, &r) == nil && r.Refused != nil && r.Refused.ID == errid.HubLeaves
 }
 
 // leaveWait is how long a hub that leaves works on the asks it took: a hook waits 2 s in all.

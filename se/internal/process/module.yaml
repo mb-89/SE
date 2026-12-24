@@ -1,6 +1,7 @@
 # The manifest of the element Process steps (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: process
+short: prc # the prefix of all that the module registers
 commands:
   - name: new
     purpose: make a new SE project
@@ -57,10 +58,11 @@ sentinel:
     remedy: leave core.hooksPath as the setup sets it, and call se push
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
   - name: git.push-release
-    help: The release branch moves only through se release, which checks everything first and asks the person.
+    help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
     match:
       - {pattern: "git push {release}", cause: push to release by hand}
-    expectation: the release branch moves only through se release
+      - {pattern: "git push {tag}", cause: push of a tag by hand}
+    expectation: the release branch and the tags move only through se release
     remedy: se release
   - name: git.dev-branch
     help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it.
@@ -148,6 +150,93 @@ sentinel:
     help: "The guard cannot see what the line runs."
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: prc-001
+    name: step.output-says
+    description: The output of a finished step says what the step must hold. Examples are a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later.
+    remedy: write what the finding names, then end the step again with se <step>
+    level: error
+    expects: the output of a finished step says what the step must hold
+    was: step.output-says
+  - id: prc-002
+    name: process.model
+    description: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
+    remedy: correct the file at the line that the finding names
+    level: error
+  - id: prc-003
+    name: process.param
+    description: A step gets only the parameters that it declares.
+    remedy: correct the name of the parameter, or declare it in the step
+    level: error
+  - id: prc-004
+    name: process.guidance
+    description: Each note of guidance is readable, and a step of the process uses it.
+    remedy: correct the note that the finding names, or name it in a step
+    level: error
+  - id: prc-005
+    name: process.pin
+    description: The guidance of a step is the version that the project agreed to. The finding shows a note that changed since.
+    remedy: read the change, then write the pins again
+    level: warning
+  - id: prc-006
+    name: step.output-missing
+    description: A finished step has an output at each path that it owns, so that the next step finds its input.
+    remedy: write the output, or start the step again
+    level: warning
+  - id: prc-007
+    name: step.output-template
+    description: Each output of a step has the step's template, so that SE can check it.
+    remedy: set the template in the front matter, or move the file out of the folder of the step
+    level: warning
+  - id: prc-008
+    name: guard.unanswered
+    description: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions.
+    remedy: read what the calls changed; se status starts SE when it is down
+    level: warning
+  - id: prc-009
+    name: process.refused
+    description: SE does not let this through. The line says why.
+    remedy: do what the line says, then try again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: prc-010
+    name: process.person-only
+    description: Only a person may do this, never an agent.
+    remedy: press the button on the page, or run the command yourself in a terminal
+    level: error
+    fixed: only the person decides this
+  - id: prc-011
+    name: process.act
+    description: A part of SE asked for the yes of a person for something that needs none.
+    remedy: report the line as a fault of SE
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: prc-012
+    name: process.gate
+    description: The process has no gate of this name.
+    remedy: se state lists the steps and the gates
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: prc-013
+    name: process.module.name
+    description: The name does not work for a module.
+    remedy: use small letters, digits and -, and start with a letter, such as my-module
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: prc-014
+    name: guidance.broken
+    description: SE cannot read the guidance that came with it.
+    remedy: run RUNME setup repair
+    level: error
+    fixed: SE cannot read what it needs
+  - id: prc-015
+    name: guidance.no-step
+    description: No step is open, so there is no guidance to explain.
+    remedy: start the next step with se next, then run se explain
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 help:
   - topic: need step
     kind: term
@@ -184,44 +273,17 @@ help:
     kind: topic
     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
     see: [next]
-  - topic: step.output-says
-    kind: rule
-    text: The output of a finished step says what the step must hold, such as a heading, an item with its check, or a test that fails before the build. An empty output helps nobody later. Write what the finding names, then end the step again with se <step>.
-    see: [next]
   - topic: gate review
     kind: term
     text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do, such as a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a gate verdict, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
     see: [cockpit]
   - topic: DSM
     kind: term
     text: DSM, the design structure matrix, shows the elements of a design and which element depends on which.
-  - topic: process.model
-    kind: rule
-    text: The files of the process model load, so that SE knows the steps. The finding names the file, the line and what is wrong.
-  - topic: process.param
-    kind: rule
-    text: A step gets only the parameters that it declares. Correct the name of the parameter, or declare it in the step.
-  - topic: process.guidance
-    kind: rule
-    text: Each note of guidance is readable, and a step of the process uses it. Correct the note that the finding names, or name it in a step.
-  - topic: process.pin
-    kind: rule
-    text: The guidance of a step is the version that the project agreed to. The finding shows a note that changed since. Read the change, then write the pins again.
-  - topic: step.output-missing
-    kind: rule
-    text: A finished step has an output at each path that it owns, so that the next step finds its input. Write the output, or start the step again.
-    see: [next]
-  - topic: step.output-template
-    kind: rule
-    text: Each output of a step has the step's template, so that SE can check it. Set the template in the front matter, or move the file out of the folder of the step.
-  - topic: guard.unanswered
-    kind: rule
-    text: A tool call runs with no verdict when SE gives no answer in time or is down, so that SE never stalls the agent (DEC-U84). SE counts such calls of the open sessions. Read what the calls changed; se status starts SE when it is down.
-    see: [status]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.

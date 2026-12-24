@@ -7,6 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
@@ -41,7 +42,7 @@ func Handover(x sio.IO) cli.Answer {
 		head = c.ID
 	}
 	if err := x.Files.Write(handoverPath, []byte(handoverText(st, head)), owner); err != nil {
-		return cli.Fail("cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
+		return cli.Fail(errid.StateWrite, "cannot write "+handoverPath+" ("+err.Error()+")", "check the folder .se/, then se state")
 	}
 	return cli.Result("handover written: " + handoverPath + " (local, not committed)").Report(st.Found...)
 }
@@ -80,7 +81,9 @@ func handoverBody(st Status) string {
 		done = st.ranges(st.Done)
 	}
 	next := "none, the work is done"
-	if st.Next != nil {
+	if st.Flow {
+		next = "the flow has it"
+	} else if st.Next != nil {
 		next = st.Next.Label()
 	}
 	return "Open step: " + open + ".\nDone: " + done + ".\nNext: " + next + "."

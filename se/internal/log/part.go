@@ -3,6 +3,7 @@ package log
 import (
 	"sync"
 
+	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -85,8 +86,8 @@ func Starter(told func(top string, n int), open func(top string, h sio.Hub) (hub
 		stop, err := p.Answer(NotesName, func(ask msg.Message) ([]msg.Message, error) {
 			n := store()
 			if n == nil {
-				return nil, &msg.Refusal{Cause: "this folder is no SE project, so SE keeps no note here",
-					Expectation: "a note in an SE project", Remedy: "se new makes the folder an SE project"}
+				return nil, msg.Refuse(errid.NotesNoProject, "this folder is no SE project, so SE keeps no note here",
+					"a note in an SE project", "se new makes the folder an SE project")
 			}
 			return n.Local(ask)
 		})

@@ -92,7 +92,8 @@ jobs:
       - name: The tests of the real modules
         run: |
           pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u)
-          go test -count=1 -p 1 -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
+          limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
+          go test -count=1 -p 1 -timeout "$limit" -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
       # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
       - name: No hub is left behind
         if: ${{ !cancelled() }}
@@ -106,22 +107,20 @@ jobs:
           { echo "### Not run on ${{ runner.os }}: $(wc -l < "$RUNNER_TEMP/skipped.txt") tests"; sed 's/^/- /' "$RUNNER_TEMP/skipped.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
           if [ -s "$RUNNER_TEMP/skipped.txt" ]; then echo "::warning::$(wc -l < "$RUNNER_TEMP/skipped.txt") real tests not run on ${{ runner.os }}: see the summary"; fi
           ! grep "SE_REAL=1" "$RUNNER_TEMP/skipped.txt"
-      # The open findings of this repository never grow: lower MAX when they fall. A rule that could not check fails too,
-      # but for the ones that need modules.yaml: SE itself has none yet.
-      - name: No new findings
+      # This repository has no open critical finding, error or warning: the first one fails the run. The informations are
+      # listed, such as a rule that did not run, and never fail it. The first line of se findings has the count of each kind.
+      - name: No errors and no warnings
         if: ${{ runner.os == 'Linux' }}
-        env:
-          MAX: "6"
         run: |
           go build -o "$RUNNER_TEMP/se" ./cmd/se
-          (cd .. && "$RUNNER_TEMP/se" check --all) > "$RUNNER_TEMP/findings.txt" 2>&1 || { cat "$RUNNER_TEMP/findings.txt"; exit 1; }
-          n=$(sed -n 's/^checked [0-9]* files: \([0-9]*\) finding.*/\1/p' "$RUNNER_TEMP/findings.txt")
-          if [ -z "$n" ] || grep "not checked:" "$RUNNER_TEMP/findings.txt" | grep -v "modules.yaml is missing" || [ "$n" -gt "$MAX" ]; then
-            tail -n 50 "$RUNNER_TEMP/findings.txt"
-            echo "::error::${n:-no count of} findings, and MAX is $MAX. Remedy: fix the new ones (se check <file> lists them)"
+          cd ..
+          "$RUNNER_TEMP/se" check --all > "$RUNNER_TEMP/check.txt" 2>&1 || { cat "$RUNNER_TEMP/check.txt"; exit 1; }
+          "$RUNNER_TEMP/se" findings --open | tee "$RUNNER_TEMP/findings.txt"
+          head=$(head -n 1 "$RUNNER_TEMP/findings.txt")
+          if ! grep -qE '^[0-9]+ open' <<< "$head" || grep -qE '[0-9] (critical|error|warning)' <<< "$head"; then
+            echo "::error::$head. Remedy: fix each critical finding, error and warning (se check --all lists them)"
             exit 1
           fi
-          if [ "$n" -lt "$MAX" ]; then echo "::warning::$n findings: set MAX to $n in check.yml"; fi
       - name: Linux passed
         id: linux
         if: ${{ runner.os == 'Linux' }}

@@ -38,7 +38,7 @@
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.4.0"
    }
   ],
   "run": {
@@ -101,7 +101,7 @@
     }
    },
    {
-    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.2.0"
+    "commit": "kickoff\n\nSE-Step: kickoff\nSE-Version: 7.4.0"
    },
    {
     "file": {

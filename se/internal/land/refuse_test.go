@@ -128,8 +128,30 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 	}
 }
 
-// A test that a change reached and that has no pass since stops the push to dev (tst-004, F26.b). A test that gave two
-// results on the same files is a note: it stops nothing (tst-005, F26.c).
+// A package that go stopped at its time limit stops the push too: no test failed, and nobody knows whether they pass.
+func TestPushDevStopsAtAPackageOverItsTime(t *testing.T) {
+	x, tree, g := world(t)
+	for p, s := range map[string]string{"go.mod": "module m\n\ngo 1.24\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	if _, err := g.CommitAll("a test", false); err != nil {
+		t.Fatal(err)
+	}
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if !slices.Contains(args, "test") {
+			return sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "a", "TestGoFiles": ["a_test.go"]}` + "\n"}
+		}
+		return sio.Result{Exit: 1, Stdout: `{"Action":"output","Package":"m/a","Test":"TestA","Output":"panic: test timed out after 10m0s\n"}
+{"Action":"fail","Package":"m/a"}
+`}
+	})
+	x.Programs, x.Clock = p, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	refusedDev(t, x, "the package a was stopped after 10m; 1 test had not finished: TestA (on the merged tree)", "run them again when the machine is less busy")
+}
+
+// A test that a change reached and that has no pass since stops the push to dev (chk-003, F26.b). A test that gave two
+// results on the same files is a note: it stops nothing (chk-004, F26.c).
 func TestPushDevStopsAtATestWithNoPass(t *testing.T) {
 	x, tree, g := world(t)
 	_ = tree.Seed("a/a_test.go", []byte("package a\n"))
@@ -143,7 +165,7 @@ func TestPushDevStopsAtATestWithNoPass(t *testing.T) {
 	}
 	given(t, x, of(testsel.FlakyRule, "info", "TestA gave a pass and a fail on the same inputs"),
 		of(testsel.AffectedRule, "error", "TestA has no pass since a change it builds from"))
-	refusedDev(t, x, "error tst-004 in a/a_test.go:1: TestA has no pass since a change it builds from", "se test")
+	refusedDev(t, x, "error chk-003 in a/a_test.go:1: TestA has no pass since a change it builds from", "se test")
 	given(t, x, api.Closed(testsel.AffectedRule, "a/a_test.go"))
 	if a := Push(x, schema()); a.Kind != cli.Done {
 		t.Errorf("with the note alone: %+v", a)
@@ -301,7 +323,7 @@ func TestReleaseTwice(t *testing.T) {
 // The report never says that all checks pass while a finding is open, and it names each push that ran under chat
 // settings: the person decides on the release by it.
 func TestReportSaysWhatIsOpen(t *testing.T) {
-	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.doc-003.on=false"}}},
+	since := []sio.Commit{{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "4"}, {Key: "SE-Chat-Setting", Value: "rule.chk-031.on=false"}}},
 		{Trailers: sio.Trailers{{Key: "SE-Push-Dev", Value: "3"}}}, {}}
 	f := func(rule, severity string) checks.Finding { return checks.Finding{Rule: rule, Severity: severity} }
 	for _, c := range []struct {
@@ -309,13 +331,13 @@ func TestReportSaysWhatIsOpen(t *testing.T) {
 		want string
 	}{
 		{nil, "passes: all checks"},
-		{[]checks.Finding{f("doc-003", "warning")}, "checks: 1 open finding: doc-003 (warning)"},
-		{[]checks.Finding{f("des-004", "error"), f("doc-003", "warning")}, "checks: 2 open findings: des-004 (error), doc-003 (warning)"},
+		{[]checks.Finding{f("chk-031", "warning")}, "checks: 1 open finding: chk-031 (warning)"},
+		{[]checks.Finding{f("chk-029", "error"), f("chk-031", "warning")}, "checks: 2 open findings: chk-029 (error), chk-031 (warning)"},
 	} {
 		got := report("1.2.0", "minor", "release", since, testsel.Outcome{}, nil, nil, c.open)
 		want := []string{"1.2.0 (minor) on release: 2 pushes to dev", c.want, "project settings off default: none",
 			"chat settings: ignored, checks run again with project settings",
-			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.doc-003.on=false)", "high risks: none"}
+			"pushes to dev under chat settings since the last tag: 1 (push 4: rule.chk-031.on=false)", "high risks: none"}
 		if !slices.Equal(got, want) {
 			t.Errorf("got\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 		}

@@ -23,7 +23,7 @@ func publish(p sio.HubPort, fs []msg.Finding) error {
 // C1: writes example "a link that names no item": the value holds a message that meets then and the invariant.
 func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
 	h := fakehub.New(t, "checks")
-	f := New("links.missing", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
+	f := New("chk-002", "error", "docs/plan.md", 14, "", "link [[F99]] names no item",
 		"every link names an existing item", "fix the link or add F99")
 	if err := publish(h.Port(), []msg.Finding{f}); err != nil {
 		t.Fatalf("write: %v", err)
@@ -34,10 +34,10 @@ func TestContractWritesExampleALinkThatNamesNoItem(t *testing.T) {
 	}
 	got, ok := v.Messages[0].(*msg.Finding)
 	want := kit.Load(t, "finding/a-link-that-names-no-item.yaml")[0].(*msg.Finding)
-	if !ok || got.ID != "links.missing@docs/plan.md:14" || got.Rule != want.Rule || got.Severity != want.Severity ||
+	if !ok || got.ID != "chk-002@docs/plan.md:14" || got.Rule != want.Rule || got.Severity != want.Severity ||
 		got.Path != want.Path || got.Line != want.Line || got.Cause != want.Cause ||
 		got.Expectation != want.Expectation || got.Remedy != want.Remedy || got.Link != want.Link {
-		t.Errorf("then: %+v; want %+v with the id links.missing@docs/plan.md:14", got, want)
+		t.Errorf("then: %+v; want %+v with the id chk-002@docs/plan.md:14", got, want)
 	}
 	kit.Sends(t, got, "finding/a-link-that-names-no-item.yaml")
 }

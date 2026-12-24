@@ -6,10 +6,12 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/msg/kit"
@@ -63,10 +65,10 @@ func TestSameRefusalAsToday(t *testing.T) {
 		}
 		refused++
 		got := refusalOf(t, err)
-		if !strings.HasPrefix(got.ID, "msg.rule.") {
+		if !slices.Contains([]errid.ID{errid.MsgRuleText, errid.MsgRuleEnum, errid.MsgRuleEntry, errid.MsgRuleGiven, errid.MsgRuleBound, errid.MsgRuleMissing, errid.MsgRuleKind, errid.MsgRuleField, errid.MsgRuleAbsent}, got.ID) {
 			t.Errorf("%s: the refusal has no rule ID (DEC-U81): %q", r.Case, got.ID)
 		}
-		got.ID = ""
+		got.ID = nil
 		if !reflect.DeepEqual(got, r.Refusal) {
 			t.Errorf("%s:\n got  %+v\n want %+v", r.Case, got, r.Refusal)
 		}
@@ -104,11 +106,11 @@ func TestGoodMessagesPass(t *testing.T) {
 func TestUnknownFieldRefused(t *testing.T) {
 	c := checker(t)
 	r := refusalOf(t, c.Check([]byte(`{"type":"note","v":1,"id":"n1","session":"s1","colour":"red"}`)))
-	if r.ID != contract.IDField || !strings.Contains(r.Cause, `"colour"`) {
+	if r.ID != errid.MsgRuleField || !strings.Contains(r.Cause, `"colour"`) {
 		t.Errorf("%+v", r)
 	}
 	r = refusalOf(t, c.Check([]byte(`{"type":"mood","v":1}`)))
-	if r.ID != contract.IDFrame {
+	if r.ID != errid.MsgContractFrame {
 		t.Errorf("an unknown type: %+v", r)
 	}
 }
@@ -194,7 +196,7 @@ func jsonEqual(a, b json.RawMessage) bool {
 // A broken copy of the contracts gives an error with its ID, not a panic.
 func TestBrokenContractsRefused(t *testing.T) {
 	_, err := contract.Compile("package msg\n#types: {")
-	if r := refusalOf(t, err); r.ID != contract.IDCompile {
+	if r := refusalOf(t, err); r.ID != errid.MsgContractCompile {
 		t.Errorf("%+v", r)
 	}
 }
@@ -206,8 +208,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 67 {
-		t.Errorf("%d names, want 19 values (one the family findings/*) and 48 requests", len(names))
+	if len(names) != 68 {
+		t.Errorf("%d names, want 19 values (one the family findings/*) and 49 requests", len(names))
 	}
 	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {

@@ -1,6 +1,100 @@
 # The manifest of the element Installation (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: install
+short: ins # the prefix of all that the module registers
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: ins-001
+    name: install.none
+    description: SE is not installed on this machine.
+    remedy: run RUNME setup install
+    level: error
+    fixed: what the command needs is not there
+  - id: ins-002
+    name: install.record
+    description: SE cannot read its record of what is installed.
+    remedy: run RUNME setup repair
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-003
+    name: install.source
+    description: SE cannot get its releases or its programs.
+    remedy: check your network, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-004
+    name: install.release.unknown
+    description: SE has no release of this number.
+    remedy: choose one of the releases that the line names
+    level: error
+    fixed: what the command needs is not there
+  - id: ins-005
+    name: install.packages
+    description: SE cannot see which programs are installed on this machine.
+    remedy: do what the line says, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-006
+    name: install.package.refused
+    description: SE may not install this program for you.
+    remedy: install it yourself as the line says, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-007
+    name: install.package.failed
+    description: A program that SE needs did not install.
+    remedy: do what the line says, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-008
+    name: install.component.unknown
+    description: SE has no part of this name.
+    remedy: choose one of the names that the line gives
+    level: error
+    fixed: what the command needs is not there
+  - id: ins-009
+    name: install.component.none
+    description: This part of SE is not installed.
+    remedy: nothing to remove; RUNME setup list shows what is installed
+    level: error
+    fixed: what the command needs is not there
+  - id: ins-010
+    name: install.write
+    description: SE cannot write its files on this machine.
+    remedy: check that the disk has room and that you may write in your home folder, then run the command again
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: ins-011
+    name: install.door
+    description: SE cannot write the file that tells the agent how to reach it.
+    remedy: run RUNME setup install --new-port
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-012
+    name: install.register
+    description: SE cannot add itself to the settings of your AI agent.
+    remedy: close the agent, then run RUNME setup repair
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-013
+    name: install.remove
+    description: SE could not remove everything.
+    remedy: do what the line says, then run RUNME setup remove again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: ins-014
+    name: install.update.folder
+    description: SE does not know the RUNME.cmd that installed it, and only that one can update it.
+    remedy: run RUNME.cmd install in a clone of SE
+    level: error
+    fixed: what the command needs is not there
+  - id: ins-015
+    name: install.update.failed
+    description: SE did not take its new version. The installed one stays.
+    remedy: do what the line says, then update SE again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Installation"

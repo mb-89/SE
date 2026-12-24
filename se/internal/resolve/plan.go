@@ -10,19 +10,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/api"
+	"se/internal/errid"
 	"se/internal/msg"
-)
-
-// The IDs of the resolver's refusals and findings (ER1, MOD1 D6, D9). A search of the code for one finds its rule.
-const (
-	IDWriterTwo    = "resolve.writer.two"    // two modules write one name, or answer one request
-	IDLinkUnknown  = "resolve.link.unknown"  // a connect: names a module or a port that is not there
-	IDLinkDirect   = "resolve.link.direct"   // info: a port is linked to another module's port, not to a name
-	IDNameMissing  = "resolve.name.missing"  // a needed name has no writer or responder among the candidates
-	IDTypeMismatch = "resolve.type.mismatch" // a port's type is not its name's type
-	IDNameUnknown  = "resolve.name.unknown"  // a port names no name of the catalog
-	IDPortBad      = "resolve.port.bad"      // a port's spec is broken, or it names no name
-	IDProject      = "resolve.project"       // se.yaml does not read
 )
 
 // Self is the component every project has: SE itself. Its modules are the built-in ones (MOD1.2 P1).
@@ -51,9 +40,9 @@ func ReadProject(data []byte) (Project, error) {
 		} `yaml:"components"`
 	}
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return Project{}, &msg.Refusal{ID: IDProject, Cause: "se.yaml does not read: " + api.YAMLCause(err),
-			Expectation: "se.yaml is YAML; components.se.connect maps <module>.<port> to a name or a link",
-			Remedy:      "correct se.yaml"}
+		return Project{}, msg.Refuse(errid.ResolveProject, "se.yaml does not read: "+api.YAMLCause(err),
+			"se.yaml is YAML; components.se.connect maps <module>.<port> to a name or a link",
+			"correct se.yaml")
 	}
 	return Project{Connect: doc.Components[Self].Connect}, nil
 }
@@ -63,8 +52,16 @@ func ReadProject(data []byte) (Project, error) {
 func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
 	var errs, info []*msg.Refusal
 	byName := map[string]*Manifest{}
+	byShort := map[string]*Manifest{}
 	var cands []*Manifest
 	for _, m := range modules {
+		if first, ok := byShort[m.Short]; ok && m.Short != "" {
+			errs = append(errs, msg.Refuse(errid.ResolveDeclaredTwice,
+				fmt.Sprintf("the modules %s and %s both have the short name %s", first.Element, m.Element, m.Short),
+				"no two modules have one short name, for it starts the ID of all that a module registers",
+				"give one of the two another short: in its module.yaml"))
+		}
+		byShort[m.Short] = m
 		if len(m.Ports) > 0 {
 			byName[m.Element] = m
 			cands = append(cands, m)
@@ -81,10 +78,10 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 	}
 	for _, key := range slices.Sorted(maps.Keys(p.Connect)) {
 		if _, _, ok := port(key); !ok {
-			errs = append(errs, &msg.Refusal{ID: IDLinkUnknown,
-				Cause:       fmt.Sprintf("se.yaml connects %s, but no candidate module has that port", key),
-				Expectation: "components.se.connect names <module>.<port> of a module of the project",
-				Remedy:      "correct the key, or add the module to components"})
+			errs = append(errs, msg.Refuse(errid.ResolveLinkUnknown,
+				fmt.Sprintf("se.yaml connects %s, but no candidate module has that port", key),
+				"components.se.connect names <module>.<port> of a module of the project",
+				"correct the key, or add the module to components"))
 		}
 	}
 	var decls []msg.Decl
@@ -99,17 +96,17 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 				if linkForm.MatchString(to) {
 					_, target, ok := port(to)
 					if !ok {
-						errs = append(errs, &msg.Refusal{ID: IDLinkUnknown,
-							Cause:       fmt.Sprintf("se.yaml links %s to %s, but no candidate module has that port", key, to),
-							Expectation: "a link names <module>.<port> of a module of the project",
-							Remedy:      "correct the link, or add the module to components"})
+						errs = append(errs, msg.Refuse(errid.ResolveLinkUnknown,
+							fmt.Sprintf("se.yaml links %s to %s, but no candidate module has that port", key, to),
+							"a link names <module>.<port> of a module of the project",
+							"correct the link, or add the module to components"))
 						continue
 					}
 					ns = target.Name
-					info = append(info, &msg.Refusal{ID: IDLinkDirect,
-						Cause:       fmt.Sprintf("se.yaml links %s directly to %s (%s)", key, to, strings.Join(ns, ", ")),
-						Expectation: "a port names a standard name; a link skips the catalog's meaning",
-						Remedy:      "prefer a standard name in connect:"})
+					info = append(info, msg.Refuse(errid.ResolveLinkDirect,
+						fmt.Sprintf("se.yaml links %s directly to %s (%s)", key, to, strings.Join(ns, ", ")),
+						"a port names a standard name; a link skips the catalog's meaning",
+						"prefer a standard name in connect:"))
 				}
 			}
 			d.Ports = append(d.Ports, msg.PortDecl{Name: local, Spec: pt.Port, Relies: pt.Relies, Names: ns,
@@ -123,7 +120,7 @@ func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refus
 			errs = append(errs, fault(f))
 		}
 	} else if err != nil {
-		errs = append(errs, &msg.Refusal{ID: IDPortBad, Cause: err.Error(), Expectation: "a wiring", Remedy: "correct the modules"})
+		errs = append(errs, msg.Refuse(errid.ResolvePortBad, err.Error(), "a wiring", "correct the modules"))
 	}
 	if len(errs) > 0 {
 		return nil, errs
@@ -136,16 +133,16 @@ func fault(f msg.Fault) *msg.Refusal {
 	r := f.Refusal
 	r.Cause = f.At + ": " + r.Cause
 	switch {
-	case f.Kind == msg.NotOneLead && strings.HasPrefix(f.Refusal.Cause, "two "):
-		r.ID = IDWriterTwo
-	case f.Kind == msg.NotOneLead:
-		r.ID = IDNameMissing
+	case f.Kind == msg.TwoLeads:
+		r.ID = errid.ResolveWriterTwo
+	case f.Kind == msg.NoLead:
+		r.ID = errid.ResolveNameMissing
 	case f.Kind == msg.Mismatch:
-		r.ID = IDTypeMismatch
+		r.ID = errid.ResolveTypeMismatch
 	case f.Kind == msg.NoSuch:
-		r.ID = IDNameUnknown
+		r.ID = errid.ResolveNameUnknown
 	default:
-		r.ID = IDPortBad
+		r.ID = errid.ResolvePortBad
 	}
 	return &r
 }
@@ -165,8 +162,8 @@ func BuiltinPlan(names msg.Names) (*Plan, []*msg.Refusal) {
 	fsys, root := Builtin()
 	ms, err := Load(fsys, root)
 	if err != nil {
-		return nil, []*msg.Refusal{{ID: IDPortBad, Cause: err.Error(), Expectation: "the built-in modules load",
-			Remedy: "correct the module.yaml the cause names"}}
+		return nil, []*msg.Refusal{msg.Refuse(errid.ResolvePortBad, err.Error(), "the built-in modules load",
+			"correct the module.yaml the cause names")}
 	}
 	return Check(Project{}, names, ms)
 }
@@ -185,7 +182,7 @@ func (r *Refused) Error() string {
 			lines[0] += " " + e.Error()
 			continue
 		}
-		lines = append(lines, "- "+e.ID+": "+e.Error())
+		lines = append(lines, "- "+errid.Text(e.ID)+": "+e.Error())
 	}
 	return strings.Join(lines, "\n")
 }
