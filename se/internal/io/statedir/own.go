@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"runtime"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // The hub of the machine belongs to the installed SE, ~/.se/bin/se. A program se at another path, such as a build in a worktree or

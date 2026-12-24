@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	sio "se/internal/io/port"
 )
 
 // Held is the socket of the door in the program of the hub, while the door runs in a program that the hub starts

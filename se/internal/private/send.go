@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -130,9 +130,14 @@ func (c Config) Where(home string) string {
 	return p
 }
 
+// Git is what this package asks of version control (sio.VersionControl says what it answers).
+type Git interface {
+	Outgoing(remote, ref string, most int, wanted func(address string) bool) (addresses []string, sent []sio.Sent, err error)
+}
+
 // Outgoing is Send for a push of ref to the remote with the port g: it reads the commits that the remote does not have, and the
 // texts more. For a host that is not public it reads none. most bounds the bytes that it reads (sio.ErrTooMuch); 0: all.
-func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more ...Text) error {
+func Outgoing(g Git, l *List, remote, ref string, most int, more ...Text) error {
 	addresses, sent, err := g.Outgoing(remote, ref, most, l.open)
 	if err != nil {
 		return err
@@ -153,7 +158,7 @@ func Outgoing(g sio.VersionControl, l *List, remote, ref string, most int, more 
 func (l *List) open(address string) bool { return l.Public(HostOf(address)) }
 
 // Goes says whether a push to the remote with the port g goes to a public host. It reads no commit.
-func Goes(g sio.VersionControl, l *List, remote string) (bool, error) {
+func Goes(g Git, l *List, remote string) (bool, error) {
 	addresses, _, err := g.Outgoing(remote, "HEAD", 0, func(string) bool { return false })
 	return slices.ContainsFunc(addresses, l.open), err
 }

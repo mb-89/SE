@@ -3,7 +3,7 @@ package statedir
 import (
 	"path/filepath"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // OpenNotes is the file in the state folder of a workspace that holds the number of its open notes.

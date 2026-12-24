@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Tree is what the reader needs of the files port (C36): the names in a folder. It opens no file.

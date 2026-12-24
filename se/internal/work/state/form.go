@@ -7,7 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/keep"
 )
 

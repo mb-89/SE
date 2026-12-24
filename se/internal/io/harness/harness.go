@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 var (

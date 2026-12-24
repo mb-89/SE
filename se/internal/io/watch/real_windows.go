@@ -15,8 +15,8 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	sio "se/internal/io/port"
 )
 
 // Real is the watcher on the real file system. Windows watches a whole tree with one handle, on its top folder. A

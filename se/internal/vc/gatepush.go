@@ -4,7 +4,7 @@ import (
 	"errors"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 	"se/internal/msg"
 )
 
@@ -34,7 +34,7 @@ type Pushed struct {
 // pushes). The remote is the one DefaultBranch names. The lease is the id this machine last saw there
 // (refs/remotes/<remote>/<branch>); when the remote moved to a commit this branch holds, a second try takes that id.
 // A push that fails is a finding, never an error: the gate and its commit stand.
-func PushGate(g sio.VersionControl, gate string) Pushed {
+func PushGate(g Git, gate string) Pushed {
 	p := Pushed{}
 	branch, remote, f := target(g, gate)
 	p.Branch = branch
@@ -76,7 +76,7 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 
 // GateFinding derives the gate push finding of gate, whose verdict commit is id: none while the remote's branch,
 // as this machine last saw it, holds id; else a finding. Nothing stores it: a later push that passes clears it.
-func GateFinding(g sio.VersionControl, gate, id string) *msg.Finding {
+func GateFinding(g Git, gate, id string) *msg.Finding {
 	branch, remote, f := target(g, gate)
 	if f != nil {
 		return f
@@ -89,7 +89,7 @@ func GateFinding(g sio.VersionControl, gate, id string) *msg.Finding {
 }
 
 // target gives the branch checked out and the remote of the default branch, or the finding why there is none.
-func target(g sio.VersionControl, gate string) (branch, remote string, f *msg.Finding) {
+func target(g Git, gate string) (branch, remote string, f *msg.Finding) {
 	branch, err := g.Branch()
 	if err != nil {
 		return "", "", finding(gate, RuleFailed, "no branch is checked out ("+firstLine(err)+")",

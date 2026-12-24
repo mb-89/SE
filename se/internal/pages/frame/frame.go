@@ -20,7 +20,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Note is one note of the vault: a view or an item.

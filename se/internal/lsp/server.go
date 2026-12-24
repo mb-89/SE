@@ -11,8 +11,8 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/localdoor"
+	sio "se/internal/io/port"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"

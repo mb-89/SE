@@ -11,7 +11,7 @@ import (
 	"runtime"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Real is the OS door of the machine SE runs on.

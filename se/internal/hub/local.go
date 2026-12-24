@@ -10,10 +10,10 @@ import (
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
+	sio "se/internal/io/port"
 )
 
 // Local is a machine inside this process, for the tests: each daemon that Spawn starts is the real Serve in a

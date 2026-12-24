@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Modules starts the hub's module programs (the hub's Procs port, HUB1.4 S17); it moved here from the hub, which

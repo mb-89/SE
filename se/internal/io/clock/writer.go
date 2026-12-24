@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // Writer is the element instance clock (CL1): it writes clock/minute at its start and each time the minute turns.

@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 // WindowsCommandLine builds the command line that Windows gives to the program: the program path, then each

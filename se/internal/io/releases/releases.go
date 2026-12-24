@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	sio "se/internal/io/port"
 )
 
 //go:embed VERSION

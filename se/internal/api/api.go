@@ -6,21 +6,20 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-
-	sio "se/internal/io"
 )
 
 // ErrNotImplemented is the stand-in answer of every call that no element has registered yet.
 var ErrNotImplemented = errors.New("not implemented")
 
-// Call runs the call name of the registry x.Calls, or answers ErrNotImplemented. A call gets the I/O modules of
-// the caller: the real ones in `se`, the fakes in a test.
-func Call(x sio.IO, name string, args json.RawMessage) (any, error) {
-	f, ok := x.Calls[name]
-	if !ok {
+// Call runs the call name that x offers (sio.IO), or answers ErrNotImplemented.
+func Call(x interface {
+	Offer(name string) func(args json.RawMessage) (any, error)
+}, name string, args json.RawMessage) (any, error) {
+	f := x.Offer(name)
+	if f == nil {
 		return nil, fmt.Errorf("%s: %w", name, ErrNotImplemented)
 	}
-	return f(x, args)
+	return f(args)
 }
 
 // Finding is one finding (C05): rule, path, line, severity (info, warning, error or critical: F10), cause and
