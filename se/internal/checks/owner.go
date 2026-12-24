@@ -71,6 +71,8 @@ type Owner struct {
 	looked  string                       // the commits and the runs that open rests on; "" for looks that are to be made
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
 
+	early map[string]*early // what the texts that are due say alone (ahead)
+
 	merges state.Merges // whether a push has the tree
 
 	besides sync.Mutex   // guards theirs
@@ -178,6 +180,9 @@ func (o *Owner) work(stop <-chan struct{}) error {
 	}
 	news := o.mark != was || len(o.due) > 0 // the start wakes the owner twice: the second wake brings nothing
 	o.mu.Unlock()
+	if err == nil {
+		o.ahead()
+	}
 	if err != nil {
 		return err // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
 	}
@@ -192,6 +197,27 @@ func (o *Owner) work(stop <-chan struct{}) error {
 		o.mu.Unlock()
 	}
 	return err
+}
+
+// ahead reads the files that are due with the rules that need the text alone, when they are many: at the first look at a project. No ask
+// waits for it. What it found goes when no file is due any more.
+func (o *Owner) ahead() {
+	o.mu.Lock()
+	ps, mark := slices.Sorted(maps.Keys(o.due)), o.mark
+	if len(ps) <= passBatch {
+		o.mu.Unlock()
+		return
+	}
+	t := newRun(o.x)
+	t.project = o.project
+	needs := t.needs()
+	o.mu.Unlock()
+	got := t.ahead(ps, needs)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.mark == mark { // else some of these texts can be older than what the owner knows
+		o.early = got
+	}
 }
 
 // after makes the files due whose findings a run beside the owner kept, and what the owner keeps of the whole tree: that
@@ -226,6 +252,7 @@ func (o *Owner) step(news bool) (more bool, err error) {
 	} else {
 		if err = cmp.Or(o.leave(), o.look()); err == nil {
 			o.begun.Store(true)
+			o.early = nil
 		}
 	}
 	o.tell(cmp.Or(err, o.failure()))
@@ -444,6 +471,10 @@ func (o *Owner) pull() error {
 	}
 	for _, p := range ch.Paths {
 		o.merges.Heard(p)
+		delete(o.early, p)
+	}
+	if ch.All || ch.New {
+		o.early = nil
 	}
 	if ch.All || ch.New { // it names no file that Git ignores, as the record of a push
 		o.merges.Heard(state.UnderWayPath)
@@ -594,12 +625,18 @@ func (o *Owner) linked(p string) {
 // why. An error is one that stops the check of every file. The caller holds o.mu.
 func (o *Owner) check(ps []string) error {
 	t := newRun(o.x)
-	t.project = o.project
+	t.project, t.early = o.project, o.early
 	var run []string
 	now := map[string]followed{}
 	for _, p := range ps {
 		was, held := o.files[p]
-		b, err := o.x.Files.Read(p)
+		var b []byte
+		var err error
+		if a := o.early[p]; a != nil {
+			b = a.text // read since the mark: a change after it makes the file due again
+		} else {
+			b, err = o.x.Files.Read(p)
+		}
 		delete(o.bad, p)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			o.bad[p] = err
@@ -615,7 +652,6 @@ func (o *Owner) check(ps []string) error {
 			if isCode(p) {
 				f.serves = servedBy(b)
 			}
-			f.nodes = nodesOf(p, b, t.needs())
 			t.texts[p], now[p] = b, f
 		}
 		run = append(run, p)
@@ -623,7 +659,8 @@ func (o *Owner) check(ps []string) error {
 	t.gather(run)
 	of := map[string][]Node{}
 	for p, f := range now {
-		of[p] = f.nodes
+		f.nodes = t.nodesIn(p, t.texts[p])
+		of[p], now[p] = f.nodes, f
 	}
 	t.lookFor(of)
 	for _, p := range run {
@@ -649,7 +686,7 @@ func (o *Owner) check(ps []string) error {
 		if held && !slices.Equal(was.serves, f.serves) {
 			o.dueWhere(func(f followed) bool { return f.rests.uses })
 		}
-		if o.doorsChanged(p, t.texts[p]) {
+		if isGo(p) && o.doorsChanged(p, t.doorsOf(p, t.texts[p])) {
 			o.dueWhere(func(f followed) bool { return f.rests.doors == path.Dir(p) })
 		}
 		if !reflect.DeepEqual(was.nodes, f.nodes) || was.res.bare() != f.res.bare() {

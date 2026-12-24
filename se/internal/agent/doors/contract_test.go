@@ -9,7 +9,7 @@ import (
 	"se/internal/msg/kit"
 )
 
-// The contract tests of the instance agent for AB4.1 (verification.md: sentinel/check 4).
+// The contract tests of the instance agent for AB4.1 (sentinel/check 4).
 
 // C1: sentinel/check "Sends within the assume": each action of the recorded session meets #Action.
 func TestContractSentinelCheckSendsWithinAssume(t *testing.T) {

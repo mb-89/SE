@@ -27,6 +27,9 @@ const (
 	TrailerBlessed = "SE-Blessed" // "<login> <time>"
 )
 
+// YesSection begins the name of each setting of Git that says which yes the person gave in a terminal here.
+const YesSection = "se-yes."
+
 // Marks gives each checkpoint and each bless of commits as a commit of its own, newest first, with the ID of the commit that
 // holds it. A squash drops the commits of a branch, so its message holds their checkpoints, oldest first, and then the bless.
 func Marks(commits []sio.Commit) []sio.Commit {
