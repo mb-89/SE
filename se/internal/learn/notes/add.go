@@ -2,7 +2,8 @@
 // store on this machine (notes/local), writes notes/open from what the store holds, without a text, and answers
 // "noted" at once. se retro reads the open notes (Read) and closes them (Taken).
 //
-// Not connected, on purpose: the collectors with their reports (Collector, Reporter, LN1.3, LN1.4).
+// Not connected, on purpose: the notes artifact (Shared, LN1.2, with se/internal/agent/notes) and the collectors with their reports (Collector,
+// Reporter, LN1.3, LN1.4).
 package notes
 
 import (
@@ -18,14 +19,13 @@ import (
 
 // The names the note capture answers, calls and writes.
 const (
-	AddName      = "notes/add"
-	CollectName  = "notes/collect"
-	ListName     = "notes/list"
-	DoneName     = "notes/done"
-	LocalName    = "notes/local"
-	OpenName     = "notes/open"
-	SettingsName = "settings/effective"
-	LogName      = "log/append"
+	AddName     = "notes/add"
+	CollectName = "notes/collect"
+	ListName    = "notes/list"
+	DoneName    = "notes/done"
+	LocalName   = "notes/local"
+	OpenName    = "notes/open"
+	LogName     = "log/append"
 )
 
 // ShellSession is the session of a note that the person writes in a terminal, outside any chat.
@@ -112,6 +112,20 @@ func ID(session, text string) string { return api.NoteID(session, text) }
 
 // Add answers one ask of notes/add on port, the port of the instance learn (N2 to N8).
 func Add(port sio.HubPort, ask msg.Message) ([]msg.Message, error) {
+	return add(port, ask, func(n *msg.Note) (string, string, error) { return "locally", "", keepLocal(port, n) }, func() error { return tell(port) })
+}
+
+// keepLocal keeps n in notes/local.
+func keepLocal(port sio.HubPort, n *msg.Note) error {
+	a, err := port.Call(LocalName, &msg.Note{Op: "keep", ID: n.ID, Session: n.Session, Path: n.Path, Text: n.Text})
+	if err != nil {
+		return err
+	}
+	return kept(noteOf(a))
+}
+
+// add answers one ask of notes/add: keep keeps the note and says where it is, and why it is not in the better place; count writes notes/open.
+func add(port sio.HubPort, ask msg.Message, keep func(*msg.Note) (where, why string, err error), count func() error) ([]msg.Message, error) {
 	r, err := request(AddName, ask)
 	if err != nil {
 		return nil, err
@@ -131,19 +145,20 @@ func Add(port sio.HubPort, ask msg.Message) ([]msg.Message, error) {
 	}
 	on, _ := r.Args["path"].(string) // the file that a comment of a review is on
 	id := ID(session, text)
-	a, err := port.Call(LocalName, &msg.Note{Op: "keep", ID: id, Session: session, Path: on, Text: text})
-	if err == nil {
-		err = kept(noteOf(a))
-	}
+	where, why, err := keep(&msg.Note{ID: id, Session: session, Path: on, Text: text})
 	if err != nil {
 		return nil, err
 	}
-	if tell(port) != nil { // the note is kept, and the next note or retro counts it: no reason to send it again
+	if count() != nil { // the note is kept, and the next note or retro counts it: no reason to send it again
 		return []msg.Message{&msg.Answer{Text: "noted " + id + " (kept; SE cannot count the open notes now)"}}, nil
 	}
 	// The log line is a trace only: a failed append does not undo a kept note (N7).
-	_, _ = port.Call(LogName, &msg.Log{Session: session, Kind: "note", Text: id + " kept locally"})
-	return []msg.Message{&msg.Answer{Text: "noted " + id}}, nil
+	_, _ = port.Call(LogName, &msg.Log{Session: session, Kind: "note", Text: id + " kept " + where})
+	text = "noted " + id
+	if why != "" {
+		text += " (" + why + ")"
+	}
+	return []msg.Message{&msg.Answer{Text: text}}, nil
 }
 
 // noteOf gives the one note of an answer, or nil.

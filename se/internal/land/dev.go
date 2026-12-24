@@ -298,8 +298,8 @@ func (l Land) checked(end ender, x sio.IO, work string, to target, id string, un
 	}
 	// Every error that is open stops the push, and the answer names them all: the person repairs them in one go.
 	stop, warns := goesOut(x, look, chat, "; then se push")
-	gone, unseen, err := lost(x, joinloss.Span{Remote: to.remote, From: base, To: id})
-	end.git(err, "compare the joins of "+work+" with their parents", "se push")
+	gone, told, err := lost(asked, joinloss.Span{Remote: to.remote, From: base, To: id, Here: true})
+	end.git(err, "tell what the push of "+work+" loses", "se push")
 	r, err := checks.Blocking(asked, changed)
 	var nw api.Newer
 	var not sio.NotChecked
@@ -345,7 +345,7 @@ func (l Land) checked(end ender, x sio.IO, work string, to target, id string, un
 	if r.Waits != "" {
 		a = a.Warn(r.Waits, "the person reads them with the work; the bless of the card is the yes, or se fits --yes")
 	}
-	a = tell(a, slices.Concat(tests.Warnings, of(tests.Findings, "warning"), warns, unseen))
+	a = tell(a, slices.Concat(tests.Warnings, of(tests.Findings, "warning"), warns, told))
 	if set := chatRules(x); len(set) > 0 {
 		a = a.Warn("this push counted settings of the chat: "+strings.Join(set, "; ")+". The merge commit names them, and a release counts only the settings of the project",
 			"repair what they hide before the release, or let the person set the rule for the project, with --project")
@@ -355,10 +355,15 @@ func (l Land) checked(end ender, x sio.IO, work string, to target, id string, un
 
 // lost gives what the joins of a push lost, as notes that stop it, and a warning when this clone could not compare each of them.
 func lost(x sio.IO, s joinloss.Span) (stop, warns []cli.Note, err error) {
-	found, unseen, err := joinloss.LostInJoins(x, s)
+	found, unseen, err := joinloss.Lost(x, s)
+	for _, f := range found { // what goes on purpose, and what a branch of work deletes
+		if f.Severity != "critical" && f.Severity != "error" {
+			warns = append(warns, cli.Note{Cause: "this push loses something: " + f.Cause, Remedy: f.Remedy})
+		}
+	}
 	if unseen > 0 {
 		cause, remedy := joinloss.NotCompared(unseen, s.Remote)
-		warns = []cli.Note{{Cause: cause, Remedy: remedy}}
+		warns = append(warns, cli.Note{Cause: cause, Remedy: remedy})
 	}
 	return blocking(found), warns, err
 }

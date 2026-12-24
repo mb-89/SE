@@ -26,7 +26,7 @@ const silentPage = "silent.md"
 
 // deciding are the packages that decide.
 func deciding() []string {
-	return []string{"land", "checks", "checks/edits", "checks/itemlist", "checks/joinloss", "checks/looks", "checks/store", "checks/takes", "checks/trace", "checks/worktree", "sentinel", "sentinel/part", "process/part", "release", "testsel", "testsel/part", "testsel/byhand", "testsel/words", "testsel/elements", "testsel/goreport", "testsel/green", "testsel/breaks", "state", "state/session", "state/githook", "vc", "vc/idform", "vc/toperson", "vc/trail", "work/output", "work/state", "private", "items", "items/index"}
+	return []string{"land", "checks", "checks/edits", "checks/itemlist", "checks/joinloss", "checks/looks", "checks/store", "checks/takes", "checks/trace", "checks/worktree", "sentinel", "sentinel/part", "process/part", "release", "testsel", "testsel/part", "testsel/byhand", "testsel/words", "testsel/elements", "testsel/goreport", "testsel/green", "testsel/breaks", "state", "state/change", "state/githook", "state/late", "state/session", "vc", "vc/idform", "vc/toperson", "vc/trail", "work/output", "work/state", "private", "items", "items/index"}
 }
 
 // ownCode type-checks SE's own packages from their sources. What it knows of any other package is nothing, so an error of the standard library

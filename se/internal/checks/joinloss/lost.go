@@ -1,8 +1,9 @@
-// Package joinloss finds what a join of two branches lost.
+// Package joinloss finds what a push loses: what a join of two branches lost, and what a deletion takes from the people that the work is for.
 package joinloss
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"path"
 	"regexp"
@@ -22,14 +23,21 @@ import (
 // A join can lose work without a word: both sides build, the conflict is solved by hand, and an item, a test or a rule of one
 // side is not there any more. The tests go with it, so nothing is red. This rule asks Git what the hand took out of each join.
 
-// LostRule is the rule of a join that lost something.
-const LostRule = string(errid.JoinLost)
+// A deletion loses more than its lines. The file deletion.go says from the trace what it was for (LostByDeletion).
+
+// LostRule is the rule of a join that lost something, and GoneRule that of a deletion that somebody still counts on.
+const (
+	LostRule = string(errid.JoinLost)
+	GoneRule = string(errid.TraceLost)
+)
 
 // Span are the commits of a push: those of To that From lacks. New leaves out what a branch of the remote has already: the push
 // that brought it there compared it.
 type Span struct {
 	Remote, From, To string
 	New              bool
+	Here             bool   // the folder holds the commit To
+	Main             string // the default branch: what it lacks is no loss of this push; "" for a push to it
 }
 
 // LostInJoins gives what the joins of the span lost. A join says that a loss is on purpose when its message, or that of a later commit
@@ -81,6 +89,47 @@ func LostInJoins(x sio.IO, s Span) (found []store.Finding, left int, err error) 
 		}
 	}
 	return store.InForce(x, found), left, nil
+}
+
+// Lost gives all that a push loses: what its joins lost (LostInJoins, with left), and what it deletes (LostByDeletion). What a branch of
+// work deletes is told and stops nothing: it stops where the work goes to everybody.
+func Lost(x sio.IO, s Span) (found []store.Finding, left int, err error) {
+	if found, left, err = LostInJoins(x, s); err != nil {
+		return nil, 0, err
+	}
+	base, err := x.VCS.Meet(s.From, s.To) // what the remote got since is nothing that this push deletes
+	if errors.Is(err, sio.ErrNotFound) {  // a shallow clone, or two histories
+		return append(found, store.Finding{Rule: GoneRule, Severity: "info", Cause: "not compared what this push deletes: this clone lacks the commit where the work began",
+			Remedy: "git fetch --unshallow " + cmp.Or(s.Remote, "<remote>") + ", then push again"}), left, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	var lacks []string
+	if s.Main != "" { // a branch of work that took the default branch in tells nothing of what is gone there
+		id, err := x.VCS.Tip(s.Main)
+		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return nil, 0, err
+		}
+		if err == nil {
+			lacks = append(lacks, id)
+		}
+	}
+	to := s.To
+	if s.Here {
+		to = ""
+	}
+	gone, err := LostByDeletion(x, base, to, lacks...)
+	if err != nil {
+		return nil, 0, err
+	}
+	for _, f := range gone {
+		if s.New && f.Severity == "error" {
+			f.Severity = "warning"
+		}
+		found = append(found, f)
+	}
+	return found, left, nil
 }
 
 // NotCompared says how many joins a push did not compare, and what helps.

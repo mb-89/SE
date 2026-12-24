@@ -57,45 +57,28 @@ func (r *Real) setHook(at, script string) (other string, err error) {
 	if k := r.hooks.set[at]; err == nil && k.script == script && k.info.ModTime().Equal(is.ModTime()) && k.info.Size() == is.Size() && k.info.Mode() == is.Mode() {
 		return "", nil
 	}
-	keep := func() {
-		if i, err := os.Lstat(at); err == nil {
-			if r.hooks.set == nil {
-				r.hooks.set = map[string]hook{}
-			}
-			r.hooks.set[at] = hook{script, i}
-		}
-	}
 	was, err := files.ReadWhole(at)
 	switch {
 	case err == nil && string(was) == script && is.Mode()&0o100 != 0:
-		keep()
-		return "", nil
 	case err == nil && !ours(string(was)):
 		return filepath.ToSlash(at), nil
 	case err != nil && !errors.Is(err, os.ErrNotExist):
 		return "", err
+	default:
+		if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+			return "", err
+		}
+		if err := files.Replace(at, []byte(script), 0o755); err != nil {
+			return "", err
+		}
 	}
-	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
-		return "", err
+	if i, err := os.Lstat(at); err == nil {
+		if r.hooks.set == nil {
+			r.hooks.set = map[string]hook{}
+		}
+		r.hooks.set[at] = hook{script, i}
 	}
-	f, err := os.CreateTemp(filepath.Dir(at), "se-*.tmp")
-	if err != nil {
-		return "", err
-	}
-	_, err = f.WriteString(script)
-	err = errors.Join(err, f.Close())
-	if err == nil {
-		err = os.Chmod(f.Name(), 0o755)
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), at)
-	}
-	if err != nil {
-		_ = os.Remove(f.Name())
-	} else {
-		keep()
-	}
-	return "", err
+	return "", nil
 }
 
 // hook is a hook as r left it.

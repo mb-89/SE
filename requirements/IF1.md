@@ -54,6 +54,6 @@ facets:
       methods: [test, demonstration]
       pass: 'Test per facet against the harness fake; one demonstration in a real session. Definitions: chapter 6.1'
 why: The agent does the work; SE steers it through the doors the harness has
-traces: [UC1, UC2, UC3, UC4, UC5, UC6, UC7, UC8, UC9, UC11, UC12, UC14, UC15, UC16, DEP1, every]
+traces: [UC1, UC2, UC3, UC4, UC5, UC6, UC7, UC8, UC9, UC11, UC12, UC13, UC14, UC15, UC16, DEP1, every]
 adds: 'The harness channels SE uses: MCP, hooks, child sessions, transcript, registration'
 ---

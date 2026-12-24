@@ -211,6 +211,7 @@ func (x *Index) indexFindings() (out []msg.Finding) {
 		if e.Problem != "" && !ofATool(p) {
 			out = append(out, items.Unreadable(*e))
 		}
+		x.valueFindings(p, e, func(f msg.Finding) { out = append(out, f) })
 		for _, t := range e.Links {
 			name := linkName(t)
 			if name == "" || x.resolve(t) != "" {

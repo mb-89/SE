@@ -10,6 +10,7 @@ import (
 
 	"se/internal/checks"
 	"se/internal/checks/itemlist"
+	"se/internal/checks/joinloss"
 	"se/internal/checks/worktree"
 	"se/internal/cli"
 	"se/internal/errid"
@@ -18,6 +19,7 @@ import (
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/state/late"
 	"se/internal/state/session"
 	wstate "se/internal/work/state"
 )
@@ -54,11 +56,15 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 		if a := unsettled(x, s); a != nil {
 			return *a
 		}
+		after, refused := reviewed(x, ts, s, model)
+		if refused != nil {
+			return *refused
+		}
 		code, err := codeOf(x, ts, s)
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the code of the project ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, ts, s, code, session.CommitStep(x, s.ID, session.Ending{Said: said, Own: ownTerminal(x, t)}))))
+		a := done(checked(x, passed(x, ts, s, code, session.CommitStep(x, s.ID, session.Ending{Late: after, Said: said, Own: state.OwnTerminal(x, t)}))))
 		if st, err := session.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, st.Flow, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
@@ -76,6 +82,11 @@ func target(x sio.IO, ts Tests, s state.Step, model []state.Step, args []string,
 	}
 	if v, _, err := wstate.Proposal(s.Holds, x.Files); err == nil && len(v.Unanswered()) > 0 && st.Gate[s.ID] == wstate.GateOpen {
 		return cli.Result(s.Label() + ": " + st.Waits[s.ID] + "; then se " + s.ID)
+	}
+	if st.Gate[s.ID] == "open" { // a gate that was passed before, after a preparation that did not say its review
+		if a := onlyChecks(x, ts, s, model); a != nil {
+			return *a
+		}
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -135,6 +146,17 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if r, ok, err := reviewOf(x, s); ok && err == nil && r.Size == late.SizeDelta {
+		var changed []process.Changed
+		for _, e := range r.Edits {
+			was, _ := cut(e.Path, []byte(e.Was)) // nothing for a page that is in the backlog as a whole
+			now, _ := cut(e.Path, []byte(e.Now))
+			if !slices.Contains(clipped, e.ID) && (len(clipped) == 0 || !bytes.Equal(was, now)) {
+				changed = append(changed, process.Changed{Name: e.ID, Was: string(was), Now: string(now)})
+			}
+		}
+		b = b.ForChange(r.Base, r.Part(), r.Paths, changed)
+	}
 	if len(clipped) > 0 {
 		gone, copies, err := withoutBacklog(x, b, clipped, cut)
 		if err != nil {
@@ -142,7 +164,15 @@ func brief(x sio.IO, s state.Step, early bool) (string, error) {
 		}
 		b = b.Without(gone, copies)
 	}
-	return "\nstart a reviewer with a fresh context, and give it only this:\n" + b.Text(), nil
+	lost, err := joinloss.LostSincePush(x)
+	if err != nil {
+		return "", err
+	}
+	text := b.Text()
+	if len(lost) > 0 {
+		text += "\nThe work since the last push takes something away. Say of each line, in the round on the goals, whether the project can do without it:\n" + strings.Join(lost, "\n")
+	}
+	return "\nstart a reviewer with a fresh context, and give it only this:\n" + text, nil
 }
 
 // cutPages is the folder with the pages of a gate without what is in the backlog. Each brief makes those of its gate anew.

@@ -14,30 +14,35 @@ import (
 // raw are the files of the modules that open a door with no gate around the same call, each with its reason.
 func raw() map[string]string {
 	return map[string]string{
-		"cmd/se/items.go":                "the rules of the files are set first; the gate is two lines below",
-		"cmd/se/main.go":                 "the command line opens the doors of every module and hands them out (app.doors)",
-		"cmd/se/toolfile.go":             "whether SE has a side tool of that name, and the start of a tool file",
-		"cmd/runme/main.go":              "the setup runs before SE is installed, so no manifest stands between",
-		"cmd/se-hook/main.go":            "it starts se and reads nothing",
-		"cmd/se/vcread.go":               "one Git for the workspace, which the part closes; the gate is around what it reads",
-		"internal/agent/part/door.go":    "which project a folder belongs to, before any module is asked",
-		"internal/agent/part/band.go":    "the same, for the folder above the projects",
-		"internal/agent/part/lsp.go":     "the same, for a file in the editor",
-		"internal/agent/part/part.go":    "the gate is two lines below",
-		"internal/agent/part/notes.go":   "the gate is at the end of the function",
-		"internal/pages/forms/part.go":   "whether obs is installed",
-		"internal/sentinel/part/part.go": "one Git for all calls, which the part closes; the gate is around what it reads",
-		"internal/process/part/part.go":  "the same",
-		"internal/sedoc/modules.go":      "the folder of a component that the person names (home-folder)",
-		"internal/testsel/part/part.go":  "the files wait for the background first; the gate is in startChecks",
-		"internal/work/known/queue.go":   "the queue that se-flow saved, and the address of the repository that it is of",
+		"cmd/se/items.go":                              "the rules of the files are set first; the gate is two lines below",
+		"cmd/se/main.go":                               "the command line opens the doors of every module and hands them out (app.doors)",
+		"cmd/se/toolfile.go":                           "whether SE has a side tool of that name, and the start of a tool file",
+		"cmd/runme/main.go":                            "the setup runs before SE is installed, so no manifest stands between",
+		"cmd/se-hook/main.go":                          "it starts se and reads nothing",
+		"cmd/se/vcread.go":                             "one Git for the workspace, which the part closes; the gate is around what it reads",
+		"internal/agent/part/door.go":                  "which project a folder belongs to, before any module is asked",
+		"internal/agent/part/band.go":                  "the same, for the folder above the projects",
+		"internal/agent/part/lsp.go":                   "the same, for a file in the editor",
+		"internal/work/known/queue.go":                 "the queue that se-flow saved",
+		"cmd/se/modules.go":                            "the Git of the work, whose part puts it behind the gate, and the Git of the agent's part, which says of itself where it opens one",
+		"internal/agent/part/part.go":                  "the gate is two lines below",
+		"internal/agent/part/notes.go":                 "the gate is at the end of the function",
+		"internal/pages/forms/part.go":                 "whether obs is installed",
+		"internal/sentinel/part/part.go":               "one Git for all calls, which the part closes; the gate is around what it reads",
+		"internal/process/part/part.go":                "the same",
+		"internal/sedoc/modules.go":                    "the folder of a component that the person names (home-folder)",
+		"internal/testsel/part/part.go":                "the files wait for the background first; the gate is in startChecks",
+		"tools/benchmark/replay/cmd/se-replay/main.go": "the folder of a recording that the person names",
 	}
 }
 
 // A module gets the doors through the gate, which lets through what its manifest names (se/internal/gate). So no module opens one
 // by itself: the call stands in a call of the gate, or its file is in raw. The same holds for code that is of no module.
 func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
-	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "Git", "IO", "Installation"}}
+	doors := map[string][]string{"files": {"Real", "Folder"}, "owns": {"Folder"}, "vcs": {"Real", "In", "At", "Beside"}, "programs": {"Real"}, "harness": {"NewReal"}, "world": {"Disk", "IO", "Installation"}, "mygit": {"Real", "Of"}}
+	// The program hands the agent's part its Git as two functions: a call of one opens it, too.
+	doors["c"] = []string{"Git", "Top"}
+	only := map[string][]string{"cmd/se/modules.go": {"vcs.Real", "vcs.In", "mygit.Of"}} // a file that is on the list for these doors alone
 	code, open := codeOf(t), raw()
 	root, all := goFiles(t)
 	for _, f := range all {
@@ -71,8 +76,15 @@ func TestNoModuleOpensADoorPastTheGate(t *testing.T) {
 			case *ast.CompositeLit:
 				pkg, name = of(n.Type)
 			}
-			if slices.Contains(doors[pkg], name) {
-				found = pkg + "." + name
+			if s, ok := n.(*ast.SelectorExpr); ok { // a function that opens a door, handed on; Real is a type, but for the one of mygit
+				if p, f := of(s); p != "c" && (f != "Real" || p == "mygit") {
+					pkg, name = p, f
+				}
+			}
+			if d := pkg + "." + name; slices.Contains(doors[pkg], name) {
+				if found = d; only[filepath.ToSlash(f)] != nil && !slices.Contains(only[filepath.ToSlash(f)], d) {
+					t.Errorf("%s opens the door %s, and it is on the list for %v alone", f, d, only[filepath.ToSlash(f)])
+				}
 			}
 			return true
 		})

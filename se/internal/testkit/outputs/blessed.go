@@ -26,7 +26,11 @@ func Squashed(commits []sio.Commit, bless sio.Trailers) sio.Trailers {
 	for _, c := range trail.Marks(commits) {
 		if step := c.Trailers.Get(trail.TrailerStep); !seen[step] && c.Trailers.Get(trail.TrailerOutput) != "" {
 			seen[step] = true
-			out = append(append(sio.Trailers{{Key: trail.TrailerStep, Value: step}}, evidence(c)...), out...)
+			mark := append(sio.Trailers{{Key: trail.TrailerStep, Value: step}}, evidence(c)...)
+			if r := c.Trailers.Get("SE-Review"); r != "" {
+				mark = append(mark, sio.Trailer{Key: "SE-Review", Value: r})
+			}
+			out = append(mark, out...)
 		}
 	}
 	return out

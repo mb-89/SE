@@ -33,6 +33,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/learn/oplog"
+	"se/internal/learn/raid"
 	retrospect "se/internal/learn/retro"
 	"se/internal/module/host"
 	"se/internal/msg"
@@ -40,6 +41,7 @@ import (
 	"se/internal/resolve/spelling"
 	"se/internal/settings"
 	"se/internal/state"
+	"se/internal/state/change"
 	"se/internal/state/githook"
 	"se/internal/state/session"
 	side "se/internal/tools"
@@ -53,6 +55,8 @@ type Tests interface {
 	Test(x sio.IO, args []string, progress io.Writer) cli.Answer
 	// Code is the hash of the files that a test can depend on.
 	Code(x sio.IO) (string, error)
+	// Command runs the test command of the project on the files as they are now, and answers why they are not green: nil for green.
+	Command(x sio.IO, command string) (*cli.Note, error)
 	// AllPass closes the findings that wait for a pass, for the test command of the project passed on the code with the hash code.
 	AllPass(x sio.IO, code string) (*cli.Note, error)
 	// Edits gives what the tests say to an edit, at once and for a daemon. What one edit read is kept for the next one.
@@ -73,6 +77,10 @@ func commands(ts Tests) map[string]command {
 	return map[string]command{
 		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(ts), liveAsk(x))
+		},
+		"change": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return change.Run(x, args, itemlist.Items) },
+		"raid": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return raid.Raid(x, args, foreign(x), checks.RaidGate)
 		},
 		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer {
 			return land.PrePush(x, schema(), args, t.In, githook.StartHooks, install.Verify)
@@ -186,7 +194,7 @@ func here(x sio.IO, ts Tests, source string) map[string]cli.Here {
 			return report(x, failed(logged(x, a, source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
+	add(newName, "new", x, func(x sio.IO, args map[string]any, t cli.Term) cli.Answer { return newProject(x, args, t) })
 	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.Land{Tests: ts}.PushWork(x, schema(), bump, install.Verify)

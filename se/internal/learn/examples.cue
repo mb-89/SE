@@ -9,8 +9,8 @@ package msg
 			{name: "notes/add", ask: {args: text: "writing the examples took longer than the requirement", actor: "person", proof: "typed command", session: "s-41"}},
 		]
 		calls: [
-			{name: "notes/local", ask: {op: "keep", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}},
-			{name: "notes/local", ask: {op: "keep", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}},
+			{name: "notes/artifact", ask: {op: "keep", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}},
+			{name: "notes/artifact", ask: {op: "keep", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}},
 		]
 		then: {"n-1": {session: "s-41"}, "n-2": {session: "s-41"}}
 	}
@@ -20,14 +20,14 @@ package msg
 	commands: ["note"]
 	examples: "a note on the climate chamber": {
 		from:  {story: "story-03.2-feed-forward-a-late-idea", line: "/se:note check whether the cold start test needs a climate chamber"}
-		calls: [{name: "notes/local", ask: {op: "keep", text: "check whether the cold start test needs a climate chamber", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
+		calls: [{name: "notes/artifact", ask: {op: "keep", text: "check whether the cold start test needs a climate chamber", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
 		ask:   {args: text: "check whether the cold start test needs a climate chamber", actor: "person", proof: "typed command", session: "s-41"}
 		answer: text: =~"noted"
 		writes: "notes/open": "n-1": {session: "s-41"}
 	}
 	examples: "a note on the examples": {
 		from:  {story: "story-07-se-learns-from-its-own-work", line: "/se:note writing the examples took longer than the requirement"}
-		calls: [{name: "notes/local", ask: {op: "keep", text: "writing the examples took longer than the requirement", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}}]
+		calls: [{name: "notes/artifact", ask: {op: "keep", text: "writing the examples took longer than the requirement", session: "s-41"}, reply: answer: {id: "n-2", session: "s-41", text: "writing the examples took longer than the requirement"}}]
 		ask:   {args: text: "writing the examples took longer than the requirement", actor: "person", proof: "typed command", session: "s-41"}
 		answer: text: =~"noted"
 		writes: "notes/open": "n-2": {session: "s-41"}
@@ -37,7 +37,7 @@ package msg
 #requests: "notes/list": {
 	commands: ["note list"]
 	examples: "a click on N": {
-		calls:  [{name: "notes/local", ask: {op: "return", id: "n-1"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
+		calls:  [{name: "notes/artifact", ask: {op: "return", id: "n-1"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
 		ask:    {args: {}, actor: "person", proof: "page button"}
 		answer: {id: "n-1", text: #Text}
 	}

@@ -55,7 +55,7 @@ func newGoDisk(t *testing.T) *goDisk {
 		t.Skip("real go: set SE_REAL=1")
 	}
 	home := t.TempDir()
-	d := &goDisk{t: t, top: vcs.Top(t.TempDir()), goenv: filepath.Join(home, "goenv")}
+	d := &goDisk{t: t, top: vcs.At(t.TempDir()).Dir, goenv: filepath.Join(home, "goenv")}
 	keep := slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		return strings.HasPrefix(kv, "GOFLAGS=") || strings.HasPrefix(kv, "GOENV=") || strings.HasPrefix(kv, "HOME=")
 	})

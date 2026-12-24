@@ -3,8 +3,6 @@ package vcs
 import (
 	"errors"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -144,14 +142,7 @@ func (r *Real) defined(ref string, of map[string]spot, names sio.Names) (map[str
 
 // cuts gives the commits at which a shallow clone cuts the history; none for a whole repository.
 func (r *Real) cuts() (map[string]bool, error) {
-	h, err := r.where()
-	if err != nil {
-		return nil, err
-	}
-	b, err := r.read(filepath.Join(h.common, "shallow"))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, nil
-	}
+	b, err := r.shallow()
 	out := map[string]bool{}
 	for _, id := range strings.Fields(string(b)) {
 		out[id] = true
@@ -206,21 +197,14 @@ func (f *Fake) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 		}
 		return out, nil
 	}
-	there := map[string]bool{}
-	for name, id := range f.refs {
-		if remote != "" && strings.HasPrefix(name, "refs/remotes/"+remote+"/") {
-			maps.Copy(there, f.ancestors(id))
-		}
-	}
+	there := f.reached("refs/remotes/" + remote + "/") // none for ""
 	var js []sio.Join
 	for _, c := range cs {
 		ps := f.parents(c.ID)
 		if len(ps) < 2 || there[c.ID] {
 			continue
 		}
-		both := f.ancestors(ps[0])
-		maps.DeleteFunc(both, func(id string, _ bool) bool { return !f.ancestors(ps[1])[id] })
-		ids := f.sorted(both)
+		ids := f.both(ps[0], ps[1])
 		bases := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { // one that another of them holds is no base
 			return slices.ContainsFunc(ids, func(o string) bool { return o != id && f.ancestors(o)[id] })
 		})

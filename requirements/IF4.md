@@ -24,7 +24,7 @@ facets:
       pass: Test per facet
   - letter: c
     name: Pages
-    text: 'HTML pages on one base page template. They have one style everywhere, each template rendered as a view and a form, usable offline, saved with its data. The pages: cockpit, work item page, template form, retro report, documentation. The cockpit holds the plan and its bless, backlogging, the progress map and the queue. The cockpit also holds the process view with the gates and their bless, the trace, the settings (F11). Each page''s usage is in the stories (6.1).'
+    text: 'HTML pages on one base page template. They have one style everywhere, each template rendered as a view and a form, usable offline, saved with its data. The pages: cockpit, work item page, template form, retro report, benchmark ask, documentation. The cockpit holds the plan and its bless, backlogging, the progress map and the queue. The cockpit also holds the process view with the gates and their bless, the trace, the settings (F11). Each page''s usage is in the stories (6.1).'
     traces: [UC4, Without an agent, every]
     verification:
       methods: [test, demonstration]
@@ -62,6 +62,6 @@ facets:
       methods: [test, demonstration]
       pass: 'Test: Save in a browser writes the answers and ends the wait of the agent; a wrong key, another host and another origin get nothing; an answer is corrected on the same page, and words that SE did not take are in a file; the address ends when the form is complete or its time is over; in a cloud session the answer is a file. Demonstration: the form of a step, filled in at the computer'
 why: One way to talk, one look for every page
-traces: [UC1, UC2, UC3, UC4, UC5, UC6, UC7, UC8, UC9, UC11, UC12, UC14, UC15, UC16, UC17, UC21, every]
+traces: [UC1, UC2, UC3, UC4, UC5, UC6, UC7, UC8, UC9, UC11, UC12, UC13, UC14, UC15, UC16, UC17, UC21, every]
 adds: The four channels, the form that a person fills in at their own computer, commands that declare their places, the page set on one base template, one filter language, every act reachable without a shell
 ---

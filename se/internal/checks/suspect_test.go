@@ -246,3 +246,23 @@ func TestTraceExitCode(t *testing.T) {
 		t.Errorf("on, fine: exit %d", got)
 	}
 }
+
+// serves: F31.h
+// se check --trace names what the work since the last push took away, before anybody pushes it.
+func TestTheTraceSaysWhatTheWorkTakesAway(t *testing.T) {
+	const head, line = "what the work since the last push takes away:", "  the use case UC1 (Share a form) is gone;"
+	x := ruleWorld(t, map[string]string{
+		"stories/s1.md":      "---\nkind: story\nid: Story 1\ntitle: ask a colleague\ntraces: [Trust]\n---\n\nThe person asks.\n",
+		"use-cases/uc1.md":   "---\nkind: use-case\nid: UC1\ntitle: Share a form\ntraces: [Story 1]\n---\n\nSend it.\n",
+		"requirements/F1.md": "---\nid: F1\nkind: requirement\ntraces: [UC1]\n---\n\nA colleague reads the work.\n",
+	})
+	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
+	looked(t, x)
+	if a := Check(x, []string{"--trace"}).Result; strings.Contains(a, head) {
+		t.Errorf("nothing went:\n%s", a)
+	}
+	x.Files.(*files.Fake).Delete("use-cases/uc1.md")
+	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, head+"\n"+line) {
+		t.Errorf("the use case went:\n%+v", a)
+	}
+}

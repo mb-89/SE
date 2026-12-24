@@ -22,12 +22,6 @@ import (
 // This file hands a gate to the person (F61.d). A gate is an issue like every other: SE writes its text from the report, an agent
 // hands it in with the flow tool, and the bless comes back with the merge of the branch (wstate.BlessIn). SE asks GitHub nothing.
 // A project without the flow tool has no issues: there the person answers y in a terminal of their own (blessHere).
-
-// ownTerminal says whether a person typed the command in a terminal of their own.
-func ownTerminal(x sio.IO, t cli.Term) bool {
-	return state.ByPerson(x) && t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In)
-}
-
 // issueID gives the ID of the next issue of the gate: its name, and after a bless the name with a number, as gate-6.2. The flow
 // tool gives each ID, and each branch work/<ID>, to one issue only.
 func issueID(x sio.IO, gate string) (string, error) {
@@ -85,7 +79,7 @@ func blessHere(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
 	says := s.ID + ": the reviewer says " + said.Words() + "; the report is in " + session.Places(s)
-	if !ownTerminal(x, t) {
+	if !state.OwnTerminal(x, t) {
 		return cli.Result(says).Warn("only the person passes "+s.ID, "the person reads the report and types se "+s.ID+" in a terminal of their own"+state.Caller(x).Below())
 	}
 	items, err := backlogged(x)

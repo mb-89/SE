@@ -82,6 +82,10 @@ func TestHeadOfAQuietRefStartsNoProcess(t *testing.T) {
 	if c, err := r.Head("HEAD"); err != nil || c.ID != id || c.Message != "next" {
 		t.Errorf("after a commit: %+v, %v; want %s", c, err, id)
 	}
+	_ = r.Close()
+	if c, err := r.Head(id); err != nil || c.ID != id || r.keptPid() != 0 {
+		t.Errorf("a known commit by its ID: %+v, %v, process %d; want it with no process", c, err, r.keptPid())
+	}
 }
 
 func TestKeptRestartsOnceWhenItsPipeBreaks(t *testing.T) { // K2

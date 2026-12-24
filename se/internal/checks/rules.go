@@ -54,7 +54,7 @@ func itemOf(b []byte) (item, bool) {
 // modules.yaml, or an element with a manifest.
 func untraced(_ sio.IO, t *checkRun, p string, b []byte) []store.Finding {
 	name, to := tracesOf(p, b)
-	if name == "" {
+	if name == "" || strings.HasPrefix(p, wstate.ChangesDir+"/") { // a change request says what it changes, or the step that it enters
 		return nil
 	}
 	code := path.Ext(p) != ".md"

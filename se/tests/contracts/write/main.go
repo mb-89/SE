@@ -1,10 +1,11 @@
 // Command write checks the contracts that SE runs. It takes the errors that are gone out of the list of the known ones, and ends with 1
 // on a new one. With the name of a file it writes the page of the contracts into it: go run ./tests/contracts/write contracts.md.
-// Run it in se/.
+// With -view it writes only the concrete view of the contracts, as JSON to standard output. Run it in se/.
 package main
 
 import (
 	"errors"
+	"flag"
 	"fmt"
 	"os"
 	"slices"
@@ -18,15 +19,25 @@ import (
 
 func main() {
 	disk := files.Real{Root: ".."} // the repository, from se/
-	if err := run(disk, strings.Join(os.Args[1:], " ")); err != nil {
+	view := flag.Bool("view", false, "write only the concrete view of the contracts, as JSON to standard output")
+	flag.Parse()
+	if err := run(disk, strings.Join(flag.Args(), " "), *view); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
 }
 
-func run(disk files.Real, page string) error {
+func run(disk files.Real, page string, view bool) error {
 	s, err := contracts.Load(disk)
 	if err != nil {
+		return err
+	}
+	if view {
+		b, err := contracts.View(s)
+		if err != nil {
+			return err
+		}
+		_, err = os.Stdout.Write(b)
 		return err
 	}
 	read := func(p string) ([]byte, error) {

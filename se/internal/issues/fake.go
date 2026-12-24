@@ -12,11 +12,20 @@ type Fake struct {
 	now    func() time.Time
 	issues map[string][]string // repo -> the state of each issue by number: open or closed
 	log    []string
-	fs     *forgeState // pull requests, releases and pages (VC3.2)
+
+	// pull requests, tags, releases and pages, by repository (VC3.2)
+	pulls  map[string][]*fakePull
+	tags   map[string][]string
+	rels   map[string][]*ReleaseRef
+	pages  map[string]Site
+	lastID int64 // of a release and of a file
 }
 
 // NewFake gives an empty host whose writes take the time of now.
-func NewFake(now func() time.Time) *Fake { return &Fake{now: now, issues: map[string][]string{}} }
+func NewFake(now func() time.Time) *Fake {
+	return &Fake{now: now, issues: map[string][]string{}, pulls: map[string][]*fakePull{}, tags: map[string][]string{},
+		rels: map[string][]*ReleaseRef{}, pages: map[string]Site{}, lastID: 5000}
+}
 
 // Add puts an open issue into the host, with the next number of its repository.
 func (f *Fake) Add(repo string) {

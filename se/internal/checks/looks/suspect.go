@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/checks/joinloss"
 	"se/internal/checks/say"
 	"se/internal/checks/store"
 	"se/internal/checks/trace"
@@ -316,6 +317,13 @@ func Check(x sio.IO, args []string) cli.Answer {
 			return cli.Fail(errid.ChecksFindings, "cannot read the open findings ("+err.Error()+")", "se check --trace")
 		}
 		lines = append(lines, more...)
+		gone, err := joinloss.LostSincePush(x)
+		if err != nil {
+			return cli.Fail(errid.ChecksTraceUnread, "cannot tell what the work since the last push took away ("+err.Error()+")", "se check --trace")
+		}
+		if len(gone) > 0 {
+			lines = append(append(lines, "what the work since the last push takes away:"), gone...)
+		}
 	}
 	if state.Mode(x) != "SE" && slices.ContainsFunc(vs, func(v ReqVerdict) bool { return v.State == StateNotRun }) {
 		lines = append(lines, "SE keeps no test results and no looks here: this is no SE project. A file se.yaml at the top of the repository, empty or not, makes it one")
@@ -509,7 +517,7 @@ func Publish(x sio.IO, g *trace.Graph, open []Look) error {
 }
 
 // Message gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and what nothing
-// needs any more as its orphans.
+// needs any more as its orphans. An open change request has the items that it changes as its links.
 func Message(g *trace.Graph, open []Look) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{},
 		Suspects: map[string][]string{}, Clipped: append([]string{}, g.Clipped...)}
@@ -517,6 +525,9 @@ func Message(g *trace.Graph, open []Look) *msg.Trace {
 		tr.Orphans = append(tr.Orphans, u.Node.ID)
 	}
 	for i, n := range g.Nodes {
+		if len(n.Changes) > 0 {
+			tr.Links[n.ID] = slices.Clone(n.Changes)
+		}
 		for _, e := range g.Above[i] {
 			tr.Links[n.ID] = append(tr.Links[n.ID], g.Nodes[e.To].ID)
 		}

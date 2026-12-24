@@ -21,6 +21,7 @@ What a person does with SE, step by step: a main path, its variations and its fa
 - [[UC10-read-the-work-without-se|UC10 Read the work without SE]]
 - [[UC11-feed-forward-a-late-idea|UC11 Feed forward a late idea]]
 - [[UC12-develop-and-release-se|UC12 Develop and release SE]]
+- [[UC13-benchmark-a-version|UC13 Benchmark a version]]
 - [[UC14-bless-a-work-item|UC14 Bless a work item]]
 - [[UC15-build-on-two-fronts|UC15 Build on two fronts]]
 - [[UC16-run-streams-and-backlog-work|UC16 Run streams and backlog work]]

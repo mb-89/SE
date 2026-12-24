@@ -184,6 +184,8 @@ ports:
   notes-list: {port: call request note, name: notes/list}
   notes-done: {port: call request answer, name: notes/done}
   release-start: {port: call request answer, name: release/start}
+  benchmark: {port: call request answer, name: benchmark/run}
+  history: {port: call request answer, name: benchmark/history}
   retro: {port: call request answer, name: retro/run}
   cockpit: {port: call request answer, name: pages/open}
   services: {port: call request answer, name: hub/services}
@@ -193,6 +195,7 @@ ports:
   doc-patch: {port: call request answer, name: doc/patch}
   doc-get: {port: call request answer, name: doc/get}
   doc-render: {port: call request answer, name: doc/render}
+  cfg-renew: {port: call request answer, name: cfg/renew}
   form: {port: call request answer, name: pages/form}
   form-wait: {port: call request answer, name: pages/filled}
   doc-trust: {port: call request answer, name: doc/trust}

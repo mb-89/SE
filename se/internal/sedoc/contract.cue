@@ -8,6 +8,12 @@ package msg
 	guarantee: {text: =~"^created ", lines: [string]}
 }
 
+#requests: "doc/move": #Question & {
+	does:     "names the documents among the paths that are on another template than SE has, one JSON line each; with write, brings each one that fits to the template of now, and keeps its old text in the history (IN1.6)"
+	assume: args: close({paths: [...#DocPath], write?: bool})
+	guarantee: {text: =~" documents are on another template than SE has$", lines: [...string]}
+}
+
 #requests: "doc/patch": #Question & {
 	does:     "changes an SE document by a JSON Patch (RFC 6902), all or nothing, through the write gate; a test of /_hash checks the base (SET1.1)"
 	assume: args: close({path: #DocPath, patch: [...{...}] | string, state?: "draft" | "complete"})

@@ -420,7 +420,7 @@ func Own() []File { return Below(se.Modules(), "contract.cue") }
 // Below gives the files of the name in the folders of the modules below root, the module root se/, sorted. One that does not read has no text.
 func Below(root fs.FS, name string) []File {
 	var out []File
-	for _, p := range []string{"internal/*/", "internal/io/*/"} {
+	for _, p := range []string{"internal/*/", "internal/io/*/", "tools/*/"} {
 		m, _ := fs.Glob(root, p+name) // the patterns are valid, so Glob cannot fail
 		for _, f := range m {
 			b, _ := fs.ReadFile(root, f)
@@ -437,7 +437,7 @@ func Below(root fs.FS, name string) []File {
 func at(err error, catalog string, files []File) string {
 	all := append([]File{{strings.TrimPrefix(msg.Contracts, "se/"), catalog}}, files...)
 	place := func(f File, line int) string {
-		if strings.HasPrefix(f.Name, "internal/") {
+		if strings.HasPrefix(f.Name, "internal/") || strings.HasPrefix(f.Name, "tools/") {
 			f.Name = "se/" + f.Name
 		}
 		return fmt.Sprintf("%s:%d", f.Name, line)

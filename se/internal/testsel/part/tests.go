@@ -182,7 +182,11 @@ func (Tests) Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 }
 func (Tests) Code(x sio.IO) (string, error)                    { return testsel.Code(x) }
 func (Tests) AllPass(x sio.IO, code string) (*cli.Note, error) { return testsel.AllPass(x, code) }
-func (Tests) ByHand(x sio.IO, match string) string             { return byhand.Why(x, match) }
+func (Tests) Command(x sio.IO, command string) (*cli.Note, error) {
+	_, _, no, err := testsel.RunCommand(x, command)
+	return no, err
+}
+func (Tests) ByHand(x sio.IO, match string) string { return byhand.Why(x, match) }
 func (Tests) Instead(x sio.IO, dir string, words []string) string {
 	return byhand.Instead(x, dir, words)
 }

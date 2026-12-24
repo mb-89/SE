@@ -1,9 +1,10 @@
 # 6.6 Integration tests: one per verification sentence that packages with no order between them serve (6.5,
-# "verification" in the files of requirements/) and no story acceptance test checks in full. Each test runs with no person,
-# in the release suite or the work suite (C6), against the sandbox repository (SB1) and the fakes of the I/O modules unless it says otherwise.
+# "verification" in the files of requirements/) and no story acceptance test checks in full. it66.py checks this file and writes
+# integration.md, which stands not in Git. Each test runs with no person, in the release suite or the work suite (C6), against the sandbox
+# repository (SB1) and the fakes of the I/O modules unless it says otherwise.
 #
 # Fields: serves (the sentence), given / when / then (the test), needs (packages beyond the sentence's owners,
-# which are not named), kind (test, suite test or judged). A judged test also has fixture, rubric, pass and
+# which it66.py adds itself), kind (test, suite test or judged). A judged test also has fixture, rubric, pass and
 # why: why no mechanical test can check it (6.6 step 2). Where the requirement names an inspection or a
 # demonstration and a test can check the same words, the test replaces it (tools before reviews).
 
@@ -159,7 +160,7 @@ tests:
   IT22:
     serves: IF4.c
     kind: test
-    given: "every template of the shipped process, and the pages of IF4.c: the cockpit with its views, the work item page, the template form, the retro report, the release confirmation and the documentation"
+    given: "every template of the shipped process, and the pages of IF4.c: the cockpit with its views, the work item page, the template form, the retro report, the benchmark ask, the release confirmation and the documentation"
     when: "each template renders as a view and as a form, with the network off; each page opens in a headless browser, saves, and opens again"
     then: "all use the one base page and its one style; each view, form and page opens offline and opens again with the saved data; each page of the list exists"
 

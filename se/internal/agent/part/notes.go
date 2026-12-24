@@ -31,7 +31,7 @@ func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Cl
 		defer one.Unlock()
 		if tops[top] == nil {
 			tops[top] = c.notesOf(now, door, date, func() (sio.IO, bool) {
-				x, ok := world.IO(mem, env, top)
+				x, ok := world.IO(mem, env, top, c.Git)
 				x.Home = sio.Home(env)
 				x.Install, x.Refused = x.Home+"/.se", told
 				return gate.For(agent.ModuleName, x), ok

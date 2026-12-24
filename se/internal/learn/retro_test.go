@@ -18,6 +18,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/learn/oplog"
+	"se/internal/learn/principles"
 	"se/internal/learn/retro"
 	"se/internal/resolve"
 )
@@ -284,10 +285,12 @@ func TestRetroNamesTheSessionsOfOtherMachines(t *testing.T) {
 	}
 }
 
-// F22.g: an overhaul reads the repository through the doors: the central file by go list and the log, and what it cannot check by its name.
+// F22.g: an overhaul reads the repository through the doors: the central file by go list and the log, the principles
+// of PRINCIPLES.md, each with its table, and what it cannot check by its name.
 func TestOverhaulMeasuresTheRepository(t *testing.T) {
 	x, tree, g, _, _ := retroWorld(t)
 	seed := map[string]string{
+		"PRINCIPLES.md":            "- **Pure functions.** x\n- **Be kind.** y\n",
 		"app/go.mod":               "module app\n",
 		"app/io/io.go":             "package io\n\ntype Files interface{ Read(p string) ([]byte, error) }\n",
 		"app/io/files/module.yaml": "template: manifest/1\nelement: files\nshort: fil\ndoor:\n  leads: [files]\n",
@@ -321,6 +324,9 @@ func TestOverhaulMeasuresTheRepository(t *testing.T) {
 	if !slices.ContainsFunc(o.Hotspots, func(h retro.Hotspot) bool { return h.Kind == retro.Old && h.File == "app/legacy/x.go" }) {
 		t.Errorf("the old name is not found: %+v", o.Hotspots)
 	}
+	if len(o.Principles) != 2 || len(o.Principles[0].Rows) != 1 || o.Principles[0].Rows[0].Place != "app/run/run.go:5" || o.Principles[1].Unchecked == "" {
+		t.Errorf("the principles: %+v", o.Principles)
+	}
 	if !names(r.NotChecked, "the full test suite") {
 		t.Errorf("not checked: %+v", r.NotChecked)
 	}
@@ -341,7 +347,7 @@ func (f relFiles) Rel(p string) (string, error) {
 func TestOverhaulInAShallowClone(t *testing.T) {
 	x, _, g, _, _ := retroWorld(t)
 	for _, on := range []bool{false, true} {
-		g.SetShallow(on)
+		g.SetCut(map[bool]string{true: "shallow"}[on])
 		if r := mustRetro(t, x, Ask{Overhaul: true}).Report; names(r.NotChecked, "the whole churn") != on {
 			t.Errorf("shallow %v: not checked: %+v", on, r.NotChecked)
 		}
@@ -374,6 +380,13 @@ func TestOverhaulWithoutTheGoTool(t *testing.T) {
 	r := mustRetro(t, x, Ask{Overhaul: true}).Report
 	if !names(r.NotChecked, "the reach of the files", "go list in app: no network") {
 		t.Errorf("not checked: %+v", r.NotChecked)
+	}
+	var by []string // the project names no principles of its own, so those of SE hold
+	for _, p := range r.Overhaul.Principles {
+		by = append(by, p.Name)
+	}
+	if !slices.Equal(by, principles.Names(principles.Own)) {
+		t.Errorf("a project with no PRINCIPLES.md is measured by %q", by)
 	}
 	if len(r.Overhaul.Hotspots) != 1 || r.Overhaul.Hotspots[0].Reach != -1 {
 		t.Errorf("%+v", r.Overhaul.Hotspots)

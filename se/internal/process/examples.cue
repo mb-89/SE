@@ -7,6 +7,10 @@ package msg
 		given: "items/changed": #Fixture & {fixture: "item/project-at-step-6.3.yaml"}
 		then: "6.3":            {kind: "step", guidance: ["contracts first"], tools: ["contracts63"]}
 	}
+	examples: "CR-4 at chapter 3": {
+		given: "items/changed": #Fixture & {fixture: "item/project-with-cr-4-at-chapter-3.yaml"}
+		then: "3.1":            {kind: "step", changes: ["CR-4"]}
+	}
 }
 
 #values: "steps/gates": {

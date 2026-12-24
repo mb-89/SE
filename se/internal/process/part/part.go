@@ -8,13 +8,14 @@ import (
 	"se/internal/io/files"
 	"se/internal/module/host"
 	"se/internal/module/world"
+	"se/internal/module/world/mygit"
 	"se/internal/process"
 )
 
 // Run is the part of the Process module: it writes steps/resolved (PS1.5).
 func Run(h host.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
-		g := world.Git(files.Of(h.Memory), top)
+		g := mygit.Real(files.Of(h.Memory), top)
 		x := gate.For(process.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(files.Of(h.Memory), h.Env, top), VCS: g})
 		steps := Steps(x.Files, x.VCS, hb)
 		return func() { steps(); _ = g.Close() }

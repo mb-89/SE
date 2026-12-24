@@ -45,8 +45,8 @@ func kinds() []Kind {
 	return []Kind{{Plain, "linux", 2, 4}, {Real, "linux", 5, 1}, {Windows, "windows", 7, 1}}
 }
 
-// alsoOnWindows has tests that ask for no real module, but its sockets and locks are the system's own.
-const alsoOnWindows = "internal/io/localdoor"
+// alsoOnWindows gives the packages that ask for no real module and run on Windows too: their sockets, locks and paths are the system's own.
+func alsoOnWindows() []string { return []string{"internal/io/localdoor", "internal/agent/bridgehead"} }
 
 // walks has the walks through the stories. They ask for the real modules only to take a real agent, and the machines of GitHub have
 // none: there they would do in Real what they did in Plain.
@@ -81,7 +81,7 @@ type Unit struct {
 	seconds float64
 }
 
-// Result is what a test gave: pass, fail or skip, its time, and why it was skipped.
+// Result is what a test gave, or a case of it (<test>/<case>) that was skipped: pass, fail or skip, its time, and why it was skipped.
 type Result struct {
 	Kind    string  `json:"kind"`
 	Dir     string  `json:"dir"`
@@ -125,7 +125,10 @@ func Make(files map[string][]byte, times map[string]float64, windows bool) (Plan
 				}
 				tests[r.Dir] = slices.DeleteFunc(all[r.Dir], func(n string) bool { return !slices.Contains(r.Tests, n) })
 			case Windows:
-				tests[r.Dir], tests[alsoOnWindows] = all[r.Dir], all[alsoOnWindows]
+				tests[r.Dir] = all[r.Dir]
+				for _, d := range alsoOnWindows() {
+					tests[d] = all[d]
+				}
 			}
 		}
 		p.Parts = append(p.Parts, share(k, tests, times)...)
@@ -229,7 +232,7 @@ var said = regexp.MustCompile(`^\s+\S+\.go:\d+: (.*)`)
 // end and for a package that did not build.
 func (u Unit) Read(kind, out string) (results []Result, why string) {
 	texts, began := map[string]*strings.Builder{}, []string(nil)
-	ended := map[string]bool{}
+	ended, reason, tests := map[string]bool{}, map[string]string{}, 0
 	for line := range strings.Lines(out) {
 		var e struct {
 			Action, Test, Output string
@@ -244,21 +247,24 @@ func (u Unit) Read(kind, out string) (results []Result, why string) {
 			began = append(began, test)
 		}
 		texts[test].WriteString(e.Output)
+		if m := said.FindStringSubmatch(strings.TrimRight(e.Output, "\r\n")); m != nil {
+			reason[e.Test] = m[1]
+		}
+		if below && e.Action == "skip" {
+			results = append(results, Result{Kind: kind, Dir: u.Dir, Test: e.Test, Outcome: e.Action, Seconds: e.Elapsed, Why: reason[e.Test]})
+		}
 		if below || test == "" || !slices.Contains([]string{"pass", "fail", "skip"}, e.Action) {
 			continue
 		}
 		ended[test] = e.Action != "fail"
 		r := Result{Kind: kind, Dir: u.Dir, Test: test, Outcome: e.Action, Seconds: e.Elapsed}
 		if e.Action == "skip" {
-			for l := range strings.Lines(texts[test].String()) {
-				if m := said.FindStringSubmatch(strings.TrimRight(l, "\r\n")); m != nil {
-					r.Why = m[1]
-				}
-			}
+			r.Why = reason[test]
 		}
+		tests++
 		results = append(results, r)
 	}
-	if len(results) < len(u.Tests) || slices.ContainsFunc(results, func(r Result) bool { return r.Outcome == "fail" }) {
+	if tests < len(u.Tests) || slices.ContainsFunc(results, func(r Result) bool { return r.Outcome == "fail" }) {
 		for _, t := range began {
 			if !ended[t] {
 				why += texts[t].String()
@@ -330,6 +336,23 @@ func (p Plan) Judge(results []Result, passed []string) Verdict {
 		}
 		if none > 5 {
 			bad(fmt.Sprintf("%d tests in all have no result", none))
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(got)) {
+		r := got[k]
+		test, _, below := strings.Cut(r.Test, "/")
+		if r.Outcome != "skip" || !planned[key(r.Kind, r.Dir, test)] {
+			continue
+		}
+		switch asks := strings.Contains(r.Why, "SE_REAL=1") && !strings.Contains(r.Why, forMoney); {
+		case r.Kind == Plain && asks && !planned[key(Real, r.Dir, test)]:
+			v.Red = append(v.Red, k+" asks for the real modules, and no part gives them: "+r.Why)
+		case r.Kind == Real && below && asks:
+			v.Red = append(v.Red, k+" ran without the real modules: "+r.Why)
+		case r.Kind == Windows && below && asks:
+			v.Beside = append(v.Beside, k+" ran without the real modules: "+r.Why)
+		case r.Kind != Plain && below:
+			v.Skipped = append(v.Skipped, k+": "+r.Why)
 		}
 	}
 	for _, k := range []string{Plain, Real} { // a plan with nothing in it is no green one

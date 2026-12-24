@@ -295,7 +295,7 @@ func Pin(old, asked string) string {
 // of an older SE than for one of a newer.
 func otherVersion(ref, now string) error {
 	mod, name, version := splitRef(ref)
-	remedy := "make the document anew with se doc create, and take its answers over"
+	remedy := "run se new: it brings the documents of the project to the templates that SE has"
 	if newerThan(version, now) {
 		what := "SE"
 		if mod != Module && mod != ProjectSet {
