@@ -85,7 +85,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `process/part/steps.go Steps: f.Read` | the file is gone | The finding on what the output lacks names it. |
 | `process/part/steps.go Steps: h.Port` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
 | `process/part/steps.go Steps: p.Read` | the levels are those of before | The next change of the settings tells them again. |
-| `process/part/steps.go Steps: p.Watch, 3 times` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
+| `process/part/steps.go Steps: p.Watch` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
 | `process/part/steps.go Steps: p.Write, 3 times` | the steps are those of now | The hub of the project is going then. A reader shows the steps as unknown, and never as done. |
 | `release/place.go Send: b.Git.Fetch` | nothing wrong | The error of the push is told. |
 | `release/place.go commit: b.Git.Tip` | nothing wrong | It is refused, with the cause of the commit. |
@@ -110,7 +110,7 @@ The test `silent_test.go` compares the table with the code. A new place needs a 
 | `sentinel/part/part.go answered: p.Call` | SE can do the act | It is the strict side: the rule holds. |
 | `sentinel/part/part.go instead: at.Files.Rel` | nothing wrong | Only the hint of a refusal rests on it. |
 | `sentinel/part/sentinel.go Foreign: sentinel.New` | the call was checked | Only SE's own rules can fail here. They are in the program, and a test loads them. |
-| `sentinel/part/sentinel.go Sentinel: Get, 2 times` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
+| `sentinel/part/sentinel.go Sentinel: Get` | release is the release branch | Settings that do not read have a finding of their own, and stop se push and se release. |
 | `sentinel/part/sentinel.go Sentinel: checks.Views` | nothing wrong | Git does not answer, so the commit fails too. |
 | `sentinel/part/sentinel.go Sentinel: state.Flow` | se-flow does not manage the project | The folder of the call says it instead. |
 | `sentinel/part/sentinel.go Sentinel: uncommitted` | nothing wrong | The rule of the commit says that it was not checked. |
