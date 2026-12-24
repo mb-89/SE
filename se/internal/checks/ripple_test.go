@@ -9,7 +9,9 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -27,7 +29,7 @@ const (
 )
 
 // chain is that project with a remote whose main holds it, on the branch work.
-func chain(t *testing.T) (x sio.IO, write func(p, text string), commit func(string)) {
+func chain(t *testing.T) (x doorset.IO, write func(p, text string), commit func(string)) {
 	t.Helper()
 	x = ruleWorld(t, map[string]string{"docs/use-cases.md": useCases, "docs/requirements.md": chainReq, "docs/design/D1.md": chainDes,
 		"fee.py": chainSrc, "tests/test_fee.py": chainTst})
@@ -59,7 +61,7 @@ func chain(t *testing.T) (x sio.IO, write func(p, text string), commit func(stri
 }
 
 // pushed brings the work to the remote's main.
-func pushed(t *testing.T, x sio.IO) {
+func pushed(t *testing.T, x doorset.IO) {
 	t.Helper()
 	c, err := x.VCS.Head("HEAD")
 	if err == nil {
@@ -74,7 +76,7 @@ func pushed(t *testing.T, x sio.IO) {
 }
 
 // openLooks gives "R1<UC1" for each open look, in the order of work.
-func openLooks(t *testing.T, x sio.IO) string {
+func openLooks(t *testing.T, x doorset.IO) string {
 	t.Helper()
 	ls, err := Looks(x)
 	if err != nil {
@@ -93,7 +95,7 @@ func openLooks(t *testing.T, x sio.IO) string {
 
 func (n Node) short() string { return n.ID[strings.LastIndex(n.ID, ":")+1:] }
 
-func wantOpen(t *testing.T, x sio.IO, when, want string) {
+func wantOpen(t *testing.T, x doorset.IO, when, want string) {
 	t.Helper()
 	if got := openLooks(t, x); got != want {
 		t.Errorf("%s: open %q; want %q", when, got, want)
@@ -382,7 +384,7 @@ func TestAProjectThatIsNewOnItsBranch(t *testing.T) {
 }
 
 // waitsOf gives the lines of the looks that wait for the yes of the person.
-func waitsOf(x sio.IO) (head string, rows []string, err error) {
+func waitsOf(x doorset.IO) (head string, rows []string, err error) {
 	ls, err := Looks(x)
 	head, rows = preparedLines(ls)
 	return head, rows, err
@@ -436,14 +438,14 @@ func TestWhoSaidThatItFits(t *testing.T) {
 	if head, rows, err := waitsOf(x); err != nil || head != "1 look waits for the yes of the person" || !slices.Equal(rows, []string{"R2 still fits UC1: the first hour has no cap"}) {
 		t.Errorf("%q %q %v; want %q", head, rows, err, want)
 	}
-	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
+	x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	if a := Check(x, []string{"--trace"}); !strings.Contains(a.Result, want) {
 		t.Errorf("%s", a.Result)
 	}
 }
 
 // agentChain is the chain with a new price in the use case, and an agent that works on it.
-func agentChain(t *testing.T) (x sio.IO, write func(p, text string), commit func(string)) {
+func agentChain(t *testing.T) (x doorset.IO, write func(p, text string), commit func(string)) {
 	t.Helper()
 	x, write, commit = chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
@@ -452,7 +454,7 @@ func agentChain(t *testing.T) (x sio.IO, write func(p, text string), commit func
 }
 
 // refused wants a refusal of se fits that names the remedy, and no commit.
-func refused(t *testing.T, x sio.IO, args []string, cause, remedy string) {
+func refused(t *testing.T, x doorset.IO, args []string, cause, remedy string) {
 	t.Helper()
 	was, _ := x.VCS.Head("HEAD")
 	if a := Fits(x, args); a.Kind != cli.Refusal || a.Note.Cause != cause || !strings.HasSuffix(a.Note.Remedy, remedy) {
@@ -797,7 +799,7 @@ func (f *openedFiles) Read(p string) ([]byte, error) {
 
 // askedGit notes the searches and the logs. The steps of the process ask in another way (state.Read).
 type askedGit struct {
-	sio.VersionControl
+	vcport.VersionControl
 	asked []string
 }
 
@@ -847,7 +849,7 @@ func TestTheCheckKeepsTheLooks(t *testing.T) {
 // The push stops for every open look, also on a file that the push does not hold.
 func TestAPushStopsForEveryLook(t *testing.T) {
 	x, write, commit := chain(t)
-	x.Calls["E7.results_for"] = func(sio.IO, json.RawMessage) (any, error) { return nil, nil }
+	x.Calls["E7.results_for"] = func(doorset.IO, json.RawMessage) (any, error) { return nil, nil }
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
 	commit("the use case")
 	r, err := Blocking(x, []string{"docs/use-cases.md"})
@@ -1069,7 +1071,7 @@ func TestAnAgentsWordWaitsForThePerson(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 	wantOpen(t, x, "all is prepared", "UC1<S1? UC3<S1? UC4<S1?")
-	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
+	x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	res := Check(x, []string{"--all"})
 	if res.Kind != cli.Done || strings.Contains(res.Result, "chk-027 error") || !strings.Contains(res.Result, "chk-027 info") {
 		t.Errorf("the check of the tree: %+v", res)

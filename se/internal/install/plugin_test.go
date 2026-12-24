@@ -10,6 +10,7 @@ import (
 	"se/internal/agent/start"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/io/programs"
@@ -21,7 +22,7 @@ import (
 const claudePlugin = "/h/.claude/skills/se/"
 
 // wantPlugin gives the plugin as the installer must write it for x.
-func wantPlugin(t *testing.T, x sio.IO, version string) map[string][]byte {
+func wantPlugin(t *testing.T, x doorset.IO, version string) map[string][]byte {
 	t.Helper()
 	reg, err := resolve.Default()
 	if err != nil {
@@ -118,7 +119,7 @@ func TestHubDirWritesNoHarnessFile(t *testing.T) {
 }
 
 // filesBelow gives the paths of the files below dir, relative to it, as the files port lists them.
-func filesBelow(t *testing.T, x sio.IO, dir string) []string {
+func filesBelow(t *testing.T, x doorset.IO, dir string) []string {
 	t.Helper()
 	var out []string
 	var walk func(rel string)

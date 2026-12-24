@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -169,7 +170,7 @@ func newTable(t *testing.T, on string) table {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
+	return table{e, Place{IO: doorset.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
 		Release: func() string { return "release" }}}
 }
 

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/msg"
@@ -17,7 +18,7 @@ import (
 )
 
 // withSample gives an SE project with the sample tool file, called greeter.
-func withSample(t *testing.T) (sio.IO, func(path, text string)) {
+func withSample(t *testing.T) (doorset.IO, func(path, text string)) {
 	t.Helper()
 	x, tree := world(t, true)
 	b, err := os.ReadFile("../toolfile/testdata/sample.html")
@@ -32,7 +33,7 @@ func withSample(t *testing.T) (sio.IO, func(path, text string)) {
 	sum := sha256.Sum256(b)
 	seed("tools/greeter.html", string(b))
 	seed("se.yaml", "project: {}\ncomponents:\n  greeter:\n    source: tools/greeter.html\n    version: 1.2.0\n    sha256: "+hex.EncodeToString(sum[:])+"\n")
-	x.Calls = sio.Calls{toolfile.Call: toolfile.Of(nil)}
+	x.Calls = doorset.Calls{toolfile.Call: toolfile.Of(nil)}
 	x.Programs.(*programs.Fake).TeachProgram("node", func(args []string, _ string) sio.Result {
 		return sio.Result{Stdout: "ran " + strings.Join(args, " ") + "\n", Exit: 5}
 	})
@@ -40,7 +41,7 @@ func withSample(t *testing.T) (sio.IO, func(path, text string)) {
 }
 
 // agentTools gives the tools of the agent, and what the call of one gives.
-func agentTools(t *testing.T, x sio.IO, call string) (names []string, answer string, refused bool) {
+func agentTools(t *testing.T, x doorset.IO, call string) (names []string, answer string, refused bool) {
 	t.Helper()
 	in := `{"jsonrpc":"2.0","id":1,"method":"tools/list"}` + "\n" + `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":` + call + "}\n"
 	code, out, errs := run(x, in, "mcp")

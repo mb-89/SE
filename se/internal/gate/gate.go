@@ -11,6 +11,8 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -26,7 +28,7 @@ type Call struct {
 type May func(Call) error
 
 // Through gives x with each of its doors behind may.
-func Through(x sio.IO, may May) sio.IO {
+func Through(x doorset.IO, may May) doorset.IO {
 	at := placeOf(x)
 	if x.Files != nil {
 		x.Files = files{x.Files, may, at}
@@ -50,13 +52,13 @@ func Through(x sio.IO, may May) sio.IO {
 		x.Forge = forge{x.Forge, may}
 	}
 	if in := x.At; in != nil {
-		x.At = func(dir string) sio.IO { return Through(in(dir), may) }
+		x.At = func(dir string) doorset.IO { return Through(in(dir), may) }
 	}
 	if in := x.Folder; in != nil {
 		x.Folder = func(dir string) sio.Files { return files{in(dir), may, at} }
 	}
 	if in := x.Repository; in != nil {
-		x.Repository = func(dir string) sio.VersionControl { return git{in(dir), may} }
+		x.Repository = func(dir string) vcport.VersionControl { return git{in(dir), may} }
 	}
 	return x
 }
@@ -86,7 +88,7 @@ func Refused(err error) bool {
 }
 
 // For gives the module of SE the doors of x that its manifest names. x.Refused hears each refusal.
-func For(module string, x sio.IO) sio.IO {
+func For(module string, x doorset.IO) doorset.IO {
 	ms, _ := resolve.Load(resolve.Builtin()) // none: the module gets no door
 	var names map[string]string
 	for _, m := range ms {
@@ -102,7 +104,7 @@ func For(module string, x sio.IO) sio.IO {
 
 // Files gives the module of SE the files f of the user of env, as far as its manifest names them. told hears each refusal.
 func Files(module string, env map[string]string, f sio.Files, told func(error)) sio.Files {
-	return For(module, sio.IO{Env: env, Files: f, Refused: told}).Files
+	return For(module, doorset.IO{Env: env, Files: f, Refused: told}).Files
 }
 
 // As gives the ability T that only the door of the real machine has, such as a lock that does not wait: through the gate, where
@@ -136,7 +138,7 @@ const (
 type place struct{ install, home, temp string }
 
 // placeOf takes them of x, or else of its environment.
-func placeOf(x sio.IO) place {
+func placeOf(x doorset.IO) place {
 	at := place{install: x.Install, home: cmp.Or(x.Home, sio.Home(x.Env)), temp: path.Clean(strings.ReplaceAll(cmp.Or(x.Temp, sio.Temp(x.Env)), `\`, "/"))}
 	if at.install == "" && at.home != "" {
 		at.install = at.home + "/.se"

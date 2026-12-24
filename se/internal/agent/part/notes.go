@@ -9,6 +9,7 @@ import (
 	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/learn"
 	"se/internal/module/world"
@@ -31,19 +32,19 @@ func (c Commands) bandNotes(mem *files.Memory, env map[string]string, now sio.Cl
 		one.Lock()
 		defer one.Unlock()
 		if tops[top] == nil {
-			tops[top] = c.notesOf(now, door, func() (sio.IO, bool) { return notesIO(mem, env, top, told) })
+			tops[top] = c.notesOf(now, door, func() (doorset.IO, bool) { return notesIO(mem, env, top, told) })
 		}
 		return tops[top]
 	}
 }
 
 // notesOf gives the band's notes of the workspace that open gives (bandNotes); open says false for a foreign project.
-func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, bool)) func() statusbar.Notes {
+func (c Commands) notesOf(now sio.Clock, door func() int, open func() (doorset.IO, bool)) func() statusbar.Notes {
 	var mu sync.Mutex
 	var at time.Time
 	var n statusbar.Notes
 	kept := keptNotes{release: c.ReleaseDue()}
-	var x sio.IO // one for all reads: its git module knows the repository
+	var x doorset.IO // one for all reads: its git module knows the repository
 	var known bool
 	return func() statusbar.Notes {
 		mu.Lock()
@@ -61,7 +62,7 @@ func (c Commands) notesOf(now sio.Clock, door func() int, open func() (sio.IO, b
 }
 
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
-func notesIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
+func notesIO(mem *files.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
 	x, ok := world.IO(mem, env, top)
 	home := sio.Home(env)
 	x.Home, x.Install, x.Refused = home, home+"/.se", told
@@ -71,11 +72,11 @@ func notesIO(mem *files.Memory, env map[string]string, top string, told func(err
 // keptNotes is what the last read of the notes keeps for the next one: the history is read after a new commit only.
 type keptNotes struct {
 	pushes  learn.Pushes
-	release func(x sio.IO) (bool, error)
+	release func(x doorset.IO) (bool, error)
 }
 
 // readNotes reads the notes of the workspace of x; kept is what its last call kept.
-func readNotes(x sio.IO, kept *keptNotes) statusbar.Notes {
+func readNotes(x doorset.IO, kept *keptNotes) statusbar.Notes {
 	if x.Files == nil {
 		return statusbar.Notes{}
 	}

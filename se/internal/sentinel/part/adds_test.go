@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -44,8 +44,8 @@ func TestNoFaultLetsAPrivateFileIntoACommitWithNoWord(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				e, err := Sentinel(p, nil, func(string) (sio.IO, func()) {
-					return d.Wrap(sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: c, Env: map[string]string{}}), func() {}
+				e, err := Sentinel(p, nil, func(string) (doorset.IO, func()) {
+					return d.Wrap(doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: c, Env: map[string]string{}}), func() {}
 				})
 				if err != nil {
 					t.Fatal(err)

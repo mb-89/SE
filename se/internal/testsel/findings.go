@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"maps"
+	"se/internal/io/doorset"
 	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
@@ -89,7 +90,7 @@ func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule || rule 
 
 // AllPass closes the findings that wait for a pass, and keeps the pass for the trace: the test command of the project ran on
 // the code with the hash code, and the tests passed. When the code is another one now, it keeps nothing and says so.
-func AllPass(x sio.IO, code string) (*cli.Note, error) {
+func AllPass(x doorset.IO, code string) (*cli.Note, error) {
 	now, err := Code(x)
 	if err != nil {
 		return nil, err
@@ -119,7 +120,7 @@ func AllPass(x sio.IO, code string) (*cli.Note, error) {
 // holdAll keeps for the files as they are now, whose code has the hash code, that each test which serves a requirement passed
 // and did not run here: SE sees no single test of the command. Where se test saw a test on the same code, its result counts: a
 // test that failed stays failed, and one that was skipped or stopped is no pass.
-func holdAll(x sio.IO, code string) error {
+func holdAll(x doorset.IO, code string) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
@@ -195,7 +196,7 @@ func findings(tests []Result) []api.Finding {
 
 // leveled gives fs with the rules of the tests, but a failed test, at the levels that the project sets (rule.<id>.level); one that is off is
 // left out.
-func leveled(x sio.IO, fs []api.Finding) []api.Finding {
+func leveled(x doorset.IO, fs []api.Finding) []api.Finding {
 	var out []api.Finding
 	for _, f := range fs {
 		if on := true; f.Severity != "" && f.Rule != TestRule {
@@ -248,7 +249,7 @@ func PublishResults(port sio.HubPort, tests []Result) error {
 }
 
 // publish is PublishResults on the hub of x, in an SE project.
-func publish(x sio.IO, tests []Result) error {
+func publish(x doorset.IO, tests []Result) error {
 	if x.Hub == nil || state.Mode(x) != "SE" {
 		return nil
 	}

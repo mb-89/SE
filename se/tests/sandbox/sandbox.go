@@ -13,17 +13,18 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 )
 
 // Options are what a reset needs.
 type Options struct {
-	URL     string             // the sandbox repository
-	VCS     sio.VersionControl // the clone of the sandbox; its remote origin leads to URL
-	Tree    sio.Files          // the clone's working tree
-	Port    sio.HubPort        // the port of the instance vc for log/append; nil: no log
-	Session string             // the session of the log line; "" gives "se"
+	URL     string                // the sandbox repository
+	VCS     vcport.VersionControl // the clone of the sandbox; its remote origin leads to URL
+	Tree    sio.Files             // the clone's working tree
+	Port    sio.HubPort           // the port of the instance vc for log/append; nil: no log
+	Session string                // the session of the log line; "" gives "se"
 }
 
 // Result tells what a reset did.
@@ -126,7 +127,7 @@ func Reset(o Options) (Result, error) {
 }
 
 // committed gives the files of commit id.
-func committed(g sio.VersionControl, id string) (map[string][]byte, error) {
+func committed(g vcport.VersionControl, id string) (map[string][]byte, error) {
 	paths, err := g.Files(id)
 	if err != nil {
 		return nil, err
@@ -154,7 +155,7 @@ func equal(a, b map[string][]byte) bool {
 
 // write makes the tracked files of the working tree the seed and commits them: the seed's paths and the removed
 // ones only, so an untracked file of the clone stays out of the sandbox.
-func write(g sio.VersionControl, tree sio.Files, now, seed map[string][]byte) (string, error) {
+func write(g vcport.VersionControl, tree sio.Files, now, seed map[string][]byte) (string, error) {
 	var paths []string
 	for p := range now {
 		if _, ok := seed[p]; !ok {
@@ -238,12 +239,12 @@ func key(u string) string {
 // Guard is a version control port that exchanges only with the sandbox (S5): each Fetch, Push and PushWithLease
 // to a remote, by name or as a URL, that does not lead to URL is refused, and nothing is called.
 type Guard struct {
-	sio.VersionControl
+	vcport.VersionControl
 	URL string
 }
 
 // NewGuard wraps v.
-func NewGuard(v sio.VersionControl, url string) *Guard { return &Guard{VersionControl: v, URL: url} }
+func NewGuard(v vcport.VersionControl, url string) *Guard { return &Guard{VersionControl: v, URL: url} }
 
 // check refuses a remote that does not lead to the sandbox.
 func (g *Guard) check(remote string) error {
@@ -287,7 +288,7 @@ func (g *Guard) PushWithLease(remote, branch, expect string) error {
 }
 
 // New gives the new repository's port, guarded.
-func (g *Guard) New(dir string) (sio.VersionControl, error) {
+func (g *Guard) New(dir string) (vcport.VersionControl, error) {
 	v, err := g.VersionControl.New(dir)
 	if err != nil {
 		return nil, err

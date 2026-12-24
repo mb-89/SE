@@ -10,6 +10,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // oldFiles are the files of a project that lived without SE: its own forms at the places that SE uses too, and long
@@ -149,7 +150,7 @@ func TestPagesOfADocsSite(t *testing.T) {
 // kept.
 func TestAnEditThatReachesManyTests(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"a/a.go": "package a\n"})
-	many := func(sio.IO, string, string) (fs []Finding, line string) {
+	many := func(doorset.IO, string, string) (fs []Finding, line string) {
 		for i := range 279 {
 			fs = append(fs, Finding{Rule: "chk-034", Path: fmt.Sprintf("a/a%d_test.go", i), Severity: "error", Cause: "TestA has no pass", Remedy: "se test"})
 		}

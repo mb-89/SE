@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -22,7 +23,7 @@ const longSentence = "One two three four five six seven eight nine ten eleven tw
 
 // proseWorld is an SE project with the prose file docs/a.md, committed. No program is taught: the prose rules need
 // none (CR-13 #829).
-func proseWorld(t *testing.T, settings, text string) (sio.IO, *files.Fake) {
+func proseWorld(t *testing.T, settings, text string) (doorset.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
@@ -32,7 +33,7 @@ func proseWorld(t *testing.T, settings, text string) (sio.IO, *files.Fake) {
 	if _, err := g.CommitAll("start\n\nSE-Setting: x=y", false); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}, tree
+	return doorset.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}, tree
 }
 
 // CR-13 #829 (E6, F32): SE checks its two prose rules itself: a sentence of more than 25 words, and a word

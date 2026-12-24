@@ -5,7 +5,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	wstate "se/internal/work/state"
 )
 
@@ -14,7 +14,7 @@ const ExampleRule = string(errid.RequirementExample)
 
 // noExample gives a finding for each requirement of the file p that names no concrete input or output. The process model says
 // which items of which file owe one.
-func noExample(x sio.IO, t *checkRun, p string, b []byte) []Finding {
+func noExample(x doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	if !t.se() {
 		return nil
 	}
@@ -38,7 +38,7 @@ func (t *checkRun) level(rule, given string) (string, bool) { return LevelOf(t.x
 
 // LevelOf gives the level of the rule in the settings of the project of x (rule.<id>.level), else the given one, and false
 // for off.
-func LevelOf(x sio.IO, rule, given string) (string, bool) {
+func LevelOf(x doorset.IO, rule, given string) (string, bool) {
 	p, err := portOf(x)
 	if err != nil || p == nil {
 		return given, true

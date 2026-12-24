@@ -6,6 +6,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/learn/retro"
 )
 
@@ -23,7 +24,7 @@ type Command struct {
 
 // idle gives the commands that nobody ran in the last idleDays, by the operation log, and how many it cannot judge, as the log
 // does not name the runs of their kind for so long, or the project does not have them for so long.
-func idle(x sio.IO, commands []Command, now time.Time) (unused []retro.Unused, early int) {
+func idle(x doorset.IO, commands []Command, now time.Time) (unused []retro.Unused, early int) {
 	lines, _ := logLines(x) // a log that cannot be read is named by the retro itself
 	first, last := map[bool]time.Time{}, map[string]time.Time{}
 	for _, l := range retro.OpLines(lines, time.Time{}) {
@@ -53,7 +54,7 @@ func idle(x sio.IO, commands []Command, now time.Time) (unused []retro.Unused, e
 }
 
 // there says whether the project has the command since at: whether the first commit after it holds the text that brought it.
-func there(x sio.IO, c Command, at time.Time) bool {
+func there(x doorset.IO, c Command, at time.Time) bool {
 	log, err := x.VCS.LogSince("HEAD", at)
 	if err != nil || len(log) == 0 { // no change since: it is as old as the project
 		return err == nil

@@ -8,13 +8,14 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/vc"
 )
 
 // BlessStep records the bless of the person on the step id in a project without issues: a commit with the lines that the merge
 // of a blessed issue has, so that the state of a gate reads one form (wstate.BlessIn). The caller asked the person in a terminal
 // of their own. Who is the name that Git commits with, and when is SE's clock.
-func BlessStep(x sio.IO, id string) cli.Answer {
+func BlessStep(x doorset.IO, id string) cli.Answer {
 	model, step, refused := stepFor(x, id, "se "+id)
 	if refused != nil {
 		return *refused

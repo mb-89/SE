@@ -7,7 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -66,7 +66,7 @@ func TestRetroInAForeignProject(t *testing.T) {
 }
 
 // oneLongCall is the log of a session with one step that took all its time: a retro finds it.
-func oneLongCall(x sio.IO) {
+func oneLongCall(x doorset.IO) {
 	x.Harness.(*harness.Fake).Chats = map[string][]string{"c1": {
 		`{"type":"assistant","uuid":"u1","timestamp":"2026-01-08T08:00:00Z","message":{"content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"make all"}}]}}`,
 		`{"type":"user","uuid":"u2","timestamp":"2026-01-08T08:09:00Z","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}`}}
@@ -201,7 +201,7 @@ func TestTheAnswerIsThePersonsOnTheIssue(t *testing.T) {
 }
 
 // judge adds a finding with a decision to the newest retro, as the session does.
-func judge(t *testing.T, x sio.IO) (string, bool) {
+func judge(t *testing.T, x doorset.IO) (string, bool) {
 	t.Helper()
 	judged, _ := json.Marshal(map[string]string{"findings": "- {class: Slow checks, what: the texts, evidence: a note, decision: {today: all, criteria: [{key: k, label: K, weight: 1}], " +
 		"ways: [{name: One, action: a, marks: {k: 1}}, {name: Two, action: b, marks: {k: 2}}]}}"})
@@ -213,7 +213,7 @@ func judge(t *testing.T, x sio.IO) (string, bool) {
 }
 
 // managed puts se-flow into the project, as its setup does.
-func managed(t *testing.T, x sio.IO) {
+func managed(t *testing.T, x doorset.IO) {
 	t.Helper()
 	if err := x.Files.(*files.Fake).Seed(state.FlowTool, []byte("the tool")); err != nil {
 		t.Fatal(err)
@@ -224,7 +224,7 @@ func managed(t *testing.T, x sio.IO) {
 }
 
 // notesOf answers notes/add on the hub and keeps what it was asked.
-func notesOf(t *testing.T, x sio.IO) *[]*msg.Request {
+func notesOf(t *testing.T, x doorset.IO) *[]*msg.Request {
 	t.Helper()
 	p, err := busOf(t, x).Port("learn")
 	if err != nil {

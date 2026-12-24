@@ -10,8 +10,9 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/gate"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/harness"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/release"
@@ -21,14 +22,14 @@ import (
 // This file is what the hooks of Git ask of SE (state.SetHooks).
 
 // releaseBranch gives the release branch in the chat, by the settings of x.
-func releaseBranch(x sio.IO, keys state.Schema, chat string) string {
+func releaseBranch(x doorset.IO, keys state.Schema, chat string) string {
 	v, _ := state.Read(x, keys, chat).Get(release.BranchKey)
 	branch, _ := v.Value.(string)
 	return branch
 }
 
 // setHooks makes SE's hooks of Git in the SE project of x, and gives the lines that say what moved and what is missing, "" for nothing.
-func setHooks(x sio.IO, chat string) string {
+func setHooks(x doorset.IO, chat string) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
@@ -51,7 +52,7 @@ const NoVerdict = 2
 // The act files is the look at what a commit takes: its files come on stdin, as git diff --cached --raw -z names them, and the commits that a
 // merge brings are the further words. This process looks, and the
 // sentinel hears only of what no commit takes: it knows the levels of the rules.
-func gitHook(x sio.IO, args []string, stdin io.Reader, stderr io.Writer) int {
+func gitHook(x doorset.IO, args []string, stdin io.Reader, stderr io.Writer) int {
 	x.Refused = func(err error) { fmt.Fprintln(stderr, "se: "+err.Error()) }
 	x = gate.For("sentinel", x)
 	if state.Mode(x) != "SE" {
@@ -102,7 +103,7 @@ func stagedIn(raw string) (out []checks.Staged, err error) {
 }
 
 // eachTaken asks the sentinel about each entry of a look at files; err: Git did not say which files there are.
-func eachTaken(x sio.IO, taken []checks.Taken, err error, stderr io.Writer) int {
+func eachTaken(x doorset.IO, taken []checks.Taken, err error, stderr io.Writer) int {
 	if err != nil {
 		fmt.Fprintln(stderr, "se: SE did not look at the files ("+gitwords.Line(err)+")")
 		return 2
@@ -123,8 +124,8 @@ func worse(a, b int) int {
 }
 
 // judged asks the sentinel about the act in args.
-func judged(x sio.IO, args []string, stderr io.Writer) int {
-	v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[harness.SessionVar]})
+func judged(x doorset.IO, args []string, stderr io.Writer) int {
+	v, err := askSentinel(x, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: vcport.GitHook, Args: args, Paths: []string{}, Cwd: x.Dir, Session: x.Env[harness.SessionVar]})
 	switch {
 	case err != nil:
 		fmt.Fprintln(stderr, "se: "+err.Error())
@@ -139,7 +140,7 @@ func judged(x sio.IO, args []string, stderr io.Writer) int {
 }
 
 // askSentinel asks the sentinel of x for its verdict on a.
-func askSentinel(x sio.IO, a *msg.Action) (*msg.Verdict, error) {
+func askSentinel(x doorset.IO, a *msg.Action) (*msg.Verdict, error) {
 	if x.Hub == nil {
 		return nil, errors.New("no hub in this run")
 	}

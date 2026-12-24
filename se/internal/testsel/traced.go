@@ -12,6 +12,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/state"
 )
 
@@ -42,7 +43,7 @@ type sight struct {
 }
 
 // sees gives what a run on the files as they are now sees. code is the hash of the code; "": it is read here.
-func sees(x sio.IO, code string) (s sight, err error) {
+func sees(x doorset.IO, code string) (s sight, err error) {
 	if s.tests, s.serves, err = checks.Serving(x); err == nil && code == "" && s.tests != nil {
 		code, err = Code(x)
 	}
@@ -52,7 +53,7 @@ func sees(x sio.IO, code string) (s sight, err error) {
 
 // noted adds to the results what the run saw: its time, the hash of the code, and the tests that serve a requirement. Where r has the hash of the code before the run and
 // the code is another one now, nobody knows which code a test ran on: the results hold for none.
-func noted(x sio.IO, r Results, s *sight) (Results, error) {
+func noted(x doorset.IO, r Results, s *sight) (Results, error) {
 	if s == nil {
 		now, err := sees(x, "")
 		if err != nil {
@@ -87,7 +88,7 @@ const movedCode = "changed while the tests ran"
 // HoldsCall is the call E7.holds {tests}: the result of each test that holds for the files as they are now, by its id. A
 // result holds while the code is the one it ran on. A Go test's pass holds for its own inputs too (F15). A case of a YAML
 // table has the result that the tests which run the table give it: one fail wins, then one pass.
-func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
+func HoldsCall(x doorset.IO, args json.RawMessage) (any, error) {
 	var a struct{ Tests []string }
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("holds needs the ids of the tests")
@@ -162,7 +163,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 
 // keptCases adds to cases what the newest kept pass of the test t for its inputs says of them. The table of the cases is no
 // input of the Go test, so a case that changed since has no result.
-func keptCases(x sio.IO, kept []Results, t Result, cases map[string]string) error {
+func keptCases(x doorset.IO, kept []Results, t Result, cases map[string]string) error {
 	i, j := -1, -1
 	for n, r := range kept {
 		if j = slices.IndexFunc(r.Tests, func(o Result) bool { return o.ID == t.ID && o.Inputs == t.Inputs && o.Result == "pass" }); j >= 0 {
@@ -197,7 +198,7 @@ func worse(a, b string) string {
 
 // Code is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and
 // what the tools of the languages leave behind. A page among the tests is their data.
-func Code(x sio.IO) (string, error) {
+func Code(x doorset.IO) (string, error) {
 	tree, err := checks.Tree(x.VCS)
 	if err != nil {
 		return "", err
@@ -215,7 +216,7 @@ func Code(x sio.IO) (string, error) {
 
 // held gives the passes that hold after a run of pytest-testmon: it ran every test that the change touches and every
 // test that failed, so a test it left out keeps its last pass.
-func held(x sio.IO, now []Result) []string {
+func held(x doorset.IO, now []Result) []string {
 	ran := map[string]bool{}
 	for _, t := range now {
 		ran[t.ID] = true
@@ -292,7 +293,7 @@ func (o Outcome) servedLines() []string {
 }
 
 // traceLines gives what se test tells of the requirements, and keeps their findings (chk-027).
-func traceLines(x sio.IO) ([]string, error) {
+func traceLines(x doorset.IO) ([]string, error) {
 	if state.Mode(x) != "SE" {
 		return nil, nil
 	}

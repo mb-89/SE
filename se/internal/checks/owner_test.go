@@ -12,7 +12,9 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/io/watch"
 	"se/internal/items"
@@ -27,7 +29,7 @@ import (
 // owned is an SE project in memory with an owner of its findings on a hub, and an item index that follows its files.
 type owned struct {
 	t     *testing.T
-	x     sio.IO
+	x     doorset.IO
 	reads *countingFiles // what the owner and the commands read; the index has files of its own
 	src   *watch.Fake
 	told  chan []string
@@ -70,7 +72,7 @@ func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 
 // comparing counts the compares of the files with an older commit: each starts programs.
 type comparing struct {
-	sio.VersionControl
+	vcport.VersionControl
 	n atomic.Int32
 }
 
@@ -82,7 +84,7 @@ func (g *comparing) Changed(base string) ([]string, error) {
 }
 
 // start starts an owner on x.
-func (w *owned) start(x sio.IO) {
+func (w *owned) start(x doorset.IO) {
 	w.t.Helper()
 	p, err := daemonOf(x.Hub).Port(Instance)
 	if err != nil {
@@ -311,7 +313,7 @@ func TestOwnerChecksWhatAChangeAlters(t *testing.T) {
 		"modules.yaml":   "format: modules/1\nmodule:\n  - {name: door, folder: door, io: true, suite: s}\n",
 		"contracts.json": `{"contracts": {"C1": {"users": ["x"], "uses": ["a"], "errors": []}}}`,
 	})
-	w.x.Calls["E7.io_stale"] = func(sio.IO, json.RawMessage) (any, error) { return stale, nil }
+	w.x.Calls["E7.io_stale"] = func(doorset.IO, json.RawMessage) (any, error) { return stale, nil }
 	const a = "---\nid: REQ-AAAAA\nkind: requirement\ntraces: [B]\n---\n"
 	for _, c := range []struct{ name, path, text, checked string }{
 		{"an ID goes, another comes", "docs/b.md", "---\nid: B2\nkind: story\n---\n", "docs/a.md docs/b.md door/d.go door/e.go"},
@@ -613,9 +615,9 @@ func (m *midway) Update(p, owner string, fn func([]byte) ([]byte, error)) error 
 // A command checks by itself while no owner answers, as at the start of the hub. The owner comes, and a file is repaired,
 // before each of the steps of that run in turn: the run knows the old text, and still its finding does not stay.
 func TestARunBesideTheOwnerLeavesNoOldFinding(t *testing.T) {
-	for what, run := range map[string]func(x sio.IO){
-		"se check":         func(x sio.IO) { Check(x, []string{"docs/a.md"}) },
-		"the check of all": func(x sio.IO) { _ = First(x, 0) },
+	for what, run := range map[string]func(x doorset.IO){
+		"se check":         func(x doorset.IO) { Check(x, []string{"docs/a.md"}) },
+		"the check of all": func(x doorset.IO) { _ = First(x, 0) },
 	} {
 		t.Run(what, func(t *testing.T) {
 			for at := 1; ; at++ {

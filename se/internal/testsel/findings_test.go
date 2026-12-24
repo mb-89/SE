@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"se/internal/io/doorset"
 	"se/internal/sentinel"
 	"slices"
 	"strings"
@@ -29,7 +30,7 @@ func sequence(runs *[]string, actions ...string) func(args []string, _ string) s
 }
 
 // openOf gives the open findings of the rule, as "<path> <severity>".
-func openOf(t *testing.T, x sio.IO, rule string) []string {
+func openOf(t *testing.T, x doorset.IO, rule string) []string {
 	t.Helper()
 	fs, err := checks.Open(x)
 	if err != nil {

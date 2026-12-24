@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/items"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -12,7 +13,7 @@ import (
 
 // Items gives the nodes of the trace, each with what it rests on (C30). A decision
 // has the gate that its front matter names.
-func Items(x sio.IO) ([]state.Item, error) {
+func Items(x doorset.IO) ([]state.Item, error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
@@ -46,7 +47,7 @@ func Items(x sio.IO) ([]state.Item, error) {
 
 // Clipped gives the IDs of what is in the backlog, and of what hangs on it alone, as trace/current names them; and cut, which
 // gives a file without them (items.Without).
-func Clipped(x sio.IO) (ids []string, cut func(p string, b []byte) (out []byte, keep bool), err error) {
+func Clipped(x doorset.IO) (ids []string, cut func(p string, b []byte) (out []byte, keep bool), err error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {

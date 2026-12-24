@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/items"
 	"se/internal/state"
 )
@@ -54,7 +54,7 @@ func (t *checkRun) languages() []string {
 var needsC = regexp.MustCompile(`(?m)^(?:import\s+|\s+)"C"\s*(?://.*|/\*.*)?$`)
 
 // newLanguage gives the finding of a file whose language the project does not name.
-func newLanguage(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func newLanguage(_ doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	named := t.languages()
 	if len(named) == 0 || items.Planted(p) {
 		return nil

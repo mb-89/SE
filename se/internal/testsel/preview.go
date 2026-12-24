@@ -12,14 +12,14 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // This file is what se test tells about its cost: which tests a call would run, before it runs, and the slow ones after it.
 
 // preview is `se test --dry-run`: the tests that the same call without it would run, and it runs none. It knows the Go tests
 // alone; the other languages tell their selection only when they run.
-func preview(x sio.IO, ask Ask, changed []string) cli.Answer {
+func preview(x doorset.IO, ask Ask, changed []string) cli.Answer {
 	s := selection{ask: ask, all: ask.Every || ask.named(), base: "HEAD", changed: changed, work: true, dry: true}
 	if s.fresh = !ask.named(); s.fresh {
 		s.passed = passed(x.Files)

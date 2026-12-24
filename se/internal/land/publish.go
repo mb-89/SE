@@ -17,6 +17,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/learn"
 	"se/internal/private"
@@ -38,7 +39,7 @@ const (
 
 // outgoing is what a release sends and where to.
 type outgoing struct {
-	x                       sio.IO
+	x                       doorset.IO
 	branch                  string // the release branch
 	build, artifacts, pages string
 	targets                 []pub.Target
@@ -50,7 +51,7 @@ type outgoing struct {
 }
 
 // declared gives what the project declares, nil when it names no place: then a release sends nothing.
-func declared(x sio.IO, schema state.Schema) (o *outgoing, places []string, err error) {
+func declared(x doorset.IO, schema state.Schema) (o *outgoing, places []string, err error) {
 	ls := state.Read(x, schema, "")
 	text := func(key string) string {
 		s, no := ofProject(ls, schema, key)
@@ -377,7 +378,7 @@ func told(version, notes string, items []string) string {
 
 // publishAgain publishes the last release, which the tag last names and whose tree is checked out, to each place that does not
 // have all of it. nil: no place lacks it.
-func publishAgain(x sio.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
+func publishAgain(x doorset.IO, schema state.Schema, t cli.Term, remote, last string, log []sio.Commit, tags []sio.Tag, dev, tip string, way state.UnderWay) *cli.Answer {
 	o, places, err := declared(x, schema)
 	if err != nil {
 		return noSettings(err, "se release")

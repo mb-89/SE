@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"se/internal/io/doorset"
 	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
@@ -96,7 +97,7 @@ func TestEachModuleStatesItsBlockList(t *testing.T) {
 }
 
 // blocked is a project on the branch work with one commit that main lacks, a remote, and the parts that the ways need.
-func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
+func blocked(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: sedoc.Owners(files.Owners(resolve.BuiltinTable().Owners)), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
@@ -125,18 +126,18 @@ func blocked(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	p := programs.NewFake()
 	p.Missing("copilot")
 	p.Missing("obs-document")
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: p, Clock: c, OS: osdoor.NewFake("linux"),
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: p, Clock: c, OS: osdoor.NewFake("linux"),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Hub: h}, tree, g
 }
 
 // byAgent answers the tool call of the agent.
-func byAgent(t *testing.T, x sio.IO, tool string, input map[string]any) cli.Answer {
+func byAgent(t *testing.T, x doorset.IO, tool string, input map[string]any) cli.Answer {
 	t.Helper()
 	b, _ := json.Marshal(input)
 	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: "/w/proj", Args: string(b)})
 }
 
-func bash(t *testing.T, x sio.IO, line string) cli.Answer {
+func bash(t *testing.T, x doorset.IO, line string) cli.Answer {
 	return byAgent(t, x, "Bash", map[string]any{"command": line})
 }
 
@@ -151,7 +152,7 @@ func done(t *testing.T, a cli.Answer) {
 const matrix = "docs/transport.md"
 
 // document makes a document of SE.
-func document(t *testing.T, x sio.IO) *sedoc.Service {
+func document(t *testing.T, x doorset.IO) *sedoc.Service {
 	t.Helper()
 	s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
 	inst := map[string]any{"title": "Which pump?"}
@@ -162,7 +163,7 @@ func document(t *testing.T, x sio.IO) *sedoc.Service {
 	return s
 }
 
-func holds(t *testing.T, x sio.IO, p, text string) {
+func holds(t *testing.T, x doorset.IO, p, text string) {
 	t.Helper()
 	if b, err := x.Files.Read(p); err != nil || !strings.Contains(string(b), text) {
 		t.Errorf("%s holds %q (%v); want %q, as the act by hand had written", p, b, err, text)
@@ -179,22 +180,22 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 		line string // the act of the agent in the shell
 		test string // or the test elsewhere that shows the way, for one that needs a whole world of its own
 		edit string // or the file that its tool Edit changes
-		way  func(t *testing.T, x sio.IO, g *vcs.Fake)
+		way  func(t *testing.T, x doorset.IO, g *vcs.Fake)
 	}{
-		"git.push-dev": {line: "git push origin work:main", way: func(t *testing.T, x sio.IO, g *vcs.Fake) {
+		"git.push-dev": {line: "git push origin work:main", way: func(t *testing.T, x doorset.IO, g *vcs.Fake) {
 			done(t, land.PushWork(x, schema, ""))
 			if b, err := g.Show("origin/main", "notes/a.md"); err != nil || string(b) != "A note.\n" {
 				t.Errorf("the remote's main has %q, %v", b, err)
 			}
 		}},
-		"git.push-release": {line: "git push origin main:release", way: func(t *testing.T, x sio.IO, g *vcs.Fake) { releases(t, x, g, schema) }},
-		"release.record": {edit: ".se/releases/0.1.0.yaml", way: func(t *testing.T, x sio.IO, g *vcs.Fake) {
+		"git.push-release": {line: "git push origin main:release", way: func(t *testing.T, x doorset.IO, g *vcs.Fake) { releases(t, x, g, schema) }},
+		"release.record": {edit: ".se/releases/0.1.0.yaml", way: func(t *testing.T, x doorset.IO, g *vcs.Fake) {
 			releases(t, x, g, schema)
 			if b, err := g.Show("v0.1.0", ".se/releases/0.1.0.yaml"); err != nil || !strings.Contains(string(b), "version: 0.1.0") {
 				t.Errorf("the record: %q, %v", b, err)
 			}
 		}},
-		"settings.files": {edit: "se.yaml", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) { // the person types se cfg set
+		"settings.files": {edit: "se.yaml", way: func(t *testing.T, x doorset.IO, _ *vcs.Fake) { // the person types se cfg set
 			h := hubkit.New(t, settings.ModuleName)
 			stop, err := (&settings.Service{Port: h.Port(), Files: x.Files}).Serve(x.Clock)
 			if err != nil {
@@ -207,14 +208,14 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			}
 			holds(t, x, "se.yaml", "rule.chk-035.level")
 		}},
-		"ids.ledger": {line: "echo REQ-AAAAA >> .se/ids.local", way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
+		"ids.ledger": {line: "echo REQ-AAAAA >> .se/ids.local", way: func(t *testing.T, x doorset.IO, _ *vcs.Fake) {
 			ids, err := vc.Take(vc.Workspace{Files: x.Files, VCS: x.VCS, By: vc.ModuleName, Used: func(string, []string) ([]string, int, error) { return nil, 0, nil }}, "REQ", 1, "")
 			if err != nil || len(ids) != 1 {
 				t.Fatalf("%v, %v", ids, err)
 			}
 			holds(t, x, vc.Ledger, ids[0])
 		}},
-		"docs.by-hand": {edit: matrix, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
+		"docs.by-hand": {edit: matrix, way: func(t *testing.T, x doorset.IO, _ *vcs.Fake) {
 			if _, err := (&sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}).Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent",
 				Args: map[string]any{"path": matrix, "patch": []any{map[string]any{"op": "replace", "path": "/title", "value": "Which pump of the two?"}}}}); err != nil {
 				t.Fatal(err)
@@ -222,7 +223,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 			holds(t, x, matrix, "title: Which pump of the two?")
 		}},
 		"tests.direct": {line: "go test ./...", test: "../testsel/affected_test.go"},
-		"retro.report": {edit: report, way: func(t *testing.T, x sio.IO, _ *vcs.Fake) {
+		"retro.report": {edit: report, way: func(t *testing.T, x doorset.IO, _ *vcs.Fake) {
 			_, ds, err := learn.Decisions(x.Files)
 			if err != nil || len(ds) == 0 {
 				t.Fatalf("no decision: %v", err)
@@ -285,7 +286,7 @@ func TestEachBlockedActHasItsWay(t *testing.T) {
 }
 
 // releases does se release with the yes of a person.
-func releases(t *testing.T, x sio.IO, g *vcs.Fake, schema state.Schema) {
+func releases(t *testing.T, x doorset.IO, g *vcs.Fake, schema state.Schema) {
 	t.Helper()
 	if err := g.Checkout("main"); err != nil {
 		t.Fatal(err)
@@ -398,7 +399,7 @@ func TestACommandThatNobodyAnswersBlocksNothing(t *testing.T) {
 	}
 }
 
-func guardPlace(x sio.IO) sentinel.Place { return sentinel.Place{IO: x} }
+func guardPlace(x doorset.IO) sentinel.Place { return sentinel.Place{IO: x} }
 
 func step(request string) sentinel.Step {
 	return sentinel.Step{Does: []resolve.Command{{Name: "x", Request: request}}}

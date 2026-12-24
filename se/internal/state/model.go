@@ -11,6 +11,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/process"
 	wstate "se/internal/work/state"
@@ -136,7 +137,7 @@ func steps(f sio.Files, m *process.Model) []Step {
 }
 
 // StepCall is the call E2.step: {"id"} -> the step of the process model (C42).
-func StepCall(x sio.IO, args json.RawMessage) (any, error) {
+func StepCall(x doorset.IO, args json.RawMessage) (any, error) {
 	var a struct{ ID string }
 	if err := json.Unmarshal(args, &a); err != nil || a.ID == "" {
 		return nil, errors.New("step needs an id")
@@ -163,7 +164,7 @@ func Gates(model []Step) []string {
 }
 
 // GatesCall is the call E2.gates: {} -> the gate ids of the process model (C42).
-func GatesCall(x sio.IO, _ json.RawMessage) (any, error) {
+func GatesCall(x doorset.IO, _ json.RawMessage) (any, error) {
 	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err

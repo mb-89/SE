@@ -11,6 +11,7 @@ import (
 	"io"
 	"maps"
 	"path"
+	"se/internal/io/doorset"
 	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
@@ -103,7 +104,7 @@ func (r *ran) add(o ran) {
 
 // adapter runs the tests of one language (C19 standard). An error is a tool that did not run; an error that wraps
 // sio.ErrNotImplemented is a part not built (no answer in the fake world).
-type adapter func(x sio.IO, s selection) (ran, error)
+type adapter func(x doorset.IO, s selection) (ran, error)
 
 // adapters are the languages with a selector and a runner (C19 standard: Go, pytest-testmon, Jest).
 func adapters() map[string]adapter {
@@ -153,14 +154,14 @@ type skip struct{ lang, cause, remedy string }
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
 // base, and keeps the results for the tree (C10), for every test that the change touches. A language with no selector
 // affects none of its tests: a note says its tests run in the release suite (R4).
-func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
+func Select(x doorset.IO, base string, changed []string, tree string) (Outcome, error) {
 	return selectTests(x, AskAll(), base, changed, nil, tree, nil, extra{})
 }
 
 // selectTests runs the tests of the ask, then the tool's filter, with the progress lines on progress. But for a named test, a
 // test that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8). An ask for every test, or by name, does not look at
 // the change: it takes the languages of the whole tree. The tests open run too.
-func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
+func selectTests(x doorset.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer, more extra) (Outcome, error) {
 	files, all := changed, ask.Every || ask.named()
 	if all {
 		committed, err := x.VCS.Files("HEAD")
@@ -210,7 +211,7 @@ func noRunner(langs []string) []cli.Note {
 // All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
 // The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
 // chk-042 on the language's first file (C32 error 2). A test that measured nothing here gives one too (F10.a).
-func All(x sio.IO, files []string, tree string) (Outcome, error) {
+func All(x doorset.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
 	o.Notes, o.none = append(o.Notes, noRunner(none)...), none
@@ -247,7 +248,7 @@ func split(files []string) (langs, none []string) {
 
 // run runs the adapters of the languages and keeps the results. A tool that did not run is a note: in doubt, its
 // tests are not affected (F29).
-func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
+func run(x doorset.IO, langs []string, s selection, tree string) (Outcome, error) {
 	o := Outcome{Results: Results{Tree: tree}}
 	touched := langs
 	for _, id := range s.open {
@@ -379,7 +380,7 @@ const listed = 50
 // --since (HEAD) reaches a platform leg of the named paths (leg.go). --dry-run names the tests that would run, and runs
 // none (preview.go). --checks runs the checks of the project beyond the tests (list.go); a run for a change runs the quick ones that it touches,
 // and names the others.
-func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
+func Test(x doorset.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update, mutate, asLeg, dry, since := AskAll(), false, false, false, false, ""
 	args, more := flagsOf(args)
 	if len(args) > 0 && args[0] == "--checks" {
@@ -582,7 +583,7 @@ func (o Outcome) lacks(names []string) []string {
 // renew runs the Go tests of the ask with -update, which write their golden files. It gives the files whose content
 // changed (also a file that is as in HEAD again), the run, and the files now changed since HEAD. The run counts only
 // when it renewed nothing: the normal run after it judges.
-func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, now []string, err error) {
+func renew(x doorset.IO, ask Ask, changed []string) (renewed []string, o Outcome, now []string, err error) {
 	before := map[string]string{}
 	for _, p := range changed {
 		if before[p], err = filesHash(x.Files, []string{p}); err != nil {
@@ -615,7 +616,7 @@ func renew(x sio.IO, ask Ask, changed []string) (renewed []string, o Outcome, no
 // AfterChange is what E7 says after a tool call changed the file p: the tests it affects with no pass kept, as
 // findings (F27), and, when the project allows background runs, the line that they run once their inputs are quiet
 // (CK3.3). Nothing starts here: the Background element starts the runs at a turn of the minute.
-func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
+func (k *Kept) AfterChange(x doorset.IO, _, p string) ([]api.Finding, string) {
 	found, err := k.pending(x, p)
 	if no := (noStart{}); errors.As(err, &no) { // the daemon knows the PATH of a session from its start only
 		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
@@ -625,7 +626,7 @@ func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 }
 
 // effectiveMode reads the mode from settings/effective on the hub as the instance checks.
-func effectiveMode(x sio.IO) Mode {
+func effectiveMode(x doorset.IO) Mode {
 	v := sio.Value{Name: SettingsName}
 	if x.Hub != nil {
 		if port, err := x.Hub.Port(sentinelname.ModuleName); err == nil {
@@ -640,7 +641,7 @@ func effectiveMode(x sio.IO) Mode {
 // pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
 // inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run. A test
 // that the work adds has none until it ran once: whoever writes it can have no pass yet. se push runs it in any case.
-func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
+func (k *Kept) pending(x doorset.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
@@ -664,7 +665,7 @@ func ranIn(kept []Results, id string) bool {
 }
 
 // added says whether the last commit has no test id. Where Git does not say it, the test counts as an old one.
-func added(x sio.IO, id string) bool {
+func added(x doorset.IO, id string) bool {
 	file, name, _ := strings.Cut(id, "::")
 	b, err := x.VCS.Show("HEAD", file)
 	return errors.Is(err, sio.ErrNotFound) || err == nil && !strings.Contains(string(b), "\nfunc "+name+"(")
@@ -739,7 +740,7 @@ func (o Outcome) FailedIDs() []string {
 
 // treeOf names the tree the tests run on: HEAD's commit, and with changes the hash of the changed paths and their
 // bytes.
-func treeOf(x sio.IO, changed []string) (string, error) {
+func treeOf(x doorset.IO, changed []string) (string, error) {
 	head, err := x.VCS.Tip("HEAD")
 	if err != nil {
 		return "", err

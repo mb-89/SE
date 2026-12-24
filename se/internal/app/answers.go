@@ -5,6 +5,7 @@ import (
 	"se/internal/cli"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/process"
 )
@@ -13,7 +14,7 @@ import (
 // Serve, which answers on the hub of x until its stop. With the hub off the process of the call runs them.
 type Answerer struct {
 	Module string
-	Serve  func(x sio.IO) (stop func(), err error)
+	Serve  func(x doorset.IO) (stop func(), err error)
 }
 
 // Answerers gives the answers that need the commands of this package: the part of the command line. What needs the folder, the chat or
@@ -24,8 +25,8 @@ func Answerers() []Answerer {
 }
 
 // On gives the answers of module that serve gives on the module's port. A run with no hub has none.
-func On(module string, serve func(p sio.HubPort, x sio.IO) (func(), error)) Answerer {
-	return Answerer{module, func(x sio.IO) (func(), error) {
+func On(module string, serve func(p sio.HubPort, x doorset.IO) (func(), error)) Answerer {
+	return Answerer{module, func(x doorset.IO) (func(), error) {
 		if x.Hub == nil {
 			return func() {}, nil
 		}
@@ -38,7 +39,7 @@ func On(module string, serve func(p sio.HubPort, x sio.IO) (func(), error)) Answ
 }
 
 // serveFirst checks a small project once when its workspace opens, beside the other work: a new hub knows no findings.
-func serveFirst(x sio.IO) (stop func(), err error) {
+func serveFirst(x doorset.IO) (stop func(), err error) {
 	if x.Hub != nil && x.Files != nil && x.VCS != nil {
 		go func() { _ = checks.First(WithCalls(gate.For("sentinel", x)), checks.SmallTree) }()
 	}
@@ -50,7 +51,7 @@ const nextName = "next/get"
 
 // derived asks the Work queue to derive the step states again, after a command that ended a step or made a project: the
 // status bar then shows them at once. An answer that does not come changes nothing: the queue looks each minute.
-func derived(x sio.IO) {
+func derived(x doorset.IO) {
 	if x.Hub == nil {
 		return
 	}

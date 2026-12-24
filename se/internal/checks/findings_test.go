@@ -9,9 +9,11 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -48,7 +50,7 @@ func TestDeletedFileHasNoFindings(t *testing.T) {
 func TestProseInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("notes/a.md", []byte("We leverage it.\n"))
-	x := sio.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+	x := doorset.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: kvHub(t)}
 	if a := Check(x, []string{"notes/a.md"}); a.Kind != cli.Done || !strings.Contains(a.Result, "chk-011 warning") {
 		t.Fatalf("%+v", a)
@@ -63,7 +65,7 @@ func TestProseInForeignProject(t *testing.T) {
 func TestMissingFormatLine(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for p, text := range map[string]string{
 		"docs/decisions/0001-a.md": "---\nstatus: proposed\n---\n# A\n",
 		"modules.yaml":             "module: []\n",
@@ -98,7 +100,7 @@ func TestCheckReadsItsSchema(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	found, _, err := newRun(x).checkFile("", "ch6/contracts.json", true)
 	if err != nil || len(found) != 1 || found[0].Severity != "warning" {
 		t.Fatalf("%+v %v", found, err)
@@ -107,7 +109,7 @@ func TestCheckReadsItsSchema(t *testing.T) {
 
 // counting counts the git calls of a check.
 type counting struct {
-	sio.VersionControl
+	vcport.VersionControl
 	calls []string
 }
 
@@ -133,7 +135,7 @@ func TestSettingsReadOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := &counting{VersionControl: g}
-	x := sio.IO{Files: tree, VCS: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: c, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	if _, _, err := newRun(x).checkFile("", "ch6/contracts.json", true); err != nil {
 		t.Fatal(err)
 	}
@@ -218,7 +220,7 @@ func TestAfterAbsolutePath(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/repo"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("docs/decisions/c1.md", []byte("# Decision 1\n"))
-	x := sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
+	x := doorset.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: kvHub(t)}
 	ev := sio.Event{Kind: "post-tool", Name: "Edit", Chat: "c1", Cwd: "/w/repo/docs", Args: `{"file_path": "/w/repo/docs/decisions/c1.md"}`}
 	if a := After(x, ev, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "docs/decisions/c1.md:1: chk-038 error") || len(a.Warnings) > 0 {
 		t.Fatalf("%+v", a)

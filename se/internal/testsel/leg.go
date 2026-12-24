@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // A platform leg is a test run on one system, such as Windows. `se test --leg <path>...` says whether a change reaches
@@ -150,7 +151,7 @@ func legDecide(paths, changed, ruling []string, pkgs map[string]legPackage, cont
 
 // leg is `se test --leg <path>... [--since <commit>]`: "run" or "skip" on the first line, then why. It runs no test,
 // keeps nothing and asks no hub. In doubt it says run.
-func leg(x sio.IO, paths []string, since string) cli.Answer {
+func leg(x doorset.IO, paths []string, since string) cli.Answer {
 	for i, p := range paths {
 		paths[i] = path.Clean(p)
 		_, no := x.Files.Read(paths[i])

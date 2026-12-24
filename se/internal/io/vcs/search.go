@@ -9,7 +9,7 @@ import (
 	sio "se/internal/io"
 )
 
-// Search: see sio.VersionControl. One git log with --grep, which reads no tree.
+// Search: see vcport.VersionControl. One git log with --grep, which reads no tree.
 func (r *Real) Search(ref, line string, most int) ([]sio.Commit, error) {
 	args := []string{"log", "--extended-regexp", "--grep=" + line, "--format=%x1e" + format, "-z"}
 	if most > 0 {

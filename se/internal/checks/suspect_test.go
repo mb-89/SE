@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 )
 
@@ -17,12 +17,12 @@ const (
 )
 
 // fees is a small project with two requirements and a test for each, committed; results are what se test keeps.
-func fees(t *testing.T, more map[string]string, results map[string]string) (sio.IO, func(p, text string), func()) {
+func fees(t *testing.T, more map[string]string, results map[string]string) (doorset.IO, func(p, text string), func()) {
 	t.Helper()
 	fs := map[string]string{"docs/requirements.md": feeReq, "tests/test_fee.py": feeTest, "fee.py": "def fee(h): return 15\n"}
 	maps.Copy(fs, more)
 	x := ruleWorld(t, fs)
-	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return results, nil }
+	x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) { return results, nil }
 	tree := x.Files.(*files.Fake)
 	write := func(p, text string) {
 		t.Helper()
@@ -41,7 +41,7 @@ func fees(t *testing.T, more map[string]string, results map[string]string) (sio.
 }
 
 // looked is SE's first look at the project: from here on a changed text opens what rests on it.
-func looked(t *testing.T, x sio.IO) {
+func looked(t *testing.T, x doorset.IO) {
 	t.Helper()
 	if _, _, err := lastPush(x); err != nil {
 		t.Fatal(err)
@@ -53,7 +53,7 @@ func passes() map[string]string {
 }
 
 // states gives "R1 fine, R2 suspect" of the project now.
-func states(t *testing.T, x sio.IO) string {
+func states(t *testing.T, x doorset.IO) string {
 	t.Helper()
 	vs, _, _, err := Requirements(x)
 	if err != nil {
@@ -66,7 +66,7 @@ func states(t *testing.T, x sio.IO) string {
 	return strings.Join(out, ", ")
 }
 
-func want(t *testing.T, x sio.IO, what, want string) {
+func want(t *testing.T, x doorset.IO, what, want string) {
 	t.Helper()
 	if got := states(t, x); got != want {
 		t.Errorf("%s: %s; want %s", what, got, want)
@@ -172,7 +172,7 @@ R1 suspect (docs/requirements.md:3): its text changed and tests/test_fee.py::tes
 // A project with no requirement, and one whose tests name none: the check says so, and no finding comes.
 func TestNothingToTrace(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"README.md": "# Tool\n\n- A1: a mark\n"})
-	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { t.Error("asked for results"); return nil, nil }
+	x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) { t.Error("asked for results"); return nil, nil }
 	if a := Check(x, []string{"--trace"}); !strings.HasPrefix(a.Result, "no requirement found: ") {
 		t.Error(a.Result)
 	}

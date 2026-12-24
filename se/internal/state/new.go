@@ -13,7 +13,9 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/releases"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/keep"
 	"se/internal/process"
@@ -36,7 +38,7 @@ type Starter func(f sio.Files) ([]string, error)
 // a foreign one), it writes only what is missing of an SE project there and commits nothing (CR-8 H2): the default
 // branch takes no commit but the first (C02), so the person commits it. The agent may run it too: it passes on the
 // person's ask (Q3, CR-9 K3).
-func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
+func New(x doorset.IO, args []string, starters ...Starter) cli.Answer {
 	if len(args) == 0 {
 		if !InRepo(x.VCS) && empty(x.Files) { // as with a name: the project is made in the empty folder, and has its name
 			return Make(x, projectName(x), true, starters...)
@@ -67,12 +69,12 @@ func New(x sio.IO, args []string, starters ...Starter) cli.Answer {
 func sentence(name string) bool { return len(strings.Fields(name)) > 3 }
 
 // Make is New for the project name: here, in the folder of the call, or in the new folder name.
-func Make(x sio.IO, name string, here bool, starters ...Starter) cli.Answer {
+func Make(x doorset.IO, name string, here bool, starters ...Starter) cli.Answer {
 	return create(x, name, here, "", starters)
 }
 
 // create is Make with the goal of the project in the words of the person, "" for none: the first commit keeps it.
-func create(x sio.IO, name string, here bool, goal string, starters []Starter) cli.Answer {
+func create(x doorset.IO, name string, here bool, goal string, starters []Starter) cli.Answer {
 	if strings.ContainsAny(name, `/\`) || name == "." || name == ".." || strings.TrimSpace(name) == "" {
 		return cli.Refuse(errid.StateNewName, name+" is not a folder name", "se new <name>, with a name and no path")
 	}
@@ -87,7 +89,7 @@ func create(x sio.IO, name string, here bool, goal string, starters []Starter) c
 		}
 	}
 	var (
-		g   sio.VersionControl
+		g   vcport.VersionControl
 		fs  sio.Files
 		err error
 	)
@@ -165,7 +167,7 @@ func Choice(f sio.Files, g wstate.Git) string {
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call. A file that is there stays as it is, but for the lines that it lacks.
-func here(x sio.IO, starters []Starter) cli.Answer {
+func here(x doorset.IO, starters []Starter) cli.Answer {
 	if !InRepo(x.VCS) {
 		return cli.Refuse(errid.VcNoRepository, "not in a Git repository, and this folder is not empty", "se new <name> makes a new project in a new folder")
 	}
@@ -190,7 +192,7 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 
 // projectName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
 // linked work tree has a name of its own, such as the one of a branch: there it is the name of the repository's main folder.
-func projectName(x sio.IO) string {
+func projectName(x doorset.IO) string {
 	top := path.Clean(filepath.ToSlash(x.Dir))
 	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
 		top = strings.TrimSuffix(top, "/"+rel)

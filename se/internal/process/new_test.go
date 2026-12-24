@@ -9,6 +9,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -18,11 +19,11 @@ import (
 )
 
 // made is se new in an empty folder with the starters, on the fakes and the owners of the built-in modules.
-func made(t *testing.T, name string, starters ...state.Starter) (sio.IO, *files.Fake, cli.Answer) {
+func made(t *testing.T, name string, starters ...state.Starter) (doorset.IO, *files.Fake, cli.Answer) {
 	t.Helper()
 	b := resolve.BuiltinTable()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(b.Owners), Local: b.Local})
-	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
 	return x, tree, state.New(x, []string{name}, starters...)
 }
 

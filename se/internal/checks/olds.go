@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/keep"
@@ -114,7 +115,7 @@ func byItem(_ *checkRun, _ string, b []byte, found []Finding) []string {
 // before gives the files of the project as they were at the commit rev.
 type before struct {
 	sio.Files
-	git     sio.VersionControl
+	git     vcport.VersionControl
 	rev     string
 	changed []string // the files that differ from rev now
 }

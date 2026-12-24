@@ -15,6 +15,8 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/items"
 	"se/internal/resolve/spelling"
 	"se/internal/state"
@@ -63,13 +65,13 @@ func textHash(text string) string { return hashOf(plain(text))[:12] }
 func itoa(n int) string { return strconv.Itoa(n) }
 
 // Looks gives the open looks of the project now, in the order of work; none outside an SE project (C13).
-func Looks(x sio.IO) ([]Look, error) {
+func Looks(x doorset.IO) ([]Look, error) {
 	_, ls, err := looksIn(x)
 	return ls, err
 }
 
 // looksIn is Looks with the trace that they are in.
-func looksIn(x sio.IO) (*graph, []Look, error) {
+func looksIn(x doorset.IO) (*graph, []Look, error) {
 	t := newRun(x)
 	if !t.se() {
 		return nil, nil, nil
@@ -126,7 +128,7 @@ func (t *checkRun) graph() *graph {
 
 // past is the project as it was at the base, the state of the last push.
 type past struct {
-	x       sio.IO
+	x       doorset.IO
 	base    string
 	changed map[string]bool              // the files that differ from the base now
 	texts   map[string]Node              // the texts of these files at the base, by ID
@@ -139,7 +141,7 @@ type past struct {
 // of se new. Where the project was no SE project there, it is the commit from which SE looks (looksFrom). "" with no commit. A
 // remote with no dev branch yet got no push: the dev branch here counts then, and not the merge that se push is about to send. doubt says
 // why the commit can be too new: Git did not answer on the way, or does not have the common commit.
-func lastPush(x sio.IO) (id string, doubt, err error) {
+func lastPush(x doorset.IO) (id string, doubt, err error) {
 	g := x.VCS
 	head, err := g.Tip("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
@@ -203,7 +205,7 @@ const lineFile = ".se/results/looks-from.txt"
 // looksFrom gives the commit from which a project looks that was no SE project before: the first one of ref that says so, as
 // that of se new does, else the one at which SE first looked here. What changed before it opens nothing, and nobody moves it with
 // a later commit. A commit that Git has no more, as after a rebase, counts as not said: SE looks from now on.
-func looksFrom(x sio.IO, ref, head string) (string, error) {
+func looksFrom(x doorset.IO, ref, head string) (string, error) {
 	cs, err := sio.WithTrailer(x.VCS, ref, state.LookLine, 0)
 	if err != nil {
 		return "", err
@@ -232,7 +234,7 @@ func looksFrom(x sio.IO, ref, head string) (string, error) {
 }
 
 // had says whether the project was an SE project at the commit.
-func had(g sio.VersionControl, rev string) (bool, error) {
+func had(g vcport.VersionControl, rev string) (bool, error) {
 	b, err := g.Show(rev, sio.ProjectFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return false, nil
@@ -536,7 +538,7 @@ func (l Look) finding() Finding {
 
 // Trace is `se trace <id>`: what the item, the code file or the test rests on, and what hangs on it, over every step of
 // the chain. A question before a change. The change itself opens the looks (Looks).
-func Trace(x sio.IO, args []string) cli.Answer {
+func Trace(x doorset.IO, args []string) cli.Answer {
 	if len(args) != 1 {
 		return cli.Refuse(errid.CliUsage, "name one item, code file or test", "se trace <id>")
 	}
@@ -801,7 +803,7 @@ func eachPlace(ids []string) string {
 // commit that has no file. An agent gives each place a reason of its own, and its word only prepares the answer: the look stays
 // open until the person says yes (sayYes). A person can give one for several, and can name the
 // changed item itself: its words changed, and not what they mean, so nothing that rests on it is open.
-func Fits(x sio.IO, args []string) cli.Answer {
+func Fits(x doorset.IO, args []string) cli.Answer {
 	if slices.Contains(args, yesOption) && state.Mode(x) == "SE" {
 		return sayYes(x, slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == yesOption }))
 	}
@@ -878,7 +880,7 @@ func yesUsage(id string) string { return "se fits " + yesOption + " " + quoted(i
 
 // sayYes is `se fits --yes [<id>...]`: the person takes the answers that an agent prepared, of the named places or of all. Each
 // keeps the reason of the agent. No agent can say it.
-func sayYes(x sio.IO, names []string) cli.Answer {
+func sayYes(x doorset.IO, names []string) cli.Answer {
 	if by := x.Harness.Caller(x.Env).Said(); by == "agent" {
 		return cli.Refuse(errid.ProcessPersonOnly, "only the person says yes to a prepared look", "the person runs se fits "+yesOption+" in a terminal of their own; se check --trace lists what waits")
 	}

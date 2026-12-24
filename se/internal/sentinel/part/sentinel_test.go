@@ -15,6 +15,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/module/world"
@@ -351,9 +352,9 @@ func TestAGoTestByHandIsRefusedWithTheLineToRun(t *testing.T) {
 func TestTheLineIsThatOfTheFolderOfTheCall(t *testing.T) {
 	f := files.NewFake(files.Rules{Repo: "/r"})
 	_ = f.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) {}\n"))
-	x := sio.IO{Files: f, Dir: "/r"}
+	x := doorset.IO{Files: f, Dir: "/r"}
 	for dir, line := range map[string]string{"/r": "go test -race -run TestA ./a", "/r/a": "go test -race -run TestA"} {
-		at := sentinel.Place{IO: sio.IO{Files: f, Dir: dir}}
+		at := sentinel.Place{IO: doorset.IO{Files: f, Dir: dir}}
 		if got := instead(x, "tests.direct", strings.Fields(line), at); got != "se test a TestA -- -race" {
 			t.Errorf("%s in %s: %q", line, dir, got)
 		}

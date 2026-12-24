@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/state"
 )
 
@@ -35,7 +36,7 @@ const ownRepo = "se/internal/sentinel/module.yaml"
 // CanRun says whether se test can run the tests of the language in this project now: nil when it can, or when the project
 // is strict or SE's own; else why not. It asks the tools, so it takes as long as they do to start; the sentinel asks it only for a test
 // command by hand.
-func CanRun(x sio.IO, lang string) *NoRunner {
+func CanRun(x doorset.IO, lang string) *NoRunner {
 	if v, _ := state.Read(x, state.Schema{manualTest(): "block"}, "").Get(manualTest()); v.Scope == "project" && v.Value == "block" {
 		return nil
 	}
@@ -75,7 +76,7 @@ func CanRun(x sio.IO, lang string) *NoRunner {
 
 // ByHand gives why the test command match passes by hand in this project now, or "": for the sentinel rule
 // tests.direct. A door that the gate refuses says nothing of the project, so the rule holds.
-func ByHand(x sio.IO, match string) string {
+func ByHand(x doorset.IO, match string) string {
 	if lang := runners()[match]; lang != "" {
 		if no := CanRun(x, lang); no != nil && !gate.Refused(no.err) {
 			return "se test cannot run the " + lang + " tests here (" + no.Why + ")"
@@ -85,12 +86,12 @@ func ByHand(x sio.IO, match string) string {
 }
 
 // ranWith runs the program with the arguments.
-func ranWith(x sio.IO, name string, args ...string) (sio.Result, error) {
+func ranWith(x doorset.IO, name string, args ...string) (sio.Result, error) {
 	return x.Programs.Run(name, args, "")
 }
 
 // ran0 runs the program and tells how it ended.
-func ran0(x sio.IO, name string, args []string, what string) error {
+func ran0(x doorset.IO, name string, args []string, what string) error {
 	r, err := ranWith(x, name, args...)
 	return ended(r, err, what)
 }

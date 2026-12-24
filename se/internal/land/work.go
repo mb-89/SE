@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -18,7 +19,7 @@ import (
 // branch as Push does, and in a project that se-flow manages on every branch. On the default branch, the work of a project that had no remote until now, it checks the
 // files that the remote lacks and pushes the branch. With no remote it says how to add one.
 // bump, "" for none, raises the version, on a work branch only.
-func PushWork(x sio.IO, schema state.Schema, bump string) cli.Answer {
+func PushWork(x doorset.IO, schema state.Schema, bump string) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
@@ -108,7 +109,7 @@ func noFlow(err error) cli.Answer {
 
 // unread refuses an act that counts on the settings in force when one of their files does not read: the defaults would count then, and
 // a rule that the person made an error would be none.
-func unread(x sio.IO, schema state.Schema, again string) *cli.Answer {
+func unread(x doorset.IO, schema state.Schema, again string) *cli.Answer {
 	if err := state.Read(x, schema, x.Harness.Caller(x.Env).Chat).Unread(); err != nil {
 		a := cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings ("+err.Error()+")", "fix the file that the line names, then "+again)
 		return &a
@@ -121,7 +122,7 @@ const done = "nothing is left to do for this push"
 
 // left adds to the answer of a push what an agent asks Git for otherwise: what the remote holds, the branch that is
 // checked out, what is not committed, and what comes next. to is the branch of the remote that has the work.
-func left(x sio.IO, a cli.Answer, remote, to, next string) cli.Answer {
+func left(x doorset.IO, a cli.Answer, remote, to, next string) cli.Answer {
 	if a.Kind != cli.Done || remote == "" {
 		return a
 	}

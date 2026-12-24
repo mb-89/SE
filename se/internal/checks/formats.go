@@ -8,7 +8,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/keep"
 	"se/internal/sedoc"
 	"se/std"
@@ -54,7 +54,7 @@ var entryName = regexp.MustCompile(`^raid/[A-Z]+-?[0-9]+\.md$`)
 // wrongEntry is chk-116: what the template se-std/item/raid does not allow in an entry of the register, which a person writes by
 // hand. A file with another template is none, and one with no template is an entry by its name. A draft can lack what the template
 // asks for. A template that SE cannot read is a finding too: the entry is not checked then.
-func wrongEntry(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
+func wrongEntry(_ doorset.IO, _ *checkRun, p string, b []byte) []Finding {
 	f, ok := keep.Cut(b)
 	var fields map[string]any
 	if !ok || yaml.Unmarshal([]byte(f.Head), &fields) != nil {

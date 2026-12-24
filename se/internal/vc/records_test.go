@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 )
@@ -180,4 +180,4 @@ func TestReplacesNamesTheOld(t *testing.T) {
 	}
 }
 
-var _ sio.VersionControl = (*vcs.Fake)(nil)
+var _ vcport.VersionControl = (*vcs.Fake)(nil)

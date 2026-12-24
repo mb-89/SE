@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/testkit/faults"
 )
@@ -19,19 +19,19 @@ var token = regexp.MustCompile(`\b[0-9a-f]{64}\b`)
 // Whatever call of a door fails during a setup command, the person reads it, and the same command again leaves the
 // machine as a run with no fault does.
 func TestSetupWithAFault(t *testing.T) {
-	setup := func(args ...string) func(x sio.IO) cli.Answer {
-		return func(x sio.IO) cli.Answer { a, _ := run(x, "", args...); return a }
+	setup := func(args ...string) func(x doorset.IO) cli.Answer {
+		return func(x doorset.IO) cli.Answer { a, _ := run(x, "", args...); return a }
 	}
 	install := setup("install")
 	for name, c := range map[string]struct {
-		given   func(x sio.IO)
-		command func(x sio.IO) cli.Answer
+		given   func(x doorset.IO)
+		command func(x doorset.IO) cli.Answer
 	}{
-		"install":     {func(sio.IO) {}, install},
-		"remove git":  {func(x sio.IO) { install(x) }, setup("remove", "git")},
-		"install git": {func(x sio.IO) { install(x); setup("remove", "git")(x) }, setup("install", "git")},
-		"remove all":  {func(x sio.IO) { install(x) }, setup("remove", "--all")},
-		"repair": {func(x sio.IO) {
+		"install":     {func(doorset.IO) {}, install},
+		"remove git":  {func(x doorset.IO) { install(x) }, setup("remove", "git")},
+		"install git": {func(x doorset.IO) { install(x); setup("remove", "git")(x) }, setup("install", "git")},
+		"remove all":  {func(x doorset.IO) { install(x) }, setup("remove", "--all")},
+		"repair": {func(x doorset.IO) {
 			install(x)
 			_ = x.Files.Write("/h/.se/"+Program(x, "se"), []byte("half"), files.Installer)
 			if err := unregister(x, "claude"); err != nil {
@@ -40,7 +40,7 @@ func TestSetupWithAFault(t *testing.T) {
 		}, setup("repair")},
 	} {
 		t.Run(name, func(t *testing.T) {
-			state := func(x sio.IO) map[string]string {
+			state := func(x doorset.IO) map[string]string {
 				ps, err := x.OS.Packages()
 				if err != nil {
 					t.Fatal(err)
@@ -58,7 +58,7 @@ func TestSetupWithAFault(t *testing.T) {
 			c.given(good)
 			c.command(good)
 			want := state(good)
-			faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+			faults.Command(t, func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 				x, _ := machine(t)
 				c.given(x)
 				return x, func(a cli.Answer) error {

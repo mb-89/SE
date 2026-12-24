@@ -7,6 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -18,7 +19,7 @@ func versioned() state.Schema {
 }
 
 // versionWorld is world with a remote, and the version 1.3.0 on main. The branch work is checked out, with one commit.
-func versionWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
+func versionWorld(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	x, tree, g := world(t)
 	if err := g.Checkout("main"); err != nil {

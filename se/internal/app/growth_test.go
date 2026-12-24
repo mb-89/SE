@@ -9,8 +9,8 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/hub"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/msg/contract"
 	"se/internal/testkit/hubkit"
@@ -81,23 +81,23 @@ func (b meterBucket) Swap(key string, data []byte, rev uint64) (uint64, error) {
 func TestAStepCostsItsChange(t *testing.T) {
 	steps := []struct {
 		name string
-		do   func(t *testing.T, x sio.IO)
+		do   func(t *testing.T, x doorset.IO)
 	}{
-		{"se check of one file", func(t *testing.T, x sio.IO) {
+		{"se check of one file", func(t *testing.T, x doorset.IO) {
 			if code, out, errs := run(x, "", "check", "notes/a.md"); code != 0 {
 				t.Fatalf("exit %d: %s %s", code, out, errs)
 			}
 		}},
-		{"se mode", func(t *testing.T, x sio.IO) { run(x, "", "mode") }},
-		{"se state", func(t *testing.T, x sio.IO) { run(x, "", "state") }},
-		{"se status", func(t *testing.T, x sio.IO) { run(x, "", "status") }},
-		{"a new finding, up to work/state", func(t *testing.T, x sio.IO) {
+		{"se mode", func(t *testing.T, x doorset.IO) { run(x, "", "mode") }},
+		{"se state", func(t *testing.T, x doorset.IO) { run(x, "", "state") }},
+		{"se status", func(t *testing.T, x doorset.IO) { run(x, "", "status") }},
+		{"a new finding, up to work/state", func(t *testing.T, x doorset.IO) {
 			f := api.Finding{Rule: "chk-030", Path: "notes/a.md", Line: 3, Severity: "error", Cause: "c", Remedy: "r"}
 			if err := checks.Apply(x, []api.Finding{f}); err != nil {
 				t.Fatal(err)
 			}
 		}},
-		{"a finding closed, up to work/state", func(t *testing.T, x sio.IO) {
+		{"a finding closed, up to work/state", func(t *testing.T, x doorset.IO) {
 			if err := checks.Resolve(x, "chk-030", "notes/a.md"); err != nil {
 				t.Fatal(err)
 			}

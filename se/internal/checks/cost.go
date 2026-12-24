@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -54,7 +55,7 @@ func proseGroup() string { return strings.Join(proseRules(), " ") }
 
 // Costs is `se check --cost`: it checks the whole tree in this process, keeps nothing, and gives the time of each rule
 // with what it found, the dearest first. With the refusals and overrides of the retro it says whether a rule earns its keep.
-func Costs(x sio.IO) cli.Answer {
+func Costs(x doorset.IO) cli.Answer {
 	ps, err := Tree(x.VCS)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the files to check ("+gitwords.Line(err)+")", "se check --cost")

@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/vc"
 )
 
@@ -24,7 +25,7 @@ var percentCode = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 // has addresses of its own: a page with no ending, or a place from the top of the site (elsewhere). A page that says how
 // its site shows it (vc.SitePage) names a file from the top of the site too, which is one of the folders above it, and any
 // other address there; only the site can tell a dead address.
-func brokenLinks(x sio.IO, t *checkRun, p string, b []byte) []Finding {
+func brokenLinks(x doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	var out []Finding
 	site := vc.SitePage(b)
 	lines, _ := codeless(b, false)

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -20,7 +20,7 @@ func TestBrokenLinks(t *testing.T) {
 	_ = tree.Seed("README.md", []byte("# R\n"))
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nSee [the plan](plan.md), [B](b.md#top), [web](https://example.com),\n"+
 		"[top](#a), [up](../README.md) and ![pic](img/x.png \"title\").\n"))
-	x := sio.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: repo(tree), Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{}}
 	res, err := Paths(x, "", []string{"docs/a.md"})
 	if err != nil {
 		t.Fatal(err)

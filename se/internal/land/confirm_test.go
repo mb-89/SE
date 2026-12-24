@@ -13,12 +13,13 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/testsel"
 	"se/internal/vc"
 )
 
 // byAgent runs se release as an agent does: with no terminal.
-func byAgent(x sio.IO) (cli.Answer, string) {
+func byAgent(x doorset.IO) (cli.Answer, string) {
 	var out bytes.Buffer
 	a := Release(x, schema(), cli.Term{Out: &out})
 	return a, out.String()

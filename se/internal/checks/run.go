@@ -13,6 +13,8 @@ import (
 	"se/internal/checks/errshape"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -28,7 +30,7 @@ import (
 type checkRun struct {
 	differs map[string][]string // the files that differ now from a commit (since)
 	doubt   error               // why nobody knows the last push (past)
-	x       sio.IO
+	x       doorset.IO
 	texts   map[string][]byte   // the files that the run holds, read once
 	asked   map[string]bool     // the IDs that the index was asked for
 	known   map[string]bool     // those that the project holds
@@ -103,12 +105,12 @@ type rests struct {
 
 // Missed is an input that is missing, and the rules that did not check because of it.
 type Missed struct {
-	sio.NotChecked
+	notchecked.NotChecked
 	Rules []string
 }
 
 // newRun gives a run on x.
-func newRun(x sio.IO) *checkRun {
+func newRun(x doorset.IO) *checkRun {
 	x.Files = sio.Still(x.Files) // each rule on each file asks for the same documents
 	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
 		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
@@ -147,7 +149,7 @@ func (t *checkRun) steps() []state.Step {
 	}
 	if t.fault.Path != "" { // with no steps, the rules on their outputs find nothing: that is no "nothing wrong"
 		for _, rule := range []string{string(errid.StepHeading), ExampleRule} {
-			t.leave(rule, sio.NotChecked{Input: "a process model that loads (" + t.fault.Error() + ")", Remedy: t.fault.Remedy})
+			t.leave(rule, notchecked.NotChecked{Input: "a process model that loads (" + t.fault.Error() + ")", Remedy: t.fault.Remedy})
 		}
 	}
 	return t.model
@@ -174,7 +176,7 @@ func (t *checkRun) outputs() []msg.Hold {
 // miss notes that rule did not check, for err: a missing input is told with the answer of the run, any other error
 // stops the run. A nil error is no miss.
 func (t *checkRun) miss(rule string, err error) {
-	var n sio.NotChecked
+	var n notchecked.NotChecked
 	switch {
 	case err == nil:
 		return
@@ -186,7 +188,7 @@ func (t *checkRun) miss(rule string, err error) {
 }
 
 // leave notes that rule did not check, for the missing input n.
-func (t *checkRun) leave(rule string, n sio.NotChecked) {
+func (t *checkRun) leave(rule string, n notchecked.NotChecked) {
 	i := slices.IndexFunc(t.missed, func(m Missed) bool { return m.Input == n.Input })
 	if i < 0 {
 		i, t.missed = len(t.missed), append(t.missed, Missed{NotChecked: n})
@@ -263,14 +265,14 @@ func (t *checkRun) look(ids []string) {
 // noIndex is the missing input of a rule that asked the item index and got err.
 func (t *checkRun) noIndex(err error) error {
 	if !t.se() { // no program keeps an index there: to run it again gives the same
-		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
+		return notchecked.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
 	}
 	cause, _, _ := strings.Cut(err.Error(), "\n")
 	var r *msg.Refusal
 	if errors.As(err, &r) {
 		cause = r.Cause
 	}
-	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err), Later: true}
+	return notchecked.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err), Later: true}
 }
 
 // didNot says whether rule did not check the file of now, for an input was not there.

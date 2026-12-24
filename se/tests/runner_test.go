@@ -26,7 +26,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/settings"
@@ -249,7 +249,7 @@ func transcriptStep(v any) (chat string, lines []string) {
 }
 
 // daemonHook sends a tool call or a typed line to SE's answer of it, as SE's daemon does for the harness.
-func daemonHook(t *testing.T, x sio.IO, event string) result {
+func daemonHook(t *testing.T, x doorset.IO, event string) result {
 	code, out, errs, _ := toolcall.Hook(t, x, event)
 	return result{Exit: code, Stdout: out, Stderr: errs}
 }

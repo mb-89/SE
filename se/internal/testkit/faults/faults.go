@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 )
 
@@ -71,7 +72,7 @@ func caller(in string) string {
 }
 
 // Wrap gives x with its files, its Git, its operating system, its programs and its hub behind d.
-func (d *Doors) Wrap(x sio.IO) sio.IO {
+func (d *Doors) Wrap(x doorset.IO) doorset.IO {
 	starts := x.Programs
 	index, _ := x.VCS.(interface{ Stage(p string) })
 	x = gate.Through(x, func(c gate.Call) error {
@@ -140,7 +141,7 @@ func Lasting(t *testing.T, run func(t *testing.T, d *Doors)) {
 // Command runs a command under each fault, as Each does, and then once more with none. world
 // makes the world of one run, and gives the check of what must be true once the command is done: after the second run, and
 // already after the first when its answer says "done" and no warning names the fault. Any other answer must name it.
-func Command(t *testing.T, world func(t *testing.T) (x sio.IO, check func(a cli.Answer) error), command func(x sio.IO) cli.Answer, in ...string) {
+func Command(t *testing.T, world func(t *testing.T) (x doorset.IO, check func(a cli.Answer) error), command func(x doorset.IO) cli.Answer, in ...string) {
 	t.Helper()
 	x, _ := world(t)
 	good := command(x)

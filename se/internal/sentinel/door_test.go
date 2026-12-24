@@ -8,6 +8,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -16,7 +17,7 @@ import (
 
 // door gives an SE project at /w/proj on the branch work, with SE installed at /se; the block lists are built in
 // (MOD1.6).
-func door(t *testing.T, _ map[string]*string) sio.IO {
+func door(t *testing.T, _ map[string]*string) doorset.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p", Install: "/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
@@ -27,12 +28,12 @@ func door(t *testing.T, _ map[string]*string) sio.IO {
 	}
 	_ = g.CheckoutNew("work")
 	_ = tree.Seed("/se/apm.lock", []byte(`{"format": "apm-lock/1", "se": "1.2.3", "components": {}, "files": {}}`))
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/se"}
 }
 
 // call runs the door on one shell line of the agent's chat c1.
-func call(t *testing.T, x sio.IO, line string) cli.Answer {
+func call(t *testing.T, x doorset.IO, line string) cli.Answer {
 	args, _ := json.Marshal(map[string]string{"command": line})
 	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Chat: "c1", Args: string(args)})
 }

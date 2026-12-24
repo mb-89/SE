@@ -2,6 +2,7 @@ package state
 
 import (
 	"errors"
+	"se/internal/io/doorset"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
@@ -9,7 +10,6 @@ import (
 
 	"se/internal/cli"
 	"se/internal/derived"
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -35,7 +35,7 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	for _, p := range []string{".se/op.log", ".se/sessions/c1.yaml", ".se/results/t.json"} {
 		seed(p, "x\n")
 	}
@@ -82,7 +82,7 @@ func TestCheckpointNeedsAWorkBranch(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+		x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 		if a := CommitStep(x, "kickoff"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) {
 			t.Errorf("%s: %+v", c.name, a)
 		}
@@ -106,7 +106,7 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{}}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
 	_ = tree.Seed("se.yaml", []byte("rule.chk-029.level: info\n"))

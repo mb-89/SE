@@ -11,6 +11,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/vcport"
 )
 
 // noWrite is a project whose disk takes no handover.
@@ -64,7 +65,7 @@ func TestDeskKeepsTheHandover(t *testing.T) {
 
 // hangs is a git whose first read of the newest commit does not end before end is closed.
 type hangs struct {
-	sio.VersionControl
+	vcport.VersionControl
 	first      *atomic.Bool
 	began, end chan bool
 }

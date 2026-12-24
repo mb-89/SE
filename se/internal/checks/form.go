@@ -5,7 +5,7 @@ import (
 	"path"
 	"slices"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/items"
 )
 
@@ -26,7 +26,7 @@ func isText(p string) bool {
 }
 
 // otherForm gives the finding of a text file in another form; none for a right one.
-func otherForm(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
+func otherForm(_ doorset.IO, _ *checkRun, p string, b []byte) []Finding {
 	is := func(line int, cause, remedy string) []Finding {
 		return []Finding{{Line: line, Cause: cause, Remedy: remedy}}
 	}

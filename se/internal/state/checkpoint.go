@@ -12,7 +12,9 @@ import (
 	"se/internal/derived"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/releases"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/resolve/spelling"
@@ -26,7 +28,7 @@ import (
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
 // step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). with says what the
 // end takes along: the reviews of the gates that the step prepares, and the yes of the person.
-func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
+func CommitStep(x doorset.IO, stepID string, with ...Ending) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
@@ -145,7 +147,7 @@ func notMine(model []Step, left []string) string {
 
 // says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
 // is missing. nil: the output says it.
-func says(x sio.IO, model []Step, step Step) *cli.Answer {
+func says(x doorset.IO, model []Step, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
 	if err == nil {
 		var points []string
@@ -175,7 +177,7 @@ const testLines = 12
 
 // runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
 // build must pass. It gives the trailer that records the run, or the refusal.
-func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
+func runTests(x doorset.IO, step Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
 		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
 		return nil, &a
@@ -240,7 +242,7 @@ func lastLines(s string, n int) string {
 }
 
 // after gives what follows a checkpoint: the next step with what its output must hold, and the growth notice.
-func after(x sio.IO) []string {
+func after(x doorset.IO) []string {
 	st, err := ReadStatus(x)
 	if err != nil {
 		return nil
@@ -306,7 +308,7 @@ const shownLeft = 5
 
 // changes gives the changed files since HEAD, every file before the first commit. Git names a repository inside this one, or
 // a linked working tree, by its folder: it is no file of this project.
-func changes(g sio.VersionControl) ([]string, error) {
+func changes(g vcport.VersionControl) ([]string, error) {
 	read := func() ([]string, error) { return g.Changed("HEAD") }
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		read = g.Untracked
@@ -317,7 +319,7 @@ func changes(g sio.VersionControl) ([]string, error) {
 
 // trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
 // which a copy of the checkpoint in the message of a squash is known to be of the text there.
-func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
+func trailers(x doorset.IO, model []Step, s Step) (sio.Trailers, error) {
 	f := wstate.InGit(x.VCS, x.Files)
 	_, in, err := Inputs(f, model, s)
 	if err != nil {
@@ -329,7 +331,7 @@ func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
 // process model. It gives the model and the step, or the answer to return; again names the command to type again.
-func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
+func stepFor(x doorset.IO, id, again string) ([]Step, Step, *cli.Answer) {
 	refuse := func(a cli.Answer) ([]Step, Step, *cli.Answer) { return nil, Step{}, &a }
 	if Mode(x) != "SE" {
 		return refuse(Foreign(x, "SE does not commit here", "commit with git"))
@@ -379,7 +381,7 @@ const NameDefault = "name a branch that is here with git config init.defaultBran
 // well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
-func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+func OnDefault(g vcport.VersionControl) (cause, fix string, ok bool) {
 	const work = "switch to a work branch (git checkout -b <name>)"
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) || gitwords.None(err) {
 		return "", "", false // no commit yet, or no repository
@@ -429,7 +431,7 @@ const trailerReason = "SE-Reason"
 // StepCmd is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
 // removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there. It gives no word of
 // the person: it takes no gate, and a step with their yes only while its output is the one that they said yes to.
-func StepCmd(x sio.IO, args []string) cli.Answer {
+func StepCmd(x doorset.IO, args []string) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}

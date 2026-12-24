@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -42,7 +43,7 @@ func TestPushDevNumbersEachPush(t *testing.T) {
 }
 
 // refusedDev runs a push to dev that must be refused with the cause, and leave the dev branch and the branch of the call.
-func refusedDev(t *testing.T, x sio.IO, cause, remedy string) {
+func refusedDev(t *testing.T, x doorset.IO, cause, remedy string) {
 	t.Helper()
 	before, _ := x.VCS.Log("main")
 	on, _ := x.VCS.Branch()
@@ -85,7 +86,7 @@ func TestPushDevConflict(t *testing.T) {
 }
 
 // pyWorld is world with a Python test on the work branch; pytest answers result ("PASSED" or "FAILED") for it.
-func pyWorld(t *testing.T, x sio.IO, commit func(p, s string), result *string) sio.IO {
+func pyWorld(t *testing.T, x doorset.IO, commit func(p, s string), result *string) doorset.IO {
 	t.Helper()
 	p := programs.NewFake()
 	p.TeachProgram("pytest", func([]string, string) sio.Result {
@@ -182,7 +183,7 @@ func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
 		{Rule: testsel.TestRule, Path: "test_a.py", Line: 2, Severity: "error", Cause: "test_a failed", Remedy: "fix it, then se test"},
 		{Rule: testsel.FlakyRule, Path: "test_a.py", Line: 2, Severity: "info", Cause: "test_a gave a pass and a fail on the same inputs", Remedy: "find why"},
 	}
-	start := func(t *testing.T, result string) (sio.IO, *vcs.Fake) {
+	start := func(t *testing.T, result string) (doorset.IO, *vcs.Fake) {
 		x, tree, g := world(t)
 		x = pyWorld(t, x, func(p, s string) {
 			_ = tree.Seed(p, []byte(s))
@@ -193,7 +194,7 @@ func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
 		given(t, x, waits...)
 		return x, g
 	}
-	open := func(t *testing.T, x sio.IO) int {
+	open := func(t *testing.T, x doorset.IO) int {
 		o, err := checks.Open(x)
 		if err != nil {
 			t.Fatal(err)

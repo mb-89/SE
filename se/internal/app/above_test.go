@@ -9,6 +9,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -16,7 +17,7 @@ import (
 
 // aboveWorld gives the folder /w, which is no repository, with the SE projects ant and bee and the project cat, which only
 // se-flow manages, but for those in without. opened gives the folders whose repository a command opened.
-func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]*files.Fake, opened func() []string) {
+func aboveWorld(t *testing.T, without ...string) (x doorset.IO, projects map[string]*files.Fake, opened func() []string) {
 	t.Helper()
 	x, _ = world(t, false)
 	up := files.NewFake(files.Rules{Home: "/home/kim", Install: "/home/kim/.se"})
@@ -31,7 +32,7 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 	}
 	x.Files, x.VCS, x.Dir, x.Install = up, vcs.NewFake(up), "/w", "/home/kim/.se"
 	projects = map[string]*files.Fake{}
-	worlds := map[string]sio.IO{}
+	worlds := map[string]doorset.IO{}
 	for _, n := range []string{"ant", "bee", "cat"} {
 		y, tree := world(t, n != "cat")
 		if n == "cat" {
@@ -41,7 +42,7 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 		worlds["/w/"+n], projects[n] = y, tree
 	}
 	var tops []string
-	x.At = func(dir string) sio.IO {
+	x.At = func(dir string) doorset.IO {
 		tops = append(tops, path.Base(dir))
 		y, ok := worlds[dir]
 		if !ok {

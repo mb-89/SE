@@ -2,6 +2,7 @@ package checks
 
 import (
 	"errors"
+	"se/internal/io/doorset"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
@@ -45,7 +46,7 @@ func kvHub(t *testing.T) sio.Hub {
 var machines sync.Map
 
 // withIndex gives x with a hub on which the item index of its project answers, as the daemon runs it.
-func withIndex(t *testing.T, x sio.IO) sio.IO {
+func withIndex(t *testing.T, x doorset.IO) doorset.IO {
 	t.Helper()
 	if x.Hub == nil {
 		x.Hub = kvHub(t)
@@ -61,11 +62,11 @@ func daemonOf(h sio.Hub) sio.Hub {
 }
 
 // kvIO gives an SE project in memory on the hub h.
-func kvIO(t *testing.T, h sio.Hub) (sio.IO, *files.Fake) {
+func kvIO(t *testing.T, h sio.Hub) (doorset.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
-	return sio.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
+	return doorset.IO{Files: tree, VCS: repo(tree), Harness: harness.NewFake(nil), Env: map[string]string{}, Hub: h}, tree
 }
 
 func opLog(cause string) Finding {
@@ -255,7 +256,7 @@ func TestNoFindingsFile(t *testing.T) {
 }
 
 // openOf gives the open findings of x; none when they cannot be read.
-func openOf(x sio.IO) []Finding {
+func openOf(x doorset.IO) []Finding {
 	o, _ := Open(x)
 	return o.Findings
 }

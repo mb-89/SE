@@ -12,6 +12,8 @@ import (
 	"se/internal/errid"
 	doors "se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
@@ -23,7 +25,7 @@ import (
 
 // inTree runs do, which has the working tree for itself, for the command again: it puts back what a command before it
 // left half way, and at the end what do moved.
-func inTree(x sio.IO, again string, do func() cli.Answer) cli.Answer {
+func inTree(x doorset.IO, again string, do func() cli.Answer) cli.Answer {
 	free, held, why := lock(x)
 	if held {
 		return cli.Refuse(errid.LandBusy, "another se push or se release works in this folder", "wait until it ends, then "+again)
@@ -64,7 +66,7 @@ func tell(a cli.Answer, notes []cli.Note) cli.Answer {
 }
 
 // topOf gives the top folder of the working tree of x; the Git door that x has knows it.
-func topOf(x sio.IO) string {
+func topOf(x doorset.IO) string {
 	if g, ok := doors.As[interface{ Top() string }](x.VCS, doors.Call{Thing: "vcs", Name: "Top"}); ok {
 		return g.Top()
 	}
@@ -73,7 +75,7 @@ func topOf(x sio.IO) string {
 
 // lock takes the working tree for this process; the system gives it free when the process ends, however it ends. With no
 // door it takes nothing. On a disk with no locks it does not either, and why says it.
-func lock(x sio.IO) (free func(), held bool, why error) {
+func lock(x doorset.IO) (free func(), held bool, why error) {
 	free = func() {}
 	door, ok := doors.As[interface {
 		TryLock(path string) (unlock func(), held bool, err error)
@@ -93,7 +95,7 @@ func lock(x sio.IO) (free func(), held bool, why error) {
 }
 
 // mark writes the record.
-func mark(x sio.IO, u state.UnderWay) error {
+func mark(x doorset.IO, u state.UnderWay) error {
 	b, err := yaml.Marshal(u)
 	if err != nil {
 		return err
@@ -105,7 +107,7 @@ func mark(x sio.IO, u state.UnderWay) error {
 // did since then stays: it stops where that would be lost, and names the way out. told says what came back, "" when no
 // record was there. left names what is not in the tree: a file that the tests or a person changed meanwhile and that is
 // in the way goes into a commit of its own, on no branch.
-func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answer) {
+func putBack(x doorset.IO, again string) (told string, left []cli.Note, no *cli.Answer) {
 	refuse := func(a cli.Answer) (string, []cli.Note, *cli.Answer) { return "", left, &a }
 	u, ok, err := state.ReadUnderWay(x.Files)
 	if err != nil {
@@ -160,7 +162,7 @@ func putBack(x sio.IO, again string) (told string, left []cli.Note, no *cli.Answ
 }
 
 // onBranch says whether a branch holds the commit id: then no checkout loses it.
-func onBranch(g sio.VersionControl, id string) bool {
+func onBranch(g vcport.VersionControl, id string) bool {
 	tips, err := g.Tips()
 	if err != nil {
 		return false
@@ -174,7 +176,7 @@ func onBranch(g sio.VersionControl, id string) bool {
 }
 
 // backWith checks out the branch of u again, where a local change can be in the way: that one goes into a commit of its own.
-func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cli.Answer) {
+func backWith(x doorset.IO, u state.UnderWay, again string) (left []cli.Note, no *cli.Answer) {
 	untracked, dirty, err := local(x.VCS)
 	if err == nil {
 		_, dirty, err = unmade(x, untracked, dirty)
@@ -210,7 +212,7 @@ func backWith(x sio.IO, u state.UnderWay, again string) (left []cli.Note, no *cl
 // level reads the remote's branch and gives the commit that a merge into the branch starts from: the remote's when it
 // holds the local one, else the local one; "" when neither side has the branch. far is the remote's commit, "" for none.
 // apart: each side has commits that the other lacks.
-func level(g sio.VersionControl, branch, remote string) (base, far string, apart bool, err error) {
+func level(g vcport.VersionControl, branch, remote string) (base, far string, apart bool, err error) {
 	near, err := g.Tip("refs/heads/" + branch)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return "", "", false, err
@@ -231,7 +233,7 @@ func level(g sio.VersionControl, branch, remote string) (base, far string, apart
 }
 
 // fetched reads the remote's branch and gives its commit; "" when the remote has no such branch.
-func fetched(g sio.VersionControl, branch, remote string) (string, error) {
+func fetched(g vcport.VersionControl, branch, remote string) (string, error) {
 	err := g.Fetch(remote, branch)
 	if errors.Is(err, sio.ErrNotFound) {
 		return "", nil
@@ -243,7 +245,7 @@ func fetched(g sio.VersionControl, branch, remote string) (string, error) {
 }
 
 // holds says whether the commit id is in the history of tip.
-func holds(g sio.VersionControl, tip, id string) (bool, error) {
+func holds(g vcport.VersionControl, tip, id string) (bool, error) {
 	if tip == "" || id == "" {
 		return false, nil
 	}
@@ -257,7 +259,7 @@ func holds(g sio.VersionControl, tip, id string) (bool, error) {
 // publish pushes the commit id to the remote's branch, which was at far. The local branch follows only after it, so a
 // push that is refused moves nothing here. It gives why the remote does not have the commit, "" when it has it, and
 // whether the remote's branch moved meanwhile.
-func publish(g sio.VersionControl, remote, branch, id, far string) (cause string, moved bool) {
+func publish(g vcport.VersionControl, remote, branch, id, far string) (cause string, moved bool) {
 	err := g.Push(remote, id+":refs/heads/"+branch)
 	if err == nil {
 		return "", false

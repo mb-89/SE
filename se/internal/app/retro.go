@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/learn"
 	"se/internal/learn/notes"
 	retrospect "se/internal/learn/retro"
@@ -24,7 +25,7 @@ import (
 // retro is `se retro` and the agent's se_retro (C31, LN2): it writes the report and gives the bottom line and the place.
 // This process answers, because the retro reads the project at the call's own folder. A person at a terminal also gets
 // the text of the open notes; an agent gets their number, which the bottom line has: a note is private.
-func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
+func retro(x doorset.IO, args map[string]any, t cli.Term) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE keeps no retro here", "")
 	}
@@ -62,7 +63,7 @@ func retro(x sio.IO, args map[string]any, t cli.Term) cli.Answer {
 
 // asking gives the agent what comes next: it shows the report, and writes the issue in which the person decides. Without
 // se-flow no issue can be read, and the person decides in the chat.
-func asking(x sio.IO) []string {
+func asking(x doorset.IO) []string {
 	n, ds, err := learn.Decisions(x.Files)
 	if err != nil {
 		return nil // the report of this run says what is broken
@@ -90,7 +91,7 @@ func asking(x sio.IO) []string {
 
 // retroAnswer is the agent's se_retro_answer (PG12): it writes the answers of the person into the report of the newest retro.
 // The agent names the issue and no answer: SE reads the answers from the issue itself, as se-flow read it from GitHub.
-func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
+func retroAnswer(x doorset.IO, args map[string]any) cli.Answer {
 	number, _ := strconv.Atoi(fmt.Sprint(args["issue"]))
 	words, _ := args["words"].(string)
 	var out []learn.Outcome
@@ -165,7 +166,7 @@ func retroAnswer(x sio.IO, args map[string]any) cli.Answer {
 }
 
 // keepNote keeps the words of the person as a private note of this session, and says what became of them.
-func keepNote(x sio.IO, words string) string {
+func keepNote(x doorset.IO, words string) string {
 	var session string
 	if x.Harness != nil {
 		session = x.Harness.Caller(x.Env).Chat
@@ -183,7 +184,7 @@ func keepNote(x sio.IO, words string) string {
 // droppable gives the commands that this project can drop: those of its tool files, those of a module that its se.yaml names,
 // and those of a module whose source it holds, as SE's own repository does. In any other project, SE's own commands are not its
 // to drop. Each has the file that brought it, and a text that stands there since then.
-func droppable(x sio.IO) []learn.Command {
+func droppable(x doorset.IO) []learn.Command {
 	ms, err := manifests(x)
 	own, err2 := resolve.Load(resolve.Builtin())
 	if errors.Join(err, err2) != nil {

@@ -11,10 +11,11 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 )
 
-// This file tells what a push sends (WQ4.4): sio.VersionControl, Outgoing.
+// This file tells what a push sends (WQ4.4): vcport.VersionControl, Outgoing.
 
 // capped keeps what is written to it, and takes no more than most bytes; most 0: all.
 type capped struct {
@@ -28,7 +29,7 @@ func (c *capped) String() string { return c.b.String() }
 func (c *capped) Write(b []byte) (int, error) {
 	if c.most > 0 && c.b.Len()+len(b) > c.most {
 		c.full = true
-		return 0, sio.ErrTooMuch // the reader ends, and git with it
+		return 0, vcport.ErrTooMuch // the reader ends, and git with it
 	}
 	return c.b.Write(b)
 }
@@ -36,7 +37,7 @@ func (c *capped) Write(b []byte) (int, error) {
 // sentFormat is what git log writes of each commit before its lines: a line begins with \x1e.
 const sentFormat = "%x1e%H%x1f%aI%x1f%an <%ae>%x1f%B%x1f"
 
-// Outgoing: see sio.VersionControl.
+// Outgoing: see vcport.VersionControl.
 func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	addresses, known, err := r.pushAddresses(remote)
 	if err != nil {
@@ -129,12 +130,12 @@ func (c config) plainURLs(remote string) []string {
 	return slices.Clone(urls)
 }
 
-// gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
+// gitMost is git for an answer of at most so many bytes: more gives vcport.ErrTooMuch, and git ends.
 func (r *Real) gitMost(most int, args ...string) (string, error) {
 	o := &capped{most: most}
 	out, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", args...)
 	if o.full {
-		return "", sio.ErrTooMuch
+		return "", vcport.ErrTooMuch
 	}
 	return out, err
 }
@@ -193,7 +194,7 @@ func pathOf(s string) string {
 	return strings.TrimPrefix(s, "b/")
 }
 
-// Outgoing: see sio.VersionControl. A line that is in no parent is one that the commit adds.
+// Outgoing: see vcport.VersionControl. A line that is in no parent is one that the commit adds.
 func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) ([]string, []sio.Sent, error) {
 	if !f.repo {
 		return nil, nil, gitwords.ErrNoRepo
@@ -258,7 +259,7 @@ func (f *Fake) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 					continue
 				}
 				if size += len(l) + 1; most > 0 && size > most {
-					return []string{address}, nil, sio.ErrTooMuch
+					return []string{address}, nil, vcport.ErrTooMuch
 				}
 				if next == n && next > 0 {
 					s.Adds[len(s.Adds)-1].Text += "\n" + l

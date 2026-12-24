@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/releases"
 	"se/internal/items"
 	"se/internal/msg"
@@ -144,7 +145,7 @@ func lostFiles(els []Element, files []string) []string {
 // GreenPoint compares the code of the project with its elements when the push with the changed files is a green point:
 // the test of an integration test passes on it. run is what the tests of the push gave, and own says that the test command of the project
 // passed. It gives nothing for a project that lists no elements, or for a push that is no green point.
-func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []checks.Finding, notes []cli.Note, err error) {
+func GreenPoint(x doorset.IO, run Outcome, changed []string, own bool) (found []checks.Finding, notes []cli.Note, err error) {
 	steps, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, nil, err
@@ -203,7 +204,7 @@ func GreenPoint(x sio.IO, run Outcome, changed []string, own bool) (found []chec
 }
 
 // tellNow says whether SE tells now that only Go is compared for its uses: once per version of SE, on each machine.
-func tellNow(x sio.IO) (bool, error) {
+func tellNow(x doorset.IO) (bool, error) {
 	if was, err := x.Files.Read(greenSaid); err == nil && string(was) == releases.This()+"\n" {
 		return false, nil
 	}
@@ -263,7 +264,7 @@ func testID(v string) string {
 }
 
 // there says whether the file of the test id is there, also when it does not read.
-func there(x sio.IO, id string) bool {
+func there(x doorset.IO, id string) bool {
 	file, _, _ := strings.Cut(id, "::")
 	_, err := x.Files.Read(file)
 	return !errors.Is(err, sio.ErrNotFound)
@@ -311,14 +312,14 @@ func besides(steps []state.Step, p string) bool {
 }
 
 // generated says whether a program wrote the file p.
-func generated(x sio.IO, p string) bool {
+func generated(x doorset.IO, p string) bool {
 	b, err := x.Files.Read(p)
 	return err == nil && checks.Made(b[:min(len(b), 1000)])
 }
 
 // goUses gives which folder of Go code imports which, over all modules of the project. listed is what the tests of the
 // push learned from go list; with none, it asks go.
-func goUses(x sio.IO, listed []listing, files []string) ([]Use, error) {
+func goUses(x doorset.IO, listed []listing, files []string) ([]Use, error) {
 	if !slices.ContainsFunc(files, func(p string) bool { return language(p) == "go" }) {
 		return nil, nil
 	}

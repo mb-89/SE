@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 )
 
@@ -49,7 +49,7 @@ func TestWhatNothingNeedsIsAskedAtTheGate(t *testing.T) {
 }
 
 // traced writes the trace of the project on the hub of x, as the owner of the findings does.
-func traced(t *testing.T, x sio.IO, suspects map[string][]string, orphans ...string) {
+func traced(t *testing.T, x doorset.IO, suspects map[string][]string, orphans ...string) {
 	t.Helper()
 	p, err := busOf(t, x).Port("sentinel")
 	if err != nil {

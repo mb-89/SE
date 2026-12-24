@@ -22,10 +22,9 @@ import (
 	"time"
 
 	"se/internal/agent"
-	"se/internal/api"
 	"se/internal/app"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
@@ -303,7 +302,7 @@ func (w *realWorld) runme(c *Case, vars map[string]string, stdin string, args []
 }
 
 // io is the real modules over the case's folder, for api calls (an in-process call has no binary to spawn).
-func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
+func (w *realWorld) io(c *Case, vars map[string]string) doorset.IO {
 	env := map[string]string{}
 	for k, v := range c.Extra {
 		env[k] = v
@@ -311,7 +310,7 @@ func (w *realWorld) io(c *Case, vars map[string]string) sio.IO {
 	for k, v := range vars {
 		env[k] = v
 	}
-	return sio.IO{
+	return doorset.IO{
 		Files:    files.Real{Root: w.dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: os.TempDir()}},
 		VCS:      &vcs.Real{Dir: w.dir, Env: identity},
 		Identity: vcs.RealIdentity{Env: identity},
@@ -371,7 +370,7 @@ func (w *realWorld) run(t *testing.T, c *Case, r Run) result {
 				return result{}
 			})
 		}
-		v, err := api.Call(app.WithCalls(w.io(c, vars)), r.Call, r.Args)
+		v, err := app.WithCalls(w.io(c, vars)).Call(r.Call, r.Args)
 		return result{Value: v, Err: err}
 	case r.Agent != "":
 		return w.agent(t, c, r)

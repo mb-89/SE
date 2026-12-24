@@ -14,6 +14,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -35,7 +36,7 @@ func lines() []string {
 // Whatever call fails during a push, the person reads it, has every change, and the next push does the whole job.
 func TestPushWithAFault(t *testing.T) {
 	for _, remote := range []bool{true, false} {
-		faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+		faults.Command(t, func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 			x, tree, g := world(t)
 			if remote {
 				far(t, g)
@@ -49,58 +50,58 @@ func TestPushWithAFault(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, func(a cli.Answer) error { return pushed(x, g, a, remote) }
-		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") }, lines()...)
+		}, func(x doorset.IO) cli.Answer { return Push(x, schema(), "") }, lines()...)
 	}
 }
 
 // stops are the worlds in which a push must stop, by what stops it. Each changes the world that world made, on the branch work.
-func stops(t *testing.T) map[string]func(x sio.IO, g *vcs.Fake) sio.IO {
-	seed := func(x sio.IO, p, s string) { _ = x.Files.(*files.Fake).Seed(p, []byte(s)) }
-	commit := func(x sio.IO, g *vcs.Fake, p, s string) {
+func stops(t *testing.T) map[string]func(x doorset.IO, g *vcs.Fake) doorset.IO {
+	seed := func(x doorset.IO, p, s string) { _ = x.Files.(*files.Fake).Seed(p, []byte(s)) }
+	commit := func(x doorset.IO, g *vcs.Fake, p, s string) {
 		seed(x, p, s)
 		if _, err := g.Commit(p, nil, []string{p}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	return map[string]func(x sio.IO, g *vcs.Fake) sio.IO{
-		"an error of the checks": func(x sio.IO, g *vcs.Fake) sio.IO {
+	return map[string]func(x doorset.IO, g *vcs.Fake) doorset.IO{
+		"an error of the checks": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			commit(x, g, "ch6/contracts.json", noUsers)
 			return x
 		},
-		"an open critical finding": func(x sio.IO, _ *vcs.Fake) sio.IO {
+		"an open critical finding": func(x doorset.IO, _ *vcs.Fake) doorset.IO {
 			given(t, x, api.Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical", Cause: "it does not read", Remedy: "repair it"})
 			return x
 		},
-		"a handover file": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a handover file": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			commit(x, g, "docs/handover.md", "# Handover\n")
 			return x
 		},
-		"a compiled program": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a compiled program": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			commit(x, g, "bin/tool", "\x7fELF\x00\x01")
 			return x
 		},
-		"a test that fails": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a test that fails": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			result := "FAILED"
 			return pyWorld(t, x, func(p, s string) { commit(x, g, p, s) }, &result)
 		},
-		"a test command that fails": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a test command that fails": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			x.Programs, x.Clock = redCommand(), clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 			commit(x, g, "se.yaml", "components: {se: {config: {sentinel: {tests.command: make test}}}}\n")
 			return x
 		},
-		"a test command of the process that fails": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a test command of the process that fails": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			x.Programs, x.Clock = redCommand(), clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 			commit(x, g, "se.yaml", "project: {name: a}\n")
 			commit(x, g, "docs/shape.md", "# Shape\n\nTest command: make check\n")
 			commit(x, g, "src/a.txt", "the code\n")
 			return x
 		},
-		"a rule that the project made an error": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a rule that the project made an error": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			commit(x, g, "se.yaml", "rule.chk-011.level: error\n")
 			commit(x, g, "notes/a.md", "We leverage a note.\n")
 			return x
 		},
-		"a join that lost an item": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a join that lost an item": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			lostJoin(t, x, g)
 			x.Hub = indexHub(t, x.Files, g) // the join brings an item: without an index the push stops for that alone
 			return x
@@ -122,9 +123,9 @@ func faulty(t *testing.T, run func(t *testing.T, d *faults.Doors)) {
 }
 
 // some are the stops of these names. The other ways to push share their checks with se push, so these are enough for them.
-func some(t *testing.T, names ...string) map[string]func(x sio.IO, g *vcs.Fake) sio.IO {
+func some(t *testing.T, names ...string) map[string]func(x doorset.IO, g *vcs.Fake) doorset.IO {
 	out := stops(t)
-	maps.DeleteFunc(out, func(n string, _ func(x sio.IO, g *vcs.Fake) sio.IO) bool { return !slices.Contains(names, n) })
+	maps.DeleteFunc(out, func(n string, _ func(x doorset.IO, g *vcs.Fake) doorset.IO) bool { return !slices.Contains(names, n) })
 	if len(out) != len(names) {
 		t.Fatal("one of these is no stop: ", names)
 	}
@@ -174,7 +175,7 @@ func TestNoFaultLetsTheOtherPushesThrough(t *testing.T) {
 	}
 	const good = "nothing" // stops this card, and its push writes no other branch all the same
 	cards := some(t, "a test command of the process that fails", "a join that lost an item")
-	cards[good] = func(x sio.IO, _ *vcs.Fake) sio.IO { return x }
+	cards[good] = func(x doorset.IO, _ *vcs.Fake) doorset.IO { return x }
 	for name, stop := range cards {
 		faults.Lasting(t, func(t *testing.T, d *faults.Doors) {
 			x, tree, g := world(t)
@@ -224,7 +225,7 @@ func TestAPushByHandSaysWhatWasNotChecked(t *testing.T) {
 }
 
 func TestReleaseWithAFault(t *testing.T) {
-	faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+	faults.Command(t, func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 		x, tree, g, _ := releaseWorld(t)
 		if err := g.Tag("v0.1.0", ""); err != nil {
 			t.Fatal(err)
@@ -232,7 +233,7 @@ func TestReleaseWithAFault(t *testing.T) {
 		commit(t, tree, g, "notes/a.txt", "feat: a")
 		far(t, g)
 		return x, func(a cli.Answer) error { return released("v0.2.0")(x, g, a) }
-	}, func(x sio.IO) cli.Answer {
+	}, func(x doorset.IO) cli.Answer {
 		a, _ := release(x, "y\n")
 		return a
 	}, lines()...)
@@ -240,12 +241,12 @@ func TestReleaseWithAFault(t *testing.T) {
 
 // No fault makes a release of a tree that is not good: an open warning, a failed test, and tests that did not run stop it.
 func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
-	for name, stop := range map[string]func(x sio.IO, g *vcs.Fake) sio.IO{
-		"an open warning": func(x sio.IO, _ *vcs.Fake) sio.IO {
+	for name, stop := range map[string]func(x doorset.IO, g *vcs.Fake) doorset.IO{
+		"an open warning": func(x doorset.IO, _ *vcs.Fake) doorset.IO {
 			given(t, x, api.Finding{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put it first"})
 			return x
 		},
-		"a test that fails": func(x sio.IO, g *vcs.Fake) sio.IO {
+		"a test that fails": func(x doorset.IO, g *vcs.Fake) doorset.IO {
 			result := "FAILED"
 			return pyWorld(t, x, func(p, s string) {
 				_ = x.Files.(*files.Fake).Seed(p, []byte(s))
@@ -278,7 +279,7 @@ func TestSettingsThatDoNotReadStopThePush(t *testing.T) {
 	if a := Push(y, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-028") {
 		t.Errorf("a level that is none: %+v", a)
 	}
-	broken := func(x sio.IO, g *vcs.Fake) {
+	broken := func(x doorset.IO, g *vcs.Fake) {
 		t.Helper()
 		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("rule.chk-011.level: error\nproject: [\n"))
 		if _, err := g.Commit("settings", nil, []string{"se.yaml"}); err != nil {
@@ -330,7 +331,7 @@ func TestNoFaultRaisesTheVersionTwice(t *testing.T) {
 }
 
 // pushed says what is wrong after a push of the world of these tests.
-func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
+func pushed(x doorset.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
 	if a.Kind != cli.Done && !strings.Contains(a.Note.Cause, "nothing to push") {
 		return errors.New("the next push did not go through")
 	}
@@ -368,8 +369,8 @@ func pushed(x sio.IO, g *vcs.Fake, a cli.Answer, remote bool) error {
 }
 
 // released gives the check of what is wrong after a release with this tag.
-func released(tag string) func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
-	return func(_ sio.IO, g *vcs.Fake, a cli.Answer) error {
+func released(tag string) func(x doorset.IO, g *vcs.Fake, a cli.Answer) error {
+	return func(_ doorset.IO, g *vcs.Fake, a cli.Answer) error {
 		if a.Kind != cli.Done && !strings.Contains(a.Note.Remedy, "git push origin "+tag) {
 			return errors.New("the next release did not go through")
 		}

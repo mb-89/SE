@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -48,7 +48,7 @@ func TestNoFaultGivesAnIDTwice(t *testing.T) {
 		}
 		seed("docs/decisions/REQ-CCCCC.md", "---\nid: REQ-CCCCC\n---\n")
 		seed(vc.Ledger, "# format: ids/1\nREQ-AAAAA\n")
-		x := d.Wrap(sio.IO{Files: tree, VCS: g})
+		x := d.Wrap(doorset.IO{Files: tree, VCS: g})
 		draws := bytes.NewReader(slices.Concat(bytes.Repeat([]byte{10}, 5), bytes.Repeat([]byte{11}, 5), bytes.Repeat([]byte{12}, 5))) // A, B, C
 		ids, err := vc.Take(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work", IDs: vc.NewIDs(), Branches: vc.NewBranchIDs(),
 			Rand: io.MultiReader(draws, rand.Reader),

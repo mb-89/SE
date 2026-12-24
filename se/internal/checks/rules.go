@@ -16,6 +16,8 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
 	"se/internal/items"
 	"se/internal/state"
 	"se/internal/vc"
@@ -39,10 +41,10 @@ const (
 )
 
 // Modules reads `modules.yaml` (ST1.9): `format`, then `module:`, a list of modules in order. No file, or one that does
-// not read, gives sio.NotChecked: the project named no modules, and that is not the same as a project with none. Other tools
+// not read, gives notchecked.NotChecked: the project named no modules, and that is not the same as a project with none. Other tools
 // have a modules.yaml too: a file that reads and has neither key is theirs, and SE's own is missing.
 func Modules(f sio.Files) ([]Module, error) {
-	not := sio.NotChecked{Input: modulesPath, Remedy: "list the project's modules in " + modulesPath + " (format: " + modulesFormat + ")"}
+	not := notchecked.NotChecked{Input: modulesPath, Remedy: "list the project's modules in " + modulesPath + " (format: " + modulesFormat + ")"}
 	b, err := f.Read(modulesPath)
 	if err != nil {
 		not.Err = err
@@ -54,7 +56,7 @@ func Modules(f sio.Files) ([]Module, error) {
 	}
 	if not.Err = api.YAML(modulesPath, modulesFormat, b, &file); not.Err != nil {
 		if otherModules(b) {
-			return nil, sio.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
+			return nil, notchecked.NotChecked{Input: "SE's list of the modules (" + modulesPath + " is of another tool)",
 				Remedy: "nothing to do while the project has no modules of SE; the rules can be switched off (/se:cfg set rule.<id>.level off --project --why <why>)"}
 		}
 		return nil, not
@@ -129,7 +131,7 @@ func ids(s string) []string {
 // untraced is chk-028 (C30): an item, code file or test that traces to nothing. A story is the top of the trace; a
 // backlogged item is clipped from it (F53.b). A code file in a module's folder traces to its module: a module of
 // modules.yaml, or an element with a manifest.
-func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func untraced(_ doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	name, to := tracesOf(p, b)
 	if name == "" {
 		return nil
@@ -331,7 +333,7 @@ func headings(b []byte) []string {
 func isModel(p string) bool { return path.Dir(p)+"/" == state.ModelPath && path.Ext(p) == ".cue" }
 
 // modelFault is prc-002: the place at which the process model does not load. The other rules check all the same.
-func modelFault(_ sio.IO, t *checkRun, p string, _ []byte) []Finding {
+func modelFault(_ doorset.IO, t *checkRun, p string, _ []byte) []Finding {
 	if t.steps(); t.fault.Path != p && (t.fault.Path == "" || isModel(t.fault.Path)) { // a fault of no one file stands at each
 		return nil
 	}
@@ -340,7 +342,7 @@ func modelFault(_ sio.IO, t *checkRun, p string, _ []byte) []Finding {
 
 // templateGap is chk-032 (C05, F8): each heading of the step's template that an output of the step lacks, in an
 // SE project. The template is `templates/<template>.md` as the process model names it for the step (C15).
-func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
+func templateGap(x doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	if !t.se() {
 		return nil
 	}
@@ -367,7 +369,7 @@ func templateGap(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 }
 
 // blockUse is chk-033 (C17, F38): each line of a code file with an entry of another module's block list.
-func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func blockUse(_ doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	ms := t.modules(string(errid.ModuleBlock))
 	own, _ := ModuleOf(ms, p)
 	var out []Finding
@@ -397,7 +399,7 @@ func blockUse(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 
 // staleSuite is chk-036 (C17, F39): a file of an I/O module whose code and contract changed since its suite last
 // passed against the real module (E7 keeps that pass).
-func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
+func staleSuite(x doorset.IO, t *checkRun, p string, _ []byte) []Finding {
 	m, ok := ModuleOf(t.modules(string(errid.TestRealOld)), p)
 	if !ok || !m.IO {
 		return nil
@@ -406,7 +408,7 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 	stale, asked := t.stale[m.Name]
 	if !asked {
 		args, _ := json.Marshal(map[string]string{"module": m.Name, "folder": m.Folder})
-		v, err := api.Call(x, "E7.io_stale", args)
+		v, err := x.Call("E7.io_stale", args)
 		t.miss(string(errid.TestRealOld), err)
 		stale = v == true
 		if err == nil { // else the next file of the module tells it too
@@ -422,7 +424,7 @@ func staleSuite(x sio.IO, t *checkRun, p string, _ []byte) []Finding {
 
 // untested is chk-035 (C17, F39): each contract use and error of the project's contracts that no test names in a
 // comment line `serves: <C..>.u<n>`.
-func untested(_ sio.IO, t *checkRun, _ string, b []byte) []Finding {
+func untested(_ doorset.IO, t *checkRun, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct{ Uses, Errors []string } `json:"contracts"`
 	}

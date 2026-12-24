@@ -3,6 +3,7 @@ package main
 import (
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -38,7 +39,7 @@ func startVCRead(g *vcs.Real, mem *files.Memory, env map[string]string, top stri
 		_ = g.Close()
 		return func() {}
 	}
-	x := gate.For(vc.ModuleName, sio.IO{Env: env, Refused: told, Files: world.Disk(mem, env, top), VCS: g})
+	x := gate.For(vc.ModuleName, doorset.IO{Env: env, Refused: told, Files: world.Disk(mem, env, top), VCS: g})
 	stop, err := p.Answer("vc/read", func(ask msg.Message) ([]msg.Message, error) {
 		data, err := msg.Encode(ask)
 		if err != nil {

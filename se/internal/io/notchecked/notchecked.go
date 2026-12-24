@@ -1,12 +1,17 @@
-package io
+// Package notchecked has the answer of a step that did not do its work, for its input is not there.
+package notchecked
 
-import "errors"
+import (
+	"errors"
+
+	sio "se/internal/io"
+)
 
 // NotChecked is the one answer of a step whose input is not there (a file, or a value with no writer): the step did not
 // do its work. It is no empty result: a gate refuses on it, a count shows "?", and a check reports it once.
 type NotChecked struct {
 	Input  string // the file or the value that the step reads
-	Err    error  `json:"-"` // why it cannot be read; nil, or ErrNotFound: it is missing
+	Err    error  `json:"-"` // why it cannot be read; nil, or sio.ErrNotFound: it is missing
 	Remedy string // what makes the input
 	Later  bool   `json:",omitempty"` // the input is there, and who has it did not answer in time: a gate asks again
 }
@@ -21,19 +26,19 @@ func (n NotChecked) Error() string {
 	return "not checked: " + n.Input + " cannot be read (" + n.Err.Error() + ")"
 }
 
-// Unwrap gives the reason; a missing input is ErrNotFound for errors.Is, whether a file or a value.
+// Unwrap gives the reason; a missing input is sio.ErrNotFound for errors.Is, whether a file or a value.
 func (n NotChecked) Unwrap() error {
 	if n.Err == nil {
-		return ErrNotFound
+		return sio.ErrNotFound
 	}
 	return n.Err
 }
 
 // Missing says whether the input is not there; false: it is there, and it cannot be read.
-func (n NotChecked) Missing() bool { return n.Err == nil || errors.Is(n.Err, ErrNotFound) }
+func (n NotChecked) Missing() bool { return n.Err == nil || errors.Is(n.Err, sio.ErrNotFound) }
 
 // Need gives nil when a writer gave the value v, else the NotChecked of its reader.
-func (v Value) Need(remedy string) error {
+func Need(v sio.Value, remedy string) error {
 	if v.Provided {
 		return nil
 	}

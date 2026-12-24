@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -225,7 +226,7 @@ func TestChoose(t *testing.T) {
 
 // contractWorld is a module m with package c, whose contract suite c/contract_test.go is c's module suite in
 // modules.yaml, and package b, whose test builds from c.
-func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
+func contractWorld(t *testing.T) (doorset.IO, *files.Fake, *programs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{
@@ -248,7 +249,7 @@ func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 {"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
 `})
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/b"})), sio.Result{Stdout: `{"ImportPath": "m/b"}`}) // stopped at c's contract
-	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
+	x := doorset.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Harness: harness.NewFake(nil)}
 	return x, tree, p
 }

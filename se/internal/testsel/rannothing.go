@@ -7,6 +7,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // A run that ran nothing must not look like a pass: its first line starts with why, and with tests.exit on its exit code
@@ -23,7 +24,7 @@ const (
 func tools() map[string]string { return map[string]string{"python": "pytest", "javascript": "jest"} }
 
 // testFile says whether the file p of the project holds tests: by its name or its folder, or a Rust file with a test in it.
-func testFile(x sio.IO, p string) bool {
+func testFile(x doorset.IO, p string) bool {
 	if language(p) == "" {
 		return false
 	}
@@ -33,7 +34,7 @@ func testFile(x sio.IO, p string) bool {
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
 // other run. The languages that SE could not run stand at the end of that line (silent).
-func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
+func (o Outcome) ranNothing(x doorset.IO, ask Ask, changed []string) string {
 	switch {
 	case o.silent() != "" || len(o.OverTime) > 0 || o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
 		return ""
@@ -67,10 +68,12 @@ func (o Outcome) stillPassed() string {
 }
 
 // any says whether the project has a test: one the run met, or a test file.
-func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.files(x, changed, "") }
+func (o Outcome) any(x doorset.IO, changed []string) bool {
+	return o.Total > 0 || o.files(x, changed, "")
+}
 
 // files says whether the project has a test file of the language; "" for any. Where Git does not say it, it has one.
-func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
+func (o Outcome) files(x doorset.IO, changed []string, lang string) bool {
 	committed, err := x.VCS.Files("HEAD")
 	return err != nil || slices.ContainsFunc(slices.Concat(committed, changed), func(p string) bool {
 		return (lang == "" || language(p) == lang) && testFile(x, p)
@@ -78,7 +81,7 @@ func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 }
 
 // exit gives the exit code of a run with no failed test, with tests.exit on.
-func (o Outcome) exit(x sio.IO, ask Ask, changed []string) int {
+func (o Outcome) exit(x doorset.IO, ask Ask, changed []string) int {
 	switch {
 	case len(o.failed) > 0 || o.ranNothing(x, ask, changed) != "":
 		return exitNotRun

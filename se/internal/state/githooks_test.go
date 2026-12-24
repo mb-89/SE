@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 )
@@ -43,7 +43,7 @@ func TestOnlyTheFolderOfSEIsTakenOver(t *testing.T) {
 		for n, text := range c.hooks {
 			_ = tree.Seed(".githooks/"+n, []byte(text))
 		}
-		x := sio.IO{VCS: g, Files: tree, Install: "/h/.se"}
+		x := doorset.IO{VCS: g, Files: tree, Install: "/h/.se"}
 		says, missing := StartHooks(x, "release")
 		if !strings.HasPrefix(says, c.says) || c.says == "" && says != "" || c.says != "" && !strings.Contains(says, "Tell the person.") {
 			t.Errorf("%s: %q, want %q", name, says, c.says)

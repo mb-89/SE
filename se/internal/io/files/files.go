@@ -64,7 +64,7 @@ type Rules struct {
 	Owners  Owners
 	Local   []string // the machine-local paths of the modules' owns: (MOD1.5), never committed
 	Install string   // absolute path of the installation; "" for none
-	Own     []string // absolute paths of SE's other folders on the machine (sio.IO.Own)
+	Own     []string // absolute paths of SE's other folders on the machine (doorset.IO.Own)
 	Home    string   // absolute path of the person's home folder, where E1 writes the harness files (C23); "" for none
 	Temp    string   // absolute path of the temp folder; "" for none
 	Clone   string   // absolute path of the copy of SE whose RUNME.cmd runs: where no other area is, it is only read; "" for none

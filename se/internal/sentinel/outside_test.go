@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -19,7 +20,7 @@ import (
 
 // outsideWorld gives an SE project at /w/proj with the settings file project (se.yaml), a second repository
 // /w/flow, a second SE project /w/other and the working folder /w/doc of the session (#2943).
-func outsideWorld(t *testing.T, project string) (sio.IO, *files.Fake) {
+func outsideWorld(t *testing.T, project string) (doorset.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/home/p",
 		Repo: "/w/proj", Temp: "/tmp/se"})
@@ -31,12 +32,12 @@ func outsideWorld(t *testing.T, project string) (sio.IO, *files.Fake) {
 	g.Init("main")
 	h := harness.NewFake(nil)
 	h.Work = []string{"/w/doc"}
-	return sio.IO{Files: tree, VCS: g, Harness: h, Clock: clock.NewFake(time.Time{}),
+	return doorset.IO{Files: tree, VCS: g, Harness: h, Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}, tree
 }
 
 // guardWrite gives the sentinel's answer to a write of p by the tool (Write, or Bash with a redirect).
-func guardWrite(t *testing.T, x sio.IO, tool, p string) cli.Answer {
+func guardWrite(t *testing.T, x doorset.IO, tool, p string) cli.Answer {
 	args, _ := json.Marshal(map[string]string{"file_path": p, "content": "x"})
 	if tool == "Bash" {
 		args, _ = json.Marshal(map[string]string{"command": "echo x > " + p})

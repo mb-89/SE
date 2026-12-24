@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"se/internal/io/doorset"
 	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strings"
@@ -87,10 +88,10 @@ func ResultsFor(f sio.Files, tree string) (Results, error) {
 // keepResults writes the results of their tree to `.se/results/<tree>.json` (C10, C41), only in an SE project
 // (C13). A pass or a fail kept before for the same tree stays when its test did not run now, and so does a pass that holds: the next result of the test
 // is held against it (markFlaky). A result with no hash of its inputs can say so of a pass only.
-func keepResults(x sio.IO, r Results) error { return keepSeen(x, r, nil) }
+func keepResults(x doorset.IO, r Results) error { return keepSeen(x, r, nil) }
 
 // keepSeen is keepResults for a caller that knows already what the run saw (sees); nil: it is read here.
-func keepSeen(x sio.IO, r Results, s *sight) error {
+func keepSeen(x doorset.IO, r Results, s *sight) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
@@ -124,7 +125,7 @@ func keepSeen(x sio.IO, r Results, s *sight) error {
 
 // keepOutput writes what the failed tests printed to `.se/results/<tree>.failed.txt`, only in an SE project (C13),
 // and gives the path; "" when nothing was kept.
-func keepOutput(x sio.IO, r Results) (string, error) {
+func keepOutput(x doorset.IO, r Results) (string, error) {
 	var b strings.Builder
 	for _, t := range r.Tests {
 		if t.out != "" {
@@ -139,7 +140,7 @@ func keepOutput(x sio.IO, r Results) (string, error) {
 }
 
 // ResultsCall is the call E7.results_for {tree} (C10).
-func ResultsCall(x sio.IO, args json.RawMessage) (any, error) {
+func ResultsCall(x doorset.IO, args json.RawMessage) (any, error) {
 	var a struct{ Tree string }
 	if err := json.Unmarshal(args, &a); err != nil || a.Tree == "" {
 		return nil, fmt.Errorf("results_for needs a tree")

@@ -12,6 +12,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/keep"
 )
 
@@ -31,7 +32,7 @@ var flat = strings.NewReplacer("\t", `\t`, "\n", `\n`, "\r", `\r`)
 // caller goes on when Log fails, and reports the finding Log gives: the warning chk-039 (C05) with the time
 // of the first line not written, which the next `se state` shows (C06 error 1). The next line written gives the
 // finding that closes it, after a gap line that names it.
-func Log(x sio.IO, source, operation, result string, details ...string) ([]api.Finding, error) {
+func Log(x doorset.IO, source, operation, result string, details ...string) ([]api.Finding, error) {
 	now := x.Clock.Now().UTC().Format(time.RFC3339)
 	gaps := unwritten(x)
 	var lines [][]string
@@ -64,7 +65,7 @@ const (
 )
 
 // unwritten gives the cause of each open chk-039 finding (E6, C05): the log has lines that were not written.
-func unwritten(x sio.IO) []string {
+func unwritten(x doorset.IO) []string {
 	var fs []struct{ Cause string }
 	if callInto(x, "E6.open_findings", `{"rule": "`+unwrittenRule+`"}`, &fs) != nil {
 		return nil
@@ -77,8 +78,8 @@ func unwritten(x sio.IO) []string {
 }
 
 // callInto makes the call name with args and reads its result into out, through JSON.
-func callInto(x sio.IO, name, args string, out any) error {
-	r, err := api.Call(x, name, json.RawMessage(args))
+func callInto(x doorset.IO, name, args string, out any) error {
+	r, err := x.Call(name, json.RawMessage(args))
 	if err != nil {
 		return err
 	}
@@ -88,7 +89,7 @@ func callInto(x sio.IO, name, args string, out any) error {
 
 // logLines gives the lines of the log; none when there is no log. A log in a newer major format is refused
 // (api.Newer, C41 use 2); an older one, or one with no format line, is read as it is.
-func logLines(x sio.IO) ([]string, error) {
+func logLines(x doorset.IO) ([]string, error) {
 	b, err := x.Files.Read(opLogPath)
 	switch {
 	case errors.Is(err, sio.ErrNotFound):
@@ -115,7 +116,7 @@ func checkFormat(first string) error {
 
 // write appends lines of fields to the log; a new log gets the format line first, made in one step with the file
 // (C41). It reads only the log's first line. A log in a newer major format is not written (C41 use 2).
-func write(x sio.IO, add ...[]string) error {
+func write(x doorset.IO, add ...[]string) error {
 	first, err := x.Files.Head(opLogPath, formatLine+opLogFormat, owner)
 	if err == nil {
 		err = checkFormat(first)
@@ -136,7 +137,7 @@ func write(x sio.IO, add ...[]string) error {
 
 // LogCall is the call E9.log: {"source", "operation", "result"} and any other fields as details. It gives the
 // findings of Log for the caller to report.
-func LogCall(x sio.IO, args json.RawMessage) ([]api.Finding, error) {
+func LogCall(x doorset.IO, args json.RawMessage) ([]api.Finding, error) {
 	var a map[string]any
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, err
@@ -166,7 +167,7 @@ const transcriptDetail = "transcript="
 func TranscriptDetail(p string) string { return transcriptDetail + p }
 
 // Transcript gives the transcript the last session start logged, or "".
-func Transcript(x sio.IO) string {
+func Transcript(x doorset.IO) string {
 	lines, _ := logLines(x)
 	for i := len(lines) - 1; i >= 0; i-- {
 		for _, f := range strings.Split(lines[i], "\t") {

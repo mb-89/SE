@@ -23,6 +23,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/state"
 )
 
@@ -92,7 +93,7 @@ type Mutation struct {
 // Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD (all of them
 // with Every), and gives the breaks that no test sees. One run at a time: a second one waits for the lock of the work
 // folder, and after its limit the files door names it.
-func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
+func Mutate(x doorset.IO, ask Ask, changed []string) (out Mutation, err error) {
 	err = x.Files.Update(mutateDir+"lock", owner, func([]byte) ([]byte, error) {
 		defer func() {
 			tidy(x.Files, mutateWork, nil)
@@ -105,7 +106,7 @@ func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 	return out, err
 }
 
-func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
+func mutate(x doorset.IO, ask Ask, changed []string) (Mutation, error) {
 	out := Mutation{NotAsked: map[string]bool{}}
 	start := x.Clock.Now()
 	mods, err := goModules(x, changed)
@@ -161,9 +162,9 @@ func (f frozen) Read(p string) ([]byte, error) {
 
 // mutateWorld is what a run knows of one Go module of the repository.
 type mutateWorld struct {
-	x           sio.IO    // its files are frozen
-	disk        sio.Files // the files as they are
-	m, root     string    // the module's folder in the repository; the repository's folder, absolute, with "/"
+	x           doorset.IO // its files are frozen
+	disk        sio.Files  // the files as they are
+	m, root     string     // the module's folder in the repository; the repository's folder, absolute, with "/"
 	changed     []string
 	copied      map[string][]byte // the copy of the tree: each path in .se/ with its content
 	loose       string            // the hash of the files that are not Go's: only built code holds a break
@@ -174,7 +175,7 @@ type mutateWorld struct {
 	modules     []checks.Module
 }
 
-func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
+func mutateWorldOf(x doorset.IO, m string, changed []string) (*mutateWorld, error) {
 	disk := x.Files
 	x.Files = frozen{disk, map[string][]byte{}}
 	plain, mains, dirs, err := goPackages(x, m)
@@ -538,7 +539,7 @@ func unbuildable(out string, all []Break, leaveOut map[string]bool) bool {
 }
 
 // mutateAnswer is the answer of `se test --mutate`.
-func mutateAnswer(x sio.IO, ask Ask, update bool, changed []string, progress io.Writer) cli.Answer {
+func mutateAnswer(x doorset.IO, ask Ask, update bool, changed []string, progress io.Writer) cli.Answer {
 	if update {
 		return cli.Refuse(errid.CliUsage, "--mutate and --update do not go together", Usage)
 	}

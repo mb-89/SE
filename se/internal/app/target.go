@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/learn"
 	"se/internal/msg"
 	"se/internal/process"
@@ -25,7 +26,7 @@ import (
 // (its owned files changed), it ends the step with its checkpoint: a step runs from start to end without an agent
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
-func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
+func target(x doorset.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
 	said, ok := state.Said(args)
 	if !ok {
 		if s.End == process.EndYes {
@@ -117,7 +118,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate
 // of a chapter, and for a gate whose preparation is not done. What is in the backlog is not in it (F53.b).
-func brief(x sio.IO, s state.Step, early bool) (string, error) {
+func brief(x doorset.IO, s state.Step, early bool) (string, error) {
 	if !s.Gate || early {
 		return "", nil
 	}
@@ -145,7 +146,7 @@ const cutPages = ".se/review/"
 
 // withoutBacklog gives what of the files of the brief is in the backlog, and writes a copy of each page that holds some of it.
 // The report of the gate stays whole: the reviewer writes in it.
-func withoutBacklog(x sio.IO, b process.Brief, clipped []string, cut func(string, []byte) ([]byte, bool)) (gone []string, copies []process.Copy, err error) {
+func withoutBacklog(x doorset.IO, b process.Brief, clipped []string, cut func(string, []byte) ([]byte, bool)) (gone []string, copies []process.Copy, err error) {
 	files, err := checks.Tree(x.VCS)
 	if err != nil {
 		return nil, nil, err
@@ -219,7 +220,7 @@ func holdText(s state.Step) string {
 
 // passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test
 // command of the project just ran, and they passed. code is the hash of the code before it ran.
-func passed(x sio.IO, s state.Step, code string, a cli.Answer) cli.Answer {
+func passed(x doorset.IO, s state.Step, code string, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done || !needsGreen(s) {
 		return a
 	}
@@ -238,7 +239,7 @@ func needsGreen(s state.Step) bool {
 }
 
 // codeOf gives the hash of the code for passed; "" for a step that runs no tests.
-func codeOf(x sio.IO, s state.Step) (string, error) {
+func codeOf(x doorset.IO, s state.Step) (string, error) {
 	if !needsGreen(s) {
 		return "", nil
 	}
@@ -250,7 +251,7 @@ const namedFindings = 3
 
 // checked checks the files that the end of a step committed, and names what it found: an agent writes files with shell
 // commands too, and no hook sees those. It names the comments of a review that still wait on them too.
-func checked(x sio.IO, a cli.Answer) cli.Answer {
+func checked(x doorset.IO, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done {
 		return a
 	}

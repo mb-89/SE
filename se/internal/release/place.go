@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"se/internal/io/vcport"
 	"se/internal/sentinel/sentinelname"
 	"slices"
 
@@ -197,7 +198,7 @@ func (d *Folder) Send(r Release) error              { return site{d.At}.put(r) }
 type OnBranch struct {
 	Place, Branch string
 	At            sio.Files
-	Git           sio.VersionControl
+	Git           vcport.VersionControl
 }
 
 // The remote of the repository of an OnBranch, and how often a push begins anew because the branch moved meanwhile.
@@ -208,7 +209,7 @@ const (
 
 // OpenBranch gives the place, when the remote at url can be read: it fetches the branch, or begins it when the remote has
 // none. at and git are the ports of one empty folder.
-func OpenBranch(place, url, branch string, at sio.Files, git sio.VersionControl) (*OnBranch, error) {
+func OpenBranch(place, url, branch string, at sio.Files, git vcport.VersionControl) (*OnBranch, error) {
 	b := &OnBranch{Place: place, Branch: branch, At: at, Git: git}
 	const first = "se-publish.txt" // it makes the folder
 	if err := at.Write(first, nil, Owner); err != nil {

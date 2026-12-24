@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -115,7 +115,7 @@ func TestAgentClosesNoIssue(t *testing.T) {
 		t.Fatal(err)
 	}
 	stop, err := e.In(func(*msg.Action) (Place, func()) {
-		return Place{IO: sio.IO{Files: f, VCS: vcs.NewFake(f), Harness: harness.NewFake(nil)}}, func() {}
+		return Place{IO: doorset.IO{Files: f, VCS: vcs.NewFake(f), Harness: harness.NewFake(nil)}}, func() {}
 	}).Serve()
 	if err != nil {
 		t.Fatal(err)

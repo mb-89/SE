@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"se/internal/io/doorset"
 	"se/internal/resolve"
 	"se/internal/sentinel"
 	"se/internal/testkit/fivesteps"
@@ -17,7 +18,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"se/internal/api"
 	"se/internal/app"
 	"se/internal/checks"
 	"se/internal/help"
@@ -121,7 +121,7 @@ func (m *memory) setOS(f *osdoor.Fake) {
 }
 
 // io hands the fakes to SE, with the case's environment and the variables of a call (the door's rewrite).
-func (m *memory) io(c *Case, vars map[string]string) sio.IO {
+func (m *memory) io(c *Case, vars map[string]string) doorset.IO {
 	env := map[string]string{}
 	for k, v := range c.Extra {
 		env[k] = v
@@ -130,7 +130,7 @@ func (m *memory) io(c *Case, vars map[string]string) sio.IO {
 		env[k] = v
 	}
 	_ = m.settings.Follow() // as the daemon does; what it cannot write, the command reads as missing
-	x := sio.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
+	x := doorset.IO{Files: m.files, VCS: m.git, Identity: m.git, Programs: m.progs, Harness: m.harness, Clock: m.clock, OS: m.os,
 		Releases: m.releases, Home: memHome, Install: memInstall, Env: env, Hub: m.hub, Modules: m.installed()}
 	m.answer(x)
 	return x
@@ -151,13 +151,13 @@ func (m *memory) installed() fs.FS {
 }
 
 // answer runs the answers that the daemon runs in a workspace (app.Answerers), over the modules of x.
-func (m *memory) answer(x sio.IO) {
+func (m *memory) answer(x doorset.IO) {
 	m.quiet()
 	x.Hub = hub.Kept(m.daemon)
 	for _, a := range append(app.Answerers(), // and those that the daemon adds
-		app.On(settings.ModuleName, func(_ sio.HubPort, x sio.IO) (func(), error) { return m.settings.Serve(x.Clock) }),
-		app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
+		app.On(settings.ModuleName, func(_ sio.HubPort, x doorset.IO) (func(), error) { return m.settings.Serve(x.Clock) }),
+		app.On(pages.ModuleName, func(p sio.HubPort, x doorset.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		app.On(help.ModuleName, func(p sio.HubPort, x doorset.IO) (func(), error) { return help.Serve(p, x.Files) })) {
 		if a.Module == sentinel.ModuleName { // the daemon's first check of a project: a case counts the findings of its own run
 			continue
 		}
@@ -417,7 +417,7 @@ func (m *memory) run(t *testing.T, c *Case, r Run) result {
 				return result{}
 			})
 		}
-		v, err := api.Call(app.WithCalls(m.io(c, vars)), r.Call, r.Args)
+		v, err := app.WithCalls(m.io(c, vars)).Call(r.Call, r.Args)
 		return result{Value: v, Err: err}
 	case r.Agent != "":
 		t.Skip("agent run: real mode only")
@@ -470,7 +470,7 @@ func (m *memory) state() *state {
 			st.Files[p] = string(b)
 		}
 	}
-	if o, err := checks.Open(sio.IO{Hub: m.hub}); err == nil && (o.Known || len(o.Findings) > 0) {
+	if o, err := checks.Open(doorset.IO{Hub: m.hub}); err == nil && (o.Known || len(o.Findings) > 0) {
 		b, _ := json.Marshal(o.Findings)
 		st.Files[hubFindings] = string(b)
 	}

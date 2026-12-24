@@ -6,6 +6,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -49,7 +50,7 @@ func TestLayersReadSeYaml(t *testing.T) {
 // T5 (ST1.5): se new makes se.yaml and no se.toml.
 func TestNewWritesSeYaml(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	x := sio.IO{Files: fs, VCS: vcs.NewFake(fs)}
+	x := doorset.IO{Files: fs, VCS: vcs.NewFake(fs)}
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("se new: %+v", a)
 	}
@@ -68,7 +69,7 @@ func TestNewMarksASeYaml(t *testing.T) {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/w/Demo: x"})
 		g := vcs.NewFake(tree)
 		g.Init("main")
-		x := sio.IO{Files: tree, VCS: g, Dir: "/w/Demo: x/sub"}
+		x := doorset.IO{Files: tree, VCS: g, Dir: "/w/Demo: x/sub"}
 		_ = tree.Seed("se.yaml", []byte(old))
 		if a := New(x, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "wrote se.yaml") {
 			t.Fatalf("%q: %+v", old, a)
@@ -92,7 +93,7 @@ func TestNewRefusesASeYamlItCannotMark(t *testing.T) {
 		g := vcs.NewFake(tree)
 		g.Init("main")
 		_ = tree.Seed("se.yaml", []byte(old))
-		a := New(sio.IO{Files: tree, VCS: g, Dir: "/w/demo"}, nil)
+		a := New(doorset.IO{Files: tree, VCS: g, Dir: "/w/demo"}, nil)
 		var out, errs strings.Builder
 		a.Write("se new", &out, &errs)
 		if a.Kind != cli.Refusal || !strings.Contains(errs.String(), "remedy: add the key project: to se.yaml by hand, and in it name: demo") {
@@ -121,7 +122,7 @@ func TestNewInALinkedWorkTree(t *testing.T) {
 		if err := tree.Seed(".git", []byte(c.git)); err != nil {
 			t.Fatal(err)
 		}
-		if a := New(sio.IO{Files: tree, VCS: g, Dir: "/w/lane-7/sub"}, nil); a.Kind != cli.Done {
+		if a := New(doorset.IO{Files: tree, VCS: g, Dir: "/w/lane-7/sub"}, nil); a.Kind != cli.Done {
 			t.Fatalf("%s: %+v", c.what, a)
 		}
 		b, _ := tree.Read("se.yaml")

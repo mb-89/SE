@@ -8,6 +8,7 @@ import (
 
 	"se/internal/agent/doors"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -55,7 +56,7 @@ func calls() []struct {
 }
 
 // lamp is a project with an item and one in the backlog, on the branch; flow: with the flow tool.
-func lamp(t *testing.T, flow bool, branch string) sio.IO {
+func lamp(t *testing.T, flow bool, branch string) doorset.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{})
 	g := vcs.NewFake(tree)
@@ -77,7 +78,7 @@ func lamp(t *testing.T, flow bool, branch string) sio.IO {
 			t.Fatal(err)
 		}
 	}
-	return sio.IO{Files: tree, VCS: g, Env: map[string]string{}}
+	return doorset.IO{Files: tree, VCS: g, Env: map[string]string{}}
 }
 
 // F53.a: on the branch of an issue the mark is work like any other: it counts after the merge, which the person's bless of

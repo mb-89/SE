@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 )
 
 // brings puts files into the folder of the component comp in the installation, and into the lockfile, as its install does.
-func brings(t *testing.T, x sio.IO, comp string, fs map[string]string) {
+func brings(t *testing.T, x doorset.IO, comp string, fs map[string]string) {
 	t.Helper()
 	l, err := readLock(x)
 	if err != nil {
@@ -34,7 +34,7 @@ func brings(t *testing.T, x sio.IO, comp string, fs map[string]string) {
 }
 
 // inPlugin gives the files of the plugin on the test machine.
-func inPlugin(t *testing.T, x sio.IO) map[string]string {
+func inPlugin(t *testing.T, x doorset.IO) map[string]string {
 	t.Helper()
 	ps, err := below(x, claudePlugin)
 	if err != nil {
@@ -48,7 +48,7 @@ func inPlugin(t *testing.T, x sio.IO) map[string]string {
 	return out
 }
 
-func done(t *testing.T, x sio.IO, args ...string) cli.Answer {
+func done(t *testing.T, x doorset.IO, args ...string) cli.Answer {
 	t.Helper()
 	a, _ := run(x, "", args...)
 	if a.Kind != cli.Done {
@@ -124,7 +124,7 @@ func TestASkillFollowsItsComponent(t *testing.T) {
 }
 
 // under gives the files that the machine has below dir; "" is the repository.
-func under(x sio.IO, dir string) []string {
+func under(x doorset.IO, dir string) []string {
 	var out []string
 	for p := range x.Files.(*files.Fake).Snapshot() {
 		if dir == "" && !strings.HasPrefix(p, "/") || dir != "" && strings.HasPrefix(p, dir) {
@@ -140,15 +140,15 @@ func TestABadSkillStopsNothing(t *testing.T) {
 	good := map[string]string{"skills/ok/SKILL.md": "ok\n"}
 	for name, c := range map[string]struct {
 		files map[string]string
-		do    func(x sio.IO)
+		do    func(x doorset.IO)
 		cause string
 	}{
 		"a command of SE":  {map[string]string{"skills/help/SKILL.md": "mine\n"}, nil, "/se:help is a command of SE"},
 		"two of one name":  {map[string]string{"skills/ok/SKILL.md": "the second\n"}, nil, "aaa brings one of that name"},
 		"no SKILL.md":      {map[string]string{"skills/half/notes.md": "x\n"}, nil, "it has no SKILL.md"},
 		"a bad name":       {map[string]string{"skills/My Skill/SKILL.md": "x\n"}, nil, "not lowercase words"},
-		"a file that went": {map[string]string{"skills/gone/SKILL.md": "x\n"}, func(x sio.IO) { _ = x.Files.Remove("/h/.se/components/bbb/skills/gone/SKILL.md", files.Installer) }, "cannot be read"},
-		"a changed file": {map[string]string{"skills/odd/SKILL.md": "x\n"}, func(x sio.IO) {
+		"a file that went": {map[string]string{"skills/gone/SKILL.md": "x\n"}, func(x doorset.IO) { _ = x.Files.Remove("/h/.se/components/bbb/skills/gone/SKILL.md", files.Installer) }, "cannot be read"},
+		"a changed file": {map[string]string{"skills/odd/SKILL.md": "x\n"}, func(x doorset.IO) {
 			_ = x.Files.Write("/h/.se/components/bbb/skills/odd/SKILL.md", []byte("y\n"), files.Installer)
 		}, "differs from the lockfile"},
 	} {

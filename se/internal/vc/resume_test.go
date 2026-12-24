@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 )
 
@@ -23,7 +23,7 @@ func origin(t *testing.T, f *vcs.Fake) *vcs.Bare {
 	return b
 }
 
-func resume(t *testing.T, g sio.VersionControl) Report {
+func resume(t *testing.T, g vcport.VersionControl) Report {
 	t.Helper()
 	r, err := Resume(g, true)
 	if err != nil {
@@ -32,7 +32,7 @@ func resume(t *testing.T, g sio.VersionControl) Report {
 	return r
 }
 
-func checkpoint(t *testing.T, g sio.VersionControl, c Checkpoint) string {
+func checkpoint(t *testing.T, g vcport.VersionControl, c Checkpoint) string {
 	t.Helper()
 	r, err := Commit(g, c, owners)
 	if err != nil {
@@ -290,7 +290,7 @@ func TestResumeRealTwoClones(t *testing.T) {
 
 // counting is the version control port that counts and records its fetches.
 type counting struct {
-	sio.VersionControl
+	vcport.VersionControl
 	fetched []string
 }
 

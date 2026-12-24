@@ -10,6 +10,7 @@ import (
 
 	"se/internal/agent/bridgehead"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/msg"
@@ -20,7 +21,7 @@ import (
 // restarts is a chat of the harness in a project whose machine can start again.
 type restarts struct {
 	t    *testing.T
-	x    sio.IO
+	x    doorset.IO
 	tree *files.Fake
 	desk *Desk
 	log  []string
@@ -67,7 +68,7 @@ func (r *restarts) installed(names ...string) {
 }
 
 // hook gives SE's answer to the event, as text.
-func (r *restarts) hook(x sio.IO, event string, more map[string]any) string {
+func (r *restarts) hook(x doorset.IO, event string, more map[string]any) string {
 	r.t.Helper()
 	in := map[string]any{"hook_event_name": event, "session_id": "c1", "cwd": "/work"}
 	for k, v := range more {
@@ -90,7 +91,7 @@ func (r *restarts) hook(x sio.IO, event string, more map[string]any) string {
 }
 
 // types types the line after /se:cfg in the chat; Claude Code writes it with SE's answer into the transcript.
-func (r *restarts) types(x sio.IO, line string) string {
+func (r *restarts) types(x doorset.IO, line string) string {
 	r.t.Helper()
 	a := r.hook(x, "UserPromptExpansion", map[string]any{"command_name": "se:cfg", "command_args": line, "prompt": "/se:cfg " + line})
 	e, _ := json.Marshal(map[string]any{"type": "system", "content": "UserPromptExpansion operation blocked by hook:\n" + a + "\n\nOriginal prompt: /se:cfg " + line})

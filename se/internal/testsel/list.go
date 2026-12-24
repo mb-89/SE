@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/state"
 )
 
@@ -44,7 +45,7 @@ type check struct {
 }
 
 // listOf reads the list of the project; none: no file, no check.
-func listOf(x sio.IO) ([]check, error) {
+func listOf(x doorset.IO) ([]check, error) {
 	b, err := x.Files.Read(ListPath)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
@@ -94,7 +95,7 @@ func (c check) touched(changed []string) bool {
 }
 
 // readers gives the test files that the list names for the changed files: they read the code of other packages, which no build says.
-func readers(x sio.IO, changed []string) map[string]bool {
+func readers(x doorset.IO, changed []string) map[string]bool {
 	out := map[string]bool{}
 	list, _ := listOf(x) // the run of the checks tells of a list that cannot be read
 	for _, c := range list {
@@ -128,7 +129,7 @@ func (c Checked) Line() string {
 
 // Checks runs the checks of the list that the changed files touch and that go with one of the moments, and names the others. A check
 // of a push that passed on the same code before does not run again.
-func Checks(x sio.IO, changed []string, moments ...string) (Checked, error) {
+func Checks(x doorset.IO, changed []string, moments ...string) (Checked, error) {
 	var out Checked
 	list, err := listOf(x)
 	if err != nil {
@@ -187,7 +188,7 @@ func (c check) file(end string) string {
 }
 
 // cannot says why the check cannot run on this machine; "" when it can.
-func (c check) cannot(x sio.IO) string {
+func (c check) cannot(x doorset.IO) string {
 	if c.Can == "" {
 		return ""
 	}
@@ -199,7 +200,7 @@ func (c check) cannot(x sio.IO) string {
 }
 
 // run runs the check, and gives what is red, with all that it printed.
-func (c check) run(x sio.IO) (red *cli.Note, printed string, err error) {
+func (c check) run(x doorset.IO) (red *cli.Note, printed string, err error) {
 	r, why := InShell(x, c.Run)
 	printed = r.Stdout + r.Stderr
 	if why == "" && r.Exit == 0 {
@@ -229,7 +230,7 @@ func quoted(name string) string {
 
 // runList is `se test --checks [<name>...]`: it runs each check of the list but the tests, or the named ones, to the end. A red one
 // hides none after it.
-func runList(x sio.IO, names []string, progress io.Writer) cli.Answer {
+func runList(x doorset.IO, names []string, progress io.Writer) cli.Answer {
 	const usage = "se test --checks [<name>...]"
 	list, err := listOf(x)
 	switch {

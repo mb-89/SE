@@ -6,15 +6,16 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
-// Call is the call (sio.Calls) that gives the command line the tool files of the project: a Shell, or nil for none. The
+// Call is the call (doorset.Calls) that gives the command line the tool files of the project: a Shell, or nil for none. The
 // command line imports no code of this module: the program se hands the call in.
 const Call = "toolfile.shell"
 
 // Of answers Call. has says whether SE has a tool of its own with the name.
-func Of(has func(name string) bool) func(x sio.IO, _ json.RawMessage) (any, error) {
-	return func(x sio.IO, _ json.RawMessage) (any, error) {
+func Of(has func(name string) bool) func(x doorset.IO, _ json.RawMessage) (any, error) {
+	return func(x doorset.IO, _ json.RawMessage) (any, error) {
 		if x.Files == nil || x.Programs == nil {
 			return nil, nil
 		}

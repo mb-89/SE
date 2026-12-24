@@ -6,13 +6,13 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/log"
 	"se/internal/msg"
 )
 
 // localNotes answers notes/local on the hub of x from the notes open, by id, as the store of this machine does.
-func localNotes(t *testing.T, x sio.IO, open map[string]string) {
+func localNotes(t *testing.T, x doorset.IO, open map[string]string) {
 	t.Helper()
 	p, err := busOf(t, x).Port(log.ModuleName)
 	if err != nil {
@@ -40,7 +40,7 @@ func localNotes(t *testing.T, x sio.IO, open map[string]string) {
 }
 
 // refuses runs `se <step>`, wants a refusal with each text, and no new commit.
-func refuses(t *testing.T, x sio.IO, stdin, step string, texts ...string) {
+func refuses(t *testing.T, x doorset.IO, stdin, step string, texts ...string) {
 	t.Helper()
 	was, _ := x.VCS.Head("HEAD")
 	code, _, errs := run(x, stdin, step)

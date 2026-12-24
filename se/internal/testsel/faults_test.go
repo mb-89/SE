@@ -7,6 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
@@ -17,7 +18,7 @@ import (
 func TestNoFalseGreenWithAFault(t *testing.T) {
 	const failed = "b/b_test.go::TestB: fail"
 	for _, args := range [][]string{nil, {"--all"}, {"b"}} {
-		world := func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+		world := func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 			x, tree, p, _ := goWorld(t)
 			var runs []string
 			fail := map[string]bool{}
@@ -34,7 +35,7 @@ func TestNoFalseGreenWithAFault(t *testing.T) {
 				return nil
 			}
 		}
-		run := func(x sio.IO) cli.Answer {
+		run := func(x doorset.IO) cli.Answer {
 			a := Test(x, args, nil)
 			if a.Kind == cli.Done && !strings.Contains(a.Result, failed) && !strings.Contains(warned(a), faults.Err.Error()) {
 				t.Errorf("se test %v: no failed test and no fault: %+v", args, a)

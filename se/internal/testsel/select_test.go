@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"se/internal/io/doorset"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"strings"
@@ -34,7 +35,7 @@ const goList = `{"ImportPath": "testing", "Dir": "/usr/lib/go/src/testing", "Sta
 `
 
 // goWorld is an SE project with that module committed and the programs fake taught `go list`.
-func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
+func goWorld(t *testing.T) (doorset.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{
@@ -59,7 +60,7 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	m := hubkit.Machine(t, c) // the open findings live in the hub (CK1.5)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return m.Own(c, "test", hubkit.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
-	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h}, tree, p, c
+	return doorset.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h}, tree, p, c
 }
 
 // C19 use 1: a change in c affects b's test (b's test binary builds from c), not a's; the run keeps one result per
@@ -242,7 +243,7 @@ func TestGoModuleInASubfolder(t *testing.T) {
 {"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}
 `})
 	p.Teach("go -C se test -json -count=1 m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"})
-	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
+	x := doorset.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
 	r, err := goTests(x, selection{changed: []string{"se/go.mod"}})
 	if err != nil || r.total != 1 || len(r.tests) != 1 || r.tests[0].ID != "se/a/a_test.go::TestA" || r.tests[0].Result != "pass" {
 		t.Fatalf("%+v %v", r, err)

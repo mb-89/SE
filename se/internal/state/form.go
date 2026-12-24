@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/sedoc"
 	wstate "se/internal/work/state"
@@ -27,7 +28,7 @@ func ToForm(f sio.Files, s Step) bool {
 }
 
 // MakeForm makes the file of the step s from its form, as a draft. It gives the path and what the form asks, a line each.
-func MakeForm(x sio.IO, s Step) (file string, asks []string, err error) {
+func MakeForm(x doorset.IO, s Step) (file string, asks []string, err error) {
 	tp, err := sedoc.Standard(s.Form)
 	if err != nil {
 		return "", nil, err
@@ -76,7 +77,7 @@ func Traces(s Step) []string {
 
 // closeForms asks the gate for each form of the step whether it is complete, and closes a draft that is. It gives what the
 // gate refuses, a sentence each.
-func closeForms(x sio.IO, s Step) (refused []string, err error) {
+func closeForms(x doorset.IO, s Step) (refused []string, err error) {
 	if s.Form == "" || len(s.Holds) == 0 {
 		return nil, nil
 	}
@@ -104,7 +105,7 @@ func closeForms(x sio.IO, s Step) (refused []string, err error) {
 }
 
 // closeForm makes the document at p complete, when its gate allows it. The gate reads a form that a person edited by hand.
-func closeForm(x sio.IO, p string) error {
+func closeForm(x doorset.IO, p string) error {
 	lines, err := askDocs(x, sedoc.GetName, map[string]any{"path": p})
 	if err != nil {
 		return err
@@ -127,7 +128,7 @@ func closeForm(x sio.IO, p string) error {
 }
 
 // formFaults refuses the end of a step whose form is not complete, or nil.
-func formFaults(x sio.IO, step Step) *cli.Answer {
+func formFaults(x doorset.IO, step Step) *cli.Answer {
 	refused, err := closeForms(x, step)
 	var a cli.Answer
 	switch {

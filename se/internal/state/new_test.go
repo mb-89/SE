@@ -7,8 +7,10 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/releases"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -22,7 +24,7 @@ const identityText = "Author identity unknown\n\n*** Please tell me who you are.
 	"to set your account's default identity.\nOmit --global to set the identity only in this repository.\n\n" +
 	"fatal: unable to auto-detect email address (root@host.(none))"
 
-func (g identityUnknown) New(dir string) (sio.VersionControl, error) {
+func (g identityUnknown) New(dir string) (vcport.VersionControl, error) {
 	n, err := g.Fake.New(dir)
 	if err != nil {
 		return nil, err
@@ -38,7 +40,7 @@ func (identityUnknown) Commit(string, sio.Trailers, []string) (string, error) {
 // closes its parenthesis and the remedy is complete. Asking for the identity is CR-13 #844, not built here.
 func TestNewAsksForTheIdentityFirst(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	x := sio.IO{Files: fs, VCS: vcs.NewFake(fs), Identity: nobody{}}
+	x := doorset.IO{Files: fs, VCS: vcs.NewFake(fs), Identity: nobody{}}
 	a := New(x, []string{"p"})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git config --global user.name") {
 		t.Fatalf("%+v; want a refusal with the commands that set the identity", a)
@@ -56,7 +58,7 @@ func (nobody) SetIdentity(string, string) error  { return nil }
 
 func TestNewWithNoGitIdentity(t *testing.T) {
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	x := sio.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
+	x := doorset.IO{Files: fs, VCS: identityUnknown{vcs.NewFake(fs)}}
 	a := New(x, []string{"p"})
 	var out, errs strings.Builder
 	a.Write("se new p", &out, &errs)
@@ -74,7 +76,7 @@ func TestASentenceIsTheGoalAndNoName(t *testing.T) {
 	const goal = "I want a small tool that prints how long my tea needs"
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/tide"})
 	g := vcs.NewFake(fs)
-	x := sio.IO{Files: fs, VCS: g, Dir: "/w/tide"}
+	x := doorset.IO{Files: fs, VCS: g, Dir: "/w/tide"}
 	a := New(x, []string{goal})
 	if b, _ := fs.Read("se.yaml"); a.Kind != cli.Done || !strings.Contains(string(b), "name: tide") || !strings.Contains(a.Result, "The goal: "+goal) {
 		t.Errorf("%+v\n%s", a, b)
@@ -121,7 +123,7 @@ func TestStateInSomebodyElsesProject(t *testing.T) {
 	empty := files.NewFake(files.Rules{})
 	g := vcs.NewFake(empty)
 	g.Init("main")
-	if a := State(sio.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
+	if a := State(doorset.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
 		t.Errorf("an empty folder: %+v", a)
 	}
 }
@@ -129,7 +131,7 @@ func TestStateInSomebodyElsesProject(t *testing.T) {
 // F4.d: a new project names the SE that made it.
 func TestANewProjectNamesItsSE(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: owner, "se.yaml": "settings", ".gitignore": owner}})
-	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Env: map[string]string{}}
 	if a := New(x, []string{"p"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"se/internal/checks"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -21,7 +21,7 @@ func TestIOStale(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g}
+	x := doorset.IO{Files: tree, VCS: g}
 	if _, err := IOStale(x, "gitio", "gitio"); err == nil || err.Error() != "not checked: .se/io-suites.yaml is missing" {
 		t.Fatalf("no pass kept: %v", err)
 	}

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/resolve"
 )
@@ -13,7 +13,7 @@ import (
 func TestRetroReadsYAMLReleaseRecord(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed(".se/releases/0.1.0.yaml", []byte("format: release/1\nversion: 0.1.0\nmissed:\n  - calc.TestEndToEnd\n"))
-	got := missed(sio.IO{Files: tree})
+	got := missed(doorset.IO{Files: tree})
 	if !slices.Equal(got, []string{"calc.TestEndToEnd (release 0.1.0)"}) {
 		t.Fatalf("missed: %q", got)
 	}

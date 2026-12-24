@@ -9,14 +9,15 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
 
 // lineTo gives the line of Git's hook for a push of what is checked out to the branch, which the remote has at far.
-func lineTo(t *testing.T, x sio.IO, branch, far string) string {
+func lineTo(t *testing.T, x doorset.IO, branch, far string) string {
 	t.Helper()
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
@@ -26,7 +27,7 @@ func lineTo(t *testing.T, x sio.IO, branch, far string) string {
 }
 
 // asked is se pre-push with the lines of Git's hook.
-func asked(x sio.IO, lines string) cli.Answer {
+func asked(x doorset.IO, lines string) cli.Answer {
 	return PrePush(x, schema(), []string{"origin", "--refs", "-"}, strings.NewReader(lines))
 }
 
@@ -134,7 +135,7 @@ func TestAWarningOnOneBranchEndsNoPush(t *testing.T) {
 }
 
 // noChange is a Git that cannot say what changed.
-type noChange struct{ sio.VersionControl }
+type noChange struct{ vcport.VersionControl }
 
 func (noChange) Changed(string) ([]string, error) { return nil, gitwords.ErrNoRepo }
 
@@ -264,7 +265,7 @@ func TestHookOfARealPush(t *testing.T) {
 		}
 	}
 	answers("2")
-	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Dir(bin))}
+	x := doorset.IO{VCS: r, Install: filepath.ToSlash(filepath.Dir(bin))}
 	if missing := state.SetHooks(x, "release"); missing != "" {
 		t.Fatal(missing)
 	}

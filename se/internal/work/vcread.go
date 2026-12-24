@@ -76,7 +76,7 @@ func (h HubGit) Head(ref string) (sio.Commit, error) {
 	return c, err
 }
 
-// newest is Head, and the mark of where the history is cut (sio.VersionControl.Cut).
+// newest is Head, and the mark of where the history is cut (vcport.VersionControl.Cut).
 func (h HubGit) newest(ref string) (c sio.Commit, cut string, err error) {
 	it, err := h.call(map[string]any{"op": "head", "ref": ref})
 	var r *msg.Refusal

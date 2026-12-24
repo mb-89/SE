@@ -15,7 +15,7 @@ import (
 // mostRead is the size of the largest file that Object reads: the kept process gives a file whole.
 const mostRead = 16 << 20
 
-// Object: see sio.VersionControl.
+// Object: see vcport.VersionControl.
 func (r *Real) Object(name string, most int) (int64, []byte, error) {
 	_, typ, n, err := r.ask("info", name)
 	switch {
@@ -34,7 +34,7 @@ func (r *Real) Object(name string, most int) (int64, []byte, error) {
 	return size, b[:min(most, len(b))], err
 }
 
-// Object: see sio.VersionControl. A blob is found by its content in the commits and in the tree.
+// Object: see vcport.VersionControl. A blob is found by its content in the commits and in the tree.
 func (f *Fake) Object(name string, most int) (int64, []byte, error) {
 	if !f.repo {
 		return 0, nil, gitwords.ErrNoRepo

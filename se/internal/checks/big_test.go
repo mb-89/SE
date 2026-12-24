@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/sentinel/line"
@@ -46,7 +47,7 @@ func TestACommitAddsNoBigFile(t *testing.T) {
 		for p, text := range c.new {
 			_ = tree.Seed(p, []byte(text))
 		}
-		x := sio.IO{Files: tree, VCS: g, Dir: "/w"}
+		x := doorset.IO{Files: tree, VCS: g, Dir: "/w"}
 		untracked, changed, err := g.Uncommitted()
 		if err != nil {
 			t.Fatal(err)
@@ -82,7 +83,7 @@ func TestOldBigFilesAreLeftAlone(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		big, many := Big(sio.IO{Files: tree, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), []string{"HEAD"}, Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
+		big, many := Big(doorset.IO{Files: tree, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), []string{"HEAD"}, Allowed{Size: 1024, Large: []string{"./kept/", "data/*.zip", "pages/[id].bin", "**/*.psd"}, Quick: true})
 		cause := big.Cause + many.Cause
 		if (cause != "") != (want != "") || !strings.Contains(cause, want) || want != "" && strings.Contains(cause, "old") {
 			t.Errorf("%s: %q; want %q", what, cause, want)
@@ -148,7 +149,7 @@ func TestACommitOfManyFilesOpensFew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, many := Big(sio.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), []string{"HEAD"}, Allowed{Size: 100 << 10, Quick: true})
+	_, many := Big(doorset.IO{Files: opens{tree, &n}, VCS: g, Dir: "/w"}, slices.Concat(untracked, changed), []string{"HEAD"}, Allowed{Size: 100 << 10, Quick: true})
 	cause := many.Cause
 	if n > 20 || !strings.Contains(cause, "150 KB in 300 generated or binary files") {
 		t.Errorf("%d files opened, and %q; want 20 at most, and the 300 recordings", n, cause)
@@ -158,11 +159,11 @@ func TestACommitOfManyFilesOpensFew(t *testing.T) {
 // What the first reader of the rule found, each as a case: names and places that hid a large file, and files that are none.
 func TestWhatHidesABigFile(t *testing.T) {
 	big := strings.Repeat("b", 3000)
-	world := func() (*files.Fake, *vcs.Fake, sio.IO) {
+	world := func() (*files.Fake, *vcs.Fake, doorset.IO) {
 		tree := files.NewFake(files.Rules{Repo: "/w"})
 		g := vcs.NewFake(tree)
 		_ = g.Init("main")
-		return tree, g, sio.IO{Files: tree, VCS: g, Dir: "/w"}
+		return tree, g, doorset.IO{Files: tree, VCS: g, Dir: "/w"}
 	}
 	quick, push := Allowed{Size: 1024, Large: []string{"old one.png"}, Quick: true}, Allowed{Size: 1024}
 	t.Run("behind a thousand files", func(t *testing.T) {

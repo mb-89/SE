@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/shellword"
 	"se/internal/keep"
 )
 
@@ -32,13 +34,13 @@ func GitHooks() map[string]string {
 }
 
 // script gives the hook for the repository of x.
-func script(x sio.IO, release string) string {
+func script(x doorset.IO, release string) string {
 	dev, _, err := x.VCS.DefaultBranch()
 	if err != nil {
 		dev = "main"
 	}
-	return strings.NewReplacer("@se@", sio.Quote(x.Install+"/bin/se"), "@dev@", sio.Quote(dev),
-		"@release@", sio.Quote(cmp.Or(release, "release"))).Replace(hookText)
+	return strings.NewReplacer("@se@", shellword.Quote(x.Install+"/bin/se"), "@dev@", shellword.Quote(dev),
+		"@release@", shellword.Quote(cmp.Or(release, "release"))).Replace(hookText)
 }
 
 // olderDir is the folder of hooks that se pre-push --on of an older SE named to Git.
@@ -46,7 +48,7 @@ const olderDir = ".githooks"
 
 // StartHooks is SetHooks at the start of a session, and where the person switches the check of their pushes on. moved says in one line
 // that the check of an older SE stood in olderDir, and stands in SE's hook now; or that nobody knows whose that folder is.
-func StartHooks(x sio.IO, release string) (moved, missing string) {
+func StartHooks(x doorset.IO, release string) (moved, missing string) {
 	names, why, others := setHooks(x, release)
 	missing = lacks(names, why)
 	if others["pre-push"] != olderDir || x.Files == nil {
@@ -61,7 +63,7 @@ func StartHooks(x sio.IO, release string) (moved, missing string) {
 
 // adopt takes the setting away that names olderDir to Git. It does so only where the folder holds the script of SE as SE wrote it, and
 // nothing else: any other folder is the person's, also one that this branch does not have.
-func adopt(x sio.IO) (says string, done bool) {
+func adopt(x doorset.IO) (says string, done bool) {
 	ps, err := x.Files.List(olderDir)
 	if errors.Is(err, sio.ErrNotFound) || err == nil && len(ps) == 0 {
 		return "Git looks for its hooks in " + olderDir + ", which is not in this branch, so no hook runs, also no check of the person's pushes. Tell the person. " +
@@ -87,7 +89,7 @@ func adopt(x sio.IO) (says string, done bool) {
 
 // SetHooks makes the hooks of Git in the repository of x, with release as its release branch, and says what is missing: ""
 // when all are there. A hook that the repository has itself stays, and nothing runs in its place.
-func SetHooks(x sio.IO, release string) string {
+func SetHooks(x doorset.IO, release string) string {
 	names, why, _ := setHooks(x, release)
 	return lacks(names, why)
 }
@@ -106,13 +108,13 @@ func lacks(names []string, why string) string {
 }
 
 // MissingHooks is SetHooks, with the names of the hooks that are missing.
-func MissingHooks(x sio.IO, release string) []string {
+func MissingHooks(x doorset.IO, release string) []string {
 	names, _, _ := setHooks(x, release)
 	return names
 }
 
 // setHooks makes the hooks. It gives the names of those that are missing and why, and what the repository has in place of each hook.
-func setHooks(x sio.IO, release string) (missing []string, why string, others map[string]string) {
+func setHooks(x doorset.IO, release string) (missing []string, why string, others map[string]string) {
 	if x.VCS == nil || x.Install == "" {
 		return nil, "", nil
 	}

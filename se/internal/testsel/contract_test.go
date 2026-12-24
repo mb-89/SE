@@ -6,11 +6,12 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 )
 
 // SelectAsk is Select for the tests of the ask.
-func SelectAsk(x sio.IO, ask Ask, base string, changed []string, tree string) (Outcome, error) {
+func SelectAsk(x doorset.IO, ask Ask, base string, changed []string, tree string) (Outcome, error) {
 	return selectTests(x, ask, base, changed, nil, tree, nil, extra{})
 }
 
@@ -19,7 +20,7 @@ func SelectAsk(x sio.IO, ask Ask, base string, changed []string, tree string) (O
 
 // keptSuitePass runs the world of contractWorld once in full on c v1 (both tests pass and are kept), then changes
 // c to v2 and asks for c's suite only, in the tree t2: the suite's result for v2 is kept, b does not run.
-func keptSuitePass(t *testing.T, fail map[string]bool) (sio.IO, *[]string) {
+func keptSuitePass(t *testing.T, fail map[string]bool) (doorset.IO, *[]string) {
 	t.Helper()
 	x, tree, p := contractWorld(t)
 	runs := &[]string{}

@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/sentinel/line"
 )
@@ -150,7 +151,7 @@ func Calls(a *msg.Action, env map[string]string) []line.Call {
 	if !ok {
 		return nil
 	}
-	x := sio.IO{Dir: a.Cwd}
+	x := doorset.IO{Dir: a.Cwd}
 	cs := line.Calls(l, env)
 	for i := range cs {
 		cs[i].Dir = x.Path(cmp.Or(cs[i].Dir, "."))
@@ -192,7 +193,7 @@ func Where(a *msg.Action, env map[string]string) []string {
 	case slices.Contains(writeTools(), a.Tool):
 		out = slices.Clone(a.Paths)
 	}
-	x := sio.IO{Dir: a.Cwd}
+	x := doorset.IO{Dir: a.Cwd}
 	for i, p := range out {
 		out[i] = x.Path(cmp.Or(p, "."))
 	}

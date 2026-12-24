@@ -8,6 +8,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 )
 
@@ -17,7 +18,7 @@ import (
 // serves: F29.b, F31.b
 func TestACaseKeepsItsResult(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.holds": HoldsCall}
+	x.Calls = doorset.Calls{"E7.holds": HoldsCall}
 	table := func(more string) {
 		_ = tree.Seed("tests/cases.yaml", []byte(`[
  {"id": "one", "serves": ["R1"], "status": "ready"},
@@ -79,7 +80,7 @@ func TestACaseKeepsItsResult(t *testing.T) {
 // serves: F29.b, F31.b
 func TestASubTestIsACaseOfItsOwnTable(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.holds": HoldsCall}
+	x.Calls = doorset.Calls{"E7.holds": HoldsCall}
 	_ = tree.Seed("tests/one.yaml", []byte(`[{"id": "empty", "serves": ["R1"], "status": "ready"}, {"id": "a full tank", "serves": ["R2"], "status": "ready"}]`))
 	_ = tree.Seed("tests/two.yaml", []byte(`[{"id": "empty", "serves": ["R3"], "status": "ready"}]`))
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n- R3: c\n"))

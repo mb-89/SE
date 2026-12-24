@@ -8,6 +8,8 @@ import (
 
 	"se/internal/derived"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/learn/retro"
 	"se/internal/sentinel/line"
 	"se/internal/state"
@@ -24,16 +26,16 @@ const (
 // private, in version control it is a leak): docs/handover.md, HANDOVER.md or handover.md in any folder
 // (state.IsHandoverFile). changed are the files that differ from the commit base. One that is gone, or that base
 // already holds, is no addition.
-func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
+func Handovers(x doorset.IO, changed []string, base string) ([]string, error) {
 	return added(x, changed, base, state.IsHandoverFile)
 }
 
 // Retros are the reports of a retro that a commit would add (F57.h, retro.IsFile), as Handovers.
-func Retros(x sio.IO, changed []string, base string) ([]string, error) {
+func Retros(x doorset.IO, changed []string, base string) ([]string, error) {
 	return added(x, changed, base, retro.IsFile)
 }
 
-func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
+func added(x doorset.IO, changed []string, base string, is func(p string) bool) ([]string, error) {
 	var out []string
 	for _, p := range changed {
 		if is(p) && exists(x.Files, p) {
@@ -68,7 +70,7 @@ func RetroRefusal(ps []string) (cause, remedy string) {
 const retroOut = "take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores"
 
 // aRetro is the rule retro.tracked: a file that is a retro report is a finding.
-func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
+func aRetro(doorset.IO, *checkRun, string, []byte) []Finding {
 	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
 }
 
@@ -81,7 +83,7 @@ type Staged struct{ Path, Blob, Was string }
 
 // CommitTakes gives the refusals of the commit that takes files: a handover, a retro, a file that SE derived, a file over the
 // size, and many binary files. A merge brings the commits brings: what one of them holds, or HEAD, is not new.
-func CommitTakes(x sio.IO, files []Staged, brings []string, chat string) ([]Taken, error) {
+func CommitTakes(x doorset.IO, files []Staged, brings []string, chat string) ([]Taken, error) {
 	var bases []string
 	switch _, err := x.VCS.Tip("HEAD"); {
 	case err == nil:
@@ -118,7 +120,7 @@ func CommitTakes(x sio.IO, files []Staged, brings []string, chat string) ([]Take
 // staged gives the files of a commit as the index has them: another program can have changed them on the disk since.
 type staged struct {
 	sio.Files
-	git   sio.VersionControl
+	git   vcport.VersionControl
 	blobs map[string]string
 }
 
@@ -144,7 +146,7 @@ func (s staged) Look(p string, most int) (int64, []byte, error) {
 // LineTakes gives the refusals of the commit of the shell line rd, before it runs: what CommitTakes gives, as far as the line
 // says what it takes, but for the files that SE derived (Views). It is for a repository where no hook of SE stands. untracked and
 // changed are the files that are not committed.
-func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat string) []Taken {
+func LineTakes(x doorset.IO, untracked, changed []string, rd line.Reading, chat string) []Taken {
 	// a file that Git does not track only when the line adds it; the others are staged or known
 	all := slices.Concat(slices.DeleteFunc(slices.Clone(untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), changed)
 	named := slices.DeleteFunc(slices.Clone(rd.Forced), func(p string) bool { // git add -f takes a file that Git ignores
@@ -160,7 +162,7 @@ func LineTakes(x sio.IO, untracked, changed []string, rd line.Reading, chat stri
 }
 
 // Takes gives the refusals for files that come to what the commit base holds; "": it holds nothing.
-func Takes(x sio.IO, base string, files []string, allowed Allowed) ([]Taken, error) {
+func Takes(x doorset.IO, base string, files []string, allowed Allowed) ([]Taken, error) {
 	var bases []string
 	if base != "" {
 		bases = []string{base}
@@ -170,7 +172,7 @@ func Takes(x sio.IO, base string, files []string, allowed Allowed) ([]Taken, err
 
 // look gives the entries of the private and the derived files among files, and of the heavy ones among all. bases are the commits whose
 // files are not new.
-func look(x sio.IO, bases, files, all []string, allowed Allowed) ([]Taken, error) {
+func look(x doorset.IO, bases, files, all []string, allowed Allowed) ([]Taken, error) {
 	base := ""
 	if len(bases) > 0 {
 		base = bases[0]
@@ -187,7 +189,7 @@ func look(x sio.IO, bases, files, all []string, allowed Allowed) ([]Taken, error
 }
 
 // private gives the entries of the handovers and the retros among files that base does not hold.
-func private(x sio.IO, base string, files []string) (out []Taken, err error) {
+func private(x doorset.IO, base string, files []string) (out []Taken, err error) {
 	ps, err := Handovers(x, files, base)
 	if err != nil {
 		return nil, err
@@ -207,7 +209,7 @@ func private(x sio.IO, base string, files []string) (out []Taken, err error) {
 }
 
 // heavy gives the entries of the large and the many binary files among files.
-func heavy(x sio.IO, bases, files []string, allowed Allowed) (out []Taken) {
+func heavy(x doorset.IO, bases, files []string, allowed Allowed) (out []Taken) {
 	big, many := Big(x, files, bases, allowed)
 	if big.Cause != "" {
 		out = append(out, Taken{Rule: BigName, Cause: big.Cause, Remedy: big.Remedy})
@@ -224,7 +226,7 @@ const fewReads = 20
 // Views gives the cause and the remedy of the git commit of the shell line rd that takes a file which SE derived (PS2.4), or "".
 // untracked and changed are the files that are not committed, as VersionControl.Uncommitted gives them. A commit takes
 // what is staged and what the line names; any other file, also a derived one that Git holds, does not stop it.
-func Views(x sio.IO, untracked, changed []string, rd line.Reading) (cause, remedy string, err error) {
+func Views(x doorset.IO, untracked, changed []string, rd line.Reading) (cause, remedy string, err error) {
 	var takes, rest []string
 	for _, p := range untracked {
 		if derived.Viewable(p) && line.Takes(rd.Adds, p) {

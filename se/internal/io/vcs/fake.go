@@ -19,6 +19,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -150,7 +151,7 @@ func (f *Fake) SetIdentity(name, email string) error {
 	return nil
 }
 
-// SetConfig: see sio.VersionControl.
+// SetConfig: see vcport.VersionControl.
 func (f *Fake) SetConfig(key, value string) error {
 	defer f.lock()()
 	if f.config[key] = value; value == "" {
@@ -405,7 +406,7 @@ func (c *commit) out() sio.Commit {
 	return sio.Commit{ID: c.id, Date: c.date, Author: FakeAuthor, Message: c.message, Trailers: lastTrailers(c.message)}
 }
 
-// Trailed: see sio.VersionControl.
+// Trailed: see vcport.VersionControl.
 func (f *Fake) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
 	defer f.lock()()
 	base, tip, ranged := strings.Cut(ref, "..")
@@ -632,7 +633,7 @@ func (f *Fake) Unmerged() ([]string, error) {
 	return f.Open, nil
 }
 
-// Untracked: see sio.VersionControl. The fake has no index.
+// Untracked: see vcport.VersionControl. The fake has no index.
 func (f *Fake) Untracked() ([]string, error) {
 	defer f.lock()()
 	if !f.repo {
@@ -662,7 +663,7 @@ func (f *Fake) Staged() ([]string, error) {
 	}), nil
 }
 
-// Unstage: see sio.VersionControl.
+// Unstage: see vcport.VersionControl.
 func (f *Fake) Unstage(paths []string) error {
 	if !f.repo {
 		return gitwords.ErrNoRepo
@@ -671,13 +672,13 @@ func (f *Fake) Unstage(paths []string) error {
 	return nil
 }
 
-// Tip: see sio.VersionControl.
+// Tip: see vcport.VersionControl.
 func (f *Fake) Tip(ref string) (string, error) {
 	c, err := f.Head(ref)
 	return c.ID, err
 }
 
-// Uncommitted: see sio.VersionControl.
+// Uncommitted: see vcport.VersionControl.
 func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
 	if untracked, err = f.Untracked(); err != nil {
 		return nil, nil, err
@@ -689,7 +690,7 @@ func (f *Fake) Uncommitted() (untracked, changed []string, err error) {
 	return untracked, slices.DeleteFunc(changed, func(p string) bool { return slices.Contains(untracked, p) }), err
 }
 
-// Tracked: see sio.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
+// Tracked: see vcport.VersionControl. The fake has no index: a file of HEAD's commit is tracked.
 func (f *Fake) Tracked(p string) (bool, error) {
 	defer f.lock()()
 	if !f.repo {
@@ -699,8 +700,8 @@ func (f *Fake) Tracked(p string) (bool, error) {
 	return ok, nil
 }
 
-// New: see sio.VersionControl. The new repository's working tree is the folder dir of this one's tree.
-func (f *Fake) New(dir string) (sio.VersionControl, error) {
+// New: see vcport.VersionControl. The new repository's working tree is the folder dir of this one's tree.
+func (f *Fake) New(dir string) (vcport.VersionControl, error) {
 	defer f.lock()()
 	if err := folder(dir); err != nil {
 		return nil, err
@@ -820,7 +821,7 @@ func (f *Fake) CheckoutNew(branch string) error {
 	return nil
 }
 
-// Shallow: see sio.VersionControl. SetShallow sets it.
+// Shallow: see vcport.VersionControl. SetShallow sets it.
 func (f *Fake) Shallow() (bool, error) {
 	cut, err := f.Cut()
 	return cut != "", err
@@ -834,7 +835,7 @@ func (f *Fake) SetShallow(on bool) {
 	}
 }
 
-// Cut: see sio.VersionControl. SetCut sets it.
+// Cut: see vcport.VersionControl. SetCut sets it.
 func (f *Fake) Cut() (string, error) {
 	defer f.lock()()
 	if !f.repo {
@@ -857,7 +858,7 @@ func (f *Fake) parents(id string) []string {
 	return f.graph.commits[id].parents
 }
 
-// DefaultBranch: see sio.VersionControl.
+// DefaultBranch: see vcport.VersionControl.
 func (f *Fake) DefaultBranch() (string, string, error) {
 	defer f.lock()()
 	if !f.repo {
@@ -879,7 +880,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 	return branch, remote, nil
 }
 
-// PushRemote: see sio.VersionControl.
+// PushRemote: see vcport.VersionControl.
 func (f *Fake) PushRemote(b string) (string, error) {
 	defer f.lock()()
 	if !f.repo {
@@ -888,7 +889,7 @@ func (f *Fake) PushRemote(b string) (string, error) {
 	return cmp.Or(f.config["branch."+b+".pushRemote"], f.config["remote.pushDefault"], f.config["branch."+b+".remote"]), nil
 }
 
-// Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.
+// Stash: see vcport.VersionControl. The fake has no index: staged and unstaged are one.
 func (f *Fake) Stash() error {
 	defer f.lock()()
 	if !f.repo {
@@ -910,7 +911,7 @@ func (f *Fake) Stash() error {
 	return nil
 }
 
-// Unstash: see sio.VersionControl.
+// Unstash: see vcport.VersionControl.
 func (f *Fake) Unstash() error {
 	defer f.lock()()
 	if len(f.stashes) == 0 {
@@ -983,7 +984,7 @@ func (f *Fake) push(remote, ref string) error {
 	return nil
 }
 
-// PushWithLease: see sio.VersionControl. As the real module: expect must be in the local branch (a lease push is
+// PushWithLease: see vcport.VersionControl. As the real module: expect must be in the local branch (a lease push is
 // a force push, SP10), and the lease holds when the remote's branch is at expect.
 func (f *Fake) PushWithLease(remote, branch, expect string) error {
 	defer f.lock()()
@@ -993,18 +994,18 @@ func (f *Fake) PushWithLease(remote, branch, expect string) error {
 	}
 	id, ok := f.refs["refs/heads/"+branch]
 	if expect != "" && !f.ancestors(id)[expect] {
-		return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, sio.ErrNotMerged)
+		return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, vcport.ErrNotMerged)
 	}
 	if ok && b.Refs[branch] == id {
 		return nil // git: "up to date"; with nothing to send it does not look at the lease
 	}
 	if now := b.Refs[branch]; now != expect {
-		return &sio.Moved{Remote: remote, Branch: branch, Now: now}
+		return &vcport.Moved{Remote: remote, Branch: branch, Now: now}
 	}
 	return f.push(remote, branch)
 }
 
-// Fetch: see sio.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
+// Fetch: see vcport.VersionControl. The remote's one branch comes to <remote>/<branch>; no other branch, no tag.
 func (f *Fake) Fetch(remote, branch string) error {
 	defer f.lock()()
 	b, _, err := f.far(remote)
@@ -1059,7 +1060,7 @@ func (f *Fake) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	return id, nil, nil
 }
 
-// MergeInto: see sio.VersionControl. The merge of Merge, on the trees of the two commits, with HEAD kept.
+// MergeInto: see vcport.VersionControl. The merge of Merge, on the trees of the two commits, with HEAD kept.
 func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
 	defer f.lock()()
 	if !f.repo {
@@ -1089,7 +1090,7 @@ func (f *Fake) MergeInto(branch, into, message string, trailers sio.Trailers) (s
 	return id, nil, nil
 }
 
-// SameContent: see sio.VersionControl.
+// SameContent: see vcport.VersionControl.
 func (f *Fake) SameContent(base, branch string) (bool, error) {
 	defer f.lock()()
 	ours, err := f.resolve(base)
@@ -1183,7 +1184,7 @@ func (f *Fake) change(id string) map[string]string {
 	return out
 }
 
-// Unpushed: see sio.VersionControl. As git cherry: a commit of branch whose change a commit of base has is
+// Unpushed: see vcport.VersionControl. As git cherry: a commit of branch whose change a commit of base has is
 // pushed.
 func (f *Fake) Unpushed(base, branch string) ([]string, error) {
 	defer f.lock()()
@@ -1241,7 +1242,7 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 	return c, nil
 }
 
-// RemoteTags: see sio.VersionControl. The bare repository at url answers; none there: git's error.
+// RemoteTags: see vcport.VersionControl. The bare repository at url answers; none there: git's error.
 func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 	defer f.lock()()
 	b := f.bare(url)
@@ -1251,7 +1252,7 @@ func (f *Fake) RemoteTags(url string) ([]sio.Tag, error) {
 	return tagList(b.Tags, []sio.Tag{}), nil
 }
 
-// ShowRemote: see sio.VersionControl.
+// ShowRemote: see vcport.VersionControl.
 func (f *Fake) ShowRemote(url, tag, p string) ([]byte, error) {
 	defer f.lock()()
 	b := f.bare(url)

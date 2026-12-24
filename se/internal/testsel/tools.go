@@ -11,11 +11,12 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // pyTests is the Python adapter (C19 standard: pytest-testmon 2.x). testmon keeps its own selection key: it runs the
 // tests whose code changed since its last run. Every test runs with plain pytest. The ids are pytest's node ids.
-func pyTests(x sio.IO, s selection) (ran, error) {
+func pyTests(x doorset.IO, s selection) (ran, error) {
 	args := []string{"-q", "-rA"}
 	if !s.all {
 		args = append([]string{"--testmon"}, args...)
@@ -100,7 +101,7 @@ func unnamed(tool string, exit int, printed string, out ran) error {
 
 // jestTests is the JavaScript adapter (C19 standard: Jest `--changedSince`): Jest finds the tests related to the
 // files changed since the base commit. The ids are "<test file>::<full name>".
-func jestTests(x sio.IO, s selection) (ran, error) {
+func jestTests(x doorset.IO, s selection) (ran, error) {
 	args := []string{"--ci", "--json", "--passWithNoTests"}
 	if !s.all {
 		args = append(args, "--changedSince="+s.base)
@@ -176,7 +177,7 @@ const ownJest = "node_modules/jest/bin/jest.js"
 
 // runJest runs the jest of the project through node: npm puts it on no PATH, and what it puts there on Windows is a batch
 // file, which SE does not run. A project with none, or a machine with no node, takes the jest of the PATH.
-func runJest(x sio.IO, args ...string) (sio.Result, error) {
+func runJest(x doorset.IO, args ...string) (sio.Result, error) {
 	if _, err := x.Files.Read(ownJest); err == nil {
 		if r, err := x.Programs.Run("node", append([]string{ownJest}, args...), ""); !errors.Is(err, sio.ErrNotInstalled) {
 			return r, err
@@ -187,7 +188,7 @@ func runJest(x sio.IO, args ...string) (sio.Result, error) {
 
 // hasTests says whether the tree holds a test of the language that the ask names. A tool that does not run where it
 // has no test left nothing out. Go always counts: SE knows no other sign of a Go test than go's list.
-func hasTests(x sio.IO, s selection, lang string) bool {
+func hasTests(x doorset.IO, s selection, lang string) bool {
 	pattern := map[string]*regexp.Regexp{
 		"python":     regexp.MustCompile(`(^|/)(test_[^/]*|[^/]*_test)\.py$`),
 		"javascript": regexp.MustCompile(`\.(test|spec)\.[jt]sx?$|(^|/)__tests__/.*\.[jt]sx?$`),

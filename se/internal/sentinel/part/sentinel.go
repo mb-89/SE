@@ -10,7 +10,9 @@ import (
 	"se/internal/checks"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/land"
@@ -31,7 +33,7 @@ import (
 // call (its files, git, the harness and the environment), with the folder cwd of the call, and their close. The
 // levels of the rules come from settings/effective: WithSettings names its owner. ms are the manifests with the rules; nil:
 // SE's own.
-func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio.IO, func())) (*sentinel.Element, error) {
+func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (doorset.IO, func())) (*sentinel.Element, error) {
 	e, err := element(port, ms)
 	if err != nil {
 		return nil, err
@@ -40,7 +42,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	return e.In(func(a *msg.Action) (sentinel.Place, func()) {
 		x, done := at(a.Cwd)
 		var missing []string // the hooks of SE that do not stand
-		if a.Tool != sio.GitHook && a.Act != sentinel.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
+		if a.Tool != vcport.GitHook && a.Act != sentinel.After && shell.Shell(a.Tool) && state.Mode(x) == "SE" {
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
 			v, _ := state.Read(x, keys, a.Session).Get(release.BranchKey)
 			branch, _ := v.Value.(string)
@@ -99,7 +101,7 @@ func unseen(act string, err error, look string) line.Entry {
 }
 
 // breaks gives sentinel.Place.Breaks over the files of x.
-func breaks(x sio.IO, p, text string, rules []string) (out []line.Entry) {
+func breaks(x doorset.IO, p, text string, rules []string) (out []line.Entry) {
 	for _, f := range checks.NewIn(x, p, text, rules) {
 		out = append(out, line.Entry{Rule: f.Rule, Cause: fmt.Sprintf("the edit brings a new break into %s, line %d: %s", p, f.Line, f.Cause), Remedy: f.Remedy})
 	}
@@ -107,7 +109,7 @@ func breaks(x sio.IO, p, text string, rules []string) (out []line.Entry) {
 }
 
 // documents gives sentinel.Place.Document over the files of x, and over the disk for another project.
-func documents(x sio.IO) func(top, p string) bool {
+func documents(x doorset.IO) func(top, p string) bool {
 	return func(top, p string) bool {
 		f := x.Files
 		if top != "" {
@@ -122,7 +124,7 @@ func Callers() []string { return []string{"push/package", "release/start", "retr
 
 // HandWay says why the act by hand is the way in the project of x now: SE cannot run the command that does it. "" where it
 // can, so the rule refuses the act. answered says whether a part of SE answers the request on the hub now.
-func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, answered func(request string) bool) string {
+func HandWay(x doorset.IO, s sentinel.Step, at sentinel.Place, answered func(request string) bool) string {
 	if s.Rule == "tests.direct" {
 		return testsel.ByHand(x, s.Match)
 	}
@@ -144,12 +146,12 @@ func HandWay(x sio.IO, s sentinel.Step, at sentinel.Place, answered func(request
 }
 
 // repo gives the Git door of the repository at a folder: that of x for the folder of the call.
-func repo(x sio.IO) func(dir string) sio.VersionControl {
-	return func(dir string) sio.VersionControl {
+func repo(x doorset.IO) func(dir string) vcport.VersionControl {
+	return func(dir string) vcport.VersionControl {
 		if x.VCS != nil && dir == path.Clean(filepath.ToSlash(x.Dir)) {
 			return x.VCS
 		}
-		return gate.For(sentinel.ModuleName, sio.IO{Env: x.Env, Refused: x.Refused, VCS: vcs.At(filepath.FromSlash(dir))}).VCS
+		return gate.For(sentinel.ModuleName, doorset.IO{Env: x.Env, Refused: x.Refused, VCS: vcs.At(filepath.FromSlash(dir))}).VCS
 	}
 }
 
@@ -163,7 +165,7 @@ func element(port sio.HubPort, ms []*resolve.Manifest) (*sentinel.Element, error
 
 // Foreign gives the judge of a call from a folder of no SE project (sentinel.Foreign), with the I/O parts x: nil when the
 // call passes. The folder of the action is the folder of the call.
-func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
+func Foreign(x doorset.IO) func(a *msg.Action) *msg.Verdict {
 	e, err := sentinel.New(nil, sentinel.ModuleName)
 	if err != nil {
 		// The manifests built into se do not load: then no rule works, and the sentinel says so.
@@ -173,7 +175,7 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
 		return e.Foreign(a, sentinel.Place{IO: y, Repo: repo(y), Document: documents(y), Private: func() (*private.List, error) {
-			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
+			return private.LoadFrom(y.Files, y.Home, y.Env, private.Config{}) // the person's own list: a project that is not SE's names none
 		}})
 	}
 }

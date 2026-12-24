@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -13,7 +13,7 @@ func (r *Real) Push(remote, ref string) error {
 	return r.run("", "push", "-q", remote, ref)
 }
 
-// PushWithLease: see sio.VersionControl (VC1.2).
+// PushWithLease: see vcport.VersionControl (VC1.2).
 //
 // A lease push is a force push (SP10): with a lease that matches, git overwrites the remote's commit even when the
 // local branch does not hold it. So the push starts only when expect is in the local branch (ErrNotMerged
@@ -25,7 +25,7 @@ func (r *Real) PushWithLease(remote, branch, expect string) error {
 			if err == gitwords.ErrNoRepo {
 				return err
 			}
-			return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, sio.ErrNotMerged)
+			return fmt.Errorf("push %s to %s: %s is not in %s: %w", branch, remote, expect, branch, vcport.ErrNotMerged)
 		}
 	}
 	ref := "refs/heads/" + branch
@@ -38,10 +38,10 @@ func (r *Real) PushWithLease(remote, branch, expect string) error {
 	}
 	now, lerr := r.git("", "ls-remote", remote, ref)
 	if lerr != nil {
-		return fmt.Errorf("%w; ls-remote: %v", &sio.Moved{Remote: remote, Branch: branch}, lerr)
+		return fmt.Errorf("%w; ls-remote: %v", &vcport.Moved{Remote: remote, Branch: branch}, lerr)
 	}
 	id, _, _ := strings.Cut(strings.TrimSpace(now), "\t")
-	return &sio.Moved{Remote: remote, Branch: branch, Now: id}
+	return &vcport.Moved{Remote: remote, Branch: branch, Now: id}
 }
 
 // stale tells from git push --porcelain output whether git refused ref because the remote's branch is not where

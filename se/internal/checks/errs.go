@@ -7,7 +7,7 @@ import (
 
 	"se/internal/checks/errshape"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // ErrRule is the rule that each error of SE's own code has the one shape: an ID that a manifest declares, and a remedy.
@@ -17,7 +17,7 @@ const ErrRule = string(errid.ErrShape)
 func isGo(p string) bool { return path.Ext(p) == ".go" && !strings.HasSuffix(p, "_test.go") }
 
 // errShape is err.shape: a finding for each place of the Go file p that makes an error out of the shape.
-func errShape(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func errShape(_ doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	if !strings.HasPrefix(p, "se/") { // SE's own code: no other project pays for a look at the files beside p
 		return nil
 	}

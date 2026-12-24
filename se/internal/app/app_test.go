@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"se/internal/io/doorset"
 	"se/internal/resolve"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/hubkit"
@@ -42,13 +43,13 @@ import (
 )
 
 // world is a repository in memory; with se it is an SE project with a process of its own (fivesteps).
-func world(t *testing.T, se bool) (sio.IO, *files.Fake) {
+func world(t *testing.T, se bool) (doorset.IO, *files.Fake) {
 	t.Helper()
 	return worldWith(t, se, true)
 }
 
 // worldWith is world; with old false the SE project has the installed process.
-func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
+func worldWith(t *testing.T, se, old bool) (doorset.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	if se {
@@ -65,12 +66,12 @@ func worldWith(t *testing.T, se, old bool) (sio.IO, *files.Fake) {
 		t.Fatal(err)
 	}
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: c, Env: map[string]string{}, Hub: testHub(t, c)}, tree
 }
 
 // findingsOf gives the open findings of x in JSON; "" when there are none.
-func findingsOf(x sio.IO) string {
+func findingsOf(x doorset.IO) string {
 	o, err := checks.Open(x)
 	if err != nil || len(o.Findings) == 0 {
 		return ""
@@ -101,7 +102,7 @@ var machines sync.Map
 
 // busOf gives the bus on which a test serves the daemon's parts: x's own hub when it stays open for the test, else, for a
 // hub that each command closes, a bus of their own on the same machine.
-func busOf(t *testing.T, x sio.IO) sio.Hub {
+func busOf(t *testing.T, x doorset.IO) sio.Hub {
 	t.Helper()
 	v, ok := machines.Load(x.Hub)
 	if !ok {
@@ -120,7 +121,7 @@ func busOf(t *testing.T, x sio.IO) sio.Hub {
 var served sync.Map
 
 // answering runs the answers of this package over x, as the daemon does, and gives their stop. They run once per hub.
-func answering(t *testing.T, x sio.IO) (stop func()) {
+func answering(t *testing.T, x doorset.IO) (stop func()) {
 	t.Helper()
 	if _, on := served.LoadOrStore(x.Hub, true); on {
 		return func() {}
@@ -128,8 +129,8 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 	x.Hub = busOf(t, x)
 	var stops []func()
 	for _, a := range append(Answerers(), // and those that the daemon adds
-		On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
-		On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })) {
+		On(pages.ModuleName, func(p sio.HubPort, x doorset.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) }),
+		On(help.ModuleName, func(p sio.HubPort, x doorset.IO) (func(), error) { return help.Serve(p, x.Files) })) {
 		s, err := a.Serve(x)
 		if err != nil {
 			t.Fatalf("the answers of %s: %v", a.Module, err)
@@ -145,7 +146,7 @@ func answering(t *testing.T, x sio.IO) (stop func()) {
 
 // daemon stands in for the daemon's parts of PS1.5 on the machine of x's hub: steps/resolved from the project's
 // process model, settings/effective, vc/read over x's Git, help/ask and pages/open, on a bus of their own that stays open for the test.
-func daemon(t *testing.T, x sio.IO) {
+func daemon(t *testing.T, x doorset.IO) {
 	t.Helper()
 	b := busOf(t, x)
 	steps, _, fs := process.ProjectSteps(x.Files, x.VCS)
@@ -192,7 +193,7 @@ func daemon(t *testing.T, x sio.IO) {
 	t.Cleanup(answering(t, x))
 }
 
-func run(x sio.IO, stdin string, args ...string) (int, string, string) {
+func run(x doorset.IO, stdin string, args ...string) (int, string, string) {
 	var out, errs strings.Builder
 	code := Run(args, strings.NewReader(stdin), &out, &errs, x)
 	if strings.Contains(out.String()+errs.String(), errid.ModuleDoorUnnamed.String()) { // no test here is about a refused door
@@ -236,7 +237,7 @@ func TestHookInTheEventsFolder(t *testing.T) {
 	x, _ := world(t, false) // the process's folder: a foreign project
 	project, _ := world(t, true)
 	var asked []string
-	x.At = func(dir string) sio.IO {
+	x.At = func(dir string) doorset.IO {
 		asked = append(asked, dir)
 		return project
 	}
@@ -504,7 +505,7 @@ func TestStepTarget(t *testing.T) {
 // nothing: in a foreign one se.yaml and .gitignore. CR-13 #829: Vale went, so se new writes no Vale settings.
 func TestNewWritesProjectFiles(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
-	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+	x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}
 	if code, out, errs := run(x, "", "new", "demo"); code != 0 || !strings.Contains(out, "demo in this folder: se.yaml, .gitignore, first commit") ||
 		!strings.Contains(out, "git remote add origin") {
@@ -597,21 +598,21 @@ func TestHooksInAForeignProject(t *testing.T) {
 
 // places are the four places a call can be made in: an SE project, a foreign repository, and a folder with no
 // repository, with and without se.yaml. Nothing is committed in the folders with no repository.
-func places(t *testing.T) map[string]func() (sio.IO, *files.Fake) {
+func places(t *testing.T) map[string]func() (doorset.IO, *files.Fake) {
 	t.Helper()
-	noRepo := func(marker bool) func() (sio.IO, *files.Fake) {
-		return func() (sio.IO, *files.Fake) {
+	noRepo := func(marker bool) func() (doorset.IO, *files.Fake) {
+		return func() (doorset.IO, *files.Fake) {
 			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 			if marker {
 				_ = tree.Seed("se.yaml", []byte("project: {}\n"))
 			}
-			return sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
+			return doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(),
 				Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}}, tree
 		}
 	}
-	return map[string]func() (sio.IO, *files.Fake){
-		"SE project":                  func() (sio.IO, *files.Fake) { return world(t, true) },
-		"foreign repository":          func() (sio.IO, *files.Fake) { return world(t, false) },
+	return map[string]func() (doorset.IO, *files.Fake){
+		"SE project":                  func() (doorset.IO, *files.Fake) { return world(t, true) },
+		"foreign repository":          func() (doorset.IO, *files.Fake) { return world(t, false) },
 		"no repository":               noRepo(false),
 		"no repository, with se.yaml": noRepo(true),
 	}
@@ -746,7 +747,7 @@ func TestLiveTestsGetAScratchProject(t *testing.T) {
 	}
 	there, tree := world(t, false)
 	x.Temp, x.OS = "/tmp", osdoor.NewFake("linux")
-	x.At = func(dir string) sio.IO {
+	x.At = func(dir string) doorset.IO {
 		if dir == "/tmp" {
 			return there
 		}

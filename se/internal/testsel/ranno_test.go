@@ -6,6 +6,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 )
 
@@ -16,7 +17,7 @@ func first(a cli.Answer) string {
 }
 
 // noTestmon teaches pytest as a machine with no pytest-testmon has it.
-func noTestmon(x sio.IO) {
+func noTestmon(x doorset.IO) {
 	x.Programs.(*programs.Fake).TeachProgram("pytest", func(args []string, _ string) sio.Result {
 		if args[0] == "--testmon" {
 			return sio.Result{Exit: 4, Stderr: "ERROR: usage: pytest\npytest: error: unrecognized arguments: --testmon\n"}
@@ -31,29 +32,31 @@ func TestARunThatRanNothingSaysSo(t *testing.T) {
 	for _, c := range []struct {
 		name, want string
 		args       []string
-		world      func(x sio.IO, write func(p, text string), out *string)
+		world      func(x doorset.IO, write func(p, text string), out *string)
 	}{
 		{"no plugin", "0 selected (changed: 1 file); python tests not run", nil,
-			func(x sio.IO, write func(p, text string), _ *string) {
+			func(x doorset.IO, write func(p, text string), _ *string) {
 				noTestmon(x)
 				write("fee.py", "def fee(h): return 20\n")
 			}},
 		{"no runner", "0 selected (changed: 0 files); python tests not run", []string{"--all"},
-			func(x sio.IO, _ func(p, text string), _ *string) { x.Programs.(*programs.Fake).Missing("pytest") }},
+			func(x doorset.IO, _ func(p, text string), _ *string) { x.Programs.(*programs.Fake).Missing("pytest") }},
 		{"no adapter", "2 selected of 2 (changed: 1 file); 2 passed in 0 s; rust tests not run", []string{"--all"},
-			func(_ sio.IO, write func(p, text string), _ *string) { write("tests/fee.rs", "#[test]\nfn a() {}\n") }},
+			func(_ doorset.IO, write func(p, text string), _ *string) {
+				write("tests/fee.rs", "#[test]\nfn a() {}\n")
+			}},
 		{"a language with no test", "2 selected of 2 (changed: 1 file); 2 passed in 0 s; rust tests not run", []string{"--all"},
-			func(_ sio.IO, write func(p, text string), _ *string) { write("lib/fee.rs", "fn a() {}\n") }},
+			func(_ doorset.IO, write func(p, text string), _ *string) { write("lib/fee.rs", "fn a() {}\n") }},
 		{"no file changed", "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; 0 selected (changed: 0 files)", nil,
-			func(sio.IO, func(p, text string), *string) {}},
+			func(doorset.IO, func(p, text string), *string) {}},
 		{"the runner finds none", "0 selected (changed: 0 files); python tests not run", []string{"--all"},
-			func(_ sio.IO, _ func(p, text string), out *string) { *out = "no tests ran in 0.00s\n" }},
+			func(_ doorset.IO, _ func(p, text string), out *string) { *out = "no tests ran in 0.00s\n" }},
 		{"all skipped", "NO TEST RAN: each test skipped itself; 0 selected of 1 (changed: 0 files)", []string{"--all"},
-			func(_ sio.IO, _ func(p, text string), out *string) {
+			func(_ doorset.IO, _ func(p, text string), out *string) {
 				*out = "SKIPPED [1] tests/test_fee.py:3: no net\n1 skipped in 0.01s\n"
 			}},
 		{"no touched test", "NO TEST RAN: the change touches no test; 0 selected (changed: 1 file)", nil,
-			func(_ sio.IO, write func(p, text string), _ *string) { write("README.md", "# Fees\n") }},
+			func(_ doorset.IO, write func(p, text string), _ *string) { write("README.md", "# Fees\n") }},
 	} {
 		x, write, out := feeWorld(t)
 		c.world(x, write, out)
@@ -81,7 +84,7 @@ func TestARunThatRanNothingSaysSo(t *testing.T) {
 // the tests passed, now or before on the same inputs; off, the default, gives 0 there.
 func TestExitCodes(t *testing.T) {
 	for _, on := range []bool{false, true} {
-		run := func(world func(x sio.IO, write func(p, text string), out *string), args ...string) int {
+		run := func(world func(x doorset.IO, write func(p, text string), out *string), args ...string) int {
 			t.Helper()
 			x, write, out := feeWorld(t)
 			if on {
@@ -96,18 +99,18 @@ func TestExitCodes(t *testing.T) {
 			want int
 			got  int
 		}{
-			{"passed", 0, run(func(sio.IO, func(p, text string), *string) {}, "--all")},
-			{"failed", 1, run(func(_ sio.IO, _ func(p, text string), out *string) {
+			{"passed", 0, run(func(doorset.IO, func(p, text string), *string) {}, "--all")},
+			{"failed", 1, run(func(_ doorset.IO, _ func(p, text string), out *string) {
 				*out = "FAILED tests/test_fee.py::test_max - x\n1 failed in 0.01s\n"
 			}, "--all")},
-			{"no plugin", 5, run(func(x sio.IO, write func(p, text string), _ *string) {
+			{"no plugin", 5, run(func(x doorset.IO, write func(p, text string), _ *string) {
 				noTestmon(x)
 				write("fee.py", "x = 1\n")
 			})},
-			{"nothing changed", 5, run(func(x sio.IO, write func(p, text string), _ *string) {
+			{"nothing changed", 5, run(func(x doorset.IO, write func(p, text string), _ *string) {
 				_, _ = x.VCS.Commit("all", nil, []string{"."})
 			})},
-			{"no runner and a failure", 1, run(func(_ sio.IO, write func(p, text string), out *string) {
+			{"no runner and a failure", 1, run(func(_ doorset.IO, write func(p, text string), out *string) {
 				write("tests/fee.rs", "#[test]\nfn a() {}\n")
 				*out = "FAILED tests/test_fee.py::test_max - x\n1 failed in 0.01s\n"
 			}, "--all")},

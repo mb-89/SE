@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/harness"
 	"se/internal/keep"
 	"se/internal/msg"
@@ -63,7 +64,7 @@ type Layers struct {
 
 // Read reads the layers in force in the chat: the chat layer beats the project layer (se.yaml) beats the default.
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing.
-func Read(x sio.IO, schema Schema, chat string) Layers {
+func Read(x doorset.IO, schema Schema, chat string) Layers {
 	in := Layers{schema: schema}
 	if p := settings.ChatFile(chat); p != "" {
 		in.add(read(x, "chat", p))
@@ -128,7 +129,7 @@ func (s Layers) Who(key string) (scope, by, why string) {
 }
 
 // SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's.
-func SettingCall(x sio.IO, schema Schema, args json.RawMessage) (any, error) {
+func SettingCall(x doorset.IO, schema Schema, args json.RawMessage) (any, error) {
 	var a struct {
 		Key     string `json:"key"`
 		Release bool   `json:"release"`
@@ -219,7 +220,7 @@ type layer struct {
 
 // read reads one layer as it is on disk (C04: a hand edit applies at the next read, with no finding: CR-11 K8). A
 // layer that is no settings YAML has no keys, and the error says why.
-func read(x sio.IO, scope, p string) (layer, error) {
+func read(x doorset.IO, scope, p string) (layer, error) {
 	l := layer{scope: scope, path: p, keys: map[string]string{}, whys: map[string]string{}, bys: map[string]string{}}
 	b, err := x.Files.Read(p)
 	if errors.Is(err, sio.ErrNotFound) {
@@ -251,7 +252,7 @@ func read(x sio.IO, scope, p string) (layer, error) {
 // the chat, as its transcript has them (F11.b): /se:cfg set and reset, in order, each made as the owner of the settings makes it; a
 // command that was refused then changes nothing now. lost says in one line which of them do not come back, once: the file then is there.
 // With an error nothing is written, and the next call tries again.
-func Restored(x sio.IO, chat string) (lost string, err error) {
+func Restored(x doorset.IO, chat string) (lost string, err error) {
 	p := settings.ChatFile(chat)
 	if p == "" || Mode(x) != "SE" {
 		return "", nil
@@ -432,7 +433,7 @@ func keyModules() map[string]string {
 
 // ChatSettings lists the chat settings in force that differ from their defaults, as `key=value`, by key. A push to dev
 // names them in its merge commit (C18, F11).
-func ChatSettings(x sio.IO, schema Schema, chat string) ([]string, error) {
+func ChatSettings(x doorset.IO, schema Schema, chat string) ([]string, error) {
 	if settings.ChatFile(chat) == "" {
 		return nil, nil
 	}

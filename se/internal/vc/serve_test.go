@@ -9,6 +9,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -159,7 +160,7 @@ func TestWriteRefusesTheRemoteMoved(t *testing.T) {
 	if bare.Refs["main"] != now {
 		t.Fatalf("the remote changed: %s, want %s", bare.Refs["main"], now)
 	}
-	var moved *sio.Moved
+	var moved *vcport.Moved
 	if !errors.As(f.PushWithLease("origin", "main", expect), &moved) || moved.Now != now {
 		t.Fatalf("the port gives no Moved: %+v", moved)
 	}

@@ -7,7 +7,7 @@ import (
 	"unicode"
 
 	"se/internal/checks"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // A table of cases is data (checks, cases.go), and a test of the project runs it: each case is a sub-test with the ID of the
@@ -17,7 +17,7 @@ import (
 
 // reader reads the code of the tests, each once.
 type reader struct {
-	x     sio.IO
+	x     doorset.IO
 	texts map[string]string
 }
 
@@ -74,7 +74,7 @@ func (r reader) reads(test, table string) bool {
 }
 
 // goFiles gives the Go files of the folder.
-func goFiles(x sio.IO, dir string) []string {
+func goFiles(x doorset.IO, dir string) []string {
 	names, _ := x.Files.List(dir)
 	var out []string
 	for _, n := range names {

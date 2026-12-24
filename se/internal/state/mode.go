@@ -9,13 +9,15 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	wstate "se/internal/work/state"
 )
 
 // Mode is the project mode (C13): "SE" in a Git repository whose se.yaml marks an SE project (sio.MarkOf), else
 // "foreign". A folder in no Git repository is foreign, se.yaml or not (C13 error 1).
-func Mode(x sio.IO) string {
+func Mode(x doorset.IO) string {
 	if !sio.IsProject(x.Files) || !InRepo(x.VCS) {
 		return "foreign"
 	}
@@ -23,14 +25,14 @@ func Mode(x sio.IO) string {
 }
 
 // InRepo says whether the call is in a Git repository.
-func InRepo(g sio.VersionControl) bool {
+func InRepo(g vcport.VersionControl) bool {
 	_, err := g.Branch()
 	return !errors.Is(err, gitwords.ErrNoRepo)
 }
 
 // Theirs says whether the call stands in a repository with work in it that is no SE project: its own rules count there. An
 // empty folder is a place for a new project.
-func Theirs(x sio.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x.Files) }
+func Theirs(x doorset.IO) bool { return Mode(x) != "SE" && InRepo(x.VCS) && !empty(x.Files) }
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the jobs on GitHub run it.
 const FlowTool = wstate.FlowTool
@@ -39,7 +41,7 @@ const FlowTool = wstate.FlowTool
 // default branch only by the merge of the flow, after the person's yes. The commit that is checked out has the tool, or the
 // default branch has it, here or on the remote: a branch from before the flow lacks it. An error: Git did not say it of one of
 // them, and no other has the tool.
-func Flow(g sio.VersionControl) (is bool, err error) {
+func Flow(g vcport.VersionControl) (is bool, err error) {
 	var refs []string
 	if main, remote, err := g.DefaultBranch(); err == nil {
 		refs = append(refs, "refs/heads/"+main)
@@ -70,7 +72,7 @@ const (
 
 // NewRemedy is the se new that makes the place of a call outside an SE project one (CR-9 K1 to K3): in a
 // repository se new with no name adds SE's missing files to it; with no repository se new <name> makes a new one.
-func NewRemedy(g sio.VersionControl) string {
+func NewRemedy(g vcport.VersionControl) string {
 	if InRepo(g) {
 		return "se new makes this repository an SE project"
 	}
@@ -79,7 +81,7 @@ func NewRemedy(g sio.VersionControl) string {
 
 // Foreign is the refusal of an SE writer outside an SE project: "foreign project: <cause>", and as the remedy what
 // to do instead ("" for nothing) and the se new that makes the place an SE project.
-func Foreign(x sio.IO, cause, instead string) cli.Answer {
+func Foreign(x doorset.IO, cause, instead string) cli.Answer {
 	remedy := NewRemedy(x.VCS)
 	if instead != "" {
 		remedy = instead + "; " + remedy

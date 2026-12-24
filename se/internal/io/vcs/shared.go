@@ -335,7 +335,7 @@ func (r *Real) isHead(base string) bool {
 	return err == nil && id == head
 }
 
-// Uncommitted: see sio.VersionControl.
+// Uncommitted: see vcport.VersionControl.
 func (r *Real) Uncommitted() (untracked, changed []string, err error) {
 	index, err := r.index()
 	if err != nil {

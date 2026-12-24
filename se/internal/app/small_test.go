@@ -7,6 +7,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 	"se/internal/process"
 	"se/internal/state"
@@ -63,7 +64,7 @@ class Dupes(unittest.TestCase):
 const testLine = "sh -c python3 -m unittest discover -s tests"
 
 // small is a new project of the small process, with the test runner's answers taught.
-func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out string)) {
+func small(t *testing.T) (doorset.IO, func(p, text string), func(exit int, out string)) {
 	t.Helper()
 	x, tree := worldWith(t, true, false)
 	p := programs.NewFake()
@@ -77,7 +78,7 @@ func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out strin
 	return x, write, func(exit int, out string) { p.Teach(testLine, sio.Result{Exit: exit, Stderr: out}) }
 }
 
-func green(t *testing.T, x sio.IO) []string {
+func green(t *testing.T, x doorset.IO) []string {
 	t.Helper()
 	st, err := state.ReadStatus(x)
 	if err != nil {

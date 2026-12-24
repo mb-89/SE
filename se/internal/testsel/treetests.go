@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // A test that walks a folder outside its own package reads files that no build names, so its result can change when a file
@@ -71,7 +72,7 @@ func foldersRead(pkg map[string][]byte) map[string][]string {
 }
 
 // cameOrWent gives those of the changed files that the commit base does not have, or that are gone since.
-func cameOrWent(x sio.IO, base string, changed []string) ([]string, error) {
+func cameOrWent(x doorset.IO, base string, changed []string) ([]string, error) {
 	if len(changed) == 0 {
 		return nil, nil
 	}
@@ -91,7 +92,7 @@ func cameOrWent(x sio.IO, base string, changed []string) ([]string, error) {
 
 // walked gives the Go test files that the changed files reach though no build says so: those that walk a folder in which one came
 // or went, and those that the list of the project names.
-func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
+func walked(x doorset.IO, base string, changed []string) (map[string]bool, error) {
 	moved, err := cameOrWent(x, base, changed)
 	if err != nil {
 		return nil, err
@@ -105,7 +106,7 @@ func walked(x sio.IO, base string, changed []string) (map[string]bool, error) {
 }
 
 // treeTests gives the Go test files that walk a folder in which one of the files came or went.
-func treeTests(x sio.IO, moved []string) (map[string]bool, error) {
+func treeTests(x doorset.IO, moved []string) (map[string]bool, error) {
 	out := map[string]bool{}
 	if len(moved) == 0 {
 		return out, nil

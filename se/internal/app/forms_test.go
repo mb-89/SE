@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 	"se/internal/msg"
 	"se/internal/sedoc"
@@ -19,7 +20,7 @@ import (
 )
 
 // formed is a project of the full process whose hub has the documents' part. ask sends it a request.
-func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name string, args map[string]any) error) {
+func formed(t *testing.T) (x doorset.IO, seed func(p, text string), ask func(name string, args map[string]any) error) {
 	t.Helper()
 	x, tree := worldWith(t, true, false)
 	tree.Rules.Owners = sedoc.Owners(tree.Rules.Owners)
@@ -57,7 +58,7 @@ func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name st
 }
 
 // plain writes the output of the step by hand, as before the forms, and ends the step.
-func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
+func plain(t *testing.T, x doorset.IO, seed func(p, text string), s state.Step) {
 	t.Helper()
 	exit := 0
 	for _, h := range s.Holds {
@@ -83,7 +84,7 @@ func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 }
 
 // before ends by hand the steps that the step to reads, directly or through other steps, but for those in not.
-func before(t *testing.T, x sio.IO, seed func(p, text string), to string, not ...string) {
+func before(t *testing.T, x doorset.IO, seed func(p, text string), to string, not ...string) {
 	t.Helper()
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
@@ -181,7 +182,7 @@ func TestChapters5To7UseTheirForms(t *testing.T) {
 }
 
 // stepOf gives the step id of the process of x.
-func stepOf(t *testing.T, x sio.IO, id string) state.Step {
+func stepOf(t *testing.T, x doorset.IO, id string) state.Step {
 	t.Helper()
 	model, err := state.Model(x.Files, x.VCS)
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })

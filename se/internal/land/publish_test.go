@@ -9,8 +9,10 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	pub "se/internal/release"
 	"se/internal/resolve"
@@ -19,7 +21,7 @@ import (
 // shop is a project that releases files and pages: its build writes them from src.txt. Its places are the folder ../down,
 // and the branch pages of the remote origin.
 type shop struct {
-	x        sio.IO
+	x        doorset.IO
 	tree     *files.Fake
 	git      *vcs.Fake
 	bare     *vcs.Bare
@@ -46,7 +48,7 @@ func newShop(t *testing.T, places string) *shop {
 		}
 		return s.work(dir)
 	}
-	s.x.Repository = func(dir string) sio.VersionControl { return g.Beside(s.work(dir)) }
+	s.x.Repository = func(dir string) vcport.VersionControl { return g.Beside(s.work(dir)) }
 	p.TeachProgram("sh", func(args []string, _ string) sio.Result {
 		if !strings.HasSuffix(args[len(args)-1], "\nnpm run build") {
 			t.Errorf("the build ran %q", args)

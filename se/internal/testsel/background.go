@@ -19,6 +19,8 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
 	"se/internal/msg"
 )
 
@@ -51,7 +53,7 @@ type Mode struct {
 func ReadMode(settings sio.Value) Mode {
 	m := Mode{Quiet: DefaultQuiet, Checks: true}
 	var notes []string
-	if err := settings.Need(""); err != nil {
+	if err := notchecked.Need(settings, ""); err != nil {
 		notes = append(notes, "background runs are at their default: "+err.Error())
 	}
 	for _, x := range settings.Messages {
@@ -101,14 +103,14 @@ type touch struct {
 type Background struct {
 	// Checks starts the owner of the findings (checks.Own), or stops it, as the project settings say. nil: no owner.
 	Checks  func(on bool)
-	x       sio.IO
+	x       doorset.IO
 	mu      sync.Mutex
 	seen    map[string]touch
 	started map[string]string
 }
 
 // NewBackground gives the element on the I/O modules x (Git, Files, Programs, Clock).
-func NewBackground(x sio.IO) *Background {
+func NewBackground(x doorset.IO) *Background {
 	return &Background{x: x, seen: map[string]touch{}, started: map[string]string{}}
 }
 

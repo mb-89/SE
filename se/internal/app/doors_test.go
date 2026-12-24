@@ -14,7 +14,9 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/land"
 	"se/internal/msg"
@@ -29,7 +31,7 @@ import (
 // flowProject is a project that se-flow manages, in a clone of a bare remote, on the card's branch work/12 with one
 // commit. git runs Git in the clone, in any folder with -C.
 type flowProject struct {
-	x   sio.IO
+	x   doorset.IO
 	far string // the folder of the remote
 	git func(args ...string) string
 }
@@ -238,7 +240,7 @@ func TestFlowDoors(t *testing.T) {
 			p.x.Folder = func(d string) sio.Files {
 				return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: "sentinel"}}}
 			}
-			p.x.Repository = func(d string) sio.VersionControl { return vcs.Beside(p.x.Dir, d) }
+			p.x.Repository = func(d string) vcport.VersionControl { return vcs.Beside(p.x.Dir, d) }
 			p.git("checkout", "-q", "main")
 			for _, place := range []string{"origin#main", "origin#pages"} {
 				p.commit(t, "se.yaml", "project: {}\ncomponents: {se: {config: {sentinel: {release.artifacts: docs, release.places: \""+place+"\"}}}}\n")

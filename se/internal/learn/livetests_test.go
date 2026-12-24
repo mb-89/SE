@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -20,7 +21,7 @@ import (
 
 // liveWorld gives x an agent that answers with recorded streams, and scratch projects in memory. land is what the agent does in
 // the second one. runs are the command lines of the agent.
-func liveWorld(t *testing.T, x *sio.IO, land func(y sio.IO, c *clock.Fake)) (ask LiveAsk, runs func() []string) {
+func liveWorld(t *testing.T, x *doorset.IO, land func(y doorset.IO, c *clock.Fake)) (ask LiveAsk, runs func() []string) {
 	t.Helper()
 	b, err := os.ReadFile("live/testdata/start.jsonl") // unbatched: one recording
 	if err != nil {
@@ -29,7 +30,7 @@ func liveWorld(t *testing.T, x *sio.IO, land func(y sio.IO, c *clock.Fake)) (ask
 	c := x.Clock.(*clock.Fake)
 	p := x.Programs.(*programs.Fake)
 	var lines []string
-	var last sio.IO
+	var last doorset.IO
 	p.TeachProgram("claude", func(args []string, _ string) sio.Result {
 		lines = append(lines, strings.Join(args, " "))
 		if args[1] == startPrompt {
@@ -41,7 +42,7 @@ func liveWorld(t *testing.T, x *sio.IO, land func(y sio.IO, c *clock.Fake)) (ask
 		return sio.Result{Stdout: `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t","name":"Edit"}]}}` + "\n" +
 			`{"type":"result","is_error":false,"result":"Pushed.","duration_api_ms":30000}` + "\n"}
 	})
-	return LiveAsk{Version: "1.2.3", Never: []string{"SE does not answer yet"}, Scratch: func(name string, fs map[string]string) (sio.IO, string, error) {
+	return LiveAsk{Version: "1.2.3", Never: []string{"SE does not answer yet"}, Scratch: func(name string, fs map[string]string) (doorset.IO, string, error) {
 		tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 		g := vcs.NewFake(tree)
 		g.Init("main")
@@ -52,14 +53,14 @@ func liveWorld(t *testing.T, x *sio.IO, land func(y sio.IO, c *clock.Fake)) (ask
 		}
 		_ = tree.Seed("se.yaml", []byte("project:\n  name: "+name+"\n"))
 		_, err := g.CommitAll("start", false)
-		last = sio.IO{Files: tree, VCS: g, Programs: p, Clock: c}
+		last = doorset.IO{Files: tree, VCS: g, Programs: p, Clock: c}
 		return last, "/tmp/" + name, err
 	}}, func() []string { return lines }
 }
 
 // pushes is an agent that does the small change: it takes took, and its commit is on main with the trailer of se push.
-func pushes(took time.Duration) func(sio.IO, *clock.Fake) {
-	return func(y sio.IO, c *clock.Fake) {
+func pushes(took time.Duration) func(doorset.IO, *clock.Fake) {
+	return func(y doorset.IO, c *clock.Fake) {
 		_ = y.Files.(*files.Fake).Seed(liveFile, []byte("retries = 5\n"))
 		_, _ = y.VCS.Commit("retries is 5", sio.Trailers{{Key: "SE-Push-Dev", Value: "1"}}, []string{liveFile})
 		if head, err := y.VCS.Head("HEAD"); err == nil {
@@ -141,8 +142,8 @@ func TestLiveTestThatCannotRunIsNotChecked(t *testing.T) {
 		}
 	}
 	check(LiveAsk{}, "there is no temp folder")
-	check(LiveAsk{Scratch: func(string, map[string]string) (sio.IO, string, error) {
-		return sio.IO{}, "", errors.New("Git does not know who you are")
+	check(LiveAsk{Scratch: func(string, map[string]string) (doorset.IO, string, error) {
+		return doorset.IO{}, "", errors.New("Git does not know who you are")
 	}}, "Git does not know who you are")
 	p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stderr: "error: unknown option\n"} })
 	check(ask, "the harness wrote no event (error: unknown option)")

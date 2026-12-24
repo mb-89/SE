@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"se/internal/io/doorset"
 	sentinelpart "se/internal/sentinel/part"
 	"se/internal/testkit/hubkit"
 	"strings"
@@ -10,11 +11,10 @@ import (
 
 	"se/internal/cli"
 	"se/internal/hub"
-	sio "se/internal/io"
 )
 
 // hubWorld gives an SE project with the remote origin on GitHub and a hub in this process.
-func hubWorld(t *testing.T) sio.IO {
+func hubWorld(t *testing.T) doorset.IO {
 	t.Helper()
 	x, _ := world(t, true)
 	type remoter interface{ AddRemote(name, url string) error }
@@ -31,7 +31,7 @@ func hubWorld(t *testing.T) sio.IO {
 }
 
 // callTool runs one tools/call of se mcp and gives its text and whether it is a tool error.
-func callTool(t *testing.T, x sio.IO, name, args string) (string, bool) {
+func callTool(t *testing.T, x doorset.IO, name, args string) (string, bool) {
 	t.Helper()
 	in := strings.Join([]string{
 		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}`,

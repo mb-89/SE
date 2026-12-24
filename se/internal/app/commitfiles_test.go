@@ -3,13 +3,14 @@ package app
 import (
 	"errors"
 	"fmt"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
 
 	"se/internal/checks"
 	views "se/internal/derived"
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -21,7 +22,7 @@ import (
 
 // walks counts the looks at the whole tree.
 type walks struct {
-	sio.VersionControl
+	vcport.VersionControl
 	n *int
 }
 
@@ -33,7 +34,7 @@ func (w walks) Changed(b string) ([]string, error) { *w.n++; return w.VersionCon
 func (w walks) Untracked() ([]string, error)       { *w.n++; return w.VersionControl.Untracked() }
 
 // guarded gives an SE project with SE installed, and its sentinel.
-func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fake, looks *int) {
+func guarded(t *testing.T, yaml string) (x doorset.IO, tree *files.Fake, git *vcs.Fake, looks *int) {
 	t.Helper()
 	x, _ = world(t, true)
 	x.Hub = busOf(t, x)
@@ -55,7 +56,7 @@ func guarded(t *testing.T, yaml string) (x sio.IO, tree *files.Fake, git *vcs.Fa
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := sentinelpart.Sentinel(port, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(port, nil, func(string) (doorset.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +149,7 @@ func TestTheHookOfACommitLooksAtItsFiles(t *testing.T) {
 
 // heavy is a Git with one blob of the size, whose text it does not give.
 type heavy struct {
-	sio.VersionControl
+	vcport.VersionControl
 	id   string
 	size int64
 }
@@ -177,7 +178,7 @@ func raw(tree *files.Fake, ps ...string) string {
 // and a merge brings files of its branches.
 func TestTheHookOfACommitReadsTheIndex(t *testing.T) {
 	big := strings.Repeat("a", 2<<20)
-	hook := func(x sio.IO, in string, brings ...string) (int, string) {
+	hook := func(x doorset.IO, in string, brings ...string) (int, string) {
 		var said strings.Builder
 		code := gitHook(x, append([]string{"files"}, brings...), strings.NewReader(in), &said)
 		return code, said.String()

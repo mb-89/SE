@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -15,12 +15,12 @@ const ruleOf = "template: manifest/1\nelement: a\nrules:\n  - id: a-001\n    nam
 
 // joined is a project whose commit j joins two sides: each side changes files, and result is what the join has of them.
 // A file with the text "-" is not there. later is the message of a commit after the join, "" for none.
-func joined(t *testing.T, ours, theirs, result map[string]string, message, later string) (sio.IO, string) {
+func joined(t *testing.T, ours, theirs, result map[string]string, message, later string) (doorset.IO, string) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: sentinel.ModuleName}})
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil)}
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil)}
 	put := func(what string, m map[string]string) string {
 		t.Helper()
 		var ps []string

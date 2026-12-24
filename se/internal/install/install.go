@@ -23,6 +23,7 @@ import (
 	"se/internal/errid"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/releases"
 	"se/internal/io/statedir"
@@ -90,7 +91,7 @@ type lock struct {
 	Files      map[string]string    `json:"files"`
 }
 
-func readLock(x sio.IO) (lock, error) {
+func readLock(x doorset.IO) (lock, error) {
 	l := lock{Format: "apm-lock/1", Components: map[string]component{}, Files: map[string]string{}}
 	if x.Install == "" { // no installation known: nothing installed
 		return l, nil
@@ -106,7 +107,7 @@ func readLock(x sio.IO) (lock, error) {
 }
 
 // writeLock writes the lockfile; with nothing installed it removes it.
-func writeLock(x sio.IO, l lock) error {
+func writeLock(x doorset.IO, l lock) error {
 	p := x.Install + "/" + lockName
 	if l.SE == "" && len(l.Components) == 0 {
 		return x.Files.Remove(p, files.Installer)
@@ -121,7 +122,7 @@ func sum(b []byte) string {
 }
 
 // owned gives the release files of a component: the se component has every file but those of components/.
-func owned(x sio.IO, name string) []string {
+func owned(x doorset.IO, name string) []string {
 	var out []string
 	_ = fs.WalkDir(release, "release", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
@@ -152,7 +153,7 @@ const toolsDir = "tools/"
 
 // sideTools gives the source files of the side tools in the clone whose RUNME.cmd runs: each folder of tools/ with a go.mod.
 // A clone with no tools/ has none.
-func sideTools(x sio.IO) ([]string, error) {
+func sideTools(x doorset.IO) ([]string, error) {
 	here := x.Env["here"]
 	if here == "" {
 		return nil, nil
@@ -181,7 +182,7 @@ func sideTools(x sio.IO) ([]string, error) {
 // binaries are the programs in the installation: se (CR-13 #812), the hub se-hub (MOD2) and the hook client se-hook
 // (AB1.2), side by side.
 // The release source gives them. It maps each path to the program's name; the file name is the system's (CI1.2).
-func binaries(x sio.IO) map[string]string {
+func binaries(x doorset.IO) map[string]string {
 	out := map[string]string{}
 	for _, n := range programNames() {
 		out[Program(x, n)] = n
@@ -193,7 +194,7 @@ func binaries(x sio.IO) map[string]string {
 func programNames() []string { return []string{"se-hub", "se", "se-hook"} }
 
 // Program gives the path in the installation of the program name: bin/<name>, with .exe on Windows (CI1.2).
-func Program(x sio.IO, name string) string {
+func Program(x doorset.IO, name string) string {
 	if x.Programs == nil {
 		return "bin/" + name
 	}
@@ -201,7 +202,7 @@ func Program(x sio.IO, name string) string {
 }
 
 // content gives the text of a release file: a program from the release source, the others embedded.
-func content(x sio.IO, p string) ([]byte, error) {
+func content(x doorset.IO, p string) ([]byte, error) {
 	if n, ok := binaries(x)[p]; ok {
 		return x.Releases.Program(n)
 	}
@@ -212,7 +213,7 @@ func content(x sio.IO, p string) ([]byte, error) {
 }
 
 // write writes a release file into the installation; the programs are executable.
-func write(x sio.IO, p string) ([]byte, error) {
+func write(x doorset.IO, p string) ([]byte, error) {
 	b, err := content(x, p)
 	if err == nil {
 		err = x.Files.Write(x.Install+"/"+p, b, files.Installer)
@@ -224,7 +225,7 @@ func write(x sio.IO, p string) ([]byte, error) {
 }
 
 // put writes the release files of a component into the installation and records them in the lock.
-func put(x sio.IO, l *lock, name string) error {
+func put(x doorset.IO, l *lock, name string) error {
 	ps := owned(x, name)
 	if name == "se" { // a file that a side tool has no more would be built with it
 		if _, err := sideTools(x); err != nil {
@@ -245,7 +246,7 @@ func put(x sio.IO, l *lock, name string) error {
 }
 
 // rebuilt gives the files of SE whose release content differs from the lock: another build of the same release.
-func rebuilt(x sio.IO, l lock) ([]string, error) {
+func rebuilt(x doorset.IO, l lock) ([]string, error) {
 	var out []string
 	for _, p := range owned(x, "se") {
 		b, err := content(x, p)
@@ -260,7 +261,7 @@ func rebuilt(x sio.IO, l lock) ([]string, error) {
 }
 
 // dropTools removes the installed files of the side tools but those of keep.
-func dropTools(x sio.IO, l *lock, keep []string) error {
+func dropTools(x doorset.IO, l *lock, keep []string) error {
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
 		if strings.HasPrefix(p, toolsDir) && !slices.Contains(keep, p) {
 			if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
@@ -273,7 +274,7 @@ func dropTools(x sio.IO, l *lock, keep []string) error {
 }
 
 // drop removes the files of a component from the installation and the lock.
-func drop(x sio.IO, l *lock, name string) error {
+func drop(x doorset.IO, l *lock, name string) error {
 	for _, p := range owned(x, name) {
 		if err := x.Files.Remove(x.Install+"/"+p, files.Installer); err != nil {
 			return err
@@ -297,7 +298,7 @@ func drop(x sio.IO, l *lock, name string) error {
 
 // setup is one run of `RUNME setup`: the modules, the terminal and the stream for progress lines.
 type setup struct {
-	x        sio.IO
+	x        doorset.IO
 	t        cli.Term
 	progress io.Writer
 	l        lock
@@ -310,7 +311,7 @@ type setup struct {
 
 // Ready installs SE with no session at the end, for a command that starts one itself (RUNME showcase). A machine that has
 // SE keeps it as it is, and nothing is said.
-func Ready(x sio.IO, t cli.Term, progress io.Writer, tags Tags) cli.Answer {
+func Ready(x doorset.IO, t cli.Term, progress io.Writer, tags Tags) cli.Answer {
 	if l, err := readLock(x); err == nil && l.SE != "" {
 		return cli.Result("")
 	}
@@ -333,7 +334,7 @@ inputs of install and upgrade:
   --new-port                             let the local door of SE take another port`
 
 // Setup is `RUNME setup <install|upgrade|list|repair|remove>` (C21), or its help.
-func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer, tags Tags) cli.Answer {
+func Setup(x doorset.IO, args []string, t cli.Term, progress io.Writer, tags Tags) cli.Answer {
 	if len(args) == 0 || slices.Contains(args, "-h") || slices.Contains(args, "--help") { // before the lock: help works on a broken one
 		return cli.Result(help)
 	}
@@ -791,7 +792,7 @@ func (s *setup) removePackage(name string) error {
 
 // offPath says how a person gets se in a terminal whose PATH does not have it; "" where it has. The agents find SE without it, and
 // SE changes no file of the person's shell.
-func offPath(x sio.IO) string {
+func offPath(x doorset.IO) string {
 	bin, at := strings.ReplaceAll(x.Install, `\`, "/")+"/bin", strings.ReplaceAll(x.Env["PATH"], `\`, "/")
 	if at == "" || strings.Contains(strings.ToLower(at+";"), strings.ToLower(bin)) {
 		return ""
@@ -939,7 +940,7 @@ func (s *setup) goes() string {
 const hubWait = 15 * time.Second
 
 // ended waits until no hub holds the lock in its runtime folder.
-func ended(x sio.IO) {
+func ended(x doorset.IO) {
 	door, ok := gate.As[interface {
 		TryLock(path string) (unlock func(), held bool, err error)
 	}](x.OS, gate.Call{Thing: "installation", Name: "TryLock"})
@@ -969,7 +970,7 @@ func ended(x sio.IO) {
 // Verify gives what of the installation is not in force (C01 installed.verify, C25 use 3): the installed files
 // that differ from the lockfile, and each harness where the shell door is not registered. None with no
 // installation.
-func Verify(x sio.IO) []string {
+func Verify(x doorset.IO) []string {
 	l, err := readLock(x)
 	if err != nil {
 		return []string{"cannot read the lockfile (" + err.Error() + ")"}
@@ -990,7 +991,7 @@ func Verify(x sio.IO) []string {
 }
 
 // differs gives the installed files that are missing or differ from the lockfile, sorted.
-func differs(x sio.IO, l lock) []string {
+func differs(x doorset.IO, l lock) []string {
 	var out []string
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
 		if b, err := x.Files.Read(x.Install + "/" + p); err != nil || sum(b) != l.Files[p] {

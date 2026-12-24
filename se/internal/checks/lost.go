@@ -9,7 +9,8 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/items"
 )
 
@@ -29,13 +30,13 @@ type Span struct {
 // LostInJoins gives what the joins of the span lost. A join says that a loss is on purpose when its message, or that of a later commit
 // of the span, has the name of the thing. In a shallow clone it brings the missing commits from the remote ("" for none); left is the
 // number of the joins for which it could not, and which are not compared.
-func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
+func LostInJoins(x doorset.IO, s Span) (found []Finding, left int, err error) {
 	but := ""
 	if s.New {
 		but = s.Remote
 	}
-	var joins []sio.Join
-	err = sio.Deepened(x.VCS, s.Remote, func() (cut []string, err error) { // with no way to the remote, the joins that are whole here are compared
+	var joins []vcport.Join
+	err = vcport.Deepened(x.VCS, s.Remote, func() (cut []string, err error) { // with no way to the remote, the joins that are whole here are compared
 		joins, err = x.VCS.Joins(s.From, s.To, but, thingAt)
 		for _, j := range joins {
 			cut = append(cut, j.Cut...)
@@ -64,7 +65,7 @@ func LostInJoins(x sio.IO, s Span) (found []Finding, left int, err error) {
 		for _, l := range j.Lost {
 			_, name, _ := strings.Cut(l.Name, " ")
 			item, _, _ := strings.Cut(name, ".")
-			whole := strings.HasPrefix(l.Name, "facet ") && slices.ContainsFunc(j.Lost, func(o sio.Loss) bool { return o.Name == "item "+item })
+			whole := strings.HasPrefix(l.Name, "facet ") && slices.ContainsFunc(j.Lost, func(o vcport.Loss) bool { return o.Name == "item "+item })
 			if whole || names(said, name) { // an item that went took its facets with it
 				continue
 			}
@@ -91,7 +92,7 @@ var (
 	entryAt = regexp.MustCompile(`(?:^|[\s{])(name|key|topic): ["']?([^,"'}#]+)`)
 )
 
-// thingAt gives the thing that a line of the file p defines (sio.Names): a test, an item, a facet of it, a case, or an entry of a module
+// thingAt gives the thing that a line of the file p defines (vcport.Names): a test, an item, a facet of it, a case, or an entry of a module
 // manifest.
 func thingAt(p, line string) (name, words string) {
 	switch {

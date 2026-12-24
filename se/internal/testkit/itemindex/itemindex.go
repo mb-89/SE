@@ -9,6 +9,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/statedir"
+	"se/internal/io/vcport"
 	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -16,13 +17,13 @@ import (
 
 // Serve answers vc/read, when no other part does, and the requests of items on h, over the files f and the Git g. It
 // watches no files: each ask reads what Git says changed.
-func Serve(t testing.TB, h sio.Hub, f sio.Files, g sio.VersionControl) {
+func Serve(t testing.TB, h sio.Hub, f sio.Files, g vcport.VersionControl) {
 	t.Helper()
 	Follow(t, h, f, g, clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)), nil)
 }
 
 // Follow is Serve with an index that starts at once and follows the files through src, on the clock c.
-func Follow(t testing.TB, h sio.Hub, f sio.Files, g sio.VersionControl, c sio.Clock, src sio.Watcher) {
+func Follow(t testing.TB, h sio.Hub, f sio.Files, g vcport.VersionControl, c sio.Clock, src sio.Watcher) {
 	t.Helper()
 	must := func(err error) {
 		t.Helper()

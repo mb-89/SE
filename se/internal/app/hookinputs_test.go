@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	sentinelpart "se/internal/sentinel/part"
 	"slices"
 	"strings"
@@ -97,7 +99,7 @@ func TestAHookRowReadsTheSameOnALargeProject(t *testing.T) {
 				works[row] = map[string]bool{}
 			}
 			for _, on := range []struct {
-				x   sio.IO
+				x   doorset.IO
 				sum map[string]int
 			}{{young, small}, {old, large}} {
 				got, worked := runRow(t, row, s, on.x)
@@ -133,7 +135,7 @@ func TestAHookRowReadsTheSameOnALargeProject(t *testing.T) {
 
 // runRow runs one hook row on the event s in the project x, as the harness does. It gives what the row read, and
 // whether it did work: an answer or a write.
-func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int, bool) {
+func runRow(t *testing.T, row resolve.Hook, s sample, x doorset.IO) (map[string]int, bool) {
 	t.Helper()
 	if err := x.Files.Remove(".se/sessions/s.yaml", "settings"); err != nil { // the settings of the sample before
 		t.Fatal(err)
@@ -150,7 +152,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := sentinelpart.Sentinel(p, nil, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := sentinelpart.Sentinel(p, nil, func(string) (doorset.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +163,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	defer stop()
 	b := bridgehead.Bridge{At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
-			return PromptText(func() sio.IO { return x }, chat, prompt)
+			return PromptText(func() doorset.IO { return x }, chat, prompt)
 		}, Work: func(ev sio.Event, env map[string]string) sio.Answer {
 			y := x
 			y.Env = env
@@ -180,7 +182,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 
 // project gives a project of the size: so many open findings, commits, lines of the op log and entries of the
 // transcript of the chat s.
-func project(t *testing.T, size int) sio.IO {
+func project(t *testing.T, size int) doorset.IO {
 	t.Helper()
 	x, tree := world(t, true)
 	_ = tree.Seed("docs/a.md", []byte("# A\n\nThis sentence has too many words, for it goes on and on and says the same thing again and again, "+
@@ -208,7 +210,7 @@ func project(t *testing.T, size int) sio.IO {
 	return x
 }
 
-// reads counts what a hook reads through the interfaces of sio.IO, by the parts that grow, and notes a write.
+// reads counts what a hook reads through the interfaces of doorset.IO, by the parts that grow, and notes a write.
 type reads struct {
 	mu    sync.Mutex
 	read  map[string]int
@@ -228,7 +230,7 @@ func (m *reads) write() {
 }
 
 // over gives x with the meter around its files, history, harness and hub.
-func (m *reads) over(x sio.IO) sio.IO {
+func (m *reads) over(x doorset.IO) doorset.IO {
 	x.Files, x.VCS, x.Harness, x.Hub = meterFiles{x.Files, m}, meterVCS{x.VCS, m}, meterHarness{x.Harness, m}, meterHub{x.Hub, m}
 	return x
 }
@@ -266,7 +268,7 @@ func (f meterFiles) Append(p, line, by string) error {
 }
 
 type meterVCS struct {
-	sio.VersionControl
+	vcport.VersionControl
 	m *reads
 }
 
@@ -335,7 +337,7 @@ func (p meterPort) Change(name string, groups []string, fn func([]msg.Message) (
 
 // asked counts the compares of the files with an older commit: each starts programs.
 type asked struct {
-	sio.VersionControl
+	vcport.VersionControl
 	n int
 }
 
@@ -422,7 +424,7 @@ func TestTheOldSettingsCommandNamesTheNew(t *testing.T) {
 			t.Errorf("se %v: %d %q", args, code, errs)
 		}
 	}
-	open := func() sio.IO { return x }
+	open := func() doorset.IO { return x }
 	if got, ok := PromptText(open, "s", "/se-config set learn.retro_every 7"); !ok || !strings.HasPrefix(got, "/se-config is gone; ") || !strings.Contains(got, "/se:cfg") {
 		t.Errorf("in a chat: %q %v", got, ok)
 	}

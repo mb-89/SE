@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"se/internal/cli"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 )
 
 // CK3.5: se check --cost gives the time of each rule with what it found, the dearest first, and keeps nothing.
@@ -36,16 +36,16 @@ func TestCostOfTheRules(t *testing.T) {
 
 // The two rules of the issue references read a file in one go, and an edit between two reads counts.
 func TestIssueReferencesAreReadOnce(t *testing.T) {
-	run := newRun(sio.IO{})
+	run := newRun(doorset.IO{})
 	defers, bare := issueRefs("issuerefs.defers"), issueRefs("issuerefs.bare")
 	text := []byte("See #12.\n")
-	defers(sio.IO{}, run, "a.md", text)
+	defers(doorset.IO{}, run, "a.md", text)
 	first := run.refs.found
-	bare(sio.IO{}, run, "a.md", text)
+	bare(doorset.IO{}, run, "a.md", text)
 	if len(first) == 0 || &run.refs.found[0] != &first[0] {
 		t.Errorf("the second rule read the file again: %+v, %+v", first, run.refs.found)
 	}
-	if bare(sio.IO{}, run, "a.md", []byte("This has words of its own.\n")); len(run.refs.found) != 0 {
+	if bare(doorset.IO{}, run, "a.md", []byte("This has words of its own.\n")); len(run.refs.found) != 0 {
 		t.Errorf("the text of before the edit counts: %+v", run.refs.found)
 	}
 }

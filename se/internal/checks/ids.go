@@ -5,14 +5,14 @@ import (
 	"strings"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/vc"
 )
 
 // duplicateID is chk-025 (VC2.5 U5): two Markdown files of the project hold one ID. Two machines or branches that
 // never met can draw one ID; the check finds it when their work meets. The finding is on the newer file, by its
 // first commit: that one gets a new ID. The item index says which files hold it.
-func duplicateID(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func duplicateID(_ doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	id := vc.ItemID(b)
 	if id == "" {
 		return nil
@@ -30,7 +30,7 @@ func duplicateID(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 // notTaken is chk-026 (VC2.6 I5): an item ID of a known prefix that the ID service did not give on this machine.
 // It checks the files changed since HEAD only: a committed file was checked when it changed, and another machine's
 // IDs are in its own ledger. With no ledger (se id never ran here), nothing is checked.
-func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
+func notTaken(x doorset.IO, t *checkRun, p string, b []byte) []Finding {
 	ledger, changed := t.idState(x)
 	if ledger == nil || !changed[p] {
 		return nil
@@ -51,7 +51,7 @@ func notTaken(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 
 // idState gives the ledger of taken IDs (nil when there is none) and the files changed since HEAD, read once per
 // run (CK1.6).
-func (t *checkRun) idState(x sio.IO) (map[string]bool, map[string]bool) {
+func (t *checkRun) idState(x doorset.IO) (map[string]bool, map[string]bool) {
 	if !t.idRead {
 		t.idRead = true
 		var err error

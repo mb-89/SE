@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -152,7 +153,7 @@ func TestSentinelFlowWithNoDefaultBranch(t *testing.T) {
 }
 
 // alone is a project that se-flow manages, in a clone with the branch work/12 only.
-func alone(t *testing.T) sio.IO {
+func alone(t *testing.T) doorset.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_, _ = tree.Seed("se.yaml", []byte("{}\n")), tree.Seed(state.FlowTool, []byte("the tool"))
@@ -161,7 +162,7 @@ func alone(t *testing.T) sio.IO {
 	if _, err := g.CommitAll("first", true); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 }
 

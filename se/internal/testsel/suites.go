@@ -8,7 +8,8 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
 )
 
 // ioSuitesPath keeps, per I/O module, the hash of its files at the last pass of its suite against the real module
@@ -19,9 +20,9 @@ const (
 )
 
 // IOStale says whether the I/O module's files (its folder: code, contract suite) differ from the hash of its last
-// real pass (F39). With no pass kept, nobody knows: sio.NotChecked.
-func IOStale(x sio.IO, module, folder string) (bool, error) {
-	not := sio.NotChecked{Input: ioSuitesPath, Remedy: "run the suite of " + module + " against the real module, and keep its hash in " + ioSuitesPath}
+// real pass (F39). With no pass kept, nobody knows: notchecked.NotChecked.
+func IOStale(x doorset.IO, module, folder string) (bool, error) {
+	not := notchecked.NotChecked{Input: ioSuitesPath, Remedy: "run the suite of " + module + " against the real module, and keep its hash in " + ioSuitesPath}
 	b, err := x.Files.Read(ioSuitesPath)
 	if err != nil {
 		not.Err = err
@@ -46,7 +47,7 @@ func IOStale(x sio.IO, module, folder string) (bool, error) {
 }
 
 // moduleHash is the hash of the files of the folder in the work tree, each by its path and bytes.
-func moduleHash(x sio.IO, folder string) (string, error) {
+func moduleHash(x doorset.IO, folder string) (string, error) {
 	committed, err := x.VCS.Files("HEAD")
 	if err != nil {
 		return "", err
@@ -66,7 +67,7 @@ func moduleHash(x sio.IO, folder string) (string, error) {
 }
 
 // IOStaleCall is the call E7.io_stale {module, folder} -> true or false (F39).
-func IOStaleCall(x sio.IO, args json.RawMessage) (any, error) {
+func IOStaleCall(x doorset.IO, args json.RawMessage) (any, error) {
 	var a struct{ Module, Folder string }
 	if err := json.Unmarshal(args, &a); err != nil || a.Module == "" || a.Folder == "" {
 		return nil, fmt.Errorf("io_stale needs a module and its folder")

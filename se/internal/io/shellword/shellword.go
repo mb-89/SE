@@ -1,4 +1,5 @@
-package io
+// Package shellword writes a word of a shell.
+package shellword
 
 import "strings"
 

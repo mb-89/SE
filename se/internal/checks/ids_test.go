@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -24,7 +24,7 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := lastPush(sio.IO{Files: tree, VCS: g}); err != nil { // SE looks at the project before the work
+	if _, _, err := lastPush(doorset.IO{Files: tree, VCS: g}); err != nil { // SE looks at the project before the work
 		t.Fatal(err)
 	}
 	if err := g.CheckoutNew("other"); err != nil {
@@ -40,7 +40,7 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	if _, c, err := g.Merge("other", "merge other", nil); err != nil || len(c) != 0 {
 		t.Fatalf("merge: %v, %v", c, err)
 	}
-	x := withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
+	x := withIndex(t, doorset.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
 		Env: map[string]string{"SE_CHAT": "c1"}})
 	a := Check(x, []string{"docs/a.md", "docs/b.md"})
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "docs/b.md:0: chk-025 error (REQ-AAAAA is the ID of docs/a.md too)") ||
@@ -65,7 +65,7 @@ func TestHandMadeIDFinding(t *testing.T) {
 	}
 	_ = tree.Seed("docs/taken.md", []byte("---\nid: "+ids[0]+"\n---\n"))
 	_ = tree.Seed("docs/hand.md", []byte("---\nid: REQ-ABCDE\n---\n"))
-	x := withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
+	x := withIndex(t, doorset.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
 		Env: map[string]string{"SE_CHAT": "c1"}})
 	a := Check(x, []string{"docs/taken.md", "docs/hand.md"})
 	if !strings.Contains(a.Result, "docs/hand.md:0: chk-026 warning (REQ-ABCDE was not taken from the ID service") ||

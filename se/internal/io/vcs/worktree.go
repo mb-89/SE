@@ -7,7 +7,7 @@ import (
 	sio "se/internal/io"
 )
 
-// MergeInto: see sio.VersionControl. git merge-tree computes the merged tree with no checkout; commit-tree and
+// MergeInto: see vcport.VersionControl. git merge-tree computes the merged tree with no checkout; commit-tree and
 // update-ref (with the old id) make the merge commit and move into.
 func (r *Real) MergeInto(branch, into, message string, trailers sio.Trailers) (string, []string, error) {
 	wt, err := r.git("", "worktree", "list", "--porcelain")
@@ -57,7 +57,7 @@ func (r *Real) MergeInto(branch, into, message string, trailers sio.Trailers) (s
 	return id, nil, nil
 }
 
-// SameContent: see sio.VersionControl. On a conflict git gives a tree too, and exit code 1: that tree says nothing.
+// SameContent: see vcport.VersionControl. On a conflict git gives a tree too, and exit code 1: that tree says nothing.
 func (r *Real) SameContent(base, branch string) (bool, error) {
 	want, err := r.git("", "rev-parse", "--verify", "-q", base+"^{tree}")
 	if err != nil {

@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
@@ -24,7 +25,7 @@ import (
 
 // releaseWorld is an SE project on main with commits but no tag, and a release branch at its first commit; the
 // programs fake knows no program.
-func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake) {
+func releaseWorld(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake, *programs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
@@ -38,7 +39,7 @@ func releaseWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *programs.Fake)
 	}
 	_ = g.Checkout("main")
 	p := programs.NewFake()
-	return sio.IO{Files: tree, VCS: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return doorset.IO{Files: tree, VCS: g, Programs: p, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		OS: osdoor.NewFake("linux"), Env: map[string]string{}, Hub: testHub(t)}, tree, g, p
 }
 
@@ -56,7 +57,7 @@ func commit(t *testing.T, tree *files.Fake, g *vcs.Fake, p, msg string) {
 	}
 }
 
-func release(x sio.IO, answer string) (cli.Answer, string) {
+func release(x doorset.IO, answer string) (cli.Answer, string) {
 	var out bytes.Buffer
 	a := Release(x, schema(), cli.Term{In: strings.NewReader(answer), Out: &out})
 	return a, out.String()
@@ -141,7 +142,7 @@ func TestReleaseGivesTheAddressOfItsNotes(t *testing.T) {
 }
 
 // openWarning opens one warning, which no check closes.
-func openWarning(t *testing.T, x sio.IO) {
+func openWarning(t *testing.T, x doorset.IO) {
 	t.Helper()
 	if err := checks.Apply(x, []api.Finding{{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put the main point first"}}); err != nil {
 		t.Fatal(err)

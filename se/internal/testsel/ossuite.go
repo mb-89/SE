@@ -7,7 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/osdoor"
 )
 
@@ -17,7 +17,7 @@ const OSRule = string(errid.TestOs)
 // OSSuite is `se test --suite os` (C19): it runs the OS door's suite against x.OS and gives the finding chk-044:
 // info when every case passes, a warning that names each failed case (F40). testedOn are the operating systems
 // the installed release was tested on.
-func OSSuite(x sio.IO, testedOn []string) (api.Finding, error) {
+func OSSuite(x doorset.IO, testedOn []string) (api.Finding, error) {
 	if x.OS == nil {
 		return api.Finding{}, errors.New("no OS door")
 	}
@@ -35,7 +35,7 @@ func OSSuite(x sio.IO, testedOn []string) (api.Finding, error) {
 }
 
 // OSSuiteCall is the call E7.os_suite {tested_on} (C19): the finding of OSSuite.
-func OSSuiteCall(x sio.IO, args json.RawMessage) (any, error) {
+func OSSuiteCall(x doorset.IO, args json.RawMessage) (any, error) {
 	var a struct {
 		TestedOn []string `json:"tested_on"`
 	}

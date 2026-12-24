@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -28,12 +29,12 @@ func Git(mem *files.Memory, top string) *vcs.Real {
 }
 
 // IO gives the I/O modules of the workspace at top but for the programs, and whether it is an SE project.
-func IO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
+func IO(mem *files.Memory, env map[string]string, top string) (doorset.IO, bool) {
 	fs := Disk(mem, env, top)
 	if !sio.IsProject(fs) {
-		return sio.IO{}, false
+		return doorset.IO{}, false
 	}
-	return sio.IO{Files: fs, VCS: Git(mem, top), Clock: clock.Real{},
+	return doorset.IO{Files: fs, VCS: Git(mem, top), Clock: clock.Real{},
 		Harness: harness.NewReal(top, env), Env: env, Dir: top}, true
 }
 
@@ -44,8 +45,8 @@ func ModulesDir(env map[string]string) string { return sio.Home(env) + "/.se/" +
 func Modules(env map[string]string) fs.FS { return files.Folder(ModulesDir(env)) }
 
 // Installation gives the files of the installation of the user of env.
-func Installation(env map[string]string) sio.IO {
+func Installation(env map[string]string) doorset.IO {
 	home := sio.Home(env)
-	return sio.IO{Home: home, Install: home + "/.se",
+	return doorset.IO{Home: home, Install: home + "/.se",
 		Files: files.Real{Root: home, Rules: files.Rules{Install: home + "/.se", Home: home}, Clock: clock.Real{}}}
 }

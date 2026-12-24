@@ -3,12 +3,12 @@ package land
 import (
 	"fmt"
 	"se/internal/api"
+	"se/internal/io/doorset"
 	"strings"
 	"testing"
 
 	"se/internal/cli"
 	"se/internal/derived"
-	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 )
@@ -25,8 +25,8 @@ func TestEachPushLooksAtTheFilesOfItsCommits(t *testing.T) {
 	for i := range 6 {
 		pictures[fmt.Sprintf("img/%d.bin", i)] = "\x00" + strings.Repeat("a", 300<<10)
 	}
-	ways := map[string]func(x sio.IO, g *vcs.Fake) cli.Answer{
-		"se push": func(x sio.IO, _ *vcs.Fake) cli.Answer { return Push(x, schema(), "") },
+	ways := map[string]func(x doorset.IO, g *vcs.Fake) cli.Answer{
+		"se push": func(x doorset.IO, _ *vcs.Fake) cli.Answer { return Push(x, schema(), "") },
 	}
 	for name, c := range map[string]struct {
 		files      map[string]string

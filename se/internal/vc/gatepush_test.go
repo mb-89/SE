@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -102,7 +102,7 @@ func TestKilledSessionLosesNothing(t *testing.T) {
 	PushGate(a, "G1")
 	before := far(t, a, "wp-3")
 	s2 := step(t, a, tree, "S2")
-	var again sio.VersionControl = a // the session stops; a new one opens the same repository
+	var again vcport.VersionControl = a // the session stops; a new one opens the same repository
 	log, err := again.Log("HEAD")
 	if err != nil || log[0].ID != s2 {
 		t.Fatalf("after the stop: %v %v", log, err)

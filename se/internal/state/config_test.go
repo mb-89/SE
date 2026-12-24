@@ -2,6 +2,8 @@ package state
 
 import (
 	"errors"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/testkit/fivesteps"
 	"slices"
 	"strings"
@@ -22,7 +24,7 @@ import (
 var schema = Schema{"rule.chk-031.level": "error", "rule.chk-035.level": "error", "learn.retro_every": 20}
 
 // project is an SE project whose se.yaml at HEAD sets rule.chk-031.level, on the branch.
-func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
+func project(t *testing.T, branch string) (doorset.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
@@ -39,7 +41,7 @@ func project(t *testing.T, branch string) (sio.IO, *files.Fake, *vcs.Fake) {
 			t.Fatal(err)
 		}
 	}
-	return sio.IO{Files: tree, VCS: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
+	return doorset.IO{Files: tree, VCS: g, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil), Env: map[string]string{}}, tree, g
 }
 
 // startEvent gives a session start of the source, as Claude Code sends it.
@@ -170,7 +172,7 @@ func TestStartInAForeignProject(t *testing.T) {
 }
 
 // unread is a repository whose history cannot be read.
-type unread struct{ sio.VersionControl }
+type unread struct{ vcport.VersionControl }
 
 func (unread) Newest(string, int) ([]sio.Commit, error) { return nil, errors.New("git broke") }
 

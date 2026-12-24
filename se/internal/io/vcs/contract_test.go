@@ -15,6 +15,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/resolve"
 )
@@ -22,7 +23,7 @@ import (
 // rig is one git module on a repository with one commit ("start") on main, and the ways a test changes the world.
 // Its commits carry the author and the date of the rig.
 type rig struct {
-	g      sio.VersionControl
+	g      vcport.VersionControl
 	id     sio.Identity // the identity door, beside the module
 	author string
 	write  func(path, text string)
@@ -32,13 +33,13 @@ type rig struct {
 	remote func(name string) string // a bare remote that takes pushes; it gives its URL
 	// outside commits the file with the text as another git process would (not through the module)
 	outside func(path, text, message string)
-	refuse  func(name, reason string)             // a bare remote whose pre-receive hook refuses
-	norepo  func(t *testing.T) sio.VersionControl // the module on a folder that is not a repository
-	config  func(key, value string)               // git config in the repository
-	stage   func(path string)                     // git add of the path (the fake: Fake.Stage)
-	orphan  func(name string)                     // a new branch with no commit, checked out
-	join    func(ref string) string               // a merge of ref, whose history is another one: its id
-	head    func(remote, branch string)           // the branch the remote's HEAD names (origin/HEAD)
+	refuse  func(name, reason string)                // a bare remote whose pre-receive hook refuses
+	norepo  func(t *testing.T) vcport.VersionControl // the module on a folder that is not a repository
+	config  func(key, value string)                  // git config in the repository
+	stage   func(path string)                        // git add of the path (the fake: Fake.Stage)
+	orphan  func(name string)                        // a new branch with no commit, checked out
+	join    func(ref string) string                  // a merge of ref, whose history is another one: its id
+	head    func(remote, branch string)              // the branch the remote's HEAD names (origin/HEAD)
 	// refs gives every ref by its full name with the commit it names, tags peeled (git for-each-ref)
 	refs func() map[string]string
 	// far gives the commit messages of a branch on the remote's side (the bare repository), newest first; false
@@ -57,7 +58,7 @@ type rig struct {
 	// tagElsewhere is another worker's tag on the remote's main, pushed there not through the module
 	tagElsewhere func(remote, name string)
 	// clone is a new machine: a clone of the remote's repository (git clone), as a module of its own
-	clone func(remote string) sio.VersionControl
+	clone func(remote string) vcport.VersionControl
 }
 
 // date is the date of the rig's commits.
@@ -110,7 +111,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if _, sent, err := r.g.Outgoing("https://github.com/o/r.git", "HEAD", 0, nil); err != nil || len(sent) != 3 {
 			t.Errorf("to an unknown place: %d commits, %v; want the whole history", len(sent), err)
 		}
-		if at, _, err := r.g.Outgoing("origin", "HEAD", 10, nil); !errors.Is(err, sio.ErrTooMuch) || len(at) != 1 {
+		if at, _, err := r.g.Outgoing("origin", "HEAD", 10, nil); !errors.Is(err, vcport.ErrTooMuch) || len(at) != 1 {
 			t.Errorf("with a limit: %v %v; want ErrTooMuch and the address", at, err)
 		}
 		if _, sent, err := r.g.Outgoing("origin", "refs/tags/v1", 0, nil); err != nil || len(sent) != 3 || sent[0].Message != "the message of v1" {
@@ -737,7 +738,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 	})
 	t.Run("a hook of SE", func(t *testing.T) {
 		r := make(t)
-		set := func(g sio.VersionControl, name, script string) (string, error) {
+		set := func(g vcport.VersionControl, name, script string) (string, error) {
 			others, err := g.SetHooks(script, name)
 			return others[name], err
 		}
@@ -1159,11 +1160,11 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		other := r.elsewhere("origin", "main", "other worker")
 		mine(t, r, "m.md")
 		err := r.g.PushWithLease("origin", "main", seen)
-		var moved *sio.Moved
+		var moved *vcport.Moved
 		if !errors.As(err, &moved) {
 			t.Fatalf("want *Moved, got %v", err)
 		}
-		if *moved != (sio.Moved{Remote: "origin", Branch: "main", Now: other}) {
+		if *moved != (vcport.Moved{Remote: "origin", Branch: "main", Now: other}) {
 			t.Errorf("moved %+v, want now %s", *moved, other)
 		}
 		if far, _ := r.far("origin", "main"); len(far) != 2 || far[0] != "other worker" {
@@ -1178,8 +1179,8 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatal(err)
 		}
 		err := r.g.PushWithLease("origin", "main", other)
-		var moved *sio.Moved
-		if !errors.Is(err, sio.ErrNotMerged) || errors.As(err, &moved) {
+		var moved *vcport.Moved
+		if !errors.Is(err, vcport.ErrNotMerged) || errors.As(err, &moved) {
 			t.Errorf("the lease matched but main does not hold it: want ErrNotMerged, got %v", err)
 		}
 		if far, _ := r.far("origin", "main"); len(far) != 2 || far[0] != "other worker" {
@@ -1223,7 +1224,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		}
 		mine(t, r, "w2.md")
 		err := r.g.PushWithLease("origin", "w1", "")
-		var moved *sio.Moved
+		var moved *vcport.Moved
 		if !errors.As(err, &moved) || moved.Now != l[0].ID {
 			t.Errorf("want *Moved at %s, got %v", l[0].ID, err)
 		}
@@ -1235,7 +1236,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r := make(t)
 		r.refuse("origin", "pushes are closed today")
 		err := r.g.PushWithLease("origin", "main", "")
-		var moved *sio.Moved
+		var moved *vcport.Moved
 		if err == nil || errors.As(err, &moved) || !strings.Contains(err.Error(), "pushes are closed today") {
 			t.Fatalf("got %v", err)
 		}
@@ -1251,7 +1252,7 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		if err == nil {
 			t.Fatal("a push that is not a fast-forward passed")
 		}
-		var moved *sio.Moved
+		var moved *vcport.Moved
 		if errors.As(err, &moved) {
 			t.Errorf("a plain push keeps the remote's text (C26), got %v", err)
 		}
@@ -1656,7 +1657,7 @@ func TestFake(t *testing.T) {
 					t.Fatal(err)
 				}
 			},
-			norepo: func(*testing.T) sio.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
+			norepo: func(*testing.T) vcport.VersionControl { return NewFake(files.NewFake(files.Rules{})) },
 			config: func(key, value string) { _ = f.SetConfig(key, value) },
 			stage:  f.Stage,
 			orphan: func(b string) { _ = f.Init(b) },
@@ -1713,7 +1714,7 @@ func TestFake(t *testing.T) {
 				b := f.Bare(url)
 				b.Tags[name] = b.Refs["main"]
 			},
-			clone: func(remote string) sio.VersionControl {
+			clone: func(remote string) vcport.VersionControl {
 				url, _ := f.RemoteURL(remote)
 				c, err := f.Clone(url, files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}))
 				if err != nil {
@@ -1798,7 +1799,7 @@ func realSuite(t *testing.T, env []string) {
 					t.Fatal(err)
 				}
 			},
-			norepo: func(t *testing.T) sio.VersionControl { return real(t, &Real{Dir: t.TempDir()}) },
+			norepo: func(t *testing.T) vcport.VersionControl { return real(t, &Real{Dir: t.TempDir()}) },
 			config: func(k, v string) { sh(dir, "config", k, v) },
 			stage:  func(p string) { sh(dir, "add", "--", p) },
 			orphan: func(n string) { sh(dir, "checkout", "-q", "--orphan", n); sh(dir, "rm", "-q", "-r", "-f", ".") },
@@ -1872,7 +1873,7 @@ func realSuite(t *testing.T, env []string) {
 				sh(w, "tag", "-a", "-m", name, name)
 				sh(w, "push", "-q", "origin", name)
 			},
-			clone: func(remote string) sio.VersionControl {
+			clone: func(remote string) vcport.VersionControl {
 				w := filepath.Join(t.TempDir(), "clone")
 				sh(d, "clone", "-q", "-b", "main", filepath.Join(d, remote+".git"), w)
 				return real(t, &Real{Dir: w, Env: env})

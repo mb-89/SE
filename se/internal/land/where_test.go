@@ -10,6 +10,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
 )
@@ -151,7 +152,7 @@ func TestPrePushWithAFault(t *testing.T) {
 			}
 		}, inLand)
 	}
-	faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+	faults.Command(t, func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 		x, _, g := world(t)
 		x.Install = "/se"
 		return x, func(cli.Answer) error {
@@ -160,7 +161,7 @@ func TestPrePushWithAFault(t *testing.T) {
 			}
 			return nil
 		}
-	}, func(x sio.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) }, inLand)
+	}, func(x doorset.IO) cli.Answer { return PrePush(x, schema(), []string{"--on"}, nil) }, inLand)
 }
 
 // The sentinel lets a push by hand to main through only where se push cannot do it: to another repository than the one of se push.
@@ -189,7 +190,7 @@ func TestAPushThatSePushCannotDo(t *testing.T) {
 func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 	asks := regexp.MustCompile(`waits for the bless[\s\S]*git push origin [0-9a-f]{40}:refs/heads/work/release-0\.1\.0,`)
 	for _, blessed := range []bool{false, true} {
-		faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+		faults.Command(t, func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 			var s *shop
 			var h *hosted
 			if blessed {
@@ -216,7 +217,7 @@ func TestTheQuestionAndTheBlessWithAFault(t *testing.T) {
 				}
 				return nil
 			}
-		}, func(x sio.IO) cli.Answer { a, _ := byAgent(x); return a }, inLand)
+		}, func(x doorset.IO) cli.Answer { a, _ := byAgent(x); return a }, inLand)
 	}
 }
 

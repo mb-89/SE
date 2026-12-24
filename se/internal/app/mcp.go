@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
@@ -21,7 +22,7 @@ import (
 // projectOf gives the project of a call of the agent for the command words, in the folder of x above several: the one called
 // name, as the call or the hook says, else the one that cli.ActOf gives with no memory of the session. open keeps those that a
 // call opened: each has one hub for the session.
-func projectOf(x sio.IO, name string, words []string, open map[string]mcp.Project) (mcp.Project, error) {
+func projectOf(x doorset.IO, name string, words []string, open map[string]mcp.Project) (mcp.Project, error) {
 	if name != "" {
 		words = slices.Concat([]string{cli.InOption, name}, words)
 	}
@@ -48,7 +49,7 @@ func projectOf(x sio.IO, name string, words []string, open map[string]mcp.Projec
 // serveMCP is `se mcp` (C28 use 3): the agent tools of the manifests as an MCP server on stdin and stdout (RG1.3).
 // se mcp is the server, not a tool. The harness starts it, so the session is the one its environment names. It answers
 // no request itself: the daemon's parts do (answers.go), once for every open session.
-func serveMCP(x sio.IO, args []string, t cli.Term) cli.Answer {
+func serveMCP(x doorset.IO, args []string, t cli.Term) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse(errid.CliUsage, "se mcp takes no arguments", "se mcp, started by the harness as an MCP server")
 	}

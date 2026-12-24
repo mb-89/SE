@@ -170,7 +170,7 @@ func (h *Hub) Forwarded() sio.HubPort {
 	return p
 }
 
-// Hub gives a sio.Hub for the element's sio.IO: it opens the port of the instance under test only.
+// Hub gives a sio.Hub for the element's doorset.IO: it opens the port of the instance under test only.
 func (h *Hub) Hub() sio.Hub { return only{h} }
 
 // Clock gives the fake clock of the stamps.

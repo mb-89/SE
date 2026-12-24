@@ -8,7 +8,9 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/state"
 	"se/internal/testkit/faults"
@@ -114,11 +116,11 @@ func TestPublishWithAFault(t *testing.T) {
 				}
 				return work(dir)
 			}
-			plain.Repository = func(dir string) sio.VersionControl { return s.git.Beside(work(dir)) }
+			plain.Repository = func(dir string) vcport.VersionControl { return s.git.Beside(work(dir)) }
 			bad := d.Wrap(plain)
-			bad.Folder = func(dir string) sio.Files { return d.Wrap(sio.IO{Files: plain.Folder(dir), VCS: s.git}).Files }
-			bad.Repository = func(dir string) sio.VersionControl {
-				return d.Wrap(sio.IO{Files: s.down, VCS: plain.Repository(dir)}).VCS
+			bad.Folder = func(dir string) sio.Files { return d.Wrap(doorset.IO{Files: plain.Folder(dir), VCS: s.git}).Files }
+			bad.Repository = func(dir string) vcport.VersionControl {
+				return d.Wrap(doorset.IO{Files: s.down, VCS: plain.Repository(dir)}).VCS
 			}
 			all := func() string {
 				pages := s.bare.Refs["pages"]

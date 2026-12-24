@@ -13,6 +13,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/keep"
 )
 
@@ -123,7 +124,7 @@ func HighRisks(f sio.Files) ([]string, error) {
 
 // cameTrue runs the check of each open entry of the register through sh (C09 use 1): exit 0 means the condition
 // came true, "R1 <entry>" (F22). A check that cannot run is an error that names the entry.
-func cameTrue(x sio.IO, entries []entry) (out []string, err error) {
+func cameTrue(x doorset.IO, entries []entry) (out []string, err error) {
 	for _, e := range entries {
 		if e.Check == "" || e.Closed {
 			continue

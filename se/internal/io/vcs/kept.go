@@ -250,7 +250,7 @@ func (r *Real) id(ref string) (string, error) {
 	return id, err
 }
 
-// Show: see sio.VersionControl. A missing ref or path is ErrNotFound. Each command asks what the project file was at the last push,
+// Show: see vcport.VersionControl. A missing ref or path is ErrNotFound. Each command asks what the project file was at the last push,
 // so that answer is kept for the next program too: a file of a commit that is named by its ID never changes.
 func (r *Real) Show(ref, p string) ([]byte, error) {
 	if !isID(ref) || path.Clean(p) != sio.ProjectFile {
@@ -283,7 +283,7 @@ func (r *Real) show(ref, p string) ([]byte, error) {
 	return b, nil
 }
 
-// Files: see sio.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
+// Files: see vcport.VersionControl. It walks the tree of ref, or of a part of it, through the kept process; a submodule is listed as a
 // path, as `git ls-tree -r` lists it. The list of the last commit is kept, and for a part of a tree the last list of each
 // ref: no process starts for it again.
 func (r *Real) Files(ref string) (out []string, err error) {

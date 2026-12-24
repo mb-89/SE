@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"se/internal/errid"
-	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 )
@@ -27,7 +27,7 @@ func headAsk(t *testing.T, ref string) []byte {
 // T1 (VC1.5, card): head of a branch gives its newest commit's ID, date, author and message, and no files; on the
 // fake, and on a real repository with SE_REAL=1.
 func TestHeadNewestCommit(t *testing.T) {
-	check := func(t *testing.T, v sio.VersionControl, want string) {
+	check := func(t *testing.T, v vcport.VersionControl, want string) {
 		m, err := Serve(v, headAsk(t, "main"))
 		if err != nil {
 			t.Fatal(err)

@@ -19,7 +19,9 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/harness"
+	"se/internal/io/vcport"
 	"se/internal/learn/live"
 	"se/internal/learn/notes"
 	"se/internal/learn/retro"
@@ -149,7 +151,7 @@ type Pushes struct {
 
 // RetroDue says whether a retro is due (F22, E9 b6): `every` pushes to dev or more came after the last retro. Git
 // searches these pushes, and the newest ones tell.
-func (p *Pushes) RetroDue(x sio.IO, every int) (bool, error) {
+func (p *Pushes) RetroDue(x doorset.IO, every int) (bool, error) {
 	if every <= 0 {
 		return false, nil
 	}
@@ -204,7 +206,7 @@ func overhaulWhy(ask Ask, since int, ops []retro.OpLine) string {
 // RunRetro is `se retro` (C31, LN2): it reads the logs since the last retro, measures them, runs the overhaul first
 // when one is due or asked for, and writes the report as an obs vault to .se/retros/retro-<n>. It uses no model, but an
 // overhaul runs the live tests, each a small run of the person's agent (Live). It changes nothing else: what is to change stands in the report. What it cannot read or check, the report names.
-func RunRetro(x sio.IO, ask Ask) (Retro, error) {
+func RunRetro(x doorset.IO, ask Ask) (Retro, error) {
 	now := x.Clock.Now().UTC()
 	clean, err := cleaner(x)
 	if err != nil {
@@ -278,7 +280,7 @@ const packs = ".git/objects/pack"
 
 // repository gives what Git holds packed, and what the commits of the log added and is still there. It
 // reads sizes alone and starts no program.
-func repository(x sio.IO, log []sio.Commit) (out retro.Repo) {
+func repository(x doorset.IO, log []sio.Commit) (out retro.Repo) {
 	names, _ := x.Files.List(packs)
 	for _, n := range names {
 		if path.Ext(n) == ".pack" {
@@ -309,12 +311,12 @@ func repository(x sio.IO, log []sio.Commit) (out retro.Repo) {
 
 // commitsSince gives the commits since from. A shallow clone brings what it lacks of them first, as a push does for its joins; whole is
 // the time from which they are all there when the remote does not give them, else zero.
-func commitsSince(g sio.VersionControl, from time.Time) (log []sio.Commit, whole time.Time, remote string, err error) {
+func commitsSince(g vcport.VersionControl, from time.Time) (log []sio.Commit, whole time.Time, remote string, err error) {
 	_, remote, _ = g.DefaultBranch()
 	if rs, _ := g.Remotes(); remote == "" && len(rs) == 1 { // a clone of one branch does not say which the default one is
 		remote = rs[0].Name
 	}
-	err = sio.Deepened(g, remote, func() (cut []string, err error) {
+	err = vcport.Deepened(g, remote, func() (cut []string, err error) {
 		log, err = g.LogSince("HEAD", from)
 		whole = time.Time{}
 		for _, c := range log {
@@ -332,7 +334,7 @@ func commitsSince(g sio.VersionControl, from time.Time) (log []sio.Commit, whole
 
 // readLogs reads the sessions' transcripts, the operation log and the step measures since the last retro. Each log
 // that is not there is named in r. It gives the transcripts, by chat. clean takes the private data out of a text.
-func readLogs(x sio.IO, r *retro.Report, clean func(string) string) map[string][]string {
+func readLogs(x doorset.IO, r *retro.Report, clean func(string) string) map[string][]string {
 	lines, err := logLines(x)
 	switch {
 	case err != nil:
@@ -438,7 +440,7 @@ func elsewhere(log []sio.Commit, chats map[string][]string) []string {
 }
 
 // measures gives the step measures of the sessions since the time from the log, through the hub (LN2.1).
-func measures(x sio.IO, since time.Time) ([]retro.StepMeasure, error) {
+func measures(x doorset.IO, since time.Time) ([]retro.StepMeasure, error) {
 	p, err := learnPort(x)
 	if err != nil {
 		return nil, err
@@ -448,7 +450,7 @@ func measures(x sio.IO, since time.Time) ([]retro.StepMeasure, error) {
 
 // readProject reads what else the retro reports: the RAID register, the tests a release missed, the
 // rules switched off and the leftover branches.
-func readProject(x sio.IO, ask Ask, r *retro.Report) {
+func readProject(x doorset.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
@@ -507,7 +509,7 @@ func loose(f sio.Files) (out []string, err error) {
 }
 
 // readNotes puts the open notes into r, without private data.
-func readNotes(x sio.IO, r *retro.Report, clean func(string) string) {
+func readNotes(x doorset.IO, r *retro.Report, clean func(string) string) {
 	not := func(what string, err error, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: cause(err), Remedy: remedy})
 	}
@@ -545,7 +547,7 @@ func settle(ns []retro.Noted, became map[string]string) (closing []notes.Open, e
 }
 
 // learnPort gives the port of this module on the hub of x.
-func learnPort(x sio.IO) (sio.HubPort, error) {
+func learnPort(x doorset.IO) (sio.HubPort, error) {
 	if x.Hub == nil {
 		return nil, errors.New("this run has no hub")
 	}
@@ -554,7 +556,7 @@ func learnPort(x sio.IO) (sio.HubPort, error) {
 
 // leftover gives the branches whose every commit the default branch holds, and those whose content alone it holds,
 // without the default branch and the one checked out. It removes none (LN2.11).
-func leftover(g sio.VersionControl) (left, squashed []string, err error) {
+func leftover(g vcport.VersionControl) (left, squashed []string, err error) {
 	def, _, err := g.DefaultBranch()
 	if err != nil {
 		return nil, nil, err
@@ -579,7 +581,7 @@ func leftover(g sio.VersionControl) (left, squashed []string, err error) {
 	return left, squashed, err
 }
 
-func setting(x sio.IO, key string) (value any, scope string) {
+func setting(x doorset.IO, key string) (value any, scope string) {
 	var v struct {
 		Value any
 		Scope string
@@ -589,7 +591,7 @@ func setting(x sio.IO, key string) (value any, scope string) {
 }
 
 // switchedOff names each rule switched off in the project (F22): "rule.chk-031.level (project)".
-func switchedOff(x sio.IO, rules []string) []string {
+func switchedOff(x doorset.IO, rules []string) []string {
 	var out []string
 	for _, id := range rules {
 		k := api.LevelKey(id)
@@ -602,7 +604,7 @@ func switchedOff(x sio.IO, rules []string) []string {
 
 // neverFired gives the rules on in the project that have no refusal in the op log and no open finding: what an
 // overhaul proposes to switch off (F25, Q10).
-func neverFired(x sio.IO, rules []string) []string {
+func neverFired(x doorset.IO, rules []string) []string {
 	ls, _ := logLines(x)
 	var open []struct{ Rule string }
 	_ = callInto(x, "E6.open_findings", `{"rule": ""}`, &open)
@@ -618,7 +620,7 @@ func neverFired(x sio.IO, rules []string) []string {
 }
 
 // overBudget names each test with an open note of a budget (F10.a): what it counted, and the budget.
-func overBudget(x sio.IO) []string {
+func overBudget(x doorset.IO) []string {
 	var open []struct{ Path, Cause string }
 	_ = callInto(x, "E6.open_findings", `{"rule": "`+errid.TestBudget.String()+`"}`, &open)
 	var out []string
@@ -632,7 +634,7 @@ func overBudget(x sio.IO) []string {
 const releasesDir = ".se/releases"
 
 // missed names each test a release record lists as missed by the impact check (F22).
-func missed(x sio.IO) []string {
+func missed(x doorset.IO) []string {
 	names, _ := x.Files.List(releasesDir)
 	var out []string
 	for _, name := range names {
@@ -661,7 +663,7 @@ func count(n int, one, more string) string {
 
 // overhaul measures what an overhaul adds (F22.g): the live tests, the hotspots and the rules that never
 // fired, which are the ones that are due to end. It reads the committed files once, for both measures.
-func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *retro.Overhaul {
+func overhaul(x doorset.IO, ask Ask, why string, now time.Time, r *retro.Report) *retro.Overhaul {
 	o := &retro.Overhaul{Why: why, Limits: limits(x), NeverFired: neverFired(x, ask.Rules), OverBudget: overBudget(x)}
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
@@ -714,7 +716,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 }
 
 // limits gives the limits of the hotspots from the settings.
-func limits(x sio.IO) retro.Limits {
+func limits(x doorset.IO) retro.Limits {
 	l := retro.DefaultLimits()
 	for key, to := range map[string]*int{"reach_pct": &l.ReachPct, "cards": &l.Cards, "days": &l.Days, "copy_pct": &l.CopyPct} {
 		v, _ := setting(x, "learn.overhaul_"+key)
@@ -755,7 +757,7 @@ func changes(log []sio.Commit) []retro.Change {
 
 // packages lists the Go packages of the modules that the commits of the window touched: no other module can hold a
 // central file. A module that the Go tool cannot list is an error; the others stay.
-func packages(x sio.IO, t retro.Tree) ([]retro.Package, error) {
+func packages(x doorset.IO, t retro.Tree) ([]retro.Package, error) {
 	if !slices.ContainsFunc(slices.Collect(maps.Keys(t.Files)), func(p string) bool { return path.Base(p) == "go.mod" }) {
 		return nil, nil // no Go here: nothing is missing
 	}
@@ -840,7 +842,7 @@ func listed(module, out string, rel func(string) (string, error)) ([]retro.Packa
 
 // store scrubs the vault with the private check, writes it, lets obs build its page, and writes the record last:
 // a retro that did not finish is no retro.
-func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (Retro, error) {
+func store(x doorset.IO, r retro.Report, now time.Time, clean func(string) string) (Retro, error) {
 	out := Retro{Report: r, Dir: fmt.Sprintf("%s/retro-%d", retrosDir, r.Number)}
 	files := retro.Vault(r)
 	// the folder ignores itself: a report holds the person's notes, and a project may lack the line of its .gitignore
@@ -899,7 +901,7 @@ func Decisions(f sio.Files) (int, []retro.Decision, error) {
 // session brings from its chat, which need no body. Each answer stands in the document with its source. With no
 // answer of the person nothing is written: nobody answers for them. The chapters of the decisions and the page follow
 // the document. page is the report to show again.
-func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page string, err error) {
+func Decide(x doorset.IO, by, body string, said []retro.Said) (out []Outcome, page string, err error) {
 	n, last, err := newest(x.Files)
 	if err != nil {
 		return nil, "", err
@@ -992,7 +994,7 @@ func Decide(x sio.IO, by, body string, said []retro.Said) (out []Outcome, page s
 }
 
 // closeNotes closes the notes whose answer stands in the report: only then a note goes.
-func closeNotes(x sio.IO, closing []notes.Open) error {
+func closeNotes(x doorset.IO, closing []notes.Open) error {
 	if len(closing) == 0 {
 		return nil
 	}
@@ -1015,7 +1017,7 @@ func writeAll(f sio.Files, dir string, files map[string]string) error {
 
 // AddFindings adds the judged findings in text, a YAML list, to the newest retro, and builds its page again (LN2.11,
 // F22.d). It starts no retro and writes only in the folder of that one.
-func AddFindings(x sio.IO, text string) (Retro, error) {
+func AddFindings(x doorset.IO, text string) (Retro, error) {
 	n, last, err := newest(x.Files)
 	if err != nil {
 		return Retro{}, err
@@ -1093,7 +1095,7 @@ func writeRecord(f sio.Files, dir string, r record) error {
 
 // Blessed gives what the session needs for each decision of the retros on this machine that is blessed and not built: no
 // commit since the bless names it in its trailer.
-func Blessed(x sio.IO) []string {
+func Blessed(x doorset.IO) []string {
 	names, err := x.Files.List(retrosDir)
 	if err != nil {
 		return nil
@@ -1128,15 +1130,15 @@ func Blessed(x sio.IO) []string {
 }
 
 // PrivateList gives the list of the private check: the public list, with the person's own at the path of the setting.
-func PrivateList(x sio.IO) (*private.List, error) {
+func PrivateList(x doorset.IO) (*private.List, error) {
 	at, _ := setting(x, private.KeyList)
 	where, _ := at.(string)
-	return private.LoadFrom(x, private.Config{List: where})
+	return private.LoadFrom(x.Files, x.Home, x.Env, private.Config{List: where})
 }
 
 // cleaner gives the function that takes the private data out of a text: the home folder, and all that the private
 // check finds. A text that is cut later goes through it before the cut, as no list knows half a token.
-func cleaner(x sio.IO) (func(string) string, error) {
+func cleaner(x doorset.IO) (func(string) string, error) {
 	list, err := PrivateList(x)
 	if err != nil {
 		return nil, err
@@ -1160,7 +1162,7 @@ const (
 
 // buildPage makes the page of the vault in dir with obs-document and obs-html, where both are installed. It gives the
 // page, or "", and the sentence that says where the report is or how to build its page.
-func buildPage(x sio.IO, dir string) (page, how string) {
+func buildPage(x doorset.IO, dir string) (page, how string) {
 	vault := dir + "/manifest.md"
 	steps := [][]string{{"obs-document", "--source", vault, "--document", dir + "/" + documentFile},
 		{"obs-html", dir + "/" + documentFile, dir + "/" + pageFile, "--style", sio.ObsStyle(x.Env)}}

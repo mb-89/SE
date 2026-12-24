@@ -10,7 +10,7 @@ import (
 // EditableTags gives the setup the editable tags of the clone (ST1.7), as the settings keep them.
 func EditableTags() install.Tags {
 	return install.Tags{Read: settings.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
-		Folders: func(x sio.IO, root string) ([]install.Folder, []*msg.Refusal) {
+		Folders: func(x sio.Clone, root string) ([]install.Folder, []*msg.Refusal) {
 			plan := settings.Editable(x, root)
 			var out []install.Folder
 			for _, it := range plan.Items {

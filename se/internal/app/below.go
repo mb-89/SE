@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/state"
 	"se/internal/work"
@@ -26,7 +27,7 @@ type part struct {
 // that project judged the call. The words of a project are its own: a path counts from its top. alone: the command is for one
 // project, and why says why this one. The answer is a refusal when nobody knows which. No parts and no answer: the command
 // works where it stands, as in a project.
-func below(x sio.IO, in string, args []string) (ps []part, alone bool, why string, asks *cli.Answer) {
+func below(x doorset.IO, in string, args []string) (ps []part, alone bool, why string, asks *cli.Answer) {
 	refuse := func(cause string, all []string, remedy string) (ps []part, alone bool, why string, asks *cli.Answer) {
 		a := cli.Refuse(errid.CliProjectWhich, cause+strings.Join(all, ", ")+", and se "+args[0]+" is for one of them", remedy)
 		return nil, false, "", &a
@@ -59,7 +60,7 @@ func below(x sio.IO, in string, args []string) (ps []part, alone bool, why strin
 
 // each runs the parts ps, with the name of the project on each line of the answer, but for one alone. It gives the highest
 // exit code.
-func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x sio.IO, alone bool) int {
+func each(ps []part, stdin io.Reader, stdout, stderr io.Writer, x doorset.IO, alone bool) int {
 	code := 0
 	for _, p := range ps {
 		out, errs := stdout, stderr

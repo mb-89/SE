@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/learn/notes"
 	"se/internal/learn/retro"
 	"se/internal/msg"
 )
 
 // session gives the words of the person as the session of their chat brings them.
-func session(x sio.IO, words string) []retro.Said {
+func session(x doorset.IO, words string) []retro.Said {
 	return []retro.Said{{Body: words, At: x.Clock.Now()}}
 }
 

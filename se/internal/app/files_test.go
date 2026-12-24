@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -23,7 +23,7 @@ func TestAFileOfACommandIsFromItsFolder(t *testing.T) {
 	} {
 		h := hubkit.New(t, "shell")
 		h.Script(hubkit.Call{Name: "pages/form", Reply: json.RawMessage(`{"answer": {"type": "answer", "v": 1, "text": "Saved 1 answer in docs/new.md."}}`)})
-		x := sio.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/r"}), Dir: "/r/docs/req",
+		x := doorset.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Repo: "/r"}), Dir: "/r/docs/req",
 			Clock: clock.NewFake(time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)), Env: map[string]string{}, Hub: h.Hub()}
 		var out, errs strings.Builder
 		if code := Run([]string{"form", c.file, "--to", c.to}, strings.NewReader(""), &out, &errs, x); code != 0 {

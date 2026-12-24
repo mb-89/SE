@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/help"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/module"
@@ -19,12 +20,12 @@ import (
 
 // pagesAnswers gives the answers of the module pages.
 func pagesAnswers() app.Answerer {
-	return app.On(pages.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) })
+	return app.On(pages.ModuleName, func(p sio.HubPort, x doorset.IO) (func(), error) { return data.ServeCockpit(p, x.VCS) })
 }
 
 // helpAnswers gives the answers of the module help.
 func helpAnswers() app.Answerer {
-	return app.On(help.ModuleName, func(p sio.HubPort, x sio.IO) (func(), error) { return help.Serve(p, x.Files) })
+	return app.On(help.ModuleName, func(p sio.HubPort, x doorset.IO) (func(), error) { return help.Serve(p, x.Files) })
 }
 
 // answers is the part that runs the answers as in each workspace the hub opens. They run once, whatever number of sessions

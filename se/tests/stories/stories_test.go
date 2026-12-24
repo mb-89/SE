@@ -16,8 +16,8 @@ import (
 
 	"se/internal/app"
 	"se/internal/install"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
@@ -439,7 +439,7 @@ func typed(ms []*resolve.Manifest, line string) string {
 	case "se/RUNME.cmd":
 		var out bytes.Buffer
 		tree := files.NewFake(files.Rules{})
-		x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+		x := doorset.IO{Files: tree, VCS: vcs.NewFake(tree), Harness: harness.NewFake(nil), Programs: programs.NewFake(), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 		if len(words) == 3 && words[1] == "setup" { // the help of the setup lists its commands
 			if runme.Run([]string{"setup", "-h"}, strings.NewReader(""), &out, &out, x); !strings.Contains(out.String(), "\n  "+words[2]+" ") {
 				return "the setup has no such command: " + out.String()

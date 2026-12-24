@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -28,7 +28,7 @@ uses: {
 `
 
 // gates gives a project of twoGates with the open notes, with the flow tool or not, and the writer of its files.
-func gates(t *testing.T, open map[string]string, flow bool) (x sio.IO, write func(p, text string)) {
+func gates(t *testing.T, open map[string]string, flow bool) (x doorset.IO, write func(p, text string)) {
 	t.Helper()
 	x, tree := worldWith(t, true, false)
 	x.Identity = x.VCS.(*vcs.Fake)
@@ -52,7 +52,7 @@ func gates(t *testing.T, open map[string]string, flow bool) (x sio.IO, write fun
 }
 
 // ends runs `se <step>` and wants it done, with the answer out in the result.
-func ends(t *testing.T, x sio.IO, stdin, step, out string) {
+func ends(t *testing.T, x doorset.IO, stdin, step, out string) {
 	t.Helper()
 	code, got, errs := run(x, stdin, step)
 	if code != 0 || !strings.Contains(got, out) {
@@ -61,7 +61,7 @@ func ends(t *testing.T, x sio.IO, stdin, step, out string) {
 }
 
 // blesses merges the branch of the gate as the flow tool does, once the person blessed its issue.
-func blesses(t *testing.T, x sio.IO, gate string) {
+func blesses(t *testing.T, x doorset.IO, gate string) {
 	t.Helper()
 	ts, err := outputs.Blessed(x.VCS, gate)
 	if err != nil {

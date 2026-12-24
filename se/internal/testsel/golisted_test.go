@@ -12,6 +12,7 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 	"se/internal/items"
 	"se/internal/msg"
@@ -170,7 +171,7 @@ func TestAnEditWithNoGoSaysSo(t *testing.T) {
 }
 
 // pending gives the findings of k for the changed file p.
-func pending(k *Kept, x sio.IO, p string) []api.Finding {
+func pending(k *Kept, x doorset.IO, p string) []api.Finding {
 	found, _ := k.pending(x, p)
 	return found
 }

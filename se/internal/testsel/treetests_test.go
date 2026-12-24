@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 )
 
@@ -136,7 +137,7 @@ func TestAPackageSharesItsPath(t *testing.T) {
 }
 
 // silent is a Git that names no files.
-type silent struct{ sio.VersionControl }
+type silent struct{ vcport.VersionControl }
 
 func (silent) Files(string) ([]string, error) { return nil, vcs.ErrLate }
 

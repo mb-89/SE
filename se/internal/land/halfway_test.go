@@ -11,6 +11,7 @@ import (
 	"se/internal/cli"
 	doors "se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/vcs"
@@ -91,7 +92,7 @@ func (e *ended) Tag(name, message string) (err error) {
 
 // eachEnd runs the command once for each write that it makes, killed there, and then once more. check looks at the world
 // after it.
-func eachEnd(t *testing.T, world func() (sio.IO, *vcs.Fake), command func(x sio.IO) cli.Answer, check func(x sio.IO, g *vcs.Fake, a cli.Answer) error) {
+func eachEnd(t *testing.T, world func() (doorset.IO, *vcs.Fake), command func(x doorset.IO) cli.Answer, check func(x doorset.IO, g *vcs.Fake, a cli.Answer) error) {
 	t.Helper()
 	for at := 1; ; at++ {
 		for _, after := range []bool{false, true} {
@@ -138,26 +139,26 @@ func far(t *testing.T, g *vcs.Fake) *vcs.Bare {
 // serves: Q19.a
 func TestPushEndedHalfWay(t *testing.T) {
 	for _, remote := range []bool{true, false} {
-		eachEnd(t, func() (sio.IO, *vcs.Fake) {
+		eachEnd(t, func() (doorset.IO, *vcs.Fake) {
 			x, tree, g := world(t)
 			if remote {
 				far(t, g)
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, g
-		}, func(x sio.IO) cli.Answer { return Push(x, schema(), "") }, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+		}, func(x doorset.IO) cli.Answer { return Push(x, schema(), "") }, func(x doorset.IO, g *vcs.Fake, a cli.Answer) error {
 			return pushed(x, g, a, remote)
 		})
 	}
 }
 
 func TestReleaseEndedHalfWay(t *testing.T) {
-	eachEnd(t, func() (sio.IO, *vcs.Fake) {
+	eachEnd(t, func() (doorset.IO, *vcs.Fake) {
 		x, tree, g, _ := releaseWorld(t)
 		commit(t, tree, g, "notes/a.txt", "feat: a")
 		far(t, g)
 		return x, g
-	}, func(x sio.IO) cli.Answer {
+	}, func(x doorset.IO) cli.Answer {
 		a, _ := release(x, "y\n")
 		return a
 	}, released("v0.1.0"))
@@ -208,7 +209,7 @@ func TestReleaseEndedWithItsRecordStaged(t *testing.T) {
 }
 
 // half is a push that was killed while it ran the tests, with an uncommitted change of a.md.
-func half(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
+func half(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	x, tree, g := world(t)
 	_ = tree.Seed("a.md", []byte("changed\n"))

@@ -9,15 +9,15 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/vcport"
 )
 
 // spot is where a definition stands: words is what a line with it holds.
 type spot struct{ path, words string }
 
-// Joins: see sio.VersionControl. Git shows what a hand changed against Git's own merge (--remerge-diff, Git 2.35), and only a definition
+// Joins: see vcport.VersionControl. Git shows what a hand changed against Git's own merge (--remerge-diff, Git 2.35), and only a definition
 // on a line that the hand took out can be lost. Where the definitions of such a join stand, git grep says.
-func (r *Real) Joins(from, to, remote string, names sio.Names) ([]sio.Join, error) {
+func (r *Real) Joins(from, to, remote string, names vcport.Names) ([]vcport.Join, error) {
 	args := []string{"log", "--merges", "--remerge-diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--format=%x1e%H%x1f%P%x1f%B%x1f", from + ".." + to}
 	if remote != "" {
 		args = append(args, "--not", "--remotes="+remote)
@@ -30,10 +30,10 @@ func (r *Real) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 	if err != nil {
 		return nil, err
 	}
-	var js []sio.Join
+	var js []vcport.Join
 	for _, rec := range strings.Split("\n"+out, "\n\x1e")[1:] {
 		f := strings.SplitN(rec, "\x1f", 4)
-		j, parents := sio.Join{ID: f[0], Message: strings.TrimSpace(f[2])}, strings.Fields(f[1])
+		j, parents := vcport.Join{ID: f[0], Message: strings.TrimSpace(f[2])}, strings.Fields(f[1])
 		bases, err := r.bases(parents...)
 		if err != nil {
 			return nil, err
@@ -59,7 +59,7 @@ func (r *Real) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 }
 
 // takenOut gives the definitions on the lines that the patch takes out.
-func takenOut(patch string, names sio.Names) map[string]spot {
+func takenOut(patch string, names vcport.Names) map[string]spot {
 	out, p, head := map[string]spot{}, "", false
 	for l := range strings.Lines(patch) {
 		l = strings.TrimRight(l, "\r\n")
@@ -81,7 +81,7 @@ func takenOut(patch string, names sio.Names) map[string]spot {
 
 // lost gives those of the definitions gone that no commit of now has, and that one parent added or every parent had. in gives those of the
 // definitions that a commit has.
-func lost(gone map[string]spot, now, parents, bases []string, in func(string, map[string]spot) (map[string]spot, error)) (out []sio.Loss, err error) {
+func lost(gone map[string]spot, now, parents, bases []string, in func(string, map[string]spot) (map[string]spot, error)) (out []vcport.Loss, err error) {
 	left := maps.Clone(gone)
 	for _, ref := range now {
 		has, err := in(ref, left)
@@ -93,14 +93,14 @@ func lost(gone map[string]spot, now, parents, bases []string, in func(string, ma
 			return nil, nil
 		}
 	}
-	had := map[string][]sio.Loss{}
+	had := map[string][]vcport.Loss{}
 	for _, p := range parents {
 		has, err := in(p, left)
 		if err != nil {
 			return nil, err
 		}
 		for n, at := range has {
-			had[n] = append(had[n], sio.Loss{Name: n, Path: at.path, Parent: p})
+			had[n] = append(had[n], vcport.Loss{Name: n, Path: at.path, Parent: p})
 		}
 	}
 	before := map[string]spot{}
@@ -120,7 +120,7 @@ func lost(gone map[string]spot, now, parents, bases []string, in func(string, ma
 }
 
 // defined gives those of the definitions of that the commit ref has.
-func (r *Real) defined(ref string, of map[string]spot, names sio.Names) (map[string]spot, error) {
+func (r *Real) defined(ref string, of map[string]spot, names vcport.Names) (map[string]spot, error) {
 	words := map[string]bool{}
 	for _, at := range of {
 		words[at.words] = true
@@ -159,13 +159,13 @@ func (r *Real) cuts() (map[string]bool, error) {
 	return out, err
 }
 
-// Deepen: see sio.VersionControl. The remote has each of these commits, for this clone got them from it.
+// Deepen: see vcport.VersionControl. The remote has each of these commits, for this clone got them from it.
 func (r *Real) Deepen(remote string, by int, cut []string) error {
 	defer func() { _ = r.Close() }() // the kept process read once where the history was cut
 	return r.run("", append([]string{"fetch", "-q", "--no-tags", "--deepen=" + strconv.Itoa(by), remote}, cut...)...)
 }
 
-// Deepen: see sio.VersionControl. The fake brings the whole history.
+// Deepen: see vcport.VersionControl. The fake brings the whole history.
 func (f *Fake) Deepen(remote string, _ int, cut []string) error {
 	defer f.lock()()
 	if _, ok := f.remotes[remote]; !ok {
@@ -180,8 +180,8 @@ func (f *Fake) Deepen(remote string, _ int, cut []string) error {
 // SolveJoin gives the join id the files of the commit as: the fake solves no conflict by hand.
 func (f *Fake) SolveJoin(id, as string) { f.solved = map[string]string{id: as} }
 
-// Joins: see sio.VersionControl. It looks at every definition of the parents.
-func (f *Fake) Joins(from, to, remote string, names sio.Names) ([]sio.Join, error) {
+// Joins: see vcport.VersionControl. It looks at every definition of the parents.
+func (f *Fake) Joins(from, to, remote string, names vcport.Names) ([]vcport.Join, error) {
 	cs, err := f.Log(from + ".." + to)
 	if err != nil {
 		return nil, err
@@ -212,7 +212,7 @@ func (f *Fake) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 			maps.Copy(there, f.ancestors(id))
 		}
 	}
-	var js []sio.Join
+	var js []vcport.Join
 	for _, c := range cs {
 		ps := f.parents(c.ID)
 		if len(ps) < 2 || there[c.ID] {
@@ -224,7 +224,7 @@ func (f *Fake) Joins(from, to, remote string, names sio.Names) ([]sio.Join, erro
 		bases := slices.DeleteFunc(slices.Clone(ids), func(id string) bool { // one that another of them holds is no base
 			return slices.ContainsFunc(ids, func(o string) bool { return o != id && f.ancestors(o)[id] })
 		})
-		j := sio.Join{ID: c.ID, Message: strings.TrimSpace(c.Message)}
+		j := vcport.Join{ID: c.ID, Message: strings.TrimSpace(c.Message)}
 		if f.cut != "" && (f.ancestors(ps[0])[f.cut] || f.ancestors(ps[1])[f.cut]) &&
 			!slices.ContainsFunc(bases, func(b string) bool { return f.ancestors(b)[f.cut] }) {
 			j.Cut = []string{f.cut}

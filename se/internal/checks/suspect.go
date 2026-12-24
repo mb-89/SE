@@ -7,10 +7,9 @@ import (
 	"slices"
 	"strings"
 
-	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/items"
 	"se/internal/state"
 )
@@ -77,7 +76,7 @@ func verdicts(g *graph, open []Look) (out []ReqVerdict, tests [][]Node) {
 
 // Serving gives what a run of the tests sees, for its kept results: the hash of each test that serves a requirement, and the IDs of
 // these requirements. Nil maps: no test names one.
-func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err error) {
+func Serving(x doorset.IO) (tests map[string]string, serves map[string][]string, err error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
@@ -100,7 +99,7 @@ func Serving(x sio.IO) (tests map[string]string, serves map[string][]string, err
 
 // Requirements gives what each requirement of the project stands at, and the ids that a test names and no requirement
 // has. The results are the ones that hold for the files as they are now (E7.holds).
-func Requirements(x sio.IO) ([]ReqVerdict, []Look, []string, error) {
+func Requirements(x doorset.IO) ([]ReqVerdict, []Look, []string, error) {
 	t := newRun(x)
 	g := t.graph()
 	if t.broken != nil {
@@ -130,7 +129,7 @@ func (t *checkRun) requirements(g *graph) ([]ReqVerdict, []Look, []string, error
 		return vs, open, nil, nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tests": slices.Compact(slices.Sorted(slices.Values(asked)))})
-	got, err := api.Call(x, "E7.holds", args)
+	got, err := x.Call("E7.holds", args)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -257,7 +256,7 @@ const shownReqs = 30
 
 // traceCheck is `se check --trace [<id>...]`: what is open now. First the open looks in the order of work, then what each
 // requirement of the project, or each named one, stands at, the worst first.
-func traceCheck(x sio.IO, args []string) cli.Answer {
+func traceCheck(x doorset.IO, args []string) cli.Answer {
 	const usage = `se check --trace [<id>...]`
 	var names []string
 	for _, a := range args {
@@ -349,7 +348,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 
 // parts gives the last parts of se check --trace: each design item with the requirements that it reaches (F31.a), what
 // serves only one requirement (F31.d), and what serves nothing (F31.c). That one the rules chk-028 and trace.test-not-requirement found already: it reads their findings.
-func parts(x sio.IO, g *graph) ([]string, error) {
+func parts(x doorset.IO, g *graph) ([]string, error) {
 	shown := func(head string, all []string) []string {
 		if len(all) == 0 {
 			return nil
@@ -462,7 +461,7 @@ func (l Look) lines() []string {
 const exitKey = "tests.exit"
 
 // ExitsRed says whether the exit code tells the result of the tests and the requirements (tests.exit on).
-func ExitsRed(x sio.IO) bool {
+func ExitsRed(x doorset.IO) bool {
 	v, err := state.Read(x, state.Schema{exitKey: "off"}, "").Get(exitKey) // the project's value: a chat does not change a CI job
 	return err != nil || fmt.Sprint(v.Value) == "on" || v.Value == true
 }
@@ -470,7 +469,7 @@ func ExitsRed(x sio.IO) bool {
 // AfterTests is what se test tells of the requirements after its run: nothing for a project with none, else one line with
 // the verdict of those that a test names and the number of the others, and in full each one whose test failed or no
 // longer fits. fs are the findings to keep and to close.
-func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
+func AfterTests(x doorset.IO) (lines []string, fs []Finding, err error) {
 	vs, open, _, err := Requirements(x)
 	if err != nil || len(vs) == 0 {
 		return nil, nil, err
@@ -503,14 +502,14 @@ func AfterTests(x sio.IO) (lines []string, fs []Finding, err error) {
 }
 
 // lookChanges gives the findings to keep and to close so that the rule chk-027 has the open looks and no other.
-func lookChanges(x sio.IO, open []Look) ([]Finding, error) {
+func lookChanges(x doorset.IO, open []Look) ([]Finding, error) {
 	return graphChanges(x, []string{lookRule}, lookFound(open))
 }
 
 // LookText is what SE tells the agent of the open looks with the person's prompt; "" for none. The owner of the findings
 // works them out after each change, so a prompt starts no program. While the owner does not know them, as in its first check of
 // the project or after a change of many files, nobody tells: the next prompt does.
-func LookText(x sio.IO) string {
+func LookText(x doorset.IO) string {
 	if x.Hub == nil {
 		return ""
 	}

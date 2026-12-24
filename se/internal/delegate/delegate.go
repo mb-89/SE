@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // NeedDepth is the subagent spawn depth SE needs: SE agent, integrator, worker (A12).
@@ -22,7 +22,7 @@ type Order struct {
 }
 
 // Depth checks the spawn depth the harness gives (C39) before a start: an error when it is lower than SE needs.
-func Depth(x sio.IO) error {
+func Depth(x doorset.IO) error {
 	if d, setting := x.Harness.SpawnDepth(x.Env); d < NeedDepth {
 		return fmt.Errorf("subagent depth is %d; SE needs %d (%s)", d, NeedDepth, setting)
 	}
@@ -30,15 +30,15 @@ func Depth(x sio.IO) error {
 }
 
 // Delegate starts a worker for the order (C20). Only the depth check is built.
-func Delegate(x sio.IO, o Order) (any, error) {
+func Delegate(x doorset.IO, o Order) (any, error) {
 	if err := Depth(x); err != nil {
 		return nil, err
 	}
-	return nil, fmt.Errorf("E5.delegate: %w", api.ErrNotImplemented)
+	return nil, fmt.Errorf("E5.delegate: %w", sio.ErrNotImplemented)
 }
 
 // DelegateCall is the call E5.delegate {order} (C20).
-func DelegateCall(x sio.IO, args json.RawMessage) (any, error) {
+func DelegateCall(x doorset.IO, args json.RawMessage) (any, error) {
 	var a struct{ Order Order }
 	if err := json.Unmarshal(args, &a); err != nil {
 		return nil, fmt.Errorf("delegate needs an order: %w", err)

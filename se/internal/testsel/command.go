@@ -8,6 +8,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/state"
 	wstate "se/internal/work/state"
 )
@@ -25,7 +26,7 @@ const (
 
 // Command gives the test command that the project declares: the setting, else the line "Test command:" that a step of the
 // process names, once the code of that step is there. "" for none. An error: nobody knows whether it declares one.
-func Command(x sio.IO) (string, error) {
+func Command(x doorset.IO) (string, error) {
 	v, err := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
 	if err != nil {
 		return "", err
@@ -67,7 +68,7 @@ func Command(x sio.IO) (string, error) {
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
 // for a pass. It runs nothing when the command passed on the same code before: a page of prose is no code. code is the hash of
 // the code before the command ran (Code).
-func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, err error) {
+func RunCommand(x doorset.IO, command string) (ran bool, code string, no *cli.Note, err error) {
 	if code, err = Code(x); err != nil {
 		return false, "", nil, err
 	}
@@ -95,7 +96,7 @@ func RunCommand(x sio.IO, command string) (ran bool, code string, no *cli.Note, 
 
 // InShell runs a command that the project declares, as a person types it. why says why it cannot run at all, "" when it ran. It
 // gets no hub of the person, as with every other runner.
-func InShell(x sio.IO, command string) (r sio.Result, why string) {
+func InShell(x doorset.IO, command string) (r sio.Result, why string) {
 	r, err := x.Programs.Run("sh", []string{"-c", "unset SE_WORKSPACE SE_WORKSPACE_TOKEN\n" + command}, "")
 	switch {
 	case err != nil:
@@ -117,7 +118,7 @@ func covered(command string, o Outcome) bool {
 
 // everyTest runs the test command after a run of every test, so that the push of the same code need not run it again. Its pass
 // is the pass of the tests that SE has no runner for.
-func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
+func everyTest(x doorset.IO, o Outcome) (line string, no *cli.Note, err error) {
 	command, err := Command(x)
 	if err != nil {
 		return "", nil, err

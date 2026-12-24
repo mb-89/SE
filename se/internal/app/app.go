@@ -23,6 +23,7 @@ import (
 	"se/internal/gate"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/harness"
 	"se/internal/io/releases"
 	"se/internal/land"
@@ -37,32 +38,34 @@ import (
 	side "se/internal/tools"
 )
 
-type command func(x sio.IO, args []string, t cli.Term) cli.Answer
+type command func(x doorset.IO, args []string, t cli.Term) cli.Answer
 
 // commands give the function that answers each command that reads its words itself. The module.yaml of its element
 // declares it, with its usage.
 func commands() map[string]command {
 	return map[string]command{
-		"bench": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+		"bench": func(x doorset.IO, args []string, _ cli.Term) cli.Answer {
 			return learn.Bench(x, args, foreign(x), benchUses(), liveAsk(x))
 		},
-		"pre-push": func(x sio.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
-		"update":   func(x sio.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
-		"trace":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
-		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
-		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
+		"pre-push": func(x doorset.IO, args []string, t cli.Term) cli.Answer { return land.PrePush(x, schema(), args, t.In) },
+		"update":   func(x doorset.IO, args []string, t cli.Term) cli.Answer { return install.Update(x, args, t.Err) },
+		"trace":    func(x doorset.IO, args []string, _ cli.Term) cli.Answer { return checks.Trace(x, args) },
+		"fits":     func(x doorset.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
+		"version":  func(x doorset.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
 		"step":     stepDone,
-		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+		"findings": func(x doorset.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
+		"state": func(x doorset.IO, args []string, _ cli.Term) cli.Answer {
+			return state.State(x, args, checks.Critical(x))
+		},
+		"check": func(x doorset.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"mode":  func(x doorset.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"test":  func(x doorset.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
 }
 
 // doors gives each command, by its name or by its request, the doors of x that the manifest of its module names.
-func doors(x sio.IO) func(command string, told func(error)) sio.IO {
+func doors(x doorset.IO) func(command string, told func(error)) doorset.IO {
 	of := sync.OnceValue(func() map[string]*resolve.Manifest { // at the one command that runs
 		of := map[string]*resolve.Manifest{}
 		ms, _ := manifests(x) // none: no command runs at all (commandLine)
@@ -73,7 +76,7 @@ func doors(x sio.IO) func(command string, told func(error)) sio.IO {
 		}
 		return of
 	})
-	return func(command string, told func(error)) sio.IO {
+	return func(command string, told func(error)) doorset.IO {
 		m := of()[command]
 		if m == nil {
 			return x
@@ -105,10 +108,10 @@ func spoken(run func(told func(error)) cli.Answer) cli.Answer {
 }
 
 // own gives the commands to the command line, each on the doors of x that its module names.
-func own(x sio.IO) map[string]cli.Own {
+func own(x doorset.IO) map[string]cli.Own {
 	out, handed := map[string]cli.Own{}, doors(x)
 	for name, run := range commands() {
-		run := func(_ sio.IO, words []string, t cli.Term) cli.Answer {
+		run := func(_ doorset.IO, words []string, t cli.Term) cli.Answer {
 			return spoken(func(told func(error)) cli.Answer { return run(handed(name, told), words, t) })
 		}
 		out[name] = func(words []string, t cli.Term) cli.Answer { return ended(x, run, name, words, t, name == "step") }
@@ -118,7 +121,7 @@ func own(x sio.IO) map[string]cli.Own {
 
 // ended runs one command with its words: it logs the line, asks for the step states again when the command may have ended
 // a step, and reports the findings.
-func ended(x sio.IO, run command, name string, words []string, t cli.Term, step bool) cli.Answer {
+func ended(x doorset.IO, run command, name string, words []string, t cli.Term, step bool) cli.Answer {
 	a := logged(x, run(x, words, t), "cli", strings.Join(append([]string{name}, words...), " "))
 	if a.Kind == cli.Done && step {
 		derived(x)
@@ -133,7 +136,7 @@ type internalStart struct {
 }
 
 // lspWords answers se lsp with words: the program itself serves the one with none (cmd/se/lsp.go).
-func lspWords(sio.IO, []string, cli.Term) cli.Answer {
+func lspWords(doorset.IO, []string, cli.Term) cli.Answer {
 	return cli.Refuse(errid.CliUsage, "se lsp takes no arguments", "se lsp, started by the editor as a language server; se help lsp gives its settings")
 }
 
@@ -147,23 +150,23 @@ func internalStarts() map[string]internalStart {
 
 // here gives the requests that the process of the caller answers itself (cli.Here): each acts on the folder, the chat
 // and the terminal of the one who asks. source names the way they came in for the op log.
-func here(x sio.IO, source string) map[string]cli.Here {
+func here(x doorset.IO, source string) map[string]cli.Here {
 	out, handed := map[string]cli.Here{}, doors(x)
-	add := func(request, name string, x sio.IO, run func(x sio.IO, args map[string]any, t cli.Term) cli.Answer) {
+	add := func(request, name string, x doorset.IO, run func(x doorset.IO, args map[string]any, t cli.Term) cli.Answer) {
 		out[request] = func(args map[string]any, t cli.Term) cli.Answer {
 			a := spoken(func(told func(error)) cli.Answer { return run(handed(request, told), args, t) })
 			return report(x, failed(logged(x, a, source, name), "se "+name))
 		}
 	}
-	add(newName, "new", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
-	add("push/package", "push", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer {
+	add(newName, "new", x, func(x doorset.IO, args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
+	add("push/package", "push", x, func(x doorset.IO, args map[string]any, _ cli.Term) cli.Answer {
 		bump, _ := args["bump"].(string)
 		return land.PushWork(x, schema(), bump)
 	})
 	add("retro/run", "retro", x, retro)
-	add("retro/decide", "retro answer", x, func(x sio.IO, args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
+	add("retro/decide", "retro answer", x, func(x doorset.IO, args map[string]any, _ cli.Term) cli.Answer { return retroAnswer(x, args) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
-	add("release/start", "release", y, func(x sio.IO, _ map[string]any, t cli.Term) cli.Answer {
+	add("release/start", "release", y, func(x doorset.IO, _ map[string]any, t cli.Term) cli.Answer {
 		return land.Release(land.NoChat(x), schema(), t)
 	})
 	return out
@@ -172,7 +175,7 @@ func here(x sio.IO, source string) map[string]cli.Here {
 // benchUses are the uses `se bench` times, with their limits (Q1).
 func benchUses() []learn.Use {
 	return []learn.Use{
-		{Name: "hook", Limit: 0.2, Run: func(x sio.IO) error {
+		{Name: "hook", Limit: 0.2, Run: func(x doorset.IO) error {
 			ev, err := x.Harness.Event([]byte(`{"hook_event_name":"PostToolUse","session_id":"bench","tool_name":"Bash","tool_input":{"command":"git status"}}`))
 			if err == nil {
 				answer(x, ev, new(testsel.Kept), nil) // the answer is timed, not used
@@ -180,7 +183,7 @@ func benchUses() []learn.Use {
 			return err
 		}},
 		{Name: "checkpoint", Limit: 1, Run: learn.BenchCommit},
-		{Name: "prose", Limit: 1, Run: func(x sio.IO) error { // the prose rules on a changed file (CR-13 #829)
+		{Name: "prose", Limit: 1, Run: func(x doorset.IO) error { // the prose rules on a changed file (CR-13 #829)
 			b, err := x.Files.Read(learn.BenchSample)
 			checks.Prose(b)
 			return err
@@ -190,7 +193,7 @@ func benchUses() []learn.Use {
 }
 
 // foreign is "" in an SE project, else the se new that makes the place of the call one (C13, CR-9 K1).
-func foreign(x sio.IO) string {
+func foreign(x doorset.IO) string {
 	if state.Mode(x) == "SE" {
 		return ""
 	}
@@ -217,9 +220,9 @@ func manifestSettings() map[string]any {
 
 // calls are the calls the elements offer each other (package api), built here once for a run. A call that reads
 // gives the findings it met; the call reports them, as a command does (C05).
-func calls() sio.Calls {
-	c := sio.Calls{
-		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
+func calls() doorset.Calls {
+	c := doorset.Calls{
+		"E2.setting": func(x doorset.IO, args json.RawMessage) (any, error) {
 			return state.SettingCall(x, schema(), args)
 		},
 		"E2.step":        state.StepCall,
@@ -229,7 +232,7 @@ func calls() sio.Calls {
 		"E7.io_stale":    testsel.IOStaleCall,
 		"E7.holds":       testsel.HoldsCall,
 		"E7.os_suite":    testsel.OSSuiteCall,
-		"E9.log": func(x sio.IO, args json.RawMessage) (any, error) {
+		"E9.log": func(x doorset.IO, args json.RawMessage) (any, error) {
 			found, err := learn.LogCall(x, args)
 			return nil, errors.Join(err, checks.Apply(x, found))
 		},
@@ -239,7 +242,7 @@ func calls() sio.Calls {
 }
 
 // WithCalls gives x with the calls of the elements beside those that the program handed in.
-func WithCalls(x sio.IO) sio.IO {
+func WithCalls(x doorset.IO) doorset.IO {
 	if _, has := x.Calls["E2.step"]; !has {
 		c := calls()
 		maps.Copy(c, x.Calls)
@@ -250,7 +253,7 @@ func WithCalls(x sio.IO) sio.IO {
 
 // Run runs one `se` command and answers its exit code. It reports the findings the command met (C05) and, in an SE
 // project, logs one line for the command (E4, C06), unless the command logged its line itself.
-func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int {
+func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x doorset.IO) int {
 	x = WithCalls(x)
 	if x.Hub != nil { // the hub of HUB1.2: the elements open their ports on it; it closes when the command ends
 		defer x.Hub.Close()
@@ -309,7 +312,7 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 }
 
 // manifests gives the manifests of the project of x: those of SE, and of the installed modules that its se.yaml names.
-func manifests(x sio.IO) ([]*resolve.Manifest, error) {
+func manifests(x doorset.IO) ([]*resolve.Manifest, error) {
 	var project []byte
 	if x.Files != nil && x.Modules != nil {
 		project, _ = x.Files.Read(sio.ProjectFile) // none: SE's own
@@ -328,7 +331,7 @@ type ownTools interface {
 // commandLine gives the command line generated from the manifests built into se (RG1.2), with the requests that this
 // process answers. The hub knows who answers the others. With files it has the commands of the project's tool files too
 // (TF2): it reads each of them for that.
-func commandLine(x sio.IO, files bool) (cli.Line, error) {
+func commandLine(x doorset.IO, files bool) (cli.Line, error) {
 	ms, err := manifests(x)
 	if err != nil {
 		return cli.Line{}, err
@@ -362,7 +365,7 @@ func commandLine(x sio.IO, files bool) (cli.Line, error) {
 
 // other runs what no manifest declares: an internal start, or a step target of the process model (C42). line is the
 // command line of the manifests: an unknown name is corrected to, or suggested from, its commands.
-func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
+func other(x doorset.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, line cli.Line) int {
 	cmd, asks := strings.Join(args, " "), slices.ContainsFunc(args[1:], cli.HelpWord)
 	t := cli.Term{In: stdin, Out: stdout, Err: stderr}
 	if s := internalStarts()[args[0]]; s.run != nil {
@@ -403,7 +406,7 @@ func other(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, l
 	if asks {
 		return cli.Result("usage: se "+s.ID+"\nstep "+s.Label()+": write "+strings.Join(s.Owns, ", ")+", then se "+s.ID).Write(cmd, stdout, stderr)
 	}
-	run := func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
+	run := func(x doorset.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
 	return ended(x, run, s.ID, args[1:], t, true).Write(cmd, stdout, stderr)
 }
 
@@ -436,7 +439,7 @@ func failed(a cli.Answer, what string) cli.Answer {
 
 // logged logs the line of the command cmd in an SE project, unless the command logged it itself, and adds the
 // finding of the log (C06 error 1).
-func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
+func logged(x doorset.IO, a cli.Answer, source, cmd string) cli.Answer {
 	if a.Logged || state.Mode(x) != "SE" {
 		return a
 	}
@@ -447,7 +450,7 @@ func logged(x sio.IO, a cli.Answer, source, cmd string) cli.Answer {
 
 // Used writes into the op log that a command came in from source, which another part answers: its name alone, as its words may
 // be private. What every command left there tells the overhaul which one nobody uses (F22.g).
-func Used(x sio.IO, source, name string) {
+func Used(x doorset.IO, source, name string) {
 	if state.Mode(x) != "SE" {
 		return
 	}
@@ -456,13 +459,13 @@ func Used(x sio.IO, source, name string) {
 }
 
 // Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause: the retro shows each time.
-func Passed(x sio.IO, n int, cause string) {
+func Passed(x doorset.IO, n int, cause string) {
 	found, _ := learn.Log(x, "hook", "tool calls", retrospect.Unchecked, fmt.Sprint(n), cause)
 	report(x, cli.Answer{Findings: found})
 }
 
 // report keeps and closes the findings the command met (C05); a failure is a warning.
-func report(x sio.IO, a cli.Answer) cli.Answer {
+func report(x doorset.IO, a cli.Answer) cli.Answer {
 	if err := checks.Apply(x, a.Findings); err != nil {
 		a = a.Warn("findings not kept ("+err.Error()+")", "run the command again: se starts or joins the hub, which keeps the findings")
 	}
@@ -476,7 +479,7 @@ func results() map[cli.Kind]string {
 
 // hook is `se hook <event>`: the harness sends a hook event on stdin (C39). It answers the event, its kind, and
 // the modules of the event's repository.
-func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
+func hook(x doorset.IO, cmd string, stdin io.Reader) (cli.Answer, string, doorset.IO) {
 	b, err := io.ReadAll(stdin)
 	if err != nil {
 		return cli.Fail(errid.AppHook, "cannot read the hook event ("+err.Error()+")", "run the hook again"), "", x
@@ -510,7 +513,7 @@ func hook(x sio.IO, cmd string, stdin io.Reader) (cli.Answer, string, sio.IO) {
 }
 
 // answer sends a hook event to the element that answers it; kept is what the edits before it left for the tests.
-func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
+func answer(x doorset.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.Answer {
 	switch ev.Kind {
 	case "session-start":
 		a := state.Start(x, schema(), ev)
@@ -529,7 +532,7 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept, said *checks.Said) cli.A
 }
 
 // hooked logs the line of the hook cmd when its answer has details to log, and keeps its findings.
-func hooked(x sio.IO, a cli.Answer, cmd string) cli.Answer {
+func hooked(x doorset.IO, a cli.Answer, cmd string) cli.Answer {
 	if len(a.Details) > 0 {
 		a = logged(x, a, "hook", cmd)
 	}
@@ -549,7 +552,7 @@ type Desk struct {
 
 // restored brings back the settings of a chat before its first prompt or typed command here, for the start of its session can end with no
 // answer. A change of a setting waits for that: it would make the file that the others are then not written to.
-func (d *Desk) restored(x sio.IO, ev sio.Event) sio.Answer {
+func (d *Desk) restored(x doorset.IO, ev sio.Event) sio.Answer {
 	out := sio.Answer{Event: ev.Kind}
 	if _, ok := d.back.Load(ev.Chat); ok || ev.Kind == "session-start" && state.Source(ev) != "resume" { // the machine may have started again since the last turn
 		return out
@@ -574,7 +577,7 @@ const deskTurn = 12 * time.Second
 
 // Answer answers ev on the modules x of its project. The harness takes a text for the agent only at the start of a
 // session and after a tool call; at the other events the warnings go to the person.
-func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
+func (d *Desk) Answer(x doorset.IO, ev sio.Event) sio.Answer {
 	x = WithCalls(x)
 	if ev.Kind == "post-tool" {
 		return hooked(x, answer(x, ev, &d.kept, &d.said), "hook "+ev.Kind).Event(ev.Kind)
@@ -608,7 +611,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 
 // PromptText gives what SE adds to a prompt that the person typed in the chat (agent/part.Commands): where the settings command of
 // before went, else the open looks (Suspects); false: nothing.
-func PromptText(open func() sio.IO, _, prompt string) (string, bool) {
+func PromptText(open func() doorset.IO, _, prompt string) (string, bool) {
 	name, _, _ := strings.Cut(prompt, " ")
 	for _, g := range cli.Gone() {
 		if name == "/se-"+g.Name {
@@ -621,7 +624,7 @@ func PromptText(open func() sio.IO, _, prompt string) (string, bool) {
 
 // Suspects tells the agent the open looks with the person's prompt (chk-027): the person changed a text by hand, and asks
 // for something else. "" for none.
-func Suspects(x sio.IO) string {
+func Suspects(x doorset.IO) string {
 	if state.Mode(x) != "SE" {
 		return ""
 	}
@@ -629,7 +632,7 @@ func Suspects(x sio.IO) string {
 }
 
 // version is `se version`: the release, and the day of the commit that the installed SE is of (install.Date).
-func version(x sio.IO) cli.Answer {
+func version(x doorset.IO) cli.Answer {
 	if d := install.Date(x); d != "" {
 		return cli.Result(releases.This() + ", " + d)
 	}

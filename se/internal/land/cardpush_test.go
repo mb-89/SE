@@ -7,7 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
@@ -16,7 +16,7 @@ import (
 
 // clone is a project on this machine, with its remote at.
 type clone struct {
-	x    sio.IO
+	x    doorset.IO
 	tree *files.Fake
 	g    *vcs.Fake
 	at   *vcs.Bare
@@ -156,7 +156,7 @@ func TestTheOtherPushesWithAFault(t *testing.T) {
 	}
 	for branch, from := range map[string]func(*testing.T) *clone{"work/12": onCard, "main": onMain, "work": raises} {
 		bump := map[string]string{"work": "minor"}[branch]
-		faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+		faults.Command(t, func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 			c := from(t)
 			_ = c.tree.Seed("a.md", []byte("changed\n"))
 			main := c.at.Refs["main"]
@@ -175,7 +175,7 @@ func TestTheOtherPushesWithAFault(t *testing.T) {
 				}
 				return nil
 			}
-		}, func(x sio.IO) cli.Answer {
+		}, func(x doorset.IO) cli.Answer {
 			a := PushWork(x, versioned(), bump)
 			if a.Note.Cause == "on main: no work branch to push" { // the branch did not read, and Push, which can put it back, read it
 				a.Note.Cause += ": " + faults.Err.Error()

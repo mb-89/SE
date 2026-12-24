@@ -61,7 +61,7 @@ func OwnerOf(owns []string, p string) string {
 }
 
 // Git is what the derivation needs of version control: the checkpoints, the files of a commit and the changed paths. The
-// Git door gives it (sio.VersionControl), and so does the Work module's reader of vc/read.
+// Git door gives it (vcport.VersionControl), and so does the Work module's reader of vc/read.
 type Git interface {
 	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
 	Head(ref string) (sio.Commit, error)

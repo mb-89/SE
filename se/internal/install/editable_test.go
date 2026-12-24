@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -23,7 +24,7 @@ const echoModule = "template: manifest/1\nelement: echo\nports:\n  ask: {port: a
 // built has the folders whose RUNME.cmd ran; fail, when set, is what it answers.
 type project struct {
 	t     *testing.T
-	x     sio.IO
+	x     doorset.IO
 	o     *osdoor.Fake
 	tree  *files.Fake
 	built []string
@@ -146,7 +147,7 @@ func TestFailedBuildKeepsTheLastGood(t *testing.T) {
 	if a, _ := run(p.x, "", "install", "--editable", "/h/echo"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "undefined: x") {
 		t.Fatalf("the first build fails: %+v", a)
 	}
-	if tags, _ := settings.Tags(p.x); len(tags) != 0 || len(p.record().Components) != 0 {
+	if tags, _ := settings.Tags(clone(p.x)); len(tags) != 0 || len(p.record().Components) != 0 {
 		t.Errorf("it left the tag %v and the record %+v", tags, p.record())
 	}
 	p.fail = ""

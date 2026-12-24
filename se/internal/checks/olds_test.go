@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 )
@@ -83,7 +83,7 @@ type pastWorld struct {
 }
 
 // spares checks each case with the change in the work tree and in a commit.
-func spares(t *testing.T, rule string, cases []pastWorld, set func(*sio.IO)) {
+func spares(t *testing.T, rule string, cases []pastWorld, set func(*doorset.IO)) {
 	t.Helper()
 	for _, c := range cases {
 		x := ruleWorld(t, c.start)
@@ -179,9 +179,9 @@ func TestStaleSuiteOldPlaces(t *testing.T) {
 	const p, q = "gitio/g.go", "gitio/h.go"
 	start := map[string]string{p: "package gitio\n", q: "package gitio\n", "modules.yaml": "format: modules/1\nmodule:\n  - name: gitio\n    folder: gitio\n    io: true\n    suite: gitio/g_test.go\n"}
 	change := map[string]string{p: "package gitio\n\nvar a int\n"}
-	staleWhen := func(passed string) func(*sio.IO) { // the suite passed with this text of the file
-		return func(x *sio.IO) {
-			x.Calls = sio.Calls{"E7.io_stale": func(x sio.IO, _ json.RawMessage) (any, error) {
+	staleWhen := func(passed string) func(*doorset.IO) { // the suite passed with this text of the file
+		return func(x *doorset.IO) {
+			x.Calls = doorset.Calls{"E7.io_stale": func(x doorset.IO, _ json.RawMessage) (any, error) {
 				b, err := x.Files.Read(p)
 				return string(b) != passed, err
 			}}

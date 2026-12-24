@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/keep"
 	wstate "se/internal/work/state"
 )
@@ -24,7 +25,7 @@ const (
 
 // End is the end of a session (the harness SessionEnd event; its reason is ev.Args). At a clear E2 writes the
 // handover note (E2 behaviour 13, F5); any other end needs nothing.
-func End(x sio.IO, ev sio.Event) cli.Answer {
+func End(x doorset.IO, ev sio.Event) cli.Answer {
 	if ev.Args != "clear" {
 		return cli.Result("")
 	}
@@ -35,7 +36,7 @@ func End(x sio.IO, ev sio.Event) cli.Answer {
 // next) from the state. The note stays on this machine and is never committed (HND1, the person's decision of
 // 20 Dec): its front matter names the commit it was written at (head:), so se next can tell whether a checkpoint
 // followed it. In a foreign project it does nothing (C13).
-func Handover(x sio.IO) cli.Answer {
+func Handover(x doorset.IO) cli.Answer {
 	if Mode(x) != "SE" {
 		return cli.Result("")
 	}

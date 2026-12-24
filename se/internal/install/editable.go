@@ -17,6 +17,7 @@ import (
 	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -29,13 +30,16 @@ import (
 // Tags is what the setup asks about the editable tags of the clone, which the settings keep. Its caller brings it, for the
 // setup runs with no hub that it could ask.
 type Tags struct {
-	Read    func(x sio.IO) (map[string]string, []*msg.Refusal)                         // each tagged component, with its folder as written
-	Folders func(x sio.IO, root string) ([]Folder, []*msg.Refusal)                     // those that the project uses, sorted by name
-	Set     func(x sio.IO, root, path, written string) (name string, r *msg.Refusal)   // tags the component in the folder path
-	Drop    func(x sio.IO, name string) (had bool, r *msg.Refusal)                     // takes the tag away
-	Run     func(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) // the program that starts the component in dir
-	On      func(x sio.IO, name string) bool                                           // the setting component.<name>
+	Read    func(x sio.Clone) (map[string]string, []*msg.Refusal)                         // each tagged component, with its folder as written
+	Folders func(x sio.Clone, root string) ([]Folder, []*msg.Refusal)                     // those that the project uses, sorted by name
+	Set     func(x sio.Clone, root, path, written string) (name string, r *msg.Refusal)   // tags the component in the folder path
+	Drop    func(x sio.Clone, name string) (had bool, r *msg.Refusal)                     // takes the tag away
+	Run     func(x sio.Clone, dir string) (words []string, ok bool, refused *msg.Refusal) // the program that starts the component in dir
+	On      func(x sio.Clone, name string) bool                                           // the setting component.<name>
 }
+
+// clone gives the clone that the setup runs in.
+func clone(x doorset.IO) sio.Clone { return sio.Clone{Files: x.Files, Git: x.VCS} }
 
 // Folder is an editable component and the folder it comes from, absolute.
 type Folder struct{ Name, Path string }
@@ -47,7 +51,7 @@ const recordPath = hub.OwnModules + "/" + hub.RecordFile
 const editableWord = "editable"
 
 // root gives the absolute top folder of the project that the setup runs in.
-func root(x sio.IO) string {
+func root(x doorset.IO) string {
 	dir := filepath.ToSlash(x.Path("."))
 	if rel, err := x.Files.Rel(dir); err == nil && rel != "." {
 		dir = strings.TrimSuffix(dir, "/"+rel)
@@ -84,12 +88,12 @@ func (s *setup) build() (out builds, err error) {
 	if err != nil {
 		out.notes = append(out.notes, cli.Note{Cause: recordPath + " cannot be read, so every editable component is built again (" + err.Error() + ")", Remedy: "none needed"})
 	}
-	tags, _ := s.tags.Read(x)
+	tags, _ := s.tags.Read(clone(x))
 	if len(tags) == 0 && !had {
 		out.notes = append(out.notes, missing(x, old)...)
 		return out, nil
 	}
-	folders, refused := s.tags.Folders(x, root(x))
+	folders, refused := s.tags.Folders(clone(x), root(x))
 	for _, p := range refused {
 		out.say(p)
 	}
@@ -127,11 +131,11 @@ func (s *setup) build() (out builds, err error) {
 // ready lets the RUNME.cmd of the component's folder get it ready, and gives its entry for the record.
 func (s *setup) ready(it Folder) (hub.Component, *msg.Refusal) {
 	x := s.x
-	c := hub.Component{Name: it.Name, Names: []string{}, Dependencies: []string{}, Enabled: s.tags.On(x, it.Name)}
+	c := hub.Component{Name: it.Name, Names: []string{}, Dependencies: []string{}, Enabled: s.tags.On(clone(x), it.Name)}
 	refuse := func(cause, expects, remedy string) (hub.Component, *msg.Refusal) {
 		return c, msg.Refuse(errid.InstallEditable, it.Name+", editable from "+it.Path+": "+cause, expects, remedy)
 	}
-	words, runs, bad := s.tags.Run(x, it.Path)
+	words, runs, bad := s.tags.Run(clone(x), it.Path)
 	if bad != nil {
 		return c, bad
 	}
@@ -180,7 +184,7 @@ const buildAgain = "RUNME setup install"
 
 // program gives the absolute path of the program word of a line run:. A program of the folder has .exe on Windows, which
 // run: leaves out. A bare name is on the PATH, or in ~/.local/bin, where RUNME.cmd looks too.
-func program(x sio.IO, word string) (string, bool) {
+func program(x doorset.IO, word string) (string, bool) {
 	there := func(p string) bool { _, err := x.Files.Read(p); return err == nil }
 	if strings.Contains(word, "/") {
 		for _, p := range []string{path.Join(path.Dir(word), x.Programs.File(path.Base(word))), word} {
@@ -199,7 +203,7 @@ func program(x sio.IO, word string) (string, bool) {
 
 // contentOf gives the hash of the files of the folder dir: those that Git tracks there or would track. So the output of a
 // build, which Git ignores, changes no version. A folder with no Git has all its files, but for .git.
-func contentOf(x sio.IO, dir string) (string, error) {
+func contentOf(x doorset.IO, dir string) (string, error) {
 	if x.At != nil {
 		y := x.At(dir)
 		if ps, ok := tracked(y, dir); ok {
@@ -217,7 +221,7 @@ func contentOf(x sio.IO, dir string) (string, error) {
 
 // tracked gives the files of the folder dir that Git tracks or would track, as the repository of y names them; false with
 // no repository.
-func tracked(y sio.IO, dir string) ([]string, bool) {
+func tracked(y doorset.IO, dir string) ([]string, bool) {
 	ps, err := y.VCS.Files("HEAD")
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, false
@@ -245,7 +249,7 @@ func tracked(y sio.IO, dir string) ([]string, bool) {
 
 // needs gives the components that the se.yaml of the folder dir ("" for the project's own) asks for, sorted, without those
 // for its development alone and without what brings its own source: modules of templates and tool files.
-func needs(x sio.IO, dir string) []string {
+func needs(x doorset.IO, dir string) []string {
 	b, err := x.Files.Read(path.Join(dir, sio.ProjectFile))
 	var doc struct {
 		Components map[string]struct {
@@ -269,7 +273,7 @@ func needs(x sio.IO, dir string) []string {
 }
 
 // toolFiles names the tool files that the project uses, each with its version, for the list. The module of the tool files reads them.
-func toolFiles(x sio.IO) []string {
+func toolFiles(x doorset.IO) []string {
 	if x.Files == nil {
 		return nil
 	}
@@ -295,7 +299,7 @@ func toolFiles(x sio.IO) []string {
 
 // missing names each component that the project or one of its editable ones asks for and that is not here, with the one that
 // needs it (Q17.c). SE installs no released component yet, so the way out is a folder.
-func missing(x sio.IO, rec hub.Record) []cli.Note {
+func missing(x doorset.IO, rec hub.Record) []cli.Note {
 	have := func(n string) bool {
 		return slices.ContainsFunc(rec.Components, func(c hub.Component) bool { return c.Name == n })
 	}
@@ -318,7 +322,7 @@ func missing(x sio.IO, rec hub.Record) []cli.Note {
 	return out
 }
 
-func readRecord(x sio.IO) (r hub.Record, there bool, err error) {
+func readRecord(x doorset.IO) (r hub.Record, there bool, err error) {
 	b, err := x.Files.Read(recordPath)
 	if errors.Is(err, sio.ErrNotFound) {
 		return r, false, nil
@@ -330,7 +334,7 @@ func readRecord(x sio.IO) (r hub.Record, there bool, err error) {
 }
 
 // writeRecord writes the record of the project, or takes it away when it names nothing. The same record is not written.
-func writeRecord(x sio.IO, r hub.Record) error {
+func writeRecord(x doorset.IO, r hub.Record) error {
 	old, err := x.Files.Read(recordPath)
 	if len(r.Components) == 0 {
 		if errors.Is(err, sio.ErrNotFound) {
@@ -359,7 +363,7 @@ func (s *setup) editable(typed string) cli.Answer {
 			written = filepath.ToSlash(rel)
 		}
 	}
-	name, bad := s.tags.Set(x, top, abs, written)
+	name, bad := s.tags.Set(clone(x), top, abs, written)
 	if bad != nil {
 		return cli.Refuse(bad.ID, bad.Cause, bad.Remedy)
 	}
@@ -372,7 +376,7 @@ func (s *setup) editable(typed string) cli.Answer {
 	}
 	rec, _, _ := readRecord(x)
 	if !slices.ContainsFunc(rec.Components, func(c hub.Component) bool { return c.Name == name }) { // its first build failed
-		_, _ = s.tags.Drop(x, name)
+		_, _ = s.tags.Drop(clone(x), name)
 		_, _ = s.build()
 		return cli.Refuse(errid.InstallEditable, b.notes[0].Cause, b.notes[0].Remedy)
 	}
@@ -382,13 +386,13 @@ func (s *setup) editable(typed string) cli.Answer {
 // editableSE installs the SE that its own RUNME.cmd has just built, for the whole machine: one SE serves all projects.
 func (s *setup) editableSE(abs, written string) cli.Answer {
 	if here := s.x.Env["here"]; here != "" && filepath.ToSlash(filepath.Clean(here)) != abs {
-		_, _ = s.tags.Drop(s.x, "se")
+		_, _ = s.tags.Drop(clone(s.x), "se")
 		return cli.Refuse(errid.InstallEditable, "this RUNME.cmd is of the SE in "+here+", and it installs only that one",
 			"in "+abs+": RUNME.cmd setup install --editable .")
 	}
 	a := s.install("", "", false)
 	if a.Kind != cli.Done {
-		_, _ = s.tags.Drop(s.x, "se")
+		_, _ = s.tags.Drop(clone(s.x), "se")
 		return a
 	}
 	a.Result += "\nSE is editable, from " + written + ", for every project of this machine; after a change there: RUNME.cmd setup install"
@@ -405,7 +409,7 @@ func (s *setup) released(name string) (a cli.Answer, ok bool) {
 	if s.x.Dir == "" {
 		return a, false
 	}
-	had, bad := s.tags.Drop(s.x, name)
+	had, bad := s.tags.Drop(clone(s.x), name)
 	if bad != nil {
 		return cli.Refuse(bad.ID, bad.Cause, bad.Remedy), true
 	}
@@ -437,7 +441,7 @@ func (s *setup) removeEditable(name string) (cli.Answer, bool) {
 			users = append(users, c.Name)
 		}
 	}
-	had, bad := s.tags.Drop(s.x, name)
+	had, bad := s.tags.Drop(clone(s.x), name)
 	if bad != nil {
 		return cli.Refuse(bad.ID, bad.Cause, bad.Remedy), true
 	}
@@ -461,7 +465,7 @@ func (s *setup) editables() (lines []string, notes []cli.Note) {
 	if x.Dir == "" {
 		return nil, nil
 	}
-	tags, bad := s.tags.Read(x)
+	tags, bad := s.tags.Read(clone(x))
 	for _, b := range bad {
 		notes = append(notes, cli.Note{Cause: b.Cause, Remedy: b.Remedy})
 	}
@@ -476,7 +480,7 @@ func (s *setup) editables() (lines []string, notes []cli.Note) {
 			l += " (not built: " + buildAgain + ")"
 		default:
 			l += " (" + rec.Components[i].Version + ")"
-			if c := rec.Components[i]; !s.tags.On(x, n) {
+			if c := rec.Components[i]; !s.tags.On(clone(x), n) {
 				l += ": off (component." + n + ")"
 				if c.Enabled {
 					l += ", from the next " + buildAgain + " on"

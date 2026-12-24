@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	sio "se/internal/io"
+	"se/internal/io/vcport"
 )
 
 // TrailerPush is the trailer of the merge commit that se push makes on the default branch.
@@ -13,7 +14,7 @@ const TrailerPush = "SE-Push-Dev"
 
 // Behind says that the default branch of the remote has commits that HEAD lacks, as this machine knows it from the last fetch;
 // "" for none, and where there is no remote. It asks no remote.
-func Behind(g sio.VersionControl) (string, error) {
+func Behind(g vcport.VersionControl) (string, error) {
 	main, remote, err := g.DefaultBranch()
 	if err != nil || remote == "" {
 		return "", nil // no default branch: se push says so

@@ -22,6 +22,7 @@ import (
 	"se/internal/atonce"
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // goPackage is one package as `go list -json` gives it.
@@ -68,7 +69,7 @@ func inModule(dir string, args []string) []string {
 
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
-func goModules(x sio.IO, changed []string) ([]string, error) {
+func goModules(x doorset.IO, changed []string) ([]string, error) {
 	files, err := x.VCS.Files("HEAD")
 	if err != nil {
 		return nil, err
@@ -107,7 +108,7 @@ func moduleFiles(m string) []string {
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
-func goTests(x sio.IO, s selection) (ran, error) {
+func goTests(x doorset.IO, s selection) (ran, error) {
 	var out ran
 	if s.kept == nil { // else it is the view of an edit already
 		x.Files = sio.Still(x.Files) // each package builds from hundreds of files, and most of them share these
@@ -167,7 +168,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
 // embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches.
-func goReach(x sio.IO, changed []string) (bool, error) {
+func goReach(x doorset.IO, changed []string) (bool, error) {
 	mods, err := goModules(x, changed)
 	if err != nil {
 		return false, err
@@ -218,7 +219,7 @@ func (e noStart) Unwrap() error { return e.error }
 
 // goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
 // binary of each package with tests, by the package's import path, and the folder of each in the repository.
-func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+func goPackages(x doorset.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
 	r, err := x.Programs.Run("go", inModule(m, goListArgs()), "")
 	if err != nil {
 		return nil, nil, nil, noStart{err}
@@ -260,7 +261,7 @@ func goDeps(plain, mains map[string]goPackage, ip string) []string {
 
 // goneFiles gives, for each changed file that is gone, the folder of the package it was part of: the nearest one at
 // or above it, for go list names only the files that are there.
-func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]string {
+func goneFiles(x doorset.IO, changed []string, dirs map[string]string) map[string]string {
 	folders := slices.Collect(maps.Values(dirs))
 	out := map[string]string{}
 	for _, c := range changed {
@@ -280,7 +281,7 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 // run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
 // the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
 // (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)) (ran, error) {
+func goModuleTests(x doorset.IO, s selection, m string, list func() (listing, error)) (ran, error) {
 	l, err := list()
 	if err != nil {
 		return ran{}, err
@@ -507,7 +508,7 @@ func goModuleTests(x sio.IO, s selection, m string, list func() (listing, error)
 // goBuild compiles the packages, which no test of this call compiles, and adds to out the folder of each one that
 // builds, and a failed result "<file>::build" for each one that does not. It is sealed as the tests are, so that it
 // shares their build cache.
-func goBuild(x sio.IO, s selection, m string, pkgs []string, plain map[string]goPackage, dirs map[string]string, out *ran) error {
+func goBuild(x doorset.IO, s selection, m string, pkgs []string, plain map[string]goPackage, dirs map[string]string, out *ran) error {
 	if s.dry || s.update {
 		return nil
 	}
@@ -608,7 +609,7 @@ const maxPattern = 8000
 // goRun runs the tests with `go test -json` in the module folder m and gives its report. The suites of the I/O
 // modules reach git and the network; every other test runs sealed (C9). Each test runs once: SE runs none
 // again to find a flaky one: the kept results show it (markFlaky). In s.dry nothing runs: each test is "pending".
-func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (goReport, error) {
+func goRun(x doorset.IO, s selection, m string, tests []goTest, modules []checks.Module) (goReport, error) {
 	out := newGoReport()
 	out.shows = s.shows()
 	var reach, sealed []goTest
@@ -680,7 +681,7 @@ var leavesFolder = regexp.MustCompile("[\"`/\\\\]\\.\\.\\.?[\"`/\\\\]|\\b(Getwd|
 // *testing.T)`, `func FuzzXxx(f *testing.F)` with its seeds, and an Example with an output. A name is the prefix, or
 // the prefix and a name that does not start with a lower-case letter (the `go test` rule). A file with the line
 // `se: suite-only` holds suite-only tests (C6). kinds are more prefixes to take, such as Benchmark. leaves says whether a file reads outside the folder (leavesFolder).
-func goTestNames(x sio.IO, pkg, dir string, files []string, kinds ...string) (out []goTest, leaves bool, err error) {
+func goTestNames(x doorset.IO, pkg, dir string, files []string, kinds ...string) (out []goTest, leaves bool, err error) {
 	fset := token.NewFileSet()
 	for _, f := range files {
 		p := path.Join(dir, f)
@@ -745,7 +746,7 @@ var suiteOnly = regexp.MustCompile(`(?m)^\s*(//|#)\s*se: suite-only\s*$`)
 // Go files of the module's packages it builds from, the test files and testdata of the package under test, the
 // files they embed, and the moduleFiles of the module in the folder m. A package of another module of
 // modules.yaml whose suite passed counts as that suite's file (F29, DEC-8g): contract says whether one did.
-func goInputs(x sio.IO, m, dir string, built []string, modules []checks.Module, suiteOK map[string]bool) (
+func goInputs(x doorset.IO, m, dir string, built []string, modules []checks.Module, suiteOK map[string]bool) (
 	sum string, contract bool, err error) {
 	files := moduleFiles(m)
 	own, _ := checks.ModuleOf(modules, dir+"/")
@@ -784,7 +785,7 @@ func buildFiles(plain map[string]goPackage, dirs map[string]string, deps []strin
 // treeHashes gives two hashes of the files of the tree, committed at HEAD or changed: of the loose ones, which are not
 // Go's and which any test can read; and of all, for the tests that leave their folder (leavesFolder). Both hold the
 // settings of go; and the paths in them, and those that differ from HEAD. SE's own files in .se/ are not the project's. A file that cannot be read counts as its error.
-func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []string, err error) {
+func treeHashes(x doorset.IO) (loose, whole string, tree map[string]bool, differ []string, err error) {
 	committed, err := x.VCS.Files("HEAD")
 	if err == nil {
 		differ, err = x.VCS.Changed("HEAD")
@@ -824,7 +825,7 @@ func treeHashes(x sio.IO) (loose, whole string, tree map[string]bool, differ []s
 
 // testdata gives per package the files of its testdata folder: committed at HEAD, changed, or in the folder though Git
 // ignores them.
-func testdata(x sio.IO, s selection, dirs map[string]string) (map[string][]string, error) {
+func testdata(x doorset.IO, s selection, dirs map[string]string) (map[string][]string, error) {
 	committed, err := x.VCS.Files("HEAD")
 	if err != nil {
 		return nil, err
@@ -1063,7 +1064,7 @@ func decodeAll[T any](s string) ([]T, error) {
 // holds by its kept results (C2): each test of the suite has a kept pass for its inputs now (C5). A suite's inputs
 // can go through the contract of another module, so the rule repeats until nothing changes. The suite is never
 // added to the ask (C3).
-func keptContracts(x sio.IO, s selection, m string, modules []checks.Module, todo []goPkg,
+func keptContracts(x doorset.IO, s selection, m string, modules []checks.Module, todo []goPkg,
 	tests map[string][]goTest, dirs map[string]string, files map[string][]string, held map[string]bool,
 	kept func(ip, id, inputs string) bool) error {
 	for changed := len(s.passed) > 0; changed; {

@@ -7,6 +7,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
@@ -17,7 +18,7 @@ const newName = "project/new"
 
 // newProject makes a new SE project or the repository of a module (PS6.1), or, with no name, the files that an SE project lacks in this repository. The status
 // bar then shows its counts, not ?.
-func newProject(x sio.IO, args map[string]any) cli.Answer {
+func newProject(x doorset.IO, args map[string]any) cli.Answer {
 	var words []string
 	if name, _ := args["name"].(string); name != "" {
 		words = []string{name}
@@ -44,7 +45,7 @@ func newProject(x sio.IO, args map[string]any) cli.Answer {
 
 // serveNew answers project/new in the daemon for /se:new, which the person types in a session: no process of theirs runs
 // then. A shell and the agent's tool make the project themselves (here).
-func serveNew(p sio.HubPort, x sio.IO) (stop func(), err error) {
+func serveNew(p sio.HubPort, x doorset.IO) (stop func(), err error) {
 	if x.Files == nil || x.VCS == nil {
 		return func() {}, nil
 	}

@@ -15,6 +15,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
@@ -48,7 +49,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 	}
 	// The manifests load once, at the first call from a folder of no SE project.
 	foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-		return c.Foreign(gate.For(agent.ModuleName, sio.IO{Files: world.Disk(h.Memory, env, ""), Env: env, Refused: h.Refused}))
+		return c.Foreign(gate.For(agent.ModuleName, doorset.IO{Files: world.Disk(h.Memory, env, ""), Env: env, Refused: h.Refused}))
 	})
 	at := func(cwd string) (bridgehead.Place, bool) {
 		if cwd == "" {
@@ -77,7 +78,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			return bridgehead.Place{}, false
 		}
 		fs := gate.Files(agent.ModuleName, env, world.Disk(h.Memory, env, top), h.Refused)
-		x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
+		x := sync.OnceValue(func() doorset.IO { // one for all events: its git module ends its process when nothing is read
 			x := c.IO(h.Memory, env, top)
 			x.Hub, x.Refused = nil, h.Refused
 			if ok {
@@ -85,7 +86,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 			}
 			return x
 		})
-		named := func() sio.IO { return gate.For(agent.ModuleName, x()) }
+		named := func() doorset.IO { return gate.For(agent.ModuleName, x()) }
 		p = bridgehead.Place{Top: filepath.ToSlash(top), Files: fs, InRepo: untilYes(func() bool { return state.InRepo(x().VCS) }),
 			Foreign: func(a *msg.Action) *msg.Verdict { return foreign()(a) }, Mark: c.Mark,
 			Work: func(ev sio.Event, env map[string]string) sio.Answer {

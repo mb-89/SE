@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -36,7 +37,7 @@ func TestAScratchProjectCanBeRemoved(t *testing.T) {
 		}
 		g := vcs.NewFake(tree)
 		g.Init("main")
-		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: c.cwd}
 		args, _ := json.Marshal(map[string]string{"command": c.line})
 		if got := kind(Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: c.cwd, Args: string(args)})); got != c.want {

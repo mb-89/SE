@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/sentinel/sentinelname"
 	"slices"
@@ -41,7 +42,7 @@ const releases = ".se/releases/"
 // on yes, or on the bless of its issue (confirm.go), it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. What the project declares for its places is built before the question
 // and sent after the tag (publish.go). At the end the branch of the call is checked out again.
-func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
+func Release(x doorset.IO, schema state.Schema, t cli.Term) cli.Answer {
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
@@ -75,7 +76,7 @@ func noSettings(err error, again string) *cli.Answer {
 
 // unmade takes out each record of a release that was never made: SE wrote it, and its commit failed or was ended. It gives the local changes
 // without them. A record that a commit holds stays.
-func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
+func unmade(x doorset.IO, untracked, dirty []string) (u, d []string, err error) {
 	theirs := func(ps []string) (out []string) {
 		for _, p := range ps {
 			name, in := strings.CutPrefix(p, releases)
@@ -98,7 +99,7 @@ func unmade(x sio.IO, untracked, dirty []string) (u, d []string, err error) {
 
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
-func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
+func toRelease(x doorset.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se release again")
 	}
@@ -392,7 +393,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 }
 
 // notesAt gives the address of the notes of the release: GitHub shows the message of its tag there. "" for another host.
-func notesAt(x sio.IO, remote, tag string) string {
+func notesAt(x doorset.IO, remote, tag string) string {
 	rs, _ := x.VCS.Remotes()
 	for _, r := range rs {
 		if repo, ok := sio.RepoOf(r.URL); ok && r.Name == remote {
@@ -404,7 +405,7 @@ func notesAt(x sio.IO, remote, tag string) string {
 
 // unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
 // draft can wait. The person reads them before the question.
-func unkept(x sio.IO, untracked []string) ([]string, error) {
+func unkept(x doorset.IO, untracked []string) ([]string, error) {
 	if len(untracked) == 0 {
 		return nil, nil
 	}
@@ -425,7 +426,7 @@ func unkept(x sio.IO, untracked []string) ([]string, error) {
 
 // NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own
 // included, comes from a chat layer (C32, C04, Q9). `se` main runs the whole release with it.
-func NoChat(x sio.IO) sio.IO {
+func NoChat(x doorset.IO) doorset.IO {
 	x.Harness = noChat{x.Harness}
 	return x
 }

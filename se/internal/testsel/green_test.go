@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -82,7 +83,7 @@ func fullSize(check string) string {
 }
 
 // planned is goWorld at the full process with b and c as elements, and a of no element; b may not use c, but imports it.
-func planned(t *testing.T) sio.IO {
+func planned(t *testing.T) doorset.IO {
 	t.Helper()
 	x, _, p, _ := goWorld(t)
 	list := strings.Replace(goList, `"Dir": "/r/b", "GoFiles"`, `"Dir": "/r/b", "Imports": ["m/c", "fmt"], "GoFiles"`, 1)
@@ -104,7 +105,7 @@ func planned(t *testing.T) sio.IO {
 }
 
 // commit commits every file of the fake project.
-func commit(t *testing.T, x sio.IO) {
+func commit(t *testing.T, x doorset.IO) {
 	t.Helper()
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("plan", false); err != nil {
 		t.Fatal(err)
@@ -112,7 +113,7 @@ func commit(t *testing.T, x sio.IO) {
 }
 
 // put writes a file of the project as a person does.
-func put(t *testing.T, x sio.IO, p, s string) {
+func put(t *testing.T, x doorset.IO, p, s string) {
 	t.Helper()
 	if err := x.Files.(*files.Fake).Seed(p, []byte(s)); err != nil {
 		t.Fatal(err)

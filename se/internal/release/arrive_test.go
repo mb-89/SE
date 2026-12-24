@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -29,22 +29,22 @@ func TestAPlaceWithAFault(t *testing.T) {
 		faults.Each(t, func(t *testing.T, d *faults.Doors) {
 			at := fakeFolder()
 			g, bare := far(t, url)
-			open := func(wrap func(sio.IO) sio.IO) (Target, error) {
+			open := func(wrap func(doorset.IO) doorset.IO) (Target, error) {
 				if !branch {
-					return &Folder{Place: "../down", At: wrap(sio.IO{Files: at, VCS: g}).Files}, nil
+					return &Folder{Place: "../down", At: wrap(doorset.IO{Files: at, VCS: g}).Files}, nil
 				}
 				tree := fakeFolder()
-				x := wrap(sio.IO{Files: tree, VCS: g.Beside(tree)})
+				x := wrap(doorset.IO{Files: tree, VCS: g.Beside(tree)})
 				return OpenBranch("origin#pages", url, "pages", x.Files, x.VCS)
 			}
-			plain := func(x sio.IO) sio.IO { return x }
+			plain := func(x doorset.IO) doorset.IO { return x }
 			holds := func() string {
 				if !branch {
 					return content(t, at)
 				}
 				return reads(t, g, url)
 			}
-			try := func(wrap func(sio.IO) sio.IO, r Release) error {
+			try := func(wrap func(doorset.IO) doorset.IO, r Release) error {
 				p, err := open(wrap)
 				if err != nil {
 					return err

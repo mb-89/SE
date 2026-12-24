@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/process"
 	"se/internal/state"
 	wstate "se/internal/work/state"
@@ -20,7 +22,7 @@ const NoteLine = "Release-Note"
 // wants gives a line for each requirement of the small process that is new, changed or gone since the tag last; "" compares with
 // nothing. Git has both texts. While a step is not done, nobody knows whether the project does what they say: then there are none,
 // and the report names the steps (undone). The full process says what changed with NoteLine, for each issue.
-func wants(x sio.IO, last string) ([]string, error) {
+func wants(x doorset.IO, last string) ([]string, error) {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
 		return nil, nil
 	}
@@ -35,7 +37,7 @@ func wants(x sio.IO, last string) ([]string, error) {
 }
 
 // asChanged compares the requirements of HEAD with those of the tag last.
-func asChanged(g sio.VersionControl, model []state.Step, last string) (out []string, err error) {
+func asChanged(g vcport.VersionControl, model []state.Step, last string) (out []string, err error) {
 	for _, s := range model {
 		for _, h := range s.Holds {
 			if h.Items == nil || h.Items.Results {
@@ -81,7 +83,7 @@ func asChanged(g sio.VersionControl, model []state.Step, last string) (out []str
 }
 
 // undone gives the steps of the small process that are not done.
-func undone(x sio.IO) ([]string, error) {
+func undone(x doorset.IO) ([]string, error) {
 	if process.SizeOf(x.Files, x.VCS) != process.Small {
 		return nil, nil
 	}

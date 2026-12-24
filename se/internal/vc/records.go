@@ -12,6 +12,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/vcport"
 	"se/internal/keep"
 )
 
@@ -28,7 +29,7 @@ const (
 // none of it between calls (R1, DEC-U46: no state in a module); the process keeps the IDs it gave, in IDs (U4).
 type Workspace struct {
 	Files sio.Files
-	VCS   sio.VersionControl
+	VCS   vcport.VersionControl
 	Rand  io.Reader // the random source of new IDs; nil: crypto/rand
 	IDs   *IDs      // the IDs the process gave (NewIDs); nil: each take is atomic alone
 	By    string    // the owner of the files written: docs/decisions/, se.yaml for a new prefix

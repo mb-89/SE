@@ -20,7 +20,7 @@ type world struct {
 	t    *testing.T
 	tree *files.Fake
 	g    *vcs.Fake
-	x    sio.IO
+	x    sio.Clone
 }
 
 const root = "/w/app"
@@ -35,7 +35,7 @@ func newWorld(t *testing.T, seYAML string) *world {
 			t.Fatal(err)
 		}
 	}
-	w := &world{t: t, tree: tree, g: g, x: sio.IO{Files: tree, VCS: g}}
+	w := &world{t: t, tree: tree, g: g, x: sio.Clone{Files: tree, Git: g}}
 	w.write(ProjectFile, seYAML)
 	return w
 }

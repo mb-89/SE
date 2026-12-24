@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 )
@@ -28,7 +28,7 @@ uses: {
 `
 
 // threePassed gives a project of threeGates with chapter 3 and chapter 5 behind their passed gates, and the writer of its files.
-func threePassed(t *testing.T) (x sio.IO, write func(p, text string)) {
+func threePassed(t *testing.T) (x doorset.IO, write func(p, text string)) {
 	t.Helper()
 	x, write = gates(t, nil, true)
 	write(fivesteps.Path, threeGates)
@@ -52,7 +52,7 @@ func threePassed(t *testing.T) (x sio.IO, write func(p, text string)) {
 }
 
 // pass prepares the gate of the chapter and gives it the bless of the person.
-func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep string) {
+func pass(t *testing.T, x doorset.IO, write func(p, text string), chapter, prep string) {
 	t.Helper()
 	write("ch"+chapter+"/gate-prep/p.md", "The chapter is handed over.\n")
 	ends(t, x, "", prep, "committed")

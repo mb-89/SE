@@ -7,6 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/testkit/fivesteps"
@@ -26,7 +27,7 @@ uses: {
 `
 
 // chapter gives a project whose gate-1 is open, with a report that proposes the verdict line.
-func chapter(t *testing.T, line string) (sio.IO, *files.Fake, *vcs.Fake) {
+func chapter(t *testing.T, line string) (doorset.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	x, tree, g := project(t, "work")
 	tree.Delete(fivesteps.Path)
@@ -43,7 +44,7 @@ func chapter(t *testing.T, line string) (sio.IO, *files.Fake, *vcs.Fake) {
 }
 
 // end writes the output of a step and ends the step.
-func end(t *testing.T, x sio.IO, tree *files.Fake, step, p, text string) cli.Answer {
+func end(t *testing.T, x doorset.IO, tree *files.Fake, step, p, text string) cli.Answer {
 	t.Helper()
 	if err := tree.Seed(p, []byte(text)); err != nil {
 		t.Fatal(err)
@@ -56,7 +57,7 @@ func end(t *testing.T, x sio.IO, tree *files.Fake, step, p, text string) cli.Ans
 }
 
 // stands checks the state of gate-1 and the step that comes next.
-func stands(t *testing.T, x sio.IO, when, gate, next, waits string) {
+func stands(t *testing.T, x doorset.IO, when, gate, next, waits string) {
 	t.Helper()
 	st, err := ReadStatus(x)
 	if err != nil {
@@ -72,7 +73,7 @@ func stands(t *testing.T, x sio.IO, when, gate, next, waits string) {
 }
 
 // bless merges the branch of the gate as the flow tool does, once the person blessed its issue.
-func bless(t *testing.T, x sio.IO, step string) {
+func bless(t *testing.T, x doorset.IO, step string) {
 	t.Helper()
 	ts, err := outputs.Blessed(x.VCS, step)
 	if err != nil {
@@ -150,7 +151,7 @@ func TestARepairComesBeforeThePerson(t *testing.T) {
 
 // squash ends the work on the branch as GitHub does with a squash: one commit on main, with the message of the flow tool. With
 // step the bless is of that step, else of a card with no step.
-func squash(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, branch, step string, paths ...string) {
+func squash(t *testing.T, x doorset.IO, tree *files.Fake, g *vcs.Fake, branch, step string, paths ...string) {
 	t.Helper()
 	must := func(err error) {
 		t.Helper()

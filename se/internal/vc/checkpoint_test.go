@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg/kit"
 	"se/internal/resolve"
@@ -202,7 +203,7 @@ func TestStopAndResume(t *testing.T) {
 	}
 	worker()
 
-	var g sio.VersionControl = f // the new session: the same machine, a new port value
+	var g vcport.VersionControl = f // the new session: the same machine, a new port value
 	r, err := Resume(g, true)
 	if err != nil {
 		t.Fatal(err)

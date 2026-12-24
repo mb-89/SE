@@ -14,6 +14,8 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
 	"se/internal/msg"
 	"se/internal/sentinel/sentinelname"
 	"se/internal/state"
@@ -27,23 +29,23 @@ const Instance = sentinelname.ModuleName
 
 // Calls are the calls E6 offers (C05): report_finding, resolve_finding, and open_findings {rule}: the open findings
 // of the rule, every open finding for none (the read of se findings --open).
-func Calls() map[string]func(x sio.IO, args json.RawMessage) (any, error) {
-	return map[string]func(x sio.IO, args json.RawMessage) (any, error){
-		"E6.report_finding": func(x sio.IO, args json.RawMessage) (any, error) {
+func Calls() map[string]func(x doorset.IO, args json.RawMessage) (any, error) {
+	return map[string]func(x doorset.IO, args json.RawMessage) (any, error){
+		"E6.report_finding": func(x doorset.IO, args json.RawMessage) (any, error) {
 			var f Finding
 			if err := json.Unmarshal(args, &f); err != nil {
 				return nil, err
 			}
 			return nil, ReportFinding(x, f)
 		},
-		"E6.resolve_finding": func(x sio.IO, args json.RawMessage) (any, error) {
+		"E6.resolve_finding": func(x doorset.IO, args json.RawMessage) (any, error) {
 			var f Finding
 			if err := json.Unmarshal(args, &f); err != nil {
 				return nil, err
 			}
 			return nil, Resolve(x, f.Rule, f.Path)
 		},
-		"E6.open_findings": func(x sio.IO, args json.RawMessage) (any, error) {
+		"E6.open_findings": func(x doorset.IO, args json.RawMessage) (any, error) {
 			var a struct{ Rule string }
 			if err := json.Unmarshal(args, &a); err != nil {
 				return nil, err
@@ -71,7 +73,7 @@ func lockOf(name string) string {
 }
 
 // portOf gives the port of the checks on the hub of x; nil when x has no hub (a test that keeps no findings).
-func portOf(x sio.IO) (sio.HubPort, error) {
+func portOf(x doorset.IO) (sio.HubPort, error) {
 	if x.Hub == nil {
 		return nil, nil
 	}
@@ -92,7 +94,7 @@ func findingsIn(ms []msg.Message) []msg.Finding {
 // change gives f the findings of the paths ps in the set name, and keeps what f gives in their place (F2). A finding
 // is kept under its path, so a change costs the findings of ps and not the set. whole says that the run checked the
 // whole tree: after it the set is known, also when it is empty. Nothing is kept when x has no hub.
-func change(x sio.IO, name string, ps []string, whole bool, f func(set []msg.Finding) ([]msg.Finding, error)) error {
+func change(x doorset.IO, name string, ps []string, whole bool, f func(set []msg.Finding) ([]msg.Finding, error)) error {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return err
@@ -145,7 +147,7 @@ const sureFor = 30 * time.Second
 // sure gives the answer of run, once each rule that counts did check. A rule that got no answer in time says nothing, and a gate
 // must not take that for no finding: after sureFor the error says what did not check. An input that the project does not have
 // holds nothing up.
-func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (Result, error) {
+func sure(x doorset.IO, run func() (Result, error), counts func(rule string) bool) (Result, error) {
 	var end time.Time
 	for {
 		res, err := run()
@@ -171,7 +173,7 @@ func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (
 }
 
 // Release checks the files, all of the tree, for a release: at the levels of the project, and with every rule that is on.
-func Release(x sio.IO, files []string) (Result, error) {
+func Release(x doorset.IO, files []string) (Result, error) {
 	in := state.Read(x, Settings(), "")
 	return sure(x, func() (Result, error) { return Whole(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
 }
@@ -180,7 +182,7 @@ func Release(x sio.IO, files []string) (Result, error) {
 // them to error), and reports. Error findings on other files are not the push's; critical ones are. A deleted
 // file has no findings: its open findings are removed. No push passes while the open findings are not known, such as
 // after a start of the hub: it then waits for the check of the whole tree.
-func Blocking(x sio.IO, changed []string) (Report, error) {
+func Blocking(x doorset.IO, changed []string) (Report, error) {
 	var r Report
 	chat := x.Harness.Caller(x.Env).Chat
 	ok, err := checked(x)
@@ -262,7 +264,7 @@ func Blocking(x sio.IO, changed []string) (Report, error) {
 
 // ReportFinding adds a finding to the open findings (C05 report_finding). A finding needs a remedy (Q5). The
 // settings of its rule apply (Apply). Only an SE project keeps findings (C13).
-func ReportFinding(x sio.IO, f Finding) error {
+func ReportFinding(x doorset.IO, f Finding) error {
 	switch {
 	case f.Remedy == "":
 		return errors.New("finding needs a remedy")
@@ -285,11 +287,11 @@ func ReportFinding(x sio.IO, f Finding) error {
 // finding, and a level the person set replaces the reporter's severity. The same finding (rule, path, line and
 // severity) reported again while it is open stays as first reported; with another severity it replaces the open
 // one.
-func Apply(x sio.IO, fs []Finding) error { return apply(x, x.Harness.Caller(x.Env).Chat, fs) }
+func Apply(x doorset.IO, fs []Finding) error { return apply(x, x.Harness.Caller(x.Env).Chat, fs) }
 
 // InForce gives fs at the levels in force in the chat (rule.<id>), as Apply keeps them, for a finding that is told and
 // not kept; one of a rule that is off is left out.
-func InForce(x sio.IO, fs []Finding) []Finding {
+func InForce(x doorset.IO, fs []Finding) []Finding {
 	if len(fs) == 0 {
 		return nil
 	}
@@ -298,7 +300,7 @@ func InForce(x sio.IO, fs []Finding) []Finding {
 }
 
 // apply is Apply at the levels in force in the chat ("" for a release: the project settings and the defaults).
-func apply(x sio.IO, chat string, fs []Finding) error {
+func apply(x doorset.IO, chat string, fs []Finding) error {
 	if len(fs) == 0 || state.Mode(x) != "SE" {
 		return nil
 	}
@@ -355,10 +357,10 @@ func merge(in state.Layers, fs []Finding) func([]msg.Finding) ([]msg.Finding, er
 
 // Resolve closes the open findings of the rule on the path p: the reporter found the cause gone. It writes
 // nothing when none is open.
-func Resolve(x sio.IO, rule, p string) error { return Apply(x, []Finding{api.Closed(rule, p)}) }
+func Resolve(x doorset.IO, rule, p string) error { return Apply(x, []Finding{api.Closed(rule, p)}) }
 
 // Findings is `se findings --open` (C05): the count of the open findings by severity, then one line each.
-func Findings(x sio.IO, args []string) cli.Answer {
+func Findings(x doorset.IO, args []string) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--open" { // the open findings are the only list (C05)
 		return cli.Refuse(errid.CliUsage, "se findings lists the open findings; it takes no "+strings.Join(args, " "), "se findings --open")
 	}
@@ -424,7 +426,7 @@ func (o Off) Line() string {
 }
 
 // split gives the findings at the levels in force in the chat of the caller, and apart those of a rule that is off there.
-func split(x sio.IO, fs []Finding) (in []Finding, off []Off) {
+func split(x doorset.IO, fs []Finding) (in []Finding, off []Off) {
 	if len(fs) == 0 {
 		return fs, nil
 	}
@@ -453,17 +455,17 @@ func leftLines(fs []Finding) []string {
 }
 
 // unknown is the answer of a reader of the open findings while no check of the whole tree ran since the hub started.
-func unknown() sio.NotChecked {
-	return sio.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
+func unknown() notchecked.NotChecked {
+	return notchecked.NotChecked{Input: "a check of the whole tree", Remedy: "run se check --all"}
 }
 
 // Open gives the open findings (C05): a release reads every warning, error and critical one (F16). Known is false
 // while no check of the whole tree ran since the hub started: a reader shows "?", never "no findings" (F5). SE's own
 // faults, which each command writes, say nothing about the tree.
-func Open(x sio.IO) (OpenFindings, error) { return openAt(x, "") }
+func Open(x doorset.IO) (OpenFindings, error) { return openAt(x, "") }
 
 // checked says whether the open findings are known (OpenFindings.Known). It reads no finding.
-func checked(x sio.IO) (bool, error) {
+func checked(x doorset.IO) (bool, error) {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return false, err
@@ -478,7 +480,7 @@ const SmallTree = 300
 // First checks the whole tree of an SE project when no check of it ran since the hub started, so that the status bar and
 // a push know the findings. A tree with more files than most is left to se check --all, which the refusal of a push
 // names; most 0 takes any tree.
-func First(x sio.IO, most int) error {
+func First(x doorset.IO, most int) error {
 	if state.Mode(x) != "SE" {
 		return nil
 	}
@@ -499,7 +501,7 @@ func known(v sio.Value) bool { return v.Provided || !v.Unknown }
 
 // openAt is Open for a reader that needs less: with a rule, it reads the set of that rule only; with paths, the
 // findings of these paths only.
-func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
+func openAt(x doorset.IO, rule string, ps ...string) (OpenFindings, error) {
 	out := OpenFindings{Findings: []Finding{}}
 	p, err := portOf(x)
 	if p == nil || err != nil {
@@ -528,7 +530,7 @@ func openAt(x sio.IO, rule string, ps ...string) (OpenFindings, error) {
 
 // Beside gives the open findings of the parts of SE beside the checks, such as the item index and the settings: the status bar counts them, and
 // a release reads those of its files. A push does not read them.
-func Beside(x sio.IO) ([]Finding, error) {
+func Beside(x doorset.IO) ([]Finding, error) {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return nil, err
@@ -557,7 +559,7 @@ type OpenFindings struct {
 }
 
 // Critical gives the open critical findings, SE's own failures (F10), as notes; one says why when they cannot be read.
-func Critical(x sio.IO) []cli.Note {
+func Critical(x doorset.IO) []cli.Note {
 	fs, err := critical(x)
 	var out []cli.Note
 	if err != nil {
@@ -570,7 +572,7 @@ func Critical(x sio.IO) []cli.Note {
 }
 
 // critical gives the open critical findings. It reads a set only when the counts of the set have one.
-func critical(x sio.IO) ([]Finding, error) {
+func critical(x doorset.IO) ([]Finding, error) {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return nil, err
@@ -595,7 +597,7 @@ func critical(x sio.IO) ([]Finding, error) {
 
 // keepFindings puts found in the open findings in place of the open findings of path p by the rules ids; ids nil stands
 // for every rule.
-func keepFindings(x sio.IO, p string, ids []string, found []Finding) error {
+func keepFindings(x doorset.IO, p string, ids []string, found []Finding) error {
 	shaped, err := ShapeAll(found)
 	if err != nil {
 		return err
@@ -605,7 +607,7 @@ func keepFindings(x sio.IO, p string, ids []string, found []Finding) error {
 
 // keepAll puts the findings of each entry of ks in place of the entry's earlier ones, with one change per set. whole is
 // that of flush.
-func keepAll(x sio.IO, ks []keptFile, whole bool) error {
+func keepAll(x doorset.IO, ks []keptFile, whole bool) error {
 	var ps []string
 	for _, k := range ks {
 		ps = append(ps, k.p)

@@ -18,6 +18,7 @@ import (
 	"se/internal/errid"
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -70,7 +71,7 @@ func (p sentPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 
 // hostedAnswers answers the requests of the commands that a module of the module host answers, but those that the
 // test's daemon answers: the parts have tests of their own, and TestRealOffersAnswer asks them in the module host.
-func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
+func hostedAnswers(t *testing.T, x doorset.IO, ms []*resolve.Manifest) {
 	t.Helper()
 	b := busOf(t, x)
 	here := here(x, "cli")

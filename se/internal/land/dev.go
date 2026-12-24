@@ -16,6 +16,9 @@ import (
 	"se/internal/errid"
 	doors "se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -31,14 +34,14 @@ import (
 // answer says so. In a project that se-flow manages it checks the same merge, of the card's branch work/<id> with the
 // remote's default branch, and pushes the card's branch as it is: no default branch moves. The working tree comes back as it was, also when the push was ended half way (inTree).
 // bump, "" for none, raises the version of the project first (raise).
-func Push(x sio.IO, schema state.Schema, bump string) cli.Answer {
+func Push(x doorset.IO, schema state.Schema, bump string) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
 	return inTree(x, "se push", func() cli.Answer { return push(x, schema, bump) })
 }
 
-func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
+func push(x doorset.IO, schema state.Schema, bump string) cli.Answer {
 	if err := Machinery(x); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot keep what SE found of its own files ("+err.Error()+")", "se push again")
 	}
@@ -104,7 +107,7 @@ func push(x sio.IO, schema state.Schema, bump string) cli.Answer {
 
 // leave sets to.from to the commit where work leaves the dev branch at to.base, "" where they share none, and where work has no
 // commit of its own (none), which refuses the push.
-func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.Answer) {
+func (to *target) leave(g vcport.VersionControl, work string) (none bool, no *cli.Answer) {
 	tip, err := g.Tip(work)
 	at := ""
 	if err == nil {
@@ -124,7 +127,7 @@ func (to *target) leave(g sio.VersionControl, work string) (none bool, no *cli.A
 
 // aside runs do, which merges work onto the commit base, with the tracked changes that are not committed put aside: the
 // committed state is checked and pushed (C18 use 4). do gets the untracked files. inTree gives the changes back.
-func aside(x sio.IO, work, main, base string, do func(untracked []string) cli.Answer) cli.Answer {
+func aside(x doorset.IO, work, main, base string, do func(untracked []string) cli.Answer) cli.Answer {
 	untracked, dirty, err := local(x.VCS)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+gitwords.Line(err)+")", "se push again")
@@ -163,7 +166,7 @@ type target struct {
 }
 
 // publish pushes the commit id to the remote's dev branch, or answers why it is not there.
-func (to target) publish(x sio.IO, id string) *cli.Answer {
+func (to target) publish(x doorset.IO, id string) *cli.Answer {
 	if no := kept(x, to.remote, id, "se push"); no != nil {
 		return no
 	}
@@ -198,7 +201,7 @@ func stuck(branch string, err error, again string) cli.Answer {
 // merged merges the committed work branch onto the dev branch and checks the merge, with a working tree that holds no
 // tracked change. It answers the push's answer and the merge commit, and leaves that commit checked out: inTree puts the
 // work branch back.
-func merged(x sio.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
+func merged(x doorset.IO, schema state.Schema, work string, to target, untracked []string) (cli.Answer, string) {
 	pushes, err := sio.WithTrailer(x.VCS, to.base, "SE-Push-Dev", 0)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the pushes to "+to.main+" ("+gitwords.Line(err)+")", "se push again"), ""
@@ -225,7 +228,7 @@ func merged(x sio.IO, schema state.Schema, work string, to target, untracked []s
 }
 
 // pushDev pushes the checked merge of the work branch to the dev branch.
-func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []string) cli.Answer {
+func pushDev(x doorset.IO, schema state.Schema, work string, to target, untracked []string) cli.Answer {
 	a, id := merged(x, schema, work, to, untracked)
 	if a.Kind != cli.Done {
 		return a
@@ -251,7 +254,7 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, untracked []
 // gate merges work into HEAD (to.base, the commit of to.main) with the trailers, then checks the merged tree and runs its
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
 // files but the untracked ones. It answers the push's answer and the merge commit.
-func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
+func gate(x doorset.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
 	main := to.main
 	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work, main), trailers)
 	switch {
@@ -266,7 +269,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 }
 
 // over makes the merge of a push with the shortcut of the real Git (vcs.Real.MergeOver); done is false where it has none.
-func over(g sio.VersionControl, base, work, message string, trailers sio.Trailers) (id string, done bool, err error) {
+func over(g vcport.VersionControl, base, work, message string, trailers sio.Trailers) (id string, done bool, err error) {
 	if d, ok := doors.As[interface {
 		MergeOver(base, work, message string, trailers sio.Trailers) (string, bool, error)
 	}](g, doors.Call{Thing: "vcs", Name: "MergeOver", Changes: true}); ok {
@@ -276,7 +279,7 @@ func over(g sio.VersionControl, base, work, message string, trailers sio.Trailer
 }
 
 // goesOut gives what the look at the files of a push stops, and what it only tells, by the level of each rule. then ends each remedy.
-func goesOut(x sio.IO, taken []checks.Taken, chat, then string) (stop, warns []cli.Note) {
+func goesOut(x doorset.IO, taken []checks.Taken, chat, then string) (stop, warns []cli.Note) {
 	for _, e := range taken {
 		n := cli.Note{Cause: e.Cause, Remedy: e.Remedy + then}
 		switch checks.AtPush(x, e.Rule, chat) {
@@ -291,7 +294,7 @@ func goesOut(x sio.IO, taken []checks.Taken, chat, then string) (stop, warns []c
 }
 
 // checked checks the merge commit id, which is checked out, as gate says.
-func checked(x sio.IO, work string, to target, id string, untracked []string) (cli.Answer, string) {
+func checked(x doorset.IO, work string, to target, id string, untracked []string) (cli.Answer, string) {
 	main, base := to.main, to.base
 	changed, err := x.VCS.Changed(base + ".." + id) // of the commits: the tree had no other change when the push began
 	if err != nil {
@@ -317,7 +320,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 	}
 	r, err := checks.Blocking(asked, changed)
 	var nw state.Newer
-	var not sio.NotChecked
+	var not notchecked.NotChecked
 	switch {
 	case errors.As(err, &nw):
 		id, cause, remedy := nw.Refusal()
@@ -379,7 +382,7 @@ func checked(x sio.IO, work string, to target, id string, untracked []string) (c
 }
 
 // chatRules gives the settings of the rules that hold for this chat only, each with who set it and why.
-func chatRules(x sio.IO) []string {
+func chatRules(x doorset.IO) []string {
 	in := state.Read(x, checks.Settings(), x.Harness.Caller(x.Env).Chat)
 	var out []string
 	for _, key := range slices.Sorted(maps.Keys(checks.Settings())) {
@@ -399,7 +402,7 @@ func chatRules(x sio.IO) []string {
 
 // compared is Git with its answer to what differs from the commit base: the merge stays as it is while the checks read it.
 type compared struct {
-	sio.VersionControl
+	vcport.VersionControl
 	base  string
 	paths []string
 }
@@ -413,7 +416,7 @@ func (c compared) Changed(base string) ([]string, error) {
 
 // still gives the findings without those of a test that the run of this push closed: a test that passes in this very push
 // does not stop it. The checks ran before the tests, so the finding was open then.
-func still(x sio.IO, fs []checks.Finding) ([]checks.Finding, error) {
+func still(x doorset.IO, fs []checks.Finding) ([]checks.Finding, error) {
 	if !slices.ContainsFunc(fs, func(f checks.Finding) bool { return testsel.Judged(f.Rule) }) {
 		return fs, nil
 	}
@@ -434,7 +437,7 @@ type ownTests struct {
 // tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, compares
 // the code with the elements when that is a green point, and answers what the push says of them, or why they do not let it
 // through.
-func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
+func tested(x doorset.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
 	command, err := testsel.Command(x)
 	if err != nil {
@@ -545,7 +548,7 @@ func line(id, main string, r checks.Report, said string) string {
 }
 
 // local answers the untracked files and the tracked files with a change that is not committed.
-func local(g sio.VersionControl) (untracked, dirty []string, err error) {
+func local(g vcport.VersionControl) (untracked, dirty []string, err error) {
 	return g.Uncommitted()
 }
 

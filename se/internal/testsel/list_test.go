@@ -7,6 +7,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -23,7 +24,7 @@ checks:
 `
 
 // listWorld is goWorld with the list and one changed file. ends gives the exit of each command, 0 for none, and ran those that ran.
-func listWorld(t *testing.T, change string, ends map[string]int) (x sio.IO, tree *files.Fake, ran *[]string) {
+func listWorld(t *testing.T, change string, ends map[string]int) (x doorset.IO, tree *files.Fake, ran *[]string) {
 	t.Helper()
 	x, tree, p, _ := goWorld(t)
 	ran = &[]string{}

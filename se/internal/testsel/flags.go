@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // The flags of a runner (se test <what> -- <flags>), and one case of a test. They reach go test, pytest or Jest as they are. Most of
@@ -84,7 +84,7 @@ var goName = regexp.MustCompile(`^((?:Test|Fuzz|Example)[^a-z/.\s]\w*)(/.+)?$`)
 
 // with gives the ask with one more word of the command: a test, a file or a folder by its path, or the name of a Go test, which stands
 // for the tests of that name among the others that the ask names.
-func (a Ask) with(x sio.IO, word string) Ask {
+func (a Ask) with(x doorset.IO, word string) Ask {
 	b := Ask{Every: a.Every, Names: a.Names, Tests: a.Tests, Cases: a.Cases}
 	if b.Cases == nil {
 		b.Cases = map[string]string{}
@@ -141,7 +141,7 @@ const (
 
 // Instead gives the line of se test that does what the test command words does by hand in the folder dir of the repository ("": its top),
 // ready to copy. For every test of the project it is se test, which takes what the change touches. "" where SE cannot tell: the command names what is not there, or it is no test command.
-func Instead(x sio.IO, dir string, words []string) string {
+func Instead(x doorset.IO, dir string, words []string) string {
 	if len(words) == 0 {
 		return ""
 	}
@@ -218,7 +218,7 @@ func Instead(x sio.IO, dir string, words []string) string {
 }
 
 // stands says whether the path of a test, a file or a folder is in the repository.
-func stands(x sio.IO, p string) bool {
+func stands(x doorset.IO, p string) bool {
 	p, _, _ = strings.Cut(p, "::")
 	if _, err := x.Files.Read(p); err == nil {
 		return true
@@ -229,7 +229,7 @@ func stands(x sio.IO, p string) bool {
 
 // testNamed gives the pattern run of go as the name of one test, with its cases, when it fits that one test alone in the files of the
 // folders; "" else: TestA fits TestAlso too.
-func testNamed(x sio.IO, folders []string, run string) string {
+func testNamed(x doorset.IO, folders []string, run string) string {
 	test, sub, _ := strings.Cut(run, "/")
 	fits, err := regexp.Compile(test)
 	if err != nil {

@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
@@ -20,7 +20,7 @@ import (
 // The tests of --mutate with the real go (SE_REAL=1), each in a repository of its own.
 
 // realWorld is a committed module m with the files, and a function that runs a command in its folder.
-func realWorld(t *testing.T, texts map[string]string) (sio.IO, func(name string, args ...string) string) {
+func realWorld(t *testing.T, texts map[string]string) (doorset.IO, func(name string, args ...string) string) {
 	t.Helper()
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real go and git: set SE_REAL=1")
@@ -49,12 +49,12 @@ func realWorld(t *testing.T, texts map[string]string) (sio.IO, func(name string,
 	do("git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "start")
 	g := &vcs.Real{Dir: dir}
 	t.Cleanup(func() { _ = g.Close() })
-	return sio.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: g,
+	return doorset.IO{Clock: clock.Real{}, Programs: programs.Real{Dir: dir}, VCS: g,
 		Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}}}, do
 }
 
 // survivors gives the breaks of the package a that no test sees, as "<Func> <what>".
-func survivors(t *testing.T, x sio.IO) ([]string, Mutation) {
+func survivors(t *testing.T, x doorset.IO) ([]string, Mutation) {
 	t.Helper()
 	o, err := Mutate(x, Ask{Names: []string{"a"}}, nil)
 	if err != nil || len(o.Notes) != 0 {

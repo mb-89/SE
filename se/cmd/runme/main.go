@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/localdoor"
@@ -55,14 +56,14 @@ func environment() map[string]string {
 
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder, as se main
 // builds them. The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
+func modules(dir string, env map[string]string, opened *[]*vcs.Real) doorset.IO {
 	home := sio.Home(env)
 	vc := vcs.At(dir)
 	install, top, own := home+"/.se", vc.Dir, own(env, home)
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	vc.Local = owned.Local
 	*opened = append(*opened, vc)
-	return sio.IO{
+	return doorset.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: own, Home: home, Clone: env["here"]},
 			Clock: clock.Real{}},
 		VCS:      vc,
@@ -78,7 +79,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real) sio.IO {
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
-		At:       func(d string) sio.IO { return modules(d, env, opened) },
+		At:       func(d string) doorset.IO { return modules(d, env, opened) },
 		Answers:  localdoor.Answers,
 	}
 }

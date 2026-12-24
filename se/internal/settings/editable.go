@@ -19,7 +19,7 @@ import (
 // SetEditable tags the component in the folder path, absolute, as editable in the clone at root, and gives its name. written
 // is the path as the tag shows it. A folder with no mark, a component that no list of the project names, and a
 // se.local.yaml that Git tracks are refused, and nothing changes then.
-func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
+func SetEditable(x sio.Clone, root, path, written string) (string, *msg.Refusal) {
 	remedy := "name the folder of a component, with its " + MarkFile + " (name: <its name>)"
 	b, err := x.Files.Read(path + "/" + MarkFile)
 	var mark struct {
@@ -58,7 +58,7 @@ func SetEditable(x sio.IO, root, path, written string) (string, *msg.Refusal) {
 
 // DropEditable takes the tag of the component name out of se.local.yaml. It says whether there was one. A file with no tag
 // left goes.
-func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
+func DropEditable(x sio.Clone, name string) (bool, *msg.Refusal) {
 	tags, probs := readLocal(x)
 	if len(probs) > 0 {
 		return false, probs[0]
@@ -73,10 +73,10 @@ func DropEditable(x sio.IO, name string) (bool, *msg.Refusal) {
 }
 
 // Tags gives the editable tags of the clone: the name of each component, with its folder as the tag writes it.
-func Tags(x sio.IO) (map[string]string, []*msg.Refusal) { return readLocal(x) }
+func Tags(x sio.Clone) (map[string]string, []*msg.Refusal) { return readLocal(x) }
 
 // On says whether the project has the component name switched on: the setting component.<name>.
-func On(x sio.IO, name string) bool {
+func On(x sio.Clone, name string) bool {
 	b, _ := x.Files.Read(ProjectFile)
 	es, _ := ParseProject(b)
 	v := es["component."+name].Value
@@ -89,7 +89,7 @@ func unwritten(err error) *msg.Refusal {
 }
 
 // writeTag writes the tag of the component name; an empty path takes it out.
-func writeTag(x sio.IO, name, written string) error {
+func writeTag(x sio.Clone, name, written string) error {
 	tags, _ := readLocal(x)
 	if tags == nil {
 		tags = map[string]string{}
@@ -117,7 +117,7 @@ func writeTag(x sio.IO, name, written string) error {
 
 // RunOf gives the program and its first words that start the component in the folder dir, absolute, from the line run: of its
 // section runme:, as its RUNME.cmd reads it. ok is false for a folder with no such section: it has only content.
-func RunOf(x sio.IO, dir string) (words []string, ok bool, refused *msg.Refusal) {
+func RunOf(x sio.Clone, dir string) (words []string, ok bool, refused *msg.Refusal) {
 	b, err := x.Files.Read(dir + "/" + ProjectFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, false, nil

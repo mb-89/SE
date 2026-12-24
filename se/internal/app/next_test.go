@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/work"
 )
@@ -91,7 +91,7 @@ func TestStatusSaysForeign(t *testing.T) {
 }
 
 // workState gives the values of work/state on the hub of x, as the shell reads them.
-func workState(t *testing.T, x sio.IO) map[string]any {
+func workState(t *testing.T, x doorset.IO) map[string]any {
 	t.Helper()
 	p, err := x.Hub.Port("shell")
 	if err != nil {

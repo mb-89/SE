@@ -6,6 +6,7 @@ import (
 	"se/internal/checks"
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/module"
@@ -18,13 +19,13 @@ import (
 // an SE project it starts the element, which checks each file when it changes and tests the files once they are quiet.
 func Run(h module.Host) (func(), error) {
 	env := h.Env
-	h.Each(Checker(func(top string) (sio.IO, bool) { return workspaceIO(h.Memory, env, top, h.Refused) }, startChecks))
+	h.Each(Checker(func(top string) (doorset.IO, bool) { return workspaceIO(h.Memory, env, top, h.Refused) }, startChecks))
 	return func() {}, nil
 }
 
 // Checker gives the starter of the checks part: for the workspace at top, the I/O of io(top), and only where io
 // says it is an SE project (C13: SE keeps nothing in a foreign project), it runs start.
-func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO, h sio.Hub) func()) func(string, sio.Hub) func() {
+func Checker(io func(top string) (doorset.IO, bool), start func(top string, x doorset.IO, h sio.Hub) func()) func(string, sio.Hub) func() {
 	return func(top string, h sio.Hub) func() {
 		x, ok := io(top)
 		if !ok {
@@ -36,16 +37,16 @@ func Checker(io func(top string) (sio.IO, bool), start func(top string, x sio.IO
 
 // workspaceIO gives the I/O modules of the workspace at top that the element needs, and whether it is an SE
 // project.
-func workspaceIO(mem *files.Memory, env map[string]string, top string, told func(error)) (sio.IO, bool) {
+func workspaceIO(mem *files.Memory, env map[string]string, top string, told func(error)) (doorset.IO, bool) {
 	x, ok := world.IO(mem, env, top)
 	x.Programs, x.Refused = programs.Real{Dir: top}, told
-	x.Calls = sio.Calls{"E7.io_stale": testsel.IOStaleCall}
+	x.Calls = doorset.Calls{"E7.io_stale": testsel.IOStaleCall}
 	return x, ok
 }
 
 // startChecks starts the element on the checks port of the workspace bus h, and with it the owner of the findings
 // (checks.Own).
-func startChecks(_ string, x sio.IO, h sio.Hub) func() {
+func startChecks(_ string, x doorset.IO, h sio.Hub) func() {
 	x.Hub = h
 	p, err := h.Port(sentinelname.ModuleName)
 	if err != nil {

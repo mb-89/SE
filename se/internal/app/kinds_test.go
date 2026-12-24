@@ -11,13 +11,14 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
 	"se/internal/msg"
 )
 
 // tools calls each tool, a name with its arguments in JSON, in one session of se mcp, and gives the text of each answer.
-func tools(t *testing.T, x sio.IO, calls ...string) (texts []string) {
+func tools(t *testing.T, x doorset.IO, calls ...string) (texts []string) {
 	t.Helper()
 	var in []string
 	for i, c := range calls {
@@ -100,7 +101,7 @@ func TestTheShowcaseOfEachAgent(t *testing.T) {
 		there.TeachProgram(agent, func([]string, string) sio.Result { return sio.Result{} })
 		x.Programs, x.Temp, x.OS = p, "/tmp", osdoor.NewFake("linux")
 		home := x
-		x.At = func(dir string) sio.IO {
+		x.At = func(dir string) doorset.IO {
 			y := home
 			if dir == folder {
 				y.Files, _ = tree.In(strings.TrimPrefix(dir, "/tmp/"))
@@ -142,7 +143,7 @@ func TestAHookInAProcessOfItsOwn(t *testing.T) {
 	r.installed()
 	r.restart()
 	start := `{"hook_event_name": "SessionStart", "session_id": "c1", "cwd": "/w/repo/ch6", "source": "resume"}`
-	r.x.At = func(string) sio.IO { y := r.x; y.Calls = nil; return y }
+	r.x.At = func(string) doorset.IO { y := r.x; y.Calls = nil; return y }
 	r.x.Hub = kept{r.x.Hub}
 	if code, out, errs := run(r.x, start, "hook", "SessionStart"); code != 0 || !strings.Contains(out, "git checkout -b <name>") || !strings.Contains(out, "type again: /se:cfg set component.demo-notes off") {
 		t.Errorf("%d %q %q", code, out, errs)

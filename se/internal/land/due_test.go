@@ -6,6 +6,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/vcport"
 )
 
 // F7.e: a release is due when a major change waits and the last release is a week old. The history is read after a new
@@ -46,7 +47,7 @@ func TestReleaseDue(t *testing.T) {
 }
 
 // noHistory is a repository whose history must not be read.
-type noHistory struct{ sio.VersionControl }
+type noHistory struct{ vcport.VersionControl }
 
 func (noHistory) Tags() ([]sio.Tag, error) { panic("the tags are read again") }
 

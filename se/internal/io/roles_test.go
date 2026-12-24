@@ -6,7 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 )
 
 // products are names of products that stand behind a door. A door, and a field of IO that holds one, is named by
@@ -48,13 +49,13 @@ func TestDoorsNamedByRole(t *testing.T) {
 
 // TestIOFieldsNamedByRole: no field of IO has a product's name; the version control port is IO.VCS.
 func TestIOFieldsNamedByRole(t *testing.T) {
-	ty := reflect.TypeOf(sio.IO{})
+	ty := reflect.TypeOf(doorset.IO{})
 	for i := range ty.NumField() {
 		if f := ty.Field(i); isProduct(f.Name) {
 			t.Errorf("field IO.%s is named by a product: name it by its role (DEC-U67)", f.Name)
 		}
 	}
-	if f, ok := ty.FieldByName("VCS"); !ok || f.Type != reflect.TypeOf((*sio.VersionControl)(nil)).Elem() {
+	if f, ok := ty.FieldByName("VCS"); !ok || f.Type != reflect.TypeOf((*vcport.VersionControl)(nil)).Elem() {
 		t.Errorf("IO has no field VCS of type VersionControl")
 	}
 }

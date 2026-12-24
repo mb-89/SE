@@ -12,6 +12,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
@@ -31,7 +32,7 @@ const refsLimit = 1 << 20
 // PrePush is `se pre-push`. With --refs - the lines of Git's hook come on in: "<local ref> <commit> <remote ref> <commit>"
 // each. Without it the commit that is checked out is judged against the default branch of the remote. --on switches the
 // hook on in this clone. Only a refusal stops a push: a verdict that SE cannot give is a warning.
-func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Answer {
+func PrePush(x doorset.IO, schema state.Schema, args []string, in io.Reader) cli.Answer {
 	remote, refs, on := "", false, false
 	for i := 0; i < len(args); i++ {
 		switch a := args[i]; {
@@ -59,7 +60,7 @@ func PrePush(x sio.IO, schema state.Schema, args []string, in io.Reader) cli.Ans
 }
 
 // asOne gives the verdict on all that a push sends: the lines of Git's hook, or with no refs what is checked out.
-func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader) cli.Answer {
+func asOne(x doorset.IO, schema state.Schema, remote string, refs bool, in io.Reader) cli.Answer {
 	main, _, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return unchecked(err)
@@ -98,7 +99,7 @@ func asOne(x sio.IO, schema state.Schema, remote string, refs bool, in io.Reader
 const none = "0000000000000000000000000000000000000000"
 
 // releaseBranch gives the release branch of the project.
-func releaseBranch(x sio.IO, schema state.Schema) string {
+func releaseBranch(x doorset.IO, schema state.Schema) string {
 	v, _ := state.Read(x, schema, "").Get("release.branch")
 	name, _ := v.Value.(string)
 	return name
@@ -111,7 +112,7 @@ func unchecked(err error) cli.Answer {
 
 // judge gives the verdict on the lines of a push to the remote: the first refusal, or nothing. What each line sends is read for
 // private data, and the findings count for the branches main and release.
-func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
+func judge(x doorset.IO, remote, main, release string, lines []string) cli.Answer {
 	said := cli.Result("")
 	for _, l := range lines {
 		f := strings.Fields(l)
@@ -151,7 +152,7 @@ func judge(x sio.IO, remote, main, release string, lines []string) cli.Answer {
 // losses refuses the push of the commit id to a branch, which the remote has at far, when one of its joins lost something. Of
 // a branch that the remote does not have, the commits count that its default branch main lacks. On a branch of work those count that
 // no branch of the remote has.
-func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
+func losses(x doorset.IO, remote, main, id, far string, work bool) cli.Answer {
 	err := sio.ErrNotFound
 	if strings.Trim(far, "0") != "" {
 		_, err = x.VCS.Head(far)
@@ -181,7 +182,7 @@ func losses(x sio.IO, remote, main, id, far string, work bool) cli.Answer {
 
 // verdict judges the push of the commit id to the branch, which the remote has at far. SE looks at the files in the folder,
 // so they must be those of the commit.
-func verdict(x sio.IO, branch string, release bool, id, far string) cli.Answer {
+func verdict(x doorset.IO, branch string, release bool, id, far string) cli.Answer {
 	head, err := x.VCS.Head("HEAD")
 	if err != nil {
 		return unchecked(err)
@@ -264,13 +265,13 @@ func counts(fs []checks.Finding) string {
 
 // Machinery looks at the installed SE now, not only at the start of a session, and keeps what it finds (F10.b): a push
 // stops while a file of SE was changed or is gone.
-func Machinery(x sio.IO) error {
+func Machinery(x doorset.IO) error {
 	_, f := state.Machinery(x)
 	return checks.Apply(x, []checks.Finding{f})
 }
 
 // hookOn switches the check on in this clone. A clone with hooks of its own stays as it is.
-func hookOn(x sio.IO, release string) cli.Answer {
+func hookOn(x doorset.IO, release string) cli.Answer {
 	moved, missing := state.StartHooks(x, release)
 	if missing != "" {
 		return cli.Refuse(errid.LandHookOther, missing, `call SE from the hook pre-push there: se pre-push "$1" --refs -; exit code 2 stops the push`)

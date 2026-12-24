@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/releases"
@@ -17,7 +18,7 @@ import (
 )
 
 // cloned is a machine where RUNME in the clone /c installs SE. sh gives r for each call of RUNME, and keeps its words.
-func cloned(t *testing.T, r *sio.Result) (sio.IO, *[]string) {
+func cloned(t *testing.T, r *sio.Result) (doorset.IO, *[]string) {
 	t.Helper()
 	x, _ := machine(t)
 	x.Env = map[string]string{"here": "/c"}
@@ -32,7 +33,7 @@ func cloned(t *testing.T, r *sio.Result) (sio.IO, *[]string) {
 		t.Fatal(err, e)
 	}
 	clone := x
-	x.At = func(string) sio.IO { return clone }
+	x.At = func(string) doorset.IO { return clone }
 	if a, _ := run(x, "", "install"); a.Kind != cli.Done {
 		t.Fatalf("install: %+v", a)
 	}
@@ -169,7 +170,7 @@ func TestInstallSaysHowToTypeSE(t *testing.T) {
 			t.Errorf("PATH %q: %+v", path, a)
 		}
 	}
-	if got, want := offPath(sio.IO{Install: `C:\Users\k\.se`, Env: map[string]string{"PATH": `C:\Windows`}}),
+	if got, want := offPath(doorset.IO{Install: `C:\Users\k\.se`, Env: map[string]string{"PATH": `C:\Windows`}}),
 		`$env:Path = "C:/Users/k/.se/bin;$env:Path"`; !strings.HasSuffix(got, want) {
 		t.Errorf("on Windows: %q", got)
 	}

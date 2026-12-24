@@ -11,6 +11,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/msg"
 	"se/internal/private"
@@ -82,7 +83,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 	if !sh {
 		return nil
 	}
-	repo := func(r line.Ran) sio.VersionControl {
+	repo := func(r line.Ran) vcport.VersionControl {
 		if r.Astray || at.Repo == nil {
 			return nil
 		}
@@ -234,7 +235,7 @@ const readable = "the sentinel reads each text before it goes to a public host"
 
 // pushes gives why the push p from the repository g does not go out: what the private check finds, or what the sentinel cannot
 // read; nil when it may. made says that the line makes a commit first, which is not there yet.
-func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, made bool) error {
+func (e *Element) pushes(l *private.List, g vcport.VersionControl, p line.Push, made bool) error {
 	again := func(cause, remedy string) error { return msg.Refuse(errid.PrivateUnread, cause, readable, remedy) }
 	switch {
 	case g == nil:
@@ -287,7 +288,7 @@ func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, mad
 	}
 	for _, ref := range refs {
 		err := private.Outgoing(g, l, remote, ref, mostSent)
-		if errors.Is(err, sio.ErrTooMuch) {
+		if errors.Is(err, vcport.ErrTooMuch) {
 			return again(fmt.Sprintf("the push of %s has more than %d MB of new text, too much to read before the call", ref, mostSent>>20),
 				"push fewer commits at once (git push "+remote+" <commit>:refs/heads/<branch>); or, in a project of SE, se push, which reads them all; or a person pushes it in a terminal")
 		}

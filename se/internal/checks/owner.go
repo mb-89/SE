@@ -20,6 +20,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/items"
 	"se/internal/msg"
@@ -47,7 +48,7 @@ const (
 // changed (files/since), checks these files and the files whose findings rest on the change, and keeps the findings on
 // the hub. Every command and hook asks it, and reads no file.
 type Owner struct {
-	x sio.IO
+	x doorset.IO
 	// told, when set, is called with the files of each batch that the owner checked, and with none when no more is due of what
 	// it took in (tests).
 	told func(checked []string)
@@ -93,7 +94,7 @@ type followed struct {
 
 // Own starts the owner of the workspace of x on the port p of the checks. It returns at once: the owner checks the tree
 // in the background, and an ask for some files does not wait for it. The stop it gives waits for the owner's end.
-func Own(x sio.IO, p sio.HubPort) (func(), error) { return own(&Owner{x: x}, p) }
+func Own(x doorset.IO, p sio.HubPort) (func(), error) { return own(&Owner{x: x}, p) }
 
 func own(o *Owner, p sio.HubPort) (func(), error) {
 	o.wake, o.due = make(chan struct{}, 1), map[string]bool{}
@@ -362,7 +363,7 @@ func (r Result) bare() bool {
 
 // publishTrace writes the trace on the hub: what each node rests on, the open looks as its suspects, as its orphans
 // what nothing needs any more, and as bare the files that trace to nothing, as their open findings say. The status counts them (S).
-func publishTrace(x sio.IO, g *graph, open []Look) error {
+func publishTrace(x doorset.IO, g *graph, open []Look) error {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return err
@@ -843,7 +844,7 @@ func levelsIn(in state.Layers) map[string]string {
 
 // asked gives the findings of ps, or with whole of every file, from the owner of the workspace at the levels in force in
 // the chat. ok is false when no owner answers, or it failed: the caller then runs the checks itself.
-func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool) {
+func asked(x doorset.IO, chat string, ps []string, whole bool) (res Result, ok bool) {
 	if x.Hub == nil || len(ps) == 0 && !whole {
 		return res, false
 	}
@@ -865,7 +866,7 @@ const (
 // Begun waits until the owner has looked at the whole project once since the hub started, and says whether it has. Else why
 // says what to tell: the look failed, or it goes on. It comes back at once, with nothing to tell, in a project that nobody checks
 // (checks.background off, or no project of SE).
-func Begun(x sio.IO) (begun bool, why string) {
+func Begun(x doorset.IO) (begun bool, why string) {
 	if x.Hub == nil || x.Clock == nil {
 		return false, ""
 	}
@@ -897,7 +898,7 @@ const stillFor = 20 * time.Second
 // askOwner asks the owner until it checked every file that the answer needs. Only the first ask takes in what changed: else
 // an index that follows no file would make each changed file due again at each ask, and on a slow disk there would be no end.
 // ok is false for an owner that comes no further: the caller then checks the files itself.
-func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
+func askOwner(x doorset.IO, chat string, args map[string]any) (Result, bool) {
 	args = maps.Clone(args)
 	least, at := -1, time.Time{} // the fewest files that were due, and since when
 	for {

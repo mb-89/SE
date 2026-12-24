@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/items"
 	"se/internal/testkit/golden"
@@ -205,9 +205,9 @@ func TestAnUnknownIDFollowsTheItems(t *testing.T) {
 }
 
 // sampleProject is the parking fee project (chain) with a test in Go: a person can read it whole.
-func sampleProject(t *testing.T) (x sio.IO, write func(p, text string)) {
+func sampleProject(t *testing.T) (x doorset.IO, write func(p, text string)) {
 	x, write, commit := chain(t)
-	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
+	x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	write("exit/exit_test.go", "package exit\n\n// serves: R3\nfunc TestLostTicket(t *testing.T) { lost(t) }\n")
 	commit("the exit")
 	return x, write

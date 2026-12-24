@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/localdoor"
 	"se/internal/io/releases"
 	"se/internal/learn"
@@ -25,7 +26,7 @@ const showcasePrompt = "The project: a tool that renames photos by the date they
 // SE agent there, on the fixed first prompt, and hands it the terminal (C38 use 6). With no harness found it refuses
 // (C21 error 4). Where the caller hands no temp folder or no modules of another folder (x.Temp, x.At), the project
 // is made in the working folder.
-func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
+func showcase(x doorset.IO, _ []string, t cli.Term) cli.Answer {
 	found := install.Found(x.Programs)
 	if len(found) == 0 {
 		return cli.Refuse(errid.AppShowcaseAgent, "the showcase needs an agent", "install Claude Code or Copilot, then RUNME setup install")
@@ -53,7 +54,7 @@ func showcase(x sio.IO, _ []string, t cli.Term) cli.Answer {
 
 // scratch makes a new SE project of the name in the temp folder, with the files of the starters in its first commit, and gives its
 // modules and its folder. With no temp folder it stands in the working folder, and folder is its name alone.
-func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, folder string, no *cli.Answer) {
+func scratch(x doorset.IO, name string, starters ...state.Starter) (here doorset.IO, folder string, no *cli.Answer) {
 	here, folder = x, name
 	if x.Temp != "" && x.At != nil && x.OS != nil {
 		var err error
@@ -74,12 +75,12 @@ func scratch(x sio.IO, name string, starters ...state.Starter) (here sio.IO, fol
 
 // liveAsk gives what the live tests of an overhaul need: a scratch project in the temp folder, and what a start of SE says of
 // this SE. With no temp folder they do not run: a project inside the person's would load the rules of that one.
-func liveAsk(x sio.IO) learn.LiveAsk {
+func liveAsk(x doorset.IO) learn.LiveAsk {
 	ask := learn.LiveAsk{Version: releases.This(), Never: []string{localdoor.NoAnswer, "retro due"}}
 	if x.Temp == "" || x.At == nil || x.OS == nil {
 		return ask
 	}
-	ask.Scratch = func(name string, files map[string]string) (sio.IO, string, error) {
+	ask.Scratch = func(name string, files map[string]string) (doorset.IO, string, error) {
 		here, folder, no := scratch(x, name, func(f sio.Files) ([]string, error) {
 			paths := slices.Sorted(maps.Keys(files))
 			for _, p := range paths {
@@ -98,7 +99,7 @@ func liveAsk(x sio.IO) learn.LiveAsk {
 }
 
 // at gives the modules of the folder dir, with the calls of x.
-func at(x sio.IO, dir string) sio.IO {
+func at(x doorset.IO, dir string) doorset.IO {
 	y := x.At(dir)
 	y.Calls = x.Calls
 	return y

@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 )
 
@@ -33,7 +33,7 @@ type skills struct {
 
 // skillsOf reads the skills of the components in the lock l. taken holds the files of the plugin that SE itself makes: a
 // command of SE keeps its name.
-func skillsOf(x sio.IO, l lock, taken map[string][]byte) skills {
+func skillsOf(x doorset.IO, l lock, taken map[string][]byte) skills {
 	out := skills{files: map[string][]byte{}, of: map[string][]string{}}
 	in := map[[2]string][]string{} // by component and skill: the paths of its files in the installation
 	for _, p := range slices.Sorted(maps.Keys(l.Files)) {
@@ -127,13 +127,13 @@ func (s *setup) tell(a cli.Answer) cli.Answer {
 
 // foreign says whether the file p of the installation is one of a component that SE's release does not hold: SE cannot write
 // it again.
-func foreign(x sio.IO, p string) bool {
+func foreign(x doorset.IO, p string) bool {
 	_, err := content(x, p)
 	return strings.HasPrefix(p, componentsDir) && errors.Is(err, fs.ErrNotExist)
 }
 
 // emptied removes the folder of each skill in the plugin dir that no file of want is in. gone are the files that went.
-func emptied(x sio.IO, dir string, gone []string, want map[string][]byte) error {
+func emptied(x doorset.IO, dir string, gone []string, want map[string][]byte) error {
 	for _, p := range gone {
 		f := strings.SplitN(p, "/", 3)
 		if len(f) < 3 || f[0] != "skills" {

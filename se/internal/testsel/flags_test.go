@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 )
 
@@ -177,7 +178,7 @@ func TestABenchmarkAlone(t *testing.T) {
 func TestANamedRunTellsOfItsRequirements(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	asked := 0
-	x.Calls = sio.Calls{"E7.holds": func(x sio.IO, a json.RawMessage) (any, error) { asked++; return HoldsCall(x, a) }}
+	x.Calls = doorset.Calls{"E7.holds": func(x doorset.IO, a json.RawMessage) (any, error) { asked++; return HoldsCall(x, a) }}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n- R3: c\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1, R2\nfunc TestA(t *testing.T) {}\n\n// serves: R3\nfunc TestA2(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))

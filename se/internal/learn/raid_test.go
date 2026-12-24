@@ -9,6 +9,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -18,11 +19,11 @@ import (
 	"se/std"
 )
 
-func project() (sio.IO, *files.Fake) {
+func project() (doorset.IO, *files.Fake) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},
 		Clock: clock.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))}, tree
 }
 
@@ -33,9 +34,9 @@ func TestBench(t *testing.T) {
 	c := x.Clock.(*clock.Fake)
 	c.SetReference(time.Second) // the reference task takes 1 s: times double
 	uses := []Use{
-		{Name: "hook", Limit: 0.2, Run: func(sio.IO) error { c.Advance(50 * time.Millisecond); return nil }},
+		{Name: "hook", Limit: 0.2, Run: func(doorset.IO) error { c.Advance(50 * time.Millisecond); return nil }},
 		{Name: "checkpoint", Limit: 1, Run: BenchCommit},
-		{Name: "prose", Limit: 1, Run: func(sio.IO) error { c.Advance(time.Second); return nil }},
+		{Name: "prose", Limit: 1, Run: func(doorset.IO) error { c.Advance(time.Second); return nil }},
 		{Name: "trace", Limit: 2},
 	}
 	a := Bench(x, nil, "", uses, LiveAsk{})

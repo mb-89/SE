@@ -5,6 +5,7 @@ package part
 import (
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/module"
 	"se/internal/module/world"
 	"se/internal/process"
@@ -14,7 +15,7 @@ import (
 func Run(h module.Host) (func(), error) {
 	h.Each(func(top string, hb sio.Hub) func() {
 		g := world.Git(h.Memory, top)
-		x := gate.For(process.ModuleName, sio.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(h.Memory, h.Env, top), VCS: g})
+		x := gate.For(process.ModuleName, doorset.IO{Env: h.Env, Refused: h.Refused, Files: world.Disk(h.Memory, h.Env, top), VCS: g})
 		steps := Steps(x.Files, x.VCS, hb)
 		return func() { steps(); _ = g.Close() }
 	})

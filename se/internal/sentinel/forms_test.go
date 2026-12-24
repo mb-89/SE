@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -134,7 +134,7 @@ func TestEachRuleReadsEachForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	e.In(func(*msg.Action) (Place, func()) {
-		return Place{IO: sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
+		return Place{IO: doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
 			Release: func() string { return "release" }, Flow: func() bool { return true }, Document: func(_, p string) bool { return p == "doc.md" },
 			Private: func() (*private.List, error) { return private.Public(), nil }}, func() {}
 	})

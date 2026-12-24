@@ -8,7 +8,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/state"
 )
@@ -16,7 +16,7 @@ import (
 // pushCard is se push in a project that se-flow manages. It checks the merge of the card's branch with the remote's
 // default branch as a push to dev does, and then pushes the card's branch as it is. No default branch moves, neither here
 // nor on the remote: only the merge of the flow writes it, after the person's yes. No setting changes that.
-func pushCard(x sio.IO, schema state.Schema, work, main, remote, bump string) cli.Answer {
+func pushCard(x doorset.IO, schema state.Schema, work, main, remote, bump string) cli.Answer {
 	switch {
 	case !state.CardBranch(work):
 		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,

@@ -12,7 +12,9 @@ import (
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/tally"
 	"se/internal/testkit/cost"
@@ -21,7 +23,7 @@ import (
 // The remedy of a finding of a test is "se test", with nothing named: it closes the finding when the test is right again.
 
 // openTests gives the open errors of tests, "<file>: <cause>" each.
-func openTests(t *testing.T, x sio.IO) string {
+func openTests(t *testing.T, x doorset.IO) string {
 	t.Helper()
 	open, err := checks.Open(x)
 	if err != nil {
@@ -37,7 +39,7 @@ func openTests(t *testing.T, x sio.IO) string {
 }
 
 // broken is goWorld with TestA2 failed once, on a changed a.go. fail names the tests that fail from now on.
-func broken(t *testing.T) (x sio.IO, tree *files.Fake, runs *[]string, fail map[string]bool) {
+func broken(t *testing.T) (x doorset.IO, tree *files.Fake, runs *[]string, fail map[string]bool) {
 	t.Helper()
 	x, tree, p, _ := goWorld(t)
 	runs, fail = &[]string{}, map[string]bool{}
@@ -53,7 +55,7 @@ func broken(t *testing.T) (x sio.IO, tree *files.Fake, runs *[]string, fail map[
 	return x, tree, runs, fail
 }
 
-func commitAll(t *testing.T, x sio.IO, msg string) {
+func commitAll(t *testing.T, x doorset.IO, msg string) {
 	t.Helper()
 	if _, err := x.VCS.(*vcs.Fake).CommitAll(msg, false); err != nil {
 		t.Fatal(err)
@@ -203,12 +205,12 @@ func (f folders) Read(p string) ([]byte, error) {
 	return f.Files.Read(p)
 }
 
-type inside struct{ sio.VersionControl }
+type inside struct{ vcport.VersionControl }
 
 func (inside) Changed(string) ([]string, error) { return []string{"other/"}, nil }
 
 // notRun gives the open findings of the rule chk-042, "<file>: <cause>; <remedy>" each.
-func notRun(t *testing.T, x sio.IO) string {
+func notRun(t *testing.T, x doorset.IO) string {
 	t.Helper()
 	open, err := checks.Open(x)
 	if err != nil {

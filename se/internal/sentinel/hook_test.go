@@ -10,7 +10,9 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -57,7 +59,7 @@ func newSite(t *testing.T) site {
 	}
 	r := vcs.At(s.dir)
 	t.Cleanup(func() { _ = r.Close() })
-	if missing := state.SetHooks(sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(root, "se home"))}, "stable"); missing != "" {
+	if missing := state.SetHooks(doorset.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(root, "se home"))}, "stable"); missing != "" {
 		t.Fatal(missing)
 	}
 	return s
@@ -265,7 +267,7 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 func TestGitHooksOfTheRepositoryStay(t *testing.T) {
 	g := vcs.NewFake(files.NewFake(files.Rules{Repo: "/w/proj"}))
 	g.Init("main")
-	x := sio.IO{VCS: g, Install: "/h/.se"}
+	x := doorset.IO{VCS: g, Install: "/h/.se"}
 	g.SetConfig("hook.pre-push", "#!/bin/sh\nnpx lefthook run pre-push\n")
 	if got := state.SetHooks(x, ""); !strings.Contains(got, ".git/hooks/pre-push") || !strings.Contains(got, "a push to the default branch") || strings.Contains(got, "a merge") || strings.Contains(got, "\n") {
 		t.Errorf("one hook of its own: %q", got)
@@ -303,7 +305,7 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 	} {
 		x := newTable(t, "work")
 		x.place.Flow = func() bool { return c.flow }
-		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: []string{c.act, c.ref}, Paths: []string{}})
+		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: vcport.GitHook, Args: []string{c.act, c.ref}, Paths: []string{}})
 		if v.Allow != c.allow || v.Rule != c.rule || !v.Allow && (v.Remedy == "" || v.Cause == "") {
 			t.Errorf("%s %s, flow %v: %+v; want allow %v by %q", c.act, c.ref, c.flow, v, c.allow, c.rule)
 		}
@@ -396,7 +398,7 @@ func watched(t *testing.T) (call func(act, line string) *msg.Verdict, tree *file
 	if err != nil {
 		t.Fatal(err)
 	}
-	x := table{e, Place{IO: sio.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	x := table{e, Place{IO: doorset.IO{Files: tree, VCS: g, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
 	return func(act, line string) *msg.Verdict {
 		a := action("agent", "hook", "bash", line)
 		a.Act, a.Session = act, "c1"
@@ -486,7 +488,7 @@ func (u unreadable) Read(p string) ([]byte, error) {
 func TestTheLookRemovesNoFileThatDidNotRead(t *testing.T) {
 	_, tree, _ := watched(t)
 	busy := "se.yaml"
-	x := table{place: Place{IO: sio.IO{Files: unreadable{tree, &busy}, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
+	x := table{place: Place{IO: doorset.IO{Files: unreadable{tree, &busy}, Harness: nobody{}, Dir: "/w/proj", Env: map[string]string{}}}}
 	e, err := New(hubkit.New(t, ModuleName).Port(), "s-guard")
 	if err != nil {
 		t.Fatal(err)
@@ -596,7 +598,7 @@ func TestRealTheHooksComeBack(t *testing.T) {
 	s := newSite(t)
 	r := vcs.At(s.dir)
 	defer r.Close()
-	x := sio.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(filepath.Dir(s.dir), "se home"))}
+	x := doorset.IO{VCS: r, Install: filepath.ToSlash(filepath.Join(filepath.Dir(s.dir), "se home"))}
 	set := func(what, want string) {
 		t.Helper()
 		if got := state.SetHooks(x, "stable"); want == "" && got != "" || !strings.Contains(got, want) {
@@ -646,7 +648,7 @@ func TestAPushThatSePushCannotDoPassesTheHook(t *testing.T) {
 		return ""
 	})
 	for remote, allow := range map[string]bool{"far": true, "origin": false} {
-		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: sio.GitHook, Args: []string{"push", "refs/heads/main", remote}, Paths: []string{}})
+		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: vcport.GitHook, Args: []string{"push", "refs/heads/main", remote}, Paths: []string{}})
 		if v.Allow != allow {
 			t.Errorf("%s: %+v; want allow %v", remote, v, allow)
 		}

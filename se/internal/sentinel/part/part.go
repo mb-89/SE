@@ -5,6 +5,7 @@ package part
 import (
 	"se/internal/gate"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -38,13 +39,13 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 	if err != nil {
 		return func() {}
 	}
-	x := sio.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env, Install: sio.Home(env) + "/.se", Refused: told}
+	x := doorset.IO{Files: world.Disk(mem, env, top), Harness: harness.NewReal(top, env), Env: env, Install: sio.Home(env) + "/.se", Refused: told}
 	g := &vcs.Real{Dir: top, Memory: mem, Hurry: true} // one for all calls: it knows the repository, and ends its process when nothing is read
 	x.VCS = g
 	x = gate.For(sentinel.ModuleName, x)
 	go state.Flow(x.VCS) // a push needs what it asks, and a tool call waits 1.8 s: git tells it before
 	o, quiet := besideOthers(p)
-	e, err := Sentinel(o, ms, func(cwd string) (sio.IO, func()) {
+	e, err := Sentinel(o, ms, func(cwd string) (doorset.IO, func()) {
 		y := x
 		y.Dir = cwd
 		return y, func() {}
@@ -69,7 +70,7 @@ func Start(mem *files.Memory, env map[string]string, top string, h sio.Hub, ms [
 }
 
 // instead gives the line of se test for a test command by hand, which the call at runs in its folder.
-func instead(x sio.IO, rule string, words []string, at sentinel.Place) string {
+func instead(x doorset.IO, rule string, words []string, at sentinel.Place) string {
 	if rule != "tests.direct" || at.Files == nil {
 		return ""
 	}

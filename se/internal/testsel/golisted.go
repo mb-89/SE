@@ -5,6 +5,7 @@ import (
 	"go/parser"
 	"go/token"
 	"path"
+	"se/internal/io/doorset"
 	"se/internal/sentinel/sentinelname"
 	"slices"
 	"strconv"
@@ -37,7 +38,7 @@ type Kept struct {
 // view gives the files of x after the edit of the file p, for one look at the tests that it affects. The packages build from
 // most of the code, and each look would ask the disk for each file of it. The index names what changed since the last
 // look: only these are asked for again. Without an index each file is.
-func (k *Kept) view(x sio.IO, p string) sio.Files {
+func (k *Kept) view(x doorset.IO, p string) sio.Files {
 	k.look.Lock()
 	defer k.look.Unlock()
 	c, err := since(x, k.mark)
@@ -67,7 +68,7 @@ type listing struct {
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k
 // keeps does not hold.
-func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+func (k *Kept) packages(x doorset.IO, m string, edited []string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
 	defer k.turn.Take(x.Clock, ListTurn)()
 	k.mu.Lock()
 	l, ok := k.by[m]
@@ -110,7 +111,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 }
 
 // since asks the index of the workspace what changed after mark.
-func since(x sio.IO, mark string) (items.Changes, error) {
+func since(x doorset.IO, mark string) (items.Changes, error) {
 	if x.Hub == nil {
 		return items.Changes{}, sio.ErrNotFound
 	}
@@ -129,7 +130,7 @@ func (l listing) files() map[string]string {
 }
 
 // holds says whether go list would say the same now, after a change of the files changed. When it is not sure, it says no.
-func (l listing) holds(x sio.IO, changed []string) bool {
+func (l listing) holds(x doorset.IO, changed []string) bool {
 	of := l.files()
 	slices.Sort(changed)
 	for _, c := range slices.Compact(changed) {
@@ -179,7 +180,7 @@ func (p goPackage) embeds() bool {
 
 // same says whether the Go file c of the package in the folder dir gives go list what it gave before: the package's name,
 // no build line, and with the files beside it the same imports and the same lines of embedded files.
-func (p goPackage) same(x sio.IO, dir, c string) bool {
+func (p goPackage) same(x doorset.IO, dir, c string) bool {
 	name, files, imports, patterns := p.Name, p.GoFiles, p.Imports, p.EmbedPatterns
 	switch f := path.Base(c); {
 	case slices.Contains(p.TestGoFiles, f):

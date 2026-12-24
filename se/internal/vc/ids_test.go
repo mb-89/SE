@@ -10,6 +10,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 )
@@ -195,7 +196,7 @@ func TestIDOnOtherBranchKnown(t *testing.T) {
 }
 
 // silent is a Git that does not answer.
-type silent struct{ sio.VersionControl }
+type silent struct{ vcport.VersionControl }
 
 func (silent) Tips() (map[string]string, error) { return nil, vcs.ErrLate }
 func (silent) Head(string) (sio.Commit, error)  { return sio.Commit{}, vcs.ErrLate }
@@ -250,7 +251,7 @@ func TestWritersTake(t *testing.T) {
 
 // gitCalls counts what a take asks Git.
 type gitCalls struct {
-	sio.VersionControl
+	vcport.VersionControl
 	calls []string
 }
 

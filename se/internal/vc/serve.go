@@ -15,6 +15,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/vcport"
 	"se/internal/msg"
 )
 
@@ -33,10 +34,10 @@ const remote = "origin"
 
 // Serve answers one ask, the JSON bytes of a request: vc/read answers an item, vc/write an answer. A refusal is a
 // *msg.Refusal (Q5). An ask with a newer major version, or outside assume, is refused and nothing is written.
-func Serve(v sio.VersionControl, ask []byte) (msg.Message, error) { return ServeWith(v, nil, ask) }
+func Serve(v vcport.VersionControl, ask []byte) (msg.Message, error) { return ServeWith(v, nil, ask) }
 
 // ServeWith is Serve with the forge door f for the op init (VC1.4). A nil f means no GitHub token.
-func ServeWith(v sio.VersionControl, f Forge, ask []byte) (msg.Message, error) {
+func ServeWith(v vcport.VersionControl, f Forge, ask []byte) (msg.Message, error) {
 	m, err := msg.Decode(ask)
 	if err != nil {
 		return nil, err
@@ -95,7 +96,7 @@ func text(args map[string]any, k string) string {
 
 // read answers vc/read: an item whose fields hold the log, the files, the changed paths or the remotes; show gives
 // the file in the body.
-func read(v sio.VersionControl, args map[string]any) (msg.Message, error) {
+func read(v vcport.VersionControl, args map[string]any) (msg.Message, error) {
 	op, ref, p := text(args, "op"), text(args, "ref"), text(args, "path")
 	if ref == "" {
 		ref = "HEAD"
@@ -246,7 +247,7 @@ func firstLine(err error) string {
 }
 
 // write answers vc/write. The answer's text is the new commit's id for commit and merge, else empty.
-func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, error) {
+func write(v vcport.VersionControl, f Forge, args map[string]any) (msg.Message, error) {
 	op, branch, into, name, message := text(args, "op"), text(args, "branch"), text(args, "into"), text(args, "name"), text(args, "message")
 	id := ""
 	switch op {
@@ -311,7 +312,7 @@ func write(v sio.VersionControl, f Forge, args map[string]any) (msg.Message, err
 		}
 		expect := text(args, "expect")
 		err := v.PushWithLease(remote, branch, expect)
-		var moved *sio.Moved
+		var moved *vcport.Moved
 		if errors.As(err, &moved) {
 			r := refuse(errid.VcMoved, "the remote moved", branch+" is at "+expect+" on "+remote, "fetch, merge, retest")
 			r.Detail = map[string]any{"remote": moved.Remote, "branch": moved.Branch, "now": moved.Now}

@@ -9,8 +9,8 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/gate"
-	sio "se/internal/io"
 	"se/internal/io/osdoor"
+	"se/internal/io/vcport"
 )
 
 // Each command, and each option that changes something else, runs once on the doors that the manifests give. What it answers is the
@@ -59,7 +59,7 @@ func TestAShallowCloneIsNotReadHalfForARefusedDoor(t *testing.T) {
 	x, _ := world(t, true)
 	cut := func() ([]string, error) { return []string{"c1"}, nil }
 	for names, refused := range map[string]bool{"history read-only": false, "vcs": true} {
-		err := sio.Deepened(gate.Through(x, gate.Of("demo", map[string]string{names: "a test"})).VCS, "origin", cut)
+		err := vcport.Deepened(gate.Through(x, gate.Of("demo", map[string]string{names: "a test"})).VCS, "origin", cut)
 		if gate.Refused(err) != refused || !refused && err != nil {
 			t.Errorf("with %s: %v", names, err)
 		}

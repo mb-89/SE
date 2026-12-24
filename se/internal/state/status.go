@@ -11,7 +11,9 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/releases"
+	"se/internal/io/vcport"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/vc"
@@ -50,13 +52,13 @@ type Status struct {
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
 // Work queue derives the states (WQ1.1, se/internal/work/state); a trailer that names a step the model does not know
 // is not counted, and Found holds the warning finding that names it. It writes nothing.
-func ReadStatus(x sio.IO) (Status, error) {
+func ReadStatus(x doorset.IO) (Status, error) {
 	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		return Status{}, err
 	}
 	st := Status{Model: model, Changed: map[string][]string{}, Inputs: map[string]string{}}
-	var g sio.VersionControl
+	var g vcport.VersionControl
 	if Mode(x) == "SE" {
 		g, st.Flow = x.VCS, wstate.HasFlow(x.Files)
 	}
@@ -125,7 +127,7 @@ func Inputs(f sio.Files, model []Step, s Step) (paths []string, hash string, err
 }
 
 // held says whether HEAD holds an owned path of the step (C42).
-func held(g sio.VersionControl, s Step) (bool, error) {
+func held(g vcport.VersionControl, s Step) (bool, error) {
 	c, err := g.Head("HEAD")
 	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return false, nil
@@ -137,7 +139,7 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has, or that Git does not say it.
-func unpushed(g sio.VersionControl) string {
+func unpushed(g vcport.VersionControl) string {
 	branch, noBranch := g.Branch()
 	main, remote, noMain := g.DefaultBranch()
 	near, err := g.Head("HEAD")
@@ -333,7 +335,7 @@ const mayJoin = "se new makes it an SE project, when the person wants that"
 
 // State is `se state` (C03); with --json the state as JSON. SE's own failures (E6's open critical findings, such
 // as "op-log not written since <time>", C06 error 1) come as warnings.
-func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
+func State(x doorset.IO, args []string, failures []cli.Note) cli.Answer {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
 		return cli.Refuse(errid.CliUsage, "se state takes no arguments but --json", "se state")
 	}

@@ -12,6 +12,8 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/shellword"
 	"se/internal/state"
 )
 
@@ -31,7 +33,7 @@ type Allowed struct {
 }
 
 // AllowedIn gives what the settings of the chat allow.
-func AllowedIn(x sio.IO, chat string) Allowed {
+func AllowedIn(x doorset.IO, chat string) Allowed {
 	const size = 1024
 	ls := state.Read(x, state.Schema{LimitKey: size, LargeKey: ""}, chat)
 	v, _ := ls.Get(LimitKey)
@@ -71,7 +73,7 @@ func unread(err error) string {
 
 // AtPush gives what an entry of Takes does to a push: a level. The project can lower the two rules on heavy files; a
 // private or a derived file never goes out.
-func AtPush(x sio.IO, rule, chat string) string {
+func AtPush(x doorset.IO, rule, chat string) string {
 	given := map[string]string{BigName: "block", ManyName: "warning"}[rule]
 	if given == "" {
 		return "block"
@@ -96,7 +98,7 @@ const (
 // Big looks at the files of a commit, or of a push. big: it adds a compiled program, an archive, or a file over the allowed size.
 // many: it adds more than that in all of smaller generated and binary files. What one of the commits bases holds is no addition, also under another
 // name; but a file that grows over the size is. A file that is not opened counts as binary when one with its extension is.
-func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
+func Big(x doorset.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	type file struct {
 		path string
 		size int64
@@ -182,10 +184,10 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 	}
 	heavy := func(says, first string) Heavy {
 		return Heavy{"the commit adds " + says + ": Git keeps it for good, also after a later commit takes it out",
-			"take it out in a call of its own (git rm --cached " + sio.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
+			"take it out in a call of its own (git rm --cached " + shellword.Quote(first) + ") and write the line /" + first + " into .gitignore, or keep it in a cache outside Git; does it belong there, the person "}
 	}
 	allow := func(names ...string) string {
-		return "/se:cfg set " + LargeKey + " " + sio.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
+		return "/se:cfg set " + LargeKey + " " + shellword.Quote(strings.Join(append(slices.Clone(allowed.Large), names...), ",")) + ` --project --why "<why>"`
 	}
 	if len(large) > 0 {
 		var says, names []string
@@ -210,7 +212,7 @@ func Big(x sio.IO, files, bases []string, allowed Allowed) (big, many Heavy) {
 
 // holding says what Git holds before a commit. It asks Git only when the answer matters.
 type holding struct {
-	x     sio.IO
+	x     doorset.IO
 	bases []string // the commit before, and those that a merge brings
 	files []string // of the commit
 	held  map[string]bool
@@ -267,7 +269,7 @@ func (h *holding) holds(p string, size, over int64) bool {
 }
 
 // filtered says whether a filter of Git, such as Git LFS, keeps the content of the file p elsewhere: Git holds a few words of it.
-func filtered(x sio.IO, p string) bool {
+func filtered(x doorset.IO, p string) bool {
 	b, _ := x.Files.Read(".gitattributes")
 	for _, l := range strings.Split(string(b), "\n") {
 		f := strings.Fields(l)

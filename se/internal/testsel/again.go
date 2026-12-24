@@ -9,6 +9,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // openIDs gives the ids of the tests with an open finding that waits for a pass.
@@ -34,7 +35,7 @@ func idOf(f api.Finding) string {
 // again runs by its name each test of s.open in the language that the run left out: its finding names se test as the
 // remedy, also when nothing changed since HEAD. A test with a kept pass or a passing contract needs no run, and a work
 // run has no suite-only test.
-func (r *ran) again(x sio.IO, s selection, lang string) error {
+func (r *ran) again(x doorset.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
 		file, _, _ := strings.Cut(id, "::")
@@ -88,7 +89,7 @@ func settled(reason string) bool {
 
 // KeepFindings reports the run to E6. A close is for a whole file, so an open finding of the file that this run says
 // nothing of is reported again. A measurement that did not run stays open until its test ran and measured.
-func KeepFindings(x sio.IO, o Outcome) error {
+func KeepFindings(x doorset.IO, o Outcome) error {
 	open, err := checks.Open(x)
 	if err != nil {
 		return err

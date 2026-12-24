@@ -9,6 +9,7 @@ import (
 	"se/internal/checks"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 )
@@ -17,7 +18,7 @@ import (
 // build.
 
 // ranNow gives the go runs that `se test args` started.
-func ranNow(x sio.IO, runs *[]string, args ...string) []string {
+func ranNow(x doorset.IO, runs *[]string, args ...string) []string {
 	n := len(*runs)
 	Test(x, args, nil)
 	return slices.Clone((*runs)[n:])

@@ -9,7 +9,9 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	disk "se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -24,7 +26,7 @@ func TestEachMethodOfADoorAsksTheGate(t *testing.T) {
 		door any
 		want map[string]string
 	}{
-		{git{struct{ sio.VersionControl }{}, may}, map[string]string{"free": "Close",
+		{git{struct{ vcport.VersionControl }{}, may}, map[string]string{"free": "Close",
 			"history": "Deepen Joins Log LogSince Newest Outgoing Search Trailed Unpushed",
 			"vcs":     "Branch Branches Changed Cut DefaultBranch Files Head Meet Object PushRemote RemoteTags Remotes SameContent Shallow Show ShowRemote Staged Tags Tip Tips Tracked Uncommitted Unmerged Untracked",
 			"vcs!":    "AddRemote BranchDelete Checkout CheckoutNew Commit CommitEmpty FastForward Fetch Init Merge MergeInto New Push PushWithLease SetConfig SetHooks Stash Tag Unstage Unstash"}},
@@ -80,7 +82,7 @@ func TestAModuleGetsTheDoorsThatItNames(t *testing.T) {
 	if err := errors.Join(fs.Seed("a.md", nil), fs.Seed("se.yaml", nil), fs.Seed("/h/.se/lock", nil)); err != nil {
 		t.Fatal(err)
 	}
-	x := Through(sio.IO{Files: fs, Install: "/h/.se", Home: "/h"}, Of("demo", map[string]string{"project-files" + ReadOnly: "the texts"}))
+	x := Through(doorset.IO{Files: fs, Install: "/h/.se", Home: "/h"}, Of("demo", map[string]string{"project-files" + ReadOnly: "the texts"}))
 	if _, err := x.Files.Read("a.md"); err != nil {
 		t.Errorf("a read that the manifest names: %v", err)
 	}
@@ -97,7 +99,7 @@ func TestAModuleGetsTheDoorsThatItNames(t *testing.T) {
 // What an absolute path is of: the temp folder can be below the home folder, as on Windows, and a module that gets the files alone
 // has the folders of its environment.
 func TestWhatAPathIsOf(t *testing.T) {
-	at := placeOf(sio.IO{Env: map[string]string{"HOME": "/h", "TMPDIR": "/h/AppData/Local/Temp"}})
+	at := placeOf(doorset.IO{Env: map[string]string{"HOME": "/h", "TMPDIR": "/h/AppData/Local/Temp"}})
 	for p, want := range map[string]string{"a/b.md": "project-files", "se.yaml": "se-yaml", "/h/.se/lock": "installation", "/h/.se": "installation",
 		"/h/.claude/x": "home-folder", "/h/AppData/Local/Temp/se/x": "project-files", `/h/.se\bin`: "installation", "/other/x": "project-files"} {
 		if got := at.thing(p); got != want {
@@ -122,7 +124,7 @@ func TestWhatAPathIsOf(t *testing.T) {
 
 // closer is a Git that has something to end.
 type closer struct {
-	sio.VersionControl
+	vcport.VersionControl
 	ended *bool
 }
 
@@ -131,7 +133,7 @@ func (c closer) Close() error { *c.ended = true; return nil }
 // Who ends a Git that he opened ends the one behind the gate.
 func TestCloseReachesTheGitBehindTheGate(t *testing.T) {
 	ended := false
-	g := Through(sio.IO{Repository: func(string) sio.VersionControl { return closer{nil, &ended} }}, Of("demo", nil)).Repository("/x")
+	g := Through(doorset.IO{Repository: func(string) vcport.VersionControl { return closer{nil, &ended} }}, Of("demo", nil)).Repository("/x")
 	if err := g.(io.Closer).Close(); err != nil || !ended {
 		t.Errorf("%v, ended %v", err, ended)
 	}

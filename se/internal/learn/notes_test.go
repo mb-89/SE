@@ -13,6 +13,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/learn/notes"
 	"se/internal/log"
 	"se/internal/msg"
@@ -156,7 +157,7 @@ func TestOpenNotesComeFromTheStore(t *testing.T) {
 }
 
 // noteWorld is an SE project whose hub takes notes into store.
-func noteWorld(t *testing.T) (sio.IO, *hub.Bus, hub.Bucket) {
+func noteWorld(t *testing.T) (doorset.IO, *hub.Bus, hub.Bucket) {
 	t.Helper()
 	store := noteStore(t)
 	x, tree, _, _, _ := retroWorld(t)

@@ -15,6 +15,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/process"
 	"se/internal/state"
@@ -105,7 +106,7 @@ func questionOf(body, version, branch string, lines []string) (from string, whol
 // confirmed gives who blessed on GitHub the release of the version, for the content that the dev branch has at the commit dev: the
 // answer of the owner. The merge of the issue is a commit of its own, so the content counts and not the commit. no is why a
 // named issue is no yes; both nil: no issue is named, or the content or the report (lines) is another one now, so the person is asked.
-func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes *work.SavedComment, no *cli.Answer) {
+func confirmed(x doorset.IO, version, branch, dev, repo string, lines []string) (yes *work.SavedComment, no *cli.Answer) {
 	refuse := func(id errid.ID, cause, remedy string) (*work.SavedComment, *cli.Answer) {
 		a := cli.Refuse(id, "no tag: "+cause, remedy)
 		return nil, &a
@@ -151,7 +152,7 @@ func confirmed(x sio.IO, version, branch, dev, repo string, lines []string) (yes
 // ask brings the release to the person: it writes the text of the issue, and makes the commit that its branch holds. The
 // commit has no file: its lines say which content was checked. Nothing is pushed. way is the record of the release under way: it names
 // the commit, which belongs to no branch here, so that putBack does not take it for work that is lost.
-func ask(x sio.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
+func ask(x doorset.IO, version, branch, dev, remote string, items []string, way state.UnderWay) cli.Answer {
 	step := vc.AskRelease + version
 	id, err := askID(x.Files, step, dev)
 	if err != nil {
@@ -203,10 +204,10 @@ func askID(f sio.Files, step, dev string) (string, error) {
 }
 
 // asks says whether the project can take the yes of the person from an issue of the repository.
-func asks(x sio.IO, repo string) bool { return wstate.HasFlow(x.Files) && work.CanAsk(x, repo) }
+func asks(x doorset.IO, repo string) bool { return wstate.HasFlow(x.Files) && work.CanAsk(x, repo) }
 
 // repoOf gives owner/name on GitHub of the remote that a release goes to; "" for none.
-func repoOf(x sio.IO, remote string) string {
+func repoOf(x doorset.IO, remote string) string {
 	rs, err := x.VCS.Remotes()
 	if err != nil {
 		return ""

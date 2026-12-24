@@ -8,6 +8,7 @@ import (
 	"se/internal/api"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/osdoor"
 )
 
@@ -21,7 +22,7 @@ func TestStartRunsTheOSSuite(t *testing.T) {
 		x, _, _ := project(t, "work")
 		x.OS = c.door
 		var asked []string
-		x.Calls = sio.Calls{"E7.os_suite": func(_ sio.IO, args json.RawMessage) (any, error) {
+		x.Calls = doorset.Calls{"E7.os_suite": func(_ doorset.IO, args json.RawMessage) (any, error) {
 			var a struct{ Tested_on []string }
 			_ = json.Unmarshal(args, &a)
 			asked = a.Tested_on
@@ -42,12 +43,12 @@ func TestStartKeepsTheOSSuiteResult(t *testing.T) {
 	x.OS = osdoor.NewFake("windows")
 	runs := 0
 	kept := []api.Finding{}
-	x.Calls = sio.Calls{
-		"E7.os_suite": func(sio.IO, json.RawMessage) (any, error) {
+	x.Calls = doorset.Calls{
+		"E7.os_suite": func(doorset.IO, json.RawMessage) (any, error) {
 			runs++
 			return api.Finding{Rule: "chk-044", Path: "os/windows", Severity: "info", Remedy: "none"}, nil
 		},
-		"E6.open_findings": func(sio.IO, json.RawMessage) (any, error) { return kept, nil },
+		"E6.open_findings": func(doorset.IO, json.RawMessage) (any, error) { return kept, nil },
 	}
 	ev := sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"}
 	Start(x, schema, ev)

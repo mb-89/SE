@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/testkit/faults"
@@ -29,7 +29,7 @@ func TestCommandsWithAFault(t *testing.T) {
 		}
 		return nil
 	}
-	holds := func(x sio.IO, p, text string) error {
+	holds := func(x doorset.IO, p, text string) error {
 		if b, err := x.Files.Read(p); err != nil || !strings.Contains(string(b), text) {
 			return fmt.Errorf("%s is %q %v; want %q in it", p, b, err, text)
 		}
@@ -46,41 +46,41 @@ func TestCommandsWithAFault(t *testing.T) {
 	}
 	for name, c := range map[string]struct {
 		given   func(tree *files.Fake, g *vcs.Fake)
-		command func(x sio.IO) cli.Answer
-		check   func(x sio.IO, g *vcs.Fake) error
+		command func(x doorset.IO) cli.Answer
+		check   func(x doorset.IO, g *vcs.Fake) error
 		done    string // the refusal of a second run after a whole first one
 		half    string // the refusal of a second run after a first one that left something, and said what to do
 	}{
 		"a step": {
 			given:   output,
-			command: func(x sio.IO) cli.Answer { return CommitStep(x, "s3") },
-			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md") },
+			command: func(x doorset.IO) cli.Answer { return CommitStep(x, "s3") },
+			check:   func(_ doorset.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md") },
 			done:    "committed already"},
 		"step done": {
 			given: func(tree *files.Fake, g *vcs.Fake) { output(tree, g); _, _ = g.CommitAll("squashed", false) },
-			command: func(x sio.IO) cli.Answer {
+			command: func(x doorset.IO) cli.Answer {
 				return StepCmd(x, []string{"done", "s3", "--reason", "squashed"})
 			},
-			check: func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3 (marked done)") }},
+			check: func(_ doorset.IO, g *vcs.Fake) error { return headAdds(g, "step s3 (marked done)") }},
 		"a new project": {
 			given:   func(tree *files.Fake, _ *vcs.Fake) { tree.Delete("se.yaml") }, // the folder of the call is none
-			command: func(x sio.IO) cli.Answer { return New(x, []string{"demo"}) },
-			check: func(x sio.IO, _ *vcs.Fake) error {
+			command: func(x doorset.IO) cli.Answer { return New(x, []string{"demo"}) },
+			check: func(x doorset.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, "demo/.gitignore", ".se/"), holds(x, "demo/se.yaml", "project:"))
 			},
 			half: "demo exists"}, // the first answer says: remove it
 		"the missing files": {
 			given:   func(tree *files.Fake, _ *vcs.Fake) { _ = tree.Seed(".gitignore", []byte("mine")) },
-			command: func(x sio.IO) cli.Answer { return New(x, nil) },
-			check: func(x sio.IO, _ *vcs.Fake) error {
+			command: func(x doorset.IO) cli.Answer { return New(x, nil) },
+			check: func(x doorset.IO, _ *vcs.Fake) error {
 				return errors.Join(holds(x, ".gitignore", "mine\n# files SE"), holds(x, "se.yaml", "rule.chk-031.level: warning"))
 			}},
 		"the handover": {
-			command: func(x sio.IO) cli.Answer { return Handover(x) },
-			check:   func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},
+			command: func(x doorset.IO) cli.Answer { return Handover(x) },
+			check:   func(x doorset.IO, _ *vcs.Fake) error { return holds(x, ".se/handover.md", "Next: kickoff") }},
 	} {
 		t.Run(name, func(t *testing.T) {
-			faults.Command(t, func(t *testing.T) (sio.IO, func(cli.Answer) error) {
+			faults.Command(t, func(t *testing.T) (doorset.IO, func(cli.Answer) error) {
 				x, tree, g := project(t, "work")
 				if c.given != nil {
 					c.given(tree, g)

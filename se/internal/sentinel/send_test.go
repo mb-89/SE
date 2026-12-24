@@ -13,6 +13,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -23,7 +24,7 @@ import (
 
 // sending gives a repository at /w/proj on the branch work, whose remote origin is at the address and holds main. mark makes
 // it an SE project. The person's private list has the term Jane Roe and calls git.example.org not public.
-func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs.Fake) {
+func sending(t *testing.T, address string, mark bool) (doorset.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
 	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
@@ -49,7 +50,7 @@ func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs
 		t.Fatal(err)
 	}
 	_ = tree.Seed("/home/p/.se/private.local", []byte("Jane Roe\nhost:git\\.example\\.org\n"))
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), // no Home, as in the daemon
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), // no Home, as in the daemon
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj", Install: "/home/p/.se"}, tree, g
 }
 
@@ -213,11 +214,11 @@ func TestFlowTextChecked(t *testing.T) {
 // What the sentinel cannot read does not go out: with any call of a door failing for good, a push and a card with a private text are
 // not let through.
 func TestNoFaultLetsAPrivateTextOut(t *testing.T) {
-	for name, send := range map[string]func(x sio.IO) cli.Answer{
-		"a push":                     func(x sio.IO) cli.Answer { return call(t, x, "git push origin work") },
-		"a push that names no place": func(x sio.IO) cli.Answer { return call(t, x, "git push") },
-		"a card in the shell":        func(x sio.IO) cli.Answer { return call(t, x, "node .flow/flow.html push 7 card.md") },
-		"a card": func(x sio.IO) cli.Answer {
+	for name, send := range map[string]func(x doorset.IO) cli.Answer{
+		"a push":                     func(x doorset.IO) cli.Answer { return call(t, x, "git push origin work") },
+		"a push that names no place": func(x doorset.IO) cli.Answer { return call(t, x, "git push") },
+		"a card in the shell":        func(x doorset.IO) cli.Answer { return call(t, x, "node .flow/flow.html push 7 card.md") },
+		"a card": func(x doorset.IO) cli.Answer {
 			return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__flow__push", Cwd: "/w/proj", Args: `{"card":"7","file":"card.md"}`})
 		},
 	} {

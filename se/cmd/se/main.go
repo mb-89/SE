@@ -10,6 +10,8 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	sentinelpart "se/internal/sentinel/part"
 	"strconv"
 	"strings"
@@ -156,7 +158,7 @@ func hookEnd(args []string, now time.Time) time.Time {
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
-func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) sio.IO {
+func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub.Static, mem *files.Memory, until time.Time) doorset.IO {
 	vc := vcs.In(mem, dir)
 	top := vc.Dir
 	home := sio.Home(env)
@@ -169,7 +171,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 	if folder, err := indexFolder(env, top); err == nil {
 		mem.Recall(folder, memoryFile, top, owned.Local)
 	}
-	return sio.IO{
+	return doorset.IO{
 		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
 			Clock: clock.Real{}, Memory: mem},
 		VCS:      vc,
@@ -182,15 +184,15 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		Home:     home,
 		Install:  install,
 		Modules:  world.Modules(env),
-		Calls:    sio.Calls{toolfile.Call: toolfile.Of(seHas)},
+		Calls:    doorset.Calls{toolfile.Call: toolfile.Of(seHas)},
 		Env:      env,
 		Dir:      dir,
 		Temp:     os.TempDir(),
-		At:       func(d string) sio.IO { return modules(d, env, opened, static, mem, until) },
+		At:       func(d string) doorset.IO { return modules(d, env, opened, static, mem, until) },
 		Folder: func(d string) sio.Files {
 			return files.Real{Root: d, Rules: files.Rules{Owners: files.Owners{files.Root: release.Owner}}, Clock: clock.Real{}}
 		},
-		Repository: func(d string) sio.VersionControl { return vcs.Beside(top, d) },
+		Repository: func(d string) vcport.VersionControl { return vcs.Beside(top, d) },
 		Copy:       copyDir,
 		CopyFiles: files.Real{Root: copyDir, Rules: files.Rules{Owners: files.Owners{tools.Cache: tools.Owner},
 			Temp: os.TempDir()}, Clock: clock.Real{}},
@@ -230,7 +232,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(settings.ModuleName, mem, env, top, nil), b, clock.Real{})
-				x := gate.For(process.ModuleName, sio.IO{Env: env, Files: world.Disk(mem, env, top), VCS: gitOf(mem, top)})
+				x := gate.For(process.ModuleName, doorset.IO{Env: env, Files: world.Disk(mem, env, top), VCS: gitOf(mem, top)})
 				processpart.Steps(x.Files, x.VCS, b)
 				sentinelpart.Start(mem, env, top, b, nil, nil)
 				_, _ = hub.ServeServices(b, releases.This(), nil)

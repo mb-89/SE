@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // This file keeps the last answer of go list for the next run of the tests, also of another command: se push after se test
@@ -64,7 +64,7 @@ func (l listing) kept() keptListing {
 }
 
 // write keeps k for the module in the folder m; else the next run asks go.
-func (k keptListing) write(x sio.IO, m string) {
+func (k keptListing) write(x doorset.IO, m string) {
 	if b, err := json.Marshal(k); err == nil {
 		_ = x.Files.Write(listFile(m), b, owner)
 	}
@@ -74,7 +74,7 @@ func (k keptListing) write(x sio.IO, m string) {
 var outsideModule = regexp.MustCompile(`(?m)(?:=>|^\s*use|^\s*)\s*"?(?:\.\.[/\\]|/[^/]|[A-Za-z]:[/\\])`)
 
 // fromOutside says whether the module in the folder m builds from a folder outside.
-func fromOutside(x sio.IO, m string) bool {
+func fromOutside(x doorset.IO, m string) bool {
 	return slices.ContainsFunc(moduleFiles(m), func(p string) bool {
 		b, err := x.Files.Read(p)
 		return err == nil && path.Ext(p) != ".sum" && outsideModule.Match(b)
@@ -82,7 +82,7 @@ func fromOutside(x sio.IO, m string) bool {
 }
 
 // listed is goPackages, from the kept answer when that still holds.
-func (s selection) listed(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
+func (s selection) listed(x doorset.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
 	if fromOutside(x, m) {
 		return goPackages(x, m)
 	}
@@ -107,7 +107,7 @@ func (s selection) listed(x sio.IO, m string) (plain, mains map[string]goPackage
 }
 
 // asking names the question of go list as x asks it for the module in the folder m.
-func asking(x sio.IO, m string) string {
+func asking(x doorset.IO, m string) string {
 	parts := inModule(m, goListArgs())
 	for _, k := range slices.Sorted(maps.Keys(x.Env)) {
 		if strings.HasPrefix(k, "GO") || strings.HasPrefix(k, "CGO") {
@@ -120,7 +120,7 @@ func asking(x sio.IO, m string) string {
 // remember keeps the listing for the next start of SE; head is the commit and mark the last change before go was asked. It
 // keeps none where a file of a package is one that Git ignores, for Git will not tell of its change, and none when the commit
 // moved meanwhile. A failed write costs one start of go.
-func (l listing) remember(x sio.IO, m, head, mark string) {
+func (l listing) remember(x doorset.IO, m, head, mark string) {
 	loose, err := x.VCS.Changed("HEAD")
 	if err != nil {
 		return
@@ -153,7 +153,7 @@ func (l listing) remember(x sio.IO, m, head, mark string) {
 // remembered gives the listing that is kept for the module in the folder m, for the hook after an edit, and the files that can have
 // changed since; false: there is none, it is the answer to another question, or it is of files that Git tells
 // nothing of.
-func remembered(x sio.IO, m string) (l listing, changed []string, ok bool) {
+func remembered(x doorset.IO, m string) (l listing, changed []string, ok bool) {
 	b, err := x.Files.Read(listFile(m))
 	var k keptListing
 	if err != nil || json.Unmarshal(b, &k) != nil || k.Head == "" || k.Asked != asking(x, m) || len(k.Beside) > 0 || fromOutside(x, m) {
@@ -166,7 +166,7 @@ func remembered(x sio.IO, m string) (l listing, changed []string, ok bool) {
 }
 
 // beside gives the Go files in the folders dirs that are not in the hash of the tree, for Git ignores them, each with its hash.
-func (s selection) beside(x sio.IO, dirs map[string]string) map[string]string {
+func (s selection) beside(x doorset.IO, dirs map[string]string) map[string]string {
 	out := map[string]string{}
 	for _, dir := range dirs {
 		names, _ := x.Files.List(dir)

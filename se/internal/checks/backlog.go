@@ -5,13 +5,14 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/items"
 	"se/internal/vc"
 )
 
 // BacklogMoves gives what the commits of work since from do to the backlog, one text for each item: "F12 goes in, with D4 and
 // fee.py" or "F12 comes out" (F53.a). What leaves with an item comes from the files of now.
-func BacklogMoves(x sio.IO, from, work string) ([]string, error) {
+func BacklogMoves(x doorset.IO, from, work string) ([]string, error) {
 	ps, err := x.VCS.Changed(from + ".." + work)
 	if err != nil {
 		return nil, err

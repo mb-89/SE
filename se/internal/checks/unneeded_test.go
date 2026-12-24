@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/msg"
 )
@@ -81,7 +81,7 @@ func TestOrphansAreListed(t *testing.T) {
 	w := newOwned(t, map[string]string{"docs/requirements.md": pageAll, "docs/design/D1.md": design("D1", "R1"),
 		"docs/design/D4.md": design("D4", "R4"), "exit.py": "# serves: D4\nx = 1\n", "tests/test_exit.py": "# serves: R4\ndef test_exit():\n    pass\n",
 		"reqs/R8.md": "---\nid: R8\nkind: requirement\nstate: backlogged\n---\n", "late.py": "# serves: R8\n"})
-	w.x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
+	w.x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }
 	orphans := func() string {
 		p, _ := w.x.Hub.Port(Instance)
 		v, err := p.Read(TraceName)

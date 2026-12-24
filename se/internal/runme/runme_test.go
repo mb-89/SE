@@ -9,6 +9,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/osdoor"
@@ -40,7 +41,7 @@ func TestShowcaseHelpInstallsNothing(t *testing.T) {
 		o.Clock = ck
 		had := maps.Clone(o.Installed)
 		var out, errs bytes.Buffer
-		code := Run(c.words, strings.NewReader(""), &out, &errs, sio.IO{Files: fs, VCS: g, Identity: g, Programs: p, OS: o,
+		code := Run(c.words, strings.NewReader(""), &out, &errs, doorset.IO{Files: fs, VCS: g, Identity: g, Programs: p, OS: o,
 			Clock: ck, Harness: harness.NewFake(nil), Releases: releases.NewFake(nil, nil), Home: "/h", Install: "/h/.se"})
 		var home []string
 		for _, dir := range []string{"/h", "/h/.se", "/h/.claude"} {

@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/settings"
@@ -19,13 +19,13 @@ func TestTheNotesAreReadOnceInAWhile(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	reads, opens := 0, 0
-	c := Commands{ReleaseDue: func() func(sio.IO) (bool, error) {
-		return func(sio.IO) (bool, error) { reads++; return reads == 1, nil }
+	c := Commands{ReleaseDue: func() func(doorset.IO) (bool, error) {
+		return func(doorset.IO) (bool, error) { reads++; return reads == 1, nil }
 	}}
 	now := clock.NewFake(time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC))
-	notes := c.notesOf(now, func() int { return 7 }, func() (sio.IO, bool) {
+	notes := c.notesOf(now, func() int { return 7 }, func() (doorset.IO, bool) {
 		opens++
-		return sio.IO{Files: tree, VCS: g, Clock: now, Home: "/h", Install: "/h/.se"}, true
+		return doorset.IO{Files: tree, VCS: g, Clock: now, Home: "/h", Install: "/h/.se"}, true
 	})
 	for i, want := range []struct {
 		wait  time.Duration
@@ -43,9 +43,9 @@ func TestTheNotesAreReadOnceInAWhile(t *testing.T) {
 // for all of it again.
 func TestTheNotesOfAProjectHaveOneReader(t *testing.T) {
 	readers := 0
-	c := Commands{ReleaseDue: func() func(sio.IO) (bool, error) {
+	c := Commands{ReleaseDue: func() func(doorset.IO) (bool, error) {
 		readers++
-		return func(sio.IO) (bool, error) { return false, nil }
+		return func(doorset.IO) (bool, error) { return false, nil }
 	}}
 	notes := c.bandNotes(nil, nil, clock.Real{}, func() int { return 7 }, nil)
 	for _, top := range []string{"/w/a", "/w/b", "/w/a", "/w/a"} {

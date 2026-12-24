@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/vc"
@@ -39,7 +40,7 @@ const (
 func decidedPath(s Step) string { return GateNotes + "decided-" + s.ID + ".md" }
 
 // Decided gives what the person decided with the step s, oldest first.
-func Decided(x sio.IO, s Step) ([]Decision, error) {
+func Decided(x doorset.IO, s Step) ([]Decision, error) {
 	b, err := x.Files.Read(decidedPath(s))
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
@@ -66,7 +67,7 @@ func Decided(x sio.IO, s Step) ([]Decision, error) {
 
 // decidedThis says whether the person decided on the output of the step as it is committed now: it is what it was when the step ended
 // with their yes.
-func decidedThis(x sio.IO, s Step) (bool, error) {
+func decidedThis(x doorset.IO, s Step) (bool, error) {
 	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
 		return false, err
 	}
@@ -109,7 +110,7 @@ func WithYou(s Step) string {
 
 // decide adds the decisions to the file of the step and gives its path; "" for a step that the person does not end. undo puts the
 // file back when the commit fails.
-func decide(x sio.IO, s Step, with Ending) (p string, undo func() error, err error) {
+func decide(x doorset.IO, s Step, with Ending) (p string, undo func() error, err error) {
 	undo = func() error { return nil }
 	if s.End != process.EndYes {
 		return "", undo, nil

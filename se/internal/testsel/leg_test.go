@@ -14,6 +14,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -24,7 +25,7 @@ import (
 // legWorld is a project with the leg a: a module that uses the module b (with a contract), the module n (with only its
 // module.yaml) and the package s (in no module). Its tests alone use the package t. The module c is not its. The Go
 // module is in the folder se, as SE's own.
-func legWorld(t *testing.T) (sio.IO, *files.Fake) {
+func legWorld(t *testing.T) (doorset.IO, *files.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for _, p := range []string{"se.yaml", "se/go.mod", "se/a/module.yaml", "se/a/a.go", "se/a/contract_test.go", "se/a/part/part.go",
@@ -50,7 +51,7 @@ func legWorld(t *testing.T) (sio.IO, *files.Fake) {
 {"ImportPath": "m/a", "Dir": "/r/se/a", "GoFiles": ["a.go"], "TestGoFiles": ["contract_test.go"], "Deps": ["m/b", "m/b/inner", "m/n", "m/s", "os"]}
 {"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "m/b", "m/b/inner", "m/n", "m/s", "m/t", "testing"]}
 `})
-	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil),
+	return doorset.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Harness: harness.NewFake(nil),
 		Hub: hub.NewLazy(func() (*hub.Bus, error) { t.Error("the question asked the hub"); return nil, errors.New("no hub") })}, tree
 }
 

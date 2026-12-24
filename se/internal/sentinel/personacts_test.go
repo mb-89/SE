@@ -10,6 +10,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -20,12 +21,12 @@ import (
 // repository, such as the one above several projects; through each way to run the tool, and for any repository.
 func TestAnAgentDoesNoActOfThePerson(t *testing.T) {
 	folder := files.NewFake(files.Rules{NoRepo: true, Home: "/home/p"})
-	places := map[string]sio.IO{"a project": door(t, nil), "a project of the flow": flowProject(t, "work", "project:\n", true),
+	places := map[string]doorset.IO{"a project": door(t, nil), "a project of the flow": flowProject(t, "work", "project:\n", true),
 		"the folder above": {Files: folder, VCS: vcs.NewFake(folder), Harness: harness.NewFake(nil), Env: map[string]string{"HOME": "/home/p"}, Dir: "/w"}}
 	other := door(t, nil)
 	other.Files.(*files.Fake).Delete("se.yaml")
 	places["a project of others"] = other
-	bash := func(x sio.IO, text string) cli.Answer {
+	bash := func(x doorset.IO, text string) cli.Answer {
 		args, _ := json.Marshal(map[string]string{"command": text})
 		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: x.Dir, Args: string(args)})
 	}
@@ -110,8 +111,8 @@ func TestAnAgentWritesNoMarkOfABless(t *testing.T) {
 		}
 	}
 	folder := files.NewFake(files.Rules{NoRepo: true, Home: "/home/p"})
-	above := sio.IO{Files: folder, VCS: vcs.NewFake(folder), Harness: harness.NewFake(nil), Env: map[string]string{"HOME": "/home/p"}, Dir: "/w"}
-	call := func(x sio.IO, tool string, args any) cli.Answer {
+	above := doorset.IO{Files: folder, VCS: vcs.NewFake(folder), Harness: harness.NewFake(nil), Env: map[string]string{"HOME": "/home/p"}, Dir: "/w"}
+	call := func(x doorset.IO, tool string, args any) cli.Answer {
 		b, _ := json.Marshal(args)
 		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: tool, Cwd: x.Dir, Args: string(b)})
 	}
@@ -147,7 +148,7 @@ func TestAnAgentWritesNoMarkOfABless(t *testing.T) {
 		{"mcp__gh__list_issues", of{"labels": []string{"se:input-blessed"}}, false, false},
 		{"mcp__gh__add_issue_comment", of{"issue_number": 12, "body": "the label se:input-blessed is there"}, false, false},
 	} {
-		for name, x := range map[string]sio.IO{"a project": x, "the folder above": above} {
+		for name, x := range map[string]doorset.IO{"a project": x, "the folder above": above} {
 			if c.file && name != "a project" {
 				continue
 			}

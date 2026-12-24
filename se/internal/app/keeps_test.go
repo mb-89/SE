@@ -11,8 +11,8 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
-	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -55,7 +55,7 @@ type writer struct {
 	name, path string
 	file       string    // with text of a person at every place where one can stand
 	old, now   [2]string // the change, and nothing else
-	run        func(x sio.IO) error
+	run        func(x doorset.IO) error
 }
 
 func said(a cli.Answer) error {
@@ -65,8 +65,8 @@ func said(a cli.Answer) error {
 	return nil
 }
 
-func patch(p, field string, v any) func(x sio.IO) error {
-	return func(x sio.IO) error {
+func patch(p, field string, v any) func(x doorset.IO) error {
+	return func(x doorset.IO) error {
 		s := &sedoc.Service{Files: x.Files, Clock: x.Clock, Std: std.FS}
 		_, err := s.Patch(&msg.Request{Kind: sedoc.PatchName, Actor: "agent", Args: map[string]any{"path": p,
 			"patch": []any{map[string]any{"op": "replace", "path": field, "value": v}}}})
@@ -119,12 +119,12 @@ func writers(t *testing.T) []writer {
 	const config = "# mine\nproject: {name: rig}\n\nlearn.x:   3   # three\n\n\n# the end\n"
 	const trust = "# mine\nproject: {name: rig}\n\ncomponents:\n  acme:\n    remote:   r   # ours\n    version: v1.0.0\n\n# the end\n"
 	one := func(o, n string) (a, b [2]string) { return [2]string{o}, [2]string{n} }
-	add := func(name, p, file, old, now string, run func(x sio.IO) error) {
+	add := func(name, p, file, old, now string, run func(x doorset.IO) error) {
 		w := writer{name: name, path: p, file: file, run: run}
 		w.old, w.now = one(old, now)
 		ws = append(ws, w)
 	}
-	add("items/put", "docs/findings/F1.md", item, "state:   'open'", "state: 'done'", func(x sio.IO) error {
+	add("items/put", "docs/findings/F1.md", item, "state:   'open'", "state: 'done'", func(x doorset.IO) error {
 		x.Hub = testHub(t, clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)))
 		h := busOf(t, x)
 		itemindex.Serve(t, h, x.Files, x.VCS)
@@ -136,12 +136,12 @@ func writers(t *testing.T) []writer {
 			"path": "docs/findings/F1.md", "template": "finding", "fields": map[string]any{"state": "done"}}})
 		return err
 	})
-	add("a setting set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x: 4   # three\n", func(x sio.IO) error {
+	add("a setting set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x: 4   # three\n", func(x doorset.IO) error {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
 			return settings.SetKey(b, "", "learn.x", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "4"})
 		})
 	})
-	add("a trust recorded", "se.yaml", trust, "version: v1.0.0\n", "version: v1.0.0\n    trust:\n      version: v1.0.0\n      hash: ab\n", func(x sio.IO) error {
+	add("a trust recorded", "se.yaml", trust, "version: v1.0.0\n", "version: v1.0.0\n    trust:\n      version: v1.0.0\n      hash: ab\n", func(x doorset.IO) error {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
 			return sedoc.SetTrust(b, "acme", sedoc.Trust{Version: "v1.0.0", Hash: "ab"})
 		})
@@ -202,7 +202,7 @@ func show(s string) string {
 }
 
 // writerWorld is an SE project on a work branch with the file of the writer.
-func writerWorld(t *testing.T, w writer, file string) (sio.IO, *files.Fake) {
+func writerWorld(t *testing.T, w writer, file string) (doorset.IO, *files.Fake) {
 	t.Helper()
 	table := resolve.BuiltinTable()
 	owners := files.Owners{files.Root: sedoc.Owner, "docs/findings/": learn.ModuleName}
@@ -223,6 +223,6 @@ func writerWorld(t *testing.T, w writer, file string) (sio.IO, *files.Fake) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Env: map[string]string{},
 		Clock: clock.NewFake(time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC))}, tree
 }

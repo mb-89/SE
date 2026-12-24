@@ -4,6 +4,7 @@ package toolcall
 
 import (
 	"encoding/json"
+	"se/internal/io/doorset"
 	sentinelpart "se/internal/sentinel/part"
 	"strings"
 	"testing"
@@ -42,7 +43,7 @@ func Read() (*SE, error) {
 }
 
 // Hook answers one event with an SE of its own (SE.Hook).
-func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
+func Hook(t testing.TB, x doorset.IO, event string) (code int, out, errs string, log []string) {
 	t.Helper()
 	s, err := Read()
 	if err != nil {
@@ -53,7 +54,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 
 // Hook answers the hook event on the project x: the exit code, standard output and standard error for the harness,
 // and the lines of the sentinel's log (its kind and its text).
-func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log []string) {
+func (s *SE) Hook(t testing.TB, x doorset.IO, event string) (code int, out, errs string, log []string) {
 	t.Helper()
 	clk := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
 	b, err := hub.OpenStatic(hub.NewStatic(clk), clk, "proj-0000abcd", s.contracts, hub.Options{Wait: time.Second})
@@ -96,7 +97,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	defer stopOwner()
 	x.Refused = func(err error) { t.Error(err) }
 	x = gate.For(sentinel.ModuleName, x)
-	e, err := sentinelpart.Sentinel(p, ms, func(cwd string) (sio.IO, func()) {
+	e, err := sentinelpart.Sentinel(p, ms, func(cwd string) (doorset.IO, func()) {
 		y := x
 		if cwd != "" {
 			if x.At != nil {
@@ -128,7 +129,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 
 // Answer answers the event ev on the project x: a refusal with its cause and remedy, or done with the warnings of
 // the rules at warn and the input that takes the call's place.
-func (s *SE) Answer(t testing.TB, x sio.IO, ev sio.Event) (cli.Answer, []string) {
+func (s *SE) Answer(t testing.TB, x doorset.IO, ev sio.Event) (cli.Answer, []string) {
 	t.Helper()
 	event, err := json.Marshal(map[string]any{"hook_event_name": "PreToolUse", "session_id": ev.Chat, "cwd": ev.Cwd,
 		"tool_name": ev.Name, "tool_input": json.RawMessage(ev.Args)})

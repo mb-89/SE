@@ -200,7 +200,7 @@ func (s *Service) registry() (*Registry, error) {
 	if err != nil {
 		return nil, refuse(errid.SettingsComponentList, err.Error(), "a se.yaml whose components are modules", "repair se.yaml")
 	}
-	if tags, bad := settings.Tags(sio.IO{Files: s.Files}); len(bad) == 0 {
+	if tags, bad := settings.Tags(sio.Clone{Files: s.Files}); len(bad) == 0 {
 		for name, p := range tags {
 			if c, ok := cs[name]; ok {
 				if !filepath.IsAbs(filepath.FromSlash(p)) && s.Top != "" {

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/vcport"
 )
 
 // do, ask and ask2 make the call c of a door where may lets it through.
@@ -32,7 +33,7 @@ func writes(name string, of ...string) Call { return Call{"vcs", name, true, of}
 func past(name string, of ...string) Call   { return Call{"history", name, false, of} }
 
 type git struct {
-	sio.VersionControl
+	vcport.VersionControl
 	may May
 }
 
@@ -47,8 +48,8 @@ func (g git) Unstash() error { return do(g.may, writes("Unstash"), g.VersionCont
 func (g git) Unstage(paths []string) error {
 	return do(g.may, writes("Unstage", paths...), func() error { return g.VersionControl.Unstage(paths) })
 }
-func (g git) New(dir string) (sio.VersionControl, error) {
-	v, err := ask(g.may, writes("New", dir), func() (sio.VersionControl, error) { return g.VersionControl.New(dir) })
+func (g git) New(dir string) (vcport.VersionControl, error) {
+	v, err := ask(g.may, writes("New", dir), func() (vcport.VersionControl, error) { return g.VersionControl.New(dir) })
 	return git{v, g.may}, err
 }
 func (g git) Log(ref string) ([]sio.Commit, error) {
@@ -74,8 +75,8 @@ func (g git) Head(ref string) (sio.Commit, error) {
 func (g git) Tip(ref string) (string, error) {
 	return ask(g.may, reads("Tip", ref), func() (string, error) { return g.VersionControl.Tip(ref) })
 }
-func (g git) Joins(from, to, remote string, names sio.Names) ([]sio.Join, error) {
-	return ask(g.may, past("Joins", from, to, remote), func() ([]sio.Join, error) { return g.VersionControl.Joins(from, to, remote, names) })
+func (g git) Joins(from, to, remote string, names vcport.Names) ([]vcport.Join, error) {
+	return ask(g.may, past("Joins", from, to, remote), func() ([]vcport.Join, error) { return g.VersionControl.Joins(from, to, remote, names) })
 }
 func (g git) Deepen(remote string, by int, cut []string) error {
 	return do(g.may, past("Deepen", remote), func() error { return g.VersionControl.Deepen(remote, by, cut) })

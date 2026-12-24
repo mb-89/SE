@@ -21,6 +21,9 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
+	"se/internal/io/vcport"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/resolve"
@@ -76,7 +79,7 @@ func (e *Element) Unless(f func(s Step, at Place) string) *Element {
 // Place is the place of one call, as the rules of a write and of a push read it: the I/O parts of its project (the
 // files, git and the harness), its environment and its folder.
 type Place struct {
-	sio.IO
+	doorset.IO
 	// Release gives the release branch; nil: none.
 	Release func() string
 	// Adds gives the private files that the commit of the shell line rd adds: a handover (HND1), a retro (F57.h).
@@ -94,7 +97,7 @@ type Place struct {
 	// Private gives the list of the private check, and Repo the Git door of the repository at an absolute folder; nil: what
 	// a call sends is not read (send.go).
 	Private func() (*private.List, error)
-	Repo    func(dir string) sio.VersionControl
+	Repo    func(dir string) vcport.VersionControl
 	// Breaks gives what the text breaks that the file p of the project does not break now, of the rules with these IDs, each entry by
 	// the ID of its rule; nil: no rule reads a text before it is written.
 	Breaks func(p, text string, rules []string) []line.Entry
@@ -261,7 +264,7 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		defer done()
 		at = p
 	}
-	if a.Tool == sio.GitHook {
+	if a.Tool == vcport.GitHook {
 		var found []*msg.Verdict
 		for _, x := range e.acts(a, at) {
 			if x.Line == "" || !e.free(x, a, at) {
@@ -400,7 +403,7 @@ func (e *Element) standing(a *msg.Action, words []string, at Place) []*msg.Verdi
 		if !strings.HasPrefix(ref, "refs/") {
 			ref = "refs/heads/" + ref
 		}
-		b.Tool, b.Args = sio.GitHook, []string{"push", ref}
+		b.Tool, b.Args = vcport.GitHook, []string{"push", ref}
 		for _, x := range e.acts(&b, at) {
 			out = append(out, e.refusal(x, at))
 		}
@@ -553,14 +556,14 @@ func (e *Element) shellRules(at Place) shell.Rules {
 func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
 	if e.follow != nil {
 		if err := e.follow(); err != nil {
-			return nil, sio.NotChecked{Input: SettingsName, Err: err}
+			return nil, notchecked.NotChecked{Input: SettingsName, Err: err}
 		}
 	}
 	v, err := e.port.Read(SettingsName)
 	if err != nil {
-		return nil, sio.NotChecked{Input: SettingsName, Err: err}
+		return nil, notchecked.NotChecked{Input: SettingsName, Err: err}
 	}
-	if err := v.Need("restart SE: its daemon writes " + SettingsName); err != nil {
+	if err := notchecked.Need(v, "restart SE: its daemon writes "+SettingsName); err != nil {
 		return nil, err
 	}
 	return settings.InForce(v, chat)

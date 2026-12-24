@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/msg"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -18,7 +19,7 @@ import (
 // dropped looks for each item that an earlier end of a step defined and that nothing defines now. sure has what belongs to it for
 // certain: its result, or a test with its name; the step waits for that. maybe has where its name still stands: it can be a word
 // of the project, such as a resistor R2, or the reason why it went, so it stops nothing.
-func dropped(x sio.IO, model []Step, step Step) (sure, maybe []string, err error) {
+func dropped(x doorset.IO, model []Step, step Step) (sure, maybe []string, err error) {
 	if x.VCS == nil {
 		return nil, nil, nil
 	}
@@ -56,7 +57,7 @@ func dropped(x sio.IO, model []Step, step Step) (sure, maybe []string, err error
 }
 
 // goneItems gives the items that the output of h had at an earlier end of its step and lacks now.
-func goneItems(x sio.IO, step Step, h msg.Hold) ([]string, error) {
+func goneItems(x doorset.IO, step Step, h msg.Hold) ([]string, error) {
 	now, err := wstate.Items(h, x.Files)
 	if err != nil {
 		return nil, err

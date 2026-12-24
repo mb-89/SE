@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 // The yes of the person at its source. An agent can write each word of a commit, of a file here and of the saved copy of se-flow,
@@ -27,13 +27,13 @@ type Answered struct {
 
 // CanAsk says whether SE can read the issues of the repository "owner/name" by itself. Else no issue can give a yes: the project
 // has no GitHub, GitHub does not answer, or the repository is not public.
-func CanAsk(x sio.IO, repo string) bool {
+func CanAsk(x doorset.IO, repo string) bool {
 	return x.Forge != nil && repo != "" && x.Forge.Open(repo) == nil
 }
 
 // AskIssue gives the issue that ref names ("owner/name#n") as GitHub has it now. It takes an issue of the repository own alone:
 // in another one anybody is the owner.
-func AskIssue(x sio.IO, own, ref string) (Answered, error) {
+func AskIssue(x doorset.IO, own, ref string) (Answered, error) {
 	repo, number, _ := strings.Cut(ref, "#")
 	n, err := strconv.Atoi(number)
 	switch {

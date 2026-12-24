@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 )
 
@@ -23,7 +23,7 @@ func smallProject(size string) map[string]string {
 // se check --trace gives each its verdict from there; a changed one names its test.
 func TestTheNeedHoldsTheRequirements(t *testing.T) {
 	x := ruleWorld(t, smallProject("small"))
-	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) {
+	x.Calls["E7.holds"] = func(doorset.IO, json.RawMessage) (any, error) {
 		return map[string]string{"tests/test_fee.py::test_max": "pass"}, nil
 	}
 	looked(t, x)

@@ -13,9 +13,11 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/learn/retro"
 	"se/internal/resolve"
@@ -24,7 +26,7 @@ import (
 var nine = time.Date(2026, 1, 8, 9, 0, 0, 0, time.UTC)
 
 // retroWorld is a project in memory with one commit, at nine o'clock.
-func retroWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *harness.Fake, *clock.Fake) {
+func retroWorld(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake, *harness.Fake, *clock.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Home: "/root"})
 	g := vcs.NewFake(tree)
@@ -38,10 +40,10 @@ func retroWorld(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake, *harness.Fake, *c
 	h, p := harness.NewFake(nil), programs.NewFake()
 	p.Missing("copilot")
 	p.Missing("obs-document")
-	return sio.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Programs: p, Clock: c}, tree, g, h, c
+	return doorset.IO{Files: tree, VCS: g, Harness: h, Env: map[string]string{}, Programs: p, Clock: c}, tree, g, h, c
 }
 
-func mustRetro(t *testing.T, x sio.IO, ask Ask) Retro {
+func mustRetro(t *testing.T, x doorset.IO, ask Ask) Retro {
 	t.Helper()
 	r, err := RunRetro(x, ask)
 	if err != nil {
@@ -233,7 +235,7 @@ func TestRetroDue(t *testing.T) {
 
 // logCount counts the searches of the log.
 type logCount struct {
-	sio.VersionControl
+	vcport.VersionControl
 	n int
 }
 
@@ -408,7 +410,7 @@ func TestRetroHidesTheHomeFolder(t *testing.T) {
 	}
 	// The setting private.list names another list.
 	_ = tree.Seed("/root/mine", []byte("rooted\n"))
-	x.Calls = sio.Calls{"E2.setting": func(_ sio.IO, args json.RawMessage) (any, error) {
+	x.Calls = doorset.Calls{"E2.setting": func(_ doorset.IO, args json.RawMessage) (any, error) {
 		if strings.Contains(string(args), `"private.list"`) {
 			return map[string]any{"value": "~/mine", "scope": "person"}, nil
 		}

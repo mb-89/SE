@@ -4,13 +4,13 @@ import (
 	"slices"
 	"strings"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/items"
 )
 
 // NewIn gives the findings of the rules on the text that an edit will leave in the file p of the project, without those that the file
 // has now: the break of somebody else stops no edit. They are the rules that read one file and nothing of another module.
-func NewIn(x sio.IO, p, text string, rules []string) (out []Finding) {
+func NewIn(x doorset.IO, p, text string, rules []string) (out []Finding) {
 	if items.Planted(p) {
 		return nil
 	}

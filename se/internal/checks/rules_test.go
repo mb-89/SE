@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"se/internal/errid"
+	"se/internal/io/doorset"
 	"slices"
 	"strings"
 	"testing"
@@ -19,7 +20,7 @@ import (
 )
 
 // ruleWorld is an SE project with the files, committed.
-func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
+func ruleWorld(t *testing.T, fs map[string]string) doorset.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	g := vcs.NewFake(tree)
@@ -31,13 +32,13 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	return withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+	return withIndex(t, doorset.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Clock: clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)),
-		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}})
+		Calls: doorset.Calls{"E7.io_stale": func(doorset.IO, json.RawMessage) (any, error) { return false, nil }}})
 }
 
 // rulesOf runs the checks of p and gives its findings as "rule:line" words, chk-037 left out.
-func rulesOf(t *testing.T, x sio.IO, p string) string {
+func rulesOf(t *testing.T, x doorset.IO, p string) string {
 	t.Helper()
 	res, err := Paths(x, "", []string{p})
 	if err != nil {

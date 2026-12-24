@@ -10,6 +10,7 @@ import (
 	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/module"
@@ -21,27 +22,27 @@ import (
 // the elements. The program that runs the part gives them.
 type Commands struct {
 	// IO gives the I/O modules of the workspace at top, as a command there has them.
-	IO func(mem *files.Memory, env map[string]string, top string) sio.IO
+	IO func(mem *files.Memory, env map[string]string, top string) doorset.IO
 	// Desk gives the desk of a project.
 	Desk func() Desk
 	// Prompt gives the text that SE adds to a prompt of the person in the chat; false: none. open gives the I/O modules of
 	// the project.
-	Prompt func(open func() sio.IO, chat, prompt string) (string, bool)
+	Prompt func(open func() doorset.IO, chat, prompt string) (string, bool)
 	// Used writes into the op log that the command name came in from source.
-	Used func(x sio.IO, source, name string)
+	Used func(x doorset.IO, source, name string)
 	// Passed writes into the op log that n tool calls passed with no verdict of the sentinel, because of cause.
-	Passed func(x sio.IO, n int, cause string)
+	Passed func(x doorset.IO, n int, cause string)
 	// Foreign gives the judge of a call from a folder of no SE project.
-	Foreign func(x sio.IO) func(a *msg.Action) *msg.Verdict
+	Foreign func(x doorset.IO) func(a *msg.Action) *msg.Verdict
 	// ReleaseDue gives, for one workspace, the question whether a release is due there (F7.e). It keeps what it read.
-	ReleaseDue func() func(x sio.IO) (bool, error)
+	ReleaseDue func() func(x doorset.IO) (bool, error)
 	// Mark reads the mark of the backlog on a page (F53.a).
 	Mark doors.Reader
 }
 
 // Desk answers the start and the end of a session, a compaction and an edit in one project.
 type Desk interface {
-	Answer(x sio.IO, ev sio.Event) sio.Answer
+	Answer(x doorset.IO, ev sio.Event) sio.Answer
 }
 
 // Run gives the part. socket is that of the door, with the handle that the hub gave. The door opens last, for its first

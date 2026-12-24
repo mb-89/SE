@@ -16,6 +16,7 @@ import (
 	"se/internal/derived"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
@@ -25,7 +26,7 @@ import (
 )
 
 // Guard answers the tool call ev on the project x as the daemon does.
-func Guard(t *testing.T, x sio.IO, ev sio.Event) cli.Answer {
+func Guard(t *testing.T, x doorset.IO, ev sio.Event) cli.Answer {
 	t.Helper()
 	a, _ := answer(t, x, ev)
 	return a
@@ -41,7 +42,7 @@ func TestSentinelWriteTarget(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj/ch6"}
 	for _, c := range []struct {
 		p, want string
@@ -85,7 +86,7 @@ func TestSentinelFollowsFolders(t *testing.T) {
 	_ = tree.Seed("se.yaml", nested())
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/root", "USER": "root"}, Dir: "/w/proj/ch6"}
 	for _, c := range []struct{ line, want string }{
 		{"echo x > ~/.ssh/x", "refuse Q16"},
@@ -123,7 +124,7 @@ func TestSentinelFollowsFolders(t *testing.T) {
 var started = sync.OnceValues(toolcall.Read)
 
 // answer answers the tool call ev on the project x, with the lines of the log.
-func answer(t *testing.T, x sio.IO, ev sio.Event) (cli.Answer, []string) {
+func answer(t *testing.T, x doorset.IO, ev sio.Event) (cli.Answer, []string) {
 	t.Helper()
 	s, err := started()
 	if err != nil {
@@ -181,7 +182,7 @@ func TestSentinelForeign(t *testing.T) {
 		if place.marker {
 			_ = tree.Seed("se.yaml", []byte("{}\n"))
 		}
-		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 		before := tree.Snapshot()
 		for _, c := range []struct{ tool, in string }{
@@ -222,7 +223,7 @@ func TestSentinelUnread(t *testing.T) {
 		}
 		g := vcs.NewFake(tree)
 		g.Init("main")
-		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+		x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 		for _, ev := range []sio.Event{
 			{Kind: "pre-tool", Name: "Read", Args: `{"file_path": "/w/proj/README.md"}`},
 			{Kind: "pre-tool", Name: "Grep", Args: `{"pattern": "x"}`},
@@ -248,7 +249,7 @@ func TestSentinelLogsRefusalsWithRule(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	var lines []string
 	for _, line := range []string{"cat < se.yaml", "wc -l < .se/sessions/c1.yaml", "cat <<'X'\nse.yaml\nX", "echo x > /etc/a", "cp x se.yaml"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
@@ -268,7 +269,7 @@ func TestSentinelWritingPrograms(t *testing.T) {
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	for _, c := range []struct{ line, want string }{
 		{"echo x > docs/examples/se.yaml", "allow"},
@@ -308,7 +309,7 @@ func guardIn(t *testing.T, se bool, cases []struct{ line, want string }) string 
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p", "USER": "p"}, Dir: "/w/proj"}
 	for _, c := range cases {
 		args, _ := json.Marshal(map[string]string{"command": c.line})
@@ -523,7 +524,7 @@ func guardProject(t *testing.T, line, on, toml string, flow bool) cli.Answer {
 }
 
 // flowProject gives the project of guardProject.
-func flowProject(t *testing.T, on, toml string, flow bool) sio.IO {
+func flowProject(t *testing.T, on, toml string, flow bool) doorset.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte(toml))
@@ -542,7 +543,7 @@ func flowProject(t *testing.T, on, toml string, flow bool) sio.IO {
 			t.Fatal(err)
 		}
 	}
-	return sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	return doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 }
 
@@ -650,7 +651,7 @@ func TestSentinelPushDevDefault(t *testing.T) {
 	}
 	_ = g.CheckoutNew("main")
 	g.SetConfig("init.defaultBranch", "trunk")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	judged := func(line string) cli.Answer {
 		args, _ := json.Marshal(map[string]string{"command": line})
@@ -670,7 +671,7 @@ func TestSentinelPushDevForeign(t *testing.T) {
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	_, _ = g.CommitAll("first", true)
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
 	for _, line := range []string{"git push origin HEAD:main", "git commit -m x", "git branch -f main HEAD", "se hook prompt"} {
 		args, _ := json.Marshal(map[string]string{"command": line})
 		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Args: string(args)}); a.Kind != cli.Done || len(a.Warnings) > 0 {
@@ -723,7 +724,7 @@ func guardAnswer(t *testing.T, line string) cli.Answer {
 	_ = tree.Seed("se.yaml", nested())
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	args, _ := json.Marshal(map[string]string{"command": line})
 	return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
@@ -747,7 +748,7 @@ func TestSentinelPushRelease(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = g.CheckoutNew("work")
-		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 		args, _ := json.Marshal(map[string]string{"command": c.line})
 		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
@@ -779,7 +780,7 @@ func TestSentinelRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	commit := func() cli.Answer {
 		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git add -A && git commit -m wip"}`})
@@ -828,7 +829,7 @@ func TestSentinelRefusesACommitOfADerivedPage(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+	x := doorset.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
 	refused := func(line string, want bool) {
 		t.Helper()

@@ -11,6 +11,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/programs"
@@ -27,7 +28,7 @@ const (
 
 // feeWorld is a small Python project that SE did not make but for its se.yaml: one page of requirements, one test file.
 // run is what pytest prints.
-func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) {
+func feeWorld(t *testing.T) (x doorset.IO, write func(p, text string), run *string) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	write = func(p, text string) {
@@ -51,11 +52,11 @@ func feeWorld(t *testing.T) (x sio.IO, write func(p, text string), run *string) 
 	m := hubkit.Machine(t, c)
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hubkit.Open(t, m, c) })
 	t.Cleanup(h.Close)
-	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h,
-		Calls: sio.Calls{"E7.holds": HoldsCall}}, write, &out
+	return doorset.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h,
+		Calls: doorset.Calls{"E7.holds": HoldsCall}}, write, &out
 }
 
-func reqStates(t *testing.T, x sio.IO) string {
+func reqStates(t *testing.T, x doorset.IO) string {
 	t.Helper()
 	vs, _, _, err := checks.Requirements(x)
 	if err != nil {
@@ -145,7 +146,7 @@ func TestResultsHoldForTheCode(t *testing.T) {
 // Go: a pass for the inputs of the test holds, whatever else changed.
 func TestGoResultsHoldForTheInputs(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.holds": HoldsCall}
+	x.Calls = doorset.Calls{"E7.holds": HoldsCall}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
@@ -237,7 +238,7 @@ func TestAKeptFailStays(t *testing.T) {
 }
 
 // commandPasses says to SE that the test command of the project passed on the code as it is.
-func commandPasses(t *testing.T, x sio.IO) {
+func commandPasses(t *testing.T, x doorset.IO) {
 	t.Helper()
 	code, err := Code(x)
 	if err != nil {
@@ -252,7 +253,7 @@ func commandPasses(t *testing.T, x sio.IO) {
 // serves: F31.b
 func TestASkippedTestIsNotPassedByTheCommand(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.holds": HoldsCall}
+	x.Calls = doorset.Calls{"E7.holds": HoldsCall}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))
@@ -375,7 +376,7 @@ func TestAPassReadsTheCodeOnce(t *testing.T) {
 // serves: F31.b
 func TestAnEditDuringAGoRunKeepsNoPass(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	x.Calls = sio.Calls{"E7.holds": HoldsCall}
+	x.Calls = doorset.Calls{"E7.holds": HoldsCall}
 	_ = tree.Seed("reqs.md", []byte("- R1: a\n- R2: b\n"))
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\n// serves: R1\nfunc TestA(t *testing.T) {}\n"))
 	_ = tree.Seed("b/b_test.go", []byte("package b_test\n\nimport \"testing\"\n\n// serves: R2\nfunc TestB(t *testing.T) {}\n"))

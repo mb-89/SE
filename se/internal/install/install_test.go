@@ -13,6 +13,7 @@ import (
 	"se/internal/gate"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
 	"se/internal/io/programs"
@@ -24,7 +25,7 @@ import (
 )
 
 // machine is a Linux machine with apt, the harness claude and the default release source.
-func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
+func machine(t *testing.T) (doorset.IO, *osdoor.Fake) {
 	t.Helper()
 	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
 	p := programs.NewFake()
@@ -34,14 +35,14 @@ func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	c := clock.NewFake(time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC))
 	o.Clock = c
 	g := vcs.NewFake(fs)
-	return sio.IO{Files: fs, VCS: g, Identity: g, Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil),
+	return doorset.IO{Files: fs, VCS: g, Identity: g, Programs: p, OS: o, Clock: c, Releases: releases.NewFake(nil, nil),
 		Home: "/h", Install: "/h/.se"}, o
 }
 
 // ownTags are the tags of the settings themselves, as app.Editable gives them to the program.
 func ownTags() Tags {
 	return Tags{Read: settings.Tags, Set: settings.SetEditable, Drop: settings.DropEditable, Run: settings.RunOf, On: settings.On,
-		Folders: func(x sio.IO, root string) (out []Folder, _ []*msg.Refusal) {
+		Folders: func(x sio.Clone, root string) (out []Folder, _ []*msg.Refusal) {
 			plan := settings.Editable(x, root)
 			for _, it := range plan.Items {
 				out = append(out, Folder{it.Name, it.Path})
@@ -50,7 +51,7 @@ func ownTags() Tags {
 		}}
 }
 
-func run(x sio.IO, stdin string, args ...string) (cli.Answer, string) {
+func run(x doorset.IO, stdin string, args ...string) (cli.Answer, string) {
 	var out, progress bytes.Buffer
 	a := Setup(x, args, cli.Term{In: strings.NewReader(stdin), Out: &out}, &progress, ownTags())
 	return a, out.String() + progress.String()
@@ -334,7 +335,7 @@ func TestNoGitHook(t *testing.T) {
 	if _, err := x.Files.Read("/h/.se/hooks/pre-push"); err == nil {
 		t.Fatal("hooks/pre-push is installed")
 	}
-	for _, p := range owned(sio.IO{}, "se") {
+	for _, p := range owned(doorset.IO{}, "se") {
 		if strings.HasPrefix(p, "components/") || p == "hooks/pre-push" {
 			t.Errorf("a file of the se component: %s", p)
 		}
@@ -526,7 +527,7 @@ func TestNewBuildSameVersionReplacesPrograms(t *testing.T) {
 }
 
 // want gives the se program of x's release source.
-func want(x sio.IO) []byte {
+func want(x doorset.IO) []byte {
 	b, _ := x.Releases.Program("se")
 	return b
 }

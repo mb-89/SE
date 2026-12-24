@@ -1,12 +1,12 @@
 package main
 
 import (
+	"se/internal/io/doorset"
 	sentinelpart "se/internal/sentinel/part"
 	"time"
 
 	agentpart "se/internal/agent/part"
 	"se/internal/app"
-	sio "se/internal/io"
 	"se/internal/io/clock"
 	clockpart "se/internal/io/clock/part"
 	"se/internal/io/files"
@@ -43,8 +43,8 @@ func hostParts(door *localdoor.Socket) map[string]module.Part {
 // agentCommands gives the hook door the commands of the command line that answer the events of a session.
 func agentCommands() agentpart.Commands {
 	return agentpart.Commands{Desk: func() agentpart.Desk { return new(app.Desk) }, Prompt: app.PromptText, Used: app.Used, Passed: app.Passed, Foreign: sentinelpart.Foreign, Mark: items.Mark,
-		ReleaseDue: func() func(x sio.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
-		IO: func(mem *files.Memory, env map[string]string, top string) sio.IO {
+		ReleaseDue: func() func(x doorset.IO) (bool, error) { return new(land.Waiting).ReleaseDue },
+		IO: func(mem *files.Memory, env map[string]string, top string) doorset.IO {
 			return modules(top, env, new([]*vcs.Real), nil, mem, time.Time{})
 		}}
 }

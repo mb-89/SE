@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
@@ -23,7 +23,7 @@ func TestIOStaleYAML(t *testing.T) {
 	if _, err := g.CommitAll("start", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g}
+	x := doorset.IO{Files: tree, VCS: g}
 	h, _ := moduleHash(x, "gitio")
 	for text, stale := range map[string]bool{
 		"format: io-suites/1\nsuite:\n  gitio:\n    hash: " + h + "\n":                                                        false,

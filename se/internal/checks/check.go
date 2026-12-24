@@ -18,6 +18,9 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/notchecked"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 	"se/internal/items"
 	"se/internal/learn/retro"
@@ -34,7 +37,7 @@ import (
 // gone with open findings is checked: they close). A folder stands for the files below it, and the ID of a rule
 // narrows the answer to its findings: of every file, or of the paths named with it. Many findings come as a count per rule
 // (grouped). `se check --trace` tells what each requirement stands at (traceCheck), and `se check --cost` what each rule costs (Costs). One path that no check reads is not built yet.
-func Check(x sio.IO, args []string) cli.Answer {
+func Check(x doorset.IO, args []string) cli.Answer {
 	const usage = "se check <path>, se check <rule> [<path>], se check --changed, se check --all [--release], se check --trace or se check --cost"
 	if len(args) > 0 && args[0] == "--trace" {
 		return traceCheck(x, args[1:])
@@ -173,7 +176,7 @@ func (r Result) of(rules []string) Result {
 
 // nearest names the files of its folder that are close to the missing path p, as the working folder reaches them,
 // or else the usage.
-func nearest(x sio.IO, p, usage string) string {
+func nearest(x doorset.IO, p, usage string) string {
 	dir := path.Dir(p)
 	names, err := x.Files.List(dir)
 	if err != nil || len(names) == 0 {
@@ -197,7 +200,7 @@ func nearest(x sio.IO, p, usage string) string {
 
 // Tree gives the files of the working tree that Git tracks or would track: the files of HEAD and the files changed
 // since, the untracked ones that are not ignored included (a deleted file is in it: its check removes its findings).
-func Tree(g sio.VersionControl) ([]string, error) {
+func Tree(g vcport.VersionControl) ([]string, error) {
 	changed, first, err := sinceHead(g)
 	if err != nil || first {
 		return changed, err
@@ -210,8 +213,8 @@ func Tree(g sio.VersionControl) ([]string, error) {
 }
 
 // sinceHead gives the files changed since HEAD. In a repository with no commit yet, first is true and they are every
-// file Git would track. A folder with no repository gives sio.NotChecked.
-func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
+// file Git would track. A folder with no repository gives notchecked.NotChecked.
+func sinceHead(g vcport.VersionControl) (changed []string, first bool, err error) {
 	changed, err = g.Changed("HEAD")
 	if err == nil {
 		return changed, false, nil
@@ -223,7 +226,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 		err = none
 	}
 	if errors.Is(none, gitwords.ErrNoRepo) {
-		err = sio.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
+		err = notchecked.NotChecked{Input: "the Git repository", Remedy: "git init makes this folder a repository"}
 	}
 	return changed, first, err
 }
@@ -231,7 +234,7 @@ func sinceHead(g sio.VersionControl) (changed []string, first bool, err error) {
 // gone gives the paths of the open findings that are not in paths and whose file is gone: a check of them closes
 // the findings of its rules there (C05: a checker closes its own finding when the cause is gone). A whole-tree
 // check (--all, the release) adds them.
-func gone(x sio.IO, paths []string) ([]string, error) {
+func gone(x doorset.IO, paths []string) ([]string, error) {
 	open, err := Open(x)
 	var out []string
 	for _, f := range open.Findings {
@@ -250,7 +253,7 @@ func exists(f sio.Files, p string) bool {
 
 // sinceCheckpoint gives the files changed since the last checkpoint: the newest commit with an `SE-Step:` trailer (C02). With none,
 // it gives those changed since the last push.
-func sinceCheckpoint(x sio.IO) ([]string, error) {
+func sinceCheckpoint(x doorset.IO) ([]string, error) {
 	cs, err := sio.WithTrailer(x.VCS, "HEAD", "SE-Step", 1)
 	if err != nil {
 		return nil, err
@@ -322,7 +325,7 @@ func (r Result) Tell(a cli.Answer) cli.Answer {
 // Paths gives the findings of each path at the levels in force in the chat ("" for a release: the project settings
 // and the defaults only, Q9), and they are kept in an SE project (C05). A deleted path has no findings. The owner of the
 // findings answers (owner.go); while none does, this process runs the checks.
-func Paths(x sio.IO, chat string, ps []string) (Result, error) {
+func Paths(x doorset.IO, chat string, ps []string) (Result, error) {
 	if res, ok := asked(x, chat, ps, false); ok {
 		return res, nil
 	}
@@ -330,13 +333,13 @@ func Paths(x sio.IO, chat string, ps []string) (Result, error) {
 }
 
 // Edited is Paths of files that were just written, with the rules of a file alone, as after a tool call.
-func Edited(x sio.IO, chat string, ps []string) (Result, error) {
+func Edited(x doorset.IO, chat string, ps []string) (Result, error) {
 	return paths(x, chat, ps, false, false)
 }
 
 // Whole is Paths of every file of the tree ps. It closes the findings of the files that are gone too, and after it the
 // open findings are known, also when there are none.
-func Whole(x sio.IO, chat string, ps []string) (Result, error) {
+func Whole(x doorset.IO, chat string, ps []string) (Result, error) {
 	if res, ok := asked(x, chat, nil, true); ok {
 		return res, nil
 	}
@@ -350,14 +353,14 @@ func Whole(x sio.IO, chat string, ps []string) (Result, error) {
 // paths runs the checks of ps in this process; without tree, the rules that read the whole tree do not run (after a tool
 // call, Q1). whole says that ps is the whole tree. An owner can check the same files beside this run, as at the start of
 // the hub, and the texts that this run read can be the older ones: so the owner checks after it what it kept.
-func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
+func paths(x doorset.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	res, err := unfolded(x, chat, ps, tree, whole)
 	if x.Hub != nil && len(ps) > 0 {
 		// Without an answer there is no owner, and one that comes later reads each file after this run.
 		var r *msg.Refusal
 		_, no := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
 		if errors.As(no, &r) && !(r.ID == errid.HubUnanswered && strings.HasPrefix(r.Cause, "no responder")) {
-			res.Missed = append(res.Missed, Missed{NotChecked: sio.NotChecked{Input: "the word of the owner of the findings (" + r.Cause + ")", Remedy: "se check --all"}, Rules: []string{"the open findings"}})
+			res.Missed = append(res.Missed, Missed{NotChecked: notchecked.NotChecked{Input: "the word of the owner of the findings (" + r.Cause + ")", Remedy: "se check --all"}, Rules: []string{"the open findings"}})
 		}
 	}
 	res.fold()
@@ -365,7 +368,7 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 }
 
 // unfolded is paths with a finding for each code file of a project with no item: the caller folds them (fold).
-func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error) {
+func unfolded(x doorset.IO, chat string, ps []string, tree, whole bool) (Result, error) {
 	t := newRun(x)
 	t.whole = whole
 	res, err := t.checkAll(chat, ps, tree)
@@ -421,7 +424,7 @@ func (t *checkRun) onTrace(chat string, rules []string) ([]Finding, error) {
 }
 
 // onTrace gives what looked finds in the files ps, and keeps nothing: a check of these files alone does not see the whole trace.
-func onTrace(x sio.IO, chat string, ps []string) ([]Finding, error) {
+func onTrace(x doorset.IO, chat string, ps []string) ([]Finding, error) {
 	t := newRun(x)
 	if !t.se() {
 		return nil, nil
@@ -471,7 +474,7 @@ func (t *checkRun) check(chat, p string, tree bool) (res Result, err error) {
 }
 
 // isProse: the person's Markdown files are prose (F32); a Markdown file an element owns, and test data, is not.
-func isProse(x sio.IO, p string) bool {
+func isProse(x doorset.IO, p string) bool {
 	return path.Ext(p) == ".md" && x.Files.Owner(p) == "" && !items.Planted(p)
 }
 
@@ -487,7 +490,7 @@ const maxMore = 5
 // with no pass, F27, and their background run, F30).
 //
 // said remembers what the chat heard: each finding is told whole once, and again when it was gone in between (nil: at each change).
-func After(x sio.IO, ev sio.Event, said *Said, more func(x sio.IO, chat, p string) ([]Finding, string)) cli.Answer {
+func After(x doorset.IO, ev sio.Event, said *Said, more func(x doorset.IO, chat, p string) ([]Finding, string)) cli.Answer {
 	var in struct {
 		Path string `json:"file_path"`
 	}
@@ -562,7 +565,7 @@ func (t *checkRun) prose(chat, p string) ([]Finding, error) {
 type rule struct {
 	id    string
 	reads func(p string) bool
-	find  func(x sio.IO, t *checkRun, p string, b []byte) []Finding
+	find  func(x doorset.IO, t *checkRun, p string, b []byte) []Finding
 	tree  bool // it asks the item index, or reads the tree
 	whole bool // it reads other files of the project too: it runs with a check of the whole tree only, and its findings stay else
 	// places says what each finding of find is about, in the same order: the place without its line. What stood in the project
@@ -583,11 +586,11 @@ func fileRules(formats map[string]string) []rule {
 	return []rule{
 		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, places: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
+			find: func(_ doorset.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
 		{id: string(errid.FileForm), reads: isText, find: otherForm, places: byFile},
 		{id: string(errid.LanguageNew), reads: func(p string) bool { return len(languagesOf(p)) > 0 }, find: newLanguage, places: byFile},
 		{id: string(errid.ReleaseRecordForm), reads: func(p string) bool { return strings.HasPrefix(p, ".se/releases/") },
-			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
+			find: func(_ doorset.IO, _ *checkRun, p string, b []byte) []Finding { return ReleaseProblems(p, b) }, places: byCause},
 		{id: string(errid.StoredEntry), reads: isEntry, find: wrongEntry, places: byCause},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
@@ -696,8 +699,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 
 // issueRefs is the rule of the package issuerefs (VC3.3, IF6): the findings of one of its rules for the Markdown
 // file p. The package reads no issue and no forge.
-func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Finding {
-	return func(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
+func issueRefs(rule string) func(x doorset.IO, _ *checkRun, p string, b []byte) []Finding {
+	return func(_ doorset.IO, t *checkRun, p string, b []byte) []Finding {
 		if t.refs.path != p || !bytes.Equal(t.refs.text, b) { // the two rules read the file in one go
 			t.refs.path, t.refs.text, t.refs.found = p, b, issuerefs.Check(p, b)
 		}
@@ -712,7 +715,7 @@ func issueRefs(rule string) func(x sio.IO, _ *checkRun, p string, b []byte) []Fi
 }
 
 // noUsers is chk-029: a contract that no element uses.
-func noUsers(_ sio.IO, _ *checkRun, _ string, b []byte) []Finding {
+func noUsers(_ doorset.IO, _ *checkRun, _ string, b []byte) []Finding {
 	var doc struct {
 		Contracts map[string]struct {
 			Users []string `json:"users"`

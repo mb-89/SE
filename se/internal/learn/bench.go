@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	"se/internal/install"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 )
 
 const (
@@ -29,7 +30,7 @@ const (
 type Use struct {
 	Name  string
 	Limit float64
-	Run   func(x sio.IO) error
+	Run   func(x doorset.IO) error
 }
 
 // Bench is `se bench` (C31 use 3, Q1): the overhead per use, without an agent. It runs the reference task, then
@@ -38,7 +39,7 @@ type Use struct {
 // only named in the result. The run is kept in .se/bench/ (bench/1), for the retro. `se bench --agent` (C31 use 4)
 // is benchAgent, and `se bench --live` runs the live tests of an overhaul (Live). Only in an SE project: outside one, foreign is the se new that makes the place one
 // (state.NewRemedy); "" in an SE project.
-func Bench(x sio.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli.Answer {
+func Bench(x doorset.IO, args []string, foreign string, uses []Use, ask LiveAsk) cli.Answer {
 	switch {
 	case len(args) == 1 && args[0] == "--agent" && foreign == "":
 		line, err := benchAgent(x)
@@ -123,7 +124,7 @@ const agentLimit = 80
 
 // benchAgent runs the reference task headless with the SE agent and with a plain agent, both timed by the clock
 // (C31 use 4, F25): "reference task with SE: <n> % of the plain agent's time (limit 80 %)".
-func benchAgent(x sio.IO) (string, error) {
+func benchAgent(x doorset.IO) (string, error) {
 	var times [2]float64
 	for i, args := range [][]string{{"-p", referenceTask, "--agent", install.Agent("claude")}, {"-p", referenceTask}} {
 		var r sio.Result
@@ -144,7 +145,7 @@ func benchAgent(x sio.IO) (string, error) {
 }
 
 // seconds gives the time f takes by the clock.
-func seconds(x sio.IO, f func()) float64 {
+func seconds(x doorset.IO, f func()) float64 {
 	t := x.Clock.Now()
 	f()
 	return x.Clock.Now().Sub(t).Seconds()
@@ -155,7 +156,7 @@ const benchFile = "commit.md"
 
 // BenchCommit is the checkpoint use of the bench: one commit of one changed file with the trailers of a
 // checkpoint (C02), in a scratch repository in .se/bench/ (made on the first run).
-func BenchCommit(x sio.IO) error {
+func BenchCommit(x doorset.IO) error {
 	g, err := x.VCS.New(benchRepo)
 	if err != nil {
 		return err

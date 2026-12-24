@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/resolve"
@@ -17,7 +18,7 @@ import (
 )
 
 // toolLine runs a command of a side tool that a manifest declares, with the launcher of the command line.
-func toolLine(t *testing.T, x sio.IO, words ...string) (int, string, string) {
+func toolLine(t *testing.T, x doorset.IO, words ...string) (int, string, string) {
 	t.Helper()
 	does := map[string]string{resolve.PlaceShell: "runs the tool"}
 	reg, err := resolve.New([]*resolve.Manifest{{Element: "shell", Commands: []resolve.Command{
@@ -66,7 +67,7 @@ func TestBothCommandsFromAnyFolder(t *testing.T) {
 	}
 	h := &failingHub{}
 	nowhere := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}) // the current folder: no repository, no project
-	x := sio.IO{Files: nowhere, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
+	x := doorset.IO{Files: nowhere, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Env: map[string]string{}, Dir: "/tmp/elsewhere", Hub: h, Copy: copyOf, CopyFiles: src}
 	for i, c := range [][2]string{{"tool call-listener start --now", "call-listener got start|--now\n"},
 		{"tool call-listener stop", "call-listener got stop\n"}} {
@@ -84,7 +85,7 @@ func TestBothCommandsFromAnyFolder(t *testing.T) {
 // yet", exit 3.
 func TestToolWithoutSourceExit3(t *testing.T) {
 	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
-	x := sio.IO{Files: files.NewFake(files.Rules{}), Programs: programs.NewFake(), Env: map[string]string{},
+	x := doorset.IO{Files: files.NewFake(files.Rules{}), Programs: programs.NewFake(), Env: map[string]string{},
 		Copy: "/opt/se", CopyFiles: src}
 	code, out, errs := toolLine(t, x, "tool", "call-listener", "stop")
 	_, help, _ := toolLine(t, x, "tool", "call-listener", "stop", "-h")
@@ -118,7 +119,7 @@ func TestRunsWithNoSessionNoAgent(t *testing.T) {
 		return sio.Result{Exit: 5, Stdout: "call-listener got " + strings.Join(args, "|") + "\n"}
 	})
 	h := &failingHub{}
-	x := sio.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}), Programs: p, Harness: panicHarness{},
+	x := doorset.IO{Files: files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local}), Programs: p, Harness: panicHarness{},
 		Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)), Env: map[string]string{},
 		Dir: "/tmp/elsewhere", Hub: h, Copy: copyOf, CopyFiles: src}
 	code, out, errs := toolLine(t, x, "tool", "call-listener", "start", "a b")

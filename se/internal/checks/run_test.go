@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 )
 
 // countingFiles counts the reads of each path through the files port.
@@ -41,7 +43,7 @@ func (c *countingFiles) Read(p string) ([]byte, error) {
 
 // countingVCS counts the reads of the committed tree (Files).
 type countingVCS struct {
-	sio.VersionControl
+	vcport.VersionControl
 	trees int
 }
 
@@ -51,7 +53,7 @@ func (c *countingVCS) Files(rev string) ([]string, error) {
 }
 
 // sample gives an SE project of n items, n/2 code files and a contracts file, with the counting doors, and its paths.
-func sample(t *testing.T, n int) (sio.IO, *countingFiles, *countingVCS, []string) {
+func sample(t *testing.T, n int) (doorset.IO, *countingFiles, *countingVCS, []string) {
 	t.Helper()
 	fs := map[string]string{"contracts.json": `{"contracts": {"C1": {"uses": ["a"], "errors": []}}}`}
 	for i := range n {
@@ -177,7 +179,7 @@ func TestTwoRunsDoNotShare(t *testing.T) {
 		"reqs/B.md": "---\nid: B\nkind: story\ntraces: []\n---\n"})
 	var wg sync.WaitGroup
 	got := make([]string, 2)
-	for i, x := range []sio.IO{a, b} {
+	for i, x := range []doorset.IO{a, b} {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

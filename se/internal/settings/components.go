@@ -68,7 +68,7 @@ type Plan struct {
 
 // Components gives the install plan of the clone at root (absolute): se.lock where it meets the pins, else a new
 // choice, and each editable component from its working copy. It writes nothing.
-func Components(x sio.IO, root string) Plan {
+func Components(x sio.Clone, root string) Plan {
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}
@@ -82,7 +82,7 @@ func Components(x sio.IO, root string) Plan {
 
 // Editable gives the plan of the editable components of the clone at root alone: each tag of se.local.yaml that a list of
 // the project, or of another editable component, names. It asks no remote.
-func Editable(x sio.IO, root string) Plan {
+func Editable(x sio.Clone, root string) Plan {
 	tags, probs := readLocal(x)
 	r := &resolver{x: x, root: root, name: filepath.Base(filepath.FromSlash(root)), editable: tags, here: true}
 	plan := Plan{}
@@ -95,7 +95,7 @@ func Editable(x sio.IO, root string) Plan {
 
 // Pin resolves the pins that se.lock does not meet and writes se.lock, then gives the install plan. The editable
 // tags have no effect on se.lock (C12). A tree with a refusal writes no lock.
-func Pin(x sio.IO, root string) (Plan, error) {
+func Pin(x sio.Clone, root string) (Plan, error) {
 	r, p := newResolver(x, root)
 	if p != nil {
 		return Plan{Refused: []*msg.Refusal{p}}, nil
@@ -206,7 +206,7 @@ func readList(data []byte, where string) ([]Spec, []*msg.Refusal) {
 }
 
 // readLocal reads the editable tags of se.local.yaml: name to the path as written. It holds nothing else (C11).
-func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
+func readLocal(x sio.Clone) (map[string]string, []*msg.Refusal) {
 	data, err := x.Files.Read(LocalFile)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil
@@ -216,8 +216,8 @@ func readLocal(x sio.IO) (map[string]string, []*msg.Refusal) {
 		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsFileUnreadable, LocalFile+" cannot be read: "+err.Error(), LocalFile+
 			" is readable", "check the file's rights; until then every component comes from its release")}
 	}
-	if x.VCS == nil { // the caller has no Git: the setup, which has it, refuses a tracked file
-	} else if tracked, err := x.VCS.Tracked(LocalFile); err == nil && tracked {
+	if x.Git == nil { // the caller has no Git: the setup, which has it, refuses a tracked file
+	} else if tracked, err := x.Git.Tracked(LocalFile); err == nil && tracked {
 		return nil, []*msg.Refusal{msg.Refuse(errid.SettingsLocalTracked, "Git tracks "+LocalFile,
 			LocalFile+" is per clone and never committed: its paths are true on one machine only",
 			"git rm --cached "+LocalFile+", add it to .gitignore, and commit that")}
@@ -278,7 +278,7 @@ type choice struct {
 
 // resolver resolves one tree. A run starts again when a name needs a release that every pin admits (C5).
 type resolver struct {
-	x        sio.IO
+	x        sio.Clone
 	root     string
 	name     string       // the root's name: the base of its folder
 	remotes  []sio.Remote // origin first, then the others in Git's order
@@ -296,8 +296,8 @@ type tagsOf struct {
 	err  error
 }
 
-func newResolver(x sio.IO, root string) (*resolver, *msg.Refusal) {
-	rs, err := x.VCS.Remotes()
+func newResolver(x sio.Clone, root string) (*resolver, *msg.Refusal) {
+	rs, err := x.Git.Remotes()
 	if err != nil {
 		return nil, msg.Refuse(errid.SettingsComponentRemotes, "the remotes cannot be read: "+firstLine(err),
 			"a clone with Git remotes: components are found on them", "run setup in a Git clone")
@@ -392,7 +392,7 @@ func (r *resolver) walk(list []Spec, via []string, isRoot bool) bool {
 			continue
 		}
 		c.v, _ = parseVersion("v" + c.item.Version)
-		deps, err := r.x.VCS.ShowRemote(c.item.Remote, "v"+c.item.Version, ProjectFile)
+		deps, err := r.x.Git.ShowRemote(c.item.Remote, "v"+c.item.Version, ProjectFile)
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			r.refuse(errid.SettingsComponentRelease, s.Name+" v"+c.item.Version+": its "+ProjectFile+" cannot be read from "+c.item.Remote+": "+firstLine(err),
 				"the release se.lock or the pin names can be read", "check the remote; or remove "+s.Name+" from "+LockFile)
@@ -546,7 +546,7 @@ func (r *resolver) best(url, name string, ts []sio.Tag, pins []use) (string, sio
 	}
 	slices.SortFunc(rels, func(a, b rel) int { return slices.Compare(b.v[:], a.v[:]) })
 	for _, x := range rels {
-		b, err := r.x.VCS.ShowRemote(url, x.t.Name, MarkFile)
+		b, err := r.x.Git.ShowRemote(url, x.t.Name, MarkFile)
 		var mark struct {
 			Name string `yaml:"name"`
 		}
@@ -560,7 +560,7 @@ func (r *resolver) best(url, name string, ts []sio.Tag, pins []use) (string, sio
 func (r *resolver) remoteTags(url string) ([]sio.Tag, error) {
 	t, ok := r.tags[url]
 	if !ok {
-		t.tags, t.err = r.x.VCS.RemoteTags(url)
+		t.tags, t.err = r.x.Git.RemoteTags(url)
 		r.tags[url] = t
 	}
 	return t.tags, t.err

@@ -3,6 +3,8 @@ package land
 import (
 	"fmt"
 	"maps"
+	"se/internal/io/doorset"
+	"se/internal/io/vcport"
 	"se/internal/resolve"
 	"se/internal/testkit/hubkit"
 	"se/internal/testkit/itemindex"
@@ -35,7 +37,7 @@ func schema() state.Schema {
 const noUsers = `{"contracts": {"C1": {"users": []}}}` + "\n"
 
 // world is an SE project with a.md and b.md on main and a work branch, checked out, that adds notes/a.md.
-func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
+func world(t *testing.T) (doorset.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/se"})
 	g := vcs.NewFake(tree)
@@ -58,7 +60,7 @@ func world(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	if _, err := g.CommitAll("work: add a note", false); err != nil {
 		t.Fatal(err)
 	}
-	x := sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
+	x := doorset.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil), Env: map[string]string{},
 		Hub: testHub(t), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
 	if _, err := checks.Whole(x, "", nil); err != nil { // the whole tree was checked: the open findings are known
 		t.Fatal(err)
@@ -71,14 +73,14 @@ func testHub(t *testing.T) sio.Hub { return indexHub(t, nil, nil) }
 
 // withIndex gives x a hub with the item index of its project, for a push of texts that have an ID. The worlds of the other tests
 // do without: a test of faults makes hundreds, and each index stays until its end.
-func withIndex(t *testing.T, x sio.IO) sio.IO {
+func withIndex(t *testing.T, x doorset.IO) doorset.IO {
 	t.Helper()
 	x.Hub = indexHub(t, x.Files, x.VCS)
 	return x
 }
 
 // indexHub is testHub with the item index of the project of tree and g, as the daemon runs it: a push asks it.
-func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
+func indexHub(t *testing.T, tree sio.Files, g vcport.VersionControl) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hubkit.Machine(t, c)
@@ -96,7 +98,7 @@ func indexHub(t *testing.T, tree sio.Files, g sio.VersionControl) sio.Hub {
 }
 
 // given makes fs open findings.
-func given(t *testing.T, x sio.IO, fs ...api.Finding) {
+func given(t *testing.T, x doorset.IO, fs ...api.Finding) {
 	t.Helper()
 	if err := checks.Apply(x, fs); err != nil {
 		t.Fatal(err)

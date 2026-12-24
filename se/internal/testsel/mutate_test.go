@@ -9,6 +9,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/programs"
 )
@@ -56,7 +57,7 @@ func TestBreaksOfEachKind(t *testing.T) {
 
 // breakWorld is goWorld with a function in c that differs from HEAD beside one that does not, and a go that answers
 // the driver: TestB reaches the breaks of reaches, and fails for those of caught.
-func breakWorld(t *testing.T, reaches, caught []int) (sio.IO, *files.Fake, *[]mutatePlan) {
+func breakWorld(t *testing.T, reaches, caught []int) (doorset.IO, *files.Fake, *[]mutatePlan) {
 	t.Helper()
 	x, tree, p, _ := goWorld(t)
 	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc Old() int { return 1 }\n\nfunc New(n int) int { return 1 }\n"))

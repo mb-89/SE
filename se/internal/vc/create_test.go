@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
 	"se/internal/io/files"
 	gf "se/internal/io/forge"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -153,6 +153,6 @@ func TestNothingPushed(t *testing.T) {
 	}
 }
 
-var _ sio.VersionControl = (*recorder)(nil)
+var _ vcport.VersionControl = (*recorder)(nil)
 
 // The six element tests of VC1.4 N-1 to N-6 run against the Git fake and a GitHub in memory.

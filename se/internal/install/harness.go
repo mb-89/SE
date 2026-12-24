@@ -14,6 +14,7 @@ import (
 	"se/internal/agent/plugin"
 	"se/internal/agent/statusbar"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/io/files"
 	"se/internal/io/localdoor"
 	"se/internal/resolve"
@@ -30,7 +31,7 @@ func Agent(h string) string {
 // pluginDir gives the folder of SE's plugin for Claude Code: se in the skills folder of its config folder
 // (CLAUDE_CONFIG_DIR, else ~/.claude). Claude Code loads a plugin there at user scope as se@skills-dir, on a
 // machine and in a cloud session alike (AB1.1), with no settings to write.
-func pluginDir(x sio.IO) string {
+func pluginDir(x doorset.IO) string {
 	return strings.TrimSuffix(localdoor.HooksPath(x.Env, x.Home), "hooks/hooks.json")
 }
 
@@ -49,7 +50,7 @@ func agents() map[string][]byte {
 }
 
 // generated gives SE's plugin for Claude Code: SE's own files, and the skills of the components in the lock (MOD1.17).
-func generated(x sio.IO, l lock) (map[string][]byte, error) {
+func generated(x doorset.IO, l lock) (map[string][]byte, error) {
 	out, err := own(x, l.SE)
 	if err != nil {
 		return nil, err
@@ -59,7 +60,7 @@ func generated(x sio.IO, l lock) (map[string][]byte, error) {
 }
 
 // own gives the files of the plugin that SE itself makes, generated from the registry (DEC-3a), with the door of hook.json.
-func own(x sio.IO, version string) (map[string][]byte, error) {
+func own(x doorset.IO, version string) (map[string][]byte, error) {
 	reg, err := resolve.Default()
 	if err != nil {
 		return nil, err
@@ -74,7 +75,7 @@ func own(x sio.IO, version string) (map[string][]byte, error) {
 }
 
 // doorPath gives the path of hook.json on the machine of x.
-func doorPath(x sio.IO) string {
+func doorPath(x doorset.IO) string {
 	goos := "linux"
 	if x.OS != nil {
 		goos, _, _ = x.OS.Name()
@@ -83,7 +84,7 @@ func doorPath(x sio.IO) string {
 }
 
 // readDoor reads hook.json.
-func readDoor(x sio.IO) (localdoor.Config, error) {
+func readDoor(x doorset.IO) (localdoor.Config, error) {
 	b, err := x.Files.Read(doorPath(x))
 	if err != nil {
 		return localdoor.Config{}, err
@@ -94,7 +95,7 @@ func readDoor(x sio.IO) (localdoor.Config, error) {
 // ensureDoor writes hook.json unless a good one is there (H2, H3): the first free port of the range from the
 // user's start, and a new token, in a file only the user can read. renew takes another port and a new token
 // (--new-port).
-func ensureDoor(x sio.IO, renew bool) error {
+func ensureDoor(x doorset.IO, renew bool) error {
 	old, err := readDoor(x)
 	if err == nil && !renew {
 		return nil
@@ -125,11 +126,11 @@ func ensureDoor(x sio.IO, renew bool) error {
 }
 
 // isolated says whether this is a test or development SE (SE_HUB_DIR set): it writes no harness file (H4).
-func isolated(x sio.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
+func isolated(x doorset.IO) bool { return x.Env[localdoor.HubDirEnv] != "" }
 
 // register writes the files of SE, as the lock l has it, for the harness h: for Claude Code the plugin, whole, and no file
 // of an older plugin; for Copilot the agent files.
-func register(x sio.IO, h string, l lock) error {
+func register(x doorset.IO, h string, l lock) error {
 	if h != "claude" {
 		for name, b := range agents() {
 			if err := x.Files.Write(x.Home+agentDir(h)+name, b, files.Installer); err != nil {
@@ -171,7 +172,7 @@ func register(x sio.IO, h string, l lock) error {
 }
 
 // unregister removes SE's files for the harness h; the person's own files stay.
-func unregister(x sio.IO, h string) error {
+func unregister(x doorset.IO, h string) error {
 	if h != "claude" {
 		for name := range agents() {
 			if err := x.Files.Remove(x.Home+agentDir(h)+name, files.Installer); err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -188,7 +189,7 @@ func unregister(x sio.IO, h string) error {
 
 // registered says whether SE's files for the harness h are in force: for Claude Code each file of the plugin as it
 // is generated, and no other file.
-func registered(x sio.IO, h string, l lock) bool {
+func registered(x doorset.IO, h string, l lock) bool {
 	if h != "claude" {
 		for name := range agents() {
 			if _, err := x.Files.Read(x.Home + agentDir(h) + name); err != nil {
@@ -215,7 +216,7 @@ func registered(x sio.IO, h string, l lock) bool {
 }
 
 // below gives the files below dir, relative to it; none for no folder.
-func below(x sio.IO, dir string) ([]string, error) {
+func below(x doorset.IO, dir string) ([]string, error) {
 	var out []string
 	var walk func(rel string) error
 	walk = func(rel string) error {
@@ -245,13 +246,13 @@ func below(x sio.IO, dir string) ([]string, error) {
 
 // toolSkill says whether the file p of the plugin is the session command of a tool file: the module toolfile writes it, and
 // the install leaves it.
-func toolSkill(x sio.IO, p string) bool {
+func toolSkill(x doorset.IO, p string) bool {
 	b, err := x.Files.Read(pluginDir(x) + p)
 	return err == nil && plugin.IsToolSkill(p, b)
 }
 
 // ToolSkill writes the session command of the tool file called name into the plugin of Claude Code, where SE is installed.
-func ToolSkill(x sio.IO, name string) error {
+func ToolSkill(x doorset.IO, name string) error {
 	if isolated(x) {
 		return nil
 	}

@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/keep"
 	"se/internal/learn"
 	"se/internal/learn/notes"
@@ -45,7 +46,7 @@ func chapterOf(g state.Step) string {
 func notesPath(prep string) string { return state.GateNotes + "notes-" + prep + ".md" }
 
 // settled gives the report of the notes at the preparation prep, with its file; an empty one when there is none.
-func settled(x sio.IO, prep string) (notes.Report, []byte, error) {
+func settled(x doorset.IO, prep string) (notes.Report, []byte, error) {
 	b, err := x.Files.Read(notesPath(prep))
 	if errors.Is(err, sio.ErrNotFound) {
 		return notes.Report{At: prep}, nil, nil
@@ -72,7 +73,7 @@ func questions(r notes.Report) []string {
 // prepared checks the end of the step s when it prepares a gate: each open note has its answer (F61.g), and each point of an
 // earlier gate for this chapter its state (F61.e). It names all that is missing at once, and shows the text of a note only to a
 // person. done deletes the notes that have their answer, once the step is committed: before that a refusal would lose them.
-func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func(cli.Answer) cli.Answer, refused *cli.Answer) {
+func prepared(x doorset.IO, s state.Step, model []state.Step, t cli.Term) (done func(cli.Answer) cli.Answer, refused *cli.Answer) {
 	same := func(a cli.Answer) cli.Answer { return a }
 	g, ok := gateOf(model, s)
 	if !ok || state.Mode(x) != "SE" {
@@ -198,7 +199,7 @@ const (
 const dropped = "dropped"
 
 // unreadNotes gives those of the notes whose text no person has read in a terminal.
-func unreadNotes(x sio.IO, open []notes.Open) (map[string]bool, error) {
+func unreadNotes(x doorset.IO, open []notes.Open) (map[string]bool, error) {
 	b, err := x.Files.Read(shownPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
@@ -211,7 +212,7 @@ func unreadNotes(x sio.IO, open []notes.Open) (map[string]bool, error) {
 }
 
 // readNow keeps that a person gets the texts of the notes to read.
-func readNow(x sio.IO, shown []notes.Open) error {
+func readNow(x doorset.IO, shown []notes.Open) error {
 	b, err := x.Files.Read(shownPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return err
@@ -225,7 +226,7 @@ func readNow(x sio.IO, shown []notes.Open) error {
 }
 
 // keepSettled adds the text of each note to settledPath, with its answer, who gave it and when.
-func keepSettled(x sio.IO, g state.Step, open []notes.Open, r notes.Report) error {
+func keepSettled(x doorset.IO, g state.Step, open []notes.Open, r notes.Report) error {
 	b, err := x.Files.Read(settledPath)
 	if errors.Is(err, sio.ErrNotFound) {
 		b, err = []byte("# What the settled notes said\n\nOnly on this machine. The newest is the last.\n"), nil
@@ -250,7 +251,7 @@ func keepSettled(x sio.IO, g state.Step, open []notes.Open, r notes.Report) erro
 }
 
 // stepDone is se step done: the preparation of a gate still needs its open notes settled.
-func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
+func stepDone(x doorset.IO, args []string, t cli.Term) cli.Answer {
 	done := func(a cli.Answer) cli.Answer { return a }
 	if len(args) == 4 && args[0] == "done" && state.Mode(x) == "SE" {
 		model, err := state.Model(x.Files, x.VCS) // one that does not load is refused below
@@ -286,7 +287,7 @@ var stateWord = regexp.MustCompile(`(?i)\b(done|dropped|open)\b`)
 
 // earlier gives the points that the reports of the other gates send to the chapter and that text does not name with their
 // state on one line: "gate-5 OP2: ...".
-func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, error) {
+func earlier(x doorset.IO, model []state.Step, chapter, text string) ([]string, error) {
 	var out []string
 	for _, g := range model {
 		if !g.Gate || chapterOf(g) == "" || chapterOf(g) == chapter {
@@ -311,7 +312,7 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 }
 
 // unsettled refuses the end of a gate whose report does not name an open question of the notes.
-func unsettled(x sio.IO, g state.Step) *cli.Answer {
+func unsettled(x doorset.IO, g state.Step) *cli.Answer {
 	if p, _, _ := wstate.Proposal(g.Holds, x.Files); !g.Gate || p.Word == wstate.Failed {
 		return nil
 	}

@@ -7,7 +7,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/errid"
-	sio "se/internal/io"
+	"se/internal/io/doorset"
 	"se/internal/items"
 	"se/internal/state"
 )
@@ -71,7 +71,7 @@ func atLevel(in state.Layers, fs []Finding) []Finding {
 
 // graphChanges gives what to keep and to close so that the rules ids have the findings now and no other: a closed one for
 // each file with an old or a new finding of a rule, then now.
-func graphChanges(x sio.IO, ids []string, now []Finding) ([]Finding, error) {
+func graphChanges(x doorset.IO, ids []string, now []Finding) ([]Finding, error) {
 	o, err := openAt(x, ids[0]) // the rules of the graph share one set
 	if err != nil {
 		return nil, err

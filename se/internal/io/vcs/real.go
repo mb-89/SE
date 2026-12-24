@@ -23,6 +23,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/vcport"
 	"se/internal/io/vcs/gitwords"
 )
 
@@ -377,7 +378,7 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return cs, err
 }
 
-// Newest: see sio.VersionControl. One git log -<n>, which reads no tree.
+// Newest: see vcport.VersionControl. One git log -<n>, which reads no tree.
 func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) {
 	if _, err := r.tip(ref); errors.Is(err, errMissing) {
 		return nil, fmt.Errorf("%s: %w", ref, sio.ErrNotFound)
@@ -432,7 +433,7 @@ func blob(id string) string {
 	return id
 }
 
-// Meet: see sio.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
+// Meet: see vcport.VersionControl. No program starts for a commit with itself or with its parent, and one git merge-base for others.
 // A full ID is the one of a commit: Git is asked for it only when it has no answer, and when both are the same one.
 func (r *Real) Meet(a, b string) (string, error) {
 	named := func(ref string) (string, error) {
@@ -504,7 +505,7 @@ func (r *Real) bases(ids ...string) ([]string, error) {
 	return strings.Fields(said), err
 }
 
-// Trailed: see sio.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
+// Trailed: see vcport.VersionControl. One git log, which reads the commits and no tree; --boundary adds the commits that a
 // range builds on, each with the mark "-", and a commit with no parent is where a history begins.
 func (r *Real) Trailed(ref, key string) (cs []sio.Commit, from []string, err error) {
 	args := []string{"log", "--boundary", "--format=%m%H%x1f%P%x1f%aI%x1f%(trailers:only,unfold)%x1e"}
@@ -638,7 +639,7 @@ func (r *Real) Head(ref string) (sio.Commit, error) {
 	return r.head(ref, ref)
 }
 
-// Tip: see sio.VersionControl.
+// Tip: see vcport.VersionControl.
 func (r *Real) Tip(ref string) (string, error) {
 	if ref == "" {
 		ref = "HEAD"
@@ -858,7 +859,7 @@ func (r *Real) Tag(name, message string) error {
 	return r.run(message, "tag", "-a", "-F", "-", name)
 }
 
-// Untracked: see sio.VersionControl.
+// Untracked: see vcport.VersionControl.
 func (r *Real) Untracked() ([]string, error) {
 	args := []string{"ls-files", "-z", "--others", "--exclude-standard"}
 	if _, err := r.tip("HEAD"); errors.Is(err, errMissing) {
@@ -926,13 +927,13 @@ func (r *Real) Branch() (string, error) {
 	return strings.TrimSpace(b), err
 }
 
-// Shallow: see sio.VersionControl.
+// Shallow: see vcport.VersionControl.
 func (r *Real) Shallow() (bool, error) {
 	cut, err := r.Cut()
 	return cut != "", err
 }
 
-// Cut: see sio.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
+// Cut: see vcport.VersionControl. Git keeps the commits at which the history is cut in the file shallow: in a linked
 // worktree, of the main repository.
 func (r *Real) Cut() (string, error) {
 	h, err := r.where()
@@ -990,7 +991,7 @@ func (r *Real) seen() (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(is, "\x00")))), nil
 }
 
-// DefaultBranch: see sio.VersionControl.
+// DefaultBranch: see vcport.VersionControl.
 func (r *Real) DefaultBranch() (string, string, error) {
 	h, err := r.where()
 	if err != nil {
@@ -1027,7 +1028,7 @@ func (r *Real) DefaultBranch() (string, string, error) {
 	return branch, remote, nil
 }
 
-// PushRemote: see sio.VersionControl.
+// PushRemote: see vcport.VersionControl.
 func (r *Real) PushRemote(b string) (string, error) {
 	if _, err := r.where(); err != nil {
 		return "", err
@@ -1039,8 +1040,8 @@ func (r *Real) PushRemote(b string) (string, error) {
 	return cmp.Or(c.get("branch."+b+".pushremote"), c.get("remote.pushdefault"), c.get("branch."+b+".remote")), nil
 }
 
-// New: see sio.VersionControl.
-func (r *Real) New(dir string) (sio.VersionControl, error) {
+// New: see vcport.VersionControl.
+func (r *Real) New(dir string) (vcport.VersionControl, error) {
 	if err := folder(dir); err != nil {
 		return nil, err
 	}
@@ -1057,13 +1058,13 @@ func (r *Real) New(dir string) (sio.VersionControl, error) {
 // on is the port of the working tree dir, with the settings of r: what git said, and its programs, are of one tree and stay behind.
 func (r *Real) on(dir string) *Real { return &Real{Dir: dir, Env: r.Env, Local: r.Local} }
 
-// Init: see sio.VersionControl.
+// Init: see vcport.VersionControl.
 func (r *Real) Init(branch string) error {
 	_, err := r.git("", "init", "-q", "-b", branch)
 	return err
 }
 
-// AddRemote: see sio.VersionControl.
+// AddRemote: see vcport.VersionControl.
 func (r *Real) AddRemote(name, url string) error {
 	_, err := r.git("", "remote", "add", name, url)
 	return err
@@ -1130,12 +1131,12 @@ func folder(dir string) error {
 // aside is the name of the entry that Stash makes: the working trees of a repository share one list, so it names the tree.
 func (r *Real) aside() string { return "se: put aside in " + r.Dir }
 
-// Stash: see sio.VersionControl. git stash push makes no entry when there is no change.
+// Stash: see vcport.VersionControl. git stash push makes no entry when there is no change.
 func (r *Real) Stash() error {
 	return r.run("", append([]string{"stash", "push", "-q", "-m", r.aside()}, r.all()...)...)
 }
 
-// Unstash: see sio.VersionControl. --index gives back what was staged as staged. ErrNotFound: nothing is put aside. Any
+// Unstash: see vcport.VersionControl. --index gives back what was staged as staged. ErrNotFound: nothing is put aside. Any
 // other error names the entry, which stays.
 func (r *Real) Unstash() error {
 	out, err := r.git("", "stash", "list", "-z", "--no-show-signature", "--format=%gd %gs")
@@ -1155,7 +1156,7 @@ func (r *Real) Unstash() error {
 	return fmt.Errorf("no stash entry %q: %w", r.aside(), sio.ErrNotFound)
 }
 
-// Remotes: see sio.VersionControl. The settings name them; the first URL is the one of a fetch.
+// Remotes: see vcport.VersionControl. The settings name them; the first URL is the one of a fetch.
 func (r *Real) Remotes() ([]sio.Remote, error) {
 	c, err := r.config()
 	if err != nil {
@@ -1170,7 +1171,7 @@ func (r *Real) Remotes() ([]sio.Remote, error) {
 	return rs, nil
 }
 
-// Fetch: see sio.VersionControl.
+// Fetch: see vcport.VersionControl.
 func (r *Real) Fetch(remote, branch string) error {
 	// Most of the time nobody pushed meanwhile. One question tells, and a fetch starts one or two programs more.
 	if here, err := r.tip("refs/remotes/" + remote + "/" + branch); err == nil {
@@ -1217,7 +1218,7 @@ func (r *Real) Merge(ref, message string, trailers sio.Trailers) (string, []stri
 	return id, nil, err
 }
 
-// FastForward: see sio.VersionControl. When another working tree has the branch checked out, its files move too. A tree
+// FastForward: see vcport.VersionControl. When another working tree has the branch checked out, its files move too. A tree
 // with changes that are not committed holds the branch, also when there is nothing to move: sio.Refused.
 func (r *Real) FastForward(branch, id string) error {
 	if b, _ := r.Branch(); b == branch {
@@ -1288,7 +1289,7 @@ func (r *Real) Branches() ([]string, error) {
 	return gitwords.Lines(out), err
 }
 
-// Tips: see sio.VersionControl.
+// Tips: see vcport.VersionControl.
 func (r *Real) Tips() (map[string]string, error) {
 	out, err := r.git("", "for-each-ref", "--format=%(objectname) %(refname:short)", "refs/heads/")
 	tips := map[string]string{}
@@ -1311,7 +1312,7 @@ func (r *Real) Unpushed(base, branch string) ([]string, error) {
 	return ids, err
 }
 
-// RemoteTags: see sio.VersionControl. An annotated tag is listed twice, the second time peeled (<tag>^{}): the
+// RemoteTags: see vcport.VersionControl. An annotated tag is listed twice, the second time peeled (<tag>^{}): the
 // peeled line names the commit and wins.
 func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 	out, err := r.git("", "ls-remote", "--tags", "--", url)
@@ -1335,7 +1336,7 @@ func (r *Real) RemoteTags(url string) ([]sio.Tag, error) {
 	return tagList(ids, []sio.Tag{}), nil
 }
 
-// ShowRemote: see sio.VersionControl. It fetches the one commit into a repository in the temp folder, reads the file
+// ShowRemote: see vcport.VersionControl. It fetches the one commit into a repository in the temp folder, reads the file
 // there, and removes it: this repository gets no object, no ref and no shallow mark, also when a hook of git calls. It is
 // not bare: git may be told to take no bare one (safe.bareRepository).
 func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
@@ -1368,7 +1369,7 @@ func (r *Real) ShowRemote(url, tag, p string) ([]byte, error) {
 	return []byte(out), nil
 }
 
-// Tracked: see sio.VersionControl.
+// Tracked: see vcport.VersionControl.
 func (r *Real) Tracked(p string) (bool, error) {
 	out, err := r.git("", "ls-files", "--", p)
 	if err != nil {
