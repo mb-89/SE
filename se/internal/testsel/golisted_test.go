@@ -255,6 +255,11 @@ func TestTheHookAsksGitOnceForTheOldText(t *testing.T) {
 	edit("the first edit", "2", 1, 1)
 	edit("the next one", "3", 0, 1)
 	edit("back to the text of the commit", "1", 0, 0)
+	shows = 0
+	_ = tree.Seed("a/new.go", []byte("package a\n\nfunc New() int { return 1 }\n"))
+	if pending(kept, x, "a/new.go"); shows != 0 {
+		t.Errorf("a file that no commit has: git was asked %d times; want 0", shows)
+	}
 	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return 4 }\n"))
 	if _, err := repo.CommitAll("more", false); err != nil {
 		t.Fatal(err)

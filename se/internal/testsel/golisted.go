@@ -55,7 +55,9 @@ func (k *Kept) old(x sio.IO, base, f string) []byte {
 	if ok {
 		return b
 	}
-	b, err = x.VCS.Show(id, f)
+	if files, no := x.VCS.Files(base); no != nil || slices.Contains(files, f) { // the list of the last commit is kept: a new file is not in it
+		b, err = x.VCS.Show(id, f)
+	}
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil // git did not answer: the next edit asks again
 	}
