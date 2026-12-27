@@ -36,6 +36,7 @@ type Span struct {
 	Remote, From, To string
 	New              bool
 	Here             bool   // the folder holds the commit To
+	Waits            bool   // the person blesses the work after the push, as with the branch of an issue
 	Main             string // the default branch: what it lacks is no loss of this push; "" for a push to it
 }
 
@@ -96,8 +97,17 @@ func Lost(x sio.IO, s Span) (found []Finding, left int, err error) {
 	if found, left, err = LostInJoins(x, s); err != nil {
 		return nil, 0, err
 	}
+	to := s.To
+	if s.Here {
+		to = ""
+	}
 	base, err := x.VCS.Meet(s.From, s.To) // what the remote got since is nothing that this push deletes
 	if errors.Is(err, sio.ErrNotFound) {  // a shallow clone, or two histories
+		gates, err := lostGates(x, s.From, to) // the two ends are enough for a gate
+		if err != nil {
+			return nil, 0, err
+		}
+		found = append(found, judgedGates(x, s, gates)...)
 		return append(found, Finding{Rule: GoneRule, Severity: "info", Cause: "not compared what this push deletes: this clone lacks the commit where the work began",
 			Remedy: "git fetch --unshallow " + remoteWord(s.Remote) + ", then push again"}), left, nil
 	}
@@ -114,10 +124,11 @@ func Lost(x sio.IO, s Span) (found []Finding, left int, err error) {
 			lacks = append(lacks, id)
 		}
 	}
-	to := s.To
-	if s.Here {
-		to = ""
+	gates, err := lostGates(x, base, to, lacks...)
+	if err != nil {
+		return nil, 0, err
 	}
+	found = append(found, judgedGates(x, s, gates)...)
 	gone, err := LostByDeletion(x, base, to, lacks...)
 	if err != nil {
 		return nil, 0, err
@@ -138,7 +149,11 @@ func LostSincePush(x sio.IO) (lines []string, err error) {
 		return nil, err
 	}
 	fs, err := LostByDeletion(x, base, "")
-	for _, f := range fs {
+	if err != nil {
+		return nil, err
+	}
+	gates, err := lostGates(x, base, "")
+	for _, f := range append(gates, fs...) {
 		lines = append(lines, "  "+f.Cause)
 	}
 	return lines, err
