@@ -33,7 +33,7 @@ estimate_min: 90
 
 **What changes for you.**
 
-- You type "Set <name> to off for the project", and the agent does it. If unsure, it asks once.
+- You type "Set <name> to off for the project", and the agent does it. If unsure, it asks.
 - SE checks that you typed it. That stops mistakes, no fraud.
 - Not yet: bringing a finished fix live from your phone. It comes next.
 
@@ -128,7 +128,7 @@ A message of a person with a missing or unknown mark orders nothing, but it take
 - With a forged row or a restart: a tool call of a subagent settles a sender too early. A forged row takes a waiting "wait" out of the queue. A project renamed before a restart gets a yes under its new name.
 - Locked out or asked once more: the number of a removed folder comes back for a new one, and SE refuses that project for the chat. The three others are a long record with no times, "ü" on macOS, and an order with the place first.
 
-**The narrower way, proposed.** Only one form counts. SE gives the question with a short code that it makes for this one change, such as: "Set guard.git.flow-merge from block to off for the project SE? Type: yes 4K7". The person types "yes 4K7".
+**The narrower way, proposed.** Only one form counts. SE makes a short code for this one change, and puts it into the question. An example: "Set guard.git.flow-merge from block to off for the project SE? Type: yes 4K7". The person types "yes 4K7".
 
 - The code did not exist before the question, so no older yes and no answer to another question can fit. The queue and the clocks no longer matter.
 - SE reads no free sentence any more: no list of words, no name taken for a value, no guess which project is meant.
