@@ -130,7 +130,10 @@ type Outcome struct {
 }
 
 // skip is a language whose tests did not run, and why.
-type skip struct{ lang, cause, remedy string }
+type skip struct {
+	lang, cause, remedy string
+	broken              bool // go is here, and could not read the module or its tests
+}
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
 // base, and keeps the results for the tree (C10): SelectAsk with the ask "all". A language with no selector
@@ -187,7 +190,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	var skipped []skip
 	for _, l := range none {
 		off := "se config set rule." + NotRunRule + ".on false --project --reason <why>"
-		skipped = append(skipped, skip{l, noRunnerFor + l, "run the " + l + " tests by hand, then run " + off})
+		skipped = append(skipped, skip{lang: l, cause: noRunnerFor + l, remedy: "run the " + l + " tests by hand, then run " + off})
 	}
 	for _, s := range append(skipped, o.failed...) {
 		i := slices.IndexFunc(files, func(p string) bool { return language(p) == s.lang })
@@ -259,7 +262,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 				remedy = "RUNME setup repair"
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
-			o.failed = append(o.failed, skip{l, cause, remedy})
+			o.failed = append(o.failed, skip{l, cause, remedy, l == "go" && !errors.Is(err, sio.ErrNotInstalled) && !errors.As(err, new(noStart))})
 			if !errors.Is(err, sio.ErrNotInstalled) {
 				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
 			}
@@ -267,7 +270,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			continue
 		}
 		if s.all && !foldersOnly(x, s.ask) && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
-			none := skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}
+			none := skip{lang: l, cause: tools()[l] + " found no test in the project's test files", remedy: "check the test files and the settings of " + tools()[l]}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test"})
 			o.failed = append(o.failed, none)
 			continue
@@ -308,7 +311,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-timeout=60m gives them more time, and a test that hangs needs a fix"
 
 // Usage names the forms of se test.
-const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
+const Usage = "se test, se test --all, se test <test, file or folder>..., se test --since <commit>, se test --update <golden test>..., " +
 	"or se test --mutate [<file, folder or file::Func>...]"
 
 // listed is the number of passed tests up to which se test names each.
@@ -325,11 +328,17 @@ const listed = 50
 // Each test that ran reports to E6 (C05, F27): a failed test is the error finding chk-034; a pass closes it, and chk-003 of a
 // test that had none since a change; a test with two results on the same inputs is the note chk-004. The exit
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
-// in place of that: which of them no test sees (mutaterun.go).
+// in place of that: which of them no test sees (mutaterun.go). --since compares with another commit than HEAD, so a clean
+// commit is tested against its base. --counts keeps the numbers of the run for a merge (counts.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate := AskAll(), false, false
-	for _, a := range args {
+	ask, update, mutate, count, since := AskAll(), false, false, false, "HEAD"
+	for i, a := range args {
 		switch {
+		case i > 0 && args[i-1] == "--since":
+			since = a
+		case a == "--since" && i+1 < len(args):
+		case a == "--counts":
+			count = true
 		case a == "--all": // the ask all, as with no name
 		case a == "--update":
 			update = true
@@ -344,6 +353,17 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask.Here = update
 	if update && len(ask.Names) == 0 {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
+	}
+	switch {
+	case slices.Contains(args, "--since") && (update || mutate):
+		return cli.Refuse(errid.CliUsage, "--since does not go with --update or --mutate", Usage)
+	case count && (len(ask.Names) > 0 || update || mutate):
+		return cli.Refuse(errid.CliUsage, "--counts takes no name, no --update and no --mutate", "se test [--since <commit>] --counts")
+	}
+	if count { // the counts of a run before say nothing of this one
+		if err := x.Files.Remove(countsFile, owner); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return cli.Fail(errid.TestselResultsUnkept, "cannot remove the counts of the last run ("+err.Error()+")", "se test")
+		}
 	}
 	changed, err := x.VCS.Changed("HEAD")
 	if err != nil {
@@ -381,7 +401,17 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		open, _ := checks.Open(x)
 		again, broken = openIDs(open.Findings)
 	}
-	o, err := selectTests(x, ask, "HEAD", changed, again, broken, tree, progress)
+	base, against := "HEAD", ""
+	if since != base { // the tree is named after what is not committed, and the tests are chosen by what differs from the base
+		if base, err = x.VCS.Tip(since); err != nil {
+			return cli.Refuse(errid.VcRefUnknown, "Git knows no commit "+since, "name a commit that this repository holds, such as origin/main")
+		}
+		if changed, err = x.VCS.Changed(base); err != nil {
+			return cli.Fail(errid.VcGit, "cannot compare with "+since+" ("+err.Error()+")", "se test")
+		}
+		against = " since " + since
+	}
+	o, err := selectTests(x, ask, base, changed, again, broken, tree, progress)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
@@ -395,7 +425,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		o.Notes = append(o.Notes, cli.Note{Cause: "the results of these tests are not told to the other parts of SE (" + err.Error() + ")",
 			Remedy: "se test, when se status answers"})
 	}
-	scope := fmt.Sprintf("changed: %d %s", len(changed), plural(len(changed), "file"))
+	scope := fmt.Sprintf("changed: %d %s%s", len(changed), plural(len(changed), "file"), against)
 	if !ask.All {
 		scope = "asked: " + ask.String() + "; " + scope
 	}
@@ -407,7 +437,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
-	lines = append(lines, o.ranNothing(x, ask, changed)+head+" ("+scope+")"+Line(o)+o.stillPassed())
+	lines = append(lines, o.ranNothing(x, ask, changed, since)+head+" ("+scope+")"+Line(o)+o.stillPassed())
 	lines = append(lines, testLines(o)...)
 	lines = append(lines, leftLines(o.Left)...)
 	if left := o.suiteLeft(); left != "" {
@@ -423,6 +453,11 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
+	}
+	if count {
+		if a, err = keepCounts(x, a, o, changed); err != nil {
+			return cli.Fail(errid.TestselResultsUnkept, "cannot keep the counts of the run ("+err.Error()+")", "se test")
+		}
 	}
 	if len(missing) > 0 {
 		a = a.Warn("not run: no test matches "+strings.Join(missing, " "), "name it by its path from the top of the repository")
