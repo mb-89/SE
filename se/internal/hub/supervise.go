@@ -432,10 +432,7 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 			e := Endpoint{Service: comp.Name, Name: n, Subject: subject, Version: comp.Version, Counts: counts,
 				Each: true} // one slow module does not hold the asks behind it
 			if _, err := conn.AddService(e, func(ask []byte) []byte {
-				begin := s.c.Clock.Now()
-				reply := s.forward(workspace, n, comp, m, ask)
-				counts.add(s.c.Clock.Now().Sub(begin), isRefusal(reply))
-				return reply
+				return counts.ask(s.c.Clock, func() []byte { return s.forward(workspace, n, comp, m, ask) })
 			}); err != nil {
 				conn.Close()
 				return err

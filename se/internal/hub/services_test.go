@@ -183,6 +183,33 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Errorf("an ask to the new responder: %v", err)
 		}
 	})
+	t.Run("S4 an ask with no answer yet is in the list", func(t *testing.T) {
+		x := newMachine(t)
+		b := ownBus(t, x, "ws-one", embedded(t), Options{})
+		only(b, "ids/take")
+		held, free := make(chan struct{}), make(chan struct{})
+		if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+			close(held)
+			<-free
+			return line("REQ-1")
+		}); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		asker := portOf(t, b, "agent")
+		go func() { _, err := asker.Call("ids/take", takeID()); done <- err }()
+		<-held
+		if s := statsOf(t, b, "ids/take"); s.Open != 1 || s.Requests != 0 {
+			t.Errorf("while the module hangs: %+v; want one open ask", s)
+		}
+		close(free)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+		if s := statsOf(t, b, "ids/take"); s.Open != 0 || s.Requests != 1 {
+			t.Errorf("after the answer: %+v; want one ask and none open", s)
+		}
+	})
 	t.Run("S5 the handshake refuses other contracts", func(t *testing.T) {
 		x := newMachine(t)
 		b := ownBus(t, x, "ws-one", embedded(t), Options{})
@@ -223,6 +250,25 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			return a.Name == b.Name && a.Version == b.Version && a.Protocol == b.Protocol && a.Instance == b.Instance && slices.Equal(a.Endpoints, b.Endpoints)
 		}) {
 			t.Errorf("got %+v; want %+v", got, want)
+		}
+	})
+	t.Run("the list names a module of the plan that did not start", func(t *testing.T) {
+		x := newMachine(t)
+		b := ownBus(t, x, "ws-one", embedded(t), Options{})
+		only(b, "ids/take", "log/read", ServicesName)
+		b.clock = clock.Real{} // the wait for the module that is not there
+		takes(t, b, "REQ-1")
+		stop, err := ServeServices(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer stop()
+		ms, err := portOf(t, b, "shell").Call(ServicesName, &msg.Request{Kind: ServicesName, Args: map[string]any{}, Actor: "person"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text := ms[0].(*msg.Answer).Text; !strings.HasSuffix(text, "\nno module answers for: log") {
+			t.Errorf("the list does not name log:\n%s", text)
 		}
 	})
 	t.Run("S8 Services waits for the plan, not for silence", func(t *testing.T) {
@@ -461,7 +507,7 @@ func TestRealTheHubListsItsServices(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := ms[0].(*msg.Answer).Text
-	for _, want := range []string{"2 modules of SE 7.3.0 answer 2 requests", "\nvc\n", "ids/take", "1 ask, under 1ms", "hub/services"} {
+	for _, want := range []string{"2 modules of SE 7.3.0 answer 2 requests", "\nvc\n", "ids/take", "1 ask, under 1ms", "hub/services       not asked yet"} { // its own ask is no news
 		if !strings.Contains(text, want) {
 			t.Errorf("the list lacks %q:\n%s", want, text)
 		}
@@ -473,13 +519,17 @@ func TestTheListOfTheServices(t *testing.T) {
 		{Service: "log", Endpoint: "log/append", Requests: 1, Average: 300 * time.Microsecond},
 		{Service: "log", Endpoint: "log/read"},
 		{Service: "work", Endpoint: "next/get", Requests: 40, Errors: 2, Average: 1250 * time.Millisecond, Stopped: true},
+		{Service: "work", Endpoint: "work/ask", Open: 1},
+		{Service: "work", Endpoint: "work/get", Requests: 1, Average: 2 * time.Second, Open: 3},
 	}, "7.3.0")
-	want := `2 modules of SE 7.3.0 answer 3 requests, since the hub started:
+	want := `2 modules of SE 7.3.0 answer 5 requests, since the hub started:
 log
   log/append         1 ask, under 1ms
   log/read           not asked yet
 work
-  next/get           40 asks, 1.3s on average, 2 refused; nobody answers it now`
+  next/get           40 asks, 1.3s on average, 2 refused; nobody answers it now
+  work/ask           1 taken and not answered yet
+  work/get           1 ask, 2s, 3 taken and not answered yet`
 	if got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}

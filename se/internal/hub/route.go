@@ -702,10 +702,7 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 				one.Lock()
 				defer one.Unlock()
 			}
-			begin := b.clock.Now()
-			reply := p.respond(name, n, fn, data)
-			counts.add(b.clock.Now().Sub(begin), isRefusal(reply))
-			return reply
+			return counts.ask(b.clock, func() []byte { return p.respond(name, n, fn, data) })
 		}
 	}
 	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }

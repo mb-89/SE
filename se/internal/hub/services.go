@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -74,14 +75,27 @@ type Counts struct {
 type askCounts struct {
 	Asks    int           `json:"asks"`
 	Refused int           `json:"refused"`
+	Open    int           `json:"open,omitempty"` // taken and not answered yet, as when the module hangs
 	Took    time.Duration `json:"took_ns"`
 	Stopped bool          `json:"stopped,omitempty"` // its responder stopped: nobody answers it
 }
 
-// add counts one ask.
+// ask gives the reply of answer, and counts the ask: as open until the reply is there, by the clock.
+func (c *Counts) ask(clock sio.Clock, answer func() []byte) []byte {
+	c.mu.Lock()
+	c.n.Open++
+	c.mu.Unlock()
+	begin := clock.Now()
+	reply := answer()
+	c.add(clock.Now().Sub(begin), isRefusal(reply))
+	return reply
+}
+
+// add counts one ask that was open.
 func (c *Counts) add(took time.Duration, refused bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.n.Open--
 	c.n.Asks++
 	c.n.Took += took
 	if refused {
@@ -236,6 +250,7 @@ type Service struct {
 type EndpointStats struct {
 	Service, Endpoint string
 	Requests, Errors  int
+	Open              int // taken and not answered yet, as when the module hangs
 	Total, Average    time.Duration
 	Stopped           bool // its responder stopped: nobody answers it
 }
@@ -286,7 +301,7 @@ func (b *Bus) Stats() ([]EndpointStats, error) {
 					return "", err
 				}
 			}
-			out = append(out, EndpointStats{Service: s.Name, Endpoint: b.nameOf(e.Subject), Requests: n.Asks, Errors: n.Refused,
+			out = append(out, EndpointStats{Service: s.Name, Endpoint: b.nameOf(e.Subject), Requests: n.Asks, Errors: n.Refused, Open: n.Open,
 				Total: n.Took, Average: n.Took / time.Duration(max(n.Asks, 1)), Stopped: n.Stopped})
 		}
 		return s.Name, nil
@@ -379,7 +394,20 @@ func ServeServices(b *Bus) (stop func(), err error) {
 		if err = errors.Join(err, statsErr); err != nil {
 			return nil, err
 		}
-		return []msg.Message{&msg.Answer{Text: servicesText(stats, b.o.Version)}}, nil
+		for i := range stats {
+			if stats[i].Endpoint == ServicesName { // this ask itself
+				stats[i].Open = max(0, stats[i].Open-1)
+			}
+		}
+		text := servicesText(stats, b.o.Version)
+		missing := b.planned()
+		for _, s := range stats {
+			delete(missing, s.Service)
+		}
+		if len(missing) > 0 { // not started, or its card is not built yet: the plan does not say which
+			text += "\nno module answers for: " + strings.Join(slices.Sorted(maps.Keys(missing)), ", ")
+		}
+		return []msg.Message{&msg.Answer{Text: text}}, nil
 	})
 }
 
@@ -403,17 +431,22 @@ func servicesText(ss []EndpointStats, version string) string {
 			lines = append(lines, s.Service)
 		}
 		l := fmt.Sprintf("  %-18s", s.Endpoint)
-		switch s.Requests {
-		case 0:
+		switch {
+		case s.Requests == 0 && s.Open == 0:
 			l += " not asked yet"
-		case 1:
-			l += " 1 ask, " + short(s.Average)
+		case s.Requests == 0:
+		case s.Requests == 1:
+			l += " 1 ask, " + short(s.Average) + ","
 		default:
-			l += fmt.Sprintf(" %d asks, %s on average", s.Requests, short(s.Average))
+			l += fmt.Sprintf(" %d asks, %s on average,", s.Requests, short(s.Average))
 		}
 		if s.Errors > 0 {
-			l += fmt.Sprintf(", %d refused", s.Errors)
+			l += fmt.Sprintf(" %d refused,", s.Errors)
 		}
+		if s.Open > 0 {
+			l += fmt.Sprintf(" %d taken and not answered yet", s.Open)
+		}
+		l = strings.TrimSuffix(l, ",")
 		if s.Stopped {
 			l += "; nobody answers it now"
 		}
