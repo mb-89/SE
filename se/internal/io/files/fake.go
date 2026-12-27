@@ -121,6 +121,14 @@ func (f *Fake) Read(p string) ([]byte, error) {
 	return append([]byte(nil), b...), nil
 }
 
+func (f *Fake) Small(p string, max int64) ([]byte, error) {
+	b, err := f.Read(p)
+	if err == nil && int64(len(b)) > max {
+		return nil, large(p, max)
+	}
+	return b, err
+}
+
 func (f *Fake) Write(p string, data []byte, by string) error {
 	q, err := f.canWrite(p, by)
 	if err != nil {

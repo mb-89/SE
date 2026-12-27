@@ -34,9 +34,17 @@ func Runs(line string, pwsh bool, env map[string]string) ([]Run, error) {
 	return rd.out, rd.err
 }
 
+// Sure is Runs without the commands that may not run (Simple.Maybe): for a script, whose arguments nobody knows.
+func Sure(script string, pwsh bool, env map[string]string) ([]Run, error) {
+	rd := reader{ps: pwsh, env: env, turns: map[string][]word{}, sure: true}
+	rd.line(script, map[string]string{}, 0)
+	return rd.out, rd.err
+}
+
 // reader reads a line into its runs.
 type reader struct {
 	ps    bool
+	sure  bool // leave out what may not run
 	env   map[string]string
 	turns map[string][]word // the values of the variable of each loop
 	out   []Run
@@ -54,7 +62,10 @@ func (rd *reader) line(s string, vars map[string]string, depth int) {
 		rd.err = err
 		return
 	}
-	for _, c := range l.commands {
+	for i, c := range l.commands {
+		if rd.sure && l.maybe[i] {
+			continue
+		}
 		for _, w := range c {
 			for _, in := range w.subs { // the shell runs the substitutions first
 				rd.line(in, maps.Clone(vars), depth+1)
@@ -214,10 +225,58 @@ func Wrapped(args []string) (string, bool) {
 		return "", false
 	case prog == "find":
 		return executed(args)
-	case !slices.Contains(strings.Fields("sh bash zsh dash ksh ash mksh"), prog):
+	case !slices.Contains(shells(), prog):
 		return "", false
 	}
-	c := false
+	a, c := operand(args)
+	return a, c && a != ""
+}
+
+// shells are the shells whose script the guard reads.
+func shells() []string { return []string{"sh", "bash", "zsh", "dash", "ksh", "ash", "mksh"} }
+
+// Script gives the script file that the command args runs, "" for none: that of a shell without -c, of source, of pwsh,
+// or a script that is the program itself. ps: it is PowerShell. An own script counts by its suffix only: a program can be
+// large, and a script file with no suffix stays unread.
+func Script(args []string) (file string, ps bool) {
+	prog := Program(args[0])
+	switch {
+	case prog == "source" || prog == ".":
+		if len(args) > 1 {
+			return args[1], strings.HasSuffix(strings.ToLower(args[1]), ".ps1")
+		}
+	case slices.Contains(shells(), prog):
+		a, c := operand(args)
+		if n := slices.Index(args, a); c || n > 0 && slices.ContainsFunc(args[1:n], noRun) {
+			return "", false
+		}
+		return a, false
+	case prog == "pwsh":
+		for i := 1; i < len(args); i++ {
+			if t := strings.ToLower(args[i]); pwshValued(t) {
+				i++
+			} else if strings.HasSuffix(t, ".ps1") {
+				return args[i], true
+			}
+		}
+	case strings.Contains(args[0], "/"):
+		switch strings.ToLower(path.Ext(args[0])) {
+		case ".sh", ".bash", ".zsh", ".ksh":
+			return args[0], false
+		case ".ps1":
+			return args[0], true
+		}
+	}
+	return "", false
+}
+
+// noRun says whether the option of a shell makes it read a script and run nothing: -n, -xn, or noexec after -o.
+func noRun(o string) bool {
+	return o == "noexec" || strings.HasPrefix(o, "-") && !strings.HasPrefix(o, "--") && strings.Contains(o, "n")
+}
+
+// operand gives the first argument of a shell that is no option, "" for none: its script file, or with c its line (-c).
+func operand(args []string) (a string, c bool) {
 	for i := 1; i < len(args); i++ {
 		a := args[i]
 		switch {
@@ -226,11 +285,14 @@ func Wrapped(args []string) (string, bool) {
 		case strings.HasPrefix(a, "--"):
 		case len(a) > 1 && (a[0] == '-' || a[0] == '+'):
 			c = c || a[0] == '-' && strings.ContainsRune(a, 'c')
+			if strings.HasSuffix(a, "o") || strings.HasSuffix(a, "O") { // -euo pipefail
+				i++
+			}
 		default:
-			return a, c // a script file without -c: the guard cannot read it
+			return a, c
 		}
 	}
-	return "", false
+	return "", c
 }
 
 // executed gives the commands that find runs (-exec, -execdir, -ok, -okdir) as one line.
