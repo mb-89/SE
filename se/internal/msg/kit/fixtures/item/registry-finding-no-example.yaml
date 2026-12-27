@@ -1,5 +1,5 @@
 # registry/manifests, the input of the settings/effective example "a session setting": one manifest that declares
-# the parameter finding.no-example. Recorded by ST1.1.
+# the parameter rule.chk-001.level. Recorded by ST1.1.
 - type: item
   v: 1
   path: se/internal/checks/module.yaml
@@ -10,8 +10,8 @@
     commands: []
     guards: []
     parameters:
-      - key: finding.no-example
-        schema: '"off" | "info" | "warn" | *"error" | "critical"'
+      - key: rule.chk-001.level
+        schema: '"off" | "info" | "warning" | *"error" | "critical"'
         help: the level of the finding that a requirement has no example
     help: []
   body: ""

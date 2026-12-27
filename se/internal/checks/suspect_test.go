@@ -178,7 +178,7 @@ func TestOtherStates(t *testing.T) {
 }
 
 // What the person sees for a suspect: the text the test was written for, the text now, and the two ways out. The open
-// finding trc-002 stays until the requirement is fine.
+// finding chk-027 stays until the requirement is fine.
 func TestSuspectAnswer(t *testing.T) {
 	x, write, commit := fees(t, nil, passes())
 	write("docs/requirements.md", strings.Replace(feeReq, "15", "20", 1))
@@ -238,7 +238,7 @@ func TestOneWordForTheComment(t *testing.T) {
 	if got := rulesOf(t, x, "a/a.go"); got != "" {
 		t.Error(got)
 	}
-	if got := rulesOf(t, x, "contracts.json"); got != "tst-002:C01.u2 has no test" {
+	if got := rulesOf(t, x, "contracts.json"); got != "chk-035:C01.u2 has no test" {
 		t.Error(got)
 	}
 	res, err := Paths(x, "", []string{"a/b.go", "contracts.json"})

@@ -99,7 +99,7 @@ func TestBackloggedClipsBranch(t *testing.T) {
 func TestLinkIntoClippedBranchIsError(t *testing.T) {
 	ns := append(clipNodes(), Node{ID: "T9", Kind: "test", Path: "t/t9.md", Traces: []string{"D4", "F13"}, Up: true})
 	r := Derive(ns)
-	f := findingOf(r, "trace.clipped")
+	f := findingOf(r, "chk-047")
 	if f == nil || f.Severity != "error" || f.Path != "t/t9.md" || !strings.Contains(f.Cause, "D4") {
 		t.Fatalf("findings: %+v; want an error trace.clipped on t/t9.md naming D4", r.Findings)
 	}
@@ -127,7 +127,7 @@ func TestCodeWithoutMarkIsOrphan(t *testing.T) {
 	if !slices.Equal(r.Trace.Orphans, []string{"src/pump.go"}) {
 		t.Errorf("orphans: %q; want [src/pump.go]", r.Trace.Orphans)
 	}
-	if f := findingOf(r, "trace.orphan"); f == nil || f.Severity != "warning" || f.Path != "src/pump.go" {
+	if f := findingOf(r, "chk-045"); f == nil || f.Severity != "warning" || f.Path != "src/pump.go" {
 		t.Errorf("findings: %+v; want a warning trace.orphan on src/pump.go", r.Findings)
 	}
 }
@@ -140,7 +140,7 @@ func TestMarkNamingUnknownIdIsError(t *testing.T) {
 	if got := r.Trace.Links["CK2.1"]; !slices.Equal(got, []string{"src/pump.go"}) {
 		t.Errorf("links of CK2.1: %q; want [src/pump.go]", got)
 	}
-	f := findingOf(r, "trace.unknown")
+	f := findingOf(r, "chk-046")
 	if f == nil || f.Severity != "error" || f.Path != "src/pump.go" || !strings.Contains(f.Cause, "CK9.9") {
 		t.Errorf("findings: %+v; want an error trace.unknown on src/pump.go naming CK9.9", r.Findings)
 	}

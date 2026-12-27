@@ -65,7 +65,7 @@ func TestHooksJSONHoldsTodaysRows(t *testing.T) {
 
 // T2 of MOD1.7 (card): a module with a new hooks: entry gives a hooks.json with that row; plugin.go names no duty.
 func TestNewDutyNeedsNoPluginChange(t *testing.T) {
-	m, err := resolve.Parse("se/internal/x/module.yaml", []byte("template: manifest/1\nelement: x\nhooks:\n"+
+	m, err := resolve.Parse("se/internal/x/module.yaml", []byte("template: manifest/1\nelement: x\nshort: xxx\nhooks:\n"+
 		"  - {event: Setup, command: \"{install}/bin/x notify\"}\n"))
 	if err != nil {
 		t.Fatal(err)

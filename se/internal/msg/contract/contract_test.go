@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -64,7 +65,7 @@ func TestSameRefusalAsToday(t *testing.T) {
 		}
 		refused++
 		got := refusalOf(t, err)
-		if !strings.HasPrefix(got.ID.String(), "msg.rule.") {
+		if !slices.Contains([]errid.ID{errid.MsgRuleText, errid.MsgRuleEnum, errid.MsgRuleEntry, errid.MsgRuleGiven, errid.MsgRuleBound, errid.MsgRuleMissing, errid.MsgRuleKind, errid.MsgRuleField, errid.MsgRuleAbsent}, got.ID) {
 			t.Errorf("%s: the refusal has no rule ID (DEC-U81): %q", r.Case, got.ID)
 		}
 		got.ID = nil
@@ -207,8 +208,8 @@ func TestRealWiringLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(names) != 67 {
-		t.Errorf("%d names, want 19 values (one the family findings/*) and 48 requests", len(names))
+	if len(names) != 68 {
+		t.Errorf("%d names, want 19 values (one the family findings/*) and 49 requests", len(names))
 	}
 	plan, errs := resolve.BuiltinPlan(names) // MOD1.2: the wiring of the built-in modules
 	if len(errs) > 0 {

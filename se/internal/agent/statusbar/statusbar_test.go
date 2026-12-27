@@ -74,9 +74,9 @@ func TestFeedFromExample(t *testing.T) {
 func TestACriticalFindingCountsAtOnce(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Given("work/state", "state/se-status.yaml") // C 0
-	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub.module.down@modules", Rule: "hub.module.down", Severity: "critical",
+	h.GivenMessages("findings/hub", &msg.Finding{ID: "hub-003@modules", Rule: "hub-003", Severity: "critical",
 		Cause: "the parts of modules do not answer now", Expectation: "each part of SE serves", Remedy: "wait a minute",
-		Link: "se help hub.module.down"})
+		Link: "se help hub-003"})
 	if f, err := feed(t, h); err != nil || f.Counts["C"] != 1 || f.Counts["I"] != 1 {
 		t.Errorf("the counts are %v, %v; want C 1, and the others of work/state", f.Counts, err)
 	}

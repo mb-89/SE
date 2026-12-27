@@ -21,7 +21,7 @@ import (
 
 // The rule of a report finding, the heading of the report on the package issue, and the names the reports call.
 const (
-	RuleIncomplete = "learn.report-incomplete"
+	RuleIncomplete = string(errid.LearnReportIncomplete)
 	ReportHeading  = "## Field report"
 	PutName        = "items/put"
 	IssuesName     = "host/issues"
@@ -370,7 +370,7 @@ func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	for _, e := range r.Entries {
 		del := &msg.Note{Op: "delete", ID: e.Note, Session: session[e.Note]}
 		if _, err := rp.Port.Call(ArtifactName, del); err != nil {
-			if rf, ok := err.(*msg.Refusal); !ok || rf.Cause != noArtifacts {
+			if !msg.Is(err, errid.AgentArtifactNone) {
 				return err
 			}
 		}

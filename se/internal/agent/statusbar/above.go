@@ -3,6 +3,7 @@ package statusbar
 import (
 	"encoding/json"
 	"maps"
+	"path/filepath"
 	"slices"
 	"sync"
 
@@ -28,10 +29,13 @@ type Above struct {
 	Path  string        // of FoldersFile
 	Date  func() string // Feed.Date
 	Door  func() int    // Feed.Door
-	On    func() bool   // SE is installed: else no bar reads the file, and it is written for a folder above projects only
+	// Same says whether two names are of one folder: the harness, git and the system each write a path in their own way, with
+	// other separators, a short name of Windows, another case, or through a link. nil: no two are.
+	Same func(a, b string) bool
+	On   func() bool // SE is installed: else no bar reads the file, and it is written for a folder above projects only
 
 	mu      sync.Mutex
-	feeds   map[string]Feed // by the top folder of a project
+	feeds   map[string]Feed // by the top folder of a project, with slashes
 	folders map[string][]Below
 	written map[string]Feed // what stands in the file; nil: not read yet. Only the daemon writes it
 }
@@ -42,15 +46,22 @@ type Below struct {
 	Counts          map[string]int
 }
 
-// Holds says whether the folder has a feed, also one of the daemon before; known: this daemon keeps it already.
-func (a *Above) Holds(folder string) (holds, known bool) {
+// Known says whether this daemon keeps the feed of the folder already.
+func (a *Above) Known(folder string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if _, known = a.folders[folder]; known {
-		return true, true
-	}
-	_, holds = a.read()[folder]
-	return holds, false
+	_, ok := a.folders[folder]
+	return ok
+}
+
+// Names gives the names under which feeds of the folder stand, also those of the daemon before: a session asks by the name
+// that it started with. With look it asks the disk whether another name is of the same folder.
+func (a *Above) Names(folder string, look bool) []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.DeleteFunc(slices.Sorted(maps.Keys(a.read())), func(k string) bool {
+		return k == "" || filepath.ToSlash(k) != filepath.ToSlash(folder) && !(look && a.Same != nil && a.Same(k, folder))
+	})
 }
 
 // Start writes the feed "".
@@ -67,6 +78,9 @@ func (a *Above) Watch(folder string, ps []Below) error {
 	if a.folders == nil {
 		a.folders = map[string][]Below{}
 	}
+	for i := range ps {
+		ps[i].Top = filepath.ToSlash(ps[i].Top)
+	}
 	a.folders[folder] = ps
 	return a.write()
 }
@@ -78,7 +92,7 @@ func (a *Above) Take(top string, f Feed) error {
 	if a.feeds == nil {
 		a.feeds = map[string]Feed{}
 	}
-	a.feeds[top] = f
+	a.feeds[filepath.ToSlash(top)] = f // the hub names it as the system does
 	return a.write()
 }
 

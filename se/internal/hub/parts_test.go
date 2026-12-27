@@ -150,7 +150,7 @@ func (r *machineRig) findings(t *testing.T, top string) []string {
 	return out
 }
 
-var portTaken = msg.Finding{ID: "hub.port.taken", Rule: "hub.port.taken", Severity: "critical",
+var portTaken = msg.Finding{ID: "hub-048", Rule: "hub-048", Severity: "critical",
 	Cause: "the port 27190 of SE's local door is taken", Expectation: "SE's daemon listens on the port of hook.json",
 	Remedy: "RUNME setup install --new-port", Link: "se help hub.port.taken"}
 
@@ -218,7 +218,7 @@ func TestPortTakenIsAFinding(t *testing.T) {
 	again := portTaken
 	again.Cause = "the port 27190 of SE's local door is taken: address in use"
 	r.ph.finding(again)
-	want := []string{"hub.port.taken critical RUNME setup install --new-port"}
+	want := []string{"hub-048 critical RUNME setup install --new-port"}
 	for _, top := range []string{"/w/before", "/w/after"} {
 		if got := r.findings(t, top); !slices.Equal(got, want) {
 			t.Errorf("%s: findings/* %v; want %v", top, got, want)
@@ -270,5 +270,41 @@ func TestClearRemoves(t *testing.T) {
 		if len(v.Messages) != 0 || !v.Provided {
 			t.Errorf("%s: %s %+v; want provided and empty", top, MachineFindings, v)
 		}
+	}
+}
+
+// The machine's findings have the level that the person set in each project (ER1.7), also when it is set after them.
+func TestMachineFindingsFollowTheLevel(t *testing.T) {
+	r := newMachineRig(t)
+	r.ph.finding(portTaken)
+	h, _ := r.ph.workspace("/w/a")
+	p, _ := h.Port("settings")
+	reader, _ := h.Port("work")
+	for _, c := range []struct{ level, want string }{{"", portTaken.Severity}, {"info", "info"}, {"off", ""}, {"error", "error"}} {
+		var ms []msg.Message
+		if c.level != "" {
+			ms = append(ms, &msg.Settings{Key: "rule." + portTaken.Rule + ".level", Value: c.level, Source: "project", By: "person"})
+		}
+		if err := p.Write(settingsName, ms...); err != nil {
+			t.Fatal(err)
+		}
+		got := "none"
+		for range 200 {
+			got = ""
+			v, _ := reader.Read(MachineFindings)
+			for _, m := range v.Messages {
+				got += m.(*msg.Finding).Severity
+			}
+			if got == c.want {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		if got != c.want {
+			t.Errorf("level %q: the finding is %q; want %q", c.level, got, c.want)
+		}
+	}
+	if got := r.findings(t, "/w/b"); len(got) != 1 {
+		t.Errorf("another project holds %v; want the finding", got)
 	}
 }

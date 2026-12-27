@@ -182,7 +182,7 @@ func TestChangedNoteDrifts(t *testing.T) {
 		t.Fatalf("findings = %d, want 3: %+v", len(fs), fs)
 	}
 	for _, f := range fs {
-		if f.Rule != "process.pin" || f.Severity != "warning" || f.Step == "" || f.Remedy == "" {
+		if f.Rule != "prc-005" || f.Severity != "warning" || f.Step == "" || f.Remedy == "" {
 			t.Errorf("finding %+v", f)
 		}
 	}
@@ -201,7 +201,7 @@ func TestInstalledPins(t *testing.T) {
 	if len(fs) != 0 {
 		t.Fatalf("findings: %+v", fs)
 	}
-	if got := names(t, r, "6.3"); !reflect.DeepEqual(got, []string{"des-004", "iface check", "iface list", "interfaces"}) {
+	if got := names(t, r, "6.3"); !reflect.DeepEqual(got, []string{"chk-029", "iface check", "iface list", "interfaces"}) {
 		t.Errorf("6.3 = %v", got)
 	}
 	if b, _ := processfiles.Guidance.ReadFile("pins.cue"); string(b) != string(r.Pins()) {
@@ -221,7 +221,7 @@ func TestBadNoteRefused(t *testing.T) {
 		_, fs := Resolve(m, guide(map[string]string{file: text}))
 		found := false
 		for _, f := range fs {
-			if f.Severity == "error" && f.Rule == "process.guidance" && strings.HasSuffix(file, f.Path) {
+			if f.Severity == "error" && f.Rule == "prc-004" && strings.HasSuffix(file, f.Path) {
 				found = true
 			}
 		}
@@ -234,7 +234,7 @@ func TestBadNoteRefused(t *testing.T) {
 // G-9: a note no use gets is a warning that names the note and its tags.
 func TestOrphanNoteWarns(t *testing.T) {
 	_, fs := resolveOK(t, guide(map[string]string{"guidance/release/notes.md": note("notes", "rule", "", "x")}))
-	if len(fs) != 1 || fs[0].Severity != "warning" || fs[0].Rule != "process.guidance" ||
+	if len(fs) != 1 || fs[0].Severity != "warning" || fs[0].Rule != "prc-004" ||
 		!strings.Contains(fs[0].Cause, "release") || fs[0].Path != "release/notes.md" {
 		t.Fatalf("findings: %+v", fs)
 	}

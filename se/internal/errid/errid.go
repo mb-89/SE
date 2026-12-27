@@ -21,7 +21,8 @@ type known string
 func (k known) String() string { return string(k) }
 func (known) registered()      {}
 
-// Read gives the ID that a message holds. A module from outside SE registers its own errors. Only msg calls it.
+// Read gives the ID that a message holds. A module from outside SE registers its own errors. Only msg calls it,
+// and settings for the manifests of such modules.
 func Read(s string) ID {
 	if s == "" {
 		return nil

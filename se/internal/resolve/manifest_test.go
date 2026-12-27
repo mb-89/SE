@@ -19,6 +19,7 @@ import (
 // minimal is the smallest manifest that loads. The tests change it to break one rule at a time.
 const minimal = `template: manifest/1
 element: sample
+short: smp
 commands:
   - name: sample run
     purpose: run the sample
@@ -195,44 +196,38 @@ func TestClashIsRefused(t *testing.T) {
 	}
 }
 
-// ER1.0 T4, new 6.5 sentence: load refuses a manifest error whose ID starts with no word of its module, or that two
-// manifests declare. The words of a module are its element name and the last folders of its code.
+// ER1.7: an entry of the register has the short name of its module and a number, a name, both texts and a level. Load refuses an
+// entry that two manifests declare, and a short name that two modules have; it names both.
 func TestManifestErrors(t *testing.T) {
-	entry := func(id, description, remedy string) string {
-		return "errors:\n  - {id: " + id + ", description: \"" + description + "\", remedy: \"" + remedy + "\"}\n"
+	const whole = "errors:\n  - {id: smp-001, name: sample.a, description: d, remedy: r, level: error, fixed: f}\n"
+	if _, err := resolve.Parse("x.yaml", []byte(minimal+whole+"gone: [2]\n")); err != nil {
+		t.Errorf("a whole entry: %v", err)
 	}
-	const code = "code: [internal/tank, cmd/se-pump]\n"
-	for _, id := range []string{"sample.a", "sample.port.not-taken", "tank.a2", "se-pump.b"} {
-		if _, err := resolve.Parse("x.yaml", []byte(minimal+code+entry(id, "d", "r"))); err != nil {
-			t.Errorf("%s: %v", id, err)
-		}
-	}
-	for name, c := range map[string]struct{ data, want string }{
-		"a word of no module":  {entry("valve.a", "d", "r"), "valve.a"},
-		"a folder in the path": {entry("internal.a", "d", "r"), "internal.a"},
-		"the shell's word":     {entry("se.unexpected", "d", "r"), "se.unexpected"},
-		"no what":              {entry("sample", "d", "r"), "errors[0].id"},
-		"a capital":            {entry("sample.Bad", "d", "r"), "sample.Bad"},
-		"no description":       {entry("sample.a", "", "r"), "errors[0].description"},
-		"no remedy":            {entry("sample.a", "d", ""), "errors[0].remedy"},
-		"twice":                {entry("sample.a", "d", "r") + "  - {id: sample.a, description: d, remedy: r}\n", "error IDs"},
+	for name, c := range map[string]struct{ old, new, want string }{
+		"the prefix of another module": {"smp-001", "vlv-001", "vlv-001"},
+		"no number":                    {"smp-001", "smp.a", "errors[0].id"},
+		"no name":                      {"name: sample.a, ", "", "errors[0].name"},
+		"a capital":                    {"sample.a", "sample.Bad", "sample.Bad"},
+		"no description":               {"description: d", `description: ""`, "errors[0].description"},
+		"no remedy":                    {"remedy: r", `remedy: ""`, "errors[0].remedy"},
+		"no level":                     {"level: error, ", "", "errors[0].level"},
+		"another level":                {"level: error", "level: loud", "errors[0].level"},
+		"an ID twice":                  {"fixed: f}\n", "fixed: f}\n  - {id: smp-001, name: sample.b, description: d, remedy: r, level: info}\n", "error IDs"},
+		"a name twice":                 {"fixed: f}\n", "fixed: f}\n  - {id: smp-002, name: sample.a, description: d, remedy: r, level: info}\n", "error names"},
 	} {
-		_, err := resolve.Parse("x.yaml", []byte(minimal+code+c.data))
+		_, err := resolve.Parse("x.yaml", []byte(minimal+strings.Replace(whole, c.old, c.new, 1)))
 		refusal(t, name, err, c.want)
 	}
-	_, err := resolve.Load(fstest.MapFS{"a.yaml": {Data: []byte(minimal + code + entry("tank.a", "d", "r"))},
-		"b.yaml": {Data: []byte("template: manifest/1\nelement: tank\n" + entry("tank.a", "d", "r"))}}, "root")
-	refusal(t, "two manifests", err, "tank.a", "root/a.yaml")
-}
-
-// ER1.4, new 6.5 sentence: the ID of an error may start with the first word of a request that the module answers.
-func TestIDOfARequestName(t *testing.T) {
-	const add = "errors:\n  - {id: notes.no-text, description: d, remedy: r}\nports:\n  "
-	if _, err := resolve.Parse("x.yaml", []byte(minimal+add+"add: {port: answer request answer, name: notes/add}\n")); err != nil {
-		t.Errorf("a module that answers notes/add: %v", err)
+	for name, short := range map[string]string{"no short name": "", "one letter": "short: s\n", "six letters": "short: sample\n", "a digit": "short: s1\n"} {
+		_, err := resolve.Parse("x.yaml", []byte(strings.Replace(minimal, "short: smp\n", short, 1)))
+		refusal(t, name, err, "short")
 	}
-	_, err := resolve.Parse("x.yaml", []byte(minimal+add+"add: {port: call request answer, name: notes/add}\n"))
-	refusal(t, "a module that asks notes/add", err, "errors[0].id")
+	two := func(b string) error {
+		_, err := resolve.Load(fstest.MapFS{"a.yaml": {Data: []byte(minimal + whole)}, "b.yaml": {Data: []byte("template: manifest/1\nelement: tank\n" + b)}}, "root")
+		return err
+	}
+	refusal(t, "a short name twice", two("short: smp\n"), "smp", "root/a.yaml", "root/b.yaml")
+	refusal(t, "an entry twice", two("short: tnk\n"+whole), "smp-001", "root/a.yaml")
 }
 
 // M5: the item of a manifest carries its path, template, hash and fields, and one help entry per command,
@@ -281,7 +276,7 @@ func TestItemCarriesTheManifest(t *testing.T) {
 		}
 	}
 	want := []string{"command sample run", "command sample list", "parameter sample.cap", "parameter sample.mode",
-		"guard guard.sample.no-delete", "error sample.no-target", "term sample", "topic running samples"}
+		"guard guard.sample.no-delete", "rule smp-001", "error smp-003", "term sample", "topic running samples"}
 	if !slices.Equal(got, want) {
 		t.Errorf("help entries %v, want %v", got, want)
 	}

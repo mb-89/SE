@@ -20,7 +20,7 @@ package msg
 	examples: "bad YAML in F12": {
 		member: "findings/items"
 		outside: "project-files":                          {"docs/requirements/F12.md": "bad YAML"}
-		then: "items.unreadable@docs/requirements/F12.md": #Q5Finding & {severity: "error", rule: "items.unreadable", path: "docs/requirements/F12.md"}
+		then: "itm-003@docs/requirements/F12.md": #Q5Finding & {severity: "error", rule: "itm-003", path: "docs/requirements/F12.md"}
 	}
 }
 

@@ -3,7 +3,9 @@ package statusbar
 import (
 	"encoding/json"
 	"maps"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"se/internal/io/files"
@@ -52,14 +54,40 @@ func TestTheFeedOfAFolderAboveProjects(t *testing.T) {
 		t.Errorf("both are read: %+v", f)
 	}
 	b := above() // the next daemon
-	if holds, known := b.Holds("/w"); !holds || known {
-		t.Errorf("the next daemon: %v, %v; want the folder of the one before", holds, known)
+	if len(b.Names("/w", false)) != 1 || b.Known("/w") {
+		t.Errorf("the next daemon: %q; want the folder of the one before, not known yet", b.Names("/w", false))
 	}
-	if holds, _ := b.Holds("/x"); holds {
+	if len(b.Names("/x", true)) > 0 {
 		t.Error("a folder that nobody watched")
 	}
 	_ = b.Watch("/w", nil)
 	if got := slices.Collect(maps.Keys(read())); !slices.Equal(got, []string{""}) {
 		t.Errorf("no project is left: %q", got)
+	}
+}
+
+// The harness, git and the system write one folder in several ways. The feed stands under the name of the harness, for the
+// bar asks by it, and the counts of a project come in under the name of the hub.
+func TestAFolderHasSeveralNames(t *testing.T) {
+	fs := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h"})
+	asked := 0
+	a := &Above{Files: fs, Path: "/h/.se/" + FoldersFile, Date: func() string { return "" }, Door: func() int { return 1 },
+		On: func() bool { return true }, Same: func(x, y string) bool { asked++; return strings.EqualFold(x, y) }}
+	if err := a.Watch("/W/Up", []Below{{Top: filepath.FromSlash("/w/up/a"), Name: "a"}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Take(filepath.FromSlash("/w/up/a"), Feed{Counts: map[string]int{"Q": 2}}); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := fs.Read("/h/.se/" + FoldersFile)
+	if !strings.Contains(string(b), `"Q":2`) {
+		t.Errorf("the counts of the project are missing: %s", b)
+	}
+	if got := a.Names("/w/up", true); !slices.Equal(got, []string{"/W/Up"}) {
+		t.Errorf("the names of the folder: %q", got)
+	}
+	asked = 0
+	if got := a.Names("/w/up", false); len(got) > 0 || asked > 0 {
+		t.Errorf("a tool call: %q, and the disk was asked %d times", got, asked)
 	}
 }

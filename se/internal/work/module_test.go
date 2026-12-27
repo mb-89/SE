@@ -530,7 +530,7 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 		t.Errorf("nothing is known: %v; want no words beside the ?", got)
 	}
 	if err := p.Change("findings/checks", []string{"a.md"}, func([]msg.Message) ([]msg.Message, error) {
-		return []msg.Message{finding("doc-001", "a.md")}, nil
+		return []msg.Message{finding("chk-030", "a.md")}, nil
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -540,10 +540,10 @@ func TestTheStatusSaysWhatItsFindingsLack(t *testing.T) {
 	for _, c := range []struct {
 		want string
 		left []msg.Message
-	}{{"1 rule not checked", []msg.Message{finding("mod-001", "the whole tree")}},
-		{"2 rules not checked", []msg.Message{finding("mod-001", "the whole tree"), finding("tst-003", "the whole tree")}},
+	}{{"1 rule not checked", []msg.Message{finding("chk-033", "the whole tree")}},
+		{"2 rules not checked", []msg.Message{finding("chk-033", "the whole tree"), finding("chk-036", "the whole tree")}},
 		{"<nil>", nil}} {
-		if err := p.Write("findings/checks", append(c.left, finding("doc-001", "a.md"))...); err != nil {
+		if err := p.Write("findings/checks", append(c.left, finding("chk-030", "a.md"))...); err != nil {
 			t.Fatal(err)
 		}
 		if got := fmt.Sprint(part()); got != c.want {

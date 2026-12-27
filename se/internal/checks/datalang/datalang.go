@@ -16,13 +16,14 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
-// The rules of the check. Their help entries are in se/internal/checks/module.yaml.
+// The rules of the check.
 const (
-	OtherRule = "datalang.other" // a data file in another language that no row covers
-	StaleRule = "datalang.stale" // a row that covers no file
+	OtherRule = string(errid.DatalangOther) // a data file in another language that no row covers
+	StaleRule = string(errid.DatalangStale) // a row that covers no file
 )
 
 // The kinds of a row: why the files may be in another language.

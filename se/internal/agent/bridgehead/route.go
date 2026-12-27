@@ -2,7 +2,9 @@ package bridgehead
 
 import (
 	"encoding/json"
+	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -11,6 +13,7 @@ import (
 	"se/internal/agent/start"
 	"se/internal/agent/statusbar"
 	"se/internal/agent/typed"
+	"se/internal/guard"
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
 	"se/internal/io/localdoor"
@@ -34,6 +37,7 @@ func Caught(event string) bool { return filters()[event] }
 // which applies a typed prompt that SE's shell commands answer (/se-config) and gives its text; false or nil: the
 // prompt is the agent's alone.
 type Place struct {
+	Top   string // the top folder of the workspace
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
@@ -68,6 +72,8 @@ type Bridge struct {
 	}
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
+	// Holder gives the repository that holds a path; nil: each call is of the session's folder.
+	Holder func(abs string) (sio.Holder, bool)
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
@@ -227,17 +233,107 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		b.Missed.scan(m.Record, m.Hook, func(file string) {
 			if p.Work != nil {
 				args, _ := json.Marshal(map[string]string{"file_path": file})
-				p.Work(sio.Event{Kind: "post-tool", Dialect: harness, Name: "Edit", Args: string(args), Chat: m.Session, Cwd: m.Cwd, Raw: []byte(`{}`)}, env)
+				ev := sio.Event{Kind: "post-tool", Dialect: harness, Name: "Edit", Args: string(args), Chat: m.Session, Cwd: m.Cwd, Raw: []byte(`{}`)}
+				for _, q := range b.places(ev, env, p) {
+					q.work(ev, env)
+				}
 			}
 		})
 	}
-	code, out, errs := RunAt(body, env, p)
+	places := []Place{p}
+	if ev, err := (harnessio.Real{}).Event(body); err == nil {
+		places = b.places(ev, env, p)
+	}
+	code, out, errs := 0, "", ""
+	for _, q := range places {
+		q.Missed = missed
+		c, o, e := RunAt(body, env, q)
+		if code, out, errs = c, both(out, o), e; code == 2 {
+			break // one that refuses is enough
+		}
+	}
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
 		if text, ok := p.Prompt(m.Session, m.Prompt); ok { // the prompt goes on: the transcript keeps it for C04 error 4
 			out = strings.TrimSpace(out + "\n" + text)
 		}
 	}
 	return httpForm(m.Hook, code, out, errs)
+}
+
+// places gives the workspaces that the call ev is of: the SE projects that hold what it works in and what it writes, and p,
+// the workspace of the session's folder, for all else. A session can work in several projects: in the folder above them it
+// is in none.
+func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
+	if b.Holder == nil || ev.Kind != "pre-tool" && ev.Kind != "post-tool" {
+		return []Place{p}
+	}
+	ev.Kind = "pre-tool"
+	a, ok := Action(ev)
+	if !ok {
+		return []Place{p}
+	}
+	var out []Place
+	var tops []string
+	own := false
+	for _, abs := range guard.Where(a, env) {
+		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
+			own = true
+			continue
+		}
+		h, ok := b.Holder(abs)
+		if !ok || !h.SE || h.Top == p.Top {
+			own = true
+			continue
+		}
+		if slices.Contains(tops, h.Top) {
+			continue
+		}
+		tops = append(tops, h.Top)
+		switch q, ok := b.At(h.Top); {
+		case ok && q.Top != "" && q.Top == p.Top: // the session's own project: Windows and git can write its name in two ways
+			own = true
+		case ok:
+			out = append(out, q)
+		}
+	}
+	if own || len(out) == 0 {
+		out = append([]Place{p}, out...)
+	}
+	return out
+}
+
+// both gives one answer of a hook out of two that let the call pass: the context of both, and the rest of the second. The
+// input that they may give in place of the call's own is the same.
+func both(a, b string) string {
+	if a == "" || a == b {
+		return b
+	}
+	if b == "" {
+		return a
+	}
+	var x, y map[string]any
+	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal([]byte(b), &y) != nil {
+		return a + "\n" + b
+	}
+	for _, k := range []string{"systemMessage", "hookSpecificOutput"} {
+		s, t := x[k], y[k]
+		m, ok := s.(map[string]any)
+		n, too := t.(map[string]any)
+		switch {
+		case t == nil:
+			y[k] = s
+		case ok && too:
+			if c, d := m["additionalContext"], n["additionalContext"]; c != nil && d != nil && c != d {
+				n["additionalContext"] = fmt.Sprint(c, "\n", d)
+			} else if d == nil && c != nil {
+				n["additionalContext"] = c
+			}
+		case s != nil && s != t:
+			y[k] = fmt.Sprint(s, "\n", t)
+		}
+	}
+	maps.DeleteFunc(y, func(_ string, v any) bool { return v == nil })
+	return strings.TrimSpace(encode(y))
 }
 
 // set gives the variable name of env the value, in place of one that differs by its case: Windows writes Path.

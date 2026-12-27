@@ -52,8 +52,16 @@ func ReadProject(data []byte) (Project, error) {
 func Check(p Project, names msg.Names, modules []*Manifest) (*Plan, []*msg.Refusal) {
 	var errs, info []*msg.Refusal
 	byName := map[string]*Manifest{}
+	byShort := map[string]*Manifest{}
 	var cands []*Manifest
 	for _, m := range modules {
+		if first, ok := byShort[m.Short]; ok && m.Short != "" {
+			errs = append(errs, msg.Refuse(errid.ResolveDeclaredTwice,
+				fmt.Sprintf("the modules %s and %s both have the short name %s", first.Element, m.Element, m.Short),
+				"no two modules have one short name, for it starts the ID of all that a module registers",
+				"give one of the two another short: in its module.yaml"))
+		}
+		byShort[m.Short] = m
 		if len(m.Ports) > 0 {
 			byName[m.Element] = m
 			cands = append(cands, m)
@@ -125,9 +133,9 @@ func fault(f msg.Fault) *msg.Refusal {
 	r := f.Refusal
 	r.Cause = f.At + ": " + r.Cause
 	switch {
-	case f.Kind == msg.NotOneLead && strings.HasPrefix(f.Refusal.Cause, "two "):
+	case f.Kind == msg.TwoLeads:
 		r.ID = errid.ResolveWriterTwo
-	case f.Kind == msg.NotOneLead:
+	case f.Kind == msg.NoLead:
 		r.ID = errid.ResolveNameMissing
 	case f.Kind == msg.Mismatch:
 		r.ID = errid.ResolveTypeMismatch

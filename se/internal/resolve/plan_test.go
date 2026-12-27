@@ -88,9 +88,9 @@ func TestBuiltinPlanEqualsWiring(t *testing.T) {
 // The small modules of the check tests: echo writes echo/last and answers echo/say; show reads echo/last and calls
 // log/append, optional; log answers log/append.
 const (
-	echoMod = "template: manifest/1\nelement: echo\nports:\n  last: {port: out state, name: echo/last}\n  say: {port: answer request answer, name: echo/say}\n"
-	showMod = "template: manifest/1\nelement: show\nports:\n  last: {port: in state, name: echo/last}\n  log: {port: call log answer, name: log/append, optional: true}\n"
-	logMod  = "template: manifest/1\nelement: log\nports:\n  append: {port: answer log answer, name: log/append}\n"
+	echoMod = "template: manifest/1\nelement: echo\nshort: ech\nports:\n  last: {port: out state, name: echo/last}\n  say: {port: answer request answer, name: echo/say}\n"
+	showMod = "template: manifest/1\nelement: show\nshort: sho\nports:\n  last: {port: in state, name: echo/last}\n  log: {port: call log answer, name: log/append, optional: true}\n"
+	logMod  = "template: manifest/1\nelement: log\nshort: log\nports:\n  append: {port: answer log answer, name: log/append}\n"
 )
 
 // tinyNames are the names of the small modules' catalog.
@@ -139,7 +139,7 @@ func ids(rs []*msg.Refusal) []string {
 
 // T1 (card): two modules write one name; the check names both and the name, and gives no plan.
 func TestCheckTwoWriters(t *testing.T) {
-	twin := strings.Replace(echoMod, "element: echo", "element: twin", 1)
+	twin := strings.NewReplacer("element: echo", "element: twin", "short: ech", "short: twi").Replace(echoMod)
 	twin = strings.Replace(twin, "  say: {port: answer request answer, name: echo/say}\n", "", 1)
 	plan, errs := resolve.Check(resolve.Project{}, tinyNames(), modules(t, echoMod, twin, showMod, logMod))
 	if plan != nil || len(errs) != 1 || errs[0].ID != errid.ResolveWriterTwo {
@@ -249,5 +249,14 @@ func TestReadProjectNamesTheLine(t *testing.T) {
 	var r *msg.Refusal
 	if !errors.As(err, &r) || r.Cause != "se.yaml does not read: line 1: the str `some pl...` does not fit here" {
 		t.Errorf("%v; want the line and the text", err)
+	}
+}
+
+// ER1.7: two modules with one short name are refused, and the refusal names both.
+func TestShortNameTwice(t *testing.T) {
+	other := strings.Replace(showMod, "short: sho", "short: ech", 1)
+	_, errs := resolve.Check(resolve.Project{}, tinyNames(), modules(t, echoMod, other, logMod))
+	if len(errs) != 1 || errs[0].ID != errid.ResolveDeclaredTwice || !strings.Contains(errs[0].Cause, "echo and show") {
+		t.Errorf("%v; want one refusal that names echo and show", errs)
 	}
 }

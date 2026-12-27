@@ -32,14 +32,14 @@
    }
   ],
   "run": {
-   "prompt": "/se-config set rule.tst-02.level warning"
+   "prompt": "/se-config set rule.chk-35.level warning"
   },
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "rule.tst-02"
+    "rule.chk-35"
    ],
-   "remedy": "rule.tst-002.level",
+   "remedy": "rule.chk-035.level",
    "unchanged": [
     ".se/op.log",
     "{hub}/findings/checks"

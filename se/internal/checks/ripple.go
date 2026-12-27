@@ -25,7 +25,7 @@ import (
 // texts were, and a person's "it still fits" is a commit.
 
 // lookRule is the rule of an open look.
-const lookRule = "trc-002"
+const lookRule = string(errid.TraceLook)
 
 // FitsTrailer is the commit trailer of a node that still fits a changed text: "<node> <what it rests on> <hash of the
 // text>". The message of the commit gives the reason.

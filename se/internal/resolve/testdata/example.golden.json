@@ -1,0 +1,174 @@
+{
+  "type": "",
+  "v": 0,
+  "path": "se/internal/resolve/testdata/sample.yaml",
+  "template": "manifest/1",
+  "hash": "8798bbc206a0",
+  "fields": {
+    "commands": [
+      {
+        "help": "Runs the sample over every item. Give --dry to see what it would change.",
+        "inputs": [
+          {
+            "help": "the folder to run on",
+            "name": "target",
+            "positional": true,
+            "required": true,
+            "type": "text"
+          },
+          {
+            "help": "show the changes and write nothing",
+            "name": "dry",
+            "type": "bool"
+          },
+          {
+            "default": "short",
+            "help": "how much to print",
+            "name": "level",
+            "type": "text",
+            "values": [
+              "short",
+              "long"
+            ]
+          }
+        ],
+        "name": "sample run",
+        "needs": [
+          "git"
+        ],
+        "needs_agent": true,
+        "places": {
+          "session": "runs the sample, and the agent explains each change",
+          "shell": "runs the sample and prints one line per item",
+          "tool": "runs the sample for the agent"
+        },
+        "purpose": "run the sample over the project",
+        "replaces": [
+          "run the sample script by hand"
+        ],
+        "request": "sample/run",
+        "reserved": [
+          {
+            "level": "long"
+          }
+        ]
+      },
+      {
+        "name": "sample list",
+        "places": {
+          "shell": "prints the list"
+        },
+        "purpose": "list the samples"
+      }
+    ],
+    "element": "sample",
+    "errors": [
+      {
+        "description": "Each folder that the sample changed is clean again.",
+        "expects": "no folder holds a change of the sample",
+        "id": "smp-001",
+        "level": "warning",
+        "name": "sample.clean",
+        "remedy": "undo the change that the finding names",
+        "was": "sample-clean"
+      },
+      {
+        "description": "The folder to run on is not there.",
+        "fixed": "there is nothing to run on",
+        "id": "smp-003",
+        "level": "error",
+        "name": "sample.no-target",
+        "remedy": "name a folder that exists"
+      }
+    ],
+    "gone": [
+      2
+    ],
+    "help": [
+      {
+        "kind": "command",
+        "text": "Runs the sample over every item. Give --dry to see what it would change.",
+        "topic": "sample run"
+      },
+      {
+        "kind": "command",
+        "text": "list the samples",
+        "topic": "sample list"
+      },
+      {
+        "kind": "parameter",
+        "text": "the most samples that run at once",
+        "topic": "sample.cap"
+      },
+      {
+        "kind": "parameter",
+        "text": "what a failed sample does",
+        "topic": "sample.mode"
+      },
+      {
+        "kind": "guard",
+        "text": "The sample never deletes an item, so that no work is lost.",
+        "topic": "guard.sample.no-delete"
+      },
+      {
+        "kind": "rule",
+        "text": "Each folder that the sample changed is clean again. Remedy: undo the change that the finding names.",
+        "topic": "smp-001",
+        "was": [
+          "sample.clean",
+          "sample-clean"
+        ]
+      },
+      {
+        "kind": "error",
+        "text": "The folder to run on is not there. Remedy: name a folder that exists.",
+        "topic": "smp-003",
+        "was": [
+          "sample.no-target"
+        ]
+      },
+      {
+        "kind": "term",
+        "see": [
+          "sample run"
+        ],
+        "text": "A sample is a small run that shows what a change does.",
+        "topic": "sample"
+      },
+      {
+        "kind": "topic",
+        "text": "Run a sample before each change of many items.",
+        "topic": "running samples"
+      }
+    ],
+    "parameters": [
+      {
+        "help": "the most samples that run at once",
+        "key": "sample.cap",
+        "schema": "int | *3"
+      },
+      {
+        "help": "what a failed sample does",
+        "key": "sample.mode",
+        "schema": "\"off\" | *\"warn\" | \"error\""
+      }
+    ],
+    "sentinel": [
+      {
+        "expectation": "items stay; a change goes through se sample run",
+        "help": "The sample never deletes an item, so that no work is lost.",
+        "level": "block",
+        "match": [
+          {
+            "cause": "--delete removes items",
+            "pattern": "se sample run --delete"
+          }
+        ],
+        "name": "sample.no-delete",
+        "remedy": "run se sample run without --delete"
+      }
+    ],
+    "short": "smp"
+  },
+  "body": ""
+}

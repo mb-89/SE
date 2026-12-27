@@ -43,7 +43,7 @@ func TestModuleRepository(t *testing.T) {
 	}
 	_, project, _ := made(t, "demo")
 	want := project.Snapshot()
-	want["se.yaml"] = append(want["se.yaml"], "module:\n  template: manifest/1\n"...)
+	want["se.yaml"] = append(want["se.yaml"], "module:\n  template: manifest/1\n  short: dem\n"...)
 	want["skills/.gitkeep"] = nil
 	got := tree.Snapshot()
 	if !slices.Equal(slices.Sorted(maps.Keys(got)), slices.Sorted(maps.Keys(want))) {

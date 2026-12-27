@@ -38,11 +38,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.doc-003.on: false\n"
+     "text": "rule.chk-031.on: false\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: rule.chk-031.on = false\n\nSE-Setting: rule.chk-031.on=false\nSE-Reason: half-built"
    }
   ],
   "run": {
@@ -54,7 +54,7 @@
    "stdout_contains": [
     "on release",
     "passes: all checks",
-    "project settings off default: rule.doc-003.on = false",
+    "project settings off default: rule.chk-031.on = false",
     "Push and tag? [y/N]"
    ],
    "unchanged": [
@@ -107,7 +107,7 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.des-004.level: warning\n"
+     "text": "rule.chk-029.level: warning\n"
     }
    },
    {
@@ -127,7 +127,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "des-004"
+    "chk-029"
    ],
    "remedy": "",
    "unchanged": [
@@ -192,7 +192,7 @@
     "chat": {
      "id": "c1",
      "set": {
-      "rule.des-004.level": "info"
+      "rule.chk-029.level": "info"
      }
     }
    }
@@ -205,7 +205,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "des-004"
+    "chk-029"
    ],
    "remedy": "",
    "unchanged": [
@@ -409,11 +409,11 @@
    {
     "file": {
      "path": "se.yaml",
-     "text": "rule.doc-003.on: false\n"
+     "text": "rule.chk-031.on: false\n"
     }
    },
    {
-    "commit": "settings: rule.doc-003.on = false\n\nSE-Setting: rule.doc-003.on=false\nSE-Reason: half-built"
+    "commit": "settings: rule.chk-031.on = false\n\nSE-Setting: rule.chk-031.on=false\nSE-Reason: half-built"
    },
    {
     "file": {
@@ -438,7 +438,7 @@
     "v0.1.0": {
      ".se/releases/0.1.0.yaml": [
       "release/1",
-      "rule.doc-003.on = false"
+      "rule.chk-031.on = false"
      ]
     }
    },

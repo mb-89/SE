@@ -669,7 +669,7 @@ func TestReceiverRefusesABadMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "msg.rule.text") ||
+	if !strings.Contains(string(raw), `"refused"`) || !strings.Contains(string(raw), "hub-071") ||
 		!strings.Contains(string(raw), `\"tool\"`) {
 		t.Errorf("an ask with an empty tool: %s", raw)
 	}
@@ -774,7 +774,7 @@ func TestTheModuleHostWaitsAsTheContractSays(t *testing.T) {
 		return machine{m: f, c: f.clock, kill: f.Kill}
 	}, Options{})
 	waits := map[string]time.Duration{}
-	hb, stop, err := forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} })
+	hb, stop, err := forwarded("/work/test", keptBus{b}, func(c Conn) Conn { return waitConn{c, waits} }, []string{"learn", "agent"})
 	if err != nil {
 		t.Fatal(err)
 	}

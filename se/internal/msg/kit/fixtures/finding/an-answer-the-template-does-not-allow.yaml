@@ -3,12 +3,12 @@ type: finding
 v: 1
 at: "2026-12-14T09:12:03.120Z"
 source: items
-id: items.field-value@docs/review/gate-6.md#F12
-rule: items.field-value
+id: itm-005@docs/review/gate-6.md#F12
+rule: itm-005
 severity: error
 path: docs/review/gate-6.md
 line: 4
 cause: 'F12 is "maybe"; the template Review allows "yes" | "no"'
 expectation: each field has a value that its template allows
 remedy: 'set F12 in docs/review/gate-6.md to a value that Review allows: "yes" | "no"'
-link: se help items.field-value
+link: se help itm-005

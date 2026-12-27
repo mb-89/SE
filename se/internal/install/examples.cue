@@ -6,7 +6,7 @@ package msg
 	examples: "the project needs SE 0.10": {
 		member: "findings/install"
 		outside: installation:           {version: "0.9", project_needs: "0.10"}
-		then: "install.version@se.yaml": #Q5Finding & {rule: "install.version", severity: "error", cause: "this project needs SE 0.10; you have 0.9", remedy: "run se/RUNME setup upgrade"}
+		then: "install.version@se.yaml": #Q5Finding & {rule: "install.version", severity: "error", cause: "this project needs SE 0.10; you have 0.9", remedy: "run se/RUNME update"}
 	}
 }
 

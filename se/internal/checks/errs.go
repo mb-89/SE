@@ -6,11 +6,12 @@ import (
 	"strings"
 
 	"se/internal/checks/errshape"
+	"se/internal/errid"
 	sio "se/internal/io"
 )
 
 // ErrRule is the rule that each error of SE's own code has the one shape: an ID that a manifest declares, and a remedy.
-const ErrRule = "err.shape"
+const ErrRule = string(errid.ErrShape)
 
 // isGo: a Go file of a program, no test.
 func isGo(p string) bool { return path.Ext(p) == ".go" && !strings.HasSuffix(p, "_test.go") }

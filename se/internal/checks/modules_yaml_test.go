@@ -32,7 +32,7 @@ func TestModulesYAML(t *testing.T) {
 	}
 }
 
-// T2a (ST1.9 D2a): a process file in CUE has no format line and gives no se-002.
+// T2a (ST1.9 D2a): a process file in CUE has no format line and gives no chk-038.
 func TestProcessNoFormatLine(t *testing.T) {
 	if f := formatOf(resolve.BuiltinTable().Formats, "process/steps.cue"); f != "" {
 		t.Errorf("process/steps.cue asks format %s", f)
@@ -45,7 +45,7 @@ func TestMissingModulesAreSaid(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"a/a.go": "// serves: Q9\npackage a\n", "a/b.go": "// serves: Q9\npackage a\n"})
 	a := Check(x, []string{"--all"})
 	if a.Kind != cli.Done || len(a.Warnings) != 1 ||
-		a.Warnings[0].Cause != "mod-001, tst-003 not checked: modules.yaml is missing" || a.Warnings[0].Remedy == "" {
+		a.Warnings[0].Cause != "chk-033, chk-036 not checked: modules.yaml is missing" || a.Warnings[0].Remedy == "" {
 		t.Errorf("no modules.yaml: %+v; want one warning that names the two rules", a)
 	}
 	if first, _, _ := strings.Cut(a.Result, "\n"); first != "checked 2 files: 2 findings, 2 rules not checked" {

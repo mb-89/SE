@@ -1,4 +1,4 @@
-# registry/manifests, the input of the cfg/set examples that match finding.*: twelve parameters. Recorded by ST1.2.
+# registry/manifests, the input of the cfg/set examples that match rule.*.level: twelve parameters. Recorded by ST1.2.
 - type: item
   v: 1
   path: se/internal/checks/module.yaml
@@ -8,17 +8,17 @@
     element: checks
     commands: []
     parameters: 
-      - {key: finding.no-example, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-trace, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-test, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-owner, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-remedy, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-reason, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-date, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-link, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-title, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-state, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-unit, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
-      - {key: finding.no-source, schema: '"off" | "info" | "warn" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.chk-001.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-trace.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-test.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-owner.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-remedy.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-reason.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-date.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-link.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-title.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-state.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-unit.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
+      - {key: rule.no-source.level, schema: '"off" | "info" | "warning" | *"error" | "critical"', help: the level of a finding}
     help: []
   body: ""

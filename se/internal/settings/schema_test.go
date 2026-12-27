@@ -38,7 +38,7 @@ func (*harness) manifests(t *testing.T) sio.Value {
 // refusedKey gives the one refusal of project (se.yaml text) against the built-in parameters.
 func refusedKey(t *testing.T, yaml string) *msg.Refusal {
 	t.Helper()
-	_, probs := Resolve(builtinParams(t), project(t, yaml), nil)
+	_, probs := Resolve(builtinParams(t), nil, project(t, yaml), nil)
 	if len(probs) != 1 {
 		t.Fatalf("%d problems for %q, want 1: %v", len(probs), yaml, probs)
 	}
@@ -59,7 +59,7 @@ func TestRangeFromCUE(t *testing.T) {
 			t.Errorf("the cause %q does not name the value %s", r.Cause, v)
 		}
 	}
-	ss, probs := Resolve(builtinParams(t), project(t, strings.Replace(quiet, "%s", "quiet: 120", 1)), nil)
+	ss, probs := Resolve(builtinParams(t), nil, project(t, strings.Replace(quiet, "%s", "quiet: 120", 1)), nil)
 	if s := find(t, ss, "tests.quiet"); len(probs) > 0 || s.Value != 120 {
 		t.Errorf("quiet: 120 gives %v with %v; want 120", s.Value, probs)
 	}

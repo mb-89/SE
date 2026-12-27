@@ -14,7 +14,7 @@ func TestCompactionStartsWithState(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.GivenMessages("work/state", &msg.State{Type: "state", V: 1, Kind: "status",
 		Values: map[string]any{"Q": 3, "N": 0, "S": 0, "I": 0, "W": 0, "E": 1, "C": 0, "step": "3.2 done, next 3.3"}})
-	h.GivenMessages("findings/checks", &msg.Finding{Type: "finding", V: 1, ID: "a", Rule: "links.missing",
+	h.GivenMessages("findings/checks", &msg.Finding{Type: "finding", V: 1, ID: "a", Rule: "chk-002",
 		Severity: "error", Path: "docs/plan.md", Line: 14, Cause: "c", Expectation: "e", Remedy: "r", Link: "l"})
 	env := withBar(map[string]string{"SE_PACKAGE": "AB4.3"})
 	if code, out, errs := Run([]byte(`{"session_id":"s-1","hook_event_name":"PreCompact","trigger":"auto"}`), env, h.Hub(), barWorld()); code != 0 || errs != "" || out != "" {
@@ -22,7 +22,7 @@ func TestCompactionStartsWithState(t *testing.T) {
 	}
 	code, out, errs := Run(startEvent("compact"), env, h.Hub(), barWorld())
 	want := "[SE] state after compaction: package AB4.3\nstep: 3.2 done, next 3.3\nwaiting for you: 3 items\n" +
-		"open: error links.missing docs/plan.md:14"
+		"open: error chk-002 docs/plan.md:14"
 	if got := context(t, code, out, errs); got != want {
 		t.Errorf("SessionStart compact: context\n%q\nwant\n%q", got, want)
 	}

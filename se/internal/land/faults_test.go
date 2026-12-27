@@ -49,7 +49,7 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 			return x
 		},
 		"an open critical finding": func(x sio.IO, _ *vcs.Fake) sio.IO {
-			given(t, x, api.Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical", Cause: "it does not read", Remedy: "repair it"})
+			given(t, x, api.Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical", Cause: "it does not read", Remedy: "repair it"})
 			return x
 		},
 		"a handover file": func(x sio.IO, g *vcs.Fake) sio.IO {
@@ -106,7 +106,7 @@ func TestReleaseWithAFault(t *testing.T) {
 func TestNoFaultLetsAStoppedReleaseThrough(t *testing.T) {
 	for name, stop := range map[string]func(x sio.IO, g *vcs.Fake) sio.IO{
 		"an open warning": func(x sio.IO, _ *vcs.Fake) sio.IO {
-			given(t, x, api.Finding{Rule: "doc-003", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put it first"})
+			given(t, x, api.Finding{Rule: "chk-031", Path: "se.yaml", Line: 1, Severity: "warning", Cause: "main point late", Remedy: "put it first"})
 			return x
 		},
 		"a test that fails": func(x sio.IO, g *vcs.Fake) sio.IO {

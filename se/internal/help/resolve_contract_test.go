@@ -57,7 +57,7 @@ func TestContractSettingsReadsTheExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	if a := whereFrom(t, h, "finding.no-example"); a.Text != "finding.no-example: warn, source: chat" {
+	if a := whereFrom(t, h, "rule.chk-001.level"); a.Text != "rule.chk-001.level: warning, source: chat" {
 		t.Errorf("on the example: %q", a.Text)
 	}
 	kit.Expects(t, func(m msg.Message) error {

@@ -14,7 +14,7 @@ import (
 	"se/internal/vc"
 )
 
-// VC2.5 U-T7: after a merge, two items with one ID give ids-001 (error) on the newer one only.
+// VC2.5 U-T7: after a merge, two items with one ID give chk-025 (error) on the newer one only.
 func TestDuplicateIDAfterMerge(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
 	g := vcs.NewFake(tree)
@@ -40,13 +40,13 @@ func TestDuplicateIDAfterMerge(t *testing.T) {
 	x := withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
 		Env: map[string]string{"SE_CHAT": "c1"}})
 	a := Check(x, []string{"docs/a.md", "docs/b.md"})
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "docs/b.md:0: ids-001 error (REQ-AAAAA is the ID of docs/a.md too)") ||
-		strings.Contains(a.Result, "docs/a.md:0: ids-001") {
-		t.Fatalf("check: %+v; want ids-001 on docs/b.md only", a)
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "docs/b.md:0: chk-025 error (REQ-AAAAA is the ID of docs/a.md too)") ||
+		strings.Contains(a.Result, "docs/a.md:0: chk-025") {
+		t.Fatalf("check: %+v; want chk-025 on docs/b.md only", a)
 	}
 }
 
-// VC2.6 T3 (card): a changed requirement whose ID the ledger does not hold gives one ids-002 warning; one taken
+// VC2.6 T3 (card): a changed requirement whose ID the ledger does not hold gives one chk-026 warning; one taken
 // through the ID service gives none.
 func TestHandMadeIDFinding(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
@@ -65,8 +65,8 @@ func TestHandMadeIDFinding(t *testing.T) {
 	x := withIndex(t, sio.IO{Files: tree, VCS: g, Programs: programs.NewFake(), Harness: harness.NewFake(nil),
 		Env: map[string]string{"SE_CHAT": "c1"}})
 	a := Check(x, []string{"docs/taken.md", "docs/hand.md"})
-	if !strings.Contains(a.Result, "docs/hand.md:0: ids-002 warning (REQ-ABCDE was not taken from the ID service") ||
-		strings.Contains(a.Result, "docs/taken.md:0: ids-002") || strings.Count(a.Result, "ids-002") != 1 {
-		t.Fatalf("check: %+v; want one ids-002 on docs/hand.md", a)
+	if !strings.Contains(a.Result, "docs/hand.md:0: chk-026 warning (REQ-ABCDE was not taken from the ID service") ||
+		strings.Contains(a.Result, "docs/taken.md:0: chk-026") || strings.Count(a.Result, "chk-026") != 1 {
+		t.Fatalf("check: %+v; want one chk-026 on docs/hand.md", a)
 	}
 }

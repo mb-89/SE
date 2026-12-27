@@ -3,11 +3,11 @@ type: finding
 v: 1
 at: "2026-12-14T09:12:03.120Z"
 source: process
-id: step.output-missing@6.3
-rule: step.output-missing
+id: prc-006@6.3
+rule: prc-006
 severity: warning
 step: "6.3"
 cause: "step 6.3 is green, but nothing is at the paths it owns: ch6/chapter6.md"
 expectation: a green step has an output at each path it owns
 remedy: write ch6/chapter6.md, or start step 6.3 again
-link: se help step.output-missing
+link: se help prc-006

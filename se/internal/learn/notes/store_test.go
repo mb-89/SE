@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/msg/kit"
 	"se/internal/testkit/fakehub"
@@ -28,10 +29,21 @@ func sharedOn(t *testing.T, saved ...msg.Message) (*fakehub.Hub, *Shared, *Learn
 	return h, s, l
 }
 
+// noArtifacts is a cause that notes/artifact may give where the session has no artifact tools: the ID says which refusal it
+// is, not the words.
+const noArtifacts = "this session writes no artifact"
+
+func refusedID(cause string) string {
+	if cause == noArtifacts {
+		return errid.AgentArtifactNone.String()
+	}
+	return errid.AgentArtifactAsk.String()
+}
+
 func reply(answer any, refused string) json.RawMessage {
 	var r []byte
 	if refused != "" {
-		r, _ = json.Marshal(map[string]any{"refused": map[string]any{"cause": refused,
+		r, _ = json.Marshal(map[string]any{"refused": map[string]any{"id": refusedID(refused), "cause": refused,
 			"expectation": "the harness has artifact tools", "remedy": "keep the note with notes/local"}})
 	} else {
 		r, _ = json.Marshal(map[string]any{"answer": answer})

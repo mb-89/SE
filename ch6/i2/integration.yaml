@@ -48,7 +48,7 @@ tests:
     serves: F4.d
     kind: test
     given: "a new project made with SE 0.4.0"
-    when: "the project is made; then the person runs `se/RUNME setup upgrade` to 0.4.1"
+    when: "the project is made; then the person runs `se/RUNME update`, which takes 0.4.1"
     then: "after the make, se.yaml records 0.4.0; after the upgrade, se.yaml records 0.4.1"
 
   IT7:

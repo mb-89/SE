@@ -47,7 +47,7 @@ func TestContractAnswersAnOperation(t *testing.T) {
 		t.Errorf("the answer of the example: %+v; want text \"\" and needs_person false", ans)
 	}
 	if ls := lines(store.File("s-41")); len(ls) != 1 ||
-		!strings.Contains(ls[0], "\toperation\tcfg set finding.no-example warn\t") {
+		!strings.Contains(ls[0], "\toperation\tcfg set rule.chk-001.level warn\t") {
 		t.Errorf("the session's file: %q", ls)
 	}
 	if m := h.Made(); len(m) != 0 {

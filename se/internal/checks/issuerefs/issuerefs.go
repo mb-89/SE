@@ -10,15 +10,16 @@ import (
 	"strings"
 	"unicode"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
 // The two rules of the check. Both give warnings (R4).
 const (
 	// Defers is the rule of a sentence that sends the reader to an issue.
-	Defers = "issuerefs.defers"
+	Defers = string(errid.IssuerefsDefers)
 	// Bare is the rule of a sentence, list item or table cell that says nothing once its references are out.
-	Bare = "issuerefs.bare"
+	Bare = string(errid.IssuerefsBare)
 )
 
 // minWords is the least count of words a sentence needs beside its references (R3).

@@ -15,14 +15,15 @@ import (
 	cueerrors "cuelang.org/go/cue/errors"
 	"cuelang.org/go/encoding/yaml"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	processfiles "se/process"
 )
 
 // Rules of the findings of a resolution (Q5).
 const (
-	ruleGuidance = "process.guidance" // a note CUE refuses (error), or a note no use gets (warning)
-	rulePin      = "process.pin"      // a use's notes differ from its pins (warning)
+	ruleGuidance = string(errid.ProcessGuidance) // a note CUE refuses (error), or a note no use gets (warning)
+	rulePin      = string(errid.ProcessPin)      // a use's notes differ from its pins (warning)
 )
 
 const (

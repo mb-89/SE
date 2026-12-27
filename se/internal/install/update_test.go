@@ -82,7 +82,7 @@ func TestSEAsksRUNMEWhatIsNew(t *testing.T) {
 // F1.e: se update is a call of RUNME's update. Its answer names what the harness read before it; a refusal of RUNME comes
 // back with its cause and its remedy.
 func TestUpdateCallsRUNME(t *testing.T) {
-	r := &sio.Result{Stderr: "SE 7.3.0 installed for claude\nRUNME: this tool is at abc1234, 2026-12-23\n"}
+	r := &sio.Result{Stderr: "SE 7.4.0 installed for claude\nRUNME: this tool is at abc1234, 2026-12-23\n"}
 	x, ran := cloned(t, r)
 	var said strings.Builder
 	a := Update(x, nil, &said)
@@ -108,15 +108,15 @@ func TestUpdateCallsRUNME(t *testing.T) {
 // RUNME's update ends with setup upgrade, and nobody is there to say yes: a new release goes in without a question.
 func TestAnUpgradeAsksNothingForSE(t *testing.T) {
 	x, _ := machine(t)
-	x.Releases = releases.NewFake([]string{"7.3.0"}, nil)
+	x.Releases = releases.NewFake([]string{"7.4.0"}, nil)
 	run(x, "", "install")
-	x.Releases = releases.NewFake([]string{"7.3.0", "7.4.0"}, nil)
+	x.Releases = releases.NewFake([]string{"7.4.0", "7.5.0"}, nil)
 	a, _ := run(x, "", "install")
-	if l, _ := readLock(x); a.Kind != cli.Done || l.SE != "7.3.0" {
+	if l, _ := readLock(x); a.Kind != cli.Done || l.SE != "7.4.0" {
 		t.Errorf("install with no yes: %+v, SE %s", a, l.SE)
 	}
 	a, out := run(x, "", "upgrade")
-	if l, _ := readLock(x); a.Kind != cli.Done || l.SE != "7.4.0" || strings.Contains(out, "[y/N]") {
+	if l, _ := readLock(x); a.Kind != cli.Done || l.SE != "7.5.0" || strings.Contains(out, "[y/N]") {
 		t.Errorf("upgrade: %+v, SE %s, %q", a, l.SE, out)
 	}
 }

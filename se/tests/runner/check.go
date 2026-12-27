@@ -67,6 +67,12 @@ func Check(c Case, before, after *State, r Result) []string {
 					fails = append(fails, fmt.Sprintf("%s %q", k, s))
 				}
 			}
+		case "stdout_says": // each text in one of its wordings, split by " | ": the words are an agent's
+			for _, s := range Strs(v) {
+				if !slices.ContainsFunc(strings.Split(s, " | "), func(w string) bool { return strings.Contains(strings.ToLower(r.Stdout), w) }) {
+					fails = append(fails, fmt.Sprintf("%s %q", k, s))
+				}
+			}
 		case "within":
 			if n, ok := v.(float64); !ok || r.Elapsed > time.Duration(n*float64(time.Second)) {
 				fails = append(fails, fmt.Sprintf("took %s, want within %v s", r.Elapsed.Round(time.Millisecond), v))

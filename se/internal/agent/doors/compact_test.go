@@ -51,14 +51,14 @@ func same(t *testing.T, what string, got, want []string) {
 func TestCompactionLines(t *testing.T) {
 	h := fakehub.New(t, "agent")
 	h.GivenMessages("work/state", state("3.2 done, next 3.3", []string{"3.3"}, 3))
-	h.GivenMessages("findings/checks", finding("a", "links.missing", "error", "docs/plan.md", 14),
+	h.GivenMessages("findings/checks", finding("a", "chk-002", "error", "docs/plan.md", 14),
 		finding("b", "prose.long", "warning", "docs/plan.md", 2))
 	h.GivenMessages("findings/process", finding("c", "guard.secret", "critical", "docs/x.md", 3))
 	same(t, "after a compaction", restate(t, h, "compact", "AB4.3"), []string{
 		"[SE] state after compaction: package AB4.3",
 		"step: 3.2 done, next 3.3; out of date: 3.3",
 		"waiting for you: 3 items",
-		"open: critical guard.secret docs/x.md:3; error links.missing docs/plan.md:14",
+		"open: critical guard.secret docs/x.md:3; error chk-002 docs/plan.md:14",
 	})
 }
 
@@ -89,10 +89,10 @@ func TestNoSettings(t *testing.T) {
 	h := fakehub.New(t, "agent")
 	h.GivenMessages("work/state", state("3.2 done, next 3.3", nil, 0))
 	h.GivenMessages("settings/effective",
-		&msg.Settings{Type: "settings", V: 1, Key: "finding.no-example", Value: "warn", Source: "session", By: "person"},
+		&msg.Settings{Type: "settings", V: 1, Key: "rule.chk-001.level", Value: "warn", Source: "session", By: "person"},
 		&msg.Settings{Type: "settings", V: 1, Key: "rule.links.level", Value: "warning", Source: "project", By: "person"})
 	got := strings.Join(restate(t, h, "compact", ""), "\n")
-	for _, s := range []string{"finding.no-example", "rule.links.level", "warn", "setting"} {
+	for _, s := range []string{"rule.chk-001.level", "rule.links.level", "warn", "setting"} {
 		if strings.Contains(got, s) {
 			t.Errorf("the restate names %q:\n%s", s, got)
 		}
@@ -103,15 +103,15 @@ func TestNoSettings(t *testing.T) {
 func TestOpenMostSevereFirstCapped(t *testing.T) {
 	h := fakehub.New(t, "agent")
 	h.GivenMessages("work/state", state("", nil, 0))
-	h.GivenMessages("findings/checks", finding("e1", "links.missing", "error", "b.md", 2),
-		finding("e2", "links.missing", "error", "a.md", 0), finding("w1", "prose.long", "warning", "a.md", 1),
+	h.GivenMessages("findings/checks", finding("e1", "chk-002", "error", "b.md", 2),
+		finding("e2", "chk-002", "error", "a.md", 0), finding("w1", "prose.long", "warning", "a.md", 1),
 		finding("i1", "prose.tip", "info", "a.md", 1))
 	h.GivenMessages("findings/items", finding("e3", "item.field", "error", "f.md", 1),
 		finding("e4", "item.anchor", "error", "", 0), finding("w2", "item.style", "warning", "f.md", 1))
 	h.GivenMessages("findings/install", finding("c1", "install.gone", "critical", "", 0))
 	same(t, "seven open findings", restate(t, h, "compact", ""), []string{
 		"[SE] state after compaction",
-		"open: critical install.gone; error item.anchor; error item.field f.md:1; and 2 more",
+		"open: critical install.gone; error chk-002 a.md; error chk-002 b.md:2; and 2 more",
 	})
 }
 

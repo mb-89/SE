@@ -15,6 +15,8 @@ import (
 
 	"cuelang.org/go/cue"
 	"cuelang.org/go/cue/errors"
+
+	"se/internal/errid"
 )
 
 // The states of an instance (D5).
@@ -25,10 +27,10 @@ const (
 
 // The rules of an error.
 const (
-	RuleValue   = "doc.value"   // a value the template does not allow there
-	RuleUnknown = "doc.unknown" // a field the template does not have there
-	RuleMissing = "doc.missing" // a required value that a complete instance does not have
-	RuleState   = "doc.state"   // a state that is neither draft nor complete
+	RuleValue   = string(errid.DocValue)   // a value the template does not allow there
+	RuleUnknown = string(errid.DocUnknown) // a field the template does not have there
+	RuleMissing = string(errid.DocMissing) // a required value that a complete instance does not have
+	RuleState   = string(errid.DocState)   // a state that is neither draft nor complete
 )
 
 // Error is one wrong field of an instance (D13): where, which rule, what it holds, what the template allows there,

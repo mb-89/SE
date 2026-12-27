@@ -35,7 +35,7 @@ func ruleWorld(t *testing.T, fs map[string]string) sio.IO {
 		Calls: sio.Calls{"E7.io_stale": func(sio.IO, json.RawMessage) (any, error) { return false, nil }}})
 }
 
-// rulesOf runs the checks of p and gives its findings as "rule:line" words, se-001 left out.
+// rulesOf runs the checks of p and gives its findings as "rule:line" words, chk-037 left out.
 func rulesOf(t *testing.T, x sio.IO, p string) string {
 	t.Helper()
 	res, err := Paths(x, "", []string{p})
@@ -51,7 +51,7 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 	return strings.Join(out, "; ")
 }
 
-// trc-001 (C30): a code file with no serves line; an item whose traces name no item; a story traces to nothing by
+// chk-028 (C30): a code file with no serves line; an item whose traces name no item; a story traces to nothing by
 // design; a code file in a module folder of modules.yaml, or in a code folder of an element's manifest, traces to its
 // module. Test data is read by no rule.
 func TestTraces(t *testing.T) {
@@ -70,7 +70,7 @@ func TestTraces(t *testing.T) {
 		"reqs/all.md":  "| ID | Text |\n|---|---|\n| F31 | SE shall trace each requirement:<br>a. Design. |\n",
 		"src/a.go":     "// traces: D1\npackage src\n", "src/b.go": "package src\n", "src/c.go": "// traces: D9\npackage src\n",
 		"m/m.go":                        "package m\n",
-		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n",
+		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\nshort: pum\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n",
 		"app/internal/pump/deep/p.go":   "package deep\n", "app/internal/valve/v.go": "package valve\n",
 		"app/internal/tank/t.go": "package tank\n",
 		"src/testdata/bad.go":    "package bad\n",
@@ -79,30 +79,30 @@ func TestTraces(t *testing.T) {
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
-		"design/D4.md": "trc-001:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
+		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
-		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no serves line",
-		"src/b.go":               "trc-001:src/b.go has no serves line",
-		"src/c.go":               "trc-001:src/c.go serves nothing (no item D9)",
-		"design/D2.md":           "trc-001:D2 traces to nothing (no item R9)"} {
+		"app/internal/tank/t.go": "chk-028:app/internal/tank/t.go has no serves line",
+		"src/b.go":               "chk-028:src/b.go has no serves line",
+		"src/c.go":               "chk-028:src/c.go serves nothing (no item D9)",
+		"design/D2.md":           "chk-028:D2 traces to nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)
 		}
 	}
 }
 
-// trc-001: a manifest of a newer SE has a key that this SE does not know. Its module still owns its code, and its errors
+// chk-028: a manifest of a newer SE has a key that this SE does not know. Its module still owns its code, and its errors
 // are still registered: an installed SE is often older than the tree.
 func TestANewerManifestStillOwnsItsCode(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"docs/S1.md": "---\nid: S1\nkind: story\n---\n",
 		"app/internal/pump/module.yaml": "template: manifest/1\nelement: pump\ntitle: \"Pump\"\ncode: [internal/pump, internal/valve]\n" +
-			"errors:\n  - {id: pump.dry, description: No water., remedy: fill it, later: yes}\nlater: [a key of tomorrow]\n",
+			"errors:\n  - {id: pmp-001, name: pump.dry, description: No water., remedy: fill it, later: yes}\nlater: [a key of tomorrow]\n",
 		"app/internal/pump/p.go": "package pump\n", "app/internal/valve/v.go": "package valve\n",
 		"app/internal/tank/t.go": "package tank\n",
 	})
 	for p, want := range map[string]string{"app/internal/pump/p.go": "", "app/internal/valve/v.go": "",
-		"app/internal/tank/t.go": "trc-001:app/internal/tank/t.go has no serves line"} {
+		"app/internal/tank/t.go": "chk-028:app/internal/tank/t.go has no serves line"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q, want %q", p, got, want)
 		}
@@ -113,22 +113,22 @@ func TestANewerManifestStillOwnsItsCode(t *testing.T) {
 	}
 }
 
-// trc-001: the code of a project that holds no item and no module is one finding with a count, for all has one cause.
+// chk-028: the code of a project that holds no item and no module is one finding with a count, for all has one cause.
 func TestNoItemNoTrace(t *testing.T) {
 	const bare = "the project has no item, so nothing says what its code is for: 1 code file with no serves line, such as app.py"
 	x := ruleWorld(t, map[string]string{"app.py": "x = 1\n", "b.py": "# serves: R9\nx = 1\n", "README.md": "# App\n"})
-	for p, want := range map[string]string{"app.py": "trc-001:" + bare, "b.py": "trc-001:b.py serves nothing (no item R9)"} {
+	for p, want := range map[string]string{"app.py": "chk-028:" + bare, "b.py": "chk-028:b.py serves nothing (no item R9)"} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q, want %q", p, got, want)
 		}
 	}
 	x = ruleWorld(t, map[string]string{"app.py": "x = 1\n", "docs/S1.md": "---\nid: S1\nkind: story\n---\n"})
-	if got := rulesOf(t, x, "app.py"); got != "trc-001:app.py has no serves line" {
+	if got := rulesOf(t, x, "app.py"); got != "chk-028:app.py has no serves line" {
 		t.Errorf("with an item: %q", got)
 	}
 }
 
-// trc-001: a requirement of a small project is a line of docs/need.md, and no item of the index. A test that names one in
+// chk-028: a requirement of a small project is a line of docs/need.md, and no item of the index. A test that names one in
 // its line serves: is traced; one that names another is not.
 func TestServesNamesARequirementOfTheNeed(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
@@ -139,12 +139,12 @@ func TestServesNamesARequirementOfTheNeed(t *testing.T) {
 	if got := rulesOf(t, x, "tests/test_a.py"); got != "" {
 		t.Errorf("a test of R1: %q", got)
 	}
-	if got := rulesOf(t, x, "tests/test_b.py"); got != "trc-001:tests/test_b.py serves nothing (no item R9)" {
+	if got := rulesOf(t, x, "tests/test_b.py"); got != "chk-028:tests/test_b.py serves nothing (no item R9)" {
 		t.Errorf("a test of R9, which nobody wrote: %q", got)
 	}
 }
 
-// trc-001: a text that only mentions an ID defines no item: a row of a list of removed items or of bugs, a heading that
+// chk-028: a text that only mentions an ID defines no item: a row of a list of removed items or of bugs, a heading that
 // starts like an ID, an example in a code fence. A facet is known when the text of its item names it.
 func TestMentionIsNoItem(t *testing.T) {
 	seed := map[string]string{
@@ -166,20 +166,20 @@ func TestMentionIsNoItem(t *testing.T) {
 		}
 	}
 	for _, id := range unknown {
-		if got := rulesOf(t, x, "d/"+id+".md"); got != "trc-001:D "+id+" traces to nothing (no item "+id+")" {
+		if got := rulesOf(t, x, "d/"+id+".md"); got != "chk-028:D "+id+" traces to nothing (no item "+id+")" {
 			t.Errorf("%s is no item: %q", id, got)
 		}
 	}
 }
 
-// tpl-001 (C05, F8): each heading of the step's template that the output lacks; none when the step has no template.
+// chk-032 (C05, F8): each heading of the step's template that the output lacks; none when the step has no template.
 func TestTemplateHeadings(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"process/steps.cue": "package model\n\nuses: a: #Step & {name: \"A\", owns: [\"a.md\", \"n/\"], template: \"note\"}\n",
 		"templates/note.md": "# Note\n\n## Goal\n\n## Result\n", "a.md": "# Note\n\n## Goal\n", "n/x.md": "# Note\n## Goal\n## Result\n",
 		"other.md": "# Other\n",
 	})
-	for p, want := range map[string]string{"a.md": "tpl-001:heading \"## Result\" of templates/note.md is missing",
+	for p, want := range map[string]string{"a.md": "chk-032:heading \"## Result\" of templates/note.md is missing",
 		"n/x.md": "", "other.md": ""} {
 		if got := rulesOf(t, x, p); got != want {
 			t.Errorf("%s: %q", p, got)
@@ -187,7 +187,7 @@ func TestTemplateHeadings(t *testing.T) {
 	}
 }
 
-// mod-001 (C17, F38): an entry of another module's block list is an error; the module's own folder may use it.
+// chk-033 (C17, F38): an entry of another module's block list is an error; the module's own folder may use it.
 func TestBlockLists(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"modules.yaml": "format: modules/1\nmodule:\n  - name: gitio\n    folder: gitio\n    io: true\n" +
@@ -198,18 +198,18 @@ func TestBlockLists(t *testing.T) {
 	if got := rulesOf(t, x, "gitio/g.go"); got != "" {
 		t.Errorf("own folder: %q", got)
 	}
-	if got := rulesOf(t, x, "s/s.go"); got != "mod-001:holds net/http of gitio's block list" {
+	if got := rulesOf(t, x, "s/s.go"); got != "chk-033:holds net/http of gitio's block list" {
 		t.Errorf("other folder: %q", got)
 	}
 }
 
-// tst-002 (C17, F39): each contract use and error that no test names in a serves line; a line may name several.
+// chk-035 (C17, F39): each contract use and error that no test names in a serves line; a line may name several.
 func TestContractLines(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"ch6/contracts.json": `{"contracts": {"C01": {"users": ["E2"], "uses": ["a", "b", "c"], "errors": ["e"]}}}`,
 		"s/s_test.go":        "package s\n\n// serves: C01.u1, C01.u3\n",
 	})
-	if got := rulesOf(t, x, "ch6/contracts.json"); got != "tst-002:C01.u2 has no test; tst-002:C01.e1 has no test" {
+	if got := rulesOf(t, x, "ch6/contracts.json"); got != "chk-035:C01.u2 has no test; chk-035:C01.e1 has no test" {
 		t.Fatal(got)
 	}
 }
@@ -218,7 +218,7 @@ func TestContractLines(t *testing.T) {
 func TestAfterSkipsTreeRules(t *testing.T) {
 	x := ruleWorld(t, map[string]string{"src/b.go": "package src\n"})
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
-	if strings.Contains(a.Result, "trc-001") {
+	if strings.Contains(a.Result, "chk-028") {
 		t.Fatal(a.Result)
 	}
 }
