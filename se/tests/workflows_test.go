@@ -1,6 +1,7 @@
 package tests
 
 import (
+	"fmt"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -24,7 +25,7 @@ func emptyRuns(b []byte, module string) (empty []string, seen int, err error) {
 		Jobs map[string]struct {
 			On       any `yaml:"runs-on"`
 			Strategy struct {
-				Matrix struct{ OS []string }
+				Matrix struct{ OS any }
 			}
 			Steps []struct{ Run string }
 		}
@@ -33,7 +34,15 @@ func emptyRuns(b []byte, module string) (empty []string, seen int, err error) {
 		return nil, 0, err
 	}
 	for _, job := range w.Jobs {
-		systems := job.Strategy.Matrix.OS
+		var systems []string
+		switch os := job.Strategy.Matrix.OS.(type) {
+		case []any:
+			for _, o := range os {
+				systems = append(systems, fmt.Sprint(o))
+			}
+		case string: // another job gives the list (CI1.6): the step must find its test on each system it can name
+			systems = []string{"ubuntu-latest", "windows-latest"}
+		}
 		if s, ok := job.On.(string); ok && !strings.Contains(s, "matrix.os") {
 			systems = []string{s}
 		}
@@ -84,6 +93,15 @@ func hasTest(dir, system string, name *regexp.Regexp) bool {
 		}
 	}
 	return false
+}
+
+// A matrix whose systems another job gives counts as each system.
+func TestAnEmptyRunIsFoundOnAGivenMatrix(t *testing.T) {
+	b := []byte("jobs:\n  a:\n    runs-on: ${{ matrix.os }}\n    strategy: {matrix: {os: '${{ fromJSON(needs.b.outputs.systems) }}'}}\n" +
+		"    steps: [{run: go test -run TestFilesDoor ./internal/io/osdoor/}]\n")
+	if got, _, err := emptyRuns(b, ".."); err != nil || len(got) != 1 || !strings.HasPrefix(got[0], "ubuntu-latest: ") {
+		t.Errorf("%q, %v; want one run that finds no test on Linux", got, err)
+	}
 }
 
 // Each go test -run in the workflows of this repository runs a test.

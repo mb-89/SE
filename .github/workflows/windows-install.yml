@@ -2,7 +2,8 @@
 # daemon hands over to the new build (HUB1.10). The result shows on the commit as the check windows-install.
 name: windows-install
 
-# On each push to main, and by hand (CI1.1). CI1.2 to CI1.5 made the job green.
+# On each push to main, when the job "select" says that the change reaches the install (CI1.6), and by hand (CI1.1).
+# CI1.2 to CI1.5 made the job green.
 on:
   push:
     branches: [main]
@@ -12,7 +13,33 @@ permissions:
   contents: read
 
 jobs:
+  # The steps of the hub, of RUNME and of the hook do not start the job: check.yml runs their tests on Windows.
+  select:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      run: ${{ steps.leg.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: se/go.mod
+          cache-dependency-path: se/go.sum
+      - id: leg
+        uses: ./.github/actions/leg
+        with:
+          paths: >-
+            se/internal/install se/internal/io/files se/internal/io/localdoor se/internal/io/programs se/internal/io/osdoor
+            .github/workflows/windows-install.yml .github/actions/leg
+
   windows-install:
+    needs: select
+    if: ${{ needs.select.outputs.run == 'run' }}
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:

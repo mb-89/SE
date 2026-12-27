@@ -177,3 +177,43 @@ func TestPendingSkipsClosedUser(t *testing.T) {
 		t.Fatalf("%+v %q", f, (*runs)[n:])
 	}
 }
+
+// Q11.e: one side's contract is part of the other side's tests. A change of the contract alone runs the module's own
+// suite and the tests of its users, though the users build from none of its files, and also when they passed before.
+func TestContractChangeSelectsBothSides(t *testing.T) {
+	const list = `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"], "TestGoFiles": ["contract_test.go"]}
+{"ImportPath": "m/d", "Dir": "/r/d", "GoFiles": ["d.go"], "XTestGoFiles": ["d_test.go"]}
+{"ImportPath": "m/b", "Dir": "/r/b", "GoFiles": ["b.go"], "XTestGoFiles": ["b_test.go"]}
+{"ImportPath": "m/c.test", "Dir": "/tmp/go-build", "Deps": ["m/c [m/c.test]", "testing"]}
+{"ImportPath": "m/d.test", "Dir": "/tmp/go-build", "Deps": ["m/d", "testing"]}
+{"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
+`
+	for _, manifest := range []bool{false, true} { // the module c stands in modules.yaml, or has a module.yaml
+		x, tree, p := contractWorld(t)
+		var runs []string
+		p.TeachProgram("go", goPasses(&runs, nil))
+		p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: list})
+		_ = tree.Seed("d/d.go", []byte("package d\n"))
+		_ = tree.Seed("d/d_test.go", []byte("package d_test\n\nimport \"testing\"\n\nfunc TestD(t *testing.T) {}\n"))
+		if manifest {
+			tree.Delete("modules.yaml")
+			_ = tree.Seed("c/module.yaml", []byte("template: manifest/1\nelement: c\n"))
+		}
+		commitAll(t, x, "the users")
+		_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))
+		if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"b/b.go"}, "t1"); err != nil || o.Passed != 1 {
+			t.Fatalf("%+v %v", o, err)
+		}
+		runs = nil
+		_ = tree.Seed("c/contract_test.go", []byte("package c\n\nimport \"testing\"\n\n// more\nfunc TestContract(t *testing.T) {}\n"))
+		o, err := SelectAsk(x, AskAll(), "HEAD", []string{"b/b.go", "c/contract_test.go"}, "t2")
+		all := strings.Join(runs, "\n")
+		if err != nil || o.Passed != 2 || !strings.Contains(all, "TestContract") || !strings.Contains(all, "TestB") || strings.Contains(all, "TestD") {
+			t.Errorf("module.yaml %v: %+v %v\n%s", manifest, o, err, all)
+		}
+		// The hook after an edit opens no test of a user: it says what the edited file itself touches.
+		if f := pending(new(Kept), x, "c/contract_test.go"); len(f) > 1 {
+			t.Errorf("module.yaml %v: the hook opened %+v", manifest, f)
+		}
+	}
+}

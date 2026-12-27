@@ -3,6 +3,7 @@
 package testsel
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -302,7 +303,7 @@ const OverTimeRemedy = "run them again when the machine is less busy; GOFLAGS=-t
 
 // Usage names the forms of se test.
 const Usage = "se test, se test --all, se test <test, file or folder>..., se test --update <golden test>..., " +
-	"or se test --mutate [<file, folder or file::Func>...]"
+	"se test --mutate [<file, folder or file::Func>...], or se test --leg <path>... [--since <commit>]"
 
 // listed is the number of passed tests up to which se test names each.
 const listed = 50
@@ -315,11 +316,17 @@ const listed = 50
 // Each test that ran reports to E6 (C05, F27): a failed test is the error finding chk-034; a pass closes it, and chk-003 of a
 // test that had none since a change; a test with two results on the same inputs is the note chk-004. The exit
 // code is 1 when a test failed. A long run prints a progress line on progress at least once a minute (C43 use 8, Q15). --mutate tries breaks of the code
-// in place of that: which of them no test sees (mutaterun.go).
+// in place of that: which of them no test sees (mutaterun.go). --leg runs nothing: it says whether the change since
+// --since (HEAD) reaches a platform leg of the named paths (leg.go).
 func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
-	ask, update, mutate := AskAll(), false, false
-	for _, a := range args {
+	ask, update, mutate, asLeg, since := AskAll(), false, false, false, ""
+	for i, a := range args {
 		switch {
+		case i > 0 && args[i-1] == "--since":
+			since = a
+		case a == "--since" && i+1 < len(args):
+		case a == "--leg":
+			asLeg = true
 		case a == "--all":
 			ask.Every = true
 		case a == "--update":
@@ -331,6 +338,12 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		default:
 			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
+	}
+	switch {
+	case asLeg && (len(ask.Names) == 0 || ask.Every || update || mutate), !asLeg && since != "":
+		return cli.Refuse(errid.CliUsage, "--leg takes the paths of the leg, and --since goes with it", "se test --leg <path>... [--since <commit>]")
+	case asLeg:
+		return leg(x, ask.Names, cmp.Or(since, "HEAD"))
 	}
 	if update && len(ask.Names) == 0 {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
