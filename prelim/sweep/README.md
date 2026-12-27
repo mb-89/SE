@@ -39,3 +39,4 @@ and is no quote of their words. "The word of 27 December" is what the dispatcher
 | 2518 | The person is asked again only when a decision of the gate falls (q18, q11); else the agent leaves a note. | nothing but the yes | This is not built: the trial branch asks again after each small review. The text names it under "Still to build", with its test. |
 | 2564 | The release needs no page, for a yes in the chat is enough (q21). | OP2: shall it be closed? Proposal: yes | none. #2568 must first wait for #2560 in its place. |
 | 2626 | No full run and no check of GitHub (C13); the battery of a release runs the tests of the tool. | nothing but the yes; the one question stands at 2627 | The branch adds a step to check.yml, which meets `provisional/check-noop`: it goes to battery.yml. |
+| 2627 | No full run and no check of GitHub (C13). | OP1: the new code, or your own file? Proposal: the new code | none |
