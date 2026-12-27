@@ -30,7 +30,7 @@ Most of them rest on "Every process step goes through an issue" (#2985), which s
 - Code still ships. Links to postponed things are cut and do not return by themselves.
 - A risk: another issue can postpone something too. The agent must tell you; SE cannot check. Not yet: a chapter review listing them.
 
-**What you decide.** Your yes allows the build, after three other issues and your open decision that every step goes through an issue. The result comes to you.
+**What you decide.** Your yes allows the build, after two other issues and your open decision that every step goes through an issue. The result comes to you.
 
 ## CK2.6 Late ideas into chapters (2528)
 
@@ -43,7 +43,7 @@ Most of them rest on "Every process step goes through an issue" (#2985), which s
 - A chapter reaches you only when each idea is added, dropped or put off. Risk: an agent can invent your word.
 - After a changed decision, approved designs stand. The builder adapts, asking only where you lose something. You said that of requirements only.
 
-**What you decide.** Your yes starts the build after two other issues. You judge the result. One question follows.
+**What you decide.** Your yes starts the build after one other issue. You judge the result. One question follows.
 
 question OP1: You send a result back. Must you approve again the designs that build on it? | Today no; your written requirement says yes. | `A: no` or `B: yes` | A: they wait.
 
@@ -64,27 +64,26 @@ question OP1: You send a result back. Must you approve again the designs that bu
 
 *sent back, 120 words*
 
-**What it is.** A retro is SE's look back at the work. Some finds only you can decide. This asks and keeps your answers.
+**What it is.** A retro is SE's look back at the work. This settles what reaches you, and keeps your answers.
 
 **What changes for you.**
 
-- After a retro, one issue lists each decision, with a reason. The report is not on your phone. Answer on the issue, then tell the agent.
-- The agent must read your answer before the next retro, on the machine with the report. Otherwise it is lost.
-- A yes in the chat counts: I read your newer answer over older rules. Agents can invent one.
+- A retro changes nothing. A find with one good way becomes an issue, unasked.
+- One issue lists each real choice, with a reason. The report is not on your phone. Answer there or in the chat: I read your newer answer so, though agents can invent one.
+- An answer not read before the next retro, on the machine with the report, is lost.
 
-**What you decide.** Your yes starts nothing yet: two other works come first, one unwritten. Then an agent finishes this; you judge the result. Nothing else to decide.
+**What you decide.** Your yes starts nothing yet: two other works come first. You judge the result. It closes "A retro changes nothing and asks only contested findings". Nothing else to decide.
 
 ## WQ5.2 Input bless (2593)
 
-*in the backlog; only to close, 105 words*
+*in the backlog; only to close, 81 words*
 
 **What it is.** A plan to lock each design once you said yes to it, so that nobody changes it afterwards.
 
 **What changes for you.**
 
-- Nothing by this issue. The lock is built elsewhere, in the flow tool. It comes with that tool's update, which asks for a yes of its own.
-- Until then a changed design is not stopped. You are told, and the result waits for you.
-- With the lock, your own edits are undone too. "Take back the yes" in the cockpit opens the design again.
+- Nothing by this issue. The lock is built elsewhere, in the flow tool. It came with that tool's update, which had your yes.
+- Your own edits are undone too. "Take back the yes" in the cockpit opens the design again.
 
 **What you decide.** Your yes closes this issue. Nothing is built here. Nothing else to decide.
 
@@ -104,17 +103,17 @@ question OP1: You send a result back. Must you approve again the designs that bu
 
 ## PG13 Run a benchmark after your yes on its issue (2573)
 
-*in the backlog, 120 words*
+*in the backlog, 119 words*
 
-**What it is.** A benchmark gives an agent the same tasks with and without SE, to show whether SE pays off. None runs today.
+**What it is.** A benchmark gives an agent the same tasks with and without SE, to show whether SE pays off.
 
 **What changes for you.**
 
 - SE asks you first, on an issue. Agents can note a yes you never gave.
-- The price: at first twelve paid agent runs, up to twelve hours. The issue limits their cost; the waiting agent costs extra.
-- Not yet: the six tasks. You see them before the first benchmark.
+- The price: twelve paid agent runs at first, up to twelve hours. The issue limits the cost, except the waiting agent's.
+- You see the six tasks first. Three equal faults end it without a result.
 
-**What you decide.** Your yes starts the build after your open decision that every step goes through an issue, and other work. You allowed paid agents at overhauls unasked; I read: not for benchmarks. The result comes to you. Nothing else to decide.
+**What you decide.** Your yes closes "Fault stop and hub off". The build waits for other work and your decision on issues for every step. You allowed paid agents at overhauls; I read: not benchmarks. The result comes to you. Nothing else to decide.
 
 ## LN2.7 Scripts at the retro (2617)
 

@@ -5,7 +5,7 @@ kind: feature
 element: Templates
 serves: ["F11.h"]
 blocked_by: []
-where: ["se/internal/io/vcs/", "se/internal/sedoc/", "se/internal/work/", "se/internal/app/"]
+where: ["se/internal/io/vcs/", "se/internal/sedoc/", "se/internal/work/", "se/internal/app/", "se/internal/msg/"]
 refs: ["#2744: the part that is built, with a folder on the same computer", "OP6 and OP7 of #2744"]
 corrects:
 inherited:

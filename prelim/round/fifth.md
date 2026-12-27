@@ -4,17 +4,17 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 ## SET1.5 One place for templates, also your own (2768)
 
-*sent back, 119 words*
+*sent back, 120 words*
 
 **What it is.** A template says which fields a requirement, a step or a work package has. SE keeps them in two places; this makes it one.
 
 **What changes for you.**
 
-- A project can have its own templates. They add to SE's or are stricter, never looser.
-- A requirement that names a template version stays on it; SE warns of a newer one. Written by hand without a version, it follows the newest, with a warning.
+- A project can have its own templates. They add to SE's or are stricter, never looser. Only the editor marks errors yet.
+- A requirement that names a template version stays on it; SE warns of a newer one. Without one it follows the newest, with a warning.
 - Stricter: words behind an ID, as in `F31 old`, are an error. The mark "trivial" stands only in issues.
 
-**What you decide.** Most is built on trial. Your yes lets an agent finish it. The result comes to you. Nothing else to decide.
+**What you decide.** Most is built on trial. Your yes lets an agent finish it; you see the result. Nothing else to decide.
 
 ## WQ5.6 Give a fix to a later issue (2597)
 
