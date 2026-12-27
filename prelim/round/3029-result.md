@@ -166,6 +166,7 @@ Bottom line: SE takes the flow tool of commit 56fe1c9, which is built and tested
 - Your yes survives a remark that asks for no change, and a check failing once by chance.
 - Agents may use seven more tools unasked, and two fewer.
 - A second agent reads each new design, about 100,000 tokens each; at first about 14 waiting ones. This can be switched off.
+- Not tried yet: a round with a real agent on the real GitHub. If the first one fails, an agent brings the old tool back.
 
 **What you decide.** Your yes puts it in. Nothing else to decide.
 
