@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -100,4 +101,35 @@ func TestABrokenChoiceStopsThePush(t *testing.T) {
 			t.Errorf("%s: %+v; want the note also beside the project's own command", where, q)
 		}
 	}
+}
+
+// A choice that cannot read the types gives an error and breaks not: it goes by the files then, so it finds a test too many and none too
+// few, in se test and after an edit.
+func TestAChoiceWithNoTypesGoesByTheFiles(t *testing.T) {
+	x, tree := codeWorld(t, map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n\nfunc G() int { return 1 }\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n\nfunc TestG(t *testing.T) { G() }\n"})
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return 2 }\n\nfunc G() int { return 1 }\n"))
+	if a := Test(x, nil, nil); a.Exit != 0 || !strings.HasPrefix(a.Result, "1 selected") {
+		t.Fatalf("with the types: %+v; want TestF alone", a)
+	}
+	x.Programs = noTypes{x.Programs}
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return 3 }\n\nfunc G() int { return 1 }\n"))
+	if found, line := new(Kept).AfterChange(indexed(t, x), "", "a/a.go"); len(found) != 2 {
+		t.Errorf("after an edit: %v, %q; want both tests", found, line)
+	}
+	if a := Test(x, nil, nil); !strings.HasPrefix(a.Result, "2 selected") || !strings.Contains(a.Result, "2 passed") {
+		t.Errorf("se test: %+v; want both tests", a)
+	}
+}
+
+// noTypes is a go that lists a package outside the module and cannot say where its compiled form is.
+type noTypes struct{ sio.Programs }
+
+func (n noTypes) Run(program string, args []string, in string) (sio.Result, error) {
+	if slices.Contains(args, "-export") {
+		return sio.Result{Exit: 1, Stderr: "planted"}, nil
+	}
+	r, err := n.Programs.Run(program, args, in)
+	r.Stdout = strings.Replace(r.Stdout, `"TestImports":null`, `"TestImports":["testing"]`, 1)
+	return r, err
 }
