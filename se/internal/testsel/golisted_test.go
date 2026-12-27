@@ -12,6 +12,7 @@ import (
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/items"
 	"se/internal/msg"
 )
@@ -224,4 +225,40 @@ func TestAnEditInAModuleWithABlankImport(t *testing.T) {
 	if starts != 1 {
 		t.Errorf("%d lists of go: this test needs the second edit to go on with the first list", starts)
 	}
+}
+
+// asked counts what the hook asks git for the text of a file.
+type asked struct {
+	sio.VersionControl
+	shows *int
+}
+
+func (a asked) Show(ref, p string) ([]byte, error) { *a.shows++; return a.VersionControl.Show(ref, p) }
+
+// The process of git that gives the text of a file ends when nothing asks it for some seconds, so each edit started one: the text of the
+// last commit does not change until the next commit, and the hook keeps it.
+func TestTheHookAsksGitOnceForTheOldText(t *testing.T) {
+	x, tree := codeWorld(t, map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"})
+	shows := 0
+	repo := x.VCS.(*vcs.Fake)
+	x.VCS = asked{repo, &shows}
+	x, kept := indexed(t, x), new(Kept)
+	edit := func(what, body string, want, found int) {
+		t.Helper()
+		shows = 0
+		_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return "+body+" }\n"))
+		if got := pending(kept, x, "a/a.go"); shows != want || len(got) != found {
+			t.Errorf("%s: git was asked %d times and %d tests found; want %d and %d", what, shows, len(got), want, found)
+		}
+	}
+	edit("the first edit", "2", 1, 1)
+	edit("the next one", "3", 0, 1)
+	edit("back to the text of the commit", "1", 0, 0)
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return 4 }\n"))
+	if _, err := repo.CommitAll("more", false); err != nil {
+		t.Fatal(err)
+	}
+	edit("the text of a new commit", "4", 1, 0)
+	edit("an edit after it", "1", 0, 1)
 }

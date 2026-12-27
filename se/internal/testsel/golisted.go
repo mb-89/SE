@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"bytes"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -29,6 +30,40 @@ type Kept struct {
 	turn module.Turn        // go starts for one edit at a time
 	mu   sync.Mutex         // held for a moment only
 	by   map[string]listing // by the folder of the module
+	last string             // the commit whose texts was holds
+	was  map[string][]byte  // by file: its text at the commit last; nil: it had none
+}
+
+// old gives the text of the file f at base, nil when there is none. For the last commit k keeps it until the next one: the hook asks
+// after each edit, and the process of git that answers has mostly ended by then. A nil k asks each time.
+func (k *Kept) old(x sio.IO, base, f string) []byte {
+	id, err := "", error(nil)
+	if k != nil && base == "HEAD" {
+		id, err = x.VCS.Tip(base)
+	}
+	if id == "" || err != nil {
+		b, _ := x.VCS.Show(base, f)
+		return b
+	}
+	k.mu.Lock()
+	if k.last != id {
+		k.last, k.was = id, map[string][]byte{}
+	}
+	b, ok := k.was[f]
+	k.mu.Unlock()
+	if ok {
+		return b
+	}
+	b, err = x.VCS.Show(id, f)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil // git did not answer: the next edit asks again
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.last == id {
+		k.was[f] = b
+	}
+	return b
 }
 
 // ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of

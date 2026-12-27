@@ -143,7 +143,7 @@ func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs m
 	mains := map[string]string{} // by package: the file that held its TestMain, which is gone
 	whole := map[string]bool{}   // the changed files that count for each test of a package built from them
 	for _, f := range s.changed {
-		old, _ := x.VCS.Show(base, f)
+		old := s.kept.old(x, base, f)
 		now, gone := x.Files.Read(f)
 		if slices.Contains(strings.Split(f, "/"), "testdata") {
 			whole[f] = true
