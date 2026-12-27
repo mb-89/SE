@@ -21,6 +21,12 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 | only in session `session_01HPuFoGEGZ9maN3BsKPrPAE` | Paid agents only in a release or an overhaul: a setting in dollars, 0 at first, switches them on; the guard refuses the switches to an agent | named tests green after repairs; no release with an amount has run | The permission check refused the commit (it changes RULES.md). It waits for the person's own yes in that session. Choice taken: an overhaul runs the two live tests of #2906 |
 | `provisional/merge-test`, `a36dee8f9` | SE's test of exactly the joined commit, for the flow's merge: `sh tools/merge-test.sh`; `se test --since <commit>` | trial: 296 passed, 0 failed, 12 not run, 313 s; not on Windows. Its last round had no second reader | The package first, then this, then #3029, then the setting `merge_test` with the person's yes. Choices: the se of the joined commit runs it; "nobody knows" is no green; code without a chosen test runs the tests of its folder |
 
+## Designs without a yes, built ahead. All stand above the package
+
+| Branch, commit | What it is | Tested | Choices taken, and what the build found | How it goes in |
+| --- | --- | --- | --- | --- |
+| `provisional/2610-now`, `f9f7c9ed5` | An agent keeps its small scripts and their results in the project (#2610) | 1499 chosen by impact, 1436 passed, 62 not run, 1 failed under load and passed alone twice; no real agent | A kept script could stop every push: SE leaves the folder out of the tests now. `se push` names only three files that are not committed. Nothing looks for private words until #2902 | A yes to #2610, then a claim and a hand-in; `prelim/round/2610-result.md` there. In a join with merge-test: `docs/scripts/` out of isProgram |
+
 ## Texts
 
 | Branch, commit | What it is |
