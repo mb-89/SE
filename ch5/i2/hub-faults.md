@@ -97,7 +97,7 @@ starts. Nothing is stored. Measured with kill -9, no command and no new chat; be
    can be repaired. DEC-7d says that the hook fails closed for the block list. The build follows S11, of 17 December. That is
    the earlier word: the person said yes to the design of #2553 on 21 December, and it keeps the
    block list refused with no hub (step 4) and refuses a call whose check answers with an error (step 5). The opening of
-   #3030 tells them: "With SE down or broken, even forbidden commands run, unlike your earlier yes." To
+   #3030 tells them: "with SE down or broken, forbidden commands run, as today, not blocked as agreed." To
    refuse only a force push, `--no-verify` and the like would still leave the repair open.
 2. With no hub at all, a hook gets no answer, so nothing can say "not checked". The band shows it after 15 s. The harness
    has an option to block on such a failure; it would block every call.

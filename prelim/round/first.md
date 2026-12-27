@@ -20,15 +20,15 @@ Only the openings, one below the other, with the count of words. The whole texts
 
 *a design that was sent back, 119 words*
 
-**What it is.** SE checks agents' work before a push or a release. This closes gaps.
+**What it is.** Stricter checks of agents' work before push or release.
 
 **What changes for you.**
 
-- SE's push and release stop when a check gave no answer. A push also needs green tests.
-- Agents' commands wait for their check. I read "No timeout" so: giant commands, checks over a minute and those a restart cuts are refused. With SE down or broken, even forbidden commands run, unlike your earlier yes.
+- SE's push and release stop when a check gave no answer. A push needs green tests.
+- Agents' commands wait for their check. I read "No timeout" so: giant commands, checks over a minute and those a restart cuts are refused.
 - Not yet: changed settings put back; release by your yes in the chat; use your terminal. An agent hiding its origin passes for you.
 
-**What you decide.** Your yes starts the rest and closes "Pre-tool hook asks"; the result comes to you. Nothing else to decide.
+**What you decide.** Your yes starts the rest; you see the result. It closes "Pre-tool hook asks" and changes your yes there: with SE down or broken, forbidden commands run, as today, not blocked as agreed. Nothing else to decide.
 
 ## CK5.9 No two test homes take one port (3028)
 
