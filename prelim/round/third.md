@@ -24,8 +24,8 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 **What changes for you.**
 
-- One issue per chapter, finished ones too. Say yes there (without GitHub: your terminal); in the chat once SE can check you typed it. For now the next need not wait.
-- Each review costs one agent run, also between releases. An agent with your GitHub sign-in could press yes.
+- One issue per chapter, finished ones too. Only your own press there counts, no agent's (without GitHub: your terminal; in the chat: later). For now the next need not wait.
+- Each review costs one agent run, also between releases. An agent with your GitHub sign-in could still fake it.
 - An agent answers your notes, perhaps unread; answers show on GitHub. A changed vision or requirement needs no new yes, a changed decision does.
 
 **What you decide.** Your yes starts the build, after two other pieces, and closes five issues. You try a chapter, then judge. Nothing else to decide.
