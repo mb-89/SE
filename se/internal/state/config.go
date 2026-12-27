@@ -464,7 +464,7 @@ func machinery(x sio.IO) ([]string, api.Finding) {
 // machineryRule is SE's rule of its own machinery not in force (C05 chk-043).
 const machineryRule = string(errid.SetupBroken)
 
-// osSuite runs the OS door's suite (E7) on a system the installed release was not tested on (install.Tested) and gives
+// osSuite runs the OS door's suite (E7) on an operating system of which the installed release was tested on no version, and gives
 // its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
 // when it cannot run. The work goes on either way.
 func osSuite(x sio.IO) []api.Finding {
@@ -472,8 +472,9 @@ func osSuite(x sio.IO) []api.Finding {
 		return nil
 	}
 	tested := install.TestedOn()
-	name, version, err := x.OS.Name()
-	if err != nil || install.Tested(name, version, tested) || osSuiteKept(x, name) {
+	name, _, err := x.OS.Name()
+	// Another version of a tested system gets the warning alone (install.Untested): the suite installs a package, and the start waits for it.
+	if err != nil || slices.ContainsFunc(tested, func(s string) bool { return strings.HasPrefix(s, name+" ") }) || osSuiteKept(x, name) {
 		return nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tested_on": tested})

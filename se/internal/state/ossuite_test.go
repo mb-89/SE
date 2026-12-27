@@ -64,7 +64,8 @@ func TestStartKeepsTheOSSuiteResult(t *testing.T) {
 	}
 }
 
-// F1.d: a faked system the release does not list warns at start, and work goes on.
+// F1.d: a faked system the release does not list warns at start, and work goes on. On a Linux no suite runs: its last step installs a package,
+// and the start would wait for it.
 func TestStartWarnsOnAnUntestedSystem(t *testing.T) {
 	for _, c := range []struct {
 		version string
@@ -81,7 +82,7 @@ func TestStartWarnsOnAnUntestedSystem(t *testing.T) {
 		}}
 		a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
 		got := slices.ContainsFunc(a.Findings, func(f api.Finding) bool { return f.Rule == string(errid.SystemUntested) })
-		if got != c.warns || (suite == 1) != c.warns || a.Kind != cli.Done {
+		if got != c.warns || suite != 0 || a.Kind != cli.Done {
 			t.Errorf("%s: findings %+v, %d suites, kind %v", c.version, a.Findings, suite, a.Kind)
 		}
 	}

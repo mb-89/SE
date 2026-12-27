@@ -5468,7 +5468,7 @@
     "info"
    ],
    "stdout_not_contains": [
-    "warning"
+    "chk-044 warning"
    ]
   },
   "status": "ready",

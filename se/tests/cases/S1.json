@@ -620,7 +620,7 @@
    ]
   },
   "status": "ready",
-  "note": "The OS door's fake plays Windows; the installed release of the fakes lists linux only (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported.",
+  "note": "The OS door's fake plays Windows; the installed release lists no Windows (C01.u4). With the fake, the background suite ends before the session start returns (C44 fake, CR-13 #6). Info or warning is not checked: the row asks only that the result is reported.",
   "wave": 1
  },
  {

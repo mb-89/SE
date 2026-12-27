@@ -214,7 +214,8 @@
   "want": {
    "stdout_contains": [
     "the bar reads: RUNME: this tool has a newer version; this one is of 20",
-    "tested on: linux\ngit 2",
+    "tested on: linux ",
+    "\ngit 2",
     "to take it: RUNME.cmd update"
    ]
   },
