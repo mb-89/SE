@@ -68,18 +68,47 @@ func Budget(d time.Duration) uint64 {
 	return uint64(float64(d) / float64(time.Millisecond) * ReadFactor().InstructionsPerMs)
 }
 
+// NotMeasured starts the reason of each count that did not run. se test knows a missing measurement by it, and keeps it
+// as a warning (F10.a).
+const NotMeasured = "not measured: "
+
 // Why gives the reason why no count can run here, or "" when it can.
 func Why() string {
-	switch {
-	case runtime.GOOS != "linux" || !requests:
-		return "instructions are counted with Callgrind on linux/amd64 only, not on " + runtime.GOOS + "/" + runtime.GOARCH
-	case raceOn():
-		return "no count under the race detector: Valgrind cannot run its shadow memory, and it multiplies the count"
+	return whyNot(runtime.GOOS, runtime.GOARCH, requests, raceOn(), runtime.GOOS == "linux" && valgrind() != "") // no search where it does not matter
+}
+
+// valgrind gives the path of Valgrind, "" where it is not installed.
+func valgrind() string { return find("valgrind", "/usr/bin", "/usr/local/bin") }
+
+// find gives the path of the program name: on PATH, or in one of the folders. A sealed run has only go on its PATH (se test), so that a test
+// reaches no program of the machine by accident. The count reaches Valgrind on purpose, by its path.
+func find(name string, folders ...string) string {
+	if p, err := exec.LookPath(name); err == nil {
+		return p
 	}
-	if _, err := exec.LookPath("valgrind"); err != nil {
-		return "valgrind is missing: install it (apt install valgrind) to count instructions"
+	for _, d := range folders {
+		if p, err := exec.LookPath(filepath.Join(d, name)); err == nil {
+			return p
+		}
 	}
 	return ""
+}
+
+// whyNot is Why for a system: requests says whether its build has the client requests of Callgrind, race whether the
+// race detector is on, and valgrind whether Valgrind is there. The reason is "not measured: <cause>; remedy: <remedy>".
+func whyNot(goos, goarch string, requests, race, valgrind bool) string {
+	cause, remedy := "", ""
+	switch {
+	case goos != "linux" || !requests:
+		cause, remedy = "instructions are counted with Callgrind on linux/amd64 only, not on "+goos+"/"+goarch, "run the cost tests on linux/amd64"
+	case race: // Valgrind cannot run its shadow memory
+		cause, remedy = "the race detector is on, and it multiplies the count", "run se test without -race"
+	case !valgrind:
+		cause, remedy = "valgrind is missing", "install valgrind: apt install valgrind"
+	default:
+		return ""
+	}
+	return NotMeasured + cause + "; remedy: " + remedy
 }
 
 // AtMost fails t when op runs more instructions than budget converts to (Budget). It runs as the subtest label:
@@ -188,7 +217,7 @@ func count(t *testing.T, n int) []uint64 {
 	if testing.Short() {
 		args = append(args, "-test.short")
 	}
-	cmd := exec.Command("valgrind", args...)
+	cmd := exec.Command(valgrind(), args...)
 	cmd.Env = append(os.Environ(), envRun+"="+t.Name(), "TMPDIR="+dir, noSignals, "GOMAXPROCS=1", "GOGC=400")
 	b, err := cmd.CombinedOutput()
 	if err != nil {
@@ -224,7 +253,7 @@ func AtMostCommand(t *testing.T, label string, budget time.Duration, cmd *exec.C
 			t.Skip("a copy that counts another subtest")
 		}
 		out := filepath.Join(t.TempDir(), "callgrind.out")
-		c := exec.Command("valgrind", slices.Concat(callgrind(out), []string{"--log-file=" + out + ".log", cmd.Path}, cmd.Args[1:])...)
+		c := exec.Command(valgrind(), slices.Concat(callgrind(out), []string{"--log-file=" + out + ".log", cmd.Path}, cmd.Args[1:])...)
 		c.Dir, c.Env, c.Stdin = cmd.Dir, append(cmd.Environ(), noSignals), cmd.Stdin
 		var o, e strings.Builder
 		c.Stdout, c.Stderr = &o, &e

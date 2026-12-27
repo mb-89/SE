@@ -1,6 +1,9 @@
 package cost
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -84,5 +87,50 @@ func TestPattern(t *testing.T) {
 func TestSummary(t *testing.T) {
 	if _, err := summary(t.TempDir() + "/none"); err == nil || !strings.Contains(err.Error(), "no Callgrind out file") {
 		t.Errorf("a missing file: %v", err)
+	}
+}
+
+// F10.a: each cause for which no count can run gives one form of words, with its remedy: se test keeps it as a warning.
+// Where a count can run there is none.
+func TestNoCountStatesAWarning(t *testing.T) {
+	for _, c := range []struct {
+		name, goos, goarch       string
+		requests, race, valgrind bool
+		cause, remedy            string
+	}{
+		{"all present", "linux", "amd64", true, false, true, "", ""},
+		{"another system", "windows", "amd64", true, false, false, "windows/amd64", "run the cost tests on linux/amd64"},
+		{"another processor", "linux", "arm64", false, false, true, "linux/arm64", "run the cost tests on linux/amd64"},
+		{"the race detector", "linux", "amd64", true, true, true, "race detector", "run se test without -race"},
+		{"no Valgrind", "linux", "amd64", true, false, false, "valgrind", "install valgrind: apt install valgrind"},
+	} {
+		got := whyNot(c.goos, c.goarch, c.requests, c.race, c.valgrind)
+		if c.cause == "" {
+			if got != "" {
+				t.Errorf("%s: %q, want none", c.name, got)
+			}
+			continue
+		}
+		cause, remedy, _ := strings.Cut(strings.TrimPrefix(got, NotMeasured), "; remedy: ")
+		if !strings.HasPrefix(got, NotMeasured) || !strings.Contains(cause, c.cause) || remedy != c.remedy {
+			t.Errorf("%s: %q; want %q, %q and the remedy %q", c.name, got, NotMeasured, c.cause, c.remedy)
+		}
+	}
+}
+
+// F10.a: a sealed run has no other program than go on its PATH. The kit finds Valgrind there too, at its place on the system: else no se test
+// would ever measure, and a release would wait for ever.
+func TestTheSealHidesNoValgrind(t *testing.T) {
+	dir := t.TempDir()
+	at := filepath.Join(dir, "valgrind")
+	if err := os.WriteFile(at, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if got := find("valgrind", filepath.Join(dir, "none"), dir); got != at && runtime.GOOS != "windows" {
+		t.Errorf("sealed: %q, want %q", got, at)
+	}
+	if got := find("valgrind", filepath.Join(dir, "none")); got != "" {
+		t.Errorf("not there: %q, want none", got)
 	}
 }
