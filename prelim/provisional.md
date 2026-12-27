@@ -6,7 +6,7 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 
 | Branch, commit | What it is | Tested | Choices taken | How it goes in |
 | --- | --- | --- | --- | --- |
-| `provisional/all-decided`, `bcfff442f` | The package: paid tests only with SE_PAID=1, tests by hand refused, the new choice of tests, two tests (#3041), the empty check on GitHub (#3042) | `se test` on this tree: 2412 chosen, 2178 passed, 0 failed, 234 not run; Linux only. **WAIT: `TestRealProgramStarts` is red on it with SE_REAL=1 and green before it; in a Go project with an import only for its start, as SE is, an edit inside a file was not checked (a panic in the new choice of tests). Repaired in `43b58242` on `provisional/package-real`; the rest of the real-machine tests is under way. DO NOT MERGE before the new commit** | "Block tests" is the person's word | Their "Squash and merge" at a computer. If main moves first: join and test anew |
+| `provisional/package-real`, being repaired; `provisional/all-decided` takes it | The package: paid tests only with SE_PAID=1, tests by hand refused, the new choice of tests, two tests (#3041), the empty check on GitHub (#3042) | **NOT READY.** An early look at `541745a3d`: 2422 chosen, 2187 passed, 0 failed, 235 not run; the real-machine tests run now. Linux only, no race detector | A break of the choice of tests is told, never silent. An edit waits 3 s at most for the types | Three faults of the check after an edit are in repair (two chose too few tests). Then both runs again and one try on SE itself. Then the person merges the pull request. One question for them: may the first edit of a Go file start three programs, where the test allows one? |
 | `provisional/flow-7791d3b`, `b08014e15` | The newest flow tool (#3029), with "Take back the yes" | 45 named tests passed; no real agent, no real GitHub, the button not seen in a browser | none open | Two yeses on #3029: the design, then the result. Its text: `prelim/round/3029-result.md` on `provisional/sweep` |
 | `provisional/MOD1.12-windows`, `f417358c5` | The hook door as a module with the Windows repair (#2760) | 325 passed, 0 failed, 28 not run; Linux, with a stand-in for Windows | Each program unties the connection; a new one is the safety net | Send back on #2760, then GitHub's Windows job, then a yes. The job is gone once the package is in |
 | `provisional/2914-repair`, `222c08d` | The rules for the agent (#2914) with the sentence that was lost: ask the person only for what no tool and no record gives | 157 passed, 0 failed, 16 not run; no real agent | The wider wording "what you can do with a tool" stays, named as a deviation | Send back on #2914 with "repair"; then a hand-in. Its text: `prelim/round/2914-repaired.md` there |
@@ -37,7 +37,7 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 
 | Branch, commit | What it is |
 | --- | --- |
-| `provisional/sweep`, `6f6ed1171` | `prelim/round/`: the texts of the results as on the issues, #3030's new design (the old tool refuses it, so it goes in after #3029), #3029's result |
+| `provisional/sweep`, `728a2eeb0` | `prelim/round/`: the texts of the results as on the issues, #3030, #3029, #2834 (on the issue). Pages with the openings: `second.md`, `third.md`, `fourth.md`. **#2516 now carries #2515, #2517, #2518, #2519 and #2816**; it goes on its issue after #3029, together with #2985 (`2985-changes.md`): first remove the links of #2516 to the five, then #2516, then the five without a hand-in. #2505 is a result and may go before #3029, but only after #2768's text. #2521 goes into #2914, #2553 into #3030 |
 | the same branch | `prelim/round/second.md` and ten files: 2526, 2527, 2528, 2568, 2572, 2573, 2574, 2593, 2617, 2714. None is on an issue. Most rest on the yes to #2985. #2714 and #2593 only close, and only after the new texts of #2528 and #2526 stand on GitHub. All but 2617 and 2714 need the newer flow tool (#3029) |
 | `provisional/round-rest`, `4e8fbd880` | 16 texts, all on the issues; `rest-report.md` says what ten other issues need |
 
@@ -47,7 +47,7 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 
 ## Left open, so that nobody forgets it
 
-- Issues that do not exist yet: one common way to start an agent; the stop for a release whose tests did not run; a hostile program inside the hub can copy requests (JetStream); three remedies of the hub (hub-040, hub-041, hub-045) name no setup command.
+- Issues that do not exist yet: one common way to start an agent; the stop for a release whose tests did not run; a hostile program inside the hub can copy requests (JetStream); three remedies of the hub (hub-040, hub-041, hub-045) name no setup command; a damage found at the start of a session (`setup.broken`) stops `se push`, also on a phone.
 - #2614: a guard keeps its clean second branch out, although the person decided it (q48). It needs their own push.
 - #3029: `serves` should name F56.b, or nothing holds the lock once #2593 closes. It waits for se-flow's "Take back a yes".
 - Out of the backlog, by the person's move only: #2574 and #2573 after the yes to #2985 and the two missing issues; #2617 after #2610 and #2572; #2568 after one chapter went through its issues.
@@ -55,3 +55,6 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 - If a design that rests on #2985 gets its yes first, no tool holds its build back.
 - `se.md` still says of the default branch "only `se push` writes that one"; in a project of the flow it never does. `se/tests/README.md` does not say that SE's own loads count.
 - Refused by the permission check, for the person's own yes: the commit on paid agents (it changes RULES.md); one line of `se/tests/workflows_test.go` for #3030 (`check.yml` becomes `battery.yml`).
+- #3030's hook for a push gives Git LFS no turn, so large files can stay behind. It goes into its repair, with a test that runs it (see `cefb27ea` on `provisional/answers-24`).
+- For the person: does a release need a pressed yes? Today a yes in the chat counts when an agent writes it on the issue (q1). Proposal: yes.
+- se-flow must tell SE whether the person or a session gave a yes, before #2516 can be built. Passed on, no issue yet.
