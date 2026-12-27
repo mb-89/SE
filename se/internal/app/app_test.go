@@ -79,7 +79,7 @@ func findingsOf(x sio.IO) string {
 func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return fakehub.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	machines.Store(h, machine{m, c})
 	return h

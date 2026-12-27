@@ -58,7 +58,7 @@ waiting:
       - internal/templates.Outputs
       - internal/templates.Set.Data
       - internal/templates.Union.Writes
-  - {card: "HUB1.6 #2651", parts: [internal/module.Main]}
+  - {card: "HUB1.6 #2651", parts: [internal/module.Main], more: -2}
   - card: "MOD2 #2863"
     parts:
       - internal/hub.Bus.Claims

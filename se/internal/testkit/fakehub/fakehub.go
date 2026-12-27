@@ -25,6 +25,13 @@ import (
 	"se/internal/msg/kit"
 )
 
+// Open gives the bus of a command in the workspace "test" of m, which starts the hub when none runs. A command only asks:
+// Fake.Own gives the bus of the hub's parts, which answer.
+func Open(t kit.T, m hub.Machine, c sio.Clock) (*hub.Bus, error) {
+	t.Helper()
+	return hub.Open(m, c, "test", Contracts(t), hub.Options{})
+}
+
 // logAppend is the call the fake hub answers for every caller (contracts.md, "The rules").
 const logAppend = "log/append"
 

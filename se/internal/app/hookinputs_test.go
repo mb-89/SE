@@ -269,6 +269,7 @@ func project(t *testing.T, size int) sio.IO {
 	if err := checks.Apply(x, found); err != nil {
 		t.Fatal(err)
 	}
+	x.Hub = busOf(t, x) // the bus of the daemon: the sentinel answers on it
 	return x
 }
 

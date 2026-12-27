@@ -27,7 +27,7 @@ func kvHub(t *testing.T) sio.Hub {
 	t.Helper()
 	c := clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return fakehub.Open(t, m, c) })
 	t.Cleanup(h.Close)
 	machines.Store(h, func() sio.Hub { // a bus of the daemon's own, which stays open for the test
 		b, err := m.Own(c, "test", fakehub.Contracts(t), hub.Options{})

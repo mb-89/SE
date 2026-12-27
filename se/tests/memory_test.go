@@ -76,7 +76,7 @@ func newMemory(t *testing.T) *memory {
 	m.releases = releases.NewFake(nil, nil)
 	machine := hub.NewFake(m.clock)
 	m.hub = hub.NewLazy(func() (*hub.Bus, error) {
-		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+		return fakehub.Open(t, machine, m.clock)
 	})
 	t.Cleanup(m.hub.Close)
 	daemon, err := machine.Own(m.clock, "test", fakehub.Contracts(t), hub.Options{})
