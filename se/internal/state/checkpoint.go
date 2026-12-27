@@ -37,6 +37,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if len(with) > 0 {
 		end = with[0]
 	}
+	again := step.End == process.EndYes && (end.Own || len(end.Said) > 0) // the yes alone ends a step whose text did not change
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
@@ -58,11 +59,13 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		switch {
 		case err != nil:
 			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-		case held:
+		case held && !again:
 			return cli.Refuse(errid.StateStepHeld, "nothing to commit: the output of step "+step.ID+" is committed already",
 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
 		}
-		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
+		if !held {
+			return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
+		}
 	}
 	if a := says(x, step); a != nil {
 		return *a

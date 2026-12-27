@@ -125,3 +125,52 @@ func TestAStepWithYouIsNamedInAProjectOfTheFlow(t *testing.T) {
 		}
 	}
 }
+
+// A project in the middle of a chapter: what was done before SE asked for a yes stays done, and nobody is asked for it again. A
+// step whose output still holds after a change of its input ends with a yes and no new text.
+func TestAStepThatIsDoneIsNotAskedForAgain(t *testing.T) {
+	x, tree, g := withPerson(t)
+	_ = tree.Seed(fivesteps.Path, []byte(`package model
+uses: {
+	"1.1": #Step & {tags: "chapter-1": true, owns: ["ch1/a/"]}
+	"1.2": #Step & {tags: "chapter-1": true, inputs: ["1.1"], owns: ["ch1/b/"]}
+	"1.3": #Step & {tags: "chapter-1": true, inputs: ["1.2"], owns: ["ch1/c/"]}
+}
+`))
+	_ = tree.Seed("se.yaml", []byte("project: {}\nprocess.with-person: 0\n")) // as an older SE
+	_ = tree.Seed("ch1/b/b.md", []byte("the parts\n"))
+	for _, id := range []string{"1.1", "1.2"} {
+		if a := CommitStep(x, id); a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", id, a)
+		}
+	}
+	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
+	st, err := ReadStatus(x)
+	if err != nil || !st.Is("1.1", "green") || !st.Is("1.2", "green") || st.Next == nil || st.Next.ID != "1.3" {
+		t.Fatalf("%v; green %v, next %v", err, st.Green, st.Next)
+	}
+	_ = tree.Seed("ch1/a/a.md", []byte("# Vision\n\nA rig that tests all brakes.\n"))
+	said := Ending{Said: []Decision{{What: "it still holds", Words: "yes, keep it"}}}
+	if a := CommitStep(x, "1.1", said); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if st, _ := ReadStatus(x); st.Is("1.2", "green") {
+		t.Fatal("1.2 does not follow its input")
+	}
+	was, _ := g.Tip("HEAD")
+	if a := StepCmd(x, []string{"done", "1.2", "--reason", "it holds"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "--yes") {
+		t.Fatalf("%+v", a)
+	}
+	if now, _ := g.Tip("HEAD"); now != was {
+		t.Error("a refusal committed")
+	}
+	if a := CommitStep(x, "1.2", said); a.Kind != cli.Done { // the remedy
+		t.Fatalf("the remedy leads nowhere: %+v", a)
+	}
+	if st, _ := ReadStatus(x); !st.Is("1.2", "green") {
+		t.Errorf("1.2 is not green: %v", st.OutOfDate)
+	}
+	if a := StepCmd(x, []string{"done", "1.2", "--reason", "a squash took its mark"}); a.Kind != cli.Done {
+		t.Errorf("the yes to this text does not count: %+v", a)
+	}
+}

@@ -37,7 +37,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
-	case len(st.Changed[s.ID]) > 0:
+	case len(st.Changed[s.ID]) > 0, len(said) > 0 && slices.Contains(st.Done, s.ID): // the yes to a text that still holds
 		return checked(x, passed(x, s, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)})))
 	}
 	var paths, waiting []string
@@ -65,6 +65,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	done := "" // a step done before whose output still holds is marked done, not written again (C42 error 4)
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
+		if s.End == process.EndYes {
+			done = "; if its output still holds, their yes to that is enough"
+		}
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
 		", then se " + s.ID + state.WithYou(s) + done + holdText(s))

@@ -120,8 +120,11 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
 		return "", undo, err
 	}
 	by, said := "session:"+x.Harness.Caller(x.Env).Chat, with.Said
+	if with.Own {
+		by = "terminal"
+	}
 	if len(said) == 0 {
-		by, said = "terminal", []Decision{{What: "the output of the step", Words: "se " + s.ID}}
+		said = []Decision{{What: "the output of the step", Words: "se " + s.ID}}
 	}
 	text := string(was)
 	if text == "" {
