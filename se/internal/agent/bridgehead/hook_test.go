@@ -286,7 +286,7 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	stuck := Bridge{Clock: due{c}, Missed: missed, At: func(string) (Place, bool) { <-never; return Place{}, false }}
 	broken := Bridge{Missed: missed, At: func(string) (Place, bool) { panic("planted") }}
 	tool := pre("Bash", map[string]any{"command": "git push -f"})
-	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 1m10s")
+	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 2m10s")
 	saysUnchecked(t, "broken", broken.Route("claude", tool, noHeader), "planted")
 	end := []byte(`{"session_id":"s-1","hook_event_name":"SessionEnd","reason":"exit"}`)
 	if got := string(broken.Route("claude", end, noHeader)); got != "{}" {

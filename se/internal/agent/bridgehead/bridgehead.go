@@ -177,7 +177,7 @@ func refusal(ev sio.Event, v *msg.Verdict) sio.Answer {
 // hung refuses a tool call whose check began and did not come back in a minute. The hub ends a check that hangs with its process, and a
 // new one stands a moment later: so the same call, sent again, gets its verdict.
 func hung(event, cause string) sio.Answer {
-	return sio.Answer{Event: event, Refuse: true, Reason: "SE's check of this call hangs, so the call did not run: " + cause + "; expected: a verdict before each call",
+	return sio.Answer{Event: event, Refuse: true, Reason: "SE's check of this call hangs or was cut, so the call did not run: " + cause + "; expected: a verdict before each call",
 		Remedy: "SE starts its check again by itself: wait some seconds and send the same call again; if that is refused so too, tell the person to run RUNME setup repair in a terminal"}
 }
 

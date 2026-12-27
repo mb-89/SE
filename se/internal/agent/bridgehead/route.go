@@ -39,6 +39,7 @@ func Caught(event string) bool { return filters()[event] }
 // prompt is the agent's alone.
 type Place struct {
 	Top   string // the top folder of the workspace
+	Late  bool   // At gives no place, for Git did not say in time which folder is the top
 	Hub   sio.Hub
 	Files start.Reader
 	Notes typed.Notes
@@ -74,6 +75,12 @@ type Bridge struct {
 	Clock interface {
 		After(d time.Duration) <-chan time.Time
 	}
+	// Leaving closes when the daemon goes; nil: it stays. A tool call in hand then gets its answer before the door closes, for the
+	// harness lets a call pass in silence when the connection breaks.
+	Leaving <-chan struct{}
+	// Shut has the folders whose project did not open in a whole wait: until it opens, each later call waits a moment only, for SE is
+	// broken there and the agent must be able to repair it. nil: nobody remembers.
+	Shut *sync.Map
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
 	// Holder gives, for one call, what says which repository holds a path; nil: each call is of the session's folder.
@@ -93,9 +100,12 @@ type Bridge struct {
 // pass gives the default answer: the call goes on.
 func pass() []byte { return []byte(`{}`) }
 
-// checkWait is how long a tool call waits for the route: more than its check may take (the wait of guard/check in contracts.cue, a
-// minute), and far less than the harness waits, for that lets the call pass in silence.
-const checkWait = 70 * time.Second
+// checkWait is how long a tool call waits for the route: more than its project may take to open and its check may take (the wait of
+// guard/check in contracts.cue), a minute each, and far less than the harness waits, for that lets the call pass in silence.
+const checkWait = 130 * time.Second
+
+// leaveGrace is how long a call in hand still waits for its verdict when the daemon goes: less than the door waits for its posts.
+const leaveGrace = time.Second
 
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
 // (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
@@ -107,7 +117,7 @@ func answerWait(event string) time.Duration {
 }
 
 // Route answers one hook post of the harness (route). A tool call whose answer does not come is refused when its check began (hung).
-// Before that something else in the daemon is stuck or breaks, which no new start heals: the call passes, so that the agent can repair
+// Before that something else in the daemon is stuck or breaks: the call passes, so that the agent can repair
 // SE, and its answer says that nobody checked it. Such a call counts once, also when the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
 	event := localdoor.Event(body)
@@ -127,18 +137,28 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed, func() { asked.Store(true) }) })
 		got <- r
 	}()
-	cause := "no answer within " + answerWait(event).String()
+	cause, broke := "no answer within "+answerWait(event).String(), false
 	select {
 	case r := <-got:
 		if r.broke == nil {
 			return r.answer
 		}
-		cause = r.broke.Error()
+		cause, broke = r.broke.Error(), true
 	case <-late:
-		if asked.Load() && event == "PreToolUse" {
-			code, out, errs := harnessio.Real{}.Answer(hung("pre-tool", cause))
-			return httpForm(event, code, out, errs)
+	case <-b.leaves(event):
+		select {
+		case r := <-got:
+			if r.broke == nil {
+				return r.answer
+			}
+			cause, broke = r.broke.Error(), true
+		case <-b.Clock.After(leaveGrace):
+			cause = "SE makes place for a new start of itself"
 		}
+	}
+	if asked.Load() && event == "PreToolUse" && !broke {
+		code, out, errs := harnessio.Real{}.Answer(hung("pre-tool", cause))
+		return httpForm(event, code, out, errs)
 	}
 	if harness != "claude" {
 		return pass()
@@ -149,6 +169,14 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	}
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
+}
+
+// leaves gives what closes when the daemon goes, for a tool call; for another event nil, which never comes: nothing passes there.
+func (b Bridge) leaves(event string) <-chan struct{} {
+	if event != "PreToolUse" || b.Clock == nil {
+		return nil
+	}
+	return b.Leaving
 }
 
 // unfinished is the answer of a hook whose work did not end in time, or broke. Silence would look like an edit with no
@@ -193,14 +221,31 @@ const openTries = 5
 // checkTries is openTries for a tool call: it waits for a project that still opens as for its check, a minute.
 const checkTries = 40
 
+// lateTries is how often a tool call asks again which project its folder is in, when Git did not say it in time.
+const lateTries = 2
+
 // open is At for the call of an SE project, which waits while the project still opens.
 func (b Bridge) open(cwd string) (Place, bool) {
 	p, ok := b.At(cwd)
+	for tries := lateTries; !ok && p.Late && tries > 0; tries-- {
+		p, ok = b.At(cwd)
+	}
+	if ok && p.Hub != nil && b.Shut != nil {
+		b.Shut.Delete(cwd)
+	}
 	if !ok || p.Hub != nil || !p.project() {
 		return p, ok
 	}
+	if b.Shut != nil {
+		if _, shut := b.Shut.Load(cwd); shut {
+			return p, ok
+		}
+	}
 	for tries := checkTries; ok && p.Hub == nil && tries > 0; tries-- {
 		p, ok = b.At(cwd)
+	}
+	if b.Shut != nil && ok && p.Hub == nil {
+		b.Shut.Store(cwd, true)
 	}
 	return p, ok
 }
@@ -243,8 +288,15 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 			p, ok = b.At(m.Cwd)
 		}
 	}
+	if !ok && p.Late && m.Hook == "PreToolUse" { // it can be an SE project: silence would look like a check
+		code, out, errs := harnessio.Real{}.Answer(unchecked("pre-tool", "Git did not say in time which project "+m.Cwd+" is in", missed))
+		return httpForm(m.Hook, code, out, errs)
+	}
 	if !ok {
 		return pass()
+	}
+	if m.Hook == "PreToolUse" && p.Hub != nil && p.project() { // from here on nothing lets the call pass without its verdict, also what comes before the ask
+		asked()
 	}
 	p.Missed = missed
 	env := map[string]string{}

@@ -62,7 +62,7 @@ module host serves. Such an ask got "no responder" at once.
   So Windows has no job object any more, which DEC-U46 asked for: a module ends when its connection closes, on each system.
   When a client started a hub first, the hub of the module host tells that one why, and what was open, and then ends.
 - **The hook.** A tool call waits until its check is done (#3030: "No timeout"). A check that does not come back in a minute
-  is refused, and the hub starts again. When something else in the daemon hangs, the call passes after 70 s, and its answer
+  is refused, and the hub starts again. When something else in the daemon hangs, the call passes after 130 s at most, and its answer
   says that nobody checked it. The check of a usual line takes less than a millisecond, and a test holds that number.
 - **Told.** The findings are `hub.part.panic`, `hub.part.stuck`, `hub.module.down` and `hub.again`. A critical one means
   that something does not serve now; it becomes a warning when the module host serves again.

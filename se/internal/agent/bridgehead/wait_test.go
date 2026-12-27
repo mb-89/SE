@@ -2,6 +2,7 @@ package bridgehead
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -78,6 +79,57 @@ func TestACheckThatHangsRefusesTheCall(t *testing.T) {
 	<-asked
 	c.Advance(checkWait + time.Second)
 	denied(t, "a route that hangs in the check", <-got, "hangs")
+
+	// The project works, and the look at a folder that the line names hangs, before the sentinel hears of the call.
+	c = clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	looks := make(chan struct{})
+	b = asks{}.bridge(c)
+	b.Holder = func() func(string) (sio.Holder, bool) {
+		return func(string) (sio.Holder, bool) { close(looks); <-never; return sio.Holder{}, false }
+	}
+	go func() {
+		got <- b.Route("claude", pre("Bash", map[string]any{"command": "git push -f; touch /far/f"}), noHeader)
+	}()
+	<-looks
+	c.Advance(checkWait + time.Second)
+	denied(t, "a look that hangs before the check", <-got, "hangs")
+}
+
+// A daemon that goes answers the call in hand before it closes the door: with its verdict when that comes in a moment, else with a
+// refusal. A broken connection would let the call pass.
+func TestADaemonThatGoesCutsNoCall(t *testing.T) {
+	for _, comes := range []bool{true, false} {
+		c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+		asked, ready, leaving := make(chan struct{}), make(chan struct{}), make(chan struct{})
+		b := asks{answer: func() ([]msg.Message, error) {
+			close(asked)
+			<-ready
+			return []msg.Message{&msg.Verdict{Guard: "g", Cause: "the verdict", Remedy: "send it again"}}, nil
+		}}.bridge(ticking{c})
+		b.Leaving = leaving
+		got := make(chan []byte, 1)
+		go func() { got <- b.Route("claude", pre("Bash", map[string]any{"command": "git push -f"}), noHeader) }()
+		<-asked
+		close(leaving)
+		want := "place for a new start"
+		if comes {
+			want = "the verdict"
+			close(ready)
+		} else {
+			defer close(ready)
+		}
+		denied(t, want, <-got, want)
+	}
+}
+
+// ticking is a fake clock whose short waits end by themselves, a moment later.
+type ticking struct{ *clock.Fake }
+
+func (k ticking) After(d time.Duration) <-chan time.Time {
+	if d > leaveGrace {
+		return k.Fake.After(d)
+	}
+	return clock.Real{}.After(50 * time.Millisecond)
 }
 
 // No length of a call gets it past the rules: one that the hub does not carry is refused.
@@ -134,6 +186,21 @@ func TestACallWaitsForAProjectThatOpens(t *testing.T) {
 		}
 	}
 	n := 0
+	shut := Bridge{Shut: new(sync.Map), At: func(string) (Place, bool) { n++; return Place{Files: barWorld()}, true }}
+	for range 3 { // one call waits for the whole time, and the next ones say at once that nobody checked them: somebody must repair it
+		if got := string(shut.Route("claude", pre("Bash", map[string]any{"command": "ls"}), noHeader)); !strings.Contains(got, "not checked") {
+			t.Errorf("a project that never opens: %s", got)
+		}
+	}
+	if n != 1+checkTries+2 {
+		t.Errorf("a project that never opens: %d asks for three calls; want %d", n, 1+checkTries+2)
+	}
+	n = 0
+	late := Bridge{At: func(string) (Place, bool) { n++; return Place{Late: true}, false }}
+	if got := string(late.Route("claude", pre("Bash", map[string]any{"command": "ls"}), noHeader)); n != 1+lateTries || !strings.Contains(got, "not checked") || !strings.Contains(got, "Git did not say") {
+		t.Errorf("a folder that Git does not know in time: %d asks, %s", n, got)
+	}
+	n = 0
 	foreign := Bridge{At: func(string) (Place, bool) { n++; return Place{}, true }}
 	if got := string(foreign.Route("claude", pre("Bash", map[string]any{"command": "ls"}), noHeader)); n != 1 || got != "{}" {
 		t.Errorf("a folder of no SE project: %d asks, %s; want 1 and a pass", n, got)

@@ -397,7 +397,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 		}
 	}
 	meet(runs, e.commands, "")
-	if !seen[direct] && !seen[unparsed] { // a test run in a script is a test run by hand too (F29.a); a line with too much to read is refused already
+	if !seen[direct] && !slices.ContainsFunc(out, shell.TooLong) { // a test run in a script is a test run by hand too (F29.a); of a line with too much to read nobody knows its scripts
 		tests := slices.DeleteFunc(slices.Clone(e.commands), func(c line.Entry) bool { return c.Rule != direct })
 		for _, s := range scripts(a, at) {
 			in, _ := shell.Sure(s.Text, s.Pwsh, at.Env)

@@ -203,6 +203,11 @@ func stripVars(c command) (command, map[string]string) {
 			return c, vars
 		}
 		c = c[1:]
+		if p == "sudo" || p == "doas" { // it gives the program an environment of its own, without the marks of the session
+			for _, n := range sio.Marks() {
+				vars[n] = ""
+			}
+		}
 		for len(c) > 0 {
 			w := c[0].text
 			switch {

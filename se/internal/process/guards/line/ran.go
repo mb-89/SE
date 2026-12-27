@@ -2,7 +2,6 @@ package line
 
 import (
 	"cmp"
-	"slices"
 	"strings"
 
 	"se/internal/process/guards/shell"
@@ -19,9 +18,10 @@ type Ran struct {
 }
 
 // Push is what a git push writes: the names that the refs get there, HEAD for the branch that is checked out. All is each branch, and
-// Tags each tag. Gone are the names that it deletes there.
+// Tags each tag. Gone are the names that it deletes there, and Like the patterns of the names that it writes.
 type Push struct {
 	To, Gone  []string
+	Like      []string
 	All, Tags bool
 }
 
@@ -35,10 +35,13 @@ func (r Ran) Pushed() (Push, bool) {
 		return Push{}, false
 	}
 	c := grammar{short: "o", long: "push-option repo receive-pack exec"}.read(rest)
+	for i, o := range c.opts {
+		c.opts[i].name = pushOption(o.name)
+	}
 	if c.has("n", "dry-run") {
 		return Push{}, false
 	}
-	p := Push{All: c.has("all", "branches", "mirror"), Tags: slices.ContainsFunc(c.opts, func(o opt) bool { return pushesTags(o.name) })}
+	p := Push{All: c.has("all", "branches", "mirror"), Tags: c.has("tags", "mirror", "follow-tags")}
 	plain := c.plain
 	if !c.has("repo") && len(plain) > 0 { // the remote
 		plain = plain[1:]
@@ -54,11 +57,16 @@ func (r Ran) Pushed() (Push, bool) {
 			p.To = append(p.To, "refs/tags/"+plain[i])
 		case src == "" && dst != "":
 			p.Gone = append(p.Gone, dst)
-		case src == "" || strings.Contains(src, "*"): // the matching branches, or a pattern
-			p.Tags = p.Tags || strings.HasPrefix(src, "refs/tags/") || strings.HasPrefix(src, "refs/*")
-			p.All = p.All || !strings.HasPrefix(src, "refs/tags/")
+		case src == "": // the branches that both sides have
+			p.All = true
+		case strings.Contains(src, "*"):
+			p.Like = append(p.Like, cmp.Or(dst, src))
 		default:
-			p.To = append(p.To, cmp.Or(dst, src))
+			to := cmp.Or(dst, src)
+			if to == "@" {
+				to = "HEAD"
+			}
+			p.To = append(p.To, to)
 		}
 	}
 	if len(plain) == 0 && !p.All && (!p.Tags || c.has("follow-tags")) {
@@ -67,11 +75,24 @@ func (r Ran) Pushed() (Push, bool) {
 	return p, true
 }
 
-// pushesTags says whether the option o of git push pushes tags with no name. Git takes the start of a long option.
-func pushesTags(o string) bool {
-	return slices.ContainsFunc([][2]string{{"tags", "ta"}, {"follow-tags", "fol"}, {"mirror", "m"}}, func(l [2]string) bool {
-		return strings.HasPrefix(l[0], o) && strings.HasPrefix(o, l[1])
-	})
+// pushOption gives the whole name of an option of git push that says what is pushed: Git takes the start of a long option, as far as
+// no other one begins so.
+func pushOption(o string) string {
+	for _, l := range [][2]string{{"tags", "ta"}, {"follow-tags", "fol"}, {"mirror", "m"}, {"all", "al"}, {"branches", "b"}, {"delete", "de"}, {"dry-run", "dr"}} {
+		if strings.HasPrefix(l[0], o) && strings.HasPrefix(o, l[1]) {
+			return l[0]
+		}
+	}
+	return o
+}
+
+// Like says whether the pattern of a refspec, with one * for any text, names ref.
+func Like(pattern, ref string) bool {
+	if !strings.HasPrefix(pattern, "refs/") {
+		pattern = "refs/heads/" + pattern
+	}
+	before, after, star := strings.Cut(pattern, "*")
+	return star && len(ref) >= len(before)+len(after) && strings.HasPrefix(ref, before) && strings.HasSuffix(ref, after)
 }
 
 // Tags gives the tag that the command makes, "" for none.

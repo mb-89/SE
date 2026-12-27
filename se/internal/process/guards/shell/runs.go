@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"se/internal/msg"
 )
 
 // Run is one simple command that a shell line runs, wherever the line holds it: its words with the variables of the
@@ -20,10 +22,11 @@ type Run struct {
 }
 
 const (
-	maxDepth = 8       // the shells within shells that the guard reads (sh -c "sh -c '...'")
-	maxTurns = 16      // the turns of a loop that the guard reads
-	maxRuns  = 2000    // the commands that the guard reads of a line, each turn of a loop counted
-	maxGrown = 1 << 18 // the text of all the values that the guard puts into a line: variables can hold variables
+	maxDepth = 8            // the shells within shells that the guard reads (sh -c "sh -c '...'")
+	maxTurns = 16           // the turns of a loop that the guard reads
+	maxRuns  = 2000         // the commands that the guard reads of a line, each turn of a loop counted
+	maxSure  = 10 * maxRuns // the same of a script, whose size is bounded already
+	maxGrown = 1 << 18      // the text of all the values that the guard puts into a line: variables can hold variables
 )
 
 // Runs gives each simple command that the line runs, also in a loop, a condition, a function, a subshell, a substitution,
@@ -36,6 +39,9 @@ func Runs(line string, pwsh bool, env map[string]string) ([]Run, error) {
 	rd.line(line, map[string]string{}, 0)
 	return rd.out, rd.err
 }
+
+// TooLong says whether v refuses a line for it has more to read than the guard reads: then its commands are not all known.
+func TooLong(v *msg.Verdict) bool { return strings.HasPrefix(v.Cause, errLong.Error()) }
 
 // Sure is Runs without the commands that may not run (Simple.Maybe): for a script, whose arguments nobody knows.
 func Sure(script string, pwsh bool, env map[string]string) ([]Run, error) {
@@ -107,7 +113,11 @@ func (rd *reader) line(s string, vars map[string]string, depth int) {
 
 // over says whether the reading ends here: with grown more text the line has too much to read.
 func (rd *reader) over(grown int) bool {
-	if rd.grown += grown; rd.grown > maxGrown || len(rd.out) > maxRuns {
+	most := maxRuns
+	if rd.sure {
+		most = maxSure
+	}
+	if rd.grown += grown; rd.grown > maxGrown || len(rd.out) > most {
 		rd.full, rd.err = true, errLong
 	}
 	return rd.full
@@ -155,7 +165,13 @@ func (rd *reader) command(c command, vars map[string]string, s string, depth int
 	}
 	switch Program(c[0].text) {
 	case "export", "declare", "typeset", "readonly", "local":
+		away := slices.ContainsFunc(c[1:], func(w word) bool {
+			return w.text == "-n" || strings.HasPrefix(w.text, "+") && strings.Contains(w.text, "x")
+		})
 		for _, w := range c[1:] {
+			if away && varForm.MatchString(w.text) { // the programs after it do not get the variable: export -n A, declare +x A
+				vars[w.text] = ""
+			}
 			if n, v, ok := strings.Cut(w.text, "="); ok && varForm.MatchString(n) {
 				vars[n] = rd.value(v, local)
 			}

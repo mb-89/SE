@@ -156,8 +156,17 @@ func (e *Element) unhooked(rd line.Reading, rel func(string) (string, bool), at 
 		if p.Tags && len(tags) > 0 {
 			act("push", "refs/tags/"+tags[0].Name)
 		}
-		if p.All {
-			act("push", "refs/heads/"+dev)
+		shared := []string{"refs/heads/" + dev}
+		if at.Release != nil && is(at.Release()) {
+			shared = append(shared, "refs/heads/"+at.Release())
+		}
+		for _, t := range tags {
+			shared = append(shared, "refs/tags/"+t.Name)
+		}
+		for _, ref := range shared {
+			if p.All && !strings.HasPrefix(ref, "refs/tags/") || slices.ContainsFunc(p.Like, func(l string) bool { return line.Like(l, ref) }) {
+				act("push", ref)
+			}
 		}
 		for _, n := range p.Gone { // a delete changes the tag of the remote too
 			if n = tagOf(n, tags); n != "" {

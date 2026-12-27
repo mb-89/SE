@@ -53,6 +53,7 @@ sentinel:
     level: block
     match:
       - {pattern: git -c core.hooksPath, cause: core.hooksPath set for one command skips the hooks and the pre-push checks}
+      - {pattern: git -c include.path, cause: a settings file that one command brings can move the hooks and skip the pre-push checks}
       - {pattern: git config core.hooksPath *, cause: git config core.hooksPath moves the hooks and skips the pre-push checks}
       - {pattern: git config set core.hooksPath *, cause: git config set core.hooksPath moves the hooks and skips the pre-push checks}
       - {pattern: git CLAUDE_CODE_SESSION_ID=, cause: without the marks of its session the hooks take the agent for the person and judge nothing}

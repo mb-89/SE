@@ -53,8 +53,9 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(nil, sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
+		leaving := make(chan struct{})
 		anywhere := disk(h.Memory, env, "")
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: func() func(string) (sio.Holder, bool) { return glance(anywhere).Holder }, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Shut: new(sync.Map), Leaving: leaving, Seen: below(h, env, above), Holder: func() func(string) (sio.Holder, bool) { return glance(anywhere).Holder }, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -78,7 +79,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 				hb, ok = h.Workspace(top)
 			}
 			if !ok && top == "" {
-				return bridgehead.Place{}, false
+				return bridgehead.Place{Late: !seen}, false
 			}
 			fs := disk(h.Memory, env, top)
 			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
@@ -118,6 +119,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 		return func() { // first the posts that wait for a finding: the door waits for each post in hand
 			editors.Close()
+			close(leaving)
 			stop()
 		}, err
 	}

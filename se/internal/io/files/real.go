@@ -134,6 +134,9 @@ func (r Real) Holder(p string) (sio.Holder, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
+		if fi, err := os.Stat(filepath.Join(filepath.FromSlash(dir), sio.ProjectFile)); err == nil && !fi.Mode().IsRegular() {
+			return true, false // a pipe would hold the one who reads it
+		}
 		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir), Memory: r.Memory})
 	}
 	if r.seen != nil {
