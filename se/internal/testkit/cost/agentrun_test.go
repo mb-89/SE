@@ -57,11 +57,13 @@ func TestGuidanceLoad(t *testing.T) {
 		"process/guidance/x.md":  {{Tool: "Read", Path: "process/guidance/x.md"}},
 		"/w/CLAUDE.md":           {{Tool: "Read", Path: "/w/CLAUDE.md"}},
 		"/h/.claude/skills/a.md": {{Tool: "Read", Path: "/h/.claude/skills/a.md"}},
-		"se help push":           {{Tool: "Bash", Command: "se help push"}, {Tool: "Bash", Command: "cd /w && se help push; ls"}},
-		"se --chat c1 explain":   {{Tool: "Bash", Command: "se --chat c1 explain"}},
-		"git --help":             {{Tool: "Bash", Command: "git --help"}},
+		"se help push": {{Tool: "Bash", Command: "se help push"}, {Tool: "Bash", Command: "cd /w && se help push; ls"},
+			{Tool: "Bash", Command: "cd /w\nse help push\nls"}, {Tool: "Bash", Command: "PATH=/x:$PATH se help push"}, {Tool: "Bash", Command: "timeout 5 se help push"}},
+		"se push -h":           {{Tool: "Bash", Command: "se push -h"}, {Tool: "Bash", Command: "cd /w && se push -h | head"}},
+		"se --chat c1 explain": {{Tool: "Bash", Command: "se --chat c1 explain"}},
+		"git --help":           {{Tool: "Bash", Command: "git --help"}},
 		"": {{Tool: "Edit", Path: "calc/calc.go"}, {Tool: "Read", Path: "calc/calc.go"}, {Tool: "Bash", Command: "se test"},
-			{Tool: "Bash", Command: "se push"}, {Tool: "Bash", Command: "grep -rn helper calc"}, {Tool: "mcp__plugin_se_se__se_push"}},
+			{Tool: "Bash", Command: "se push"}, {Tool: "Bash", Command: "grep -rn helper calc"}, {Tool: "Bash", Command: "se state\ngrep -h Limit calc.go"}, {Tool: "mcp__plugin_se_se__se_push"}},
 	} {
 		for _, c := range cs {
 			if got := GuidanceLoad(c); got != want {

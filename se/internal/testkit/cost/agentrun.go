@@ -59,7 +59,8 @@ var (
 	// guidanceFile is a file that tells an agent how to work.
 	guidanceFile = regexp.MustCompile(`(?:^|/)(?:process/guidance/|\.claude/(?:skills|agents)/|(?:CLAUDE|AGENTS)\.md$)`)
 	// helpCall is a shell command that prints help or the guidance of SE.
-	helpCall  = regexp.MustCompile(`(?:^|[;&|(]\s*)(?:\S*/)?se\s+(?:--chat \S+\s+)?(?:help|explain)\b[^;&|]*|(?:^|[;&|(]\s*)[^;&|(]*\s--help\b`)
+	helpCall = regexp.MustCompile(`(?m)(?:^|[;&|(])[ \t]*(?:\w+=\S*[ \t]+|timeout[ \t]+\S+[ \t]+)*(` +
+		`(?:\S*/)?se[ \t]+(?:--chat \S+[ \t]+)?(?:help|explain)\b[^;&|\n]*|(?:\S*/)?se[ \t](?:[^;&|(\n]*[ \t])?-h\b|[^;&|(\n]*[ \t]--help\b)`)
 	guideTool = regexp.MustCompile(`^mcp__.*se__se_(?:help|doc_get)$`)
 )
 
@@ -73,7 +74,9 @@ func GuidanceLoad(c agent.Call) string {
 	case c.Tool == "Read" && guidanceFile.MatchString(strings.ReplaceAll(c.Path, `\`, "/")):
 		return c.Path
 	case c.Command != "":
-		return strings.TrimSpace(strings.TrimLeft(helpCall.FindString(c.Command), ";&|( "))
+		if m := helpCall.FindStringSubmatch(c.Command); m != nil {
+			return strings.TrimSpace(m[1])
+		}
 	}
 	return ""
 }
