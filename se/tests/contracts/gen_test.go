@@ -13,6 +13,8 @@ import (
 	"se/internal/msg/contract"
 )
 
+// se: reads ../../internal/msg/contracts.cue ../../internal/*/examples.cue ../../internal/io/*/examples.cue ../../tools/*/examples.cue ../../internal/*/module.yaml ../../internal/io/*/module.yaml ../../tools/*/module.yaml ../../../ch6/i2/contracts.md cases.json
+
 // repo is the repository, from se/tests/contracts.
 var repo = files.Real{Root: "../../.."}
 

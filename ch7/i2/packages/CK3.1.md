@@ -22,8 +22,9 @@ For the person:
 - Example: a change touches `items` and its user `work`; `log` is not touched. `se test` (all) runs the
   `items` tests with its contract tests. `work` passed before and uses `items` only through that contract, which
   still passes: the filter stops it. `se test internal/log` runs nothing: `log` is not touched.
-- For Go, "touched" comes from Go's package graph. A `go.mod` change touches the whole module. A doc change
-  touches no test.
+- For Go, "touched" comes from the code. A test is touched when something that it uses changed or is gone: a function, a
+  type or a constant, directly or through others. Something new touches nothing old. A `go.mod` change touches the whole module. A
+  doc change touches no test.
 
 ## Changes at bless
 
@@ -51,7 +52,7 @@ The person blessed the design input with these changes:
 |---|---|---|---|
 | S1 | Port `testsel.Select` and its Go selector (`golang.go`) into `select.go`: the changed files are mapped to the packages that build from them (with their tests), through `go list -deps -test -json`. | Reuse: old SE's selector works and has tests. DEC25: Go's test cache is the first adapter. | A new selector. |
 | S2 | Every program run (`go list`, `go test`) can go through `programs/run` (PR1), with `ViaHub`, not `os/exec`. | C38: one place starts programs; the contract rows (`programs/run` 2). | Old SE's direct runs through `sio.IO`. |
-| S3 | "Touched" needs proof: a test is touched when a changed file is among the files its package builds from. A changed file that no package builds from (a doc, a fixture outside `testdata`) touches no Go test. A file whose reach is unclear (a `go.mod` change) touches all tests of its module. | F29.b: in doubt, not touched; but a module-wide input reaches all. | Treat every unclear change as reaching nothing: a `go.mod` change would run no tests. |
+| S3 | Corrected on 27 Dec 2026 (provisional). "Touched" needs proof. A test is touched when a declaration that it uses changed or is gone, directly or through others. S3a to S3h below say what counts. A file whose reach is unclear (a `go.mod` change) touches all tests of its module. | F29.b: a change must be proven to reach a test. In doubt it does not. | A changed file among the files its package builds from, as S3 said before. A new interface that nobody used then selected 2358 of 2452 tests. |
 | S4 | Reuse: a test whose inputs hash equals that of its last pass is not run (old `Reused`). The results are kept per tree (old `results.go`). | F15, old behaviour. | Rely on Go's cache alone: SE could not report the reuse. |
 | S5 | A language with no selector runs all tests of each affected module and says so in one note. | DEC25 (CR-18). This answers GN5-1/GN5-4 for this package. | Scope Q2 to Go only: other suites would go untested. |
 | S6 | The direct test command: three entries in the block list of PS3.1's format, `se/process/guards/programs.yaml`, guard `tests.direct`, matches `go test`, `pytest`, `npx jest`. The cause is "a test run outside SE's test tool" and the remedy is "se test". The guard is registered in the Checks manifest. It takes effect when PS3.1's responder runs. | Old SE's `programs.toml` entries (`step.test.manual`), ported to a refusal; F29.a. | A check inside `se test`: it cannot see a direct command. |
@@ -59,6 +60,21 @@ The person blessed the design input with these changes:
 | S8 | The ripple stops at a passing contract: the contract suite of a module (`modules.toml`) runs before its users. While it passes, a user's inputs hold the suite's file in place of the module's code. A user with a pass for these inputs does not run; the reason is "stopped at a passing contract". | DEC-8g; the person wants it now. Old SE's `goReady` and `goInputs` already do this for `--all`. | A separate contract layer: the inputs hash already carries it. |
 | S9 | The rule is the AND of two sets: the caller's ask (all, or named tests, files or folders) and the touched set. `--all` is the ask "all", not "every test". | Bless change 2. | `--all` runs every test (old behaviour). |
 | S10 | The tool filter comes after the AND: suite-only tests in a work run (C6), a pass on the same inputs (S4), the contract stop (S8). Each test not run carries one reason. | Bless change 3; the person sees why a test did not run. | A count of skipped tests with no reason. |
+
+### What counts as proof (S3)
+
+| # | The change | What it touches | What this can miss |
+|---|---|---|---|
+| S3a | A changed or removed function, method, type, constant or variable; the same code with another import | Each test that uses it, directly or through others. | What only reflection uses. |
+| S3b | A new declaration, a comment, the form of the code, a move to another file of the package | Nothing old. A new test runs. | Nothing that the compiler sees. |
+| S3c | A method that is called through an interface | A test that reaches the type and a call of that method through an interface that the type satisfies. For an interface of Go's own library the use of the type is enough, and for the Unwrap, Is and As of an error. | A call from a plugin, or from another process over the bus. |
+| S3d | A new constant of a type. The type is the one that Go gives it, also with no type in its line (`New = On + 1`). A type of Go's own library, such as `time.Duration`, does not count. | Each switch over that type, and each written list, map or table column with two or more of its constants. Each switch and each list counts by itself. It counts when it names at least half of the constants that were there before, and not each new one. | An `if` or a `case m == A` that compares with a constant and has to know the new one. A switch with few of them. A row inside a row of a table. |
+| S3e | `init`; a directive such as `//go:build` | `init`: each test whose program holds the package. A directive: the whole file. | The first value of a package variable, when it panics and the test does not use the variable. |
+| S3f | A bound file (`//go:embed`) | Each test that reaches the variable. An entry that was only added touches the tests that ask for the whole file. A test asks for it when it uses the variable. It also asks when it calls a function that nobody tells an entry. That function gives a list, a map or bytes made from the file. This holds for yaml, json and cue, and for a table in a generated file. A new field in an entry that was there changes that entry. | A test that would find fault with the new entry, and gets the whole through a function with an argument or in a field. In an entry that has only lists and maps, a new one of these counts as an entry. |
+| S3g | A file that a test opens | The tests in whose code its path from their own folder stands (`"../agents/se.md"`), and those of a file with the line `// se: reads <path>...`. A pattern there (`"*.go"`) counts for each file that it fits, also when only a comment changed. A file in `testdata` touches each test of its package. | A path that the test builds, or a whole folder that it walks, with no such line. |
+| S3h | `go.mod`, `go.sum`, `go.work` | Each test of the module. | A change of the toolchain itself, or of an environment variable. |
+
+The release suite runs every test, so it catches each of these misses.
 
 ## Ports and message types
 

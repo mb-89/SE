@@ -14,6 +14,8 @@ import (
 	"se/internal/testkit/golden"
 )
 
+// se: reads ../contracts.cue ../../*/examples.cue ../../io/*/examples.cue ../../../tools/*/examples.cue
+
 // The module root se/, from se/internal/msg/contract.
 var root = os.DirFS("../../..")
 

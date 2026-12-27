@@ -14,6 +14,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// se: reads ../../.github/workflows/*
+
 // goRun finds each go test of a step that names its tests: the names, and the rest of the line with the packages.
 var goRun = regexp.MustCompile(`go test\b[^\n|&;]*?\s-run[= ]['"]?([^'"\s]+)['"]?([^\n|&;]*)`)
 

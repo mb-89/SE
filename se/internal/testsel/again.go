@@ -10,15 +10,17 @@ import (
 	sio "se/internal/io"
 )
 
-// openIDs gives the ids of the tests with an open finding that waits for a pass.
-func openIDs(open []checks.Finding) []string {
-	var out []string
+// openIDs gives the ids of the tests with an open finding that waits for a pass, and red those of them that failed.
+func openIDs(open []checks.Finding) (out, red []string) {
 	for _, f := range open {
+		if f.Rule == TestRule {
+			red = append(red, idOf(f))
+		}
 		if Waits(f.Rule) {
 			out = append(out, idOf(f))
 		}
 	}
-	return out
+	return out, red
 }
 
 // idOf gives the id of the test, or of the build, that a finding of the tests is about: the reverse of findings.
@@ -32,7 +34,8 @@ func idOf(f api.Finding) string {
 
 // again runs by its name each test of s.open in the language that the run left out: its finding names se test as the
 // remedy, also when nothing changed since HEAD. A test with a kept pass or a passing contract needs no run, and a work
-// run has no suite-only test.
+// run has no suite-only test. A test that failed (s.red) is not closed by a contract, so it ran already when the change
+// touches it.
 func (r *ran) again(x sio.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
@@ -113,7 +116,9 @@ func KeepFindings(x sio.IO, o Outcome) error {
 		if r := result[id]; r != "" {
 			return r == "skip" || r == "stopped"
 		}
-		if why := o.Left[id]; why != "" {
+		if why := o.Left[id]; why == ReasonContract { // it waits for no pass, and a contract repairs no failure
+			return f.Rule == TestRule
+		} else if why != "" {
 			return !settled(why)
 		}
 		_, err := x.Files.Read(f.Path)

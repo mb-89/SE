@@ -39,10 +39,10 @@ func broken(t *testing.T) (x sio.IO, tree *files.Fake, runs *[]string, fail map[
 	x, tree, p, _ := goWorld(t)
 	runs, fail = &[]string{}, map[string]bool{}
 	p.TeachProgram("go", goPasses(runs, fail))
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// right\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"right\") }\n"))
 	Test(x, nil, nil)
 	fail["m/a.TestA2"] = true
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// wrong\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"wrong\") }\n"))
 	Test(x, nil, nil)
 	if got := openTests(t, x); got != "a/a_test.go: TestA2 failed" {
 		t.Fatalf("open: %q", got)
@@ -61,7 +61,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 	t.Run("undone: it passed before on the same files", func(t *testing.T) {
 		x, tree, runs, fail := broken(t)
 		delete(fail, "m/a.TestA2")
-		_ = tree.Seed("a/a.go", []byte("package a\n\n// right\n"))
+		_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"right\") }\n"))
 		n := len(*runs)
 		if a := Test(x, nil, nil); a.Kind != cli.Done || len(*runs) != n || openTests(t, x) != "" {
 			t.Errorf("%+v, %d runs, open: %s", a, len(*runs)-n, openTests(t, x))
@@ -74,7 +74,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 			t.Errorf("still wrong: %+v, open: %q", a, openTests(t, x))
 		}
 		delete(fail, "m/a.TestA2")
-		_ = tree.Seed("a/a.go", []byte("package a\n\n// repaired\n"))
+		_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"repaired\") }\n"))
 		commitAll(t, x, "repaired")
 		a := Test(x, nil, nil)
 		if last := (*runs)[len(*runs)-1]; !strings.HasPrefix(a.Result, "1 selected of 3 (changed: 0 files); 1 passed") ||
@@ -104,7 +104,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 	})
 	t.Run("the test is gone, or its file", func(t *testing.T) {
 		x, tree, _, _ := broken(t)
-		_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"))
+		_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"))
 		commitAll(t, x, "no TestA2")
 		if a := Test(x, nil, nil); a.Kind != cli.Done || openTests(t, x) != "" {
 			t.Errorf("%+v, open: %q", a, openTests(t, x))
@@ -119,7 +119,7 @@ func TestTheRepairOfATestClosesItsFinding(t *testing.T) {
 	t.Run("a change that no run saw", func(t *testing.T) { // the hook of an edit names the open tests
 		x, tree, _, fail := broken(t)
 		clear(fail)
-		_ = tree.Seed("b/b.go", []byte("package b\n\n// changed\n"))
+		_ = tree.Seed("b/b.go", []byte("package b\n\nfunc F() int { return len(\"changed\") }\n"))
 		if err := checks.Apply(x, pending(new(Kept), x, "b/b.go")); err != nil {
 			t.Fatal(err)
 		}
@@ -169,7 +169,7 @@ func TestTheRepairOfABuildClosesItsFinding(t *testing.T) {
 func TestTheReportStaysWithNoHub(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	p.TeachProgram("go", goPasses(&[]string{}, map[string]bool{"m/a.TestA": true}))
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// changed\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"changed\") }\n"))
 	x.Hub = hub.NewLazy(func() (*hub.Bus, error) { return nil, errors.New("no hub starts here") })
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "a/a_test.go::TestA: fail") || !strings.Contains(fmt.Sprint(a.Warnings), "no hub starts here") {

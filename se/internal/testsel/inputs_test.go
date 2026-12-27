@@ -22,34 +22,42 @@ func ranNow(x sio.IO, runs *[]string, args ...string) []string {
 	return slices.Clone((*runs)[n:])
 }
 
-// --all runs a test again when a file changed that it can read: a file of the tree that is not Go's, or one in its
+// suiteNow gives the go runs that the release suite started.
+func suiteNow(x sio.IO, runs *[]string) []string {
+	n := len(*runs)
+	files, _ := x.VCS.Files("HEAD")
+	_, _ = All(x, files, "the suite")
+	return slices.Clone((*runs)[n:])
+}
+
+// The release suite runs a test again when a file changed that it can read: a file of the tree that is not Go's, or one in its
 // testdata that Git does not know. Go code that it does not build from changes nothing, but for a test that names a
 // place outside its folder.
 func TestAllSeesWhatATestReads(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
-	every := []string{"test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b"}
+	every := []string{"test -json -count=1 m/a m/b"}
 	for _, file := range []string{"go.mod", "docs/x.md", "b/data.txt"} {
 		_ = tree.Seed(file, []byte("module m\n\ngo 1.24\n\n// "+file+"\n"))
-		if got := ranNow(x, &runs, "--all"); !slices.Equal(got, every) {
+		if got := suiteNow(x, &runs); !slices.Equal(got, every) {
 			t.Errorf("%s changed: %q", file, got)
 		}
-		if got := ranNow(x, &runs, "--all"); len(got) != 0 {
+		if got := suiteNow(x, &runs); len(got) != 0 {
 			t.Errorf("%s did not change: %q", file, got)
 		}
 	}
 	_ = tree.Seed("lost/l.go", []byte("package lost\n"))
-	if got := ranNow(x, &runs, "--all"); len(got) != 0 {
+	if got := suiteNow(x, &runs); len(got) != 0 {
 		t.Errorf("other code: %q", got)
 	}
 	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { walk(\"../..\") }\n"))
-	a := []string{"test -json -count=1 -run ^(TestA)$ m/a"}
-	if got := ranNow(x, &runs, "--all"); !slices.Equal(got, a) {
+	a := []string{"test -json -count=1 m/a"}
+	if got := suiteNow(x, &runs); !slices.Equal(got, a) {
 		t.Fatalf("%q", got)
 	}
 	_ = tree.Seed("lost/l.go", []byte("package lost\n\n// changed\n"))
-	if got := ranNow(x, &runs, "--all"); !slices.Equal(got, a) {
+	if got := suiteNow(x, &runs); !slices.Equal(got, a) {
 		t.Errorf("a test of the whole tree: %q", got)
 	}
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("the same files", false); err != nil {
@@ -61,7 +69,7 @@ func TestAllSeesWhatATestReads(t *testing.T) {
 	}
 }
 
-// --all runs a test again when any Go code changed that its helper package, or a program that it starts, can reach.
+// The release suite runs a test again when any Go code changed that its helper package, or a program that it starts, can reach.
 func TestAllSeesWhatAHelperReads(t *testing.T) {
 	for file, text := range map[string]string{
 		"c/c.go":      "package c\n\nconst Top = \"../..\"\n", // only the test of b builds from c
@@ -71,16 +79,16 @@ func TestAllSeesWhatAHelperReads(t *testing.T) {
 		var runs []string
 		p.TeachProgram("go", goPasses(&runs, nil))
 		_ = tree.Seed(file, []byte(text))
-		ranNow(x, &runs, "--all")
+		suiteNow(x, &runs)
 		_ = tree.Seed("cmd/x/main.go", []byte("package main\n"))
-		if got := ranNow(x, &runs, "--all"); !slices.Equal(got, []string{"test -json -count=1 -run ^(TestB)$ m/b"}) {
+		if got := suiteNow(x, &runs); !slices.Equal(got, []string{"test -json -count=1 m/b"}) {
 			t.Errorf("%s: %q", file, got)
 		}
 	}
 }
 
 // A file that changes while the tests run takes their pass away: nobody knows which content they read. One that they
-// do not build from takes only what --all needs.
+// do not build from takes only what the release suite needs.
 func TestEditDuringTheRun(t *testing.T) {
 	for file, want := range map[string]string{"b/testdata/in.txt": "0 passed, 1 not run", "docs/x.md": "1 passed"} {
 		x, tree, p, _ := goWorld(t)
@@ -94,11 +102,11 @@ func TestEditDuringTheRun(t *testing.T) {
 			_ = tree.Seed(file, []byte("good"))
 			return pass(args, in)
 		})
-		if a := Test(x, []string{"b"}, nil); !strings.Contains(a.Result, want) {
+		if a := Test(x, []string{"b/b_test.go"}, nil); !strings.Contains(a.Result, want) {
 			t.Errorf("%s: %+v", file, a)
 		}
 		_ = tree.Seed(file, []byte("bad"))
-		if got := ranNow(x, &runs, "--all"); !slices.Equal(got, []string{"test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b"}) {
+		if got := suiteNow(x, &runs); !slices.Equal(got, []string{"test -json -count=1 m/a m/b"}) {
 			t.Errorf("%s: the old content again: %q", file, got)
 		}
 	}
@@ -119,10 +127,10 @@ func TestAFailEndsTheKeptPass(t *testing.T) {
 	var runs []string
 	fail := map[string]bool{}
 	p.TeachProgram("go", goPasses(&runs, fail))
-	ranNow(x, &runs, "--all")
+	suiteNow(x, &runs)
 	fail["m/b.TestB"] = true
 	files, _ := x.VCS.Files("HEAD")
-	if o, err := selectTests(x, Ask{Names: []string{"b"}}, "HEAD", nil, nil, "another tree", nil); err != nil || o.Failed != 1 {
+	if o, err := selectTests(x, Ask{Names: []string{"b/b_test.go"}}, "HEAD", nil, nil, nil, "another tree", nil); err != nil || o.Failed != 1 {
 		t.Fatalf("%+v %v", o, err)
 	}
 	if o, err := All(x, files, "t2"); err != nil || o.Failed != 1 || o.Reused != 2 {
@@ -173,16 +181,13 @@ func TestUserOfAContractBuilds(t *testing.T) {
 	p.TeachProgram("go", func([]string, string) sio.Result {
 		return sio.Result{Stdout: `{"Action":"pass","Package":"m/c","Test":"TestContract"}` + "\n" + `{"Action":"pass","Package":"m/b","Test":"TestB"}`}
 	})
-	files, _ := x.VCS.Files("HEAD")
-	if o, err := All(x, files, "t1"); err != nil || o.Passed != 2 {
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"Max is there.\") }\n"))
+	if o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 { // b has a pass
 		t.Fatalf("%+v %v", o, err)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// Max is gone.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"Max is gone.\") }\n"))
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/b"})), sio.Result{Stdout: `{"ImportPath": "m/b", "ForTest": "m/b", "Error": {"Err": "# m/b [m/b.test]\nb/b.go:5:27: undefined: c.Max\n"}}`})
-	if o, err := All(x, files, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
-		t.Errorf("release: %+v %v", o, err)
-	}
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
+	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
 		t.Errorf("a change: %+v %v", o, err)
 	}
 }
@@ -190,7 +195,7 @@ func TestUserOfAContractBuilds(t *testing.T) {
 // go runs an Example with an output and the seeds of a Fuzz function too: each is a test with its own result.
 func TestExamplesAndFuzzCount(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	_ = tree.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) {}\n\nfunc ExampleOne() {\n\tprintln(1)\n\t// Output: 7\n}\n\nfunc Example_text() {}\n\nfunc FuzzOne(f *testing.F) {}\n\nfunc Fuzzy(f *testing.F) {}\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) { F() }\n\nfunc ExampleOne() {\n\tprintln(1)\n\t// Output: 7\n}\n\nfunc Example_text() {}\n\nfunc FuzzOne(f *testing.F) {}\n\nfunc Fuzzy(f *testing.F) {}\n"))
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, map[string]bool{"m/a.ExampleOne": true, "m/a.FuzzOne": true}))
 	a := Test(x, []string{"a"}, nil)

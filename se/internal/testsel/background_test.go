@@ -129,7 +129,7 @@ func TestDetachFails(t *testing.T) {
 	x, tree, p, c := goWorld(t)
 	x.Programs = failing{p}
 	b := NewBackground(x)
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	b.Minute(on)
 	c.Advance(5 * time.Minute)
 	ids, fs := b.Minute(on)

@@ -2,8 +2,10 @@ package testsel
 
 import (
 	"bytes"
+	"go/ast"
 	"go/parser"
 	"go/token"
+	"maps"
 	"path"
 	"slices"
 	"strconv"
@@ -36,6 +38,9 @@ const ListTurn = 12 * time.Second
 // listing is an answer of go list, and the mark of the index before it.
 type listing struct {
 	mark         string
+	uses         *graph   // what uses what, as of the listing; nil: not read yet
+	edits        []string // the files that changed since the listing
+	turn         int      // the number of the listing: a graph belongs to one
 	plain, mains map[string]goPackage
 	dirs         map[string]string
 }
@@ -49,6 +54,9 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 	k.mu.Unlock()
 	c, err := since(x, l.mark)
 	if err != nil { // no index tells what changed
+		k.mu.Lock()
+		delete(k.by, m) // nor what the listing and its graph miss
+		k.mu.Unlock()
 		return goPackages(x, m)
 	}
 	if !ok || c.New || c.All || !l.holds(x, slices.Concat(c.Paths, edited)) {
@@ -58,7 +66,9 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 			k.mu.Unlock()
 			return nil, nil, nil, err
 		}
+		l.uses, l.edits, l.turn = nil, nil, l.turn+1
 	}
+	l.edits = slices.Compact(slices.Sorted(slices.Values(slices.Concat(l.edits, c.Paths, edited))))
 	l.mark = c.Mark
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -170,4 +180,152 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 	slices.Sort(now)
 	slices.Sort(embeds)
 	return slices.Equal(slices.Compact(now), imports) && slices.Equal(slices.Compact(embeds), patterns)
+}
+
+// graph is readGraph for the hook: it reads the source with its types once for each listing. What the files changed since
+// then use now is added by their names alone (withNames).
+func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
+	k.mu.Lock()
+	l := k.by[m]
+	k.mu.Unlock()
+	if l.uses != nil {
+		return l.uses.withNames(x, l.edits, dirs), nil
+	}
+	g, err := readGraph(x, m, plain, dirs)
+	if err != nil {
+		return nil, err
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if now, ok := k.by[m]; ok && now.turn == l.turn { // else another hook made a new listing meanwhile
+		now.uses = g
+		k.by[m] = now
+	}
+	return g, nil
+}
+
+// withNames gives g with what the Go files changed use now. Without their types a method counts by its name: the hook may
+// name a test too many, and se test reads the types.
+func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *graph {
+	out := *g
+	out.ids, out.keys, out.uses, out.in = maps.Clone(g.ids), slices.Clone(g.keys), slices.Clone(g.uses), maps.Clone(g.in)
+	out.consts = map[string]map[string]bool{}
+	of := map[string]string{} // by the key of a constant, or of a type with constants: the type
+	for t, all := range g.consts {
+		out.consts[t], of[t] = maps.Clone(all), t
+		for c := range all {
+			of[c] = t
+		}
+	}
+	methods, folder := map[string][]int32{}, map[string]string{}
+	for i, k := range g.keys {
+		if n := strings.LastIndex(k, "."); n > 0 && strings.Contains(k[strings.LastIndex(k, "/")+1:n], ".") {
+			methods[k[n+1:]] = append(methods[k[n+1:]], int32(i))
+		}
+	}
+	for ip, d := range dirs {
+		folder[d] = ip
+	}
+	type edit struct {
+		ip string
+		parsed
+	}
+	var es []edit
+	for _, f := range changed {
+		ip := folder[path.Dir(f)]
+		if path.Ext(f) != ".go" || ip == "" {
+			continue
+		}
+		b, err := x.Files.Read(f)
+		if err != nil {
+			continue
+		}
+		p, err := parseDecls(token.NewFileSet(), f, b)
+		if err != nil {
+			continue
+		}
+		if strings.HasSuffix(p.file.Name.Name, "_test") {
+			ip += "_test"
+		}
+		es = append(es, edit{ip, p})
+		for _, d := range p.decls { // first each new declaration, for another file can use it
+			i := out.id(ip + "." + d.name)
+			out.in[i] = strings.TrimSuffix(ip, "_test")
+			if d.kind == "init" {
+				s := out.id(starts(ip))
+				out.uses[s] = append(slices.Clone(out.uses[s]), i)
+			}
+			if n := strings.LastIndex(d.name, "."); d.kind == "method" && !slices.Contains(methods[d.name[n+1:]], i) {
+				methods[d.name[n+1:]] = append(methods[d.name[n+1:]], i)
+			}
+		}
+	}
+	for _, e := range es {
+		from := importsOf(e.file)
+		for _, d := range e.decls {
+			i := out.ids[e.ip+"."+d.name]
+			if key := e.ip + "." + d.name; d.kind == "const" && !strings.HasPrefix(d.name, "_ ") && of[key] == "" {
+				if of[key] = typeOf(d, e.ip, from, of); of[key] != "" {
+					out.constant(of[key], key)
+				}
+			}
+			us := slices.Clone(out.uses[i])
+			use := func(key string) {
+				if u, ok := out.ids[key]; ok {
+					us = append(us, u)
+				}
+			}
+			ast.Inspect(d.node, func(n ast.Node) bool {
+				switch n := n.(type) {
+				case *ast.SelectorExpr:
+					if q, ok := n.X.(*ast.Ident); ok && from[q.Name] != "" {
+						use(from[q.Name] + "." + n.Sel.Name)
+					} else {
+						us = append(us, methods[n.Sel.Name]...)
+					}
+				case *ast.Ident:
+					use(e.ip + "." + n.Name)
+				}
+				return true
+			})
+			out.uses[i] = us
+		}
+	}
+	return &out
+}
+
+// typeOf gives the type of the constant d of the package ip by its words: the one that its line names, or that of a
+// constant in its value; "" when it names none that has constants.
+func typeOf(d decl, ip string, from map[string]string, of map[string]string) string {
+	s, ok := d.node.(*ast.ValueSpec)
+	if l, repeats := d.like.(*ast.ValueSpec); repeats {
+		s = l
+	}
+	if !ok {
+		return ""
+	}
+	var at ast.Node = s.Type
+	if s.Type == nil {
+		i := slices.IndexFunc(d.node.(*ast.ValueSpec).Names, func(n *ast.Ident) bool { return n.Name == d.name })
+		if i >= len(s.Values) {
+			return ""
+		}
+		at = s.Values[i]
+	}
+	t := ""
+	ast.Inspect(at, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.SelectorExpr:
+			if q, ok := n.X.(*ast.Ident); ok && t == "" {
+				t = of[from[q.Name]+"."+n.Sel.Name]
+			}
+			return false
+		case *ast.Ident:
+			if t == "" {
+				t = of[ip+"."+n.Name]
+			}
+		}
+		return t == ""
+	})
+	return t
 }

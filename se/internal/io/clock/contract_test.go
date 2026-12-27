@@ -10,6 +10,8 @@ import (
 
 // The contract suite of C40, run against the fake always and against the real clock when SE_REAL=1.
 // grain is how far two reads of the clock may lie apart from the time between them: Windows moves its clock in steps.
+// A clock with no grain, the fake, moves exactly as far as it is told. Of a real clock the suite asks only that it moved
+// on when a wait is over, and not how far at most.
 func suite(t *testing.T, c sio.Clock, grain time.Duration) {
 	const long = 20 * time.Millisecond
 	t.Run("now is in UTC", func(t *testing.T) {
@@ -20,23 +22,44 @@ func suite(t *testing.T, c sio.Clock, grain time.Duration) {
 	t.Run("sleep waits, the reference task takes time", func(t *testing.T) {
 		a := c.Now()
 		c.Sleep(long)
-		if c.Now().Sub(a) < long-grain {
-			t.Fatalf("slept %v", c.Now().Sub(a))
+		if moved := c.Now().Sub(a); moved < long-grain || grain == 0 && moved != long {
+			t.Fatalf("slept %v, clock moved %v", long, moved)
 		}
 		if testing.Short() {
 			return
 		}
 		a = c.Now()
-		if d := c.Reference(); d <= 0 || c.Now().Sub(a) < d-grain {
-			t.Fatalf("reference %v, clock moved %v", d, c.Now().Sub(a))
+		d := c.Reference()
+		if moved := c.Now().Sub(a); d <= 0 || moved < d-grain || grain == 0 && moved != d {
+			t.Fatalf("reference %v, clock moved %v", d, moved)
 		}
 	})
 	t.Run("after fires once the time has passed", func(t *testing.T) {
 		a := c.Now()
 		ch := c.After(long)
-		c.Sleep(long)
-		if got := <-ch; got.Sub(a) < long-grain {
-			t.Fatalf("fired at %v, %v after the call", got, got.Sub(a))
+		if grain > 0 { // it goes on by itself: nobody knows what the channel holds meanwhile
+			c.Sleep(long)
+			if got := <-ch; got.Sub(a) < long-grain {
+				t.Fatalf("fired at %v, %v after the call", got, got.Sub(a))
+			}
+			return
+		}
+		for _, d := range []time.Duration{0, long - 1} {
+			c.Sleep(d)
+			select {
+			case got := <-ch:
+				t.Fatalf("fired with %v, %v after the call", got, c.Now().Sub(a))
+			default:
+			}
+		}
+		c.Sleep(1)
+		select {
+		case got := <-ch:
+			if got.Sub(a) != long || got.Location() != time.UTC {
+				t.Fatalf("fired with %v, %v after the call", got, got.Sub(a))
+			}
+		default:
+			t.Fatalf("has not fired %v after the call", c.Now().Sub(a))
 		}
 	})
 	t.Run("time does not go back", func(t *testing.T) {
@@ -67,5 +90,11 @@ func TestFakeMovesOnlyWhenTold(t *testing.T) {
 	f.Advance(time.Minute)
 	if got := f.Now().Sub(start); got != time.Minute {
 		t.Fatalf("moved %v", got)
+	}
+	if z := f.Now().Location(); z != time.UTC {
+		t.Fatalf("starts in the zone %v", z)
+	}
+	if f.Set(start); !f.Now().Equal(start) || f.Now().Location() != time.UTC {
+		t.Fatalf("set to %v, it says %v", start, f.Now())
 	}
 }
