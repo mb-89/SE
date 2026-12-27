@@ -132,16 +132,16 @@ question OP1: You send a result back. Must you approve again the designs that bu
 
 ## PG8 Process view (2568)
 
-*in the backlog, 120 words*
+*in the backlog, 117 words*
 
 **What it is.** One page with all chapters and steps of your project, each with its state.
 
 **What changes for you.**
 
-- You ask the agent for it. It shows that moment, and counts changes not yet on GitHub.
+- You ask the agent for it. It counts changes not yet on GitHub.
 
-**What you decide.** Nothing now. Once you tried one chapter through its issues, an agent shows you the page and asks the question below. After a yes an agent brings it in and you judge the result; a no deletes it.
+**What you decide.** Nothing now. After you tried one chapter through its issues, an agent shows you the page and asks the question below. On a yes, you judge the result.
 
 choice CH1: You approve a chapter in its issue (F61.d). | Buttons here | One way for every yes
 
-question OP1: Do you want this page? | Without it, you get words in the chat. | `yes` or `no`: your view | Look at it first.
+question OP1: Do you want this page? | Without it: words in the chat. With it: 260 to 380 MB, once per computer or cloud session. | `yes` or `no`: no deletes it | Look at it first.
