@@ -167,7 +167,7 @@ func TestPendingOnlyShrinks(t *testing.T) {
 		}
 		got = append(got, p.Commands...)
 	}
-	want := slices.Concat([]string{"hook", "step <id>", "the table of the settings"}, slices.Collect(maps.Keys(commands())))
+	want := slices.Concat([]string{"hook", "step <id>", "the table of the settings"}, slices.Collect(maps.Keys(commands())), slices.Collect(maps.Keys(internalStarts())))
 	reg, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)

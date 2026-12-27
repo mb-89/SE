@@ -813,7 +813,7 @@ Installation; review: person
 | IN1.2 | Dependencies from official sources | port | Install every dependency through winget or apt, PowerShell 7 included. | dependency install | IN1.1 | IF2.a, Q7, Q2, IF10 | 31 |
 | IN1.3 | Later runs | feature | Skip installed dependencies silently; upgrade after confirmation. | later runs | IN1.2 | F1.c, IF2.b | 35 |
 | IN1.4 | Untested systems | feature | Warn at start on a system the release was not tested on. | system warning | IN1.1 | F1.d | 60 |
-| IN1.5 | Updates and downgrades | feature | Announce new versions; update only on setup upgrade; warn before a downgrade. | update rules | IN1.3 | F1.e | 60 |
+| IN1.5 | Updates and downgrades | feature | Announce new versions; update only when the person asks (`se update` or `RUNME update`); warn before a downgrade. | update rules | IN1.3 | F1.e | 60 |
 | IN1.6 | Project version and replay | port | Record the project's SE version and replay template changes on yes. | version record and replay | IN1.3, PS2.1, MSG1.2 | Q6, DEC-4e, F4.d | 44 |
 | IN1.7 | Uninstall | feature | Remove what no other program uses and name each leftover. | uninstall | IN1.2, AB1.1 | F17.a, F17.b, F17.c, IF2.c | 61 |
 | IN1.8 | Components | feature | Install, remove, list, repair and upgrade components. | component setup | IN1.3, ST1.6 | Q17.a, Q17.b, Q17.c | 61 |

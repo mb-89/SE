@@ -19,7 +19,7 @@ func startSettings(f sio.Files, h sio.Hub, c sio.Clock) (follow func() error, st
 	if err != nil {
 		return nil, func() {}
 	}
-	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings()}
+	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OwnSettings()}
 	if stop, err = s.Serve(c); err != nil {
 		return nil, func() {}
 	}

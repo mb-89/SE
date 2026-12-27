@@ -126,18 +126,6 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 	return r.Steps(nil), nil
 }
 
-// ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its
-// steps pick: the project's own process, else the installed one.
-func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
-	project, err := ModelFiles(f)
-	if err != nil || len(project) == 0 {
-		return InstalledGuidance(SizeOf(f, g))
-	}
-	m, fs := Load(project)
-	r, _ := Resolve(m, processfiles.Guidance) // a note that this process does not use is no fault of the project
-	return r, fs
-}
-
 // ModelFile says whether the path p of the project is a file of its process model.
 func ModelFile(p string) bool { return path.Dir(p) == ModelDir && path.Ext(p) == ".cue" }
 

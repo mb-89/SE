@@ -62,7 +62,7 @@ func Hook(t testing.TB, x sio.IO, event string) (code int, out, errs string, log
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OldSettings()}
+	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: app.OwnSettings()}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)

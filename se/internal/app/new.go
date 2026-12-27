@@ -36,7 +36,7 @@ func newProject(x sio.IO, args map[string]any) cli.Answer {
 		a.Result = strings.Replace(a.Result, "new SE project ", "new module repository ", 1)
 	}
 	if a.Kind == cli.Done {
-		_ = checks.First(withCalls(x), checks.SmallTree)
+		_ = checks.First(WithCalls(x), checks.SmallTree)
 		derived(x)
 	}
 	return a
