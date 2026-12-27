@@ -27,6 +27,7 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 | Branch, commit | What it is | Tested | Choices taken, and what the build found | How it goes in |
 | --- | --- | --- | --- | --- |
 | `provisional/2610-now`, `f9f7c9ed5` | An agent keeps its small scripts and their results in the project (#2610) | 1499 chosen by impact, 1436 passed, 62 not run, 1 failed under load and passed alone twice; no real agent | A kept script could stop every push: SE leaves the folder out of the tests now. `se push` names only three files that are not committed. Nothing looks for private words until #2902 | A yes to #2610, then a claim and a hand-in; `prelim/round/2610-result.md` there. In a join with merge-test: `docs/scripts/` out of isProgram |
+| `provisional/2903-now`, `986e7fe70` | Retros stay out of version control (#2903) | 1546 chosen by impact, 1486 passed, 0 failed, 60 not run; no live session | A commit in one line with the making of the file, and a merge, pass the guard; `se push` stops them. An old retro stops a release. The rule keeps the number chk-100: #2524 and #2916 name it too, the later one renumbers | A yes to #2903, then a claim and a hand-in; `prelim/round/2903-result.md` there |
 
 ## Texts
 
