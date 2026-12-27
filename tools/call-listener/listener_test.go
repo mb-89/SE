@@ -279,10 +279,13 @@ func TestStereoMixAndALostDevice(t *testing.T) {
 			t.Errorf("the call on %s: its device is recorded: %v", call, both)
 		}
 	}
-	e := &echoes{person: said(440, 1, true), gain: 1.3, played: make([]int16, after*channels)}
-	s := &fake{ds: board(), mic: "hmic", call: "hear", echo: e}
-	if code, _, errs := call(s, "start"); code != 2 || !strings.Contains(errs, errLoop) || !strings.Contains(errs, "mute") {
-		t.Errorf("an echo without end: %d %q", code, errs)
+	// An echo without end: the remedy fits the device where the tool plays. The one of the call is not to be muted.
+	for at, remedy := range map[string]string{"hear": "mute \"Lautsprecher", "speaker": "hear the call on headphones"} {
+		e := &echoes{person: said(440, 1, true), gain: 1.3, played: make([]int16, after*channels)}
+		s := &fake{ds: board(), mic: "hmic", call: at, echo: e}
+		if code, _, errs := call(s, "start"); code != 2 || !strings.Contains(errs, errLoop) || !strings.Contains(errs, remedy) {
+			t.Errorf("an echo without end, the call on %s: %d %q", at, code, errs)
+		}
 	}
 	near := &part{name: "Headset", from: &recording{hz: 1, each: steady(480), fails: 3}}
 	var l lost

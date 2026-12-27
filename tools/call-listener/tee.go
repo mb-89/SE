@@ -106,18 +106,19 @@ type sink interface {
 }
 
 // howl notices an echo without end. What the tool plays aloud comes back through the microphone, and each time louder, until
-// the microphone is at its limit and stays there. A voice does not do that: it has a pause within seconds. An echo that comes
-// back quieter ends by itself; one that a program of the microphone holds down is not noticed.
+// the microphone is at its limit and stays there. A voice does not do that, also when the microphone is much too loud: it is
+// quiet between two syllables. An echo that comes back quieter ends by itself; one that a program of the microphone holds down
+// is not noticed.
 type howl struct{ frames, peak, blocks int }
 
-// howls is how long the microphone stays at its limit: 3 seconds, in blocks of 100 ms.
-const howls = 30
+// howls is how long the microphone stays at its limit, above three quarters of the scale: 5 seconds, in blocks of 20 ms.
+const howls = 250
 
 func (h *howl) hears(near []int16) bool {
 	for _, s := range near {
 		h.peak = max(h.peak, int(s), -int(s))
 	}
-	if h.frames += len(near) / channels; h.frames < rate/10 {
+	if h.frames += len(near) / channels; h.frames < rate/50 {
 		return false
 	}
 	h.blocks++
@@ -144,6 +145,8 @@ type part struct {
 	name string
 	from source
 	q    queue
+	// aloud says that the tool plays on a speaker, so what it plays can come back into this source
+	aloud bool
 }
 
 // play plays the mix of near and far into out, one turn for each tick, until stop closes, a device ends or
@@ -169,7 +172,7 @@ func play(near, far *part, into string, out sink, tick <-chan time.Time, stop <-
 		n, err := out.room()
 		if err == nil && n > 0 {
 			mine := near.q.take(n)
-			if h.hears(mine) {
+			if near.aloud && h.hears(mine) {
 				return errEcho
 			}
 			err = out.write(mix(mine, far.q.take(n)))
@@ -189,6 +192,7 @@ type setup struct {
 	into      device
 	records   string // the recording device to select in the dictation app
 	nearOnly  bool   // the other side is in the recording device already
+	aloud     bool   // the tool plays on a speaker or on headphones, and not into a cable
 	say       []string
 }
 
@@ -226,6 +230,7 @@ func plan(ds []device, w wish, mic, call string) (s setup, err error) {
 	if s.records == "" {
 		s.records = "\"" + rec.name + "\""
 	}
+	s.aloud = kind == stereoMix
 	switch {
 	case s.mic.id == rec.id && rec.id != "":
 		return s, loop("the microphone \""+s.mic.name+"\" is the device that the mix goes to, so it would hear itself without end",
@@ -247,8 +252,11 @@ func loop(what, remedy string) fault { return fault{errLoop, what, remedy} }
 
 // echo is the fault of an echo without end during the call.
 func (s setup) echo() fault {
-	return loop("\""+s.mic.name+"\" was at its limit for 3 seconds without a pause, as when it hears \""+s.into.name+"\" again and again, so it stopped",
-		"mute \""+s.into.name+"\" in Windows, plug something into the headphone jack, or use a virtual cable; then start again")
+	remedy := "mute \"" + s.into.name + "\" in Windows, plug something into the headphone jack, or use a virtual cable; then start again"
+	if s.nearOnly { // the person hears the call there
+		remedy = "hear the call on headphones or on a headset that is not on this sound card, or use a virtual cable; then start again"
+	}
+	return loop("\""+s.mic.name+"\" was at its limit for 5 seconds without a pause, as when it hears \""+s.into.name+"\" again and again, so it stopped", remedy)
 }
 
 // route gives the way that start takes: a virtual cable that is ready before Stereo Mix, for it makes no sound. With none

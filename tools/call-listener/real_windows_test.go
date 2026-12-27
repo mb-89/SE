@@ -15,7 +15,7 @@ import (
 )
 
 // These tests need a Windows computer with sound and a way that is ready (se tool call-listener check). A person runs them:
-// the variable SE_AUDIO is 1, then se test tools/call-listener.
+// the README of the tool has the commands. The variable SE_AUDIO is 1.
 
 func withSound(t *testing.T) *core {
 	t.Helper()

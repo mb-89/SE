@@ -438,18 +438,67 @@ func TestAnEchoWithoutEndStops(t *testing.T) {
 		person func(from, to int) []int16
 		gain   float64
 		far    source
+		aloud  bool // the tool plays on a speaker; else into a virtual cable, which nobody hears
 		stops  bool
 	}{
-		{"it comes back louder", short, 1.3, nil, true},
-		{"it comes back louder, with a voice of the others", short, 1.3, &recording{hz: 700, words: true, each: steady(480)}, true},
-		{"it comes back quieter", short, 0.7, nil, false},
-		{"the person shouts, in words", said(440, 4, true), 0, nil, false},
-		{"loud music of the others, and nobody speaks", quiet, 0, loudly{&recording{hz: 700, each: steady(480)}}, false},
+		{"it comes back louder", short, 1.3, nil, true, true},
+		{"it comes back louder, with a voice of the others", short, 1.3, &recording{hz: 700, words: true, each: steady(480)}, true, true},
+		{"it comes back quieter", short, 0.7, nil, true, false},
+		{"a virtual cable plays nothing aloud", said(440, 8, false), 0, nil, false, false},
+		{"the person shouts, in words", said(440, 4, true), 0, nil, true, false},
+		{"the microphone is much too loud, and the person speaks without a pause", syllables, 0, nil, true, false},
+		{"loud music of the others, and nobody speaks", quiet, 0, loudly{&recording{hz: 700, each: steady(480)}}, true, false},
 	} {
 		e := &echoes{person: c.person, gain: c.gain, played: make([]int16, after*channels)}
-		err := turns(t, 3000, &part{name: "Mikrofon", from: e}, &part{name: "Headset", from: c.far}, e) // 30 seconds
+		err := turns(t, 3000, &part{name: "Mikrofon", from: e, aloud: c.aloud}, &part{name: "Headset", from: c.far}, e) // 30 seconds
 		if errors.Is(err, errEcho) != c.stops || !c.stops && err != nil {
 			t.Errorf("%s: %v", c.what, err)
+		}
+	}
+}
+
+// syllables is a voice far above the scale, with 4.5 syllables a second, 60 ms of quiet between two, and no other pause.
+func syllables(from, to int) []int16 {
+	out := said(440, 1, false)(from, to)
+	for i := range out {
+		if (from+i/channels)%(rate*2/9) < rate*6/100 {
+			out[i] = 0
+		}
+		out[i] = int16(max(min(40*int(out[i]), math.MaxInt16), math.MinInt16))
+	}
+	return out
+}
+
+// The limit is 5 seconds above three quarters of the scale, and one quiet moment starts it anew.
+func TestTheLimitOfAnEcho(t *testing.T) {
+	loud := func(level int16, ms int) []int16 {
+		out := make([]int16, rate/1000*ms*channels)
+		for i := range out {
+			out[i] = level
+		}
+		return out
+	}
+	heard := func(blocks ...[]int16) bool {
+		var h howl
+		over := false
+		for _, b := range blocks {
+			for len(b) > 0 {
+				n := min(len(b), 480*channels)
+				over = h.hears(b[:n]) || over
+				b = b[n:]
+			}
+		}
+		return over
+	}
+	for what, c := range map[string]struct{ got, want bool }{
+		"4.9 seconds":                {heard(loud(knee+1, 4900)), false},
+		"5 seconds":                  {heard(loud(knee+1, 5000)), true},
+		"5 seconds, below the scale": {heard(loud(-knee-1, 5000)), true},
+		"three quarters":             {heard(loud(knee, 9000)), false},
+		"a quiet moment":             {heard(loud(knee+1, 4900), loud(0, 40), loud(knee+1, 4900)), false},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s: %v", what, c.got)
 		}
 	}
 }

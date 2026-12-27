@@ -215,7 +215,7 @@ func start(m machine, w wish, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	near := &part{name: p.mic.name}
+	near := &part{name: p.mic.name, aloud: p.aloud}
 	far := &part{name: p.call.name}
 	if near.from, err = s.record(p.mic); err != nil {
 		return refusal(p.mic.name, err)

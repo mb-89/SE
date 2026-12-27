@@ -34,11 +34,17 @@ se tool call-listener start --mic headset --call headset --into "cable input"
     microphone beside it hears both again, and that echoes without end. Mute that speaker, or plug something into its jack.
   - The call plays on the same sound card: you hear your own voice there. On headphones it stays there; on a speaker the others
     hear an echo. A USB headset with the speaker muted, or a virtual cable, avoids it.
-- When your microphone is at its limit for 3 seconds without a pause, `start` ends by itself: that is an echo without end. It
-  does not notice a quieter echo, such as one that the call app or the driver of the microphone holds down.
+- With Stereo Mix, `start` ends by itself when your microphone is at its limit for 5 seconds without a pause: that is an echo
+  without end. It does not notice a quieter echo, such as one that the call app or the driver of the microphone holds down.
 - A stop, a crash or a killed process leaves nothing to repair, for the tool changes no default device and no level.
 
 ## Try it on your computer
 
 The tests run in memory on every system. Two of them need a Windows computer with sound, and a way that is ready. In a
-clone of SE, set the variable `SE_AUDIO` to 1 and run `se test tools/call-listener`.
+clone of SE, in PowerShell:
+
+```
+cd tools\call-listener
+$env:SE_AUDIO = "1"
+go test -count=1 -v -run TestReal .
+```
