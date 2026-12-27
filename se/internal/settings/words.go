@@ -588,8 +588,12 @@ func Question(project string, c Change) string {
 	if c.Scope == FromProject {
 		place = "the project " + project
 	}
-	return "Set " + c.Key + " from " + old + " to " + c.Value + " for " + place + "?"
+	return "Set " + c.Key + " from " + old + " to " + c.Value + " for " + place + "?" + only
 }
+
+// only ends the question in SE's own words. The agent can say before it that the answer will mean something more; this is
+// what the person reads last.
+const only = " A yes does this and nothing else."
 
 // showable says whether the names in the question read as what they are.
 func showable(project string, c Change) bool {

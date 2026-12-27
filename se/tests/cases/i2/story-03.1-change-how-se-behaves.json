@@ -198,7 +198,7 @@
   "want": {
    "stdout_contains": [
     "no plain order",
-    "Set guard.git.force-push from block to off for the project p?"
+    "Set guard.git.force-push from block to off for the project p? A yes does this and nothing else."
    ],
    "stdout_not_contains": [
     "guard.git.force-push: {"
@@ -270,7 +270,7 @@
   "want": {
    "stdout_contains": [
     "cfg set",
-    "Set guard.git.force-push from block to off for the project p?"
+    "Set guard.git.force-push from block to off for the project p? A yes does this and nothing else."
    ],
    "stdout_not_contains": [
     "guard.git.force-push: {"
@@ -343,7 +343,7 @@
   "want": {
    "stdout_contains": [
     "guard.git.force-push: {value: \"off\"",
-    "yes (to: Set guard.git.force-push from block to off for the project p?",
+    "yes (to: Set guard.git.force-push from block to off for the project p? A yes does this and nothing else.",
     "the way back: Set guard.git.force-push to block for the project p"
    ]
   },

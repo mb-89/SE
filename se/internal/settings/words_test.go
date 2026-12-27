@@ -151,7 +151,7 @@ func (c *chat) asks(key, value, scope string) {
 		c.t.Fatalf("got %v; want a refusal cfg-006", err)
 	}
 	q := question(key, value, scope)
-	whole := strings.TrimSuffix(q, "p?") + "/p?" // where SE does not know yet where the session stands
+	whole := strings.TrimSuffix(q, "p?"+only) + "/p?" + only // where SE does not know yet where the session stands
 	if strings.Count(r.Remedy, "?") != 1 || !strings.HasSuffix(r.Remedy, q) && !strings.HasSuffix(r.Remedy, whole) {
 		c.t.Errorf("the remedy is %q; want the one question %q", r.Remedy, q)
 	}

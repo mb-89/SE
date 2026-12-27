@@ -1,7 +1,6 @@
 package main
 
 import (
-	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -21,26 +20,7 @@ import (
 // newWords gives the ear for what a person types in the chats of this daemon (settings.Words).
 func newWords() *settings.Words {
 	return &settings.Words{Read: harness.Lines, Wait: func() { <-clock.Real{}.After(100 * time.Millisecond) },
-		Folder: func(record, cwd string) string { return realPath(harness.SessionFolder(record, cwd)) }, Land: landOf, ID: folderIDs()}
-}
-
-// folderIDs gives a number to each folder, the same one for the same folder at another path; a new one for a path with none.
-func folderIDs() func(dir string) int {
-	var mu sync.Mutex
-	var seen []os.FileInfo
-	return func(dir string) int {
-		mu.Lock()
-		defer mu.Unlock()
-		fi, err := os.Stat(filepath.FromSlash(dir))
-		if err != nil {
-			return -1
-		}
-		if i := slices.IndexFunc(seen, func(o os.FileInfo) bool { return os.SameFile(o, fi) }); i >= 0 {
-			return i
-		}
-		seen = append(seen, fi)
-		return len(seen) - 1
-	}
+		Folder: func(record, cwd string) string { return realPath(harness.SessionFolder(record, cwd)) }, Land: landOf, ID: files.IDs()}
 }
 
 // realPath gives a folder with no link in its path, with slashes; "" stays.

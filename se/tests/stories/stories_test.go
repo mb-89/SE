@@ -374,7 +374,7 @@ func TestStory31AboveSeveralCheckouts(t *testing.T) {
 	in := func(dir, value string, fails bool) Act {
 		return Act{Tool: "Bash", Input: map[string]any{"command": "cd " + dir + " && se cfg set " + key + " " + value + " --project --why x"}, Fails: fails}
 	}
-	const question = "Set " + key + " from block to off for the project SE?"
+	const question = "Set " + key + " from block to off for the project SE? A yes does this and nothing else."
 	for name, c := range map[string]struct {
 		projects []string
 		turns    []Turn

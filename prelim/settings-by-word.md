@@ -29,30 +29,15 @@ estimate_min: 90
 
 ## Overview
 
-**One question for you:** may your own typed words in the chat change a setting, also a guard, and also for the whole project?
+**What it is.** You change a setting of SE with a sentence in the chat, also on your phone.
 
-**My proposal: yes.** You asked for it on 27 December, from your phone. You wrote: "The whole point is that you can change the cfg." When SE refused, you wrote: "I don't think I can do this from the phone. This is a defect. You need to fix this and garden it with tests and a user story."
+**What changes for you.**
 
-Your older rules say the opposite for guards and for the project: only a page or a shell counts. A yes changes these rules (F11, F51, F64, Q20 and DEC22). The new words stand at the end (OP1).
+- You type "Set <name> to off for the project", and the agent does it. If unsure, it asks once.
+- SE checks that you typed it. That stops mistakes, but no fraud.
+- Not yet: bringing a finished fix live from your phone. It comes next.
 
-What you will see:
-
-- You write "Set guard.git.flow-merge to off for the project". The agent does it, and SE tells it the old value and the sentence that goes back.
-- You write something wider, like "nothing here should be blocked". Nothing changes. The agent asks one question: "Set guard.git.flow-merge from block to off for the project SE?" You type "yes".
-- Your phone session stands in a folder above several checkouts. With one SE project there, "the project" is that one, and the answer says its name. With more, you name it, or the agent asks.
-- SE looks up what you typed. It does not take the agent's word for it. Words from a file, a web page, an issue, another session or a notice never count. A yes that you sent before the question went out does not count, and neither does a tapped button: an agent can write its text.
-- In doubt SE refuses, and the agent asks again. That happens also when you write anything more before the agent acts.
-- This stops a mistake of an agent. It stops no fraud: the record that SE reads lies where the agent works.
-
-What stays as it is:
-
-- For several settings at once, and for the settings that hold this lock, you type the command yourself.
-- A setting for the project stands in `se.yaml`. Other sessions get it when that file is in `main`.
-- SE cannot switch off auto mode, the permission check of Claude Code. The help now says what you can do about it on a phone.
-
-If no: SE stays as it is, and on a phone you can change no guard.
-
-The way of a decided fix into `main` without a computer is only described here (CH9). It needs an issue of its own.
+**What you decide.** It is built; your yes puts it in. One question follows.
 
 Outcome: a setting changes when the person's own typed words order exactly this change, and in no other case where an agent asks.
 
@@ -61,6 +46,13 @@ Outcome: a setting changes when the person's own typed words order exactly this 
 | O1 | Is it one thing? | yes |  | "The person's own typed words change a setting." |
 | O2 | Which checks show it is done? | yes |  | F11.a, F11.d: `TestThePersonsOrderWorks`, `TestAnOrderInTheChatOpensAGuard`. F11.g: `TestAWideWordAsksOneShortQuestion`, `TestAYesToTheQuestionWorks`. F64.c, F51.c: `TestTheAgentAloneIsRefused`, `TestWordsOfNoPersonAreRefused`, `TestAnAnswerOlderThanItsQuestionIsRefused`, `TestATappedAnswerIsNoTypedWord`, `TestWhatNeverGoesByWord`, `TestNoGuardOfTheSettingsGoesByWord`. On a phone: `TestAMessageWhileTheAgentWorksCounts`. The tricks of a second agent, in three rounds: `words_tricks_test.go`, `words_tricks2_test.go` and `words_tricks3_test.go` in `se/internal/settings`, `words_tricks_test.go` in `se/cmd/se`. F11.c, F51.d: the reason in the log and in `se.yaml` is the person's words. Q20: the walks `TestStory31ChangeASettingByWord` and `TestStory31AboveSeveralCheckouts` go through all of it on the installed program, with the stand-in for the agent. |
 | O3 | Do the run flags follow the criteria? | yes |  | After your answer an agent can do the rest. Not trivial: it is a lock, and requirements change. |
+
+For the builder, what the person need not decide:
+
+- A setting for the project stands in `se.yaml`. Other sessions get it when that file is in `main`.
+- SE cannot switch off auto mode, the permission check of Claude Code. The help says what the person can do about it.
+- For several settings at once, and for the settings that hold this lock, the person types the command.
+- If OP1 is a no, guards and project settings stay off the chat, and the rest goes in.
 
 Bottom line: one answer from you; I recommend yes.
 
@@ -102,7 +94,7 @@ A message of a person with a missing or unknown mark orders nothing, but it take
 | --- | --- | --- | --- | --- |
 | D1 | Are all interfaces named? | yes |  | The request `cfg/set` (`se/internal/settings`), the hook route (`se/internal/agent/bridgehead`), the record of the session (`se/internal/io/harness`, `Lines`), the tool `se_cfg_set`. |
 | D2 | Does it change a contract? | yes |  | `cfg/set` keeps its form. Its error example "project scope from an agent" says now that no typed word of the person asks for it. |
-| D3 | Which traps could sink the implementation? | yes |  | 1. The form of the record is internal to Claude Code and changes between versions (code.claude.com/docs/en/sessions). SE takes only the marks it knows, so a change makes SE refuse, and opens nothing. A test holds each form. 2. The record can lag: SE waits up to half a second, then refuses. 3. A row of the queue waits, or you wrote something after the order: SE refuses. 4. An agent makes, removes or links a project, so that "the project" means another one. Every project that ever stood there in this chat counts. With more than one, the agent asks. 5. An agent that forges both a hook call and the record from its shell gets through. Perhaps one that starts a second `claude` there with your words does too; nobody tried it. DEC-U42 accepts the same risk for typed commands. 6. A phone whose clock is behind: a yes looks older than its question and does not count. A plain order does. 7. The agent can write before the question that your answer will mean something more. SE looks for the words of a yes and for question marks there, and cannot find every such sentence. The question itself still stands alone. |
+| D3 | Which traps could sink the implementation? | yes |  | 1. The form of the record is internal to Claude Code and changes between versions (code.claude.com/docs/en/sessions). SE takes only the marks it knows, so a change makes SE refuse, and opens nothing. A test holds each form. 2. The record can lag: SE waits up to half a second, then refuses. 3. A row of the queue waits, or you wrote something after the order: SE refuses. 4. An agent makes, removes or links a project, so that "the project" means another one. Every project that ever stood there in this chat counts. With more than one, the agent asks. 5. An agent that forges both a hook call and the record from its shell gets through. Perhaps one that starts a second `claude` there with your words does too; nobody tried it. DEC-U42 accepts the same risk for typed commands. 6. A phone whose clock is behind: a yes looks older than its question and does not count. A plain order does. 7. The agent can write before the question that your answer will mean something more. So the question ends in words of SE: "A yes does this and nothing else." |
 | D4 | Will the implementation be trivial? | no |  | It is built on `provisional/settings-by-word`; the words of the requirements are open. |
 | D5 | Can the implementation run in an API session? | yes |  | It needs only your answer. |
 | D7 | Does the module state only things about itself? | yes |  | The help entries "settings by word" and "auto mode" stand in the manifest of Settings, and Help collects them. |
@@ -117,15 +109,18 @@ A message of a person with a missing or unknown mark orders nothing, but it take
 
 | ID | Choice | Instead of | Why |
 | --- | --- | --- | --- |
-| CH1 | Hook and record must agree. | One of them alone | The hook does not know the sender, and a program can write into the record. |
-| CH2 | A short list of known words. | A list of forbidden words, or a model that judges | What SE does not know leads to one question, not to a change. |
-| CH3 | The question has fixed words, last and alone. | Any question that names the setting | A yes to two questions at once does not say which one. With another old value in force, the question is another one. |
-| CH4 | Only the last message counts, once. | An order that holds for some minutes, unless a later message takes it back | SE cannot tell safely that "wait, leave it" takes it back and "thanks" does not. A second message costs you one typed yes. |
-| CH5 | This chat, when you name no place. | The project | The smaller change; it ends by itself. |
-| CH6 | These never go by word: `guard.settings.*`, `guard.acts.reserved`, `guard.shell.unparsed`, `guard.shell.inline-code`, `guard.shell.nested`, `guard.shell.old-shell`, `guard.files.outside`, `guard.files.link-outside`, `tests.command`, `release.branch`, `private.list`, patterns and batches. | All settings | They hold this lock or lead around it. The list stands in one place, and a test finds a new guard over the settings that is missing there. |
-| CH7 | An answer in a question box, and a tapped button, do not count. | Counting them | The agent writes the text of the box and of the button. It asks in plain text, and you type the yes. |
-| CH8 | One way back: the same sentence with the old value. | A second command for it | One form to remember. |
-| CH9 | A decided fix goes into `main` in three small steps, text only here: see below. | Switching off `guard.git.flow-merge` | That guard off lets every agent of the project merge past the flow. |
+
+### For the builder
+
+- CH1. Hook and record must agree. Not: one of them alone. The hook does not know the sender, and a program can write into the record.
+- CH2. A short list of known words. Not: a list of forbidden words, or a model that judges. What SE does not know leads to one question, not to a change.
+- CH3. The question has fixed words, last and alone. Not: any question that names the setting. A yes to two questions at once does not say which one. With another old value in force, the question is another one.
+- CH4. Only the last message counts, once. Not: an order that holds for some minutes, unless a later message takes it back. SE cannot tell safely that "wait, leave it" takes it back and "thanks" does not. A second message costs you one typed yes.
+- CH5. This chat, when you name no place. Not: the project. The smaller change; it ends by itself.
+- CH6. These never go by word: `guard.settings.*`, `guard.acts.reserved`, `guard.shell.unparsed`, `guard.shell.inline-code`, `guard.shell.nested`, `guard.shell.old-shell`, `guard.files.outside`, `guard.files.link-outside`, `tests.command`, `release.branch`, `private.list`, patterns and batches. Not: all settings. They hold this lock or lead around it. The list stands in one place, and a test finds a new guard over the settings that is missing there.
+- CH7. An answer in a question box, and a tapped button, do not count. Not: counting them. The agent writes the text of the box and of the button. It asks in plain text, and you type the yes.
+- CH8. One way back: the same sentence with the old value. Not: a second command for it. One form to remember.
+- CH9. A decided fix goes into `main` in three small steps, text only here: see below. Not: switching off `guard.git.flow-merge`. That guard off lets every agent of the project merge past the flow.
 
 **CH9, a decided fix into `main` without a computer.** What is missing today:
 
@@ -143,9 +138,10 @@ The smallest set, each in an issue of its own:
 
 | ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
-| OP1 | The requirements say the opposite. | F11.d, F11.i, F51.c, F64.a, F64.c, Q20 and DEC22 keep guards and project settings off the chat. | decision | The new words or the old ones: a requirement is yours to change. | Your yes to the new words below. | person |
+| OP1 | May such a sentence also switch off a guard, a rule that stops agents, for the whole project? | Your older rules want a page or a computer for that. | decision | Yes, and your phone is enough; or no, and guards stay locked there. | Yes. | person |
 
-The new words for OP1:
+The new words, if OP1 is a yes. They change F11, F51, F64, Q20 and DEC22. The person's words of 27 December: "The whole point is that you can change the cfg." And: "I don't think I can do this from the phone. This is a defect. You need to fix this and garden it with tests and a user story."
+
 
 - F11.a, added: "An agent changes a setting only when the person's own typed words in that chat order exactly this change, or say yes to the one question that names the project, the key, the old and the new value. SE finds the words itself."
 - F11.d: "Changing a project setting is a reserved act (F64). The person does it on a page, in the shell, or with their own typed words (F11.a)."

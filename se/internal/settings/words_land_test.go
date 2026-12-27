@@ -52,7 +52,7 @@ func TestAnOrderAboveOneProject(t *testing.T) {
 // Above several projects a word that names none leads to the question, which names the project, the key, the old value and
 // the new one. A yes covers these. A word that names the project needs no question.
 func TestAnOrderAboveSeveralProjects(t *testing.T) {
-	const q = "Set " + guardKey + " from block to off for the project SE?"
+	const q = "Set " + guardKey + " from block to off for the project SE?" + only
 	c := inSE(t, theOne, another)
 	c.types("Set " + guardKey + " to off for the project")
 	if r := c.remedied(guardKey, "off", FromProject); !strings.HasSuffix(r, ": "+q) {
@@ -75,7 +75,7 @@ func TestAnOrderAboveSeveralProjects(t *testing.T) {
 	c.remedied(guardKey, "off", FromProject)
 	c = inSE(t, theOne, another)
 	c.types("switch off " + guardKey) // the chat setting stands in a project too
-	if r := c.remedied(guardKey, "off", FromSession); !strings.HasSuffix(r, "for this chat in SE?") {
+	if r := c.remedied(guardKey, "off", FromSession); !strings.HasSuffix(r, "for this chat in SE?"+only) {
 		t.Errorf("the remedy is %q; want the question for the chat in SE", r)
 	}
 }

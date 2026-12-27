@@ -75,7 +75,7 @@ holds until you change it back.
 
 "The project" is the one that your session stands in. A cloud session can stand in a folder above several checkouts. With
 one SE project there, it is that one, and the answer says its name. With more, name it ("for the project rig"), or the
-agent asks. The question names the project, the setting, the old value and the new one, and your yes covers these.
+agent asks. The question names the project, the setting, the old value and the new one, and your yes covers these and nothing else.
 
 Some things never go this way: several settings at once, and a value of more than one word. The settings that hold this
 lock do not either, such as `guard.settings.files`. For all of them you type the command.
