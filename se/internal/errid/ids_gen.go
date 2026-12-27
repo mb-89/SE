@@ -699,6 +699,8 @@ const (
 	StepOutputSays known = "prc-001"
 	// StepOutputTemplate: Each output of a step has the step's template, so that SE can check it.
 	StepOutputTemplate known = "prc-007"
+	// SystemUntested: The tests of SE ran on certain systems only. On another one, or another version of one, SE says so once in each project, and work goes on. A release does not wait for it.
+	SystemUntested known = "chk-100"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
 	TemplatesFrozenEdited known = "itm-010"
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
@@ -899,6 +901,7 @@ func Rules() []Entry {
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: SystemUntested, Name: "system.untested", Level: "warning", Expects: "the release of SE was tested on this system"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

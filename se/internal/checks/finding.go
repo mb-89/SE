@@ -26,7 +26,7 @@ const (
 func OwnFault(rule string) bool {
 	switch rule {
 	case string(errid.ToolMissing), string(errid.FormatMissing), string(errid.LogGap), string(errid.TrailerStep),
-		string(errid.SeFailed), string(errid.TestNotRun), string(errid.SetupBroken), string(errid.TestOs):
+		string(errid.SeFailed), string(errid.TestNotRun), string(errid.SetupBroken), string(errid.TestOs), string(errid.SystemUntested):
 		return true
 	}
 	return false

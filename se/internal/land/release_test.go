@@ -10,6 +10,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -131,6 +132,17 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
 		t.Fatalf("tags %v", tags)
+	}
+}
+
+// F1.d: the warning of a system that nobody tested stops no release: its suite runs on that system now.
+func TestReleaseOnAnUntestedSystem(t *testing.T) {
+	x, _, _, _ := releaseWorld(t)
+	if err := checks.Apply(x, []api.Finding{{Rule: string(errid.SystemUntested), Path: "system/linux Debian 13", Severity: "warning", Cause: "SE runs on Debian 13", Remedy: "none"}}); err != nil {
+		t.Fatal(err)
+	}
+	if a, out := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
+		t.Fatalf("got %+v\n%s", a, out)
 	}
 }
 
