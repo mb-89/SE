@@ -3,8 +3,10 @@ package install
 import (
 	"errors"
 	"regexp"
+	"strings"
 
 	sio "se/internal/io"
+	"se/internal/io/releases"
 )
 
 // The programs that SE needs beside itself, in one table (IF2, Q7): each comes from the package manager of the system, by its
@@ -19,6 +21,7 @@ type dep struct {
 	min         string   // the lowest version that does
 	used        string   // what uses it, and so what a removal breaks (C21)
 	shared      bool     // other programs of the person can use it by now, so it goes only on a yes of its own
+	page        string   // SE runs without it, so its lack stops no installation; this page has the other ways to get it
 }
 
 func dependencies() []dep {
@@ -30,7 +33,8 @@ func dependencies() []dep {
 		// (learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows).
 		{name: "pwsh", title: "PowerShell 7", winget: "Microsoft.PowerShell", probe: []string{"pwsh", "--version"},
 			at:  []string{`%LOCALAPPDATA%\Microsoft\WindowsApps\pwsh.exe`, `%ProgramFiles%\PowerShell\7\pwsh.exe`},
-			min: "7.3", used: "the shell of the agent on Windows", shared: true},
+			min: "7.3", used: "the shell of the agent on Windows", shared: true,
+			page: "https://learn.microsoft.com/powershell/scripting/install/install-powershell-on-windows"},
 	}
 }
 
@@ -89,7 +93,7 @@ func names(ds []dep) []string {
 var aVersion = regexp.MustCompile(`\d+\.\d+(\.\d+)?`)
 
 // present gives the version of the dependency that is on the machine; "" for none: from the list of the packages, else from the
-// program itself, on the PATH and then where Windows has it.
+// program itself. It takes the newest of the one on the PATH and those where Windows has it: an old one on the PATH hides no new one.
 func present(x sio.IO, d dep) (string, error) {
 	machine, err := x.OS.Packages()
 	if err != nil {
@@ -109,23 +113,30 @@ func present(x sio.IO, d dep) (string, error) {
 			}
 		}
 	}
+	newest := ""
 	for _, p := range places {
 		if r, err := x.OS.Start(p, d.probe[1:], nil, ""); err == nil && r.Exit == 0 {
-			if v := aVersion.FindString(r.Stdout); v != "" {
-				return v, nil
+			if v := aVersion.FindString(r.Stdout); v != "" && releases.Compare(v, newest) > 0 {
+				newest = v
 			}
 		}
 	}
-	return "", nil
+	return newest, nil
 }
 
 var aVariable = regexp.MustCompile(`%(\w+)%`)
 
-// expand puts the variables into a path of Windows; "" when one is not set.
+// expand puts the variables into a path of Windows; "" when one is not set. The case of a name does not count there: the bash
+// of Git, which starts RUNME, writes PROGRAMFILES.
 func expand(p string, env map[string]string) string {
 	known := true
 	out := aVariable.ReplaceAllStringFunc(p, func(v string) string {
-		s := env[v[1:len(v)-1]]
+		s := ""
+		for k, has := range env {
+			if strings.EqualFold(k, v[1:len(v)-1]) {
+				s = has
+			}
+		}
 		known = known && s != ""
 		return s
 	})

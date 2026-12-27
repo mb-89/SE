@@ -134,17 +134,17 @@ func (l late) Start(program string, args []string, env map[string]string, dir st
 	return sio.Result{}, fmt.Errorf("%s is not there", program)
 }
 
-// What winget brought and is too old, or cannot be seen, is no success: SE says so, with what helps.
+// What the package manager brought and is too old, or cannot be seen, is no success: SE says so, with what helps.
 func TestWhatCameIsLookedAt(t *testing.T) {
 	x, o := windows(t)
 	o.Installed["Git.Git"], o.Offers[powershell] = "2.47", "7.2.0"
-	if a, _ := run(x, "", "install"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "pwsh 7.2.0 is older than 7.3") || a.Note.Remedy != "winget upgrade --id "+powershell+", then RUNME setup install" {
+	if a, _ := run(x, "", "install", "pwsh"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "pwsh 7.2.0 is older than 7.3") || a.Note.Remedy != "winget upgrade --id "+powershell+", then RUNME setup install" {
 		t.Errorf("too old: %+v", a)
 	}
 	x, o = windows(t)
 	o.Installed["Git.Git"] = "2.47"
 	x.OS = late{o, "nowhere", ""}
-	if a, _ := run(x, "", "install"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "does not answer") || !strings.Contains(a.Note.Remedy, "new terminal") {
+	if a, _ := run(x, "", "install", "pwsh"); a.Kind == cli.Done || !strings.Contains(a.Note.Cause, "does not answer") || !strings.Contains(a.Note.Remedy, "new terminal") {
 		t.Errorf("not seen: %+v", a)
 	}
 	x, l := machine(t)
@@ -154,10 +154,10 @@ func TestWhatCameIsLookedAt(t *testing.T) {
 	}
 }
 
-// IF2: with no winget the install stops and says what helps.
+// IF2: with no winget there is no Git, and SE cannot go without: the install stops and says what helps.
 func TestNoManagerRefuses(t *testing.T) {
 	x, o := windows(t)
-	o.Installed["Git.Git"], o.NoManager = "2.47", true
+	o.NoManager = true
 	if a, _ := run(x, "", "install"); a.Kind != cli.Refusal || a.Note.Cause != sio.NoManager || !strings.Contains(a.Note.Remedy, "winget") {
 		t.Errorf("%+v", a)
 	}
@@ -249,5 +249,66 @@ func TestNoHarnessSaysHow(t *testing.T) {
 				t.Errorf("%s: it installed %s", os, p)
 			}
 		}
+	}
+}
+
+// SE runs without PowerShell 7. So where it cannot come (no winget, a policy, no network), SE is installed and upgraded all the
+// same, and says what is missing and how to get it.
+func TestNoPwshStopsNoInstall(t *testing.T) {
+	for name, spoil := range map[string]func(*osdoor.Fake){
+		"no winget": func(o *osdoor.Fake) { o.NoManager = true },
+		"refused":   func(o *osdoor.Fake) { o.Fail = []string{"install " + powershell} },
+	} {
+		for _, word := range []string{"install", "upgrade"} {
+			x, o := windows(t)
+			o.Installed["Git.Git"] = "2.47"
+			spoil(o)
+			a, _ := run(x, "", word)
+			l, _ := readLock(x)
+			if a.Kind != cli.Done || l.SE == "" || l.Components["pwsh"] != (component{}) {
+				t.Errorf("%s, %s: %+v, the lock %+v", name, word, a, l)
+			}
+			if said := fmt.Sprintf("%+v", a.Warnings); !strings.Contains(said, "PowerShell 7") || !strings.Contains(said, "install-powershell-on-windows") {
+				t.Errorf("%s, %s: it does not say what is missing: %s", name, word, said)
+			}
+		}
+	}
+}
+
+// An old PowerShell 7 that stands first on the PATH hides no new one, and neither does a program that fails. Windows does not
+// look at the case of a variable's name, and the bash of Git, which starts RUNME, writes PROGRAMFILES.
+func TestTheNewestPwshCounts(t *testing.T) {
+	for _, c := range []struct {
+		name, said string
+		exit       int
+		at         string
+	}{
+		{"an old one first", "PowerShell 7.2.5\n", 0, `C:\Users\p\AppData\Local\Microsoft\WindowsApps\pwsh.exe`},
+		{"a new one first", "PowerShell 7.4.20\n", 0, ""},
+		{"a broken one first", "PowerShell 7.9.9\n", 1, `C:\Program Files\PowerShell\7\pwsh.exe`},
+	} {
+		x, o := windows(t)
+		x.Env = map[string]string{"PROGRAMFILES": `C:\Program Files`, "LOCALAPPDATA": `C:\Users\p\AppData\Local`}
+		o.Installed["Git.Git"] = "2.47"
+		o.Teach("pwsh --version", sio.Result{Stdout: c.said, Exit: c.exit})
+		if c.at != "" {
+			o.Teach(c.at+" --version", sio.Result{Stdout: "PowerShell 7.4.20\n"})
+		}
+		a, out := run(x, "", "install")
+		if l, _ := readLock(x); a.Kind != cli.Done || l.Components["pwsh"].Version != "7.4.20" || strings.Contains(out, "Go on?") {
+			t.Errorf("%s: %+v %q, the lock %+v", c.name, a, out, l.Components["pwsh"])
+		}
+	}
+}
+
+// The record of the installation follows a program that the person updates alone.
+func TestTheRecordFollowsTheMachine(t *testing.T) {
+	x, o := windows(t)
+	o.Installed["Git.Git"], o.Installed[powershell] = "2.47", "7.2.5"
+	run(x, "n\n", "install")
+	o.Installed[powershell] = "7.4.20"
+	run(x, "", "install")
+	if l, _ := readLock(x); l.Components["pwsh"] != (component{Version: "7.4.20", Source: "winget", Before: true}) {
+		t.Errorf("the lock: %+v", l.Components["pwsh"])
 	}
 }

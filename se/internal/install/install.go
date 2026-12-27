@@ -39,7 +39,7 @@ func harnesses() []string { return []string{"claude", "copilot"} }
 // harnessHow says how the person gets Claude Code (code.claude.com/docs/en/setup). SE does not install it: it needs their account.
 func harnessHow(source string) string {
 	if source == "winget" {
-		return "winget install Anthropic.ClaudeCode"
+		return "winget install Anthropic.ClaudeCode, and open a new terminal"
 	}
 	return "https://code.claude.com/docs/en/setup"
 }
@@ -411,9 +411,12 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 			ups = append(ups, p+" "+have+" -> "+want)
 			fallthrough
 		default:
-			if _, mine := s.l.Components[p]; !mine {
-				s.l.Components[p] = component{Version: have, Source: s.source, Before: true}
+			c, mine := s.l.Components[p]
+			if !mine {
+				c = component{Source: s.source, Before: true}
 			}
+			c.Version = have // the person can have updated it alone
+			s.l.Components[p] = c
 		}
 	}
 	if len(ups) > 0 {
@@ -425,9 +428,15 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 			}
 		}
 	}
+	var without []cli.Note
 	for _, d := range missing {
 		p := d.name
 		a := s.installPackage(d)
+		if a.Kind != cli.Done && d.page != "" {
+			without = append(without, cli.Note{Cause: "SE goes on without " + d.title + ": " + a.Note.Cause,
+				Remedy: "install version " + d.min + " or later (" + d.page + "), then RUNME setup install in a new terminal"})
+			continue
+		}
 		if a.Kind != cli.Done {
 			return a
 		}
@@ -483,6 +492,9 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 	withWarn := func(a cli.Answer) cli.Answer {
 		if warn != nil {
 			a = a.Warn(warn.Cause, warn.Remedy)
+		}
+		for _, n := range without {
+			a = a.Warn(n.Cause, n.Remedy)
 		}
 		return a
 	}
