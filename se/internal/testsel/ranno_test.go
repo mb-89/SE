@@ -38,18 +38,28 @@ func TestARunThatRanNothingSaysSo(t *testing.T) {
 				noTestmon(x)
 				write("fee.py", "def fee(h): return 20\n")
 			}},
-		{"no runner", "0 selected (changed: 0 files); python tests not run", []string{"--all"},
-			func(x sio.IO, _ func(p, text string), _ *string) { x.Programs.(*programs.Fake).Missing("pytest") }},
-		{"no adapter", "2 selected of 2 (changed: 1 file); 2 passed in 0 s; rust tests not run", []string{"--all"},
-			func(_ sio.IO, write func(p, text string), _ *string) { write("tests/fee.rs", "#[test]\nfn a() {}\n") }},
-		{"a language with no test", "2 selected of 2 (changed: 1 file); 2 passed in 0 s; rust tests not run", []string{"--all"},
-			func(_ sio.IO, write func(p, text string), _ *string) { write("lib/fee.rs", "fn a() {}\n") }},
-		{"no file changed", "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; 0 selected (changed: 0 files)", nil,
+		{"no runner", "0 selected (changed: 1 file); python tests not run", []string{"--all"},
+			func(x sio.IO, write func(p, text string), _ *string) {
+				x.Programs.(*programs.Fake).Missing("pytest")
+				write("fee.py", "def fee(h): return 20\n")
+			}},
+		{"no adapter", "2 selected of 2 (changed: 2 files); 2 passed in 0 s; rust tests not run", []string{"--all"},
+			func(_ sio.IO, write func(p, text string), _ *string) {
+				write("fee.py", "def fee(h): return 20\n")
+				write("tests/fee.rs", "#[test]\nfn a() {}\n")
+			}},
+		{"a language with no test", "2 selected of 2 (changed: 2 files); 2 passed in 0 s; rust tests not run", []string{"--all"},
+			func(_ sio.IO, write func(p, text string), _ *string) {
+				write("fee.py", "def fee(h): return 20\n")
+				write("lib/fee.rs", "fn a() {}\n")
+			}},
+		{"no file changed", "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test <file or folder> runs the tests you name; 0 selected (changed: 0 files)", nil,
 			func(sio.IO, func(p, text string), *string) {}},
-		{"the runner finds none", "0 selected (changed: 0 files); python tests not run", []string{"--all"},
+		{"the runner finds none", "0 selected (asked: tests; changed: 0 files); python tests not run", []string{"tests"},
 			func(_ sio.IO, _ func(p, text string), out *string) { *out = "no tests ran in 0.00s\n" }},
-		{"all skipped", "NO TEST RAN: each test skipped itself; 0 selected of 1 (changed: 0 files)", []string{"--all"},
-			func(_ sio.IO, _ func(p, text string), out *string) {
+		{"all skipped", "NO TEST RAN: each test skipped itself; 0 selected of 1 (changed: 1 file)", []string{"--all"},
+			func(_ sio.IO, write func(p, text string), out *string) {
+				write("fee.py", "def fee(h): return 20\n")
 				*out = "SKIPPED [1] tests/test_fee.py:3: no net\n1 skipped in 0.01s\n"
 			}},
 		{"no touched test", "NO TEST RAN: the change touches no test; 0 selected (changed: 1 file)", nil,
@@ -63,8 +73,9 @@ func TestARunThatRanNothingSaysSo(t *testing.T) {
 	}
 	x, _, p, _ := goWorld(t)
 	p.TeachProgram("go", goPasses(new([]string), nil))
+	touchAll(t, x)
 	Test(x, []string{"--all"}, nil)
-	if got := first(Test(x, []string{"--all"}, nil)); got != "0 selected of 3 (changed: 0 files): each passed before on the same inputs" {
+	if got := first(Test(x, []string{"--all"}, nil)); got != "0 selected of 3 (changed: 1 file): each passed before on the same inputs" {
 		t.Errorf("passed before: %s", got)
 	}
 	x, _, out := feeWorld(t)
@@ -96,8 +107,9 @@ func TestExitCodes(t *testing.T) {
 			want int
 			got  int
 		}{
-			{"passed", 0, run(func(sio.IO, func(p, text string), *string) {}, "--all")},
-			{"failed", 1, run(func(_ sio.IO, _ func(p, text string), out *string) {
+			{"passed", 0, run(func(_ sio.IO, write func(p, text string), _ *string) { write("fee.py", "x = 1\n") }, "--all")},
+			{"failed", 1, run(func(_ sio.IO, write func(p, text string), out *string) {
+				write("fee.py", "x = 1\n")
 				*out = "FAILED tests/test_fee.py::test_max - x\n1 failed in 0.01s\n"
 			}, "--all")},
 			{"no plugin", 5, run(func(x sio.IO, write func(p, text string), _ *string) {
@@ -108,6 +120,7 @@ func TestExitCodes(t *testing.T) {
 				_, _ = x.VCS.Commit("all", nil, []string{"."})
 			})},
 			{"no runner and a failure", 1, run(func(_ sio.IO, write func(p, text string), out *string) {
+				write("fee.py", "x = 1\n")
 				write("tests/fee.rs", "#[test]\nfn a() {}\n")
 				*out = "FAILED tests/test_fee.py::test_max - x\n1 failed in 0.01s\n"
 			}, "--all")},

@@ -135,10 +135,10 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 	return selectTests(x, AskAll(), base, changed, nil, tree, nil)
 }
 
-// selectTests is SelectAsk with the progress lines on progress. An ask for every test, or by name, does not look at
-// the change: it takes the languages of the whole tree. The tests open run too.
+// selectTests is SelectAsk with the progress lines on progress. An ask by name does not look at the change: it
+// takes the languages of the whole tree. The tests open run too.
 func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer) (Outcome, error) {
-	files, all := changed, ask.Every || len(ask.Names) > 0
+	files, all := changed, len(ask.Names) > 0
 	if all {
 		committed, err := x.VCS.Files("HEAD")
 		if err != nil {
@@ -241,7 +241,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		switch {
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
-		case err != nil && !hasTests(x, s, l) && !(s.all && s.ask.All && o.files(x, s.changed, l)):
+		case err != nil && !hasTests(x, s, l) && !(s.ask.All && changedTest(x, s.changed, l)):
 			continue
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
@@ -261,7 +261,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		}
 		if s.all && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
 			none := skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}
-			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test --all"})
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test"})
 			o.failed = append(o.failed, none)
 			continue
 		}
@@ -308,7 +308,7 @@ const Usage = "se test, se test --all, se test <test, file or folder>..., se tes
 const listed = 50
 
 // Test is `se test` (C19, CK3.1). With no argument it runs the tests that the files changed since HEAD touch. --all
-// asks for every test. Neither runs a test with a pass kept for its inputs, nor a user of a module whose contract
+// is the same ask, all, and not every test (CK3.1 S9): every test runs only in the release suite. It runs no test with a pass kept for its inputs, nor a user of a module whose contract
 // suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
@@ -320,8 +320,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update, mutate := AskAll(), false, false
 	for _, a := range args {
 		switch {
-		case a == "--all":
-			ask.Every = true
+		case a == "--all": // the ask all, as with no name
 		case a == "--update":
 			update = true
 		case a == "--mutate":
@@ -407,22 +406,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
-	var own string // the test command of the project
-	var red *cli.Note
-	if ask.Every {
-		if own, red, err = everyTest(x, o); err != nil {
-			return cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
-		}
-		if own != "" {
-			lines = append(lines, own)
-		}
-	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
-	if red != nil {
-		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
-	}
 	switch {
-	case o.Failed > 0 || red != nil || len(o.OverTime) > 0: // a script and a chain with && stop here
+	case o.Failed > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)

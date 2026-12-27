@@ -23,11 +23,12 @@ func seTest(t *testing.T, args ...string) ([]string, cli.Answer) {
 	return runs, a
 }
 
-// --all on a tree with no change runs every test. Asked again, it runs none and says that each passed.
+// After a change that touches every test, --all runs every test. Asked again, it runs none and says that each passed.
 func TestAllRunsAll(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
+	touchAll(t, x)
 	a := Test(x, []string{"--all"}, nil)
 	if !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b"}) || !strings.HasPrefix(a.Result, "3 selected of 3 ") {
 		t.Fatalf("%q %+v", runs, a)
@@ -71,6 +72,7 @@ func goSays(t *testing.T, events string) (*files.Fake, cli.Answer) {
 	t.Helper()
 	x, tree, p, _ := goWorld(t)
 	p.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stdout: events} })
+	touchAll(t, x)
 	return tree, Test(x, []string{"--all"}, nil)
 }
 
@@ -154,6 +156,7 @@ func TestRealRunsUnsealed(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
+	touchAll(t, x)
 	Test(x, []string{"--all"}, nil)
 	sealed := slices.Clone(p.SealedLines)
 	x.Env = map[string]string{RealVar: "1"}
@@ -277,7 +280,7 @@ func TestMissingToolWithNoTest(t *testing.T) {
 	_ = tree.Seed("tools/test_plan.py", []byte("def test_p(): pass\n"))
 	a := Test(x, nil, nil)
 	if len(a.Warnings) != 1 || a.Warnings[0] != (cli.Note{Cause: "python tests not run: pytest-testmon is not installed",
-		Remedy: "se test --all runs every test without it; or pip install pytest-testmon, then se test"}) {
+		Remedy: "pip install pytest-testmon; or se test <file> runs the tests of a file without it, then se test"}) {
 		t.Errorf("a test: %+v", a)
 	}
 	r, err := pyTests(x, selection{all: true}) // every test needs no testmon
@@ -336,6 +339,7 @@ func TestRealTestsGetMoreTime(t *testing.T) {
 		var runs []string
 		p.TeachProgram("go", goPasses(&runs, nil))
 		x.Env = map[string]string{RealVar: c.real, "GOFLAGS": c.flags}
+		touchAll(t, x)
 		Test(x, []string{"--all"}, nil)
 		if len(runs) != 1 || c.want == "" && strings.Contains(runs[0], "-timeout") || !strings.Contains(runs[0], c.want) {
 			t.Errorf("%+v: %q", c, runs)

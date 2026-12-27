@@ -12,10 +12,11 @@ import (
 
 // Ask is what the caller asks for (CK3.1 S9): every test (All), or the named ones. A name is a test id
 // ("<file>::<Test>"), a test file, or a folder: its tests and the tests below it. An ask with no names is all. Of
-// All, only the tests that the change touches run; with Every, and for a name, the change does not matter.
+// All, only the tests that the change touches run; for a name, the change does not matter. Every test runs only in the
+// release suite (All in testsel.go).
 type Ask struct {
-	All, Every bool
-	Names      []string
+	All   bool
+	Names []string
 }
 
 // AskAll is the ask for every test: only the touched ones run.

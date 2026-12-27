@@ -263,6 +263,9 @@ func TestRealGoAdapter(t *testing.T) {
 	t.Cleanup(func() { _ = g.Close() })
 	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: t.TempDir()}, Clock: clock.Real{}},
 		VCS: g, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
+	if err := os.WriteFile(dir+"/go.mod", []byte("module m\n\ngo 1.22\n\n// changed: touches every package (CK3.1)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	a := testsel.Test(x, []string{"--all"}, nil)
 	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail\n        a_test.go:7: no\n", "1 suite-only test left",
 		"b/b_test.go::TestB: fail\n", "\n    b/b_test.go:5:28: undefined: gone\n", "1 passed, 4 failed, 1 not run",

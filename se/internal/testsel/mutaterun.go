@@ -89,8 +89,7 @@ type Mutation struct {
 	Took                                  time.Duration
 }
 
-// Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD (all of them
-// with Every), and gives the breaks that no test sees. One run at a time: a second one waits for the lock of the work
+// Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD, and gives the breaks that no test sees. One run at a time: a second one waits for the lock of the work
 // folder, and after its limit the files door names it.
 func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 	err = x.Files.Update(mutateDir+"lock", owner, func([]byte) ([]byte, error) {
@@ -238,7 +237,7 @@ func (w *mutateWorld) copyTree() error {
 
 // chosen gives the breaks that the ask names; with no name, those in a function that differs from HEAD.
 func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Break {
-	if len(ask.Names) > 0 || ask.Every {
+	if len(ask.Names) > 0 {
 		return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !ask.Wants(b.File + "::" + b.Func) })
 	}
 	touched := map[string]bool{}

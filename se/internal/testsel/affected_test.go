@@ -34,6 +34,9 @@ func goPasses(runs *[]string, fail map[string]bool) func(args []string, _ string
 			}
 			pkgs = append(pkgs, args[i])
 		}
+		if names == nil { // the release suite names no test: every test of goWorld and of contractWorld
+			names = []string{"TestA", "TestA2", "TestB", "TestContract"}
+		}
 		var out strings.Builder
 		for _, p := range pkgs {
 			for _, n := range names {
@@ -45,6 +48,42 @@ func goPasses(runs *[]string, fail map[string]bool) func(args []string, _ string
 			}
 		}
 		return sio.Result{Stdout: out.String()}
+	}
+}
+
+// touchAll changes go.mod, which touches every Go test (CK3.1 S3).
+func touchAll(t *testing.T, x sio.IO) {
+	t.Helper()
+	if err := x.Files.(*files.Fake).Seed("go.mod", []byte("module m\n\ngo 1.24\n\n// changed\n")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// CK3.1 S9: se test --all is the ask "all", and not every test. With no change it runs none; after a change of one file
+// it runs what se test runs. Every test runs only in the release suite, and no answer or remedy sends anybody to --all.
+func TestAllIsTheAskAll(t *testing.T) {
+	var answers []string
+	for _, args := range [][]string{nil, {"--all"}} {
+		x, tree, p, _ := goWorld(t)
+		var runs []string
+		p.TeachProgram("go", goPasses(&runs, nil))
+		a := Test(x, args, nil)
+		if len(runs) != 0 || !strings.HasPrefix(a.Result, "NO TEST RAN: no file changed since HEAD") || strings.Contains(a.Result, "--all") {
+			t.Errorf("%q with no change: %q %+v", args, runs, a)
+		}
+		_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+		a = Test(x, args, nil)
+		if !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestB)$ m/b"}) || !strings.Contains(a.Result, "2 not run: "+ReasonNotTouched) {
+			t.Errorf("%q after one file changed: %q %+v", args, runs, a)
+		}
+		answers = append(answers, a.Result)
+		files, _ := x.VCS.Files("HEAD")
+		if o, err := All(x, files, "t1"); err != nil || o.Selected != 3 {
+			t.Errorf("the release suite: %+v %v", o, err)
+		}
+	}
+	if answers[0] != answers[1] {
+		t.Errorf("--all answers\n%s\nand se test\n%s", answers[1], answers[0])
 	}
 }
 

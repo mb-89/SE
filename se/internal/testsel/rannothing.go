@@ -38,9 +38,9 @@ func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 		return ""
 	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "
-	case len(changed) == 0 && ask.All && !ask.Every:
-		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; "
-	case ask.All && !ask.Every && !slices.Contains(o.reasons(), ReasonSuiteOnly):
+	case len(changed) == 0 && ask.All:
+		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test <file or folder> runs the tests you name; "
+	case ask.All && !slices.Contains(o.reasons(), ReasonSuiteOnly):
 		return "NO TEST RAN: the change touches no test; "
 	}
 	return "NO TEST RAN: "
@@ -67,6 +67,11 @@ func (o Outcome) stillPassed() string {
 
 // any says whether the project has a test: one the run met, or a test file.
 func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.files(x, changed, "") }
+
+// changedTest says whether a changed file holds tests of the language.
+func changedTest(x sio.IO, changed []string, lang string) bool {
+	return slices.ContainsFunc(changed, func(p string) bool { return language(p) == lang && testFile(x, p) })
+}
 
 // files says whether the project has a test file of the language; "" for any.
 func (o Outcome) files(x sio.IO, changed []string, lang string) bool {

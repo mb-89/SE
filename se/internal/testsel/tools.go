@@ -38,7 +38,7 @@ func pytestStopped(r sio.Result, err error) error {
 	case err != nil:
 		return err
 	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
-		return fmt.Errorf("pytest-testmon %w; remedy: se test --all runs every test without it; or pip install pytest-testmon", sio.ErrNotInstalled)
+		return fmt.Errorf("pytest-testmon %w; remedy: pip install pytest-testmon; or se test <file> runs the tests of a file without it", sio.ErrNotInstalled)
 	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
 		said := lastLine(r.Stdout + "\n" + r.Stderr)
 		if m := pytestError.FindStringSubmatch(r.Stdout + "\n" + r.Stderr); m != nil { // it could not load the tests
