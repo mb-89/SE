@@ -35,6 +35,21 @@ func suite(t *testing.T, make func(t *testing.T) (sio.Files, Rules), link func(t
 			t.Fatalf("got %v", err)
 		}
 	})
+	t.Run("small: a plain file up to a size", func(t *testing.T) {
+		f, _ := make(t)
+		if err := f.Write("modules.yaml", []byte("[]"), "checks"); err != nil {
+			t.Fatal(err)
+		}
+		if b, err := f.Small("modules.yaml", 2); err != nil || string(b) != "[]" {
+			t.Errorf("%q %v", b, err)
+		}
+		if b, err := f.Small("modules.yaml", 1); err == nil {
+			t.Errorf("too large: %q", b)
+		}
+		if _, err := f.Small("se.yaml", 9); !errors.Is(err, sio.ErrNotFound) {
+			t.Errorf("no file: %v", err)
+		}
+	})
 	t.Run("list", func(t *testing.T) {
 		f, _ := make(t)
 		for _, p := range []string{".se/sessions/b.yaml", ".se/sessions/4f2a.yaml"} {

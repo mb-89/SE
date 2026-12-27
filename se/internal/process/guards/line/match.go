@@ -54,6 +54,9 @@ func Match(m string, args []string, vars map[string]string) (ok bool, branch str
 	if shell.Program(args[0]) == "se" && len(rest) > 1 && rest[0] == "--chat" { // se's own option before the command
 		rest = rest[2:]
 	}
+	if shell.Program(args[0]) == "go" {
+		rest = rest[shell.GoDir(rest):]
+	}
 	if shell.Program(args[0]) == "git" {
 		sub, after, configs := gitSub(rest)
 		for len(words) > 1 && words[0] == "-c" {

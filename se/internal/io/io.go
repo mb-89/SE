@@ -37,6 +37,9 @@ func (r *Refused) Error() string { return r.Msg }
 // Files (C36). A write names the element that asks; the module checks the owned paths (C02).
 type Files interface {
 	Read(path string) ([]byte, error)
+	// Small is Read for a plain file of at most max bytes. For any other it gives an error and does not open it: a pipe
+	// would wait for a writer.
+	Small(path string, max int64) ([]byte, error)
 	// Write replaces the file whole: a reader at the same time reads the old or the new bytes, never a part.
 	Write(path string, data []byte, by string) error
 	// Update changes a file under the file's lock: change gets the bytes there (nil for no file) and gives the new

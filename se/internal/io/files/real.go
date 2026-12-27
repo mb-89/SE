@@ -151,6 +151,28 @@ func (r Real) Read(p string) ([]byte, error) {
 	return b, err
 }
 
+// Small gives the bytes of a plain file of at most max bytes; it opens no other.
+func (r Real) Small(p string, max int64) ([]byte, error) {
+	q, a, err := r.rules().where(p)
+	if err != nil {
+		return nil, err
+	}
+	switch fi, err := os.Stat(r.full(q, a)); {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, sio.ErrNotFound
+	case err != nil:
+		return nil, err
+	case !fi.Mode().IsRegular() || fi.Size() > max:
+		return nil, large(p, max)
+	}
+	return r.Read(p)
+}
+
+// large is the error of Small for a file that it does not open.
+func large(p string, max int64) error {
+	return fmt.Errorf("%s is no plain file of at most %d bytes", p, max)
+}
+
 // target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that
 // does not happen changes nothing (C43).
 func (r Real) target(p, by string) (string, error) {
