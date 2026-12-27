@@ -22,8 +22,8 @@ current inputs. The pass may come from any earlier run, not only from the same r
    package re-scopes the card to the case that is still open: the suite is not in this call.
 2. New: SE looks up the kept results of the suite. When each suite test has a pass for its current inputs, the users
    stay closed. They do not run and they get no "affected, no pass" finding.
-3. When no such pass is kept, the users run as before (in doubt, they run). SE does not start the suite on its own:
-   that would break the rule "only what the caller asks for".
+3. When the suite neither passes in this run nor has such a pass, the users run. SE does not start the suite on its own:
+   that would break the rule "only what the caller asks for". A user needs no pass of its own (C3).
 4. Example: you change `items`, then run `se test internal/work`. The `items` suite passed earlier on this code. So
    `work` does not run; the answer says "stopped at a passing contract".
 5. Risk taken: a kept pass can come from another tree. The suite's inputs hash includes every file it builds from,
@@ -35,9 +35,9 @@ current inputs. The pass may come from any earlier run, not only from the same r
 |---|---|---|---|
 | C1 | Move the contract logic of CK3.1 (`suiteOK`, the contract branch of `goInputs`) into `contract.go`, behind one function `contractHeld(module) bool`. | The card's `where`; one place for the rule. | Leave it in `golang.go`. |
 | C2 | `contractHeld` is true when the suite ran in this call and passed. It is also true when each test of the suite has a kept pass for its inputs now (`passed()` over `.se/results/`). | F29.c: "keep their results", not "ran now". | Only a run in the same call (CK3.1 today). |
-| C3 | No kept pass: the user's inputs hold the helper's code, so the user runs. The suite is never added to the ask. | F29.b (in doubt, run); CK3.1 S9 (the AND rule). | Start the suite first on its own. |
+| C3 | Corrected on 27 Dec 2026 (provisional). A user is closed when each change that touches it lies in another module. The contract of that module did not change, and it passes, in this run or by a kept pass. A test of it that uses what changed has to run and pass. One that skipped itself proves nothing. The test of a real door does so without `SE_REAL=1`. It needs no kept pass of its own. The suite is never added to the ask. | F29.b says: in doubt, a test is not affected. F29.c asks only that the contract tests keep their results. CK3.1 S9 (the AND rule). | The user runs when it has no kept pass, as C3 said before. That read F29.b the other way round, and in a new clone no contract stopped anything. |
 | C4 | The same rule applies in the dry selection that `Pending` uses. So the PostToolUse hook gives no open finding for a closed user. | "Closed" means no open finding (F26.b, CK3.4). | Shortcut only in `se test`. |
-| C5 | A suite with a test that is not a pass for its inputs now (fail, pending, none) does not hold. | One failed contract test means the contract changed. | A majority rule. |
+| C5 | A suite with a test that is not a pass for its inputs now (fail, pending, none) does not hold. | One failed contract test means the contract changed. (27 Dec 2026, provisional: a suite test that the change does not touch keeps its result. It holds unless its last result was a fail.) | A majority rule. |
 
 ## Interfaces
 

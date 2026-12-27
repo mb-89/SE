@@ -38,9 +38,9 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{
 		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
-		"a/a.go": "package a\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n\nfunc Testhelper(t *testing.T) {}\n",
-		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
-		"c/c.go": "package c\n",
+		"a/a.go": "package a\n\nfunc F() int { return 0 }\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n\nfunc TestA2(t *testing.T) { F() }\n\nfunc Testhelper(t *testing.T) {}\n",
+		"b/b.go": "package b\n\nfunc F() int { return 0 }\n", "b/b_test.go": "package b_test\n\nimport (\n\t\"testing\"\n\n\t\"m/b\"\n\t\"m/c\"\n)\n\nfunc TestB(t *testing.T) { t.Log(b.F(), c.F()) }\n",
+		"c/c.go": "package c\n\nfunc F() int { return 0 }\n",
 	} {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)
@@ -77,7 +77,7 @@ not an event
 {"Action":"pass","Package":"m/b"}
 `}
 	})
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s\nb/b_test.go::TestB: pass\n"+
 		"2 not run: not touched by the change" {
@@ -95,7 +95,7 @@ not an event
 	}
 	// The inputs of a test are the files it builds from: a change to them changes the hash.
 	before := r.Tests[0].Inputs
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed again.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed again.\") }\n"))
 	if a := Test(x, nil, nil); a.Kind != cli.Done {
 		t.Fatalf("got %+v", a)
 	}
@@ -157,7 +157,7 @@ func TestGoModAffectsAll(t *testing.T) {
 func TestNotes(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	p.Missing("go")
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A.\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"A.\") }\n"))
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files); go and rust tests not run" || len(a.Warnings) != 2 ||
@@ -228,7 +228,7 @@ func TestJestOfTheProject(t *testing.T) {
 func TestGoModuleInASubfolder(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n",
-		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
+		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"} {
 		_ = tree.Seed(p, []byte(s))
 	}
 	g := vcs.NewFake(tree)
@@ -254,7 +254,7 @@ func TestGoModuleInASubfolder(t *testing.T) {
 // C43 use 8, Q15 (CR-13 #825): a run longer than 1 s prints a progress line on stderr at least once a minute.
 func TestProgress(t *testing.T) {
 	x, tree, p, c := goWorld(t)
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"A changed.\") }\n"))
 	calls := 0
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		calls++

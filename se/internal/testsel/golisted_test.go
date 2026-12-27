@@ -106,7 +106,8 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 // A go list that never ends costs the hook that started it: the next edit starts another one, once the hook of the first
 // has ended, and gets its findings.
 func TestAGoListThatHangsCostsOneHook(t *testing.T) {
-	x, _, _, c := goWorld(t)
+	x, tree, _, c := goWorld(t)
+	_ = tree.Seed("b/b.go", []byte("package b\n\nfunc F() int { return len(\"changed\") }\n"))
 	p := programs.NewFake()
 	x.Programs = p
 	hang, hangs := make(chan bool), make(chan bool)

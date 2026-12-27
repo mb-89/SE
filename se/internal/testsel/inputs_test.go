@@ -181,11 +181,11 @@ func TestUserOfAContractBuilds(t *testing.T) {
 	p.TeachProgram("go", func([]string, string) sio.Result {
 		return sio.Result{Stdout: `{"Action":"pass","Package":"m/c","Test":"TestContract"}` + "\n" + `{"Action":"pass","Package":"m/b","Test":"TestB"}`}
 	})
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// Max is there.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"Max is there.\") }\n"))
 	if o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 { // b has a pass
 		t.Fatalf("%+v %v", o, err)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// Max is gone.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"Max is gone.\") }\n"))
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/b"})), sio.Result{Stdout: `{"ImportPath": "m/b", "ForTest": "m/b", "Error": {"Err": "# m/b [m/b.test]\nb/b.go:5:27: undefined: c.Max\n"}}`})
 	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
 		t.Errorf("a change: %+v %v", o, err)
@@ -195,7 +195,7 @@ func TestUserOfAContractBuilds(t *testing.T) {
 // go runs an Example with an output and the seeds of a Fuzz function too: each is a test with its own result.
 func TestExamplesAndFuzzCount(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	_ = tree.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) {}\n\nfunc ExampleOne() {\n\tprintln(1)\n\t// Output: 7\n}\n\nfunc Example_text() {}\n\nfunc FuzzOne(f *testing.F) {}\n\nfunc Fuzzy(f *testing.F) {}\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nfunc TestA(t *testing.T) { F() }\n\nfunc ExampleOne() {\n\tprintln(1)\n\t// Output: 7\n}\n\nfunc Example_text() {}\n\nfunc FuzzOne(f *testing.F) {}\n\nfunc Fuzzy(f *testing.F) {}\n"))
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, map[string]bool{"m/a.ExampleOne": true, "m/a.FuzzOne": true}))
 	a := Test(x, []string{"a"}, nil)

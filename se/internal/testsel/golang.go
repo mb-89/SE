@@ -97,7 +97,7 @@ func moduleFiles(m string) []string {
 }
 
 // goTests is the Go adapter (C19 standard: `go test` with `go list -deps`): a package's tests are affected when a
-// changed file is in a package its test binary builds from (one of moduleFiles changed: every package of the module).
+// declaration that it uses changed (reached; one of moduleFiles changed: every test of the module).
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
@@ -253,13 +253,15 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests
-	touch := map[string][]string{} // per package with tests: the changed files that touch it
+	touch := map[string][]string{} // per package: the changed files that it is built from
+	var cs []candidate             // the packages with tests
 	rest := map[string]string{}    // per package with tests: the hash of what its tests can read beside those files
 	leaving := map[string]bool{}   // per package that only a test builds from: whether its code leaves the folder
 	var build []string             // the packages to compile, because no test does
-	for _, ip := range slices.Sorted(maps.Keys(plain)) {
+	order := slices.Sorted(maps.Keys(plain))
+	for _, ip := range order {
 		p := plain[ip]
-		tests, leaves, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		tests, leaves, reads, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return ran{}, err
 		}
@@ -272,17 +274,10 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				touch[ip] = append(touch[ip], c)
 			}
 		}
-		touched := every || len(touch[ip]) > 0
-		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
-			id := path.Join(dirs[ip], f) + "::" + buildName
-			return s.ask.Wants(id) && (touched || f != "." && s.exact(id)) // "." is the folder
-		})
 		if len(tests) == 0 {
-			if wanted {
-				build = append(build, ip)
-			}
 			continue
 		}
+		cs = append(cs, candidate{ip, dirs[ip], deps, tests, touch[ip], reads})
 		built[ip], known[ip], rest[ip] = files, tests, s.loose
 		for _, d := range deps[1:] {
 			if leaves || s.dry {
@@ -302,6 +297,20 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		if leaves {
 			rest[ip] = s.whole
 		}
+	}
+	touches, uses := reasonsOf(x, s, m, every, plain, dirs, cs)
+	for _, ip := range order {
+		p, tests, deps := plain[ip], known[ip], goDeps(plain, mains, ip)
+		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
+			id := path.Join(dirs[ip], f) + "::" + buildName
+			return s.ask.Wants(id) && (f != "." && s.exact(id) || every || uses(ip, touch[ip])) // "." is the folder
+		})
+		if len(tests) == 0 {
+			if wanted {
+				build = append(build, ip)
+			}
+			continue
+		}
 		byID := map[string]goTest{}
 		var ids []string
 		for _, t := range tests {
@@ -314,7 +323,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 		// The AND of the ask and the touched set (a test named by its id or file counts as touched), then the suite-only filter of a work run (C6).
-		c := Choose(s.ask, ids, func(id string) bool { return touched || s.exact(id) }, func(id string) string {
+		c := Choose(s.ask, ids, func(id string) bool { return every || len(touches[id]) > 0 || s.exact(id) }, func(id string) string {
 			if s.work && byID[id].suiteOnly {
 				return ReasonSuiteOnly
 			}
@@ -328,7 +337,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		switch {
 		case len(g.tests) > 0:
 			todo = append(todo, g)
-		case wanted && len(s.ask.Names) > 0: // its code is named, and no test of it
+		case wanted && (len(s.ask.Names) > 0 || uses(ip, touch[ip])): // its code is named or changed, and no test of it
 			build = append(build, ip)
 		}
 	}
@@ -344,15 +353,19 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	if err := keptContracts(x, s, m, modules, todo, known, built, suiteOK, kept); err != nil {
 		return ran{}, err
 	}
-	// closed says whether each changed file that touches the package lies in another module whose contract did not change,
-	// builds from the file and passes (F29.c): then the change does not reach the package, whether it has a pass or not.
-	closed := func(ip string) bool {
+	// closed says whether each change that touches the test lies in another module whose contract did not change, uses what
+	// changed and passes (F29.c): then the change does not reach the test, whether it has a pass or not.
+	closed := func(ip, id string) bool {
 		own, _ := partOf(modules, dirs[ip]+"/")
-		return !every && !s.reuse && len(touch[ip]) > 0 && !slices.ContainsFunc(touch[ip], func(c string) bool {
-			md, ok := partOf(modules, c)
-			return !ok || md.name == own.name || !suiteOK[md.name] || strings.HasPrefix(c, dirs[ip]+"/") ||
+		return !every && !s.reuse && !s.exact(id) && len(touches[id]) > 0 && !slices.ContainsFunc(touches[id], func(c reason) bool {
+			md, ok := partOf(modules, c.file)
+			return !ok || md.name == own.name || !suiteOK[md.name] || strings.HasPrefix(c.file, dirs[ip]+"/") ||
 				slices.ContainsFunc(md.contract, func(f string) bool { return slices.Contains(s.changed, f) }) ||
-				!md.holds(known, func(suite string, _ goTest) bool { return slices.Contains(touch[suite], c) })
+				!slices.ContainsFunc(cs, func(k candidate) bool {
+					return slices.ContainsFunc(k.tests, func(t goTest) bool {
+						return slices.Contains(md.suites, t.file) && slices.Contains(touches[t.id()], c) && !skipsItself[t.id()]
+					})
+				})
 		})
 	}
 	for len(todo) > 0 {
@@ -368,12 +381,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				return ran{}, err
 			}
 			inputs[g.ip] = sum
-			shut := closed(g.ip)
 			for _, t := range g.tests {
 				pass := Result{ID: t.id(), Result: "pass", Inputs: sum, Rest: rest[g.ip]}
 				holds := kept(g.ip, pass.ID, sum)
 				switch {
-				case !holds && shut && !s.exact(pass.ID) && !slices.Contains(s.red, pass.ID): // the ripple stops at a passing contract (F29.c), but a failure counts
+				case !holds && !slices.Contains(s.red, pass.ID) && closed(g.ip, pass.ID): // the ripple stops at a passing contract (F29.c), but a failure counts
 					out.left[pass.ID] = ReasonContract
 					if !slices.Contains(build, g.ip) {
 						build = append(build, g.ip) // the contract stands for what the module does, not for its names and types
@@ -436,7 +448,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 						passed++
 						return true
 					}
-					return i >= 0 && md.manifest && skipsItself[t.id()]
+					return i >= 0 && md.manifest && skipsItself[t.id()] ||
+						out.left[t.id()] == ReasonNotTouched && !slices.Contains(s.red, t.id()) // the change leaves its result as it was
 				}) && passed > 0
 			}
 		}
@@ -616,19 +629,22 @@ var leavesFolder = regexp.MustCompile("[\"`/\\\\]\\.\\.\\.?[\"`/\\\\]|\\b(Getwd|
 // *testing.T)`, `func FuzzXxx(f *testing.F)` with its seeds, and an Example with an output. A name is the prefix, or
 // the prefix and a name that does not start with a lower-case letter (the `go test` rule). A file with the line
 // `se: suite-only` holds suite-only tests (C6). leaves says whether a file reads outside the folder (leavesFolder).
-func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leaves bool, err error) {
-	fset := token.NewFileSet()
+func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leaves bool, reads map[string][]string, err error) {
+	fset, reads := token.NewFileSet(), map[string][]string{}
 	for _, f := range files {
 		p := path.Join(dir, f)
 		b, err := x.Files.Read(p)
 		if err != nil {
-			return nil, false, err
+			return nil, false, nil, err
 		}
 		file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution|parser.ParseComments)
 		if err != nil {
-			return nil, false, err
+			return nil, false, nil, err
 		}
 		leaves = leaves || leavesFolder.Match(b)
+		if ps := readsOf(p, b); len(ps) > 0 {
+			reads[p] = ps
+		}
 		only := suiteOnly.Match(b)
 		add := func(name string, at token.Pos) {
 			out = append(out, goTest{pkg, name, p, fset.Position(at).Line, only})
@@ -656,7 +672,7 @@ func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leave
 		}
 	}
 	slices.SortFunc(out, func(a, b goTest) int { return strings.Compare(a.name, b.name) })
-	return out, leaves, nil
+	return out, leaves, reads, nil
 }
 
 // takesM says whether the function takes a *testing.M: the TestMain of its package, no test.

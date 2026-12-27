@@ -48,7 +48,7 @@ func TestDeliberatelyFlakyIsNote(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "fail", "pass"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	Test(x, nil, nil)
 	if got := openOf(t, x, TestRule); !slices.Equal(got, []string{"b/b_test.go error"}) {
 		t.Fatalf("after the fail: %q", got)
@@ -68,7 +68,7 @@ func TestFlakyStaysUntilInputsChange(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "fail", "pass", "pass"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	for range 3 {
 		Test(x, nil, nil)
 	}
@@ -87,7 +87,7 @@ func TestAffectedNoPassThenCloses(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "pass"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	found := pending(new(Kept), x, "c/c.go")
 	if len(found) != 1 || found[0].Rule != AffectedRule || found[0].Severity != "error" || found[0].Path != "b/b_test.go" {
 		t.Fatalf("pending: %+v", found)
@@ -109,7 +109,7 @@ func TestSkipIsNotFlaky(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "skip", "pass"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	Test(x, nil, nil)
 	Test(x, nil, nil)
 	if got := openOf(t, x, FlakyRule); len(got) != 0 || len(runs) != 2 {
@@ -129,8 +129,8 @@ func TestRewriteKeepsEarlierResult(t *testing.T) {
 		}
 		return goPasses(&[]string{}, nil)(args, "")
 	})
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"A changed.\") }\n"))
 	if _, err := SelectAsk(x, Ask{Names: []string{"b"}}, "HEAD", []string{"a/a.go", "c/c.go"}, "t1"); err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +151,7 @@ func TestARepairedDataFileIsNoFlakyTest(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "fail", "pass"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	_ = tree.Seed("data.csv", []byte("wrong\n"))
 	Test(x, nil, nil)
 	_ = tree.Seed("data.csv", []byte("right\n"))
@@ -166,7 +166,7 @@ func TestANoteOfAFlakyTestStays(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "fail", "pass"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	Test(x, nil, nil)
 	Test(x, nil, nil)
 	commitAll(t, x, "all")
@@ -201,7 +201,7 @@ func TestLevelsOfTheTestFindings(t *testing.T) {
 		}
 		var runs []string
 		p.TeachProgram("go", sequence(&runs, "fail", "pass"))
-		_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+		_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 		if err := checks.Apply(x, pending(new(Kept), x, "c/c.go")); err != nil {
 			t.Fatal(err)
 		}
@@ -285,7 +285,7 @@ func TestTestWritesResultsToTheHub(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", sequence(&runs, "pass"))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	Test(x, nil, nil)
 	port, err := x.Hub.Port(checks.ModuleName)
 	if err != nil {

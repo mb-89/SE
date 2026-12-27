@@ -196,7 +196,7 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		if dirs[ip] == "." {
 			w.root = abs
 		}
-		all, _, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		all, _, _, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return nil, err
 		}

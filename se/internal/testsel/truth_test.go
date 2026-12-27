@@ -309,7 +309,7 @@ func TestSkipLineCountsATestWithASlash(t *testing.T) {
 // did pass. The run is red, and one warning names the package.
 func TestAPackageOverItsTimeHasNoFailedTests(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestB(t *testing.T) {}\n\nfunc TestC(t *testing.T) {}\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n\nfunc TestB(t *testing.T) {}\n\nfunc TestC(t *testing.T) {}\n"))
 	p.TeachProgram("go", func([]string, string) sio.Result {
 		return sio.Result{Exit: 1, Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}
 {"Action":"output","Package":"m/a","Test":"TestB/x","Output":"panic: test timed out after 10m0s\n"}
@@ -320,7 +320,7 @@ func TestAPackageOverItsTimeHasNoFailedTests(t *testing.T) {
 {"Action":"fail","Package":"m/a"}
 `}
 	})
-	a := Test(x, []string{"a"}, nil)
+	a := Test(x, []string{"a/a_test.go"}, nil)
 	const want = "the package a was stopped after 10m; 2 tests had not finished: TestB, TestC; then ran TestB for 1m2s"
 	if a.Exit != exitFailed || len(a.Warnings) != 1 || a.Warnings[0].Cause != want {
 		t.Errorf("exit %d, %+v; want %q", a.Exit, a.Warnings, want)
@@ -350,7 +350,7 @@ func TestRealTestsGetMoreTime(t *testing.T) {
 // A test that started when its package stopped shows what it printed; the TestMain of a package is no test.
 func TestStoppedTestShowsItsOutput(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {}\n\nfunc TestA(t *testing.T) {}\n"))
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {}\n\nfunc TestA(t *testing.T) { F() }\n"))
 	p.TeachProgram("go", func([]string, string) sio.Result {
 		return sio.Result{Exit: 1, Stdout: `{"Action":"output","Package":"m/a","Test":"TestA","Output":"panic: boom\n"}
 {"Action":"output","Package":"m/a","Output":"FAIL m/a 600s\n"}

@@ -27,6 +27,8 @@ type registered struct {
 	in string
 }
 
+// se: reads ../*/module.yaml ../io/*/module.yaml ../../tools/*/module.yaml ids_gen.go
+
 // manifest is what a module.yaml holds of the register.
 type manifest struct {
 	Short  string
