@@ -1,9 +1,11 @@
 #!/bin/sh
 # This hook is SE's: SE writes it at the start of a session, and only where the repository has none of its own.
 # It judges the act of an agent where Git does it. A normal act starts few programs or none: a push that moves a branch of the
-# remote asks Git whether it overwrites one. After that comes the turn of Git LFS, whose hook would stand here.
+# remote asks Git whether it overwrites one. After that it calls Git LFS, whose hook would stand here: so git lfs install finds a
+# hook already, and that is right. Do not use --force there: the rest of SE's hook would go.
 name=${0##*/} se=@se@ refs=
-[ "$name" != pre-push ] || refs=$(cat)
+# with no other program and no file: a check that cannot read the lines would let the push go
+[ "$name" != pre-push ] || refs=$(while IFS= read -r l; do printf '%s\n' "$l"; done)
 ( # the check of SE: its exit ends these brackets alone
 agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION # not CLAUDECODE: the terminal of an editor has it too
 [ -n "$agent" ] || exit 0 # the person's own terminal, and SE's own Git
@@ -24,27 +26,30 @@ commit-msg)
 post-merge) # 1: --squash moved no branch
   [ "$1" != 1 ] && head && ! git merge-base --is-ancestor HEAD "refs/remotes/origin/${at#refs/heads/}" 2>/dev/null && ask merge "$at" ;;
 pre-push)
-  [ -n "$refs" ] && while read -r _ new ref old; do
+  [ -z "$refs" ] || printf '%s\n' "$refs" | while read -r _ new ref old; do
     case $ref in refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" ;; esac
     case $old$new in *0000000000000000000000000000000000000000*) ;; *)
       git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;;
     esac
-  done <<REFS
-$refs
-REFS
-  ;;
+    :
+  done || exit 1 ;;
 esac
 exit 0
-) || exit
+) || [ "$name" = post-merge ] || exit 1 # a merge stands already
 # Git LFS sends the large files of a push in this hook. It gets the words and the lines of Git, and its end is that of the hook.
 case $name in pre-push) [ -n "$refs" ] || exit 0 ;; post-merge) ;; *) exit 0 ;; esac
 dir=${GIT_DIR:-.git}
 if [ -f "$dir/commondir" ] && read -r up < "$dir/commondir"; then # a second work tree
   case $up in /* | ?:*) dir=$up ;; *) dir=$dir/$up ;; esac
 fi
-[ -d "$dir/lfs" ] || { [ -f .gitattributes ] && grep -q filter=lfs .gitattributes; } || exit 0 # this repository does not use it
+uses() { # the objects of Git LFS, its attribute, or a place of its own for them
+  [ ! -d "$dir/lfs/objects" ] || return 0
+  [ ! -f .gitattributes ] || while read -r l; do case $l in *filter=lfs*) return 0 ;; esac; done < .gitattributes
+  [ "$name" = pre-push ] && git config --get lfs.storage > /dev/null
+}
+uses || exit 0
 if ! command -v git-lfs > /dev/null 2>&1; then
-  [ "$name" = pre-push ] && [ -d "$dir/lfs" ] || exit 0
+  [ "$name" = pre-push ] && [ -d "$dir/lfs/objects" ] || exit 0
   echo "se: this repository uses Git LFS, and git-lfs is not there: its large files would stay here; remedy: install git-lfs, then push again" >&2
   exit 1
 fi

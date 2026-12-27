@@ -220,7 +220,15 @@ func TestGitLFSHasItsTurn(t *testing.T) {
 	step("git push -q origin work:d", true, "") // there is nothing to send
 	step("git checkout -q -b w3 main && git merge -q w2", true, "post-merge 0\n", person)
 	step("git commit -q --allow-empty -m x", true, "")
-	step("git worktree add -q ../'a tree' work~0 --detach && cd ../'a tree' && cp ../proj/.gitattributes . && git push -q origin HEAD:refs/heads/f", true, "pre-push origin ../origin.git\nHEAD ", person)
+	// a file of the attributes in a folder is not at the top: the objects of Git LFS tell, also from a second work tree
+	if err := os.MkdirAll(filepath.Join(s.dir, ".git", "lfs", "objects"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	step("git worktree add -q ../'a tree' work~0 --detach && cd ../'a tree' && test ! -e .gitattributes && git push -q origin HEAD:refs/heads/f", true, "pre-push origin ../origin.git\nHEAD ", person)
+	step("rm -r .git/lfs .gitattributes && git config lfs.storage ../elsewhere && git push -q origin work:refs/heads/f2", true, heard, person)
+	s.answers("1") // the merge stands already, so Git LFS has its turn after a refusal too
+	step("git config lfs.storage ../elsewhere && echo '*.bin filter=lfs' > .gitattributes && git checkout -q main && git merge -q w2; git checkout -q work", true, "post-merge 0\n")
+	s.answers("0")
 
 	r := vcs.At(s.dir) // SE's own Git
 	defer func() { _ = r.Close() }()
@@ -252,7 +260,7 @@ func TestGitLFSHasItsTurn(t *testing.T) {
 	if err := os.MkdirAll(few, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, n := range []string{"git", "cat", "grep"} {
+	for _, n := range []string{"git"} {
 		at, err := exec.LookPath(n)
 		if err != nil {
 			t.Fatal(err)
@@ -264,11 +272,53 @@ func TestGitLFSHasItsTurn(t *testing.T) {
 	if _, out, ok := s.run("git push -q origin work:i", person, "PATH="+few); !ok || strings.Contains(out, "git-lfs") {
 		t.Errorf("no git-lfs, and no large file here: it worked: %v\n%s", ok, out)
 	}
-	if err := os.MkdirAll(filepath.Join(s.dir, ".git", "lfs"), 0o755); err != nil {
+	s.git(s.dir, "config", "--unset", "lfs.storage")
+	if err := os.MkdirAll(filepath.Join(s.dir, ".git", "lfs", "cache"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, ok := s.run("git push -q origin work:j0", person, "PATH="+few); !ok { // a push of Git LFS made the folder, and there is no large file
+		t.Errorf("no git-lfs, and no large file here: %s", out)
+	}
+	if err := os.MkdirAll(filepath.Join(s.dir, ".git", "lfs", "objects"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if _, out, ok := s.run("git push -q origin work:j", person, "PATH="+few); ok || !strings.Contains(out, "remedy: install git-lfs") {
 		t.Errorf("no git-lfs: it worked: %v\n%s", ok, out)
+	}
+}
+
+// The check of a push needs no program but git and se, and no file of its own: without cat, or with a full disk, SE still refuses. A
+// refusal of any of many branches stops the push.
+func TestThePushIsJudgedOnAPoorMachine(t *testing.T) {
+	s := newSite(t)
+	s.answers("1")
+	few := filepath.Join(filepath.Dir(s.dir), "few")
+	at, err := exec.LookPath("git")
+	if err == nil {
+		err = os.MkdirAll(few, 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(filepath.Join(few, "git"), []byte("#!/bin/sh\nexec '"+filepath.ToSlash(at)+"' \"$@\"\n"), 0o755)
+	}
+	se := filepath.Join(filepath.Dir(s.dir), "se home", "bin", "se")
+	if err == nil {
+		err = os.WriteFile(se, []byte("#!/bin/sh\nexit 1\n"), 0o755)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, out, ok := s.run("git push -q origin HEAD:main", "PATH="+few); ok {
+		t.Errorf("without cat the push went: %s", out)
+	}
+	many := "i=0; { while [ $i -lt 1200 ]; do echo \"refs/heads/b$i $(git rev-parse HEAD) refs/heads/b$i 0000000000000000000000000000000000000000\"; i=$((i+1)); done; " +
+		"echo \"refs/heads/work $(git rev-parse HEAD) refs/heads/main 0000000000000000000000000000000000000000\"; } > ../lines; "
+	for _, sh := range []string{"sh", "bash --posix", "env BASH_COMPAT=5.0 bash --posix"} {
+		if _, err := exec.LookPath("bash"); err != nil && sh != "sh" {
+			continue
+		}
+		if _, out, ok := s.run(many + "tail -n 1 ../lines > ../one; ulimit -f 0; for f in one lines; do " + sh + " .git/hooks/pre-push origin ../origin.git < ../$f && exit 1; done; exit 0"); !ok {
+			t.Errorf("%s with no room for a file: SE refused, and the hook let the push go: %s", sh, out)
+		}
 	}
 }
 
