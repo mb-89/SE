@@ -6,7 +6,7 @@ A Go program cannot start the helpers of a chat. So little is left: at an overha
 
 **What stays, in new words**
 
-- At an overhaul, and only then, `se retro` prints for the session: `node .flow/flow.html retro --overhaul --number <n>`..
+- At an overhaul, and only then, `se retro` prints for the session: `node .flow/flow.html retro --overhaul --number <n>`. At a plain retro it prints nothing about it.
 - The guidance of the retro tells the session to call the command again and again until the report is there, and then to show it to the person.
 - `se retro` also names the command of the free count, `node .flow/flow.html retro`.
 - A project without the flow tool gets one line: the issues were not read, for this project has no se-flow.
