@@ -9,6 +9,7 @@ The work is on the branch `provisional/HUB1.6-next`, made from main 4205a597e.
 It lists each module, the requests it answers, how often each was asked, how long an answer took and how many were refused.
 It is for the moment when SE is slow or does not answer.
 The agent has the same list as a tool, and the chat has it as `/se:services`.
+No line of the design names this command or its request `hub/services`. Whether it stays is your choice (OP3).
 
 ```
 11 modules of SE 7.4.0 answer 23 requests, since the hub started:
@@ -51,7 +52,7 @@ No other command waits for this. A module that starts sends no lookup; it waits 
 | ID | Choice | Instead of | Why |
 | --- | --- | --- | --- |
 | CH1 | Write M5, M9 and M11 as the design says. | Copy the trial build, which left M5 out and solved M9 and M11 without the server. | The design is blessed. |
-| CH2 | Bring the command `se services` over from the trial. | Functions that only tests call. | The outcome says that an agent can ask. |
+| CH2 | Bring the command `se services` over from the trial, until the person decides (OP3). | Functions that only tests call. | The outcome says that an agent can ask. |
 | CH3 | Keep the connection's own error handler. | The handler of micro. | Micro stops a whole module when a slow answer loses one message. |
 | CH4 | Flush before a module program starts. | The start without it. | A module that starts fast said its hello before the server knew who hears it. |
 | CH5 | Leave the fix of the log's double line out. | Bring it over from 4cd285cbe. | It is no part of this card, and main does not have the fault: `jsStream.Append` differs there. |
@@ -64,14 +65,14 @@ No other command waits for this. A module that starts sends no lookup; it waits 
 | DV1 | SE counts the asks itself and gives the counts to micro as data (M6 rejected own timers). | An ask between two parts of the hub never passes the server, so the server's counts miss it. |
 | DV2 | A request whose module stopped stays in the list, marked "nobody answers it now". | Micro cannot take one endpoint away. An ask gets the usual "no responder". |
 | DV3 | A module program of its own is listed with no protocol, so M5 does not check it. | Its hello names a protocol number, not the hash. No such program with requests is installed today. |
-| DV4 | `se services` is a new command and a new request, `hub/services`. The design names neither. | See CH2. |
-| DV5 | One statement of a test is gone: that a client's own responder outlasts the hub. | M10 forbids such a responder. See "Tests that changed". |
+| DV4 | `se services` is a new command and `hub/services` a new request. No line of the design names either. | See CH2. The person decides in OP3. |
+| DV5 | One statement of `TestACommandOutlastsItsHub` is gone: that a client's own responder outlasts the hub. | M10 forbids such a responder. See "Tests that changed". |
 
 ### Tests
 
 | Test of the design | Shown by |
 | --- | --- |
-| S1 a second responder in another process is refused | `servicesSuite`, case S1 |
+| S1 a second responder in another process is refused | `servicesSuite`, case S1, on a bare connection. `TestACommandAnswersNothingFake` and `TestACommandAnswersNothingReal`, on the connection that commands have. |
 | S2 a second responder in one process is refused | `servicesSuite`, case S2 |
 | S3 a stopped responder frees the name | `servicesSuite`, case S3 with S4 |
 | S4 stats show each request | `servicesSuite`, case S3 with S4 |
@@ -83,14 +84,24 @@ No other command waits for this. A module that starts sends no lookup; it waits 
 
 `servicesSuite` is in `se/internal/hub/services_test.go`. `TestServicesFake`, `TestServicesStatic` and `TestServicesReal` run it.
 
-**What ran**, all with `se test` and named tests:
+`TestACommandAnswersNothing...` fails without the rule. With M10 switched off in the fake and in the server, both runs failed.
 
-- `se/internal/hub` with `SE_REAL=1`: 135 passed.
+**What ran**, all with `se test` and named tests or folders.
+
+On the state of now, after the repair of the tests:
+
+- `se/internal/hub` with `SE_REAL=1`: 137 passed. The static router has no hub to stop, so one case does not run there.
+- `app` and `testsel` with `SE_REAL=1`: 223 passed.
+- `TestOffersAnswer`, `TestRealOffersAnswer` and `TestEveryPartIsReached` of `se/cmd/se`: passed.
+
+On the state before that repair. It changed no code of the program, and none of the test kit:
+
 - The real daemon of `se/cmd/se`, `se-hook` and `se-hub` with `SE_REAL=1`: 39 passed, 6 not run (see below).
-- `app`, `land`, `testsel` and the findings test of `checks`: 292 passed, 9 not run (real Go and Git).
+- `land` and the findings test of `checks`: passed.
 - `msg/contract`, `resolve`, `errid` and `tests/contracts`: all passed.
-- `items`, `work`, `testkit`, `cli`, `agent`, `mcp`, `log`, `learn`, `sedoc`, `settings`, `io/clock`, `replay` and `memory_test.go`: all passed.
-  Most of these ran on the first of the two code commits; the second one changes only tests, the test kit and one number.
+- `items`, `work`, `testkit`, `cli`, `agent`, `mcp`, `log` and `learn`: all passed.
+- `sedoc`, `settings`, `io/clock`, `replay` and `memory_test.go`: all passed.
+  Most of the last two lines ran on the first of the two code commits. The second one changes only tests, the test kit and one number.
 - `fakehub`, `help`, `sedoc` and `settings` with the hub off (`SE_HUB_OFF=1`): 154 passed.
 
 Two tests failed in the first runs, `TestAHookRowReadsTheSameOnALargeProject` and `TestEveryPartIsReached`. Both are repaired and pass.
@@ -99,17 +110,37 @@ Two tests failed in the first runs, `TestAHookRowReadsTheSameOnALargeProject` an
 
 - The whole selection of `se test`. By a count of the packages it would take about 2,416 of 2,463 tests.
 - The six tests that need the program `claude`. It was off the PATH, so no paid session could start.
-- The other tests with `SE_REAL=1` outside the hub and the files named above.
+- The other tests with `SE_REAL=1` outside the folders and files named above.
 - The tests that need valgrind, the time measurements of the overhaul, and Windows.
 - A measurement of how long an `Answer` takes. The guard refused a `go test` by hand, and nothing replaced it.
 - CI.
 
-**Tests that changed.** No test was deleted or skipped.
+**Tests that changed.** No test was deleted or skipped. DV5 names the one statement that is gone.
+M10 lets no client answer a request. So each test that answers one now does it on the hub's own bus (`Fake.Own`).
 
-- Many tests let a client answer requests. M10 forbids that, so they now take the hub's own bus (`Fake.Own`).
-- `TestACommandOutlastsItsHub` no longer says that a client's own responder outlasts the hub: a client has none.
-  The next hub's part answers there now.
-- `TestAnOwnAnswerOutlastsTheHub` says the same as before of a part of the hub.
+| Test or helper | What changed | Why |
+| --- | --- | --- |
+| `hub/route_test.go`, `busSuite` | Seven cases stay on a command's bus. The seven others open the hub's own bus (`openOwn`). | The seven others answer requests. |
+| `hub/route_test.go`, `TestReceiverRefusesABadMessage` and `TestTheModuleHostWaitsAsTheContractSays` | They open the hub's own bus. | They answer requests. |
+| `hub/route_test.go`, `silent` and `spyConn` | They follow the new functions of `Conn`. | M8 replaces `Conn.Answer` by `AddService` and adds `Services`. |
+| `hub/contract_test.go`, one responder of two processes | It calls `AddService`. | M8. |
+| `hub/forward_test.go`, `newHostRig` | It opens the hub's own bus. | The module host answers through it. |
+| `hub/last_test.go`, `TestACommandOutlastsItsHub` | A part of the next hub answers, not the command. | M10. See DV5. |
+| `hub/last_test.go`, `TestAnOwnAnswerOutlastsTheHub` | It says the same as before, of a part of the hub. | Only such a part answers. |
+| `hub/last_test.go`, `TestAnAskThatWasCutIsNotAskedTwice` and `TestAnAskWaitsForAResponderThatStarts` | The other side is a part of the hub. The caller stays a command. | The other side answers. |
+| `app`: `fakeHub`, `busOf`, `hubWorld` | The command has a command's bus. The parts of the daemon have the hub's own. | A command that answers by itself is refused. |
+| `app/hookinputs_test.go`, `app/next_test.go` | The parts of the daemon take `busOf`. | They answer. |
+| `app/requests_test.go`, `hostedAnswers` | It also answers `hub/services`. | The command `se services` sends it. |
+| `testsel`: `goWorld`, `feeWorld` | As in `app`. `TestTheHookAfterAnEditKeepsTheGoList` answers for the index on `busOf`. | As in `app`. |
+| `checks/findings_kv_test.go`, `tests/memory_test.go` | The daemon's bus is the hub's own. | It answers. |
+| `items/index_test.go`, `work/module_test.go`, `testkit/fakehub` | The one bus is the hub's own. | The module under test answers on it. |
+| `land/dev_test.go` | It opens the hub with `fakehub.Open`. | One helper opens a command's bus. |
+| `msg/contract/contract_test.go` | 69 names, not 68. | `hub/services` is new. |
+| The recorded lists of names, commands, wiring and contract cases | One entry more, or its cases. | `hub/services` and `se services` are new. |
+| `cmd/se/testdata/unreached.yaml` | The number for this card goes down by two. | Two functions more have a caller. |
+
+No command was found that answers a request by itself.
+In a test on `testkit/fakehub` the module under test still has the rights of the hub. There a command that answers would not be noticed.
 
 ### Open points
 
@@ -117,5 +148,6 @@ Two tests failed in the first runs, `TestAHookRowReadsTheSameOnALargeProject` an
 | --- | --- | --- | --- | --- | --- | --- |
 | OP1 | The wait of `se services` is always the full 200 ms. | The plan names three modules, and nothing answers for them yet. | nothing now | Their cards build the answers (AB2.1, AB3.2, LN1.6, BM1.3, CK5.2). | Leave it. The wait gets shorter by itself once they are built. | |
 | OP2 | `internal/module.Main` still has no caller, and `unreached.yaml` names this card for it. | The design of this card does not use it. | a card | Another card starts module programs. | Move the entry to MOD2 (#2863). | |
+| OP3 | `se services` and its request `hub/services` stand in no line of the design. | The design gives only the functions `Bus.Services()` and `Bus.Stats()`. Without the command, only tests call them today. | decision | A new command is a promise to each user, and you did not bless it. | Keep it: the outcome says that an agent can ask. Or take it out, and leave the functions to the status band. | |
 
 Bottom line: the card is built as designed on today's main, and a person notices one thing: the new command `se services`.
