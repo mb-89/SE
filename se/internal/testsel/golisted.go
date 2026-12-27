@@ -262,7 +262,7 @@ func (k *Kept) graph(x sio.IO, m string, edited []string, plain map[string]goPac
 		}
 		k.mu.Unlock()
 		if read == nil {
-			if held && r.turn != l.turn { // it reads for an older listing: an edit after its end starts the next one
+			if r.turn != l.turn { // it reads for an older listing: an edit after its end starts the next one
 				return nil, errReads
 			}
 			select {

@@ -102,6 +102,10 @@ func shapeOf(p *types.Package) map[string]string {
 			}
 			slices.Sort(lines[1:])
 			out[n] = strings.Join(lines, "\n")
+		case *types.Const:
+			if o.Exported() { // the value can be the length of an array, which is a part of a type
+				out[n] = "const " + text(o.Type()) + " " + o.Val().ExactString()
+			}
 		default:
 			if o.Exported() {
 				out[n] = strings.Fields(o.String())[0] + " " + text(o.Type())

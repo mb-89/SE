@@ -227,8 +227,8 @@ type unlisted struct{ said string }
 func (u unlisted) Error() string { return "go list: " + u.said }
 
 // inCode is a place in a Go file, as go names it before what is wrong there. Any other error of go list is none of an edit that goes on,
-// as a go.mod that needs an update: no edit of a Go file ends it.
-var inCode = regexp.MustCompile(`(?m)^.+\.go:\d+`)
+// as a go.mod that needs an update, or a crash with its trace: no edit of a Go file ends it.
+var inCode = regexp.MustCompile(`(?m)^\S.*\.go:\d+(:\d+)?: `)
 
 // goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
 // binary of each package with tests, by the package's import path, and the folder of each in the repository.
