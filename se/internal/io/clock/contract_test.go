@@ -10,6 +10,8 @@ import (
 
 // The contract suite of C40, run against the fake always and against the real clock when SE_REAL=1.
 // grain is how far two reads of the clock may lie apart from the time between them: Windows moves its clock in steps.
+// A clock with no grain, the fake, moves exactly as far as it is told. How fast the real one runs has no test: a normal
+// test measures no time, and a busy machine takes longer.
 func suite(t *testing.T, c sio.Clock, grain time.Duration) {
 	const long = 20 * time.Millisecond
 	t.Run("now is in UTC", func(t *testing.T) {
@@ -20,15 +22,16 @@ func suite(t *testing.T, c sio.Clock, grain time.Duration) {
 	t.Run("sleep waits, the reference task takes time", func(t *testing.T) {
 		a := c.Now()
 		c.Sleep(long)
-		if c.Now().Sub(a) < long-grain {
-			t.Fatalf("slept %v", c.Now().Sub(a))
+		if moved := c.Now().Sub(a); moved < long-grain || grain == 0 && moved != long {
+			t.Fatalf("slept %v, clock moved %v", long, moved)
 		}
 		if testing.Short() {
 			return
 		}
 		a = c.Now()
-		if d := c.Reference(); d <= 0 || c.Now().Sub(a) < d-grain {
-			t.Fatalf("reference %v, clock moved %v", d, c.Now().Sub(a))
+		d := c.Reference()
+		if moved := c.Now().Sub(a); d <= 0 || moved < d-grain || grain == 0 && moved != d {
+			t.Fatalf("reference %v, clock moved %v", d, moved)
 		}
 	})
 	t.Run("after fires once the time has passed", func(t *testing.T) {
