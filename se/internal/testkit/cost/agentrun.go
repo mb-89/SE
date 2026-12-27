@@ -22,7 +22,7 @@ type AgentStep struct {
 // AgentRun is the record of an agent run (CK5.7): its steps, and the guidance that SE loaded by itself.
 type AgentRun struct {
 	Steps  []AgentStep
-	Loaded []string
+	Loaded []string // "<kind> <name> (step <step>)"
 	// Wall is the time from the request to the answer, and Model the part of it that waited for the model.
 	Wall, Model time.Duration
 }
@@ -83,12 +83,18 @@ func (s AgentStep) what() string {
 	return strings.TrimSpace(s.Call.Tool + " " + strings.Join(strings.Fields(cmp.Or(s.Call.Command, s.Call.Path, s.Call.Input)), " "))
 }
 
-// Guidance gives each guidance that the run loaded and that is not in may, with its step.
+// Guidance gives each guidance that the run loaded and that is not in may, with its step: what a call of the agent loaded,
+// and what SE loaded by itself. may names one of SE without its step: "rule push".
 func (r AgentRun) Guidance(may []string) []string {
 	var out []string
 	for i, s := range r.Steps {
 		if s.Guidance != "" && !slices.Contains(may, s.Guidance) {
 			out = append(out, fmt.Sprintf("step %d: %s", i+1, s.Guidance))
+		}
+	}
+	for _, l := range r.Loaded {
+		if name, _, _ := strings.Cut(l, " (step "); !slices.Contains(may, name) {
+			out = append(out, "loaded by SE: "+l)
 		}
 	}
 	return out

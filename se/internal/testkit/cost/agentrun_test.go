@@ -1,6 +1,7 @@
 package cost
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -37,8 +38,14 @@ all	counted 31.0 s of 40.0 s	9.0 s
 	if got := r.Slowest(1); got != "step 3 (Bash se push): 30s" {
 		t.Errorf("slowest: %s", got)
 	}
-	if got := r.Guidance(nil); len(got) != 1 || got[0] != "step 2: skill se:push" || len(r.Guidance([]string{"skill se:push"})) != 0 {
+	if got := r.Guidance(nil); !slices.Equal(got, []string{"step 2: skill se:push", "loaded by SE: rule push (step -)"}) {
 		t.Errorf("guidance: %q", got)
+	}
+	if got := r.Guidance([]string{"skill se:push"}); !slices.Equal(got, []string{"loaded by SE: rule push (step -)"}) {
+		t.Errorf("what SE loads by itself counts too: %q", got)
+	}
+	if got := r.Guidance([]string{"skill se:push", "rule push"}); len(got) != 0 {
+		t.Errorf("each load is allowed: %q", got)
 	}
 }
 

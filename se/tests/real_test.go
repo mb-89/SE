@@ -543,12 +543,23 @@ func agentRecord(home, dir, out string, wall time.Duration) (*cost.AgentRun, err
 		return nil, err
 	}
 	r.Steps = cost.AgentRecord(entries)
-	if b, err := os.ReadFile(filepath.Join(dir, ".se", "load-ledger")); err == nil {
-		for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") { // ledger/1: chat, step, kind, name, why, source
-			if f := strings.Split(l, "\t"); len(f) == 6 {
-				r.Loaded = append(r.Loaded, fmt.Sprintf("%s %s (step %s)", f[2], f[3], cmp.Or(f[1], "-")))
-			}
+	b, err = os.ReadFile(filepath.Join(dir, ".se", "load-ledger"))
+	if errors.Is(err, fs.ErrNotExist) { // SE loaded nothing
+		return r, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	head, lines, _ := strings.Cut(strings.TrimRight(string(b), "\n"), "\n")
+	if head != "# format: ledger/1" {
+		return nil, fmt.Errorf("the load ledger has the format %q; want ledger/1", head)
+	}
+	for l := range strings.Lines(lines) { // chat, step, kind, name, why, source
+		f := strings.Split(strings.TrimRight(l, "\n"), "\t")
+		if len(f) != 6 {
+			return nil, fmt.Errorf("the load ledger has the line %q; want six fields", l)
 		}
+		r.Loaded = append(r.Loaded, fmt.Sprintf("%s %s (step %s)", f[2], f[3], cmp.Or(f[1], "-")))
 	}
 	return r, nil
 }

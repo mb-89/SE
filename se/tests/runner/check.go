@@ -80,18 +80,18 @@ func Check(c Case, before, after *State, r Result) []string {
 		case "counted_within":
 			switch n, ok := v.(float64); {
 			case r.Agent == nil:
-				fails = append(fails, "no record of the agent run: its transcript was not found")
+				fails = append(fails, "no record of the agent run; the log of the test says why")
 			case !ok || r.Agent.Counted() > time.Duration(n*float64(time.Second)):
 				fails = append(fails, fmt.Sprintf("took %s without the %s of the model, want within %v s; the slowest: %s",
 					r.Agent.Counted().Round(time.Millisecond), r.Agent.Model.Round(time.Millisecond), v, r.Agent.Slowest(3)))
 			}
 		case "guidance_only":
 			if r.Agent == nil {
-				fails = append(fails, "no record of the agent run: its transcript was not found")
+				fails = append(fails, "no record of the agent run; the log of the test says why")
 				continue
 			}
 			for _, g := range r.Agent.Guidance(Strs(v)) {
-				fails = append(fails, "the agent loaded guidance that the work does not need: "+g)
+				fails = append(fails, "the run loaded guidance that the work does not need: "+g)
 			}
 		case "stdout_ends":
 			if !strings.HasSuffix(strings.TrimRight(r.Stdout, "\n "), fmt.Sprint(v)) {

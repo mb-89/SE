@@ -423,4 +423,8 @@ func TestGuidanceOnly(t *testing.T) {
 	if got := Check(cli(map[string]any{"guidance_only": []any{"skill se:help"}}), world(nil), world(nil), r); len(got) != 0 {
 		t.Errorf("%q", got)
 	}
+	r = Result{Agent: &cost.AgentRun{Loaded: []string{"rule tst-001 (step build)"}}}
+	if got := Check(cli(map[string]any{"guidance_only": []any{}}), world(nil), world(nil), r); len(got) != 1 || !strings.Contains(got[0], "loaded by SE: rule tst-001 (step build)") {
+		t.Errorf("what SE loads by itself: %q", got)
+	}
 }

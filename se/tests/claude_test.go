@@ -85,4 +85,11 @@ func TestAgentRecordOfARun(t *testing.T) {
 	if err != nil || r.Counted() != 2*time.Second || len(r.Steps) != 1 || r.Steps[0].Tool != 2*time.Second || strings.Join(r.Loaded, "") != "rule tst-001 (step build)" {
 		t.Errorf("%+v %v", r, err)
 	}
+	// A ledger that does not read hides what SE loaded: that is no empty one.
+	for _, text := range []string{"# format: ledger/2\ns-1\tbuild\trule\ttst-001\tthe step\tse\n", "# format: ledger/1\nrule tst-001\n"} {
+		write(filepath.Join(dir, ".se", "load-ledger"), text)
+		if r, err := agentRecord(home, dir, stream, 5*time.Second); err == nil {
+			t.Errorf("%q: %+v", text, r)
+		}
+	}
 }
