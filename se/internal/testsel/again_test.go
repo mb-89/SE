@@ -296,6 +296,19 @@ func TestAMeasurementThatDidNotRunIsKept(t *testing.T) {
 	}
 }
 
+// A run that asks only for the test with an open failure says nothing of the others of its file: a missing measurement there stays open.
+func TestAnotherOpenTestLeavesTheMeasurementOpen(t *testing.T) {
+	x, _, _, _ := broken(t)
+	commitAll(t, x, "red")
+	waits := api.Finding{Rule: NotRunRule, Path: "a/a_test.go", Line: 5, Severity: "warning", Cause: "TestA not measured: valgrind is missing", Remedy: "install it"}
+	if err := checks.Apply(x, []api.Finding{waits}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Test(x, nil, nil); !strings.HasPrefix(a.Result, "1 selected") || !strings.Contains(notRun(t, x), "TestA not measured") {
+		t.Errorf("open: %q\n%s", notRun(t, x), a.Result)
+	}
+}
+
 // A close is for a whole file: the finding of another test of the file, and one of another cause, stay.
 func TestAMeasurementClosesOnlyItsOwnFinding(t *testing.T) {
 	x, _, p, _ := goWorld(t)

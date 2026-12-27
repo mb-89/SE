@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"bytes"
 	"path"
 	"slices"
 	"strings"
@@ -114,9 +115,10 @@ func KeepFindings(x sio.IO, o Outcome) error {
 		if id == "" {
 			return true
 		}
-		_, err := x.Files.Read(f.Path)
-		gone := err != nil || met[f.Path] && result[id] == "" && o.Left[id] == ""
-		return !gone && result[id] != "pass" && missing[id] == ""
+		_, name, _ := strings.Cut(id, "::")
+		b, err := x.Files.Read(f.Path)
+		there := err == nil && bytes.Contains(b, []byte("func "+name+"(")) // the run can say nothing of a test that it did not ask for
+		return there && result[id] != "pass" && missing[id] == ""
 	}
 	stays := func(f api.Finding) bool {
 		id := idOf(f)

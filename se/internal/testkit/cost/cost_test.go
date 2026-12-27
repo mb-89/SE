@@ -3,7 +3,6 @@ package cost
 import (
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -122,15 +121,15 @@ func TestNoCountStatesAWarning(t *testing.T) {
 // would ever measure, and a release would wait for ever.
 func TestTheSealHidesNoValgrind(t *testing.T) {
 	dir := t.TempDir()
-	at := filepath.Join(dir, "valgrind")
+	at := filepath.Join(dir, "valgrind.exe") // a name that each system can start
 	if err := os.WriteFile(at, []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", t.TempDir())
-	if got := find("valgrind", filepath.Join(dir, "none"), dir); got != at && runtime.GOOS != "windows" {
+	if got := find("valgrind.exe", filepath.Join(dir, "none"), dir); got != at {
 		t.Errorf("sealed: %q, want %q", got, at)
 	}
-	if got := find("valgrind", filepath.Join(dir, "none")); got != "" {
+	if got := find("valgrind.exe", filepath.Join(dir, "none")); got != "" {
 		t.Errorf("not there: %q, want none", got)
 	}
 }
