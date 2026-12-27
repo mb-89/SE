@@ -6,7 +6,6 @@ and is no quote of their words. "The word of 27 December" is what the dispatcher
 
 | Number | What changed | Left for the person | Where I disagree with the sweep, and what the integrator should know |
 | --- | --- | --- | --- |
-| 3030 | q4, q5, q21, q45 and t2 are in; no proof rests on GitHub's check; the commit is 8430be4f, which holds the two repairs for Windows. | OP2: what the guard does with a line that it cannot read in time | q21 is not built in this commit: an agent's release is refused there. The text says so. q45 has no branch and no issue: OP3 asks for one. No Windows has run the two repairs. |
 | 2985 | Your yes in the chat counts at a gate too, and what becomes of #2987 stands at the top. | nothing but the yes | q1 speaks of designs and results and names no gate. The text says that the agent read the gate in (CH15). |
 | 2559 | The line on #2558 is right again, and q30 is named. | nothing but the yes | none |
 | 2560 | Only q30 is named. | nothing but the yes | none. It needs `blocked_by` 2558, 2559, 2760 on GitHub. |
@@ -17,3 +16,4 @@ and is no quote of their words. "The word of 27 December" is what the dispatcher
 | 2644 | The names of the rules are those of today; the fields stand at the top; the trial build is named. | whether these are the right fields | The trial branch has no `docs/raid.md` any more, for it holds #2636 too: the build takes the commit 7dd8acc29 and not the branch. While one types, `docs/raid.md` shows no error (q14): the text says so. |
 | 2717 | The rule is one of its own, so #2644 blocks no more; the names of the rules are those of today. | OP1: does a release need a document of its own? Proposal: no | none. `blocked_by` #2644 goes on GitHub. |
 | 2528 | A blessed design stays blessed after a changed requirement (q11, q18); the half in se-flow is named as done. | OP1: do the issues that wait for a sent-back result go back too? Proposal: no | The main branch of se-flow does the opposite of q18 today (rule R5.ae, the move `align`). That needs a small change there: this issue names it. |
+| 3030 | q4, q5, q21, q45 and t2 are in; no proof rests on GitHub's check; the commit is 8430be4f, which holds the two repairs for Windows. | OP2: what the guard does with a line that it cannot read in time | q21 is not built in this commit: an agent's release is refused there. The text says so. q45 is built on `provisional/answers-24` (1499854f, 9b259284) and has no issue: OP3 asks for one. No Windows has run the two repairs. |
