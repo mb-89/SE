@@ -3,10 +3,8 @@ package testsel
 import (
 	"bytes"
 	"errors"
-	"go/ast"
 	"go/parser"
 	"go/token"
-	"maps"
 	"path"
 	"slices"
 	"strconv"
@@ -91,7 +89,7 @@ const ListTurn = 12 * time.Second
 type listing struct {
 	mark         string
 	untyped      error    // why the graph cannot be read for this listing
-	uses         *graph   // what uses what, as of the listing; nil: not read yet
+	uses         *model   // the source with its types; nil: not read yet
 	edits        []string // the files that changed since the listing
 	turn         int      // the number of the listing: a graph belongs to one
 	plain, mains map[string]goPackage
@@ -240,59 +238,66 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 	return slices.Equal(slices.Compact(now), imports) && slices.Equal(slices.Compact(embeds), patterns)
 }
 
-// graph is readGraph for the hook: it reads the source with its types once for each listing. What the files changed since
-// then use now is added by their names alone (withNames). It waits for a reading until the time until at most (readWait).
-func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, until time.Time) (*graph, error) {
-	k.mu.Lock()
-	l, held := k.by[m]
-	if l.uses != nil {
-		k.mu.Unlock()
-		return l.uses.withNames(x, l.edits, dirs), nil
-	}
-	if l.untyped != nil {
-		k.mu.Unlock()
-		return nil, l.untyped
-	}
-	if !held { // no index says what changes from now on, so the next edit reads it anew
-		l = listing{turn: k.next(), plain: plain, dirs: dirs}
-	}
-	r := k.now[m]
-	own := r == nil
-	if own { // one at a time for a module: a go that hangs costs one, however many edits come
-		r = &reading{turn: l.turn, done: make(chan struct{})}
-		if k.now == nil {
-			k.now = map[string]*reading{}
+// graph gives what uses what for the hook, after the edit of the files edited. The source is read whole once for a listing, and again when
+// an edit changes what the other packages see of its own (model.now). It waits for that until the time until at most (readWait).
+func (k *Kept) graph(x sio.IO, m string, edited []string, plain map[string]goPackage, dirs map[string]string, until time.Time) (*graph, error) {
+	for range 3 { // a reading can have begun before this edit
+		k.mu.Lock()
+		l, held := k.by[m]
+		if l.untyped != nil {
+			k.mu.Unlock()
+			return nil, l.untyped
 		}
-		k.now[m] = r
-		go k.reads(x, m, l, k.outs[m], r)
-	}
-	k.mu.Unlock()
-	if r.turn != l.turn { // it reads for an older listing: an edit after its end starts the next one
-		return nil, errReads
-	}
-	select {
-	case <-r.done:
-	default:
-		select {
-		case <-r.done:
-		case <-x.Clock.After(max(until.Sub(x.Clock.Now()), 0)):
-			return nil, errReads
+		if !held { // no index says what changes from now on, so the next edit reads it anew
+			l = listing{turn: k.next(), plain: plain, dirs: dirs}
 		}
+		read, r := l.uses, k.now[m]
+		if read == nil && r == nil { // one at a time for a module: a go that hangs costs one, however many edits come
+			r = &reading{turn: l.turn, done: make(chan struct{})}
+			if k.now == nil {
+				k.now = map[string]*reading{}
+			}
+			k.now[m] = r
+			go k.reads(x, m, l, k.outs[m], r)
+		}
+		k.mu.Unlock()
+		if read == nil {
+			if held && r.turn != l.turn { // it reads for an older listing: an edit after its end starts the next one
+				return nil, errReads
+			}
+			select {
+			case <-r.done:
+			default:
+				select {
+				case <-r.done:
+				case <-x.Clock.After(max(until.Sub(x.Clock.Now()), 0)):
+					return nil, errReads
+				}
+			}
+			if r.err != nil {
+				return nil, r.err
+			}
+			read = r.uses
+		}
+		g, err := read.now(x, slices.Concat(l.edits, edited), l.plain, l.dirs)
+		if !errors.Is(err, errAgain) {
+			return g, err
+		}
+		k.mu.Lock()
+		if now := k.by[m]; now.uses == read {
+			now.uses = nil
+			k.by[m] = now
+		}
+		k.mu.Unlock()
 	}
-	if r.err != nil {
-		return nil, r.err
-	}
-	if own { // it read this edit
-		return r.g, nil
-	}
-	return r.g.withNames(x, l.edits, dirs), nil
+	return nil, errReads
 }
 
 // reading is a reading of the source of a module that goes on, for the listing with the number turn.
 type reading struct {
 	turn int
-	done chan struct{} // closed when g and err are there
-	g    *graph
+	done chan struct{} // closed when uses and err are there
+	uses *model
 	err  error
 }
 
@@ -304,13 +309,13 @@ const readWait = 3 * time.Second
 // errReads is the error of a source that is still read.
 var errReads = errors.New("the source is still read")
 
-// reads is readGraph for the listing l. It keeps the graph with the listing while that one stands. An error is kept only when the same
+// reads is readModel for the listing l. It keeps the source with the listing while that one stands. An error is kept only when the same
 // listing gives it again, as types that cannot be read (errTypes): any other can be gone with the next edit.
 func (k *Kept) reads(x sio.IO, m string, l listing, known compiled, r *reading) {
 	defer close(r.done)
 	outs := known
 	r.err = unbroken(func() (err error) {
-		r.g, outs, err = readGraph(x, m, l.plain, l.dirs, known)
+		r.uses, outs, err = readModel(x, m, l.plain, l.dirs, known)
 		return err
 	})
 	k.mu.Lock()
@@ -321,162 +326,9 @@ func (k *Kept) reads(x sio.IO, m string, l listing, known compiled, r *reading) 
 	}
 	k.outs[m] = outs
 	if now, ok := k.by[m]; ok && now.turn == l.turn { // else another hook made a new listing meanwhile
-		if now.uses = r.g; errors.Is(r.err, errTypes) {
+		if now.uses = r.uses; errors.Is(r.err, errTypes) {
 			now.untyped = r.err
 		}
 		k.by[m] = now
 	}
-}
-
-// withNames gives g with what the Go files changed use now. Without their types a method counts by its name, and a constant
-// has the type that its line names; the switches and lists are those of the listing. So the hook may name a test too many,
-// or miss one that a new constant touches, or a method whose signature changed. se test reads the types.
-func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *graph {
-	out := *g
-	out.ids, out.keys, out.uses, out.in = maps.Clone(g.ids), slices.Clone(g.keys), slices.Clone(g.uses), maps.Clone(g.in)
-	out.reads, out.consts = maps.Clone(g.reads), map[string]map[string]bool{}
-	of := map[string]string{} // by the key of a constant, or of a type with constants: the type
-	for t, all := range g.consts {
-		out.consts[t], of[t] = maps.Clone(all), t
-		for c := range all {
-			of[c] = t
-		}
-	}
-	methods, folder := map[string][]int32{}, map[string]string{}
-	for i, k := range g.keys {
-		if n := methodIn(k); n != "" {
-			methods[n] = append(methods[n], int32(i))
-		}
-	}
-	for ip, d := range dirs {
-		folder[d] = ip
-	}
-	type edit struct {
-		ip string
-		parsed
-	}
-	var es []edit
-	for _, f := range changed {
-		ip := folder[path.Dir(f)]
-		if path.Ext(f) != ".go" || ip == "" {
-			continue
-		}
-		b, err := x.Files.Read(f)
-		if err != nil {
-			continue
-		}
-		p, err := parseDecls(token.NewFileSet(), f, b)
-		if err != nil {
-			continue
-		}
-		if strings.HasSuffix(p.file.Name.Name, "_test") {
-			ip += "_test"
-		}
-		es = append(es, edit{ip, p})
-		for _, d := range p.decls { // first each new declaration, for another file can use it
-			_, was := out.ids[ip+"."+d.name]
-			i := out.id(ip + "." + d.name)
-			out.in[i] = strings.TrimSuffix(ip, "_test")
-			if strings.HasSuffix(f, "_test.go") {
-				out.reads[i] = opened(path.Dir(f), d.node)
-			}
-			if n := strings.LastIndex(d.name, "."); d.kind == "method" && !was && n > 0 { // it can make its type fit an interface
-				t := out.id(ip + "." + d.name[:n])
-				out.uses[t] = append(slices.Clone(out.uses[t]), i)
-			}
-			if d.kind == "init" {
-				s := out.id(starts(ip))
-				out.uses[s] = append(slices.Clone(out.uses[s]), i)
-			}
-			if n := strings.LastIndex(d.name, "."); d.kind == "method" && !slices.Contains(methods[d.name[n+1:]], i) {
-				methods[d.name[n+1:]] = append(methods[d.name[n+1:]], i)
-			}
-		}
-	}
-	for _, e := range es {
-		from := importsOf(e.file)
-		for _, d := range e.decls {
-			i := out.ids[e.ip+"."+d.name]
-			if key := e.ip + "." + d.name; d.kind == "const" && !strings.HasPrefix(d.name, "_ ") && of[key] == "" {
-				if of[key] = typeOf(d, e.ip, from, of); of[key] != "" {
-					out.constant(of[key], key)
-				}
-			}
-			us := slices.Clone(out.uses[i])
-			use := func(key string) {
-				if u, ok := out.ids[key]; ok {
-					us = append(us, u)
-				}
-			}
-			ast.Inspect(d.node, func(n ast.Node) bool {
-				switch n := n.(type) {
-				case *ast.SelectorExpr:
-					if q, ok := n.X.(*ast.Ident); ok && from[q.Name] != "" {
-						use(from[q.Name] + "." + n.Sel.Name)
-					} else {
-						us = append(us, methods[n.Sel.Name]...)
-					}
-				case *ast.Ident:
-					use(e.ip + "." + n.Name)
-				}
-				return true
-			})
-			out.uses[i] = us
-		}
-	}
-	return &out
-}
-
-// methodIn gives the name of the method that the key of a node is of, "" for any other node: pkg.T.M, or the method of an interface
-// with no name (keyOf). Another key with a space is of an init or of a declaration with no name, and can hold any text, such as the
-// path of an import.
-func methodIn(key string) string {
-	if first, _, space := strings.Cut(key, " "); space {
-		name, _ := strings.CutPrefix(first, "interface.")
-		if name == first {
-			return ""
-		}
-		return name
-	}
-	_, name, _ := strings.Cut(key[strings.LastIndex(key, "/")+1:], ".")
-	if i := strings.LastIndex(name, "."); i >= 0 {
-		return name[i+1:]
-	}
-	return ""
-}
-
-// typeOf gives the type of the constant d of the package ip by its words: the one that its line names, or that of a
-// constant in its value; "" when it names none that has constants.
-func typeOf(d decl, ip string, from map[string]string, of map[string]string) string {
-	s, ok := d.node.(*ast.ValueSpec)
-	if l, repeats := d.like.(*ast.ValueSpec); repeats {
-		s = l
-	}
-	if !ok {
-		return ""
-	}
-	var at ast.Node = s.Type
-	if s.Type == nil {
-		i := slices.IndexFunc(d.node.(*ast.ValueSpec).Names, func(n *ast.Ident) bool { return n.Name == d.name })
-		if i >= len(s.Values) {
-			return ""
-		}
-		at = s.Values[i]
-	}
-	t := ""
-	ast.Inspect(at, func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.SelectorExpr:
-			if q, ok := n.X.(*ast.Ident); ok && t == "" {
-				t = of[from[q.Name]+"."+n.Sel.Name]
-			}
-			return false
-		case *ast.Ident:
-			if t == "" {
-				t = of[ip+"."+n.Name]
-			}
-		}
-		return t == ""
-	})
-	return t
 }

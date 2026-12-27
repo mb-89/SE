@@ -15,6 +15,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 )
 
 // exact is a go that lists the packages as the real one does: with their names and all their imports, and with an error when a package of
@@ -346,6 +347,69 @@ func TestANamedFileRunsBesideAFolderWhenTheChoiceBreaks(t *testing.T) {
 	}
 }
 
+// same runs the edits one after the other: after each one the hook that remembers finds the tests that one with no memory finds. The last one
+// touches want.
+func (r *row) same(want string, edits ...[2]string) {
+	r.t.Helper()
+	got, fresh := "", ""
+	for i, e := range edits {
+		if e[1] == "" {
+			r.x.Files.(*files.Fake).Delete(e[0])
+		} else {
+			r.seed(e[0], e[1])
+		}
+		if got, fresh = r.found(r.kept, e[0]), r.found(new(Kept), e[0]); got != fresh {
+			r.t.Errorf("edit %d, of %s: %q; with no memory %q", i+1, e[0], got, fresh)
+		}
+	}
+	if got != want {
+		r.t.Errorf("the last edit: %q; want %q", got, want)
+	}
+}
+
+// Ordinary rows of edits, in which what the hook read first is no longer what the code says: code that is broken for a moment, a signature or
+// a type that changes, a name that hides another one, and code that came since.
+func TestTheHookThatRemembersFindsTheSame(t *testing.T) {
+	const testF = "package a\n\n" + testOf + "F(t *testing.T) { F() }\n"
+	b := func(s string) string { return "package b\n\n" + s }
+	useB := func(s string) string { return "package a\n\nimport \"m/b\"\n\n" + s }
+	for name, c := range map[string]struct {
+		code  map[string]string
+		edits [][2]string
+		want  string
+	}{
+		"broken, and repaired": {map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n", "a/a_test.go": testF},
+			[][2]string{{"a/a.go", "package a\n\nfunc F() int { return 2 \n"}, {"a/a.go", "package a\n\nfunc F() int { return 2 }\n"}, {"a/a.go", "package a\n\nfunc F() int { return 3 }\n"}}, "TestF"},
+		"another name for one edit": {map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n", "a/a_test.go": testF},
+			[][2]string{{"a/a.go", "package a\n\nfunc F2() int { return 1 }\n"}, {"a/a.go", "package a\n\nfunc F() int { return 2 }\n"}, {"a/a.go", "package a\n\nfunc F() int { return 3 }\n"}}, "TestF"},
+		"a type that is missing for one edit": {map[string]string{"b/b.go": b("type T struct{}\n\nfunc New() T { return T{} }\n\nfunc (T) Do() int { return 1 }\n"), "a/a.go": useB("func F() { b.New().Do() }\n"), "a/a_test.go": testF},
+			[][2]string{{"b/b.go", b("func New() T { return T{} }\n")}, {"b/b.go", b("type T struct{}\n\nfunc New() T { return T{} }\n\nfunc (T) Do() int { return 2 }\n")}, {"b/b.go", b("type T struct{}\n\nfunc New() T { return T{} }\n\nfunc (T) Do() int { return 3 }\n")}}, "TestF"},
+		"another result type": {map[string]string{"b/b.go": b("func New() *T { return nil }\n"), "b/d.go": b("type T struct{}\n\ntype U struct{}\n\nfunc (*T) Do() int { return 1 }\n\nfunc (*U) Do() int { return 1 }\n"), "a/a.go": useB("func F() { b.New().Do() }\n"), "a/a_test.go": testF},
+			[][2]string{{"b/b.go", b("func New() *T { return new(T) }\n")}, {"b/b.go", b("func New() *U { return nil }\n")}, {"b/d.go", b("type T struct{}\n\ntype U struct{}\n\nfunc (*T) Do() int { return 1 }\n\nfunc (*U) Do() int { return 2 }\n")}}, "TestF"},
+		"a signature that fits an interface now": {map[string]string{"b/b.go": b("type T struct{}\n\nfunc (T) M(int) {}\n\nfunc G() int { return 1 }\n"), "a/a.go": useB("type I interface{ M() }\n\nfunc F() {\n\tif i, ok := any(b.T{}).(I); ok {\n\t\ti.M()\n\t}\n}\n"), "a/a_test.go": testF},
+			[][2]string{{"b/b.go", b("type T struct{}\n\nfunc (T) M(int) {}\n\nfunc G() int { return 2 }\n")}, {"b/b.go", b("type T struct{}\n\nfunc (T) M() {}\n\nfunc G() int { return 2 }\n")}, {"b/b.go", b("type T struct{}\n\nfunc (T) M() { _ = 1 }\n\nfunc G() int { return 2 }\n")}}, "TestF"},
+		"a variable with the name of an import": {map[string]string{"b/b.go": b("type T struct{}\n\nfunc New() T { return T{} }\n\nfunc (T) Do() int { return 1 }\n"), "a/a.go": useB("func F() int { b.New(); return 1 }\n"), "a/a_test.go": testF},
+			[][2]string{{"a/a.go", useB("func F() int { b.New(); return 2 }\n")}, {"a/a.go", useB("func F() int { b := b.New(); return b.Do() }\n")}, {"b/b.go", b("type T struct{}\n\nfunc New() T { return T{} }\n\nfunc (T) Do() int { return 2 }\n")}}, "TestF"},
+		"a package with another name than its folder": {map[string]string{"b/b.go": "package other\n\nfunc G() int { return 1 }\n\nfunc H() int { return 1 }\n", "a/a.go": useB("func F() int { return other.H() }\n"), "a/a_test.go": testF},
+			[][2]string{{"a/a.go", useB("func F() int { return other.H() + 1 }\n")}, {"a/a.go", useB("func F() int { return other.G() }\n")}, {"b/b.go", "package other\n\nfunc G() int { return 2 }\n\nfunc H() int { return 1 }\n"}}, "TestF"},
+		"an import with a dot": {map[string]string{"b/b.go": b("func G() int { return 1 }\n\nfunc H() int { return 1 }\n"), "a/a.go": "package a\n\nimport . \"m/b\"\n\nfunc F() int { return H() }\n", "a/a_test.go": testF},
+			[][2]string{{"a/a.go", "package a\n\nimport . \"m/b\"\n\nfunc F() int { return H() + 1 }\n"}, {"a/a.go", "package a\n\nimport . \"m/b\"\n\nfunc F() int { return G() }\n"}, {"b/b.go", b("func G() int { return 2 }\n\nfunc H() int { return 1 }\n")}}, "TestF"},
+		"a new test over a whole table": {map[string]string{"a/a.go": "// Code generated by x. DO NOT EDIT.\n\npackage a\n\nvar Table = []string{\"a\", \"b\"}\n", "a/a_test.go": "package a\n\n" + testOf + "A(t *testing.T) { _ = 1 }\n"},
+			[][2]string{{"a/a_test.go", "package a\n\n" + testOf + "A(t *testing.T) { _ = 2 }\n"}, {"a/a_test.go", "package a\n\n" + testOf + "A(t *testing.T) { _ = 2 }\n\nfunc TestAll(t *testing.T) {\n\tfor range Table {\n\t}\n}\n"},
+				{"a/a.go", "// Code generated by x. DO NOT EDIT.\n\npackage a\n\nvar Table = []string{\"a\", \"b\", \"c\"}\n"}}, "TestAll"},
+		"a new constant": {map[string]string{"a/a.go": "package a\n\ntype K int\n\nconst (\n\tA K = iota\n\tB\n)\n", "a/s.go": "package a\n\nfunc F() {\n\tswitch K(1) {\n\tcase A, B:\n\t}\n}\n\nfunc G() int { return 1 }\n", "a/a_test.go": testF},
+			[][2]string{{"a/s.go", "package a\n\nfunc F() {\n\tswitch K(1) {\n\tcase A, B:\n\t}\n}\n\nfunc G() int { return 2 }\n"}, {"a/a.go", "package a\n\ntype K int\n\nconst (\n\tA K = iota\n\tB\n\tC\n)\n"}}, "TestF"},
+		"a new function, and its use elsewhere": {map[string]string{"b/b.go": b("func H() int { return 1 }\n"), "a/a.go": useB("func F() int { return b.H() }\n"), "a/a_test.go": testF},
+			[][2]string{{"b/b.go", b("func H() int { return 2 }\n")}, {"b/b.go", b("func H() int { return 2 }\n\nfunc N() int { return 1 }\n")}, {"a/a.go", useB("func F() int { return b.N() }\n")}, {"b/b.go", b("func H() int { return 2 }\n\nfunc N() int { return 2 }\n")}}, "TestF"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newRow(t, c.code)
+			r.t = t
+			r.same(c.want, c.edits...)
+		})
+	}
+}
+
 // go says more than that the tree is in the middle of an edit: then the check of an edit says it. And one module that go cannot list hides no
 // test of another one.
 func TestAListThatFailsIsTold(t *testing.T) {
@@ -378,6 +442,45 @@ func (o other) Run(program string, args []string, in string) (sio.Result, error)
 type nolist struct{ sio.VersionControl }
 
 func (nolist) Files(string) ([]string, error) { return nil, errors.New("git gave no list") }
+
+// The file of a compiled package that cannot be read now, as with too many open files, says nothing of its types: the next edit reads it.
+func TestACompiledPackageThatCannotBeReadIsReadAgain(t *testing.T) {
+	r := newRow(t, map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n", "a/a_test.go": "package a\n\n" + testOf + "F(t *testing.T) { F() }\n"})
+	r.seed("compiled/testing", "no real form")
+	r.x.Programs = placed{r.x.Programs}
+	n := new(atomic.Int32)
+	r.x.Files = dear{r.x.Files, n}
+	for i, body := range []string{"2", "3"} {
+		r.seed("a/a.go", "package a\n\nfunc F() int { return "+body+" }\n")
+		if got := r.found(r.kept, "a/a.go"); got != "TestF" || int(n.Load()) != i+1 {
+			t.Errorf("edit %d: %q, %d reads of the compiled package; want TestF and %d", i+1, got, n.Load(), i+1)
+		}
+	}
+}
+
+// placed is a go that has compiled the package testing.
+type placed struct{ sio.Programs }
+
+func (p placed) Run(program string, args []string, in string) (sio.Result, error) {
+	if slices.Contains(args, "-export") {
+		return sio.Result{Stdout: `{"ImportPath":"testing","Export":"compiled/testing"}`}, nil
+	}
+	return p.Programs.Run(program, args, in)
+}
+
+// dear is a disk that cannot read the compiled package testing now; n counts the reads of it.
+type dear struct {
+	sio.Files
+	n *atomic.Int32
+}
+
+func (d dear) Read(p string) ([]byte, error) {
+	if p == "compiled/testing" {
+		d.n.Add(1)
+		return nil, errors.New("too many open files")
+	}
+	return d.Files.Read(p)
+}
 
 // A test file that is not finished says nothing in the background: the edit that ends it comes next. A go.mod that go refuses does.
 func TestTheBackgroundIsSilentInTheMiddleOfAnEdit(t *testing.T) {
