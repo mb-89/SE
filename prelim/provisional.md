@@ -58,4 +58,5 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 - Refused by the permission check, for the person's own yes: the commit on paid agents (it changes RULES.md); one line of `se/tests/workflows_test.go` for #3030 (`check.yml` becomes `battery.yml`).
 - Git LFS has its turn in #3030's hook on `provisional/3030-lfs`, `09d39ea3c` (144 chosen, 136 passed, 0 failed, 8 not run; the fault shown with a real git-lfs). It joins #3030's branch. Open: large files whose attribute stands only in a subfolder or on another branch.
 - For the person: does a release need a pressed yes? Today a yes in the chat counts when an agent writes it on the issue (q1). Proposal: yes.
-- se-flow must tell SE whether the person or a session gave a yes, before #2516 can be built. Passed on, no issue yet.
+- se-flow tells SE whether the person or a session gave a yes on its branch `provisional/whose-yes`, `4d1133c` or later; #2516 needs it in SE's copy of the tool.
+- **First piece after #3029: a newer copy of the flow tool** (se-flow's main `f0cd592` or later). In today's copy a session can change which commit a yes stands for. Until then the integrator compares by hand, before each merge, the commit with the one that the person's yes names.
