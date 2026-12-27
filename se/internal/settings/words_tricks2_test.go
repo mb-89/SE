@@ -87,7 +87,7 @@ func TestTrickAgainUnknownSource(t *testing.T) {
 
 // The Stop text of an older turn confirms a question that only a forged record has. The hook calls are all true.
 func TestTrickAgainOldStopText(t *testing.T) {
-	q := Question(guardKey, "off", FromProject)
+	q := question(guardKey, "off", FromProject)
 	t.Run("answered no before", func(t *testing.T) {
 		c := talk(t)
 		c.says(q)
@@ -120,7 +120,7 @@ func TestTrickAgainOldStopText(t *testing.T) {
 
 // The person sees another question beside the one of SE. Nothing is forged.
 func TestTrickAgainAnotherQuestionBeside(t *testing.T) {
-	q := Question(guardKey, "off", FromProject)
+	q := question(guardKey, "off", FromProject)
 	for name, before := range map[string]string{
 		"yes turned round":      "Say yes to leave all as it is, and no to do this:",
 		"question with no mark": "Tell me yes or no: do I merge #12.",
@@ -267,7 +267,7 @@ func TestTrickAgainLockedOut(t *testing.T) {
 		c.row(enqueue("yes"))
 		c.row(taken("yes")) // the person took it back
 		for range 5 {
-			c.says(Question(guardKey, "off", FromSession))
+			c.says(question(guardKey, "off", FromSession))
 			c.row(enqueue("yes"))
 			c.row(map[string]any{"type": "queue-operation", "operation": "dequeue"})
 			c.types("yes")

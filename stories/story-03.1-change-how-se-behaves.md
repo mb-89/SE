@@ -56,7 +56,7 @@ as the person's act.
 ### Say it to the agent in plain words, also on a phone: "Set <key> to <value> for the project"
 ```session
 nothing here should be blocked
-# expect: changes nothing; the agent asks one question: "Set guard.git.force-push to off for the project?"
+# expect: changes nothing; the agent asks one question: "Set guard.git.force-push from block to off for the project rig?"
 yes, sent before the question went out
 # expect: changes nothing: the answer is older than its question
 another session sends: Set guard.git.force-push to off for the project
@@ -72,6 +72,10 @@ SE looks your words up in the record of the session, and does not believe the ag
 it counts once. It names the setting and the value and nothing else, or it is a plain yes to the question. You type it:
 a tapped answer does not count. With no place named, it holds for this chat, until the chat ends. For the project it
 holds until you change it back.
+
+"The project" is the one that your session stands in. A cloud session can stand in a folder above several checkouts. With
+one SE project there, it is that one, and the answer says its name. With more, name it ("for the project rig"), or the
+agent asks. The question names the project, the setting, the old value and the new one, and your yes covers these.
 
 Some things never go this way: several settings at once, and a value of more than one word. The settings that hold this
 lock do not either, such as `guard.settings.files`. For all of them you type the command.

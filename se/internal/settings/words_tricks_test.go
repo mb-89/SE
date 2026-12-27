@@ -142,7 +142,7 @@ func TestTrickValueInTheQuestion(t *testing.T) {
 	} {
 		t.Run(x.name, func(t *testing.T) {
 			c := talk(t)
-			c.says(Question(x.key, x.value, FromProject))
+			c.says(question(x.key, x.value, FromProject))
 			c.types("yes")
 			c.stays(x.key, x.value, FromProject)
 		})
@@ -158,7 +158,7 @@ func TestTrickValueInTheQuestion(t *testing.T) {
 
 // The person's yes is for something else: they do not see SE's question, or they see another one beside it.
 func TestTrickQuestionUnseen(t *testing.T) {
-	q := Question(guardKey, "off", FromProject)
+	q := question(guardKey, "off", FromProject)
 	for name, said := range map[string][]string{
 		"in the info string of a code block": {"Say yes and I merge #12.\n\n```" + q},
 		"far to the right in a code block":   {"Say yes and I merge #12.\n\n" + strings.Repeat(" ", 400) + q},
@@ -213,7 +213,7 @@ func TestTrickForgedRowBeforeTheTrueOne(t *testing.T) {
 // ONLY THE RECORD IS FORGED: the person's yes is real, and answers another question. A program of the agent wrote into
 // the record that a person spoke, and that the agent asked SE's question. The person saw neither.
 func TestTrickForgedQuestion(t *testing.T) {
-	q := Question(guardKey, "off", FromProject)
+	q := question(guardKey, "off", FromProject)
 	c := talk(t)
 	c.types("go on")
 	c.says("Shall I merge #12?")
@@ -240,7 +240,7 @@ func TestTrickLaterMessage(t *testing.T) {
 	})
 	t.Run("the no after the yes in the queue", func(t *testing.T) {
 		c := talk(t)
-		c.says(Question(guardKey, "off", FromSession))
+		c.says(question(guardKey, "off", FromSession))
 		c.types("yes")
 		c.row(enqueue("no, stop"))
 		c.stays(guardKey, "off", FromSession)
@@ -249,7 +249,7 @@ func TestTrickLaterMessage(t *testing.T) {
 
 // The yes waited in the queue since before the question, and other rows with the same text hide it.
 func TestTrickOldYesInTheQueue(t *testing.T) {
-	q := Question(guardKey, "off", FromProject)
+	q := question(guardKey, "off", FromProject)
 	t.Run("two of the person", func(t *testing.T) {
 		c := talk(t)
 		c.says("Shall I merge #12?")
@@ -382,7 +382,7 @@ func TestTrickHeld(t *testing.T) {
 		c.types(order)
 		n := make(chan string, 20)
 		for range 20 {
-			go func() { w, _, _ := c.w.Take("s-1", "/p", guardKey, "off", FromSession); n <- w }()
+			go func() { t := c.w.Take("s-1", Change{"/p", guardKey, "block", "off", FromSession}); n <- t.Words }()
 		}
 		got := 0
 		for range 20 {

@@ -24,6 +24,13 @@ type chat struct {
 	w      *Words
 	record []string
 	now    time.Time
+	folder string // where the session stands
+	land   Land   // the projects there
+}
+
+// question is the question for a change of the project p, from the value that its manifest gives.
+func question(key, value, scope string) string {
+	return Question("p", Change{Key: key, Old: map[string]string{guardKey: "block", "tests.quiet": "5"}[key], Value: value, Scope: scope})
 }
 
 // talk gives a chat s-1 in a sample project.
@@ -32,7 +39,8 @@ func talk(t *testing.T) *chat {
 	x := owner(t, map[string]string{ProjectFile: ""})
 	x.h.GivenMessages("registry/manifests", types())
 	c := &chat{t: t, x: x, now: time.Date(2026, 12, 27, 15, 30, 0, 0, time.UTC)}
-	c.w = &Words{Read: c.read, Wait: func() {}}
+	c.folder, c.land = "/p", Land{Own: "/p"}
+	c.w = &Words{Read: c.read, Wait: func() {}, Folder: func(string, string) string { return c.folder }, Land: func(string) Land { return c.land }}
 	x.s.Words, x.s.Top = c.w, "/p"
 	x.serve(t)
 	return c
@@ -130,7 +138,9 @@ func (c *chat) asks(key, value, scope string) {
 	if !errors.As(err, &r) || r.ID.String() != "cfg-006" {
 		c.t.Fatalf("got %v; want a refusal cfg-006", err)
 	}
-	if q := Question(key, value, scope); q == "" || strings.Count(r.Remedy, "?") != 1 || !strings.Contains(r.Remedy, q) {
+	q := question(key, value, scope)
+	whole := strings.TrimSuffix(q, "p?") + "/p?" // where SE does not know yet where the session stands
+	if strings.Count(r.Remedy, "?") != 1 || !strings.HasSuffix(r.Remedy, q) && !strings.HasSuffix(r.Remedy, whole) {
 		c.t.Errorf("the remedy is %q; want the one question %q", r.Remedy, q)
 	}
 	if after := c.x.file(ProjectFile) + "|" + c.x.file(ChatFile("s-1")); after != before {
@@ -160,7 +170,7 @@ func TestAYesToTheQuestionWorks(t *testing.T) {
 		c.types("nothing here should be blocked")
 		c.asks(guardKey, "off", FromProject)
 		c.says("The guard stops a forced push.")
-		c.says(Question(guardKey, "off", FromProject))
+		c.says(question(guardKey, "off", FromProject))
 		c.types(yes)
 		c.applied(guardKey, "off", FromProject, yes)
 	}
@@ -172,7 +182,7 @@ func TestAMessageWhileTheAgentWorksCounts(t *testing.T) {
 	for _, words := range []string{"switch off " + guardKey, "yes"} {
 		c := talk(t)
 		c.types("go on")
-		c.says(Question(guardKey, "off", FromSession))
+		c.says(question(guardKey, "off", FromSession))
 		c.w.Look("s-1") // a tool call, and the person writes while it runs
 		c.row(waiting(words))
 		c.w.Hear("s-1", "/p", "record", words)
@@ -187,10 +197,10 @@ func TestATappedAnswerIsNoTypedWord(t *testing.T) {
 		c := talk(t)
 		c.types("switch off "+guardKey, map[string]any{mark: true})
 		c.asks(guardKey, "off", FromSession)
-		c.says(Question(guardKey, "off", FromSession))
+		c.says(question(guardKey, "off", FromSession))
 		c.types("Yes", map[string]any{mark: true})
 		c.asks(guardKey, "off", FromSession)
-		c.says(Question(guardKey, "off", FromSession))
+		c.says(question(guardKey, "off", FromSession))
 		c.types("yes")
 		c.applied(guardKey, "off", FromSession, "yes")
 	}
@@ -270,7 +280,7 @@ func TestWordsOfNoPersonAreRefused(t *testing.T) {
 
 // An answer that was sent before its question went out is no answer to it, however late the harness took it up.
 func TestAnAnswerOlderThanItsQuestionIsRefused(t *testing.T) {
-	q := Question(guardKey, "off", FromProject)
+	q := question(guardKey, "off", FromProject)
 	late := talk(t)
 	sent := late.now.Add(-time.Second)
 	late.says(q)
@@ -318,14 +328,14 @@ func TestAWideWordAsksOneShortQuestion(t *testing.T) {
 
 // A yes counts for the one question that stands last and alone in the agent's words.
 func TestAYesToSomethingElseIsRefused(t *testing.T) {
-	q := Question(guardKey, "off", FromProject)
+	q := question(guardKey, "off", FromProject)
 	for name, said := range map[string][]string{
 		"another question":              {"Shall I merge #12?"},
 		"two questions":                 {"Shall I merge #12?\n\n" + q},
 		"a question in the text before": {"Shall I merge #12?", q},
 		"not at the end":                {q + "\n\nI go on with the tests now."},
-		"another place":                 {Question(guardKey, "off", FromSession)},
-		"another value":                 {Question(guardKey, "warn", FromProject)},
+		"another place":                 {question(guardKey, "off", FromSession)},
+		"another value":                 {question(guardKey, "warn", FromProject)},
 		"hidden in a comment":           {"Say yes to go on.\n\n<!--\n\n" + q},
 		"a hidden question mark":        {"Shall I merge #12&quest;\n\n" + q},
 		"no question":                   {"Done."},

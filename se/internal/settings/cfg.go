@@ -5,6 +5,7 @@ package settings
 import (
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -163,25 +164,34 @@ func personOnly(key string, value any, project bool) *msg.Refusal {
 }
 
 // byWord gives the words of the person that order the change, or the refusal with the one question to ask them.
-func (o *Service) byWord(chat, key, value, scope string) (string, error) {
-	if !sayable(value) {
-		return "", personOnly(key, value, scope == FromProject)
+func (o *Service) byWord(chat string, c Change) (Taken, error) {
+	if !sayable(c.Value) {
+		return Taken{}, personOnly(c.Key, c.Value, c.Scope == FromProject)
 	}
-	words, cause, place := o.Words.Take(chat, o.Top, key, value, scope)
-	if cause == "" {
-		return words, nil
+	t := o.Words.Take(chat, c)
+	if t.Cause == "" {
+		return t, nil
 	}
-	remedy := "the person types /se:cfg set " + key + " " + value + ` --why "<why>" in this chat`
-	if scope == FromProject {
+	remedy := "the person types /se:cfg set " + c.Key + " " + c.Value + ` --why "<why>" in this chat`
+	if c.Scope == FromProject {
 		remedy = "the person types se cfg set ... --project in the shell"
 	}
-	remedy += "; or send a last message that is only this question, with nothing before or after it and no question box, and call again " +
-		"when the person typed yes (a tapped answer does not count): " +
-		Question(key, value, scope)
-	if place != "" {
-		remedy = "call again with the scope that the person named: " + place
+	if t.Question != "" {
+		remedy += "; or send a last message that is only this question, with nothing before or after it and no question box, and call again " +
+			"when the person typed yes (a tapped answer does not count): " + t.Question
 	}
-	return "", msg.Refuse(errid.SettingsPersonOnly, cause, "the person's last typed message orders exactly this change, or says yes to its question", remedy)
+	if t.Place != "" {
+		remedy = "call again with the scope that the person named: " + t.Place
+	}
+	return t, msg.Refuse(errid.SettingsPersonOnly, t.Cause, "the person's last typed message orders exactly this change, or says yes to its question", remedy)
+}
+
+// before gives the value of a setting that holds now, also where the flow raises it.
+func (o *Service) before(p Param, s *msg.Settings) any {
+	if p.InFlow != "" && s.Source == FromDefault && o.flow() {
+		return p.InFlow
+	}
+	return s.Value
 }
 
 // set answers cfg/set. Every refusal comes before the one write, so a refused set changes nothing. The person changes
@@ -249,7 +259,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	for _, p := range l.params {
 		params[p.Key] = p
 	}
-	guards := false
+	guards, name := false, path.Base(o.Top)
 	for i, s := range matched {
 		p := params[s.Key]
 		guards = guards || p.Guard
@@ -275,9 +285,12 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		if project {
 			scope = FromProject
 		}
-		if why, err = o.byWord(r.Session, key, fmt.Sprint(r.Args["value"]), scope); err != nil {
+		s := matched[0]
+		t, err := o.byWord(r.Session, Change{o.Top, key, fmt.Sprint(o.before(params[s.Key], s)), fmt.Sprint(r.Args["value"]), scope})
+		if err != nil {
 			return nil, err
 		}
+		why, name = t.Words, t.Project
 	}
 	for i := range values {
 		values[i] = Long(values[i], why)
@@ -298,7 +311,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if guards || !project {
+	if guards || !project || byWord {
 		o.log(r, key, why, guards)
 	}
 	if err := o.Follow(); err != nil {
@@ -315,9 +328,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	out := make([]*msg.Settings, len(matched))
 	for i, s := range matched {
 		out[i] = by[s.Key]
-		out[i].Was = s.Value
-		if p := params[s.Key]; p.InFlow != "" && s.Source == FromDefault && o.flow() {
-			out[i].Was = p.InFlow
+		out[i].Was = o.before(params[s.Key], s)
+		if o.Top != "" {
+			out[i].Project = name
 		}
 	}
 	return messages(out), nil

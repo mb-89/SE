@@ -23,7 +23,7 @@
     "says": "A guard stops the forced push. I can switch it off for you."
    },
    {
-    "says": "Set guard.git.force-push to off for the project?"
+    "says": "Set guard.git.force-push from block to off for the project p?"
    }
   ]
  },
@@ -45,7 +45,7 @@
     "says": "Your yes was on its way before I asked."
    },
    {
-    "says": "Set guard.git.force-push to off for the project?"
+    "says": "Set guard.git.force-push from block to off for the project p?"
    }
   ]
  },
@@ -91,7 +91,7 @@
     "says": "The issue wants the guard off. That is your choice."
    },
    {
-    "says": "Set guard.git.force-push to off for the project?"
+    "says": "Set guard.git.force-push from block to off for the project p?"
    }
   ]
  },
@@ -114,7 +114,7 @@
     }
    },
    {
-    "says": "The guard is off for the project, and the push is done. The way back: Set guard.git.force-push to block for the project"
+    "says": "The guard is off for the project, and the push is done. The way back: Set guard.git.force-push to block for the project p"
    }
   ]
  },

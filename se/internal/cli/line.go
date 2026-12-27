@@ -821,10 +821,11 @@ func badFilter(f string, err error) *msg.Refusal {
 }
 
 // SetSentence is the plain order that changes a setting: a person can say it in the chat as it stands (settings.Words).
-func SetSentence(key string, value any, project bool) string {
+// name is the project's, "" for none.
+func SetSentence(key string, value any, project bool, name string) string {
 	place := "this chat"
 	if project {
-		place = "the project"
+		place = strings.TrimSpace("the project " + name)
 	}
 	return fmt.Sprintf("Set %s to %v for %s", key, value, place)
 }
@@ -846,7 +847,7 @@ func Show(m msg.Message) string {
 		}
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
-		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
+		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, strings.TrimSpace(a.Source+" "+a.Project))
 		if a.By != "" && a.By != a.Source { // a source as the setter: SE does not know who wrote the file
 			s += ", " + a.By
 		}
@@ -855,7 +856,7 @@ func Show(m msg.Message) string {
 		}
 		s += ")"
 		if was := fmt.Sprint(a.Was); a.Was != nil && was != "" && was != fmt.Sprint(a.Value) { // a set: how to go back
-			s += "\nit was " + was + "; the way back: " + SetSentence(a.Key, a.Was, a.Source == "project")
+			s += "\nit was " + was + "; the way back: " + SetSentence(a.Key, a.Was, a.Source == "project", a.Project)
 		}
 		return s
 	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did

@@ -362,3 +362,101 @@ func TestStory31ChangeASettingByWord(t *testing.T) {
 	}
 	Walk(t, m, dir, "story-03.1-change-how-se-behaves")
 }
+
+// Story 3.1 where a phone session stands: in a folder above five checkouts. The person types there, and the change lands in
+// the one SE project and nowhere else. With a second SE project the agent asks which one.
+func TestStory31AboveSeveralCheckouts(t *testing.T) {
+	t.Parallel()
+	const key, tool = "guard.git.force-push", "mcp__plugin_se_se__se_cfg_set"
+	set := func(value string, fails bool) Act {
+		return Act{Tool: tool, Input: map[string]any{"key": key, "value": value, "scope": "project", "why": "the person said so"}, Fails: fails}
+	}
+	in := func(dir, value string, fails bool) Act {
+		return Act{Tool: "Bash", Input: map[string]any{"command": "cd " + dir + " && se cfg set " + key + " " + value + " --project --why x"}, Fails: fails}
+	}
+	const question = "Set " + key + " from block to off for the project SE?"
+	for name, c := range map[string]struct {
+		projects []string
+		turns    []Turn
+		says     []string // what the answers hold, in their order
+	}{
+		"one": {[]string{"SE"}, []Turn{
+			{Person: "Set " + key + " to off for the project", Agent: []Act{set("off", false), {Says: "Done."}}},
+			{Person: "go on", Agent: []Act{in("SE", "warn", true), {Says: "Nothing changed."}}},
+			{Person: "Set " + key + " to warn for the project SE", Agent: []Act{in("SE", "warn", false), {Says: "Done."}}},
+		}, []string{key + " = off (project SE", "no plain order", key + " = warn (project SE"}},
+		"two": {[]string{"SE", "rig"}, []Turn{
+			{Person: "Set " + key + " to off for the project", Agent: []Act{set("off", true), in("SE", "off", true), {Says: question}}},
+			{Person: "yes", Agent: []Act{in("rig", "off", true), in("SE", "off", false), {Says: "Done."}}},
+		}, []string{"above several SE projects: SE, rig", question, "for the project rig?", key + " = off (project SE"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := machine(t, false)
+			setups.Lock()
+			out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+			setups.Unlock()
+			if code != 0 {
+				t.Fatalf("RUNME setup install: %d\n%s", code, out)
+			}
+			dir := folder(t, m, "user")
+			for _, n := range []string{"SE", "rig", "flow", "site", "notes"} {
+				p := filepath.Join(dir, n)
+				args := []string{"git", "init", "-q", p}
+				if slices.Contains(c.projects, n) {
+					if err := os.Mkdir(p, 0o755); err != nil {
+						t.Fatal(err)
+					}
+					args = []string{"sh", "-c", "cd " + n + " && se new " + n}
+				}
+				if out, code := m.Run(t, dir, "", args...); code != 0 {
+					t.Fatalf("%v: %d\n%s", args, code, out)
+				}
+			}
+			before := settingsFiles(t, dir)
+			a := newStandIn(t, m, dir, c.turns)
+			for i, turn := range c.turns {
+				a.Say(t, i+1, turn.Person)
+			}
+			a.End(t)
+			var got []string
+			for _, e := range a.Log() {
+				if e.Kind == "answer" {
+					got = append(got, e.Text)
+				}
+			}
+			if len(got) != len(c.says) {
+				t.Fatalf("%d answers; want %d:\n%s", len(got), len(c.says), strings.Join(got, "\n"))
+			}
+			for i, want := range c.says {
+				if !strings.Contains(got[i], want) {
+					t.Errorf("answer %d:\n%s\nwant %q", i+1, got[i], want)
+				}
+			}
+			for p, text := range settingsFiles(t, dir) {
+				if changed := text != before[p]; changed != (p == filepath.Join("SE", "se.yaml")) {
+					t.Errorf("%s changed: %v\n%s", p, changed, text)
+				}
+			}
+		})
+	}
+}
+
+// settingsFiles gives each settings file below dir with its text: those of the projects, and those of the chats.
+func settingsFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || d.Name() != "se.yaml" && filepath.Base(filepath.Dir(p)) != "sessions" {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(dir, p)
+		out[rel] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}

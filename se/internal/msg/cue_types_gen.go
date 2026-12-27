@@ -212,6 +212,8 @@ type Settings struct {
 
 	Was any/* CUE top */ `json:"was,omitzero"`
 
+	Project string `json:"project,omitzero"`
+
 	Session string `json:"session,omitzero"`
 }
 

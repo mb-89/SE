@@ -40,3 +40,14 @@ func TestLinesOfARecord(t *testing.T) {
 		t.Error("a record that is not there gives no error")
 	}
 }
+
+// The folder of a session is the one whose name its record's folder has, wherever its shell is now.
+func TestTheFolderOfASession(t *testing.T) {
+	top := t.TempDir()
+	record := filepath.Join("x", "projects", ProjectFolder(top), "s.jsonl")
+	for cwd, want := range map[string]string{top: top, filepath.Join(top, "SE", "se"): top, filepath.Dir(top): "", "": "", "a/b": ""} {
+		if got := SessionFolder(record, cwd); got != want {
+			t.Errorf("from %q: %q; want %q", cwd, got, want)
+		}
+	}
+}

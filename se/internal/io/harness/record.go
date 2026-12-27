@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -45,4 +46,19 @@ func Lines(path string, from int64, line func(at int64, text string)) (next int6
 		next += int64(len(l))
 	}
 	return next, nil
+}
+
+// SessionFolder gives the folder where the session of a record stands: Claude Code keeps the record in a folder that has
+// its name (ProjectFolder). It is cwd, the folder where the shell of the session is now, or one above it. "" for none.
+func SessionFolder(record, cwd string) string {
+	want := filepath.Base(filepath.Dir(record))
+	for d := filepath.Clean(cwd); filepath.IsAbs(d); d = filepath.Dir(d) {
+		if ProjectFolder(d) == want {
+			return d
+		}
+		if d == filepath.Dir(d) {
+			break
+		}
+	}
+	return ""
 }

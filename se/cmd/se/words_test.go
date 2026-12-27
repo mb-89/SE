@@ -5,11 +5,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"se/internal/io/files"
+	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/resolve"
 )
@@ -24,13 +26,14 @@ func TestAnOrderInTheChatOpensAGuard(t *testing.T) {
 			t.Fatal(err)
 		}
 		br, b := liveOn(t, tree)
-		record := filepath.Join(t.TempDir(), "s-1.jsonl")
-		if err := os.WriteFile(record, nil, 0o600); err != nil {
+		place, _ := br.At("")
+		record := filepath.Join(t.TempDir(), harness.ProjectFolder(place.Top), "s-1.jsonl")
+		if err := errors.Join(os.Mkdir(filepath.Dir(record), 0o700), os.Mkdir(filepath.Join(place.Top, ".git"), 0o700), os.WriteFile(record, nil, 0o600)); err != nil {
 			t.Fatal(err)
 		}
 		event := func(m map[string]any) {
 			t.Helper()
-			m["session_id"], m["transcript_path"] = "s-1", record
+			m["session_id"], m["transcript_path"], m["cwd"] = "s-1", record, place.Top
 			body, err := json.Marshal(m)
 			if err != nil {
 				t.Fatal(err)
@@ -58,8 +61,47 @@ func TestAnOrderInTheChatOpensAGuard(t *testing.T) {
 		switch {
 		case opens && (err != nil || d == "deny"):
 			t.Errorf("the person's order: %v; the push: %q %s", err, d, reason)
-		case !opens && (!errors.As(err, &r) || d != "deny" || !strings.Contains(r.Remedy, "Set guard.git.force-push to off for this chat?")):
+		case !opens && (!errors.As(err, &r) || d != "deny" || !strings.Contains(r.Remedy, "Set guard.git.force-push from block to off for this chat in ")):
 			t.Errorf("words of another session: %v; the push: %q", err, d)
 		}
+	}
+}
+
+// The projects at a folder are those that SE finds one down, those in them, and the one that it stands in. A folder with
+// no mark of SE is none, and a link to a project is said.
+func TestTheProjectsAtAFolder(t *testing.T) {
+	top := realPath(t.TempDir())
+	make := func(p, yaml string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(top, p, ".git"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if yaml != "" {
+			if err := os.WriteFile(filepath.Join(top, p, "se.yaml"), []byte(yaml), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	make("SE", "project:\n")
+	make("theirs", "")
+	make("flow", "runme: {}\n")
+	if l := landOf(top); l.Own != "" || l.Links || !slices.Equal(l.Below, []string{top + "/SE"}) {
+		t.Errorf("above one project: %+v", l)
+	}
+	if err := os.MkdirAll(filepath.Join(top, "SE", "docs"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if l := landOf(top + "/SE/docs"); l.Own != top+"/SE" {
+		t.Errorf("in the project: %+v", l)
+	}
+	make("SE/lib", "project:\n")
+	if l := landOf(top); !slices.Equal(l.Below, []string{top + "/SE", top + "/SE/lib"}) {
+		t.Errorf("with a project in the project: %+v", l)
+	}
+	if err := os.Symlink(filepath.Join(top, "SE"), filepath.Join(top, "up")); err != nil {
+		t.Skip("no links here")
+	}
+	if l := landOf(top); !l.Links || len(l.Below) != 2 {
+		t.Errorf("with a link: %+v", l)
 	}
 }

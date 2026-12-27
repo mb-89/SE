@@ -40,21 +40,21 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
+	top := t.TempDir()
 	var follow func() error
 	words := newWords()
 	if f != nil {
 		var stop func()
-		follow, stop = startSettings(f, busHub{b}, c, "/proj", words)
+		follow, stop = startSettings(f, busHub{b}, c, top, words)
 		t.Cleanup(stop)
 	}
-	top := t.TempDir()
 	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
 	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow, nil))
 	return bridgehead.Bridge{Env: env, Words: words, At: func(cwd string) (bridgehead.Place, bool) {
-		return bridgehead.Place{Top: "/proj", Hub: busHub{b}, Files: disk(nil, env, top)}, true
+		return bridgehead.Place{Top: top, Hub: busHub{b}, Files: disk(nil, env, top)}, true
 	}}, b
 }
 

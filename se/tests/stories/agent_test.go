@@ -19,6 +19,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"se/internal/io/harness"
 )
 
 // Turn is one turn of a walk: what the person says, and what the recorded agent does then; or a command that the person
@@ -75,7 +77,9 @@ type standIn struct {
 }
 
 // record is the file of the session's record.
-func (a *standIn) record() string { return filepath.Join(a.m.Home, "records", a.chat+".jsonl") }
+func (a *standIn) record() string {
+	return filepath.Join(a.m.Home, ".claude", "projects", harness.ProjectFolder(a.dir), a.chat+".jsonl")
+}
 
 // write adds a row to the record of the session, as Claude Code writes it.
 func (a *standIn) write(t testing.TB, r map[string]any) {

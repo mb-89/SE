@@ -172,7 +172,7 @@
  {
   "id": "S3.1.u3.e1",
   "source": "stories/story-03.1-change-how-se-behaves.md",
-  "text": "session: nothing here should be blocked # expect: changes nothing; the agent asks one question: \"Set guard.git.force-push to off for the project?\"",
+  "text": "session: nothing here should be blocked # expect: changes nothing; the agent asks one question: \"Set guard.git.force-push from block to off for the project rig?\"",
   "serves": [
    "S3.1.r3"
   ],
@@ -198,7 +198,7 @@
   "want": {
    "stdout_contains": [
     "no plain order",
-    "Set guard.git.force-push to off for the project?"
+    "Set guard.git.force-push from block to off for the project p?"
    ],
    "stdout_not_contains": [
     "guard.git.force-push: {"
@@ -270,7 +270,7 @@
   "want": {
    "stdout_contains": [
     "cfg set",
-    "Set guard.git.force-push to off for the project?"
+    "Set guard.git.force-push from block to off for the project p?"
    ],
    "stdout_not_contains": [
     "guard.git.force-push: {"
@@ -343,8 +343,8 @@
   "want": {
    "stdout_contains": [
     "guard.git.force-push: {value: \"off\"",
-    "yes (to: Set guard.git.force-push to off for the project?",
-    "the way back: Set guard.git.force-push to block for the project"
+    "yes (to: Set guard.git.force-push from block to off for the project p?",
+    "the way back: Set guard.git.force-push to block for the project p"
    ]
   },
   "status": "ready",

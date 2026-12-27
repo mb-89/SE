@@ -201,6 +201,10 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		return pass()
 	}
 	switch m.Hook {
+	case "SessionStart":
+		b.Words.Start(m.Session, m.Cwd, m.Record)
+	case "UserPromptSubmit":
+		b.Words.Hear(m.Session, m.Cwd, m.Record, m.Prompt)
 	case "Stop":
 		b.Words.Final(m.Session, m.Final)
 		return pass()
@@ -213,9 +217,6 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		go b.Seen(m.Hook, m.Cwd)
 	}
 	p, ok := b.At(m.Cwd)
-	if m.Hook == "UserPromptSubmit" {
-		b.Words.Hear(m.Session, p.Top, m.Record, m.Prompt)
-	}
 	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {
 		// At waits as long as a prompt can. These two have more time, and their answer comes from the hub.
 		for tries := openTries; ok && p.Hub == nil && tries > 0; tries-- {

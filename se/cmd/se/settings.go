@@ -1,7 +1,9 @@
 package main
 
 import (
+	"path"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -9,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/settings"
@@ -16,7 +19,51 @@ import (
 
 // newWords gives the ear for what a person types in the chats of this daemon (settings.Words).
 func newWords() *settings.Words {
-	return &settings.Words{Read: harness.Lines, Wait: func() { <-clock.Real{}.After(100 * time.Millisecond) }}
+	return &settings.Words{Read: harness.Lines, Wait: func() { <-clock.Real{}.After(100 * time.Millisecond) },
+		Folder: func(record, cwd string) string { return realPath(harness.SessionFolder(record, cwd)) }, Land: landOf}
+}
+
+// realPath gives a folder with no link in its path, with slashes; "" stays.
+func realPath(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	if p, err := filepath.EvalSymlinks(filepath.FromSlash(dir)); err == nil {
+		dir = p
+	}
+	return filepath.ToSlash(dir)
+}
+
+// landOf gives the SE projects at a folder: the one that it stands in, and those one down, as SE looks for them
+// everywhere (sio.Below). A project in a project counts too: "the project" of a person can mean it.
+func landOf(folder string) settings.Land {
+	var out settings.Land
+	fs := files.Real{Rules: files.Rules{NoRepo: true}}
+	at := func(dir string) (string, bool) {
+		h, ok := fs.Holder(filepath.ToSlash(dir))
+		return realPath(h.Top), ok && h.SE
+	}
+	if top, ok := at(folder); ok {
+		out.Own = top
+	}
+	var look func(dir string, deeper bool)
+	look = func(dir string, deeper bool) {
+		for _, n := range sio.Below(files.Real{Root: filepath.FromSlash(dir)}, func(string) bool { return true }) {
+			p := path.Join(dir, n)
+			top, ok := at(p)
+			if !ok || top != realPath(p) {
+				continue
+			}
+			if out.Links = out.Links || top != p; !slices.Contains(out.Below, top) {
+				out.Below = append(out.Below, top)
+			}
+			if deeper {
+				look(top, false)
+			}
+		}
+	}
+	look(folder, true)
+	return out
 }
 
 // startSettings starts the owner of settings/effective (ST1.1, ST1.2) of the workspace whose files f reaches, on the
@@ -27,7 +74,7 @@ func startSettings(f sio.Files, h sio.Hub, c sio.Clock, top string, words *setti
 	if err != nil {
 		return nil, func() {}
 	}
-	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings(), Words: words, Top: filepath.ToSlash(top)}
+	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings(), Words: words, Top: realPath(top)}
 	if stop, err = s.Serve(c); err != nil {
 		return nil, func() {}
 	}

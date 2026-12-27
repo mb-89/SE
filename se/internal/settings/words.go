@@ -16,6 +16,7 @@ import (
 	"errors"
 	"io/fs"
 	"maps"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -31,12 +32,28 @@ type Words struct {
 	// Read gives each complete line of a record from an offset on, with the offset where it starts, and the offset after
 	// the last one; below 0 it reads the end of the file (harness.Lines).
 	Read func(path string, from int64, line func(at int64, text string)) (next int64, err error)
+	// Folder gives the folder where the session of a record stands, "" when it cannot tell. cwd is where its shell is now,
+	// which the agent moves (harness.SessionFolder).
+	Folder func(record, cwd string) string
+	// Land gives the SE projects at a folder.
+	Land func(folder string) Land
 	// Wait waits a moment for the harness, which writes the record beside its work.
 	Wait func()
 
 	mu    sync.Mutex
 	chats map[string]*spoken
 }
+
+// Land is the SE projects at the folder of a session, each by its real top folder.
+type Land struct {
+	Own   string   // the one that the folder stands in; "" for none
+	Below []string // those below the folder
+	Links bool     // a link leads to one of them
+}
+
+// Change is the one change that an agent asks for: the project by its real top folder, the key, its old value and its
+// new one, and the place.
+type Change struct{ Top, Key, Old, Value, Scope string }
 
 // tries is how often Look reads the record for a prompt that is not there yet.
 const tries = 5
@@ -47,7 +64,10 @@ const unread = -1
 // spoken is what SE knows of one chat.
 type spoken struct {
 	record  string
-	top     string          // the project of the session when SE heard it first: the agent can go elsewhere
+	folder  string          // where the session stands; "": nobody knows
+	owns    []string        // the project that the folder stood in at each look; an agent can make one or take one away
+	below   map[string]bool // each project that ever stood below the folder in this chat
+	links   bool            // a link led to one of them
 	brought map[string]bool // the prompts that the hook brought: only their rows are believed
 	seen    int64           // where the record ended at the last look, before a tool ran; unread: no look yet
 	final   string          // the agent's last message of its turn, as the harness gave it at the end of the turn
@@ -57,8 +77,8 @@ type spoken struct {
 
 // heard is a prompt as the hook brought it. Its row stands after from: the harness can write it before it calls the hook.
 type heard struct {
-	text, record, top, final string
-	from                     int64
+	text, record, final string
+	from                int64
 }
 
 // message is the last message of the person. doubt says why it cannot count at all; "" when it can.
@@ -89,26 +109,71 @@ func (w *Words) chat(id string) *spoken {
 		w.chats = map[string]*spoken{}
 	}
 	if w.chats[id] == nil {
-		w.chats[id] = &spoken{seen: unread, brought: map[string]bool{}}
+		w.chats[id] = &spoken{seen: unread, brought: map[string]bool{}, below: map[string]bool{}}
 	}
 	return w.chats[id]
 }
 
-// Hear takes a prompt that the hook brings, before the model reads it. top is the project of the session's folder, ""
-// for none; record is the file of the session's record.
-func (w *Words) Hear(chat, top, record, prompt string) {
+// Start takes the start of a session: the projects that stand there before the agent does anything.
+func (w *Words) Start(chat, cwd, record string) {
+	if w == nil || chat == "" {
+		return
+	}
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.stand(w.chat(chat), record, cwd)
+}
+
+// stand notes where the session stands, and the projects there now.
+func (w *Words) stand(s *spoken, record, cwd string) {
+	if s.folder == "" {
+		s.folder = w.Folder(record, cwd)
+	}
+	if s.folder == "" {
+		return
+	}
+	l := w.Land(s.folder)
+	if !slices.Contains(s.owns, l.Own) {
+		s.owns = append(s.owns, l.Own)
+	}
+	for _, p := range l.Below {
+		s.below[p] = true
+	}
+	s.links = s.links || l.Links
+}
+
+// means says whether "the project" of the person can only be the one at top: their session stands in it, or it is the
+// only one that ever stood below the folder of the session.
+func (s *spoken) means(top string) bool {
+	if s.folder == "" || len(s.owns) != 1 {
+		return false
+	}
+	return s.owns[0] == top || s.owns[0] == "" && !s.links && len(s.below) == 1 && s.below[top]
+}
+
+// name gives the project at top as the person sees it from the folder of their session.
+func (s *spoken) name(top string) string {
+	switch rel, below := strings.CutPrefix(top, strings.TrimSuffix(s.folder, "/")+"/"); {
+	case s.folder == "":
+		return top
+	case below:
+		return rel
+	case len(s.owns) == 1 && s.owns[0] == top:
+		return path.Base(top)
+	}
+	return top
+}
+
+// Hear takes a prompt that the hook brings, before the model reads it. cwd is the folder of the hook call; record is the
+// file of the session's record.
+func (w *Words) Hear(chat, cwd, record, prompt string) {
 	if w == nil || chat == "" {
 		return
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	s := w.chat(chat)
-	if len(s.brought) == 0 {
-		s.top = top
-	}
-	if s.top != top {
-		top = ""
-	}
+	w.stand(s, record, cwd)
 	if s.record != record {
 		s.record, s.seen = record, unread
 	}
@@ -130,7 +195,7 @@ func (w *Words) Hear(chat, top, record, prompt string) {
 	case err == nil && (s.seen == unread || next < s.seen): // a record that got shorter is written anew
 		s.seen = end
 	}
-	h := heard{text: strings.TrimSpace(prompt), record: record, top: top, final: s.final, from: s.seen}
+	h := heard{text: strings.TrimSpace(prompt), record: record, final: s.final, from: s.seen}
 	s.final = "" // it was the last message before this prompt only
 	s.brought[h.text] = true
 	s.pending = append(s.pending, h)
@@ -314,46 +379,68 @@ func (r recorded) sent() time.Time {
 	return out
 }
 
-// Take gives the words of the person that order this one change in the project top, and spends them: an order counts once.
-// Else it gives why they do not. place is the place that the person's words name when only the place differs.
-func (w *Words) Take(chat, top, key, value, scope string) (words, cause, place string) {
+// Taken is what Take gives.
+type Taken struct {
+	Words    string // the words of the person that order the change; "" when they do not
+	Cause    string // why they do not
+	Question string // the one question to ask then; "" when no question can say it
+	Place    string // the place that the person's words name when only the place differs
+	Project  string // the project as the person sees it
+}
+
+// Take gives the words of the person that order this one change, and spends them: an order counts once.
+func (w *Words) Take(chat string, c Change) Taken {
 	const none = "no typed word of the person in this chat asks for it"
 	if w == nil {
-		return "", none, ""
+		return Taken{Cause: none, Project: path.Base(c.Top)}
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.look(chat)
 	s := w.chats[chat]
-	if s == nil || s.last == nil {
-		return "", none, ""
+	if s == nil { // SE started again: the question names the whole path, for nobody knows where the session stands
+		s = &spoken{}
+	}
+	if s.folder != "" {
+		w.stand(s, s.record, "")
+	}
+	out := Taken{Project: s.name(c.Top)}
+	if showable(out.Project, c) {
+		out.Question = Question(out.Project, c)
 	}
 	m := s.last
 	switch {
+	case m == nil:
+		out.Cause = none
 	case m.doubt != "":
-		return "", m.doubt, ""
-	case m.top == "" || m.top != top:
-		return "", "the person's session stands in no folder of this project", ""
+		out.Cause = m.doubt
+	default:
+		out.Cause = w.after(chat, m)
 	}
-	if cause := w.after(chat, m); cause != "" {
-		return "", cause, ""
+	if out.Cause != "" {
+		return out
 	}
-	words = m.text
-	at, ok := order(m.text, key, value)
+	at, named, ok := order(m.text, c.Key, c.Value, out.Project)
 	switch {
-	case ok && at != scope:
-		return "", "the person's words name another place", at
-	case !ok && !agrees(m.text):
-		return "", "the last message of the person is no plain order for this change", ""
-	case !ok:
-		q := Question(key, value, scope)
-		if cause := m.answers(q); cause != "" {
-			return "", cause, ""
+	case ok && at != c.Scope:
+		out.Cause, out.Place = "the person's words name another place", at
+	case ok && !named && !s.means(c.Top):
+		out.Cause = "the person's words do not say which project they mean"
+	case ok:
+		out.Words = m.text
+	case !agrees(m.text):
+		out.Cause = "the last message of the person is no plain order for this change"
+	case out.Question == "":
+		out.Cause = "no question can say this change plainly"
+	default:
+		if out.Cause = m.answers(out.Question); out.Cause == "" {
+			out.Words = m.text + " (to: " + out.Question + ")"
 		}
-		words += " (to: " + q + ")"
 	}
-	m.doubt = "the last order of the person is done already"
-	return words, "", ""
+	if out.Words != "" {
+		m.doubt = "the last order of the person is done already"
+	}
+	return out
 }
 
 // after says why the message m is not the person's last word; "" when it is. A message that the hook did not bring, or
@@ -410,11 +497,29 @@ func asks(s string) bool {
 
 // Sentence is the plain order for a change. The person can say it as it stands.
 func Sentence(key string, value any, scope string) string {
-	return cli.SetSentence(key, value, scope == FromProject)
+	return cli.SetSentence(key, value, scope == FromProject, "")
 }
 
 // Question is the one question that a yes of the person answers.
-func Question(key string, value any, scope string) string { return Sentence(key, value, scope) + "?" }
+// It names the project, the key, and the old and the new value, so the yes covers exactly these.
+func Question(project string, c Change) string {
+	old, place := c.Old, "this chat in "+project
+	if old == "" {
+		old = "empty"
+	}
+	if c.Scope == FromProject {
+		place = "the project " + project
+	}
+	return "Set " + c.Key + " from " + old + " to " + c.Value + " for " + place + "?"
+}
+
+// showable says whether the names in the question read as what they are.
+func showable(project string, c Change) bool {
+	return plainName.MatchString(project) && !slices.Contains(small(), strings.ToLower(project)) && (c.Old == "" || plainValue.MatchString(c.Old))
+}
+
+// plainName is a name of a project that can stand in the question.
+var plainName = regexp.MustCompile(`^/?[A-Za-z0-9_][A-Za-z0-9._/-]{0,119}$`)
 
 // NeverByWord says that the person changes the key only by their own command: the settings that hold this lock, or that
 // open a way around it. This is the one list of them; TestNoGuardOfTheSettingsGoesByWord looks for one that is missing.
@@ -468,39 +573,41 @@ func low(s string) string {
 	}, s)
 }
 
-// order reads the text as one plain order of key and value, and gives its place. It starts with its verb and takes only
+// order reads the text as one plain order of key and value, and gives its place, and whether it names the project. It starts with its verb and takes only
 // words that it knows: a reason, a condition, a doubt, a quote or a second matter makes it no plain order, and the agent asks.
-func order(text, key, value string) (place string, ok bool) {
+func order(text, key, value, project string) (place string, named, ok bool) {
 	ws := words(text)
 	for len(ws) > 0 && slices.Contains([]string{"please", "ok", "okay", "yes", "now", "ja", "bitte", "jetzt"}, low(ws[0])) {
 		ws = ws[1:]
 	}
 	if strings.ContainsAny(strings.TrimSpace(text), "\n\r") || len(ws) == 0 ||
 		!slices.Contains([]string{"set", "switch", "turn", "change", "setz", "setze", "stell", "stelle", "schalt", "schalte"}, low(ws[0])) {
-		return "", false
+		return "", false, false
 	}
-	keys, values, chat, project := 0, 0, false, false
-	for _, w := range ws[1:] {
+	keys, values, chat, whole := 0, 0, false, false
+	for i, w := range ws[1:] {
 		switch l := low(w); {
+		case w == project && !named && slices.Contains([]string{"project", "projekt"}, low(ws[i])): // right after "the project"
+			named = true
 		case l == key:
 			keys++
 		case w == value, l == value && slices.ContainsFunc([]string{"guard.", "rule.", "component."}, func(p string) bool { return strings.HasPrefix(key, p) }):
 			values++
 		case !slices.Contains(small(), l):
-			return "", false
+			return "", false, false
 		case l == "chat" || l == "session":
 			chat = true
 		case l == "project" || l == "projekt":
-			project = true
+			whole = true
 		}
 	}
-	if keys != 1 || values != 1 || chat && project {
-		return "", false
+	if keys != 1 || values != 1 || chat && whole {
+		return "", false, false
 	}
-	if project {
-		return FromProject, true
+	if whole {
+		return FromProject, named, true
 	}
-	return FromSession, true
+	return FromSession, false, true
 }
 
 // agrees says whether the whole text is a plain yes.
