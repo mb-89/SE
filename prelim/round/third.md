@@ -18,13 +18,13 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 ## PS5.2 A chapter ends only with your yes (2516)
 
-*sent back; one issue for all six of the gates, 119 words*
+*sent back; one issue for all six of the gates, 120 words*
 
 **What it is.** A second agent reviews each chapter. Today agents can pass it; then only you.
 
 **What changes for you.**
 
-- One issue per chapter, finished ones too. Only your own press counts (without GitHub: your terminal; in the chat: later). For now the next need not wait.
+- One issue per chapter, finished ones too. Only your own press counts (without GitHub: your terminal; in the chat: later). If it changes before the merge, press again.
 - Each review costs one agent run, also between releases. An agent with your GitHub sign-in could press too.
 - An agent answers your notes, perhaps unread; answers show on GitHub. A changed decision asks again, a vision or requirement only if its review fails.
 

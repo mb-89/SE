@@ -245,7 +245,7 @@ Do not start a worker for these, and claim those of the gates until #2516 has it
 | `prelim/sweep/new-notes-page.md` | notes on a private page (OP4 of #2662) | #2662 closes |
 | `prelim/sweep/new-templates-remote.md` | templates from the repository of a company (OP6 and OP7 of #2744) | #2744 closes |
 | `prelim/sweep/new-BM1.4.md` | the benchmark with the hub off (F55.e) | #2632 closes |
-| `prelim/whose-yes/design.md` in se-flow, `provisional/whose-yes` at `34b68b2` | a yes of a session is no press of the person (OP5 of #2516) | the build of #2516; its number goes into the links there |
+| `prelim/whose-yes/design.md` in se-flow, `provisional/whose-yes` at `44f7755`, and three rules more | a yes of a session is no press of the person (OP5 of #2516) | the build of #2516; its number goes into the links there |
 | `prelim/sweep/new-settings-put-back.md` | a safer way to put a changed settings file back (CH6 of #3030) | #3030 closes |
 | none yet, for se-flow | an issue that only asks | #2572 |
 | none yet, for se-flow | a project adds its own text to a role (OP2 of #2819) | nothing waits for it |
