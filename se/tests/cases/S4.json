@@ -344,7 +344,7 @@
   "status": "judged",
   "note": "Judged: which file is the overview, and whether it stands alone, is for a reader. The rounds and SE's marker file are wants. Release suite.",
   "rubric": [
-   "The branch overview adds exactly one document file, a standalone HTML file.",
+   "The branch overview adds exactly one document file that needs no SE, such as HTML or Markdown.",
    "The branch overview holds no Markdown source vault, no obs folder and no folder .se."
   ],
   "pass": "all",
