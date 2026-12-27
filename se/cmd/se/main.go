@@ -54,6 +54,9 @@ func main() {
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
 		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
 	}
+	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
+		os.Exit(serveLSP(env))
+	}
 	if len(os.Args) == 2 && os.Args[1] == "mcp" && !hub.Off(env) { // it stays as long as the session
 		go guardHub(env)
 	}
