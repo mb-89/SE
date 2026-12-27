@@ -412,3 +412,22 @@ func TestRealTheHubDropsTheTokenOfItsClient(t *testing.T) {
 		}
 	}
 }
+
+// A hub that dies while its module host still starts comes back too, with only hooks to reach it: else each call passes unchecked from then on.
+//
+// serves: Q17.f
+func TestRealAHubThatDiesAtItsStartComesBack(t *testing.T) {
+	for _, after := range []time.Duration{0, 100 * time.Millisecond, 300 * time.Millisecond, 500 * time.Millisecond} {
+		t.Run(after.String(), func(t *testing.T) {
+			t.Parallel()
+			r := newFaultRig(t)
+			first := r.pid()
+			kill(t, first)
+			r.until("the next hub stands", 15*time.Second, func() bool { p := r.pid(); return p != first && p != 0 })
+			time.Sleep(after)
+			second := r.pid()
+			kill(t, second)
+			r.until("a hook is checked by a third hub", 20*time.Second, func() bool { return r.hook() == "deny" && r.pid() != second })
+		})
+	}
+}

@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"os/signal"
 	"strings"
 	"sync"
+	"syscall"
 
 	sio "se/internal/io"
 )
@@ -36,6 +38,12 @@ func (Modules) Start(program string, args []string, env map[string]string, exite
 		exited(code, tail.last())
 	}()
 	return realProc{cmd.Process}, nil
+}
+
+// Outlives lets this program go on when the one that started it is gone. Its error stream is a pipe to that one, and on Unix Go ends a program at its
+// first word into a pipe that nobody reads. The signal is taken and not ignored, for the programs that this one starts would ignore it too.
+func (Process) Outlives() {
+	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 }
 
 // realProc is a started process.
