@@ -4,9 +4,9 @@ template_version: 2
 kind: tool
 element: Benchmark
 serves: ["F55.e"]
-blocked_by: ["#2632"]
+blocked_by: ["#2573"]
 where: ["se/tools/benchmark/", "se/internal/errid/ids_gen.go", "se/internal/msg/kit/fixtures/"]
-refs: ["#2632: the stop on a fault, where this stood until 27 December", "#2986: its OP7 asked the question below", "commit fe4dbc707: this part, built once and taken out again on the trial branch"]
+refs: ["#2573: the benchmark, with the stop on a fault", "#2632: where this stood until 27 December", "#2986: its OP7 asked the question below", "commit fe4dbc707: this part, built once and taken out again on the trial branch"]
 corrects:
 inherited: ["OP7 of #2986: must the benchmark still run with the hub off?"]
 guidance: [work agent, Go code]

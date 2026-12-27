@@ -25,8 +25,8 @@ Only the openings, one below the other, with the count of words. The whole texts
 **What changes for you.**
 
 - SE's push and release stop when a check gave no answer. A push also needs green tests.
-- Agents' commands wait for their check. I read "No timeout" so: giant commands, checks over a minute and those a restart cuts are refused. With SE down or broken, commands run unchecked.
-- Not yet: changed settings put back, and release by your yes in the chat; use your own terminal. An agent that hides its origin still passes for you.
+- Agents' commands wait for their check. I read "No timeout" so: giant commands, checks over a minute and those a restart cuts are refused. With SE down or broken, even forbidden commands run, unlike your earlier yes.
+- Not yet: changed settings put back; release by your yes in the chat; use your terminal. An agent hiding its origin passes for you.
 
 **What you decide.** Your yes starts the rest and closes "Pre-tool hook asks"; the result comes to you. Nothing else to decide.
 

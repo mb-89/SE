@@ -2,7 +2,7 @@
 
 Bottom line: today's hub no longer fails in silence. After a crash the parts answer again within about 0.4 s. A stuck
 guard is replaced after 3 s, with no loss for the other session. A new version loses no hook and no value. A tool call that
-the guard could not check still passes, as decided (PS3.7 S11), and now says so to the agent and the person.
+the guard could not check still passes (PS3.7 S11; see "Open for the person"), and now says so to the agent and the person.
 
 One point is open for the person: whether a dangerous act may pass when the guard gives no answer.
 
@@ -94,7 +94,10 @@ starts. Nothing is stored. Measured with kill -9, no command and no new chat; be
 ## Open for the person
 
 1. May a dangerous act pass when the guard gives no answer? PS3.7 S11 says that every call passes, so that a broken SE
-   can be repaired. DEC-7d says that the hook fails closed for the block list. The build follows S11, the later word. To
+   can be repaired. DEC-7d says that the hook fails closed for the block list. The build follows S11, of 17 December. That is
+   the earlier word: the person said yes to the design of #2553 on 21 December, and it keeps the
+   block list refused with no hub (step 4) and refuses a call whose check answers with an error (step 5). The opening of
+   #3030 tells them: "With SE down or broken, even forbidden commands run, unlike your earlier yes." To
    refuse only a force push, `--no-verify` and the like would still leave the repair open.
 2. With no hub at all, a hook gets no answer, so nothing can say "not checked". The band shows it after 15 s. The harness
    has an option to block on such a failure; it would block every call.
