@@ -173,6 +173,130 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 	}
 }
 
+// lfs puts a git-lfs before the others on the PATH of the site: it writes its words and its input into the file that lfs gives, and
+// ends as the file beside it says.
+func (s *site) lfs() (said, exit string) {
+	s.t.Helper()
+	bin := filepath.Join(filepath.Dir(s.dir), "path")
+	said, exit = filepath.Join(bin, "said"), filepath.Join(bin, "exit")
+	text := "#!/bin/sh\necho \"$@\" >> '" + said + "'\n[ \"$1\" != pre-push ] || cat >> '" + said + "'\nexit $(cat '" + exit + "')\n"
+	for p, b := range map[string]string{filepath.Join(bin, "git-lfs"): text, exit: "0"} {
+		if err := os.MkdirAll(bin, 0o755); err != nil {
+			s.t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(b), 0o755); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	s.env = append(slices.Clone(s.env), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return said, exit
+}
+
+// The hooks of SE stand where those of Git LFS would, which send the large files of a push. So they call Git LFS with the words and the
+// lines of Git: for an agent, for the person in their own terminal and for SE's own Git, and only where the repository uses it.
+// What SE refuses never reaches Git LFS, and what Git LFS refuses stops the push.
+func TestGitLFSHasItsTurn(t *testing.T) {
+	const person = "CLAUDE_CODE_CHILD_SESSION="
+	s := newSite(t)
+	said, exit := s.lfs()
+	step := func(line string, goes bool, want string, env ...string) {
+		t.Helper()
+		_ = os.Remove(said)
+		_, out, ok := s.run(line, env...)
+		b, _ := os.ReadFile(said)
+		if got := string(b); ok != goes || !strings.HasPrefix(got, want) || want == "" && got != "" {
+			t.Errorf("%s %v: it worked: %v, git-lfs heard %q; want %q\n%s", line, env, ok, got, want, out)
+		}
+	}
+	step("git push -q origin work:a", true, "") // nobody uses it here
+	step("git push -q origin work:a2", true, "", person)
+	if err := os.WriteFile(filepath.Join(s.dir, ".gitattributes"), []byte("*.bin filter=lfs diff=lfs merge=lfs -text\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	const heard = "pre-push origin ../origin.git\nrefs/heads/work "
+	step("git push -q origin work:b", true, heard)
+	step("git push -q origin work:c", true, heard, person)
+	step("git push -q origin work:refs/heads/d work:refs/heads/e && test $(grep -c refs/heads/work '"+said+"') = 2", true, heard, person)
+	step("git push -q origin work:d", true, "") // there is nothing to send
+	step("git checkout -q -b w3 main && git merge -q w2", true, "post-merge 0\n", person)
+	step("git commit -q --allow-empty -m x", true, "")
+	step("git worktree add -q ../'a tree' work~0 --detach && cd ../'a tree' && cp ../proj/.gitattributes . && git push -q origin HEAD:refs/heads/f", true, "pre-push origin ../origin.git\nHEAD ", person)
+
+	r := vcs.At(s.dir) // SE's own Git
+	defer func() { _ = r.Close() }()
+	r.Env = s.env
+	_ = os.Remove(said)
+	if err := r.Push("origin", "work:refs/heads/g"); err != nil {
+		t.Errorf("SE's own push: %v", err)
+	}
+	if b, _ := os.ReadFile(said); !strings.HasPrefix(string(b), heard) {
+		t.Errorf("SE's own push: git-lfs heard %q", b)
+	}
+
+	if err := os.WriteFile(exit, []byte("2"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	step("git push -q origin work:h", false, heard, person)
+	step("git push -q origin work:h", false, heard)
+	if _, _, there := s.run("git ls-remote --exit-code origin h"); there {
+		t.Error("git-lfs refused, and the push went")
+	}
+	if err := os.WriteFile(exit, []byte("0"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.answers("1")
+	step("git push -q origin work:main", false, "")
+
+	// Without its program the large files would stay behind and nobody would know.
+	few := filepath.Join(filepath.Dir(s.dir), "few") // a PATH with what the hook needs, and no git-lfs
+	if err := os.MkdirAll(few, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{"git", "cat", "grep"} {
+		at, err := exec.LookPath(n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(few, n), []byte("#!/bin/sh\nexec '"+filepath.ToSlash(at)+"' \"$@\"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, out, ok := s.run("git push -q origin work:i", person, "PATH="+few); !ok || strings.Contains(out, "git-lfs") {
+		t.Errorf("no git-lfs, and no large file here: it worked: %v\n%s", ok, out)
+	}
+	if err := os.MkdirAll(filepath.Join(s.dir, ".git", "lfs"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, out, ok := s.run("git push -q origin work:j", person, "PATH="+few); ok || !strings.Contains(out, "remedy: install git-lfs") {
+		t.Errorf("no git-lfs: it worked: %v\n%s", ok, out)
+	}
+}
+
+// With the real git-lfs: a large file reaches the remote by a push of the person and by one of an agent.
+func TestARealLargeFileReachesTheRemote(t *testing.T) {
+	if _, err := exec.LookPath("git-lfs"); err != nil {
+		t.Skip("git-lfs is not installed")
+	}
+	for who, env := range map[string][]string{"an agent": nil, "the person": {"CLAUDE_CODE_CHILD_SESSION="}} {
+		s := newSite(t)
+		far := filepath.Join(filepath.Dir(s.dir), "origin.git")
+		if _, out, ok := s.run("git remote set-url origin 'file://"+filepath.ToSlash(far)+"' && git config --global filter.lfs.clean 'git-lfs clean -- %f' && git config --global filter.lfs.smudge 'git-lfs smudge -- %f' && "+
+			"git config --global filter.lfs.required true && echo '*.bin filter=lfs diff=lfs merge=lfs -text' > .gitattributes && echo large > a.bin && git add -A && git commit -q -m large && git push -q origin work", env...); !ok {
+			t.Fatalf("%s: %s", who, out)
+		}
+		n := 0
+		_ = filepath.WalkDir(filepath.Join(far, "lfs", "objects"), func(_ string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() {
+				n++
+			}
+			return nil
+		})
+		if n != 1 {
+			t.Errorf("%s: %d large files on the remote; want 1", who, n)
+		}
+	}
+}
+
 // A repository keeps its own hooks: SE says in one line what nobody judges then.
 func TestGitHooksOfTheRepositoryStay(t *testing.T) {
 	g := vcs.NewFake(files.NewFake(files.Rules{Repo: "/w/proj"}))
