@@ -50,6 +50,7 @@ func shellSmoke() map[string][]string {
 		"test":       {},
 		"trace":      {"R1"},
 		"trust":      {"acme@v1.0.0"},
+		"update":     {},
 		"version":    {},
 	}
 }

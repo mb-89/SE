@@ -12,7 +12,7 @@ import (
 )
 
 // F8.a, F9: the session gets the guidance of the step in work from the installed process, each note with its text, and
-// no note of another step.
+// no note of another step. Which notes a step has is held by the tests of the process (TestInstalledPins).
 func TestASessionHoldsTheGuidanceOfItsStep(t *testing.T) {
 	x, _ := world(t, true)
 	installed, fs := process.InstalledGuidance(process.Full)
@@ -53,7 +53,11 @@ func TestASessionHoldsTheGuidanceOfItsStep(t *testing.T) {
 			t.Fatalf("step %s: %q %q %v", s.ID, at, lines, err)
 		}
 		for n := range notes {
-			if _, own := s.Texts[n]; slices.Contains(lines, n+":") != own {
+			text, own := s.Texts[n]
+			if first, _, _ := strings.Cut(strings.TrimSpace(text), "\n"); own && !strings.Contains(strings.Join(lines, "\n"), first) {
+				t.Errorf("step %s: the text of its note %s is not in its context", s.ID, n)
+			}
+			if slices.Contains(lines, n+":") != own {
 				t.Errorf("step %s: its own note %s: %v; its context:\n%s", s.ID, n, own, strings.Join(lines, "\n"))
 			}
 		}

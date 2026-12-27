@@ -30,10 +30,10 @@ commands:
     words: '<id>... --why "<reason>"'
   - name: test
     purpose: run the tests
-    help: With --mutate it says which faults no test sees. With --leg it says whether the change reaches a test run on one system.
+    help: With --mutate it says which faults no test sees. It runs what the change touches, also with --all and in a folder that you name; a test or a file that you name runs in any case.
     places:
       shell: runs the tests, and prints what failed and what did not run
-    words: '(what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...] | --leg <path>... [--since <commit>]'
+    words: '(what the change touches) | --all | <test, file or folder>... | --update <golden test>... | --mutate [<file, folder or file::Func>...]'
   - name: trace
     purpose: tell what an item, a code file or a test rests on, and what a change of it touches
     places:

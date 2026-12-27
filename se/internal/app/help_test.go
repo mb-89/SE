@@ -10,7 +10,7 @@ import (
 	"se/internal/resolve"
 )
 
-// F8.g, IF4.b: each name that se answers is a command of a module.yaml with an element behind it, or one of the two starts
+// F8.g, IF4.b: each name that se answers is a command of a module.yaml with an element behind it, or one of the three starts
 // that no person types. No name runs that no list shows.
 func TestEveryCommandIsDeclared(t *testing.T) {
 	x, _ := world(t, true)
@@ -53,9 +53,12 @@ func TestHelp(t *testing.T) {
 			t.Errorf("se %s: %d %q %q", w, code, out, errs)
 		}
 	}
-	for _, name := range strings.Fields("bench change check config findings fits mode raid showcase state step test trace version") {
+	for _, name := range strings.Fields("bench change check config findings fits mode raid showcase state step test trace update version") {
 		if !regexp.MustCompile(`(?m)^  ` + name + `  +\w`).MatchString(line.Usage()) {
 			t.Errorf("se -h does not list %s", name)
+		}
+		if code, out, errs := run(x, "", name, "-h"); code != 0 || !strings.HasPrefix(out, "usage: se "+name) || errs != "" {
+			t.Errorf("se %s -h: %d %q %q", name, code, out, errs)
 		}
 	}
 	for _, c := range []struct {

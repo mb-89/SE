@@ -28,7 +28,7 @@ const (
 	DefaultBranch = "release"
 )
 
-// RunCommand is the hidden command of SE that runs the merge in the background: `se release-run`.
+// RunCommand is the internal start of SE that runs the merge in the background: `se release-run`.
 const RunCommand = "release-run"
 
 // running says whether a release runs in the phase: a second start is refused (R4).

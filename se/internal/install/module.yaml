@@ -5,7 +5,7 @@ short: ins # the prefix of all that the module registers
 commands:
   - name: update
     purpose: take the new version of SE and install it
-    help: An open session goes on with the new version. The person or the agent runs it when the status bar names a new version.
+    help: An open session goes on with the new version. SE never updates by itself. The person runs it, or the agent when the person asks for the update. The status bar shows when there is a newer version.
     places:
       shell: installs the new version and says what is new
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that

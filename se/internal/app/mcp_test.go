@@ -9,7 +9,7 @@ import (
 	"se/internal/io/vcs"
 )
 
-// C28 use 3, RG1.3: `se mcp` serves the agent tools of the manifests over MCP, not the old commands. A tool
+// C28 use 3, RG1.3: `se mcp` serves the agent tools of the manifests over MCP. A tool
 // runs what its shell command runs, and a refusal is a tool error. The protocol is tested in internal/mcp.
 func TestMCP(t *testing.T) {
 	x, _ := world(t, true)
