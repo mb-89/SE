@@ -4,6 +4,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"se/internal/testkit/real"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -11,13 +13,7 @@ import (
 // R2 (AB5 T13, door suite, SE_REAL=1): the real Claude Code validates the generated plugin, and runs the band's
 // mod tests (statusbar/mod/band.test.tsx) on the mod as the plugin carries it. No session runs, so no model call.
 func TestRealPluginCarriesTheBand(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("real harness: set SE_REAL=1")
-	}
-	claude, err := exec.LookPath("claude")
-	if err != nil {
-		t.Skip("no claude on the PATH")
-	}
+	claude, env := real.FreeAgent(t)
 	dir := filepath.Join(t.TempDir(), "se")
 	for p, b := range generate(t, input(t)) {
 		f := filepath.Join(dir, p)
@@ -37,7 +33,7 @@ func TestRealPluginCarriesTheBand(t *testing.T) {
 	}
 	for _, args := range [][]string{{"plugin", "validate", dir}, {"plugin", "test", dir}} {
 		cmd := exec.Command(claude, args...)
-		cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+t.TempDir())
+		cmd.Env = append(slices.Clone(env), "CLAUDE_CONFIG_DIR="+t.TempDir())
 		out, err := cmd.CombinedOutput()
 		if err != nil || strings.Contains(string(out), "(fail)") {
 			t.Errorf("claude %s: %v\n%s", strings.Join(args[:2], " "), err, out)
