@@ -32,6 +32,7 @@ type goPackage struct {
 	// What the //go:embed lines name.
 	EmbedPatterns, TestEmbedPatterns, XTestEmbedPatterns []string
 	Error                                                *struct{ Err string }
+	DepsErrors                                           []struct{ Err string }
 	// The other files of its folder that a build can take: cgo, C and assembler, and the Go files that this system or
 	// its cgo leaves out (a sealed run has no cgo, go list has).
 	CgoFiles, IgnoredGoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles, SwigFiles, SwigCXXFiles, SysoFiles []string
@@ -64,6 +65,14 @@ func inModule(dir string, args []string) []string {
 	return append([]string{"-C", dir}, args...)
 }
 
+// goListAllArgs is goListArgs for a module that go does not list whole: each package that go can list, with the faults.
+func goListAllArgs() []string {
+	args := slices.Insert(goListArgs(), 1, "-e")
+	i := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-json=") })
+	args[i] += ",Error,DepsErrors"
+	return args
+}
+
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod. An error: git lists no
 // file, so nobody knows the modules.
@@ -76,7 +85,7 @@ func goModules(x sio.IO, changed []string) ([]string, error) {
 	}
 	var dirs []string
 	for _, p := range slices.Concat(files, changed) {
-		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
+		if path.Base(p) != "go.mod" || oneOff(p) || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
 		if _, err := x.Files.Read(p); err == nil {
@@ -237,16 +246,28 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 	if err != nil {
 		return nil, nil, nil, noStart{err}
 	}
-	if r.Exit != 0 {
-		u := unlisted{strings.TrimSpace(r.Stderr)}
-		if !inCode.MatchString(u.said) {
-			return nil, nil, nil, errors.New(u.Error())
+	var fault error = unlisted{strings.TrimSpace(r.Stderr)}
+	if !inCode.MatchString(r.Stderr) {
+		fault = errors.New(fault.Error())
+	}
+	asked := r.Exit != 0 && slices.ContainsFunc(below(x.Files, sio.ScriptsDir, maxDepth), func(p string) bool { return path.Ext(p) == ".go" })
+	if asked { // the fault can be of a one-off script: go has no word that leaves out a folder
+		if r, err = x.Programs.Run("go", inModule(m, goListAllArgs()), ""); err != nil {
+			return nil, nil, nil, noStart{err}
 		}
-		return nil, nil, nil, u
+	}
+	if r.Exit != 0 {
+		return nil, nil, nil, fault
 	}
 	pkgs, err := decodeAll[goPackage](r.Stdout)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("go list: %w", err)
+	}
+	if asked && slices.ContainsFunc(pkgs, func(p goPackage) bool {
+		dir, err := x.Files.Rel(p.Dir)
+		return p.Dir != "" && err == nil && !oneOff(dir+"/") && (p.Error != nil || len(p.DepsErrors) > 0)
+	}) {
+		return nil, nil, nil, fault
 	}
 	plain, mains, dirs = map[string]goPackage{}, map[string]goPackage{}, map[string]string{}
 	for _, p := range pkgs {
@@ -256,7 +277,7 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 		case isMain:
 			mains[under] = p
 		case !p.Standard:
-			if dir, err := x.Files.Rel(p.Dir); err == nil { // else a package outside the repository (the module cache)
+			if dir, err := x.Files.Rel(p.Dir); err == nil && !oneOff(dir+"/") { // else a package outside the repository (the module cache)
 				plain[p.ImportPath], dirs[p.ImportPath] = p, dir
 			}
 		}
@@ -820,7 +841,7 @@ func treeHashes(x sio.IO) (loose, whole string) {
 		}
 	}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(committed, changed)))) {
-		if strings.HasPrefix(p, ".se/") {
+		if strings.HasPrefix(p, ".se/") || oneOff(p) {
 			continue
 		}
 		data, err := x.Files.Read(p)

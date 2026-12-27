@@ -30,7 +30,7 @@ type Rules struct {
 const Guard = "guard.shell"
 
 // FileRoute is the remedy every refusal names (DEC-U28 rule 1).
-const FileRoute = "write the script to a file in the session's scratch folder and run it by its path " +
+const FileRoute = "write the script to a file in the scratch folder " + sio.ScratchDir + " and run it by its path " +
 	"(python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input " +
 	"(git commit -F msg.txt, gh issue create --body-file b.md)"
 

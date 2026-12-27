@@ -70,6 +70,9 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	if !s.all {
 		args = append([]string{"--testmon"}, args...)
 	}
+	if _, err := x.Files.List(sio.ScriptsDir); err == nil { // a one-off script can have the name of a test
+		args = append(args, "--ignore="+sio.ScriptsDir)
+	}
 	names, ok := askedFor(x, s.ask, "python")
 	if !ok {
 		return ran{}, nil
@@ -196,6 +199,13 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		name := f.Name
 		if p, err := x.Files.Rel(f.Name); err == nil {
 			name = p
+		}
+		if oneOff(name) { // Jest ran a one-off script: it is no test of the project
+			out.total -= len(f.AssertionResults)
+			if f.Status == "failed" {
+				r.Exit = 0
+			}
+			continue
 		}
 		named := f.Status != "failed" // or the file failed outside its tests: it does not compile, or an import is missing
 		for _, a := range f.AssertionResults {

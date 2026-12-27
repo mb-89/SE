@@ -488,3 +488,114 @@ func TestEveryKindOfSourceTouches(t *testing.T) {
 		}
 	}
 }
+
+// F54.e: a one-off script in docs/scripts/ is no code of the project. It starts no run and builds nothing, pytest does not
+// collect it when it has the name of a test, and nobody says that its tests did not run.
+func TestKeptScriptsAreNoTests(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	const kept = "docs/scripts/work/test_a.py"
+	_ = tree.Seed(kept, []byte("print(1)\n"))
+	o, err := Select(x, "HEAD", []string{kept}, "t9")
+	if err != nil || o.Selected != 0 || len(o.Notes) != 0 || o.Unproven([]string{kept}) != "" {
+		t.Errorf("a kept script changed: %+v %v, unproven: %q", o, err, o.Unproven([]string{kept}))
+	}
+	p.Teach("pytest --testmon -q -rA --ignore=docs/scripts/", sio.Result{Stdout: "PASSED tests/test_y.py::test_f\n1 passed in 0.01s\n"})
+	if r, err := pyTests(x, selection{ask: AskAll()}); err != nil || len(r.tests) != 1 {
+		t.Errorf("pytest: %+v %v", r, err)
+	}
+}
+
+// The same for a script of Go in a module that holds docs/: go lists it as a package, and one that does not build is no fault.
+func TestAKeptGoScriptIsNotBuilt(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	const kept = "docs/scripts/work/count.go"
+	_ = tree.Seed(kept, []byte("package main\n\nfunc main() { gone() }\n"))
+	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList + `{"ImportPath": "m/docs/scripts/work", "Name": "main", "Dir": "/r/docs/scripts/work", "GoFiles": ["count.go"]}`})
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		t.Errorf("go %q", args)
+		return sio.Result{}
+	})
+	if o, err := Select(x, "HEAD", []string{kept}, "t9"); err != nil || o.Selected != 0 {
+		t.Errorf("%+v %v", o, err)
+	}
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	_ = tree.Seed("b/b.go", []byte("package b\n\nfunc F() int { return 3 }\n"))
+	if o, err := Select(x, "HEAD", []string{"b/b.go", kept}, "t8"); err != nil || o.Passed != 1 || o.Failed != 0 || len(runs) != 1 {
+		t.Errorf("beside a change of the code: %+v %v %q", o, err, runs)
+	}
+}
+
+// Go does not list a module with a script that imports a package which is not there. SE then asks for all that go can list,
+// and only a fault of the project's own code stops the tests.
+func TestAKeptGoScriptThatDoesNotListStopsNoTest(t *testing.T) {
+	const script = `{"ImportPath": "example.com/gone", "Error": {"Err": "no required module provides package example.com/gone"}}
+{"ImportPath": "m/docs/scripts/work", "Dir": "/r/docs/scripts/work", "GoFiles": ["count.go"], "DepsErrors": [{"Err": "no required module provides package example.com/gone"}]}
+`
+	for own, want := range map[string]string{
+		"": "",
+		`{"ImportPath": "m/d", "Dir": "/r/d", "GoFiles": ["d.go"], "DepsErrors": [{"Err": "no x"}]}`: "go tests not run: go list: no required module",
+		`{"ImportPath": "m/d", "Dir": "/r/d", "Error": {"Err": "found packages d and e"}}`:           "go tests not run: go list: no required module",
+	} {
+		x, tree, p, _ := goWorld(t)
+		p.Teach(programs.Line("go", goListArgs()), sio.Result{Exit: 1, Stderr: "no required module provides package example.com/gone\n"})
+		p.Teach(programs.Line("go", goListAllArgs()), sio.Result{Stdout: goList + script + own})
+		var runs []string
+		p.TeachProgram("go", goPasses(&runs, nil))
+		_ = tree.Seed("b/b.go", []byte("package b\n\nfunc F() int { return 3 }\n"))
+		if o, err := Select(x, "HEAD", []string{"b/b.go"}, "t"); err != nil || len(o.Stopped) != 1 {
+			t.Errorf("with no script the fault stops the tests: %+v %v", o, err)
+		}
+		_ = tree.Seed("docs/scripts/work/count.go", []byte("package main\n\nimport _ \"example.com/gone\"\n"))
+		o, err := Select(x, "HEAD", []string{"b/b.go"}, "t")
+		if said := strings.Join(o.Stopped, ""); err != nil || !strings.HasPrefix(said, want) || (said == "") != (want == "") || want == "" && o.Passed != 1 {
+			t.Errorf("own code %q: %+v %v", own, o, err)
+		}
+	}
+}
+
+// Jest has no word that leaves out one folder beside those of the project: SE does not count what a kept script gave.
+func TestAKeptJestScriptIsNotCounted(t *testing.T) {
+	x, _, p, _ := goWorld(t)
+	file := func(name, status string) string {
+		return `{"name":"/r/` + name + `","status":"` + status + `","assertionResults":[{"fullName":"it","status":"` + status + `"}]}`
+	}
+	for _, c := range []struct {
+		results      string
+		exit, passed int
+		fails        bool
+	}{
+		{file("a.test.js", "passed") + "," + file("docs/scripts/work/count.test.js", "failed"), 1, 1, false},
+		{file("a.test.js", "failed") + "," + file("docs/scripts/work/count.test.js", "failed"), 1, 0, true},
+	} {
+		p.TeachProgram("jest", func([]string, string) sio.Result {
+			return sio.Result{Exit: c.exit, Stdout: `{"numTotalTests":2,"testResults":[` + c.results + `]}`}
+		})
+		r, err := jestTests(x, selection{ask: AskAll(), base: "HEAD"})
+		if err != nil || r.total != 1 || len(r.tests) != 1 || (r.tests[0].Result == "fail") != c.fails {
+			t.Errorf("%+v %v", r, err)
+		}
+	}
+}
+
+// A kept script with a module of its own is no module of the project, and keeping one takes no result from the code.
+func TestAKeptScriptChangesNothingForTheTests(t *testing.T) {
+	x, tree, _, _ := goWorld(t)
+	code, err := codeHash(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loose, whole := treeHashes(x)
+	_ = tree.Seed("docs/scripts/work/go.mod", []byte("module count\n"))
+	_ = tree.Seed("docs/scripts/work/count.go", []byte("package main\n"))
+	_ = tree.Seed("docs/scripts/work/count.txt", []byte("3\n"))
+	if ms, err := goModules(x, []string{"docs/scripts/work/go.mod"}); err != nil || !slices.Equal(ms, []string{"."}) {
+		t.Errorf("modules %q (%v)", ms, err)
+	}
+	if now, err := codeHash(x); err != nil || now != code {
+		t.Errorf("the code counts as changed (%v)", err)
+	}
+	if l, w := treeHashes(x); l != loose || w != whole {
+		t.Error("the files that a test can read count as changed")
+	}
+}

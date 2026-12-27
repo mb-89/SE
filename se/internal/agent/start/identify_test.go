@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/testkit/cost"
 )
@@ -241,5 +242,21 @@ func TestTheAgentAsksForAnExample(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Never make up an example of your own and go on") {
 		t.Error("the agent file does not make the agent ask for the example of a requirement")
+	}
+}
+
+// F54.e: the agent keeps a script that made a result, with its output, in the one folder; and no recording of a test there.
+func TestTheAgentKeepsTheScriptOfAResult(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"A one-off script that made a result goes, with its output, into `" + sio.ScriptsDir + "<branch>/`: `count.py`, and its small output `count.txt` beside it",
+		"Commit both with the work", "name them in F9 of the field report", "A recording of a test does not go there",
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), want) {
+			t.Errorf("the agent file does not say %q", want)
+		}
 	}
 }

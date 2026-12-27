@@ -35,13 +35,20 @@ func languages() map[string]string {
 	}
 }
 
-// language gives the language of the file p, or "". go.mod and go.sum are Go's.
+// language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script in docs/scripts/ (F54.e) has
+// none: it is no code of the project.
 func language(p string) string {
+	if oneOff(p) {
+		return ""
+	}
 	if b := path.Base(p); b == "go.mod" || b == "go.sum" {
 		return "go"
 	}
 	return languages()[path.Ext(p)]
 }
+
+// oneOff says whether p is a one-off script or its output, which no test run reads.
+func oneOff(p string) bool { return strings.HasPrefix(p, sio.ScriptsDir) }
 
 // selection is what a run asks a language's adapter: every test (all), or the tests the changed files affect, the
 // changes being against the commit base. passed holds the passes kept before, by id and inputs: fresh leaves out
@@ -145,6 +152,7 @@ func Select(x sio.IO, base string, changed []string, tree string) (Outcome, erro
 // selectTests is SelectAsk with the progress lines on progress. An ask by name takes
 // the languages of the whole tree: a test named by its id or file runs, changed or not. The tests open run too.
 func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tree string, progress io.Writer) (Outcome, error) {
+	changed = slices.DeleteFunc(slices.Clone(changed), oneOff)
 	files, all := changed, len(ask.Names) > 0
 	if all {
 		committed, err := x.VCS.Files("HEAD")
