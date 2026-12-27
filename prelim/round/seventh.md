@@ -201,19 +201,21 @@ These do not need #3029, for today's tool takes them too:
 | Issue | Links to take away | Links to set | Must stand on GitHub before it |
 | --- | --- | --- | --- |
 | #2744 | none | none | the new issue from `new-templates-remote.md` |
-| #2862 | none | none | nothing on GitHub. First `se test` on `work/MSG2` (`4178803b6`) joined with `main`, and its numbers into the text |
+| #2862 | none | none | nothing: it may go in at any time. Its numbers are provisional (base 290b488b5): run them again on the last commit of the package |
 
 ## 3. For the person, but something else comes first
 
 | Issue | What comes first | Then |
 | --- | --- | --- |
-| #2907 | one line in `se/tests/cases/S4.json`, as its text says, and the mark `[HAND-IN: ...]` filled | hand in the result; needs #3029 |
-| #2916 | `se test` on `work/CK3.6` (`d1d928855`) joined with `main`, and its numbers into the text. Of #2524, #2903 and this one, the first that goes in keeps the number chk-100 | hand in the result; needs #3029 |
-| #2524 | an agent joins `work/CK2.2` with `main` and fills each `[JOIN: ...]` in the text | hand in the result; needs #3029 |
+| #2907 | nothing: it may go in at any time. The one line is `aeb17d0d5` on `provisional/2907-line` | hand in the result with that commit; needs #3029 |
+| #2916 | #2524 is in `main`. Then the rule gets the number chk-101, and the provisional numbers (base 290b488b5) are run again | hand in the result; needs #3029 |
+| #2524 | the last commit of the package. Then an agent joins `work/CK2.2` with `main` by the five steps in the text, and runs the provisional numbers (base 290b488b5) again | hand in the result; needs #3029 |
 | #2574 (backlog) | the yes to #2985, and an issue for its OP5 (nothing red gets out with a release) | take "and for your open decision that every step goes through an issue" out of the opening, and count the "three other pieces" anew; new title "PG14 Release a version with one yes on its issue"; links to #3030, #3029 and that issue; then out of the backlog; needs #3029 |
 | #2573 (backlog) | the yes to #2985, and an issue for the start of an agent (its OP5) | take "and your decision on issues for every step" out of the opening; new title "PG13 Run a benchmark after your yes on its issue"; links to #2574 and that issue; then out of the backlog; needs #3029 |
 | #2617 (backlog) | nothing has to be done first: its opening says that at least four other issues do. #2913, one of them, is built with #2572 | set the links to #2614, #2572 and #2913; #2610 stays; the person takes it out of the backlog; hand in. Today's tool takes it |
 | #2568 (backlog) | #2575, and the trial of one chapter in #2985 | take away #2564 and #2516, set #2575; the agent asks in the chat with the page in view; needs #3029 |
+
+**The order of three numbers has to hold:** #2524 goes first and keeps chk-100, then #2916 gets chk-101, then #2903 gets chk-102. The register refuses a gap. #2862 and #2907 may go in at any time.
 
 ## 4. Not for the person: write the text, do not hand it in
 
