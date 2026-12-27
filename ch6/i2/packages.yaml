@@ -13,7 +13,7 @@
 #   out      what it delivers, in a few words
 #   where    the files or folders it owns
 #   test     the checks that show it, as short phrases
-#   names    the standard names of ch6/i2/contracts/contracts.cue it writes or answers (6.3)
+#   names    the standard names of se/internal/msg/contracts.cue it writes or answers (6.3)
 #   refs     only where the inputs do not lead there: a source and what to look for in it
 #   open     inherited open points, each with where it came from
 #   trivial  true for boilerplate: it goes from the plan to the merge under the plan bless (F56.g)

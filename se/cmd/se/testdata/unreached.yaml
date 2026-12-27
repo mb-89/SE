@@ -26,6 +26,7 @@ waiting:
       - internal/io/programs.Runner.RunRaw
       - internal/io/vcs.Real.BranchDelete
       - internal/io/vcs.Real.keptPid
+  - {card: "MSG2 #2862", more: -1}
   - {card: "RD1.3 #2802", parts: [internal/process/guards/shell.ReadInstallRaw]}
   - card: "RD1.4 #2803"
     parts:
