@@ -119,6 +119,7 @@ package msg
 	by:     #Text @go(,type=string)
 	why?:   #Text @go(,type=string)
 	was?:   _      // the value before this change
+	project?: #Text @go(,type=string) // the project of the change, by its name for the person
 	session?: #Text @go(,type=string) // the chat that a session value of settings/effective belongs to
 }
 

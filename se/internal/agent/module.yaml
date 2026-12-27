@@ -152,6 +152,7 @@ hooks:
   - {event: UserPromptSubmit, door: true}
   - {event: PostToolUse, matcher: "Write|Edit|MultiEdit", door: true}
   - {event: PreCompact, door: true}
+  - {event: Stop, door: true}
   - {event: SessionEnd, door: true}
 # The agent files of the module (E5), from its folder.
 agents: [agents/se.md]
