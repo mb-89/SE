@@ -5,8 +5,6 @@
       "mcp__claude-code-remote__get_session",
       "mcp__claude-code-remote__create_session",
       "mcp__claude-code-remote__send_message",
-      "mcp__claude-code-remote__list_triggers",
-      "mcp__claude-code-remote__create_trigger",
       "mcp__flow__pull",
       "mcp__flow__waiting",
       "mcp__flow__claim",
@@ -23,7 +21,14 @@
       "mcp__flow__help",
       "mcp__flow__close",
       "mcp__flow__look",
-      "mcp__flow__retro"
+      "mcp__flow__retro",
+      "mcp__claude-code-remote__send_later",
+      "mcp__flow__streams",
+      "mcp__flow__words",
+      "mcp__flow__reply",
+      "mcp__flow__changed",
+      "mcp__flow__joined",
+      "mcp__flow__provisional"
     ],
     "deny": [
       "Bash(node *flow.html bless *)",
