@@ -438,7 +438,7 @@ func cueName(l string) []string {
 	head, _, _ := strings.Cut(l, "{")
 	var out []string
 	for _, n := range strings.Split(head, ": ") {
-		if n = strings.Trim(n, ": \t\""); n != "" {
+		if n = strings.Trim(n, ": \t\"?!"); n != "" {
 			out = append(out, n)
 		}
 	}

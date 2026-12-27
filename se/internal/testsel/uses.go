@@ -31,17 +31,18 @@ type graph struct {
 	ids   map[string]int32
 	keys  []string
 	uses  [][]int32
-	calls map[int32][]pair   // by the method of an interface: the types that satisfy it
-	kinds map[int32][]pair   // the same by the type
-	lists map[string][]int32 // by the key of a type: the declarations with a switch or a list over its constants
-	gives map[int32]bool     // the functions that only return something: they hand on what a variable binds
-	alls  map[int32]int32    // the functions that take nothing and give a list or a map, with the type that they are a method of (-1: none)
-	makes map[int32][]int32  // the functions that take nothing and give an object, with its type
-	alone map[int32]bool     // the functions to which nobody tells an entry, and the variables of the test files
-	asks  map[int32]bool     // the declarations of the test files
-	in    map[int32]string   // the package that holds the declaration
-	binds map[int32][]string // the files that a variable binds, as patterns of the repository
-	reads map[int32][]string // the files of other folders whose path stands in a declaration of a test file
+	calls map[int32][]pair    // by the method of an interface: the types that satisfy it
+	kinds map[int32][]pair    // the same by the type
+	lists map[string][]lister // by the key of a type: the declarations with a switch or a list over its constants
+	many  map[string]int      // the constants of each type
+	gives map[int32]bool      // the functions that only return something: they hand on what a variable binds
+	alls  map[int32]int32     // the functions that take nothing and give a list or a map, with the type that they are a method of (-1: none)
+	makes map[int32][]int32   // the functions that take nothing and give an object, with its type
+	alone map[int32]bool      // the functions to which nobody tells an entry, and the variables of the test files
+	asks  map[int32]bool      // the declarations of the test files
+	in    map[int32]string    // the package that holds the declaration
+	binds map[int32][]string  // the files that a variable binds, as patterns of the repository
+	reads map[int32][]string  // the files of other folders whose path stands in a declaration of a test file
 }
 
 // pair is a type that satisfies an interface: the method m of the interface leads to the declaration to.
@@ -54,6 +55,12 @@ func (g *graph) id(key string) int32 {
 	i := int32(len(g.keys))
 	g.ids[key], g.keys, g.uses = i, append(g.keys, key), append(g.uses, nil)
 	return i
+}
+
+// lister is a declaration with a switch or a list that names some constants of a type.
+type lister struct {
+	decl  int32
+	names map[string]bool
 }
 
 // starts is the node of a package that uses each init of it: every test whose program holds the package runs them.
@@ -128,7 +135,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 		return io.NopCloser(bytes.NewReader(b)), err
 	})
 	files := parseAll(x, c.fset, plain, dirs)
-	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]int32{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, alone: map[int32]bool{}, asks: map[int32]bool{}}
+	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]lister{}, many: map[string]int{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, alone: map[int32]bool{}, asks: map[int32]bool{}}
 	rd := &userReader{g: g, faces: map[string][]*types.Interface{}}
 	at := func(ip string, names []string) (out []parsed) {
 		for _, n := range names {
@@ -303,6 +310,13 @@ func (rd *userReader) read(c *checker, ip, dir string, files []parsed, add bool)
 		for _, d := range f.decls {
 			from := rd.g.id(ip + "." + d.name)
 			rd.g.in[from] = strings.TrimSuffix(ip, "_test")
+			if d.kind == "const" {
+				if o := pkg.Scope().Lookup(d.name); o != nil {
+					if t := namedOf(o.Type()); t != nil {
+						rd.g.many[keyOf(t.Obj())]++
+					}
+				}
+			}
 			if d.kind == "init" {
 				rd.g.uses[start] = append(rd.g.uses[start], from)
 			}
@@ -515,14 +529,14 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 	if d.like != nil {
 		ast.Inspect(d.like, look)
 	}
-	for t := range cases {
+	for t, names := range cases {
 		t, _, _ = strings.Cut(t, " ")
-		rd.g.lists[t] = append(rd.g.lists[t], from)
+		rd.g.lists[t] = append(rd.g.lists[t], lister{from, names})
 	}
 	for _, t := range slices.Sorted(maps.Keys(listed)) {
 		names := listed[t]
-		if t, _, _ = strings.Cut(t, " "); len(names) > 1 && !slices.Contains(rd.g.lists[t], from) {
-			rd.g.lists[t] = append(rd.g.lists[t], from)
+		if t, _, _ = strings.Cut(t, " "); len(names) > 1 {
+			rd.g.lists[t] = append(rd.g.lists[t], lister{from, names})
 		}
 	}
 }

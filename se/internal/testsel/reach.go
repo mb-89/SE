@@ -226,8 +226,11 @@ func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs m
 			if c.kind == "const" {
 				for t, by := range g.lists {
 					if t == pkg+"."+c.of || strings.HasSuffix(t, "/"+c.of) {
-						for _, i := range by {
-							mark(f, g.keys[i])
+						for _, l := range by {
+							// one that names a few of them, as two errors out of all, has to know no new one; one that names it knows it
+							if !l.names[c.name] && 2*len(l.names) >= g.many[t]-1 {
+								mark(f, g.keys[l.decl])
+							}
 						}
 					}
 				}
