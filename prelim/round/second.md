@@ -76,7 +76,7 @@ question OP1: You send a result back. Must you approve again the designs that bu
 
 ## WQ5.2 Input bless (2593)
 
-*in the backlog; only to close, 104 words*
+*in the backlog; only to close, 105 words*
 
 **What it is.** A plan to lock each design once you said yes to it, so that nobody changes it afterwards.
 
@@ -84,7 +84,7 @@ question OP1: You send a result back. Must you approve again the designs that bu
 
 - Nothing by this issue. The lock is built elsewhere, in the flow tool. It comes with that tool's update, which asks for a yes of its own.
 - Until then a changed design is not stopped. You are told, and the result waits for you.
-- With the lock, you cannot change or reopen such a design either; you can only send back its result.
+- With the lock, your own edits are undone too. "Take back the yes" in the cockpit opens the design again.
 
 **What you decide.** Your yes closes this issue. Nothing is built here. Nothing else to decide.
 
