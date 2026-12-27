@@ -1148,7 +1148,7 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 		c.refs["refs/remotes/origin/"+branch] = at
 	}
 	c.refs["refs/heads/main"] = id
-	c.config["branch.main.remote"] = "origin"
+	c.config["branch.main.remote"], c.config["branch.main.merge"] = "origin", "refs/heads/main"
 	for p, data := range c.treeOf(id) {
 		if err := tree.Seed(p, data); err != nil {
 			return nil, err

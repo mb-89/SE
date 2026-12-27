@@ -228,6 +228,7 @@ func TestParserIsGenerated(t *testing.T) {
 		{"id RSK --for", "--for"},
 		{"note", "text"},
 		{"cfg set a b --why", "--why"},
+		{"cfg set a b --why we use it", "in quotes"}, // story 3.1, played: "use it" became a part of the value
 	} {
 		w := strings.Fields(c.line)
 		name, _ := l.Find(w)

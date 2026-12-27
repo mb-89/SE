@@ -175,10 +175,10 @@ func TestRealASessionAtTheIdleEndGetsAHub(t *testing.T) {
 }
 
 // A part that was stuck and came back is no reason to end the hub: its finding becomes a warning. The first look
-// finds the tries of this minute used up; without a new look, the hub would end once they are free.
+// finds the tries of the minute used up; without a new look, the hub would end once they are free.
 func TestRealAPartThatCameBackIsLeftAlone(t *testing.T) {
 	d := realDoors()
-	free := strconv.FormatInt(time.Now().Add(5*time.Second-faultWindow).Unix(), 10)
+	free := strconv.FormatInt(time.Now().Add(5*time.Second-faultWindow).Unix(), 10) + ":guard/check@" + Workspace("/w/a")
 	d.Env = map[string]string{againEnv: free + "," + free + "," + free}
 	bus := make(chan sio.Hub, 1)
 	_, done, end := served(t, filepath.Join(t.TempDir(), "run"), 10*time.Second, d, func(h Host) (func(), error) {

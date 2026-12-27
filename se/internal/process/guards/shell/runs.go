@@ -20,14 +20,17 @@ type Run struct {
 }
 
 const (
-	maxDepth = 8  // the shells within shells that the guard reads (sh -c "sh -c '...'")
-	maxTurns = 16 // the turns of a loop that the guard reads
+	maxDepth = 8       // the shells within shells that the guard reads (sh -c "sh -c '...'")
+	maxTurns = 16      // the turns of a loop that the guard reads
+	maxRuns  = 2000    // the commands that the guard reads of a line, each turn of a loop counted
+	maxGrown = 1 << 18 // the text of all the values that the guard puts into a line: variables can hold variables
 )
 
 // Runs gives each simple command that the line runs, also in a loop, a condition, a function, a subshell, a substitution,
 // a shell with -c, eval, xargs and find -exec. A word that is a variable of the line, or of env, is its value; with no
 // quotes its parts are words of their own. What the guard cannot read stays as it is written ($X). Subshells do not end
-// a variable here: the sentinel reads more, not less. An error: the line, or one inside it, cannot be read.
+// a variable here: the sentinel reads more, not less. An error: the line, or one inside it, cannot be read, or it has too
+// much to read.
 func Runs(line string, pwsh bool, env map[string]string) ([]Run, error) {
 	rd := reader{ps: pwsh, env: env, turns: map[string][]word{}}
 	rd.line(line, map[string]string{}, 0)
@@ -47,6 +50,8 @@ type reader struct {
 	sure  bool // leave out what may not run
 	env   map[string]string
 	turns map[string][]word // the values of the variable of each loop
+	grown int               // the text of the values so far (maxGrown)
+	full  bool              // it is over a bound
 	out   []Run
 	err   error
 }
@@ -57,12 +62,18 @@ func (rd *reader) line(s string, vars map[string]string, depth int) {
 		rd.err = errUnparsed
 		return
 	}
+	if rd.over(len(s) * depth) {
+		return
+	}
 	l, err := lex(s, rd.ps)
 	if err != nil {
 		rd.err = err
 		return
 	}
 	for i, c := range l.commands {
+		if rd.over(0) {
+			return
+		}
 		if rd.sure && l.maybe[i] {
 			continue
 		}
@@ -94,6 +105,14 @@ func (rd *reader) line(s string, vars map[string]string, depth int) {
 	}
 }
 
+// over says whether the reading ends here: with grown more text the line has too much to read.
+func (rd *reader) over(grown int) bool {
+	if rd.grown += grown; rd.grown > maxGrown || len(rd.out) > maxRuns {
+		rd.full, rd.err = true, errLong
+	}
+	return rd.full
+}
+
 // command reads one simple command of the line s.
 func (rd *reader) command(c command, vars map[string]string, s string, depth int) {
 	if rd.ps && len(c) > 0 && !c[0].quoted && strings.HasPrefix(c[0].text, "$") { // $p = 'git', and $x = git push
@@ -104,7 +123,7 @@ func (rd *reader) command(c command, vars map[string]string, s string, depth int
 		if n := varName(c[0].text); n != "" && len(c) > 1 && c[1].text == "=" {
 			delete(vars, n)
 			if len(c) == 3 {
-				vars[n] = c[2].text
+				vars[n] = strings.TrimPrefix(c[2].text, "$null")
 			}
 			rd.out = append(rd.out, Run{Words: wordsOf(c), Vars: maps.Clone(vars), Line: s, c: c})
 			if c = c[2:]; len(c) < 2 {
@@ -141,6 +160,12 @@ func (rd *reader) command(c command, vars map[string]string, s string, depth int
 				vars[n] = rd.value(v, local)
 			}
 		}
+	case "unset", "remove-item":
+		for _, w := range c[1:] {
+			if n := varName("$" + strings.Replace(w.text, `:\`, ":", 1)); n != "" {
+				vars[n] = ""
+			}
+		}
 	case "read", "mapfile", "readarray": // their words name variables that get a value from outside the line
 		for _, w := range c[1:] {
 			delete(vars, w.text)
@@ -159,6 +184,9 @@ func (rd *reader) valued(c command, vars map[string]string) command {
 	var out command
 	for _, w := range c {
 		v, ok := rd.lookup(varName(w.text), vars)
+		if rd.over(len(v)) {
+			return nil
+		}
 		switch {
 		case !ok:
 			out = append(out, w)
@@ -203,8 +231,11 @@ func wordsOf(c command) []string {
 	return ws
 }
 
-// varName gives the name of a word that is only a variable ($G or ${G}), or "".
+// varName gives the name of a word that is only a variable ($G, ${G}, or $env:G in PowerShell), or "".
 func varName(w string) string {
+	if len(w) > 5 && strings.EqualFold(w[:5], "$env:") {
+		w = "$" + w[5:]
+	}
 	if strings.HasPrefix(w, "${") && strings.HasSuffix(w, "}") {
 		w = "$" + w[2:len(w)-1]
 	}

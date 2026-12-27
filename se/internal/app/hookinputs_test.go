@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -59,7 +60,8 @@ func samples() []sample {
 		tool("PreToolUse", "Write", map[string]any{"file_path": "se.yaml", "content": "x"}, nil),
 		tool("PreToolUse", "Read", map[string]any{"file_path": "docs/a.md"}, nil),
 		tool("PreToolUse", "CronCreate", map[string]any{"prompt": "/se:cfg set guard.tests off"}, nil),
-		tool("PostToolUse", "Bash", map[string]any{"command": "ls"}, nil),
+		tool("PostToolUse", "Bash", map[string]any{"command": "python3 set.py se.yaml"}, nil),
+		tool("PostToolUseFailure", "Bash", map[string]any{"command": "python3 set.py se.yaml"}, nil),
 		tool("PostToolUse", "Write", map[string]any{"file_path": "docs/a.md", "content": "x"}, nil),
 		start("startup", nil),
 		start("resume", map[string]string{value(checks.FindingsName): restate,
@@ -221,7 +223,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := Sentinel(p, func(string) (sio.IO, func()) { return x, func() {} })
+	e, err := Sentinel(p, nil, func(string) (sio.IO, func()) { return x, func() {} })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,6 +241,12 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 			return new(Desk).Answer(y, ev)
 		}}, true
 	}}
+	if strings.HasPrefix(s.event, "PostToolUse") && s.match == "Bash" { // the sentinel looks for what the call changed since its start
+		b.Route("claude", bytes.Replace(ev, []byte(s.event), []byte("PreToolUse"), 1), func(string) string { return "" })
+		if err := x.Files.Write("se.yaml", []byte("project:\n  name: other\n"), "settings"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	out := b.Route("claude", ev, func(string) string { return "" })
 	return m.read, m.wrote || string(out) != "{}"
 }
@@ -471,5 +479,20 @@ func TestPromptTellsTheSuspects(t *testing.T) {
 	}
 	if got := ask(); got != "" {
 		t.Errorf("a foreign project: %q", got)
+	}
+}
+
+// A settings file that changed while a command ran stands as a finding when the hook after the call has answered, and the change stays.
+func TestAChangeOfTheSettingsDuringACallStands(t *testing.T) {
+	x := project(t, 0)
+	s := sample{"PostToolUse", "Bash", map[string]any{"tool_name": "Bash", "tool_input": map[string]any{"command": "python3 set.py se.yaml"}}, nil}
+	i := slices.IndexFunc(resolve.BuiltinTable().Hooks, func(h resolve.Hook) bool { return h.Event == s.event && h.Door })
+	runRow(t, resolve.BuiltinTable().Hooks[i], s, x)
+	o, err := checks.Open(x)
+	if err != nil || !slices.ContainsFunc(o.Findings, func(f checks.Finding) bool { return f.Path == "se.yaml" && f.Severity == "warning" }) {
+		t.Errorf("open: %+v %v", o.Findings, err)
+	}
+	if b, _ := x.Files.Read("se.yaml"); string(b) != "project:\n  name: other\n" {
+		t.Errorf("se.yaml: %s", b)
 	}
 }

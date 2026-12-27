@@ -98,6 +98,16 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return ad.Answer(a)
 	}
 	if ev.Kind == "post-tool" {
+		if a, ok := doors.Ended(ev); ok { // the sentinel looks at what the call left, also when that is no se.yaml any more
+			if v, err := check(h, a); err == nil && v.Cause != "" {
+				r, what := refusal(ev, v), "refused"
+				if v.Allow {
+					what = "warning"
+				}
+				return 0, "[SE] " + what + " after the call: " + r.Reason + "; remedy: " + r.Remedy, ""
+			}
+			return 0, "", ""
+		}
 		return ad.Answer(p.work(ev, env))
 	}
 	a, ok := Action(ev)

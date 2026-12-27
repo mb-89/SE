@@ -2,6 +2,7 @@ package land
 
 import (
 	"bytes"
+	"fmt"
 	"path"
 	"strings"
 	"testing"
@@ -67,7 +68,7 @@ func TestReleaseNeedsAPerson(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
 	var out bytes.Buffer
 	a := Release(x, schema(), cli.Term{Out: &out})
-	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal" ||
+	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" ||
 		strings.Contains(out.String(), "Push and tag?") {
 		t.Fatalf("got %+v\n%q", a, out.String())
 	}
@@ -155,6 +156,7 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
+	delete(x.Env, "SE_CHAT") // the yes is the person's
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
 	}
@@ -304,6 +306,55 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 	}
 }
 
+// A project whose settings do not read has no release: on the default alone it would go to the branch release, and the project may
+// name another one.
+//
+// serves: F15
+func TestNoReleaseOnSettingsThatDoNotRead(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	_ = tree.Seed("se.yaml", []byte("release: [\n"))
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	was, _ := g.Head("release")
+	a, out := release(x, "y\n")
+	if now, _ := g.Head("release"); a.Kind != cli.Refusal || out != "" || now.ID != was.ID ||
+		!strings.HasPrefix(a.Note.Cause, "cannot read the settings of the project (") {
+		t.Fatalf("got %+v\n%q; release was %s, is %s", a, out, was.ID, now.ID)
+	}
+}
+
+// A slip in the settings of the release stops it: the project named a branch, and the release would go to another one with no word. A rule that the
+// project switched off stops none.
+//
+// serves: F15
+func TestNoReleaseOnASettingThatSEDoesNotTake(t *testing.T) {
+	const nested = "components: {se: {config: {checks: {%s}}}}\n"
+	for text, key := range map[string]string{
+		fmt.Sprintf(nested, "release.brunch: live"):         "release.brunch",
+		fmt.Sprintf(nested, "release.branch: {valu: live}"): "release.branch.valu",
+		fmt.Sprintf(nested, "release.branch: "):             "release.branch",
+		fmt.Sprintf(nested, `release.branch: ""`):           "release.branch",
+		fmt.Sprintf(nested, "release: {branch: live}"):      "",
+		fmt.Sprintf(nested, "release: live"):                "release",
+		fmt.Sprintf(nested, "branch: live"):                 "branch",
+		"release.branch: live\n":                            "release.branch", // at the top a key of a module does not count
+		fmt.Sprintf(nested, "rule.chk-031.on: false"):       "",
+		fmt.Sprintf(nested, "release.branch: release"):      "",
+	} {
+		x, tree, g, _ := releaseWorld(t)
+		_ = tree.Seed("se.yaml", []byte(text))
+		if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
+			t.Fatal(err)
+		}
+		a, _ := release(x, "y\n")
+		if tags, _ := g.Tags(); (key != "") != (a.Kind == cli.Refusal) || (key != "") != (len(tags) == 0) || key != "" && !strings.HasPrefix(a.Note.Cause, "se.yaml sets "+key+", and SE does not take it") {
+			t.Errorf("%s: %+v, tags %v", text, a, tags)
+		}
+	}
+}
+
 // C32 use 5 (F15, F25): a release stopped by failed suite-only tests logs them as suite-only=<ids>, which E9 reads
 // for the overhaul; other failed tests are not named there.
 func TestSuiteOnlyFailed(t *testing.T) {
@@ -345,5 +396,27 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o.Tests[0].Result = "pass"
 	if a := refuseRelease(nil, o); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// The y of an agent releases nothing, also in a terminal that it made itself, with the marks of its session or without them. That of the person
+// does.
+//
+// serves: F15.e, F64.a
+func TestAnAgentReleasesNothing(t *testing.T) {
+	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
+	for name, c := range map[string]struct {
+		own    map[string]string
+		above  []sio.Running
+		person bool
+	}{"the marks": {mark, nil, false}, "the marks taken away": {nil, []sio.Running{{Name: "script"}, {Name: "sh", Env: mark}}, false}, "the shell gone": {nil, []sio.Running{{Name: "script"}, {Name: "claude"}}, false}, "the person": {nil, []sio.Running{{Name: "sh"}}, true}} {
+		x, tree, g, p := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		x.Env, p.Over = c.own, c.above
+		a, said := release(x, "y\n")
+		tags, err := g.Tags()
+		if err != nil || (len(tags) == 1) != c.person || strings.Contains(said, "Push and tag?") != c.person {
+			t.Errorf("%s: %+v, tags %v, asked %q; want a release: %v", name, a, tags, said, c.person)
+		}
 	}
 }

@@ -83,3 +83,20 @@ func TestRenewKeepsTheSecondOfTwo(t *testing.T) {
 		t.Errorf("%v\n%s", a, got)
 	}
 }
+
+// The comments above an old key and beside its value go with it to its new place, once; those of the other keys keep theirs.
+func TestRenewTakesTheCommentAlong(t *testing.T) {
+	for _, eol := range []string{"\n", "\r\n"} {
+		x := owner(t, map[string]string{ProjectFile: strings.ReplaceAll(
+			"project:\n  name: rig\n# far\n\n# mine too\ny: 2\nfinding:\n  # above\n  # it\n  links.missing: warn   # ours\nx: 1 # mine\n", "\n", eol)})
+		x.serve(t)
+		if _, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "person", Proof: "typed command"}); err != nil {
+			t.Fatal(err)
+		}
+		got := x.file(ProjectFile)
+		if !strings.Contains(got, "# above"+eol+"# it"+eol+"rule.chk-002.level: warning # ours"+eol) || !strings.Contains(got, "  name: rig"+eol+"# far"+eol+eol+"# mine too"+eol+"y: 2"+eol) ||
+			!strings.Contains(got, "x: 1 # mine"+eol) || strings.Count(got, "#") != 6 || strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") && eol != "\n" {
+			t.Errorf("%q", got)
+		}
+	}
+}

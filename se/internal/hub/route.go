@@ -172,8 +172,8 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, err := lastingOver(m, clock, func() (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top, o.Until)
+	conn, err := lastingOver(m, clock, func(until time.Time) (conn Conn, err error) {
+		conn, b.token, err = startAt(m, clock, workspace, "", top, sooner(o.Until, until))
 		return conn, err
 	})
 	if err != nil {
@@ -181,6 +181,14 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	}
 	conn.fill = b.fill
 	return b.connect(conn)
+}
+
+// sooner gives the earlier one of two times; a zero one is never.
+func sooner(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
@@ -873,20 +881,29 @@ func refusedReply(r *msg.Refusal) []byte {
 
 // Lazy is a sio.Hub that opens its bus at the first Port call, so a command that uses no hub starts none.
 type Lazy struct {
+	Clock sio.Clock // of the rest after a failed open
+
 	mu   sync.Mutex
 	open func() (*Bus, error)
 	bus  *Bus
+	no   error     // of the last open
+	rest time.Time // until when no is the answer
 }
 
-// NewLazy gives a hub that calls open at the first Port call; a failed open is tried again at the next.
-func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open} }
+// NewLazy gives a hub that calls open at the first Port call. A failed open is tried again after a rest (lostRest): a command asks
+// for a port for each file, and an open can wait long for a hub.
+func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open, Clock: clock.Real{}} }
 
 func (l *Lazy) Port(instance string) (sio.HubPort, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.bus == nil {
+		if l.no != nil && l.Clock.Now().Before(l.rest) {
+			return nil, l.no
+		}
 		b, err := l.open()
-		if err != nil {
+		if l.no = err; err != nil {
+			l.rest = l.Clock.Now().Add(lostRest)
 			return nil, err
 		}
 		l.bus = b
@@ -954,7 +971,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		b.off = true
 		return b.connect(r.Conn())
 	}
-	conn, err := lastingOver(m, clock, func() (Conn, error) { return Join(m, clock, env, o.Until) })
+	conn, err := lastingOver(m, clock, func(until time.Time) (Conn, error) { return Join(m, clock, env, sooner(o.Until, until)) })
 	if err != nil {
 		return nil, err
 	}

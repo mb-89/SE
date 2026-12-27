@@ -15,11 +15,27 @@ type Fault struct {
 	Stuck bool            // it has not come back within the limit of the name; false: it panicked and the part goes on
 	Back  <-chan struct{} // of a stuck part: closed when it comes back after all
 	Cause string
+	Again time.Duration // of a stuck part: the time in which its new starts are counted (againWithin)
 }
 
 // stuckWait is how much longer than its declared wait a responder may take before it counts as stuck, when its contract
 // says nothing: a big repository or a slow disk is no fault.
 const stuckWait = 30 * time.Second
+
+// againAfter is the time in which a part that is stuck again and again is started again once only (partHost.fault), and the hub
+// for the same part of its own maxFaults times (StuckEnv). A part with work longer than its limit looks stuck too, and a new
+// process begins the work from its start: so the second time it may come to its end. A good answer in between does not count:
+// a part can answer short asks and hang at the long work each time.
+const againAfter = time.Hour
+
+// againWithin gives the time in which the new starts for a stuck part with this limit are counted. The hour is for work that can be long. A part
+// whose contract gives it less, as the guard, begins none: its hang must heal within a minute, for until then each call passes unchecked.
+func againWithin(limit time.Duration) time.Duration {
+	if limit < stuckWait {
+		return faultWindow
+	}
+	return againAfter
+}
 
 // stuckAfter gives how long the responder of n may take for one ask before it counts as stuck: the wait that the
 // contract declares for its callers, and then its own time. So nothing is stuck while a caller may still wait for it.
@@ -40,7 +56,7 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 				select {
 				case <-done: // it came back at the same moment, as after a pause of the machine
 				default:
-					b.o.Fault(Fault{Name: name, Stuck: true, Back: done, Cause: "it did not come back within " + limit.String()})
+					b.o.Fault(Fault{Name: name, Stuck: true, Again: againWithin(limit), Back: done, Cause: "it did not come back within " + limit.String()})
 				}
 			}
 		}()

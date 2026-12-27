@@ -65,9 +65,10 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 // Y3 (card): piped input is refused before any prompt, even when it holds y; so is a line with no stdin.
 func TestPipedInputIsRefused(t *testing.T) {
 	for name, l := range map[string]cli.Line{
-		"a pipe":   {Stdin: strings.NewReader("y\n"), Terminal: piped},
-		"no stdin": {Terminal: terminal},
-		"no check": {Stdin: strings.NewReader("y\n")},
+		"a pipe":                  {Stdin: strings.NewReader("y\n"), Terminal: piped},
+		"a terminal of a session": {Stdin: strings.NewReader("y\n"), Terminal: terminal, Caller: func() sio.Caller { return sio.Caller{By: "person", Within: true} }},
+		"no stdin":                {Terminal: terminal},
+		"no check":                {Stdin: strings.NewReader("y\n")},
 	} {
 		h := fakehub.New(t, "shell")
 		l.Tools, l.Hub = tools(t), h.Hub()

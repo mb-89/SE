@@ -93,6 +93,8 @@ const (
 	CliNotBuilt known = "cli-008"
 	// CliPlace: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
 	CliPlace known = "cli-007"
+	// CliProjectWhich: You are in a folder above several projects, and the command is for one of them. SE does not know which.
+	CliProjectWhich known = "cli-017"
 	// CliTerminal: Only a person may do this, and SE can ask you for your yes only in a terminal.
 	CliTerminal known = "cli-009"
 	// CliUsage: SE does not understand the words after the command.
@@ -585,6 +587,8 @@ const (
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "cli-001"
+	// SettingsChanged: A settings file changed while a command of the agent ran. It can be your own change, so SE leaves it. The finding goes when the change is committed or taken back.
+	SettingsChanged known = "cfg-053"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.
 	SettingsComponentConflict known = "cfg-026"
 	// SettingsComponentCopy: The folder that you named as your copy of a component is not a copy that SE can use.
@@ -854,6 +858,7 @@ func Rules() []Entry {
 		{ID: SettingsFileField, Name: "settings.file.field", Level: "warning"},
 		{ID: SettingsLocalKey, Name: "settings.local.key", Level: "warning"},
 		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
+		{ID: SettingsChanged, Name: "settings.changed", Level: "warning", Expects: "only you change the settings"},
 		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Expects: "each requirement has an example: an input and the output you expect", Was: "no-example"},
 		{ID: LinksMissing, Name: "links.missing", Level: "error"},
 		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now", Was: "tst-004"},
@@ -1076,6 +1081,7 @@ func Errors() []Entry {
 		{ID: AppReleasePlace, Name: "app.release.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseAgent, Name: "app.showcase.agent", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseFolder, Name: "app.showcase.folder", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: CliProjectWhich, Name: "cli.project.which", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: DocRefused, Name: "doc.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplate, Name: "doc.template", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplateConflict, Name: "doc.template.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

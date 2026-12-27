@@ -25,7 +25,7 @@ import (
 // once, with no hub call. PreToolUse goes to guard/check (the sentinel's name today); the session events go to
 // session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
 func filters() map[string]bool {
-	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
+	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "PostToolUseFailure": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
 		"UserPromptSubmit": true, "UserPromptExpansion": true}
 }
 
@@ -127,7 +127,7 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	}
 	a := unfinished(event, cause, body)
 	if event == "PreToolUse" {
-		a = unchecked("pre-tool", cause, missed)
+		a = unchecked("pre-tool", cause, func() { go missed() }) // the answer does not wait for the count
 	}
 	code, out, errs := harnessio.Real{}.Answer(a)
 	return httpForm(event, code, out, errs)
