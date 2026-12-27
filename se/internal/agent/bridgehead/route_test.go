@@ -94,12 +94,12 @@ func TestDefaultIsPass(t *testing.T) {
 			t.Errorf("%s %s: %s; want {}", c.harness, c.body, got)
 		}
 	}
-	for _, ev := range []string{"Stop", "Notification", "PermissionRequest"} {
+	for _, ev := range []string{"SubagentStop", "Notification", "PermissionRequest"} {
 		if Caught(ev) {
 			t.Errorf("the filter table catches %s", ev)
 		}
 	}
-	for _, ev := range []string{"PreToolUse", "PostToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion"} {
+	for _, ev := range []string{"PreToolUse", "PostToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion", "Stop"} {
 		if !Caught(ev) {
 			t.Errorf("the filter table does not catch %s", ev)
 		}

@@ -52,6 +52,8 @@ type Param struct {
 	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
 	Module string
 	Core   bool
+	// InFlow is the level that a sentinel rule has with no setting where se-flow manages the project; "": its default.
+	InFlow string
 
 	compiled *resolve.Schema // the schema, compiled by Params or by Resolve
 }
@@ -139,7 +141,8 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			if def == "" {
 				def = "block"
 			}
-			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"])})
+			flow, _ := r["flow"].(map[string]any)
+			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"]), InFlow: text(flow["level"])})
 		}
 	}
 	es, err := register(manifests)

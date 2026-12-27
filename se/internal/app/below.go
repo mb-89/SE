@@ -19,6 +19,11 @@ func below(x sio.IO, args []string) []string {
 	if !reads || x.At == nil || x.Files == nil || slices.ContainsFunc(args, cli.HelpWord) || state.InRepo(x.VCS) {
 		return nil
 	}
+	return projectsBelow(x)
+}
+
+// projectsBelow gives the folders of the SE projects one down from the folder of x.
+func projectsBelow(x sio.IO) []string {
 	return sio.Below(x.Files, func(n string) bool {
 		names, err := x.Files.List(n)
 		return err == nil && slices.Contains(names, sio.ProjectFile) && state.Mode(x.At(x.Path(n))) == "SE"

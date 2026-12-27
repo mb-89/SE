@@ -585,6 +585,8 @@ const (
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "cli-001"
+	// SettingsAsk: An agent wants to change a setting for you, and SE asks you first. Nothing is changed yet.
+	SettingsAsk known = "cfg-053"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.
 	SettingsComponentConflict known = "cfg-026"
 	// SettingsComponentCopy: The folder that you named as your copy of a component is not a copy that SE can use.
@@ -645,7 +647,7 @@ const (
 	SettingsParamNoDefault known = "cfg-016"
 	// SettingsParamSchema: A module declares a setting whose rule for its values SE cannot read.
 	SettingsParamSchema known = "cfg-015"
-	// SettingsPersonOnly: Only the person changes settings, never the agent.
+	// SettingsPersonOnly: The person changes settings. An agent does it for them only after they typed yes to the question of SE for exactly this change.
 	SettingsPersonOnly known = "cfg-006"
 	// SettingsQuery: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
 	SettingsQuery known = "cfg-007"
@@ -1006,6 +1008,7 @@ func Errors() []Entry {
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsAsk, Name: "settings.ask", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},
