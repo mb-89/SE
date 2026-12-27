@@ -4,7 +4,7 @@ template_version: 2
 kind: change
 element: Checks
 serves: [C13, F15.b]
-blocked_by: ["#2558", "#2511", "#3028"]
+blocked_by: ["#3042", "#2558", "#2511", "#3028"]
 where: [.github/workflows/check.yml, .github/workflows/battery.yml, .github/workflows/windows-install.yml, flow.yaml, se/internal/checks/check.go, se/internal/testsel/golang.go]
 refs: ["branch provisional/check-noop, commit 253f7fed8", "#2918: it changes the same workflows"]
 corrects:
@@ -45,7 +45,7 @@ What you should know before a yes:
 - Finished work that you would not notice goes in without your yes when its check is green. That check is then always green.
 - A fault that shows only on Windows shows only at a release.
 
-It goes in only after these four: CK3.7 (SE starts a test only when it is wanted), #2558, #2511 and #3028. They still use the full check.
+It goes in only after these four: #3042 (SE starts a test only when it is wanted), #2558, #2511 and #3028. They still use the full check.
 
 What is not in it: the tests that SE itself runs do not change.
 
