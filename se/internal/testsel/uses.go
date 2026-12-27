@@ -3,6 +3,7 @@ package testsel
 import (
 	"bytes"
 	"cmp"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -29,8 +30,7 @@ import (
 // type counts there for each interface of theirs that it satisfies (error, fmt.Stringer, json.Marshaler), and an error for
 // its Unwrap, Is and As. What reflection, a program that a test starts, or a file that it opens hides is not seen.
 type graph struct {
-	ids    map[string]int32
-	keys   []string
+	table
 	uses   [][]int32
 	calls  map[int32][]pair           // by the method of an interface: the types that satisfy it
 	kinds  map[int32][]pair           // the same by the type
@@ -49,21 +49,27 @@ type graph struct {
 // pair is a type that satisfies an interface: the method m of the interface leads to the declaration to.
 type pair struct{ typ, m, to int32 }
 
-func (g *graph) id(key string) int32 {
-	if i, ok := g.ids[key]; ok {
+// table gives each key its number.
+type table struct {
+	ids  map[string]int32
+	keys []string
+}
+
+func (t *table) id(key string) int32 {
+	if i, ok := t.ids[key]; ok {
 		return i
 	}
-	i := int32(len(g.keys))
-	g.ids[key], g.keys, g.uses = i, append(g.keys, key), append(g.uses, nil)
+	i := int32(len(t.keys))
+	t.ids[key], t.keys = i, append(t.keys, key)
 	return i
 }
 
-// constant notes the constant key of the type t.
-func (g *graph) constant(t, key string) {
-	if g.consts[t] == nil {
-		g.consts[t] = map[string]bool{}
+// constant notes the constant key of the type t in consts.
+func constant(consts map[string]map[string]bool, t, key string) {
+	if consts[t] == nil {
+		consts[t] = map[string]bool{}
 	}
-	g.consts[t][key] = true
+	consts[t][key] = true
 }
 
 // lister is a declaration with one switch or one list that names some constants of a type, each by its key.
@@ -86,7 +92,7 @@ type checker struct {
 	fset  *token.FileSet
 	done  map[string]*types.Package
 	other types.Importer
-	lost  error          // of a package that go compiled and whose types cannot be read
+	lost  error          // of a package that go compiled and whose types cannot be read, or whose file could not be read now (errUnread)
 	own   *types.Package // the package with its own test files, for its tests of the package x_test
 }
 
@@ -120,6 +126,9 @@ type compiled struct {
 
 // errTypes is the error of a source whose compiled packages are there, and their types cannot be read.
 var errTypes = errors.New("the types of the packages outside the module cannot be read")
+
+// errUnread is the error of a compiled package whose file could not be read now: the next reading can have it.
+var errUnread = errors.New("the compiled package could not be read")
 
 // errNoForm is the error of a package that go did not compile.
 var errNoForm = errors.New("no compiled form")
@@ -155,9 +164,9 @@ func besideTheModule(x sio.IO, m string) bool {
 // folderOf is a path of a folder in a go.mod or a go.work.
 var folderOf = regexp.MustCompile(`(?m)(=>|^\s*use\b|^)\s*"?(\.\.?/|/|[A-Za-z]:[/\\])`)
 
-// readGraph reads the module in the folder m. known is what an earlier reading learned of the packages outside it, and comes back with
+// readModel reads the module in the folder m. known is what an earlier reading learned of the packages outside it, and comes back with
 // what this one learned; an empty one knows nothing. An error: go does not say where the compiled packages are.
-func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, known compiled) (*graph, compiled, error) {
+func readModel(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, known compiled) (*model, compiled, error) {
 	outside := map[string]bool{}
 	for _, p := range plain {
 		for _, i := range slices.Concat(p.Imports, p.TestImports, p.XTestImports) {
@@ -185,6 +194,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 		}
 	}
 	c := &checker{fset: token.NewFileSet(), done: map[string]*types.Package{}}
+	unread := func(err error) (io.ReadCloser, error) { return nil, fmt.Errorf("%w: %w", errUnread, err) }
 	c.other = importer.ForCompiler(c.fset, "gc", func(p string) (io.ReadCloser, error) {
 		if export.at[p] == "" {
 			return nil, fmt.Errorf("%s: %w", p, errNoForm)
@@ -194,58 +204,55 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 			pkgs := slices.Sorted(maps.Keys(old))
 			old = nil
 			if err := export.ask(x, m, pkgs); err != nil {
-				return nil, err
+				return unread(err)
 			}
 			b, err = x.Files.Read(export.at[p])
 		}
-		return io.NopCloser(bytes.NewReader(b)), err
+		if err != nil {
+			return unread(err)
+		}
+		return io.NopCloser(bytes.NewReader(b)), nil
 	})
-	files, err := parseAll(x, c.fset, plain, dirs)
+	out := &model{c: c, table: table{ids: map[string]int32{}}, parts: map[string]*share{}}
+	order := inOrder(plain)
+	files, err := parseAll(x, c.fset, plain, dirs, order)
 	if err != nil {
 		return nil, known, err
 	}
-	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]lister{}, consts: map[string]map[string]bool{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, alone: map[int32]bool{}, asks: map[int32]bool{}}
-	rd := &userReader{g: g, faces: map[string][]*types.Interface{}}
-	at := func(ip string, names []string) (out []parsed) {
-		for _, n := range names {
-			if f, ok := files[path.Join(dirs[ip], n)]; ok {
-				out = append(out, f)
-			}
-		}
-		return out
-	}
-	order := inOrder(plain)
 	for _, ip := range order {
-		c.done[ip] = rd.read(c, ip, dirs[ip], at(ip, slices.Concat(plain[ip].GoFiles, plain[ip].CgoFiles)), len(plain[ip].TestGoFiles) == 0)
+		out.parts[ip] = out.table.newPart(files, dirs[ip], plain[ip])
+		c.done[ip] = out.parts[ip].read(c, &out.table, ip, dirs[ip], at(files, dirs[ip], plain[ip].GoFiles, plain[ip].CgoFiles), len(plain[ip].TestGoFiles) == 0)
 	}
 	for _, ip := range order { // a test can import a package that imports the one under test
-		p := plain[ip]
-		c.own = nil
-		if len(p.TestGoFiles) > 0 {
-			c.own = rd.read(c, ip, dirs[ip], at(ip, slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles)), true)
-		}
-		if len(p.XTestGoFiles) > 0 {
-			rd.read(c, ip+"_test", dirs[ip], at(ip, p.XTestGoFiles), true)
-		}
+		out.parts[ip].tests(c, &out.table, files, ip, dirs[ip], plain[ip])
 	}
-	c.own = nil
+	if errors.Is(c.lost, errUnread) {
+		return nil, export, c.lost
+	}
 	if c.lost != nil { // without the interfaces of a package a method that it calls would look unused
 		return nil, export, fmt.Errorf("%w (%w)", errTypes, c.lost)
 	}
-	rd.pairs(c)
-	return g, export, nil
+	out.g = out.joined()
+	return out, export, nil
 }
 
-// parseAll reads the Go files of the packages, some at a time.
-func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs map[string]string) (map[string]parsed, error) {
+// source is a Go file as it was read: the hash of its text, and what it declares; bad: it does not parse.
+type source struct {
+	parsed
+	sum [sha256.Size]byte
+	bad bool
+}
+
+// parseAll reads the Go files of the packages ips, some at a time.
+func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs map[string]string, ips []string) (map[string]source, error) {
 	var ps []string
 	var unread error
-	for ip, p := range plain {
-		for _, n := range slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles) {
+	for _, ip := range ips {
+		for _, n := range plain[ip].read() {
 			ps = append(ps, path.Join(dirs[ip], n))
 		}
 	}
-	out, mu := map[string]parsed{}, sync.Mutex{}
+	out, mu := map[string]source{}, sync.Mutex{}
 	err := atOnce(ps, func() func(string) {
 		return func(p string) {
 			b, err := x.Files.Read(p)
@@ -257,14 +264,28 @@ func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs ma
 				}
 				return
 			}
-			if f, err := parseDecls(fset, p, b); err == nil {
-				mu.Lock()
-				out[p] = f
-				mu.Unlock()
-			}
+			f, err := parseDecls(fset, p, b)
+			mu.Lock()
+			out[p] = source{f, sha256.Sum256(b), err != nil}
+			mu.Unlock()
 		}
 	})
 	return out, cmp.Or(err, unread)
+}
+
+// read gives the names of the Go files that the graph is read from.
+func (p goPackage) read() []string {
+	return slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles)
+}
+
+// at gives those of the files with the names in the folder dir that parse.
+func at(files map[string]source, dir string, names ...[]string) (out []parsed) {
+	for _, n := range slices.Concat(names...) {
+		if f, ok := files[path.Join(dir, n)]; ok && !f.bad {
+			out = append(out, f.parsed)
+		}
+	}
+	return out
 }
 
 // inOrder gives the packages, each after those that it imports.
@@ -285,13 +306,6 @@ func inOrder(plain map[string]goPackage) []string {
 		add(ip)
 	}
 	return out
-}
-
-// userReader puts the packages into the graph.
-type userReader struct {
-	g     *graph
-	named []*types.Named                // each type of the module with a name, in each reading of its package
-	faces map[string][]*types.Interface // the interfaces that the module calls a method of, by the key of that method
 }
 
 // keyOf gives the key of the package-level declaration o of the module, "" for any other object.
@@ -318,7 +332,7 @@ func keyOf(o types.Object) string {
 }
 
 // keyOf is the key of o, and for the method of an interface it keeps the interface: the module calls it.
-func (rd *userReader) keyOf(o types.Object) string {
+func (rd *share) keyOf(o types.Object) string {
 	f, ok := o.(*types.Func)
 	if !ok || f.Signature().Recv() == nil {
 		return keyOf(o)
@@ -350,11 +364,11 @@ func namedOf(t types.Type) *types.Named {
 	return n
 }
 
-// read checks the package ip with its files and adds their declarations to the graph; add false: only its types are
+// read checks the package ip with its files and adds their declarations to the share; add false: only its types are
 // needed, for the package comes again with its test files.
-func (rd *userReader) read(c *checker, ip, dir string, files []parsed, add bool) *types.Package {
+func (rd *share) read(c *checker, ids *table, ip, dir string, files []parsed, add bool) *types.Package {
 	info := &types.Info{Defs: map[*ast.Ident]types.Object{}, Uses: map[*ast.Ident]types.Object{}, Types: map[ast.Expr]types.TypeAndValue{}}
-	conf := types.Config{Importer: c, Error: func(error) {}, IgnoreFuncBodies: !add, DisableUnusedImportCheck: true, FakeImportC: true}
+	conf := types.Config{Importer: c, Error: rd.fault, IgnoreFuncBodies: !add, DisableUnusedImportCheck: true, FakeImportC: true}
 	var fs []*ast.File
 	for _, f := range files {
 		fs = append(fs, f.file)
@@ -374,42 +388,42 @@ func (rd *userReader) read(c *checker, ip, dir string, files []parsed, add bool)
 		return pkg
 	}
 	for _, f := range files {
-		start := rd.g.id(starts(ip))
+		start := ids.id(starts(ip))
 		if strings.HasSuffix(f.path, "_test.go") && !strings.HasSuffix(ip, "_test") {
-			start = rd.g.id(starts(ip + "_test")) // only the tests of the package hold this file
+			start = ids.id(starts(ip + "_test")) // only the tests of the package hold this file
 		}
 		for _, d := range f.decls {
-			from := rd.g.id(ip + "." + d.name)
-			rd.g.in[from] = strings.TrimSuffix(ip, "_test")
+			from := ids.id(ip + "." + d.name)
+			rd.in[from] = strings.TrimSuffix(ip, "_test")
 			if d.kind == "const" {
 				if o := pkg.Scope().Lookup(d.name); o != nil {
 					if t := namedOf(o.Type()); t != nil {
-						rd.g.constant(keyOf(t.Obj()), ip+"."+d.name)
+						constant(rd.consts, keyOf(t.Obj()), ip+"."+d.name)
 					}
 				}
 			}
 			if d.kind == "init" {
-				rd.g.uses[start] = append(rd.g.uses[start], from)
+				rd.uses[start] = append(rd.uses[start], from)
 			}
 			for _, b := range d.binds {
-				rd.g.binds[from] = append(rd.g.binds[from], path.Join(dir, strings.TrimPrefix(b, "all:")))
+				rd.binds[from] = append(rd.binds[from], path.Join(dir, strings.TrimPrefix(b, "all:")))
 			}
 			if handsOn(d.node) {
-				rd.g.gives[from] = true
+				rd.gives[from] = true
 			}
 			if n, ok := d.node.(*ast.FuncDecl); ok {
 				if f, ok := info.Defs[n.Name].(*types.Func); ok {
-					rd.whole(from, f)
+					rd.whole(ids, from, f)
 				}
 			}
 			if strings.HasSuffix(f.path, "_test.go") {
-				rd.g.asks[from] = true
+				rd.asks[from] = true
 				if d.kind == "var" || strings.HasPrefix(d.name, "Test") {
-					rd.g.alone[from] = true
+					rd.alone[from] = true
 				}
-				rd.g.reads[from] = append(rd.g.reads[from], opened(dir, d.node)...)
+				rd.reads[from] = append(rd.reads[from], opened(dir, d.node)...)
 			}
-			rd.decl(ip, from, d, info)
+			rd.decl(ids, ip, from, d, info)
 		}
 	}
 	return pkg
@@ -437,27 +451,27 @@ func handsOn(n ast.Node) bool {
 // whole notes the function f, the node n, when nobody tells it an entry: it takes no argument, but for the test's own t.
 // Then the list, the map or the bytes that it gives are the whole of what it reads, and so are those that a method gives of
 // the object that it makes.
-func (rd *userReader) whole(n int32, f *types.Func) {
+func (rd *share) whole(ids *table, n int32, f *types.Func) {
 	s := f.Signature()
 	for i := range s.Params().Len() {
 		if t := s.Params().At(i).Type().String(); !strings.HasPrefix(t, "*testing.") && t != "testing.TB" {
 			return
 		}
 	}
-	rd.g.alone[n] = true
+	rd.alone[n] = true
 	for i := range s.Results().Len() {
 		t := s.Results().At(i).Type()
 		switch t.Underlying().(type) {
 		case *types.Slice, *types.Map:
-			rd.g.alls[n] = -1
+			rd.alls[n] = -1
 			if r := s.Recv(); r != nil {
 				if t := namedOf(r.Type()); t != nil {
-					rd.g.alls[n] = rd.g.id(keyOf(t.Obj()))
+					rd.alls[n] = ids.id(keyOf(t.Obj()))
 				}
 			}
 		default:
 			if t := namedOf(t); t != nil && t.Obj().Pkg() != nil {
-				rd.g.makes[n] = append(rd.g.makes[n], rd.g.id(keyOf(t.Obj())))
+				rd.makes[n] = append(rd.makes[n], ids.id(keyOf(t.Obj())))
 			}
 		}
 	}
@@ -508,15 +522,15 @@ func opened(dir string, n ast.Node) []string {
 }
 
 // decl adds what the declaration d uses.
-func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
+func (rd *share) decl(ids *table, ip string, from int32, d decl, info *types.Info) {
 	met := map[int32]bool{from: true}
 	use := func(key string) {
 		if key == "" {
 			return
 		}
-		if to := rd.g.id(key); !met[to] {
+		if to := ids.id(key); !met[to] {
 			met[to] = true
-			rd.g.uses[from] = append(rd.g.uses[from], to)
+			rd.uses[from] = append(rd.uses[from], to)
 		}
 	}
 	if i := strings.LastIndex(d.name, "."); d.kind == "method" && i > 0 {
@@ -577,7 +591,7 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 		for _, t := range slices.Sorted(maps.Keys(listed)) {
 			if names := listed[t]; len(names) >= least {
 				t, _, _ = strings.Cut(t, " ")
-				rd.g.lists[t] = append(rd.g.lists[t], lister{from, names})
+				rd.lists[t] = append(rd.lists[t], lister{from, names})
 			}
 		}
 	}
@@ -616,10 +630,10 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 	}
 }
 
-// pairs finds the types that satisfy an interface.
-func (rd *userReader) pairs(c *checker) {
+// pairs finds the types, of named, that satisfy an interface, of called or of another module.
+func (g *graph) pairs(c *checker, named []*types.Named, called map[string][]*types.Interface) {
 	byMethod := map[string][]string{} // the keys of the called methods of interfaces, by the name of the method
-	for key := range rd.faces {
+	for key := range called {
 		name := key[strings.LastIndex(key, ".")+1:]
 		if rest, ok := strings.CutPrefix(key, "interface."); ok {
 			name, _, _ = strings.Cut(rest, " ")
@@ -640,20 +654,21 @@ func (rd *userReader) pairs(c *checker) {
 	fault := types.Universe.Lookup("error").Type().Underlying().(*types.Interface)
 	keep(types.Universe.Lookup("error"))
 	for p, pkg := range c.done {
-		if _, own := rd.g.ids[starts(p)]; !own {
+		if _, own := g.ids[starts(p)]; !own {
 			for _, n := range pkg.Scope().Names() {
 				keep(pkg.Scope().Lookup(n))
 			}
 		}
 	}
 	faces := map[string][]face{}
-	for key, is := range rd.faces {
+	for key, is := range called {
 		for _, i := range is {
 			faces[key] = append(faces[key], faceOf(i))
 		}
 	}
+	var more [][2]int32
 	met, direct := map[pair]bool{}, map[[2]int32]bool{}
-	for _, t := range rd.named {
+	for _, t := range named {
 		ptr := types.NewPointer(t)
 		ms := types.NewMethodSet(ptr)
 		has := map[string]string{}
@@ -662,7 +677,7 @@ func (rd *userReader) pairs(c *checker) {
 				has[methodName(f)] = signature(f)
 			}
 		}
-		typ := rd.g.id(keyOf(t.Obj()))
+		typ := g.id(keyOf(t.Obj()))
 		for i := range ms.Len() {
 			f, ok := ms.At(i).Obj().(*types.Func)
 			if !ok {
@@ -672,12 +687,12 @@ func (rd *userReader) pairs(c *checker) {
 			if target == "" {
 				continue
 			}
-			to := rd.g.id(target)
+			to := g.id(target)
 			for _, key := range byMethod[f.Name()] {
-				p := pair{typ, rd.g.id(key), to}
+				p := pair{typ, g.id(key), to}
 				if p.m != to && !met[p] && slices.ContainsFunc(faces[key], func(f face) bool { return f.satisfies(has) }) {
 					met[p] = true
-					rd.g.calls[p.m], rd.g.kinds[p.typ] = append(rd.g.calls[p.m], p), append(rd.g.kinds[p.typ], p)
+					g.calls[p.m], g.kinds[p.typ] = append(g.calls[p.m], p), append(g.kinds[p.typ], p)
 				}
 			}
 			if !f.Exported() || direct[[2]int32{typ, to}] {
@@ -686,9 +701,13 @@ func (rd *userReader) pairs(c *checker) {
 			ofError := slices.Contains([]string{"Unwrap", "Is", "As"}, f.Name()) && types.Implements(ptr, fault)
 			if ofError || slices.ContainsFunc(theirs[f.Name()], func(i *types.Interface) bool { return types.Implements(ptr, i) }) {
 				direct[[2]int32{typ, to}] = true
-				rd.g.uses[typ] = append(rd.g.uses[typ], to)
+				more = append(more, [2]int32{typ, to})
 			}
 		}
+	}
+	g.uses = append(g.uses, make([][]int32, len(g.keys)-len(g.uses))...)
+	for _, u := range more {
+		g.uses[u[0]] = append(g.uses[u[0]], u[1])
 	}
 }
 

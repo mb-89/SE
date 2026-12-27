@@ -12,7 +12,6 @@ import (
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	sio "se/internal/io"
 )
@@ -77,16 +76,19 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 	if every || len(s.changed) == 0 {
 		return nil, byFile, nil
 	}
-	read := func(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, _ time.Time) (*graph, error) {
-		g, _, err := readGraph(x, m, plain, dirs, compiled{})
-		return g, err
-	}
-	if s.kept != nil {
-		read = s.kept.graph
+	read := func() (*graph, error) {
+		if s.kept != nil {
+			return s.kept.graph(x, m, s.changed, plain, dirs, s.until)
+		}
+		r, _, err := readModel(x, m, plain, dirs, compiled{})
+		if err != nil {
+			return nil, err
+		}
+		return r.g, nil
 	}
 	var r reach
 	no := unbroken(func() error {
-		g, err := read(x, m, plain, dirs, s.until)
+		g, err := read()
 		if err == nil {
 			r, err = reached(x, s, g, plain, dirs, cs)
 		}
