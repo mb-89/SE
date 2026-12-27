@@ -14,10 +14,10 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 
 | Branch, commit | What it is | Tested | What is missing |
 | --- | --- | --- | --- |
-| `work/HUB1.6`, `392734540` | Modules as micro services (#2651) | 829 chosen, 817 passed, 0 failed, 12 not run | The text; a join with #2760 in one file. Question for the person: does `se services` stay? Proposal: yes |
+| `work/HUB1.6`, `cd15fa43a` | Modules as micro services (#2651). Its text: `prelim/round/2651.md` on `provisional/2651-text` | 829 chosen, 817 passed, 0 failed, 12 not run at `392734540`; after the last change 415 chosen, 414 passed, 0 failed, 1 not run | The hand-in, when the person looks at the cockpit again. A join with #2760 in one file. Question for the person: does `se services` stay? Proposal: yes |
 | `provisional/settings-by-word`, `21f8fb567` | A setting by the person's word in the chat: one fixed question, answered by "yes 47" | 740 chosen, 728 passed, 0 failed, 12 not run; no Windows, no real agent, no real phone. A second agent attacked it five times; the last 7 repairs nobody attacked again | Filing its issue (`prelim/settings-by-word.md` there). One question for the person: the new words of F11, F51, F64, Q20, DEC22. A join with the package. It stops mistakes and no fraud |
-| not pushed | Paid agents only in a release or an overhaul | built and tested in its session | The permission check refused the commit; it waits for the person's own yes |
-| `provisional/merge-test` | SE's test of exactly the joined commit, for the flow's merge | in work | - |
+| only in session `session_01HPuFoGEGZ9maN3BsKPrPAE` | Paid agents only in a release or an overhaul: a setting in dollars, 0 at first, switches them on; the guard refuses the switches to an agent | named tests green after repairs; no release with an amount has run | The permission check refused the commit (it changes RULES.md). It waits for the person's own yes in that session. Choice taken: an overhaul runs the two live tests of #2906 |
+| `provisional/merge-test`, `b83a0ca9b` | SE's test of exactly the joined commit, for the flow's merge: `sh tools/merge-test.sh` | trial: 291 passed, 0 failed, 12 not run, 290 s; not on Windows | One round more: code that no test reaches. Goes in after the package; then the setting `merge_test`, after #3029 |
 
 ## Texts
 
