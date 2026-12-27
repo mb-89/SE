@@ -1,4 +1,4 @@
-# The first seven, as the person sees them
+# The first six, as the person sees them, and one that goes back
 
 Only the openings, one below the other, with the count of words. The whole texts stand beside this page.
 
@@ -44,20 +44,6 @@ Only the openings, one below the other, with the count of words. The whole texts
 
 **What you decide.** Your yes puts it in and closes this issue. An agent approved the plan in your name; you have not read it. Nothing else to decide.
 
-## MOD1.12 Hook door as a module (2760)
-
-*a result, 119 words*
-
-**What it is.** SE checks each tool call of an agent before it runs. This moves the check into a program shared with other parts of SE. You see no gain.
-
-**What changes for you.**
-
-- If that program crashes, a call may wait two seconds and then run unchecked. After three crashes within a minute, all calls run unchecked for a minute.
-- On Windows a call got no check while SE updated itself. The fault is new and not repaired.
-- Not tried: a real agent session.
-
-**What you decide.** All of it is built. Your yes puts it in, with the fault on Windows, and closes this issue. My advice: send it back, so an agent repairs it first.
-
 ## CK5.7 A one-file change reaches dev within 5 minutes (2904)
 
 *a result, 112 words*
@@ -99,3 +85,17 @@ Only the openings, one below the other, with the count of words. The whole texts
 - Not tried: a real editor, though your requirement asks to show it in VS Code. On Windows the tests failed, very probably from another fault of SE.
 
 **What you decide.** An agent approved the plan; you have not read it. Your yes puts it in and closes this issue. Nothing else to decide.
+
+---
+
+# Not for a yes: this one goes back to an agent
+
+## MOD1.12 Hook door as a module (2760)
+
+*a result with a known fault, 91 words*
+
+**What it is.** SE checks each tool call of an agent before it runs. This moves the check into a program shared with other parts of SE.
+
+**What changes for you.** Nothing yet, for it is not ready. On Windows, while SE updated itself, a call got no check. An agent repairs that first.
+
+**What you decide.** Press Send back with the word "Windows". It then goes to an agent, and comes to you again when it is repaired. Do not press Bless: that would put it in with the fault.
