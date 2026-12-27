@@ -259,11 +259,25 @@ func simple(a *msg.Action, env map[string]string) []shell.Run {
 
 // verdicts gives the refusals of the rules the action meets with its simple commands runs, in order: every shell rule that refuses the line (SH1.3),
 // then each pattern that a simple command matches, then a test run in a script that the line runs, then what the line reader finds: one per rule.
+// Each hit but those of the shell rules goes through add: there alone, and at most once for each pattern, it asks whether the pattern holds here (Unless).
 func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Verdict {
 	var out []*msg.Verdict
 	seen := map[string]bool{}
+	type pattern struct{ rule, match string }
+	passes := map[pattern]bool{}
+	holds := func(x line.Entry) bool {
+		p := pattern{x.Rule, x.Match}
+		if _, asked := passes[p]; !asked && e.unless != nil {
+			why := e.unless(x.Rule, x.Match)
+			passes[p] = why != ""
+			if why != "" {
+				e.log("override", x.Rule, " ("+x.Match+": "+why+")", a)
+			}
+		}
+		return !passes[p]
+	}
 	add := func(x line.Entry) {
-		if !seen[x.Rule] {
+		if !seen[x.Rule] && holds(x) {
 			seen[x.Rule] = true
 			out = append(out, e.refusal(x, at))
 		}
@@ -278,14 +292,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	meet := func(runs []shell.Run, commands []line.Entry, in string) {
 		for _, r := range runs {
 			for _, c := range commands {
-				x, ok := c.Meets(r.Words, r.Vars)
-				if ok && e.unless != nil {
-					if why := e.unless(c.Rule, c.Match); why != "" {
-						e.log("override", c.Rule, " ("+c.Match+": "+why+")", a)
-						ok = false
-					}
-				}
-				if ok {
+				if x, ok := c.Meets(r.Words, r.Vars); ok {
 					x.Cause += in
 					add(x)
 				}
