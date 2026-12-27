@@ -23,3 +23,4 @@ and is no quote of their words. "The word of 27 December" is what the dispatcher
 | 2521 | q17, q29, q31, q32 and q40 are in; the rules go into the one agent file; OP1 is closed. | nothing but the yes | `blocked_by` #2914 is new. CH2 changes the sentence of F8.h, that each answer ends by saying whether it needs the person: the text says so openly. |
 | 2597 | It says that the first form is on the main branch of se-flow and not in SE's copy. | nothing but the yes | none |
 | 2632 | Only the stop on a fault stays; it says how a session of the benchmark starts today: not at all. | nothing but the yes | The run with the hub off needs a new issue. Its text is ready as `new-BM1.4.md` (backlog); it carries OP7 of #2986. |
+| 2917 | Cut to the part that is left, in SE; the rule has its name of today; the trial build is named. | nothing but the yes | none. On GitHub: `blocked_by` #2531 goes, and the issue leaves the group of the cockpit. |
