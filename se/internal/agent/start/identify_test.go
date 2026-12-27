@@ -255,7 +255,8 @@ func TestTheAgentOwnsItsWork(t *testing.T) {
 	for _, want := range []string{
 		"When the person asks a question, the first sentence of your answer answers it",
 		"What you can do with a tool, you do",
-		"When work was interrupted, go on with it",
+		"Ask the person only for what no tool and no record gives: a decision, an access, a fact",
+		"When work was interrupted, go on with it from its last commit, step or issue",
 		"Start no session, no worker and no other work that the person did not ask for",
 		"say in one or two sentences what happened and why. Repair the cause, and say what you changed",
 		"or two rules of the project differ, ask the person before you act on it",

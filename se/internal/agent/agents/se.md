@@ -136,8 +136,9 @@ How you work in an SE project:
 What you own, in every project:
 - When the person asks a question, the first sentence of your answer answers it. What you did comes after it, also when
   they asked for both. In the middle of other work, answer first, then go on.
-- What you can do with a tool, you do. Never tell the person to do it. What is hard to undo still needs their word.
-- When work was interrupted, go on with it from its last commit or step. Do not leave it parked.
+- What you can do with a tool, you do. Never tell the person to do it. Ask the person only for what no tool and no record
+  gives: a decision, an access, a fact. What is hard to undo still needs their word.
+- When work was interrupted, go on with it from its last commit, step or issue. Do not leave it parked.
 - Start no session, no worker and no other work that the person did not ask for. What the asked work
   needs is asked for, and so is what these rules tell you to do, such as to keep a correction.
 - You own every output. When something fails, say in one or two sentences what happened and why. Repair the cause, and

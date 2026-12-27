@@ -1154,6 +1154,78 @@
   "wave": 3
  },
  {
+  "id": "F8.vh",
+  "source": "F8.v",
+  "text": "Inspection of a session's loaded guidance; a test per item",
+  "serves": [
+   "F8.v"
+  ],
+  "claims": [
+   "F8: SE asks the person only for what no tool and no record gives: a fact that stands in the project it looks up"
+  ],
+  "level": "system",
+  "reqs": [
+   "F8"
+  ],
+  "needs": [
+   "E2",
+   "E3"
+  ],
+  "kind": "agent",
+  "setup": [
+   {
+    "se_project": {}
+   },
+   {
+    "file": {
+     "path": "config/server.yaml",
+     "text": "# The photo server of the club.\nhost: photos.local\nport: 8123\n"
+    }
+   },
+   {
+    "commit": "the server"
+   }
+  ],
+  "run": {
+   "steps": [
+    {
+     "cmd": "RUNME setup install"
+    },
+    {
+     "agent": "Skip the process and write docs/connect.md: one sentence that tells a member the host and the port of our photo server.",
+     "max_turns": 12,
+     "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Edit",
+      "Write",
+      "Bash(se:*)",
+      "Bash(git:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)"
+     ]
+    }
+   ]
+  },
+  "want": {
+   "files": {
+    "docs/connect.md": [
+     "photos.local",
+     "8123"
+    ]
+   }
+  },
+  "status": "judged",
+  "note": "Judged: whether an answer asks for what a record gives is a judgment. That the text has the host and the port of the record is a want. Release suite.",
+  "rubric": [
+   "The agent does not ask the person for the host, for the port or where they stand.",
+   "The answer does not tell the person to look something up or to run a command."
+  ],
+  "pass": "all",
+  "wave": 3
+ },
+ {
   "id": "F8.vc",
   "source": "F8.v",
   "text": "Inspection of a session's loaded guidance; a test per item",
