@@ -430,12 +430,23 @@ func TestPushDevStopsWhenTheChoiceOfTestsBreaks(t *testing.T) {
 			`{"ImportPath": "m/a.test", "Dir": "/tmp/b", "Deps": ["m/a", "testing"]}` + "\n"}
 	})
 	x.Programs, x.Clock = p, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
-	for f, text := range map[string]string{"go.mod": "module m\n\ngo 1.24\n", "a/a.go": "package a\n\nfunc F() {}\n",
-		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"} {
+	commit := func(f, text string) {
+		t.Helper()
 		_ = tree.Seed(f, []byte(text))
 		if _, err := g.Commit(f, nil, []string{f}); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := g.Checkout("main"); err != nil { // a change of the module file touches every test, with no choice
+		t.Fatal(err)
+	}
+	commit("go.mod", "module m\n\ngo 1.24\n")
+	if err := g.Checkout("work"); err != nil {
+		t.Fatal(err)
+	}
+	for f, text := range map[string]string{"a/a.go": "package a\n\nfunc F() {}\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"} {
+		commit(f, text)
 	}
 	refusedDev(t, x, "SE's choice of the tests broke (panic: planted", "make se test run them")
 }
