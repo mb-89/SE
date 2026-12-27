@@ -41,7 +41,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
 - Calls: the order in each example is the contract.
-- items/put owners: learn writes docs/findings/ and docs/retro/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
+- items/put owners: learn writes docs/findings/ and .se/retros/. benchmark writes tools/benchmark/history/. process writes the rest of docs/. pages writes only the answer fields of a returned form.
 - vc/read gives its result as an item: `fields` hold the log, the files or the remotes.
 - An error case may end in an answer, not a refusal. This holds for main moved (fetch, merge, retest) and for a form answer the template does not allow (a finding).
 - log/append: the fake hub answers it for every caller; a listed log/append call must happen.

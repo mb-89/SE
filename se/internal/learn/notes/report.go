@@ -64,10 +64,11 @@ type Report struct {
 	Entries []Entry
 }
 
-// Path gives the path of the report: docs/findings/field-report-<package>.md, or docs/retro/notes-<at>.md.
+// Path gives the path of the report: docs/findings/field-report-<package>.md, or .se/retros/notes-<at>.md: what a
+// retro or a gate says of the notes stays out of Git.
 func (r Report) Path() string {
 	if r.Package == "" {
-		return "docs/retro/notes-" + r.At + ".md"
+		return ".se/retros/notes-" + r.At + ".md"
 	}
 	return "docs/findings/field-report-" + r.Package + ".md"
 }
