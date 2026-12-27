@@ -5,7 +5,7 @@ name. Most of them check SE's own code against a rule. The selector cannot see w
 the test only when the code that the test uses changed. The release run runs all of them.
 
 The list was made by hand, by a search for the calls that walk a folder. Some tests in these files read no folder; they
-stand here because the file was counted whole. Together: 143 tests in 29 files, 48 seconds on this machine.
+stand here because the file was counted whole. Together: 145 tests in 29 files, 48 seconds on this machine.
 
 It happened on this branch already: a new line in the test of the clock broke the rule of `TestNoWallClockInNormalTests`. The
 selector does not take that test for the change. It ran because it was asked for by name.
@@ -19,14 +19,14 @@ A second search found six more files that read a part of the repository by its f
 | `se/cmd/se/main_test.go` | `TestAHookHasItsOwnTime`, `TestHubOffStartsNoHub`, `TestNoGlobalState`, `TestSubfolder` |
 | `se/cmd/se/reached_test.go` | `TestEveryPartIsReached`, `TestUnreachedPartIsFound` |
 | `se/internal/app/doors_test.go` | `TestFlowDoors`, `TestFlowDoorsAreAll`, `TestPushWithoutTheFlow` |
-| `se/internal/app/remedies_test.go` | `TestEachCommandOfARemedyRuns`, `TestEachHelpLinkLeadsToItsEntry`, `TestSettingsRefusalShowsItsID`, `TestTheCommandsOfTheTextsExist` |
+| `se/internal/app/remedies_test.go` | `TestEachCommandOfARemedyRuns`, `TestEachHelpLinkLeadsToItsEntry`, `TestSettingsRefusalShowsItsID`, `TestTheCommandsOfTheTextsExist`, `TestARemedyThatNeedsAnInstallNamesTheSetupCommand` |
 | `se/internal/checks/boundary/git_test.go` | `TestBrokenFile`, `TestDoors`, `TestEachSign`, `TestGitOnTodaysTree`, `TestInsideThePortIsAllowed`, `TestNoFalseAlarm`, `TestPlantedGitCallIsAnError`, `TestSkippedFolders` |
 | `se/internal/checks/boundary/imports_test.go` | `TestBrokenFileIsAnError`, `TestDoorsMayTouch`, `TestEachDoorHasAnOutsideThing`, `TestEachOutsideKind`, `TestHubIsNoDoor`, `TestImportRuleHasHelp`, `TestMainWiresDoors`, `TestOtherOSFileIsRead`, `TestPlantedOsImportIsError`, `TestTestSupportIsOutOfScope`, `TestTodaysTree` |
 | `se/internal/checks/datalang/datalang_test.go` | `TestEachLanguage`, `TestLoadRefusesABadRow`, `TestPlantedTOMLIsAFinding`, `TestProtocolFilePasses`, `TestStaleRow`, `TestTOMLFrontMatter`, `TestTodaysTree` |
 | `se/internal/checks/deps/deps_test.go` | `TestDuplicateIgnoresIndirectAndSingles`, `TestDuplicateJobFinding`, `TestNoOldYAML`, `TestTidyFailureAndNoGo`, `TestTidyLeavesNoChange`, `TestTidyMarksAndAdditions`, `TestTidyOneLineRequire`, `TestUnusedModuleFinding` |
 | `se/internal/checks/errshape/tree_test.go` | `TestErrorsHaveTheirShape` |
 | `se/internal/cli/line_test.go` | `TestCommandAppearsOnlyInItsPlaces`, `TestGroupsAndUnknownWords`, `TestNoToolUndo`, `TestNotBuiltPrintsHelpAndRefuses`, `TestParserIsGenerated`, `TestRefusedLineWithID`, `TestRefusedStartShowsEveryError`, `TestShellPassesOnTheRefusal`, `TestShellShowsAVerdict`, `TestShellShowsAWarning`, `TestShellTakesTheAnswer`, `TestShowNamesTheSetterItKnows`, `TestStatusFilter`, `TestStatusIsASlashCommand`, `TestStatusListsTheFindings`, `TestStatusQInAForeignProject`, `TestStatusReadsWorkState`, `TestStatusSaysHowOldQIs`, `TestStatusSaysThatItsCountIsNotWhole`, `TestStoryCommandsRunWithHelp`, `TestUnexpectedAtTheBoundary`, `TestWarningLine` |
-| `se/internal/errid/errid_test.go` | `TestNoNumberIsGivenTwice`, `TestTheConstantsAreCurrent`, `TestTheRegister` |
+| `se/internal/errid/errid_test.go` | `TestNoNumberIsGivenTwice`, `TestTheConstantsAreCurrent`, `TestTheNumberOfARemovedErrorStaysTaken`, `TestTheRegister` |
 | `se/internal/io/home_test.go` | `TestHome`, `TestOnlyHomeReadsUserprofile` |
 | `se/internal/io/osdoor/contract_test.go` | `TestFake`, `TestFakePackageLife`, `TestFakePackages`, `TestFakeTold`, `TestOnlyTheOSDoorDependsOnTheOS`, `TestReal` |
 | `se/internal/io/programs/scan_test.go` | `TestNoProcessOutsidePrograms`, `TestScanSeesEachStart` |

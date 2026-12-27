@@ -163,6 +163,14 @@ func TestRealRunsUnsealed(t *testing.T) {
 	if a := Test(x, []string{"--all"}, nil); len(runs) != 2 || !slices.Contains(sealed, "go "+runs[0]) || slices.Contains(p.SealedLines[len(sealed):], "go "+runs[1]) {
 		t.Errorf("%q, sealed %q, %+v", runs, p.SealedLines, a)
 	}
+	// Nor does a pass with the stand-in of the agent count, once the real agent is asked for.
+	x.Env = map[string]string{RealVar: "1", paidVar: "1"}
+	if a := Test(x, []string{"--all"}, nil); len(runs) != 3 {
+		t.Errorf("with %s=1: %q, %+v", paidVar, runs, a)
+	}
+	if a := Test(x, []string{"--all"}, nil); len(runs) != 3 {
+		t.Errorf("the same again: %q, %+v", runs, a)
+	}
 }
 
 // --update runs the named test with -update, names the files it wrote, and lets a normal run judge.

@@ -74,7 +74,7 @@ The person blessed the design input with these changes:
 | S3g | A file that a test opens | The tests in whose code its path from their own folder stands (`"../agents/se.md"`), and those of a file with the line `// se: reads <path>...`. A pattern there (`"*.go"`) counts for each file that it fits, also when only a comment changed. A file in `testdata` touches each test of its package. | A path that the test builds, or a whole folder that it walks, with no such line. |
 | S3h | `go.mod`, `go.sum`, `go.work` | Each test of the module. | A change of the toolchain itself, or of an environment variable. |
 
-The release suite runs every test, so it catches each of these misses.
+The release suite runs every test, so it catches each of these misses. It leaves out the tests that start the paid agent, unless `SE_PAID=1` is set.
 
 ## Ports and message types
 

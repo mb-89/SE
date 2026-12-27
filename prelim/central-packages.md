@@ -1,6 +1,6 @@
 # Which tests a change selects now, and what the selector can miss
 
-State of 27 Dec 2026, provisional. It stands on the branch provisional/selection-repair-2. The person decided for E with A.
+State of 27 Dec 2026, provisional. It was built on the branch provisional/selection-repair-2. The person decided for E with A.
 B, C and D are off.
 
 ## The count
@@ -36,11 +36,11 @@ code which test needs which entry.
 
 ## What the selector can miss
 
-The release run runs every test, so it catches each of these.
+The release run runs every test, so it catches each of these. It leaves out the tests that start the paid agent, unless `SE_PAID=1` is set.
 
 - **A door behind the usual way.** Reflection, a plugin or another process calls the code. Example: a test starts the built
   program, and the program calls the changed function.
-- **A test that walks a folder.** Example: a rule on SE's own code finds a fault in a new file. 143 tests are of this kind.
+- **A test that walks a folder.** Example: a rule on SE's own code finds a fault in a new file. 145 tests are of this kind.
 - **A path that a test puts together itself.** Example: it reads `name + ".json"`. A path that stands in the test counts.
 - **A new entry in a data file.** A test misses it when it gets all entries through a function with an argument, or in a field.
 - **A new value.** An `if` that compares with one value has to know the new one, or a switch with few of the values.
@@ -81,7 +81,7 @@ contract passed. "Found" means that a selected test failed.
 | through an interface | the harness gives no working folder | 47 | 0 | yes, with SE_REAL=1 |
 | through an interface | the port of the hub says that nothing was written | 125 | 358 | yes |
 | through an interface | the fake clock moves twice as far | 301 | 674 | **missed at first**: `TestProgress` of the installer finds it. Yes with the new example |
-| data in the program | the remedy of an error | 1434 | 0 | no. It breaks Q17.a, so branch provisional/test-gaps has a new test, which finds it |
+| data in the program | the remedy of an error | 1434 | 0 | no. It breaks Q17.a, so there is a new test, which finds it |
 | data in the program | a field of an item template needs more | 66 | 0 | yes |
 | start of the program | a new `init` that stops the program | 1631 | 0 | yes |
 | changed output | the words of a push about its tests | 123 | 0 | yes |

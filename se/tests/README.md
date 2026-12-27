@@ -43,8 +43,9 @@ run has no Git and skips them. The variables:
 
 A card's proof in a real agent session needs no person. Write a test for the one run in `tests/stories`, and do not
 commit it. It takes `NewMachine`, installs the SE of your checkout with `Setup`, makes a project, and speaks to the
-agent with `(&real{m: m, dir: dir}).Say`. Run it with `SE_REAL=1 se test <file>`. `se test` hides the log of a test that
-passes, so write what the agent did to a file. A few turns cost some cents.
+agent with `(&real{m: m, dir: dir}).Say`. Run it with `SE_REAL=1 SE_PAID=1 se test <file>`: without `SE_PAID=1` a stand-in
+answers, and the run proves nothing. `se test` hides the log of a test that passes, so write what the agent did to a file.
+Each such run is paid; a few turns cost some cents.
 
 `smoke_test.go` runs each shell command and each tool of the agent once. A command that nobody answers has `waits-for` in
 its manifest, and SE offers it nowhere.

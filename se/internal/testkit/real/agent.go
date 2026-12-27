@@ -11,7 +11,7 @@ import (
 const PaidEnv = "SE_PAID"
 
 // PaidSkip is what a test says that did not start the agent. It does not name SE_REAL with its value: the job "real" of
-// check.yml fails on a skipped test whose reason asks for that.
+// battery.yml fails on a skipped test whose reason asks for that.
 const PaidSkip = "it starts the real agent, and each start is paid: " + PaidEnv + "=1 runs it in a run of the real tests"
 
 // Paid says whether a test may start the real agent with a prompt.

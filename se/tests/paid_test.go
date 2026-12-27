@@ -99,7 +99,7 @@ func TestNoTestStartsThePaidAgentByItself(t *testing.T) {
 	}
 }
 
-// The job "real" of check.yml sets SE_REAL=1 and no SE_PAID, and fails on a skipped test that asks for SE_REAL=1. So the
+// The job "real" of battery.yml sets SE_REAL=1 and no SE_PAID, and fails on a skipped test that asks for SE_REAL=1. So the
 // reason of a paid test does not.
 func TestPaidSkipPassesTheRealJob(t *testing.T) {
 	if strings.Contains(real.PaidSkip, "SE_REAL=1") || !strings.Contains(real.PaidSkip, real.PaidEnv+"=1") {

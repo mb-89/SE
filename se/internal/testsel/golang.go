@@ -565,6 +565,9 @@ func goReady(todo []goPkg, modules []part, dirs map[string]string) []goPkg {
 // network, so with it no test runs sealed.
 const RealVar = "SE_REAL"
 
+// paidVar lets a test start the real agent, beside RealVar (internal/testkit/real). Without it a stand-in answers.
+const paidVar = "SE_PAID"
+
 // realLimit is the time limit of go for one package in such a run. These tests start git, the hub and a browser, so on a
 // slow machine they need more than the 10 minutes of go. The job "real" of battery.yml reads it here.
 const realLimit = "30m"
@@ -705,6 +708,9 @@ func goInputs(x sio.IO, m string, built []string) (string, error) {
 	sum, err := filesHash(x.Files, slices.Compact(files))
 	if v := x.Env[RealVar]; v != "" { // a pass without the real modules is no pass with them
 		sum = hash([]byte(sum + " " + RealVar + "=" + v))
+		if v := x.Env[paidVar]; v != "" { // nor is one with the stand-in a pass with the real agent
+			sum = hash([]byte(sum + " " + paidVar + "=" + v))
+		}
 	}
 	return sum, err
 }
