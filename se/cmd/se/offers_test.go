@@ -219,7 +219,7 @@ func TestRealOffersAnswer(t *testing.T) {
 func TestRealServicesNamesWhatIsNotBuilt(t *testing.T) {
 	d := startWorld(t)
 	d.commit(t)
-	want := "\nnot built yet: " + strings.Join(slices.Sorted(slices.Values(resolve.BuiltinTable().Unbuilt)), ", ")
+	want := "\nstill to come: " + strings.Join(slices.Sorted(slices.Values(resolve.BuiltinTable().Unbuilt)), ", ")
 	var got string
 	for range 60 { // the daemon starts its module host
 		if got = strings.TrimSpace(d.run("", d.se, "services")); strings.HasSuffix(got, want) {

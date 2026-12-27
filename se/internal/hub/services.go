@@ -452,7 +452,7 @@ func (b *Bus) silentText(ss []EndpointStats) string {
 	maps.DeleteFunc(silent, func(m string, _ bool) bool { return live[m] || unbuilt[m] })
 	text := ""
 	if len(unbuilt) > 0 {
-		text += "\nnot built yet: " + strings.Join(slices.Sorted(maps.Keys(unbuilt)), ", ")
+		text += "\nstill to come: " + strings.Join(slices.Sorted(maps.Keys(unbuilt)), ", ")
 	}
 	if len(silent) > 0 {
 		text += "\nno answer from: " + strings.Join(slices.Sorted(maps.Keys(silent)), ", ") +

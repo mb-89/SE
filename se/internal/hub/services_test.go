@@ -297,7 +297,7 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		b := ownBus(t, x, "ws-one", embedded(t), Options{Unbuilt: []string{"process"}})
 		only(b, "ids/take", "log/read", "guard/check", ServicesName)
 		b.clock = clock.Real{} // the wait for the module that is not there
-		const missing = "\nnot built yet: process\nno answer from: log (it did not start, it stopped, or it runs only in an SE project)"
+		const missing = "\nstill to come: process\nno answer from: log (it did not start, it stopped, or it runs only in an SE project)"
 		takes(t, b, "REQ-1")
 		stop, err := ServeServices(b)
 		if err != nil {
