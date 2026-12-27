@@ -240,7 +240,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	ss, _ := l.in(r.Session)
+	chat := r.Session // the layer that changes: a project setting has its old value from the project, whatever the chat has
+	if project {
+		chat = ""
+	}
+	ss, _ := l.in(chat)
 	matched, err := Match(ss, key)
 	switch {
 	case err != nil:
@@ -259,7 +263,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	for _, p := range l.params {
 		params[p.Key] = p
 	}
-	guards, name := false, path.Base(o.Top)
+	guards, name := false, shown(path.Base(o.Top))
 	for i, s := range matched {
 		p := params[s.Key]
 		guards = guards || p.Guard
@@ -320,7 +324,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if l, err = o.layers(o.files()); err != nil {
 		return nil, err
 	}
-	ss, _ = l.in(r.Session)
+	ss, _ = l.in(chat)
 	by := map[string]*msg.Settings{}
 	for _, s := range ss {
 		by[s.Key] = s

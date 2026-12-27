@@ -26,6 +26,7 @@ type chat struct {
 	now    time.Time
 	folder string // where the session stands
 	land   Land   // the projects there
+	ids    map[string]int
 }
 
 // question is the question for a change of the project p, from the value that its manifest gives.
@@ -40,10 +41,21 @@ func talk(t *testing.T) *chat {
 	x.h.GivenMessages("registry/manifests", types())
 	c := &chat{t: t, x: x, now: time.Date(2026, 12, 27, 15, 30, 0, 0, time.UTC)}
 	c.folder, c.land = "/p", Land{Own: "/p"}
-	c.w = &Words{Read: c.read, Wait: func() {}, Folder: func(string, string) string { return c.folder }, Land: func(string) Land { return c.land }}
+	c.w = &Words{Read: c.read, Wait: func() {}, Folder: func(string, string) string { return c.folder }, Land: func(string) Land { return c.land }, ID: c.id}
 	x.s.Words, x.s.Top = c.w, "/p"
 	x.serve(t)
 	return c
+}
+
+// id gives each path a number of its own.
+func (c *chat) id(dir string) int {
+	if c.ids == nil {
+		c.ids = map[string]int{}
+	}
+	if _, ok := c.ids[dir]; !ok {
+		c.ids[dir] = len(c.ids)
+	}
+	return c.ids[dir]
 }
 
 // read gives the rows from an offset on, as harness.Lines does; the offset of a row is its number.

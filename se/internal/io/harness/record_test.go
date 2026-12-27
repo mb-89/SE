@@ -1,6 +1,7 @@
 package harness
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -41,13 +42,27 @@ func TestLinesOfARecord(t *testing.T) {
 	}
 }
 
-// The folder of a session is the one whose name its record's folder has, wherever its shell is now.
+// The folder of a session is the one that its first rows name, and before there are rows the one where the hook runs. The
+// shell's folder of later says nothing, and neither does a folder whose name the record's folder does not have.
 func TestTheFolderOfASession(t *testing.T) {
-	top := t.TempDir()
-	record := filepath.Join("x", "projects", ProjectFolder(top), "s.jsonl")
-	for cwd, want := range map[string]string{top: top, filepath.Join(top, "SE", "se"): top, filepath.Dir(top): "", "": "", "a/b": ""} {
+	home := t.TempDir()
+	top := filepath.Join(home, "a-b")
+	record := filepath.Join(home, "projects", ProjectFolder(top), "s.jsonl")
+	for cwd, want := range map[string]string{top: top, filepath.Join(top, "SE"): "", "": "", "a/b": ""} {
 		if got := SessionFolder(record, cwd); got != want {
-			t.Errorf("from %q: %q; want %q", cwd, got, want)
+			t.Errorf("with no record, from %q: %q; want %q", cwd, got, want)
+		}
+	}
+	for first, want := range map[string]string{top: top, filepath.Join(home, "other"): ""} {
+		row, _ := json.Marshal(map[string]string{"type": "user", "cwd": first})
+		if err := os.MkdirAll(filepath.Dir(record), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(record, []byte("{}\n"+string(row)+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := SessionFolder(record, filepath.Join(home, "a", "b")); got != want { // it has the same name there
+			t.Errorf("the record starts in %q: %q; want %q", first, got, want)
 		}
 	}
 }

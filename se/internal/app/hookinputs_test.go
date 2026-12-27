@@ -233,7 +233,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	}
 	defer stop()
 	words := &settings.Words{Read: saidYes, Wait: func() {}, Folder: func(string, string) string { return "/p" },
-		Land: func(string) settings.Land { return settings.Land{Own: "/p"} }}
+		Land: func(string) settings.Land { return settings.Land{Own: "/p"} }, ID: func(string) int { return 0 }}
 	b := bridgehead.Bridge{Words: words, At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
 			return Prompt(func() sio.IO { return x }, chat, prompt)
@@ -246,6 +246,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 	out := b.Route("claude", ev, func(string) string { return "" })
 	if s.event == "Stop" { // it gives no answer: SE keeps the agent's last message, for a yes of the person to its question
 		words.Hear("s", "/p", "r", "yes")
+		words.Look("s")
 		return m.read, words.Take("s", quieter()).Words != ""
 	}
 	return m.read, m.wrote || string(out) != "{}"

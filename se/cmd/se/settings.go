@@ -1,6 +1,7 @@
 package main
 
 import (
+	"os"
 	"path"
 	"path/filepath"
 	"slices"
@@ -20,7 +21,26 @@ import (
 // newWords gives the ear for what a person types in the chats of this daemon (settings.Words).
 func newWords() *settings.Words {
 	return &settings.Words{Read: harness.Lines, Wait: func() { <-clock.Real{}.After(100 * time.Millisecond) },
-		Folder: func(record, cwd string) string { return realPath(harness.SessionFolder(record, cwd)) }, Land: landOf}
+		Folder: func(record, cwd string) string { return realPath(harness.SessionFolder(record, cwd)) }, Land: landOf, ID: folderIDs()}
+}
+
+// folderIDs gives a number to each folder, the same one for the same folder at another path; a new one for a path with none.
+func folderIDs() func(dir string) int {
+	var mu sync.Mutex
+	var seen []os.FileInfo
+	return func(dir string) int {
+		mu.Lock()
+		defer mu.Unlock()
+		fi, err := os.Stat(filepath.FromSlash(dir))
+		if err != nil {
+			return -1
+		}
+		if i := slices.IndexFunc(seen, func(o os.FileInfo) bool { return os.SameFile(o, fi) }); i >= 0 {
+			return i
+		}
+		seen = append(seen, fi)
+		return len(seen) - 1
+	}
 }
 
 // realPath gives a folder with no link in its path, with slashes; "" stays.
@@ -35,7 +55,7 @@ func realPath(dir string) string {
 }
 
 // landOf gives the SE projects at a folder: the one that it stands in, and those one down, as SE looks for them
-// everywhere (sio.Below). A project in a project counts too: "the project" of a person can mean it.
+// everywhere (sio.Below), and those one deeper: "the project" of a person can mean a project in a project too.
 func landOf(folder string) settings.Land {
 	var out settings.Land
 	fs := files.Real{Rules: files.Rules{NoRepo: true}}
@@ -50,15 +70,13 @@ func landOf(folder string) settings.Land {
 	look = func(dir string, deeper bool) {
 		for _, n := range sio.Below(files.Real{Root: filepath.FromSlash(dir)}, func(string) bool { return true }) {
 			p := path.Join(dir, n)
-			top, ok := at(p)
-			if !ok || top != realPath(p) {
-				continue
-			}
-			if out.Links = out.Links || top != p; !slices.Contains(out.Below, top) {
-				out.Below = append(out.Below, top)
+			if top, ok := at(p); ok && top == realPath(p) {
+				if out.Links = out.Links || top != p; !slices.Contains(out.Below, top) {
+					out.Below = append(out.Below, top)
+				}
 			}
 			if deeper {
-				look(top, false)
+				look(p, false)
 			}
 		}
 	}

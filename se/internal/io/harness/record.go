@@ -1,7 +1,9 @@
 package harness
 
 import (
+	"bufio"
 	"bytes"
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -49,16 +51,31 @@ func Lines(path string, from int64, line func(at int64, text string)) (next int6
 }
 
 // SessionFolder gives the folder where the session of a record stands: Claude Code keeps the record in a folder that has
-// its name (ProjectFolder). It is cwd, the folder where the shell of the session is now, or one above it. "" for none.
+// its name (ProjectFolder), and the first rows name it. Before there is a row it is cwd, where the hook runs. The agent
+// moves its shell, so a cwd that comes later says nothing, and two folders can have one such name. "" for none.
 func SessionFolder(record, cwd string) string {
 	want := filepath.Base(filepath.Dir(record))
-	for d := filepath.Clean(cwd); filepath.IsAbs(d); d = filepath.Dir(d) {
-		if ProjectFolder(d) == want {
-			return d
+	f, err := os.Open(record)
+	if err == nil {
+		defer f.Close()
+		rows := bufio.NewReader(f)
+		for range headRows {
+			b, err := rows.ReadBytes('\n')
+			if err != nil {
+				break
+			}
+			var r struct{ Cwd string }
+			if json.Unmarshal(b, &r) == nil && r.Cwd != "" {
+				cwd = r.Cwd
+				break
+			}
 		}
-		if d == filepath.Dir(d) {
-			break
-		}
+	}
+	if cwd = filepath.Clean(cwd); filepath.IsAbs(cwd) && ProjectFolder(cwd) == want {
+		return cwd
 	}
 	return ""
 }
+
+// headRows is how many rows of a record SessionFolder reads for the first that names a folder.
+const headRows = 50

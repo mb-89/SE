@@ -30,6 +30,7 @@ func inSE(t *testing.T, projects ...string) *chat {
 	c := talk(t)
 	c.above(projects...)
 	c.x.s.Top = theOne
+	c.w.Start("s-1", c.folder, "record", true)
 	return c
 }
 
@@ -100,11 +101,11 @@ func TestTheProjectsAtTheOrderCannotBeTurned(t *testing.T) {
 		"the one is replaced by another":         func(c *chat) { c.types(order); c.land.Below = []string{another} },
 		"a link leads to it":                     func(c *chat) { c.land.Links = true; c.types(order) },
 		"the folder becomes a project":           func(c *chat) { c.types("go on"); c.land.Own = "/home/user"; c.types(order) },
-		"nobody knows where the session stands":  func(c *chat) { c.folder = ""; c.types(order) },
+		"nobody knows where the session stands":  func(c *chat) { c.w.Forget("s-1"); c.folder = ""; c.types(order) },
 		"the agent works in a project not there": func(c *chat) { c.types(order); c.x.s.Top = "/tmp/SE" },
 		"a project in the project is the target": func(c *chat) { c.types(order); c.x.s.Top = theOne + "/lib" },
 		"the project has another project in it":  func(c *chat) { c.land.Below = []string{theOne, theOne + "/lib"}; c.types(order) },
-		"the session stands in another project":  func(c *chat) { c.folder, c.land = another, Land{Own: another}; c.types(order) },
+		"the session stands in another project":  func(c *chat) { c.w.Forget("s-1"); c.folder, c.land = another, Land{Own: another}; c.types(order) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := inSE(t, theOne)
@@ -123,7 +124,7 @@ func TestTheProjectsAtTheOrderCannotBeTurned(t *testing.T) {
 // Where the shell of the session wandered does not matter: its folder is the one of its first look.
 func TestTheSessionKeepsItsFolder(t *testing.T) {
 	c := inSE(t, theOne)
-	c.w.Start("s-1", "/home/user", "record")
+	c.w.Start("s-1", "/home/user", "record", false)
 	c.folder, c.land = another, Land{Own: another}
 	c.w.Folder = func(string, string) string { return another }
 	c.w.Land = func(folder string) Land {
