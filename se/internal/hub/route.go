@@ -136,6 +136,8 @@ type Options struct {
 	Version string
 	// Programs gives the module programs that answer in the workspace beside the modules of the plan. nil: none.
 	Programs func() []string
+	// Unbuilt are the modules of the plan that no program answers for yet (module.yaml unbuilt: true).
+	Unbuilt []string
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's

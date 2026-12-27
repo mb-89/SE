@@ -28,6 +28,8 @@ type Table struct {
 	Agents map[string]string
 	// Parts are the modules with a part, in the order of the modules: the module host runs them (MOD1.9.2).
 	Parts []string
+	// Unbuilt are the modules whose requests no program answers yet, in the order of the modules (HUB1.6).
+	Unbuilt []string
 }
 
 // Owns merges the modules' owns:, door: and outside: entries. A path owned twice gives a refusal that names both
@@ -66,6 +68,9 @@ func Owns(ms []*Manifest) (Table, []*msg.Refusal) {
 		t.Hooks = append(t.Hooks, m.Hooks...)
 		if m.Part {
 			t.Parts = append(t.Parts, m.Element)
+		}
+		if m.Unbuilt {
+			t.Unbuilt = append(t.Unbuilt, m.Element)
 		}
 		for _, a := range m.Agents {
 			t.Agents[path.Base(a)] = path.Join(path.Dir(strings.TrimPrefix(m.Path(), "se/")), a)

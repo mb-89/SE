@@ -294,9 +294,10 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 	t.Run("the list names a module of the plan that did not start", func(t *testing.T) {
 		x := newMachine(t)
-		b := ownBus(t, x, "ws-one", embedded(t), Options{})
-		only(b, "ids/take", "log/read", ServicesName)
+		b := ownBus(t, x, "ws-one", embedded(t), Options{Unbuilt: []string{"process"}})
+		only(b, "ids/take", "log/read", "guard/check", ServicesName)
 		b.clock = clock.Real{} // the wait for the module that is not there
+		const missing = "\nnot built yet: process\nno answer from: log (it did not start, it stopped, or it runs only in an SE project)"
 		takes(t, b, "REQ-1")
 		stop, err := ServeServices(b)
 		if err != nil {
@@ -307,7 +308,7 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if text := ms[0].(*msg.Answer).Text; !strings.HasSuffix(text, "\nno module answers for: log") {
+		if text := ms[0].(*msg.Answer).Text; !strings.HasSuffix(text, missing) {
 			t.Errorf("the list does not name log:\n%s", text)
 		}
 		end, err := portOf(t, b, "log").Answer("log/read", func(msg.Message) ([]msg.Message, error) { return nil, nil })
@@ -319,7 +320,7 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if text := ms[0].(*msg.Answer).Text; !strings.HasPrefix(text, "2 modules answer 2 requests") || !strings.HasSuffix(text, "\nno module answers for: log") {
+		if text := ms[0].(*msg.Answer).Text; !strings.HasPrefix(text, "2 modules answer 2 requests") || !strings.HasSuffix(text, missing) {
 			t.Errorf("a module that stopped counts as one that answers:\n%s", text)
 		}
 	})

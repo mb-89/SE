@@ -185,7 +185,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 			}
 		}
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
-			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static, Version: state.Version})
+			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static, Version: state.Version, Unbuilt: resolve.BuiltinTable().Unbuilt})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
 				startSettings(disk(mem, env, top), b, clock.Real{})
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
@@ -257,6 +257,7 @@ func serveHub(env map[string]string) int {
 	doors.Runs, doors.Env = runs, env
 	doors.Left = left
 	doors.Version = state.Version
+	doors.Unbuilt = resolve.BuiltinTable().Unbuilt
 	doors.Store = hubStore(env)
 	mem := files.NewMemory()
 	doors.Folder = func(top string) string { return folderStamp(mem, top) }

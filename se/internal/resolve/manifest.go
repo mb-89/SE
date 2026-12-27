@@ -72,6 +72,9 @@ type Manifest struct {
 	Agents []string `yaml:"agents,omitempty" json:"agents,omitempty"`
 	// Part says that the module has a part, Run(h module.Host), which the module host runs (MOD1.9.2).
 	Part bool `yaml:"part,omitempty" json:"part,omitempty"`
+	// Unbuilt says that no program answers the module's requests yet: se services tells it from a module that failed
+	// (HUB1.6). The card that builds the first answer takes it away.
+	Unbuilt bool `yaml:"unbuilt,omitempty" json:"unbuilt,omitempty"`
 
 	path string // the file's path in the repository
 	hash string // the first 12 hex digits of the SHA-256 of the file

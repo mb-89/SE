@@ -16,3 +16,16 @@ func TestHostPartsAreTheModulesParts(t *testing.T) {
 		t.Errorf("se modules runs the parts of %v; the modules with part: true are %v", got, want)
 	}
 }
+
+// A module with nothing that answers has no part in the module host, and is one of the plan.
+func TestAnUnbuiltModuleHasNoPart(t *testing.T) {
+	x := resolve.BuiltinTable()
+	if len(x.Unbuilt) == 0 {
+		t.Error("no module.yaml says unbuilt: true; agent, benchmark and programs answer nothing yet")
+	}
+	for _, m := range x.Unbuilt {
+		if slices.Contains(x.Parts, m) {
+			t.Errorf("%s has a part, and its module.yaml says that nothing answers", m)
+		}
+	}
+}

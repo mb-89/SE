@@ -55,6 +55,8 @@ type Doors struct {
 	ModuleHost []string
 	// Version is the version of SE that the daemon belongs to, for its services; "": not known.
 	Version string
+	// Unbuilt are the modules that no program answers for yet (Options.Unbuilt).
+	Unbuilt []string
 	// Env is the environment that the daemon gives its parts (Host.Env).
 	Env map[string]string
 	// Store is the absolute JetStream store folder, <state>/se/hub/jetstream (LOG1.4 L5): it holds the log and the

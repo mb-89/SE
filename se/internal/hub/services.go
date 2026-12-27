@@ -429,23 +429,36 @@ func ServeServices(b *Bus) (stop func(), err error) {
 				stats[i].Open = max(0, stats[i].Open-1)
 			}
 		}
-		text := servicesText(stats, b.o.Version)
-		missing := b.planned()
-		for _, s := range stats {
-			if s.Stopped {
-				missing[s.Service] = true
-			}
-		}
-		for _, s := range stats {
-			if !s.Stopped {
-				delete(missing, s.Service)
-			}
-		}
-		if len(missing) > 0 { // it stopped, it did not start, or its card is not built yet: the plan does not say which
-			text += "\nno module answers for: " + strings.Join(slices.Sorted(maps.Keys(missing)), ", ")
-		}
+		text := servicesText(stats, b.o.Version) + b.silentText(stats)
 		return []msg.Message{&msg.Answer{Text: text}}, nil
 	})
+}
+
+// silentText names the modules of the plan that answer nothing: first those that no program has yet, then apart from them
+// those that should answer.
+func (b *Bus) silentText(ss []EndpointStats) string {
+	unbuilt, silent := map[string]bool{}, b.planned()
+	for _, m := range b.o.Unbuilt {
+		if silent[m] {
+			unbuilt[m] = true
+		}
+	}
+	live := map[string]bool{}
+	for _, s := range ss {
+		delete(unbuilt, s.Service) // it answered once
+		silent[s.Service] = true
+		live[s.Service] = live[s.Service] || !s.Stopped
+	}
+	maps.DeleteFunc(silent, func(m string, _ bool) bool { return live[m] || unbuilt[m] })
+	text := ""
+	if len(unbuilt) > 0 {
+		text += "\nnot built yet: " + strings.Join(slices.Sorted(maps.Keys(unbuilt)), ", ")
+	}
+	if len(silent) > 0 {
+		text += "\nno answer from: " + strings.Join(slices.Sorted(maps.Keys(silent)), ", ") +
+			" (it did not start, it stopped, or it runs only in an SE project)"
+	}
+	return text
 }
 
 // servicesPart answers ServicesName in each workspace of the daemon.

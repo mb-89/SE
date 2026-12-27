@@ -32,6 +32,7 @@ outside:
   go: {what: "the Go tool: tests, builds"}
   vale: {what: "Vale, the prose checker", nodoor: "SE runs no Vale yet; it needs an adapter in the programs door first"}
   jj: {what: "jj, for Undo (a side tool outside the hub, DEC-U32)", nodoor: "Undo is a side tool outside SE's program (DEC-U32)"}
+unbuilt: true # no program answers its requests yet: the card that builds the first answer takes this line away
 ports:
   run: {port: answer request answer, name: programs/run}
   log: {port: call log answer, name: log/append}

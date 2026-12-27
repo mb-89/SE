@@ -46,9 +46,10 @@ import (
 	code?:      [...string]
 	door?:      #Door
 	// Its hook duties and agent files (MOD1.7), and whether it has a part (MOD1.9.2).
-	hooks?:  [...#Hook]
-	agents?: [...string]
-	part?:   bool
+	hooks?:   [...#Hook]
+	agents?:  [...string]
+	part?:    bool
+	unbuilt?: bool // no program answers its requests yet (HUB1.6)
 
 	// Each command is declared once, each error, and each setting key: a parameter's key or guard. and a rule's name.
 	"command names": list.UniqueItems() & [for c in *commands | [] {c.name}]                                                                @remedy("declare each command once")

@@ -98,6 +98,7 @@ io: ["harness"]
 proof: ["typed command"]
 outside:
   harness: {what: "the agent harness: ACP, hooks, its headless command line (a process), MCP, its artifact tools"}
+unbuilt: true # no program answers its requests yet: the card that builds the first answer takes this line away
 ports:
   events: {port: out session, name: session/events}
   settings: {port: in settings, name: settings/effective}

@@ -110,7 +110,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	}
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
 	var stand Left // what the daemon has open at a handover
-	ph := &partHost{s: s, a: a, version: d.Version, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	ph := &partHost{s: s, a: a, version: d.Version, unbuilt: d.Unbuilt, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost

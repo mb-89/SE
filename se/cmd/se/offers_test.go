@@ -213,3 +213,19 @@ func TestRealOffersAnswer(t *testing.T) {
 		t.Errorf("se new demo made no project: %v: %q", err, got)
 	}
 }
+
+// se services of a real project: every module answers but those whose module.yaml says that nothing is built, and no mark
+// outlives the answer that a card builds (SE_REAL=1).
+func TestRealServicesNamesWhatIsNotBuilt(t *testing.T) {
+	d := startWorld(t)
+	d.commit(t)
+	want := "\nnot built yet: " + strings.Join(slices.Sorted(slices.Values(resolve.BuiltinTable().Unbuilt)), ", ")
+	var got string
+	for range 60 { // the daemon starts its module host
+		if got = strings.TrimSpace(d.run("", d.se, "services")); strings.HasSuffix(got, want) {
+			return
+		}
+		<-clock.Real{}.After(500 * time.Millisecond)
+	}
+	t.Errorf("se services does not end with %q:\n%s", want, got)
+}

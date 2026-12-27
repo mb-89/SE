@@ -55,6 +55,7 @@ type partHost struct {
 	starts   starts
 	sessions sessions
 	version  string                     // the version of SE, for the services
+	unbuilt  []string                   // Options.Unbuilt
 	programs func(ws string) []string   // the module programs that answer in ws
 	hosted   func(ws, name string) bool // says whether the module host answers name in ws
 	endHost  func()                     // ends the module host, which then starts again
@@ -318,7 +319,7 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := NewBus(newConn(nc), clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws), Version: p.version,
+	b, err := NewBus(newConn(nc), clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws), Version: p.version, Unbuilt: p.unbuilt,
 		Programs: func() []string { return p.programs(ws) }})
 	if err != nil {
 		nc.Close()

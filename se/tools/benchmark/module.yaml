@@ -65,6 +65,7 @@ help:
 title: "Benchmark"
 note: "a component, installed only in SE's own clones (DEC-U12); its history is items in SE's repository"
 io: []
+unbuilt: true # no program answers its requests yet: the card that builds the first answer takes this line away
 ports:
   advice: {port: out answer, name: benchmark/advice}
   release: {port: in state, name: release/status}
