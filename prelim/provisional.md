@@ -15,7 +15,7 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 | Branch, commit | What it is | Tested | What is missing |
 | --- | --- | --- | --- |
 | `work/HUB1.6`, `392734540` | Modules as micro services (#2651) | 829 chosen, 817 passed, 0 failed, 12 not run | The text; a join with #2760 in one file. Question for the person: does `se services` stay? Proposal: yes |
-| `provisional/settings-by-word` | A setting by the person's word in the chat | in work | Being built anew: one fixed question, answered by "yes 47" |
+| `provisional/settings-by-word`, `21f8fb567` | A setting by the person's word in the chat: one fixed question, answered by "yes 47" | 740 chosen, 728 passed, 0 failed, 12 not run; no Windows, no real agent, no real phone. A second agent attacked it five times; the last 7 repairs nobody attacked again | Filing its issue (`prelim/settings-by-word.md` there). One question for the person: the new words of F11, F51, F64, Q20, DEC22. A join with the package. It stops mistakes and no fraud |
 | not pushed | Paid agents only in a release or an overhaul | built and tested in its session | The permission check refused the commit; it waits for the person's own yes |
 | `provisional/merge-test` | SE's test of exactly the joined commit, for the flow's merge | in work | - |
 
