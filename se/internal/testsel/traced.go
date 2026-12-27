@@ -100,7 +100,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 		return out, nil // go does not run: its tests have no result
 	}
 	for id, why := range r.left {
-		if _, ok := out[id]; !ok && (why == ReasonPassed || why == ReasonContract) {
+		if _, ok := out[id]; !ok && why == ReasonPassed {
 			out[id] = "pass"
 		}
 	}

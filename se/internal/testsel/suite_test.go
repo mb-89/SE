@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,7 +30,7 @@ func TestAllReusesPassed(t *testing.T) {
 	if err != nil || o.Selected != 3 || o.Passed != 3 || o.Reused != 3 || len(runs) != 1 {
 		t.Fatalf("second: %+v %v %q", o, err, runs)
 	}
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"A changed.\") }\n"))
 	o, err = All(x, files, "t2")
 	if err != nil || o.Reused != 1 || runs[len(runs)-1] != "test -json -count=1 m/a" {
 		t.Fatalf("changed: %+v %v %q", o, err, runs)
@@ -40,12 +41,17 @@ func TestAllReusesPassed(t *testing.T) {
 // the release suite names it.
 func TestSuiteOnly(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
-	_ = tree.Seed("a/a_test.go", []byte("// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"))
+	_ = tree.Seed("a/a_test.go", []byte("// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"))
 	var runs []string
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if slices.Contains(args, "-export") { // a is compiled, for no test of it runs
+			return sio.Result{}
+		}
 		runs = append(runs, strings.Join(args, " "))
 		return sio.Result{Exit: 1, Stdout: `{"Action":"fail","Package":"m/a","Test":"TestA"}` + "\n" + `{"Action":"pass","Package":"m/b","Test":"TestB"}` + "\n"}
 	})
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"changed\") }\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"changed\") }\n"))
 	o, err := Select(x, "HEAD", []string{"a/a.go", "c/c.go"}, "t1")
 	if err != nil || o.Selected != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("select: %+v %v %q", o, err, runs)

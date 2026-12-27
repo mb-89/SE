@@ -61,34 +61,6 @@ func RunCommand(x sio.IO, command string) (ran bool, no *cli.Note, err error) {
 	return true, nil, x.Files.Write(commandGreen, key, owner)
 }
 
-// covered says whether the run o of every test did what the command does: a bare call of a runner of SE, and all passed.
-func covered(command string, o Outcome) bool {
-	bare := []string{"go test ./..."}
-	for _, c := range []string{"pytest", "python -m pytest", "python3 -m pytest"} {
-		bare = append(bare, c, c+" -q")
-	}
-	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && len(o.OverTime) == 0 && o.silent() == ""
-}
-
-// everyTest runs the test command after a run of every test, so that the push of the same code need not run it again.
-func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
-	command := Command(x)
-	if command == "" || state.Mode(x) != "SE" {
-		return "", nil, nil
-	}
-	if covered(command, o) {
-		code, err := codeHash(x)
-		if err == nil {
-			err = x.Files.Write(commandGreen, greenKey(code, command), owner)
-		}
-		return "", nil, err
-	}
-	if _, no, err = RunCommand(x, command); no != nil || err != nil {
-		return "", no, err
-	}
-	return "the project's tests pass: " + command, nil, nil
-}
-
 // greenKey is what commandGreen holds.
 func greenKey(code, command string) []byte { return []byte(code + " " + command + "\n") }
 

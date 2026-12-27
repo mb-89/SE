@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	sio "se/internal/io"
@@ -12,10 +13,14 @@ import (
 
 // Ask is what the caller asks for (CK3.1 S9): every test (All), or the named ones. A name is a test id
 // ("<file>::<Test>"), a test file, or a folder: its tests and the tests below it. An ask with no names is all. Of
-// All, only the tests that the change touches run; with Every, and for a name, the change does not matter.
+// All, only the tests that the change touches run, and of a folder too: a folder can hold every test. A test that is named
+// by its id or its file runs, changed or not (Exact). Every test runs only in the release suite (All in testsel.go).
 type Ask struct {
-	All, Every bool
-	Names      []string
+	All   bool
+	Names []string
+	// Here: a folder stands for the test files in it too, but not below it, as if each was named. --update asks so: a
+	// golden file can come from files that no test builds from, so no change touches its test.
+	Here bool
 }
 
 // AskAll is the ask for every test: only the touched ones run.
@@ -40,6 +45,15 @@ func (a Ask) Wants(id string) bool {
 		}
 	}
 	return false
+}
+
+// Exact says whether the ask names the test id by itself or by its file, and not only by a folder above it.
+func (a Ask) Exact(id string) bool {
+	file, _, _ := strings.Cut(id, "::")
+	return slices.ContainsFunc(a.Names, func(n string) bool {
+		n = path.Clean(n)
+		return n == path.Clean(id) || n == file || a.Here && n == path.Dir(file)
+	})
 }
 
 // String names the ask for the head line of se test: "all", or the names.
@@ -90,10 +104,11 @@ func Choose(ask Ask, known []string, touched func(id string) bool, filter func(i
 	return c
 }
 
-// SelectAsk is Select for the tests of the ask, then the tool's filter. But for a named test, a test that passed
-// before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8).
+// SelectAsk is Select for the tests of the ask, then the tool's filter. But for a test named by its id or file, a test
+// that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8), with a pass of
+// its own or none (F29.c).
 func SelectAsk(x sio.IO, ask Ask, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, ask, base, changed, nil, tree, nil)
+	return selectTests(x, ask, base, changed, nil, nil, tree, nil)
 }
 
 // leftLines gives one line per reason with the count of the tests it left out: "2 not run: not touched by the

@@ -46,7 +46,7 @@ func machine(t testing.TB, real bool) *Machine {
 	}
 	for _, p := range []string{"git", "go"} {
 		if _, err := exec.LookPath(p); err != nil {
-			t.Skipf("the installed program needs %s: SE_REAL=1 SE_AGENT=recorded se test se/tests/stories", p)
+			t.Skipf("the installed program needs %s: SE_REAL=1 SE_AGENT=recorded se test se/tests/stories/*_test.go", p)
 		}
 	}
 	// The home stays short: the hub keeps a socket path below it.

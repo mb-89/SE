@@ -39,7 +39,7 @@ func selectOnHub(t *testing.T) (*fakehub.Hub, Outcome, error) {
 		fakehub.Call{Name: "programs/run", Ask: run, Reply: reply(t, `{"Action":"pass","Package":"m/b","Test":"TestB"}`+"\n")},
 		fakehub.Call{Name: "programs/run", Ask: build, Reply: reply(t, `{"ImportPath": "m/c"}`)})
 	x.Programs = ViaHub(programs.NewFake(), h.Port())
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
 	return h, o, err
 }
@@ -83,7 +83,7 @@ func TestContractProgramsRunTakesTheAnswer(t *testing.T) {
 	h.Script(fakehub.Call{Name: "programs/run", Reply: json.RawMessage(
 		`{"refused": {"cause": "go is not installed", "expectation": "go on the PATH", "remedy": "RUNME setup repair"}}`)})
 	x.Programs = ViaHub(programs.NewFake(), h.Port())
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2")
 	if err != nil || o.Selected != 0 || !strings.Contains(strings.Join(noteCauses(o), " "), "go is not installed") {
 		t.Errorf("refused: %+v %v", o, err)
@@ -102,6 +102,9 @@ func noteCauses(o Outcome) []string {
 // The element tests of CK3.2 (ch7/i2/packages/CK3.2.md, "Tests"). K-5 is CK3.1's S-8,
 // TestRippleStopsAtPassingContract, kept as it is.
 
+// both asks for the contract of c and its user b by their files, so that each keeps a pass: the contract alone would close b.
+func both() Ask { return Ask{Names: []string{"c/contract_test.go", "b/b_test.go"}} }
+
 // keptSuitePass runs the world of contractWorld once in full on c v1 (both tests pass and are kept), then changes
 // c to v2 and asks for c's suite only, in the tree t2: the suite's result for v2 is kept, b does not run.
 func keptSuitePass(t *testing.T, fail map[string]bool) (sio.IO, *[]string) {
@@ -109,11 +112,11 @@ func keptSuitePass(t *testing.T, fail map[string]bool) (sio.IO, *[]string) {
 	x, tree, p := contractWorld(t)
 	runs := &[]string{}
 	p.TeachProgram("go", goPasses(runs, fail))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
+	if o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
 		t.Fatalf("v1: %+v %v", o, err)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v2\") }\n"))
 	if o, err := SelectAsk(x, Ask{Names: []string{"c"}}, "HEAD", []string{"c/c.go"}, "t2"); err != nil ||
 		len(o.Tests) != 1 || o.Left["b/b_test.go::TestB"] != ReasonNotAsked {
 		t.Fatalf("suite on v2: %+v %v", o, err)
@@ -137,11 +140,11 @@ func TestNoKeptPassRunsUsers(t *testing.T) {
 	x, tree, p := contractWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
+	if o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
 		t.Fatalf("v1: %+v %v", o, err)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v2\") }\n"))
 	o, err := SelectAsk(x, Ask{Names: []string{"b"}}, "HEAD", []string{"c/c.go"}, "t2")
 	if err != nil || !slices.Equal(runs[2:], []string{"test -json -count=1 -run ^(TestB)$ m/b"}) {
 		t.Fatalf("%+v %v %q", o, err, runs)
@@ -154,12 +157,12 @@ func TestFailedSuiteTestOpensUsers(t *testing.T) {
 	x, tree, p := contractWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, fail))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
+	if o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 {
 		t.Fatalf("v1: %+v %v", o, err)
 	}
 	fail["m/c.TestContract"] = true
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v2\") }\n"))
 	if o, err := SelectAsk(x, Ask{Names: []string{"c"}}, "HEAD", []string{"c/c.go"}, "t2"); err != nil || o.Failed != 1 {
 		t.Fatalf("suite fails: %+v %v", o, err)
 	}
