@@ -220,8 +220,8 @@ func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *g
 	}
 	methods, folder := map[string][]int32{}, map[string]string{}
 	for i, k := range g.keys {
-		if n := strings.LastIndex(k, "."); n > 0 && strings.Contains(k[strings.LastIndex(k, "/")+1:n], ".") {
-			methods[k[n+1:]] = append(methods[k[n+1:]], int32(i))
+		if n := methodIn(k); n != "" {
+			methods[n] = append(methods[n], int32(i))
 		}
 	}
 	for ip, d := range dirs {
@@ -293,6 +293,24 @@ func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *g
 		}
 	}
 	return &out
+}
+
+// methodIn gives the name of the method that the key of a node is of, "" for any other node: pkg.T.M, or the method of an interface
+// with no name (keyOf). Another key with a space is of an init or of a declaration with no name, and can hold any text, such as the
+// path of an import.
+func methodIn(key string) string {
+	if first, _, space := strings.Cut(key, " "); space {
+		name, _ := strings.CutPrefix(first, "interface.")
+		if name == first {
+			return ""
+		}
+		return name
+	}
+	_, name, _ := strings.Cut(key[strings.LastIndex(key, "/")+1:], ".")
+	if i := strings.LastIndex(name, "."); i >= 0 {
+		return name[i+1:]
+	}
+	return ""
 }
 
 // typeOf gives the type of the constant d of the package ip by its words: the one that its line names, or that of a

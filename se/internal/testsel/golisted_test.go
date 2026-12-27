@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"encoding/json"
 	"os"
 	"slices"
 	"strings"
@@ -165,4 +166,62 @@ func TestAnEditWithNoGoSaysSo(t *testing.T) {
 func pending(k *Kept, x sio.IO, p string) []api.Finding {
 	found, _ := k.pending(x, p)
 	return found
+}
+
+// indexed gives x the hub of an index that names no change beside the edit, so that the hook keeps what it read.
+func indexed(t *testing.T, x sio.IO) sio.IO {
+	t.Helper()
+	w, _, _, _ := goWorld(t)
+	port, err := w.Hub.Port(items.ModuleName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, err := port.Answer(items.SinceName, func(m msg.Message) ([]msg.Message, error) {
+		mark, _ := m.(*msg.Request).Args[items.FieldMark].(string)
+		return items.Record(items.SinceName, items.Changes{Mark: "s1.4", New: mark != "s1.4"})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(stop)
+	x.Hub = w.Hub
+	return x
+}
+
+// The second edit reads the names of the declarations, and one of an import that is only there for its start (import _ "net/http/pprof")
+// holds a path. Each such edit broke the hook, so nobody checked it: in SE, and in each project with such an import.
+func TestAnEditInAModuleWithABlankImport(t *testing.T) {
+	x, tree := codeWorld(t, map[string]string{
+		"a/a.go":      "package a\n\nimport _ \"net/http/pprof\"\n\nfunc F() int { return 1 }\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n",
+	})
+	fake := x.Programs
+	p := programs.NewFake()
+	starts := 0
+	p.TeachProgram("go", func(args []string, in string) sio.Result { // go names the package and each import too
+		r, _ := fake.Run("go", args, in)
+		if !slices.Contains(args, "-export") {
+			starts++
+			q := goPackage{}
+			if err := json.NewDecoder(strings.NewReader(r.Stdout)).Decode(&q); err != nil || q.ImportPath != "m/a" {
+				t.Fatalf("%+v %v", q, err)
+			}
+			q.Name, q.Imports, q.TestImports = "a", []string{"net/http/pprof"}, []string{"testing"}
+			b, _ := json.Marshal(q)
+			_, tests, _ := strings.Cut(r.Stdout, "\n")
+			r.Stdout = string(b) + "\n" + tests
+		}
+		return r
+	})
+	x.Programs = p
+	x, kept := indexed(t, x), new(Kept)
+	for _, n := range []string{"2", "3"} {
+		_ = tree.Seed("a/a.go", []byte("package a\n\nimport _ \"net/http/pprof\"\n\nfunc F() int { return "+n+" }\n"))
+		if ids := pending(kept, x, "a/a.go"); len(ids) != 1 || ids[0].Path != "a/a_test.go" {
+			t.Errorf("the edit to %s: %+v; want TestF, which has no pass", n, ids)
+		}
+	}
+	if starts != 1 {
+		t.Errorf("%d lists of go: this test needs the second edit to go on with the first list", starts)
+	}
 }
