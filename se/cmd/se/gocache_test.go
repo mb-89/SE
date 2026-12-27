@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/io/files"
 	"se/internal/io/vcs"
 )
 
@@ -36,10 +37,18 @@ func TestTheFilesPortReadsTheCacheOfGo(t *testing.T) {
 	if _, err := fs.Read(filepath.ToSlash(filepath.Join(far, "other", "x"))); err == nil {
 		t.Error("a folder beside the cache is read too")
 	}
-	if err := fs.Write(filepath.ToSlash(filepath.Join(far, "cache", "x")), []byte("y"), "checks"); err == nil {
-		t.Error("a write into the cache passes")
+	for _, by := range []string{"checks", files.Installer} {
+		if err := fs.Write(filepath.ToSlash(filepath.Join(far, "cache", "x")), []byte("y"), by); err == nil {
+			t.Errorf("a write into the cache by %s passes", by)
+		}
 	}
-	if got := goCache(map[string]string{"GOCACHE": filepath.Join(top, ".cache")}, top); got != nil {
-		t.Errorf("a cache in the repository: %q", got)
+	for _, d := range []string{filepath.Dir(top), top, "cache"} {
+		if got := goCache(map[string]string{"GOCACHE": d}, top); got != nil {
+			t.Errorf("GOCACHE=%s: %q; a folder above the repository is no cache", d, got)
+		}
+	}
+	env["GOCACHE"] = filepath.Join(top, "build") // in the repository a file stays one of the repository
+	if rel, err := modules(top, env, new([]*vcs.Real), nil, nil, time.Time{}).Files.Rel(filepath.ToSlash(filepath.Join(top, "build", "a.go"))); err != nil || rel != "build/a.go" {
+		t.Errorf("a cache in the repository: %q %v", rel, err)
 	}
 }
