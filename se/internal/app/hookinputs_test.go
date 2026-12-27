@@ -19,6 +19,7 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testkit/itemindex"
 )
@@ -70,6 +71,7 @@ func samples() []sample {
 		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, nil},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, map[string]string{transcript: gone}},
 		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, nil},
+		{"Stop", "", map[string]any{"last_assistant_message": settings.Question("tests.quiet", 6, settings.FromSession)}, nil},
 		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, nil},
 		{"SessionEnd", "logout", map[string]any{"reason": "logout"}, nil},
 	}
@@ -230,7 +232,8 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 		t.Fatal(err)
 	}
 	defer stop()
-	b := bridgehead.Bridge{At: func(string) (bridgehead.Place, bool) {
+	words := &settings.Words{Read: saidYes, Wait: func() {}}
+	b := bridgehead.Bridge{Words: words, At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
 			return Prompt(func() sio.IO { return x }, chat, prompt)
 		}, Work: func(ev sio.Event, env map[string]string) sio.Answer {
@@ -240,7 +243,23 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 		}}, true
 	}}
 	out := b.Route("claude", ev, func(string) string { return "" })
+	if s.event == "Stop" { // it gives no answer: SE keeps the agent's last message, for a yes of the person to its question
+		words.Hear("s", "/p", "r", "yes")
+		_, cause, _ := words.Take("s", "/p", "tests.quiet", "6", settings.FromSession)
+		return m.read, cause == ""
+	}
 	return m.read, m.wrote || string(out) != "{}"
+}
+
+// saidYes is the record of a chat where the agent asked for a setting and the person typed yes (settings.Words).
+func saidYes(_ string, from int64, line func(int64, string)) (int64, error) {
+	rows := []string{`{"type":"assistant","sessionId":"s","timestamp":"2026-12-27T15:00:00Z","message":{"content":[{"type":"text","text":"` +
+		settings.Question("tests.quiet", 6, settings.FromSession) + `"}]}}`,
+		`{"type":"user","sessionId":"s","timestamp":"2026-12-27T15:01:00Z","sentAtMs":1798383660000,"origin":{"kind":"human"},"turnOrigin":"human","message":{"content":"yes"}}`}
+	for i := max(0, int(from)); i < len(rows); i++ {
+		line(int64(i), rows[i])
+	}
+	return int64(len(rows)), nil
 }
 
 // project gives a project of the size: so many open findings, commits, lines of the op log and entries of the
