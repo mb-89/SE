@@ -1,0 +1,14 @@
+# The corrected texts of the sweep of 27 December 2026
+
+**Provisional.** One file for each issue of SE that waits for the person: the whole text, ready to be handed in. No issue was changed.
+`node .flow/flow.html check` passes on each text. The answers of the person are quoted from `prelim/decisions-2026-12-24.md`, which sums them up
+and is no quote of their words. "The word of 27 December" is what the dispatcher passed on.
+
+| Number | What changed | Left for the person | Where I disagree with the sweep, and what the integrator should know |
+| --- | --- | --- | --- |
+| 3029 | It names today's commit of se-flow, 8fb539b, with the hash of the built file, what is noticed, and how it stands to #3035. | nothing but the yes | I disagree with "do only #3035": #3035 has no design. Found: SE's test of story 3.3 fails with 8fb539b, and passes with d1ec827 and with the copy of today. The cause is the test's stand-in for GitHub, which does not know `.flow/`. |
+| 3030 | q4, q5, q21, q45 and t2 are in; no proof rests on GitHub's check; the commit is 8430be4f, which holds the two repairs for Windows. | OP2: what the guard does with a line that it cannot read in time | q21 is not built in this commit: an agent's release is refused there. The text says so. q45 has no branch and no issue: OP3 asks for one. No Windows has run the two repairs. |
+| 2985 | Your yes in the chat counts at a gate too, and what becomes of #2987 stands at the top. | nothing but the yes | q1 speaks of designs and results and names no gate. The text says that the agent read the gate in (CH15). |
+| 2559 | The line on #2558 is right again, and q30 is named. | nothing but the yes | none |
+| 2560 | Only q30 is named. | nothing but the yes | none. It needs `blocked_by` 2558, 2559, 2760 on GitHub. |
+| 2903 | It says only what is left to build, and q12 closes the question of the history. | nothing but the yes | The sweep closes OP1 and OP2 as if they were answered. The person did not answer them by name: the text shows both as choices of the agent (CH1, CH2). OP5 needs a new issue: one clean-up of the history for the old retro and the old test program. |
