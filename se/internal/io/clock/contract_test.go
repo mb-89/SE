@@ -99,11 +99,14 @@ func TestFakeMovesOnlyWhenTold(t *testing.T) {
 	}
 	first, second := f.After(time.Second), f.After(time.Minute)
 	f.Set(start.Add(time.Minute))
-	for i, ch := range []<-chan time.Time{first, second, f.After(0)} { // Set fires too, each wait counts, and none is over at once
+	fired := func(what string, ch <-chan time.Time) {
 		select {
 		case <-ch:
 		default:
-			t.Fatalf("wait %d has not fired", i+1)
+			t.Fatalf("%s has not fired", what)
 		}
 	}
+	fired("the first of two waits", first) // Set fires too, and before the next call of After
+	fired("the second of two waits", second)
+	fired("a wait of no time", f.After(0))
 }
