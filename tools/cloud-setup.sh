@@ -40,6 +40,7 @@ setup() {
 	if [ ! -f "$src/RUNME.cmd" ]; then
 		say "no RUNME.cmd in $branch; SE is not installed"
 	elif (cd "$src" && sh RUNME.cmd setup install </dev/null); then # sh can read this script from its input
+		python3 -m pip install -q pytest-testmon >/dev/null 2>&1 || say "pytest-testmon is not installed; se test runs no Python test" # RUNME brings no tool of a project
 		say "SE from $branch ($(git -C "$src" rev-parse --short HEAD)) is installed"
 		return 0
 	else

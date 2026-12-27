@@ -3,6 +3,7 @@ package testsel
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -86,7 +87,8 @@ func TestSinceRefuses(t *testing.T) {
 	}
 }
 
-// --counts keeps the numbers of the run. A run that says nothing of the change keeps none, and does not end with 0.
+// --counts keeps the numbers of the run. Where nobody knows whether the change passes, it does not end with 0: with no test
+// that ran it says why, and with some it keeps no numbers, for they would read as a red.
 func TestCounts(t *testing.T) {
 	events := func(lines ...string) programs.Program {
 		return func(args []string, _ string) sio.Result {
@@ -99,13 +101,16 @@ func TestCounts(t *testing.T) {
 	ev := func(action, test string) string {
 		return `{"Action":"` + action + `","Package":"m/` + strings.ToLower(test[4:5]) + `","Test":"` + test + `"}`
 	}
+	unknown := func(why string) string {
+		return `{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"` + why + `"}`
+	}
 	all := map[string]string{"go.mod": "module m\n\ngo 1.24\n\n// changed\n"}
 	list := programs.Line("go", goListArgs())
 	for _, c := range []struct {
 		name    string
 		changed map[string]string
 		teach   func(p *programs.Fake)
-		want    string // "" for none
+		want    string // "" for none; a reason that ends with "..." is only the start
 		exit    int
 	}{
 		{"passed, failed and not run", all, func(p *programs.Fake) {
@@ -122,13 +127,19 @@ func TestCounts(t *testing.T) {
 		}, `{"ran":1,"passed":0,"failed":1,"not_run":0}`, 1},
 		{"a text alone", map[string]string{"README.md": "# Hello\n"}, nil,
 			`{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"SE finds no test that reads the changed files"}`, 0},
-		{"code that no test uses", map[string]string{"a/new.go": "package a\n\nfunc new1() {}\n"}, nil, "", exitNotRun},
-		{"a script that no test reads", map[string]string{"tools/a.sh": "true\n", "README.md": "# Hello\n"}, nil, "", exitNotRun},
-		{"a start file that no test reads", map[string]string{"RUNME.cmd": "true\n"}, nil, "", exitNotRun},
-		{"nothing changed", nil, nil, "", exitNotRun},
+		{"code that no test uses, in a package with tests", map[string]string{"a/new.go": "package a\n\nfunc new1() {}\n"}, func(p *programs.Fake) {
+			p.TeachProgram("go", events(ev("pass", "TestA"), ev("fail", "TestA2")))
+		}, `{"ran":2,"passed":1,"failed":1,"not_run":0}`, 1},
+		{"code of a package with no test", map[string]string{"d/d.go": "package d\n\nfunc D() {}\n", "README.md": "# Hello\n"}, nil,
+			unknown("code changed, and no test was chosen for it, nor has its folder one: d/d.go; write a test for it"), exitNotRun},
+		{"only comments and spaces of code", map[string]string{"a/a.go": "// Package a is new.\npackage a\n\n// F is new.\nfunc F() int {\n\treturn 0 // new\n}\n"}, nil,
+			unknown("only comments or spaces of the code changed"), 0},
+		{"a script that no test reads", map[string]string{"tools/a.sh": "true\n", "README.md": "# Hello\n"}, nil,
+			unknown("code changed, and no test was chosen for it, nor has its folder one: tools/a.sh; write a test for it"), exitNotRun},
+		{"nothing changed", nil, nil, unknown("no file changed"), exitNotRun},
 		{"each test skipped itself", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) {
 			p.TeachProgram("go", events(ev("skip", "TestB")))
-		}, "", exitNotRun},
+		}, unknown("no chosen test gave a result: c/c.go"), exitNotRun},
 		{"a package at its time limit", all, func(p *programs.Fake) {
 			p.TeachProgram("go", events(ev("pass", "TestA"), `{"Action":"output","Package":"m/a","Output":"panic: test timed out after 10m0s\n"}`,
 				`{"Action":"fail","Package":"m/a"}`, ev("pass", "TestB")))
@@ -143,11 +154,17 @@ func TestCounts(t *testing.T) {
 		}, `{"ran":2,"passed":1,"failed":1,"not_run":1}`, 1},
 		{"go has no temp folder", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) {
 			p.Teach(list, sio.Result{Exit: 1, Stderr: "go: creating work dir: stat /gone: no such file or directory\n"})
-		}, "", exitNotRun},
+		}, unknown("go tests did not run: ..."), exitNotRun},
 		{"go has no memory", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) {
 			p.Teach(list, sio.Result{Exit: 1, Stderr: "fatal error: out of memory\nruntime/panic.go:1245\n"})
-		}, "", exitNotRun},
-		{"a page", map[string]string{"flow.html": "<script></script>\n"}, nil, "", exitNotRun},
+		}, unknown("go tests did not run: ..."), exitNotRun},
+		{"a page", map[string]string{"flow.html": "<script></script>\n"}, nil,
+			unknown("code changed, and no test was chosen for it, nor has its folder one: flow.html; write a test for it"), exitNotRun},
+		{"python with no testmon", map[string]string{"tests/test_fee.py": "def test_fee(): pass\n"}, func(p *programs.Fake) {
+			p.TeachProgram("pytest", func([]string, string) sio.Result {
+				return sio.Result{Exit: 4, Stderr: "pytest: error: unrecognized arguments: --testmon\n"}
+			})
+		}, unknown("python tests did not run: pytest-testmon is not installed; pip install pytest-testmon..."), exitNotRun},
 		{"a test failed, and python has no tool", map[string]string{"c/c.go": changedC, "tests/test_fee.py": "def test_fee(): pass\n"},
 			func(p *programs.Fake) {
 				p.Missing("pytest")
@@ -155,8 +172,8 @@ func TestCounts(t *testing.T) {
 			}, `{"ran":1,"passed":0,"failed":1,"not_run":0}`, 1},
 		{"a text alone, with tests.exit on", map[string]string{"README.md": "# Hello\n", "se.yaml": "components: {se: {config: {checks: {tests.exit: \"on\"}}}}\n"}, nil,
 			`{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"SE finds no test that reads the changed files"}`, 0},
-		{"a data file of a suite-only test", map[string]string{"a/testdata/x.txt": "x\n", "a/a_test.go": "// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"}, nil, "", exitNotRun},
-		{"no go", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) { p.Missing("go") }, "", exitNotRun},
+		{"a data file of a suite-only test", map[string]string{"a/testdata/x.txt": "x\n", "a/a_test.go": "// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"}, nil, unknown("only tests of the release suite..."), exitNotRun},
+		{"no go", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) { p.Missing("go") }, unknown("go tests did not run: ..."), exitNotRun},
 		{"one of two languages has no tool", map[string]string{"c/c.go": changedC, "tests/test_fee.py": "def test_fee(): pass\n"},
 			func(p *programs.Fake) {
 				p.Missing("pytest")
@@ -178,7 +195,15 @@ func TestCounts(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		got, _ := json.Marshal(countsOf(t, x))
+		counts := countsOf(t, x)
+		if start, ok := strings.CutSuffix(fmt.Sprint(want["why"]), "..."); ok && strings.HasPrefix(fmt.Sprint(counts["why"]), start) {
+			counts["why"] = want["why"]
+		}
+		if counts != nil && counts["ran"] == 0.0 { // how many were chosen says the answer
+			delete(counts, "not_run")
+			delete(want, "not_run")
+		}
+		got, _ := json.Marshal(counts)
 		if w, _ := json.Marshal(want); string(got) != string(w) || a.Exit != c.exit || a.Kind != cli.Done {
 			t.Errorf("%s: counts %s, exit %d; want %s, %d\n%+v", c.name, got, a.Exit, w, c.exit, a)
 		}
@@ -220,5 +245,30 @@ func TestSinceAsksGoOfAFileOutsideTheModule(t *testing.T) {
 	a := Test(x, []string{"--since", base, "--counts"}, nil)
 	if got, _ := json.Marshal(countsOf(t, x)); string(got) != `{"failed":0,"not_run":0,"passed":1,"ran":1}` || a.Exit != 0 {
 		t.Errorf("counts %s\n%+v", got, a)
+	}
+}
+
+// Only what the compiler and SE read as a comment is one: a directive, the output of an example and the code of cgo are not.
+func TestSameCode(t *testing.T) {
+	const was = "package a\n\n// F gives 1.\nfunc F() int { return 1 }\n"
+	for now, want := range map[string]bool{
+		"package a\n\n/* new */ func F() int {\n\treturn 1 // one\n}\n":          true,
+		"package a\n\nfunc F() int { return 1 }\n":                               true,
+		"package a\n\n// F gives 1.\nfunc F() int { return 2 }\n":                false,
+		"package a\n\n// F gives 1.\nfunc F() string { return `1` }\n":           false,
+		"package a\n\n// F gives 1.\n//go:noinline\nfunc F() int { return 1 }\n": false,
+		"//go:build linux\n\npackage a\n\nfunc F() int { return 1 }\n":           false,
+		"package a\n\n//line b.go:1\nfunc F() int { return 1 }\n":                false,
+		"package a\n\n// se: reads x.md\nfunc F() int { return 1 }\n":            false,
+		"package a\n\n// F gives 1.\nfunc F() int { return 1 }\n// Output: 2\n":  false,
+		"package a\n\n// F gives 1.\nfunc F( int { return 1 }\n":                 false,
+	} {
+		if got := sameCode([]byte(was), []byte(now)); got != want {
+			t.Errorf("%q: %v", now, got)
+		}
+	}
+	const c = "package a\n\n// int x;\nimport \"C\"\n"
+	if sameCode([]byte(c), []byte(strings.Replace(c, "x", "y", 1))) {
+		t.Error("the code of cgo is no comment")
 	}
 }

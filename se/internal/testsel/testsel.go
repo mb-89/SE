@@ -413,6 +413,17 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	ask.Outside = count || since != "HEAD"
 	o, err := selectTests(x, ask, base, changed, again, broken, tree, progress)
+	var code []string
+	nearest := ""
+	if count && err == nil {
+		code = codeOf(x, base, changed)
+		if c, _ := o.counts(x, changed, code); len(code) > 0 && c.Ran == 0 && o.Selected == 0 && len(o.failed) == 0 && !slices.Contains(o.reasons(), ReasonSuiteOnly) {
+			if tests := beside(x, code); len(tests) > 0 {
+				nearest = "no test was chosen for the change, so these are the tests of its folders: "
+				o, err = selectTests(x, Ask{Names: tests, Outside: true}, base, changed, nil, nil, tree, progress)
+			}
+		}
+	}
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
@@ -438,7 +449,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if o.Total > 0 {
 		head += fmt.Sprintf(" of %d", o.Total)
 	}
-	lines = append(lines, o.ranNothing(x, ask, changed, since)+head+" ("+scope+")"+Line(o)+o.stillPassed())
+	lines = append(lines, nearest+o.ranNothing(x, ask, changed, since)+head+" ("+scope+")"+Line(o)+o.stillPassed())
 	lines = append(lines, testLines(o)...)
 	lines = append(lines, leftLines(o.Left)...)
 	if left := o.suiteLeft(); left != "" {
@@ -456,7 +467,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		a.Exit = o.exit(x, ask, changed)
 	}
 	if count {
-		if a, err = keepCounts(x, a, o, changed); err != nil {
+		if a, err = keepCounts(x, a, o, changed, code); err != nil {
 			return cli.Fail(errid.TestselResultsUnkept, "cannot keep the counts of the run ("+err.Error()+")", "se test")
 		}
 	}

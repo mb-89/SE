@@ -5,6 +5,7 @@ import (
 	"path"
 	"regexp"
 	"slices"
+	"strings"
 
 	"se/internal/checks/trace"
 	"se/internal/cli"
@@ -33,10 +34,10 @@ var codePlace = regexp.MustCompile(`\.go:\d+|go\.(?:mod|sum)\b|import cycle|is n
 // noBuild says whether go says in the text that the code does not build.
 func noBuild(text string) bool { return codePlace.MatchString(text) && !machine.MatchString(text) }
 
-// counts gives the counts of the run. Where the run does not say whether the change is good, it gives none, with the
-// reason: a chosen test that nobody ran must not look like a pass, nor a fault of the machine like one of the change. A
-// test that failed says enough, whatever else did not run.
-func (o Outcome) counts(x sio.IO, changed []string) (c counts, unknown string) {
+// counts gives the counts of the run; code are the changed files whose code changed. Where the run does not say whether the
+// change is good, unknown says why: a chosen test that nobody ran must not look like a pass, nor a fault of the machine like
+// one of the change. A test that failed says enough, whatever else did not run.
+func (o Outcome) counts(x sio.IO, changed, code []string) (c counts, unknown string) {
 	c.Passed = o.Passed
 	stopped := 0 // failed, because the machine stopped it
 	for _, t := range o.Tests {
@@ -49,7 +50,7 @@ func (o Outcome) counts(x sio.IO, changed []string) (c counts, unknown string) {
 		if s.broken { // go is here and cannot read the module
 			c.Failed++
 		} else if unknown == "" {
-			unknown = s.lang + " tests did not run: " + s.cause
+			unknown = s.lang + " tests did not run: " + s.cause + "; " + s.remedy
 		}
 	}
 	for _, l := range o.none {
@@ -70,16 +71,54 @@ func (o Outcome) counts(x sio.IO, changed []string) (c counts, unknown string) {
 	case c.Ran > 0:
 		return c, ""
 	case o.Selected > 0:
-		return c, "no chosen test gave a result"
+		return c, "no chosen test gave a result: " + strings.Join(changed, ", ")
 	case slices.Contains(o.reasons(), ReasonSuiteOnly):
-		return c, "only tests of the release suite read the changed files"
+		return c, "only tests of the release suite read the changed files: " + strings.Join(changed, ", ")
 	case len(changed) == 0:
 		return c, "no file changed"
+	case len(code) > 0:
+		return c, "code changed, and no test was chosen for it, nor has its folder one: " + strings.Join(code, ", ") + "; write a test for it"
 	case slices.ContainsFunc(changed, isProgram):
-		return c, "code changed, and no test was chosen for it"
+		c.Why = "only comments or spaces of the code changed"
+	default:
+		c.Why = "SE finds no test that reads the changed files"
 	}
-	c.Why = "SE finds no test that reads the changed files"
 	return c, ""
+}
+
+// codeOf gives the changed files whose code differs from the commit base: not one of Go where only comments or spaces do.
+func codeOf(x sio.IO, base string, changed []string) []string {
+	var out []string
+	for _, p := range changed {
+		if !isProgram(p) {
+			continue
+		}
+		if path.Ext(p) == ".go" {
+			old, no := x.VCS.Show(base, p)
+			now, bad := x.Files.Read(p)
+			if no == nil && bad == nil && sameCode(old, now) {
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// beside gives the test files in the folders of the files: for code that no test was chosen for, the tests of its package
+// are the nearest ones.
+func beside(x sio.IO, files []string) []string {
+	var out []string
+	for _, p := range files {
+		names, _ := x.Files.List(path.Dir(p))
+		for _, n := range names {
+			f := path.Join(path.Dir(p), n)
+			if (path.Ext(f) != ".go" || strings.HasSuffix(f, "_test.go")) && testFile(x, f) && !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
 }
 
 // isProgram says whether the file p is code, that of a script, a page or a schema too.
@@ -87,18 +126,24 @@ func isProgram(p string) bool {
 	return language(p) != "" || trace.IsCode(p) || slices.Contains([]string{".cmd", ".bat", ".cjs", ".mjs", ".html", ".cue"}, path.Ext(p))
 }
 
-// keepCounts writes the counts of the run to countsFile. A run with none keeps no file and does not end with 0.
-func keepCounts(x sio.IO, a cli.Answer, o Outcome, changed []string) (cli.Answer, error) {
-	c, unknown := o.counts(x, changed)
-	if unknown != "" {
+// keepCounts writes the counts of the run to countsFile. Where nobody knows whether the change passes, it does not end with
+// 0; then it writes the reason, but only with no test that ran: such numbers would read as a red.
+func keepCounts(x sio.IO, a cli.Answer, o Outcome, changed, code []string) (cli.Answer, error) {
+	c, unknown := o.counts(x, changed, code)
+	switch {
+	case unknown != "":
 		if a.Exit == 0 {
 			a.Exit = exitNotRun
 		}
-		return a.Warn("no counts: "+unknown, "nobody knows whether the change passes; run the tests that it needs by hand"), nil
-	}
-	a.Exit = 0 // the counts tell what tests.exit would
-	if c.Failed > 0 {
+		a = a.Warn("nobody knows whether the change passes: "+unknown, "run the tests that it needs")
+		if c.Ran > 0 {
+			return a, nil
+		}
+		c.Why = unknown
+	case c.Failed > 0:
 		a.Exit = exitFailed
+	default:
+		a.Exit = 0 // the counts tell what tests.exit would
 	}
 	b, err := json.Marshal(c)
 	if err != nil {

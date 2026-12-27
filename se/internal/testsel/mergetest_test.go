@@ -9,7 +9,8 @@ import (
 )
 
 // The test of a merge (tools/merge-test.sh) with a real shell and a real go, on a checkout whose se is a small program: it
-// writes down what it got (door, SE_REAL=1).
+// writes down what it got. It needs no SE_REAL: it reaches no network, no git and no agent, and the merge test itself, which
+// clears SE_REAL, has to judge a change of the script.
 // se: reads ../../../tools/merge-test.sh
 
 // mergeScript is the script, from this folder.
@@ -48,11 +49,13 @@ const green = `{"ran":2,"passed":2,"failed":0,"not_run":1}`
 // saw and what was printed.
 func merges(t *testing.T, files map[string]string, env ...string) (exit int, counts, seen, printed string) {
 	t.Helper()
-	if os.Getenv(RealVar) != "1" {
-		t.Skip("real module: set SE_REAL=1")
+	const system = "/usr/bin:/bin" // a sealed run has only go on its PATH
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("no /bin/sh on this machine")
 	}
-	if _, err := exec.LookPath("sh"); err != nil {
-		t.Skip("no sh on this machine")
+	golang, err := exec.LookPath("go")
+	if err != nil {
+		t.Skip("no go on the PATH")
 	}
 	top := t.TempDir()
 	write := func(p, text string) {
@@ -79,9 +82,9 @@ func merges(t *testing.T, files map[string]string, env ...string) (exit int, cou
 	write("the agent/claude", "#!/bin/sh\n")
 	write("the agent/beside", "#!/bin/sh\n")
 	write("counts", `{"ran":9}`) // of a run before
-	c := exec.Command("sh", "-c", "sh tools/merge-test.sh")
+	c := exec.Command("/bin/sh", "-c", "sh tools/merge-test.sh")
 	c.Dir = filepath.Join(top, "a checkout")
-	c.Env = append(append(os.Environ(), "PATH="+filepath.Join(top, "the agent")+string(os.PathListSeparator)+os.Getenv("PATH"),
+	c.Env = append(append(os.Environ(), "PATH="+filepath.Join(top, "the agent")+":"+filepath.Dir(golang)+":"+system,
 		"FLOW_BASE=abc", "FLOW_COMMIT=def", "FLOW_RESULT="+filepath.Join(top, "counts"),
 		"SE_REAL=1", "SE_PAID=1", "SE_SUITE=1", "SE_REPLAY=1", "SE_CLAUDE=/x/claude"), env...)
 	out, _ := c.CombinedOutput()

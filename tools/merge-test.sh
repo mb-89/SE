@@ -9,10 +9,8 @@
 #   FLOW_BASE    the commit of main that was joined
 #   FLOW_RESULT  the file for the counts: {"ran": 2, "passed": 2, "failed": 0, "not_run": 1}
 #
-# The tests of this script need SE_REAL=1, so a commit that changes only this script gets no result from it.
-#
-# It ends with 0 for a pass and with 1 for a fault of the commit. For everything else, such as a missing tool, it writes no
-# counts and ends with another code: then nobody knows whether the commit is good.
+# It ends with 0 for a pass and with 1 for a fault of the commit. For everything else, such as a missing tool, it ends with
+# another code and no count above 0: then nobody knows whether the commit is good.
 set -u
 unset CDPATH
 

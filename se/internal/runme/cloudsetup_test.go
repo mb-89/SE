@@ -39,6 +39,7 @@ func newCloud(t *testing.T, runme string) *cloud {
 	c := &cloud{t: t, dir: filepath.Join(top, "checkouts"), home: filepath.Join(top, "home"), temp: filepath.Join(top, "temp")}
 	src := filepath.Join(top, "src")
 	c.write(filepath.Join(c.home, ".claude", "skills", "se-band", "SKILL.md"), "old")
+	c.write(filepath.Join(top, "bin", "python3"), "#!/bin/sh\necho \"$*\" >\"$HOME/python\"\n") // no real install
 	c.write(filepath.Join(c.home, ".gitconfig"), "[user]\n\tname = t\n\temail = t@example.com\n")
 	c.write(filepath.Join(src, "a.txt"), "1")
 	for _, d := range []string{c.dir, c.temp} {
@@ -78,7 +79,8 @@ func (c *cloud) write(path, text string) {
 // run runs a program in dir as the container does.
 func (c *cloud) run(dir, name string, args ...string) (string, error) {
 	x := exec.Command(name, args...)
-	x.Dir, x.Env = dir, append(os.Environ(), "HOME="+c.home, "TMPDIR="+c.temp, "GIT_CONFIG_NOSYSTEM=1")
+	x.Dir, x.Env = dir, append(os.Environ(), "HOME="+c.home, "TMPDIR="+c.temp, "GIT_CONFIG_NOSYSTEM=1",
+		"PATH="+filepath.Join(filepath.Dir(c.home), "bin")+string(os.PathListSeparator)+os.Getenv("PATH"))
 	out, err := x.CombinedOutput()
 	return string(out), err
 }
@@ -133,6 +135,9 @@ func TestCloudSetupInstallsFromBranch(t *testing.T) {
 	head := c.git(clone, "rev-parse", "HEAD")
 	if out := c.setup("sh", script(t), "SE"); c.ran() != "setup install" || !strings.Contains(out, "is installed") {
 		t.Errorf("RUNME.cmd got %q\n%s", c.ran(), out)
+	}
+	if py, _ := os.ReadFile(filepath.Join(c.home, "python")); strings.TrimSpace(string(py)) != "-m pip install -q pytest-testmon" {
+		t.Errorf("python3 got %q; se test needs pytest-testmon for the Python tests", py)
 	}
 	// The session's clone is new each time and stands on a work branch, so SE keeps its own: se update takes main there.
 	src := filepath.Join(c.home, ".se", "src")

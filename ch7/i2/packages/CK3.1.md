@@ -74,6 +74,12 @@ The person blessed the design input with these changes:
 | S3g | A file that a test opens | The tests in whose code its path from their own folder stands (`"../agents/se.md"`), and those of a file with the line `// se: reads <path>...`. A pattern there (`"*.go"`) counts for each file that it fits, also when only a comment changed. A file in `testdata` touches each test of its package. | A path that the test builds, or a whole folder that it walks, with no such line. |
 | S3h | `go.mod`, `go.sum`, `go.work` | Each test of the module. | A change of the toolchain itself, or of an environment variable. |
 
+The test of a merge (`tools/merge-test.sh`) runs `se test --since <commit> --counts`. It knows the same proof, so it has the
+same gaps. The gap of S3g counts most there. A test opens a text or a yaml file by a path that it builds, and no line `se: reads`
+names the file. A change of that file alone then runs no test and passes. For code there is a second look. When no test is
+chosen for changed code, the tests in its folder run. When its folder has none, the merge gets no result. A change of only
+comments or spaces of Go code passes.
+
 The release suite runs every test, so it catches each of these misses. It leaves out the tests that start the paid agent, unless `SE_PAID=1` is set.
 
 ## Ports and message types
