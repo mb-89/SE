@@ -477,6 +477,7 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 	var list func(listed map[string]map[string]bool, column string, es []ast.Expr)
 	list = func(listed map[string]map[string]bool, column string, es []ast.Expr) {
 		for _, e := range es {
+			e = ast.Unparen(e)
 			if kv, ok := e.(*ast.KeyValueExpr); ok {
 				list(listed, column, []ast.Expr{kv.Key, kv.Value})
 				continue
@@ -498,7 +499,7 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 			if id == nil {
 				continue
 			}
-			if k, ok := info.Uses[id].(*types.Const); ok {
+			if k, ok := info.Uses[id].(*types.Const); ok && keyOf(k) != "" { // not one inside a function
 				if n := namedOf(k.Type()); n != nil {
 					t := keyOf(n.Obj()) + column
 					if listed[t] == nil {

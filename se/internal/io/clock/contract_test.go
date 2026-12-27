@@ -97,4 +97,13 @@ func TestFakeMovesOnlyWhenTold(t *testing.T) {
 	if f.Set(start); !f.Now().Equal(start) || f.Now().Location() != time.UTC {
 		t.Fatalf("set to %v, it says %v", start, f.Now())
 	}
+	first, second := f.After(time.Second), f.After(time.Minute)
+	f.Set(start.Add(time.Minute))
+	for i, ch := range []<-chan time.Time{first, second, f.After(0)} { // Set fires too, each wait counts, and none is over at once
+		select {
+		case <-ch:
+		default:
+			t.Fatalf("wait %d has not fired", i+1)
+		}
+	}
 }

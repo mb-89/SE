@@ -66,6 +66,8 @@ func TestANewConstant(t *testing.T) {
 			"a/b.go", "package a\n\n"+strings.Replace(sw, "%", "A, B, E", 1), "a/c_test.go", testCode("a", "", "TestNew", "")), []string{"TestF", "TestNew"}},
 		{"a time of Go's library", map[string]string{"a/a.go": "package a\n\nimport (\n\t\"time\"\n)\n\nconst (\n\tA time.Duration = 1\n\tB time.Duration = 2\n)\n\nfunc All() []time.Duration { return []time.Duration{A, B} }\n", "a/a_test.go": testCode("a", "", "TestAll", "t.Log(All())")},
 			other("a/n.go", "package a\n\nimport (\n\t\"time\"\n)\n\nconst C time.Duration = 3\n"), nil},
+		{"a case in brackets", both(strings.Replace(sw, "%", "(A), (B)", 1)), other("a/a.go", fourMore), []string{"TestF"}},
+		{"a constant inside a function", both(strings.Replace(strings.Replace(sw, "%", "A, L", 1), "\tswitch", "\tconst L M = 9\n\tswitch", 1)), other("a/a.go", fourMore), nil},
 		{"half of four", both(strings.Replace(sw, "%", "A, B", 1)), other("a/a.go", fourMore), []string{"TestF"}},
 		{"a quarter of four", both(strings.Replace(sw, "%", "A", 1)), other("a/a.go", fourMore), nil},
 		{"a quarter of four, three new", both(strings.Replace(sw, "%", "A", 1)), other("a/a.go", strings.Replace(four, "\tD\n", "\tD\n\tE\n\tG\n\tH\n", 1)), nil},

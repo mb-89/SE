@@ -5,7 +5,7 @@ B, C and D are off.
 
 ## The count
 
-Counted over the last 25 commits on main, before the last repair of the rule for new constants (S3d). No test ran for it. SE has about 2450 tests.
+Counted over the last 25 commits on main. No test ran for it. SE has about 2450 tests.
 
 | Way | What it is | Sum | Median | MOD1.12 | A change of comments |
 |---|---|---|---|---|---|

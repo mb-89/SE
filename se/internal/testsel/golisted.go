@@ -204,8 +204,9 @@ func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[st
 	return g, nil
 }
 
-// withNames gives g with what the Go files changed use now. Without their types a method counts by its name: the hook may
-// name a test too many, and se test reads the types.
+// withNames gives g with what the Go files changed use now. Without their types a method counts by its name, and a constant
+// has the type that its line names; the switches and lists are those of the listing. So the hook may name a test too many,
+// or miss one that a new constant touches. se test reads the types.
 func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *graph {
 	out := *g
 	out.ids, out.keys, out.uses, out.in = maps.Clone(g.ids), slices.Clone(g.keys), slices.Clone(g.uses), maps.Clone(g.in)
