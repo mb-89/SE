@@ -153,6 +153,129 @@ func TestTheHubHoldsTheSocketOfTheDoor(t *testing.T) {
 	stop()
 }
 
+// failing starts nothing, as for a program whose file went.
+type failing struct{}
+
+func (failing) Start(string, []string, map[string]string, func(int, string)) (sio.Proc, error) {
+	return nil, os.ErrNotExist
+}
+
+// killable is a program that the hub can end.
+type killable struct{ killed chan struct{} }
+
+func (k killable) Kill() { close(k.killed) }
+
+// ending starts one killable program.
+type ending struct {
+	proc   killable
+	exited chan func(int, string)
+}
+
+func (e ending) Start(_ string, _ []string, _ map[string]string, exited func(int, string)) (sio.Proc, error) {
+	e.exited <- exited
+	return e.proc, nil
+}
+
+// holding gives the hub's side of a door whose program runs on procs, in a run folder of its own, and the config of its door.
+func holding(t *testing.T, procs func() sio.Procs) (*Held, func() Config) {
+	t.Helper()
+	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
+	h := Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
+		Modules: func(*os.File) sio.Procs { return procs() }}, nil)
+	t.Cleanup(func() {
+		if f := h.Take(); f != nil {
+			_ = f.Close()
+		}
+	})
+	return h, func() Config {
+		b, err := os.ReadFile(filepath.Join(env[HubDirEnv], "hook.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := Decode(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+}
+
+// MOD1.12, DEC-3b: the hub does not try again after a program that does not start. So the port closes, also when the
+// program before it ended a moment ago: else each hook waits in vain for as long as the hub runs.
+func TestThePortClosesWhenTheProgramDoesNotStart(t *testing.T) {
+	first := ending{killable{make(chan struct{})}, make(chan func(int, string), 1)}
+	procs := sio.Procs(first)
+	h, config := holding(t, func() sio.Procs { return procs })
+	if _, err := h.Start("se", nil, nil, func(int, string) {}); err != nil {
+		t.Fatal(err)
+	}
+	(<-first.exited)(1, "it crashed")
+	procs = failing{}
+	if _, err := h.Start("se", nil, nil, func(int, string) {}); err == nil {
+		t.Fatal("a program that does not start gives no error")
+	}
+	for end := time.Now().Add(3 * awayFor); Answers(config().Port); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the port stays open with no program behind it")
+		}
+	}
+}
+
+// MOD1.12: a hub that ends its program hands the socket over next, and saves its values before that. The hooks that wait
+// are not lost when this takes longer than awayFor.
+func TestTheSocketOutlastsASlowHandover(t *testing.T) {
+	e := ending{killable{make(chan struct{})}, make(chan func(int, string), 1)}
+	h, config := holding(t, func() sio.Procs { return e })
+	p, err := h.Start("se", nil, nil, func(int, string) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Kill()
+	<-e.proc.killed
+	(<-e.exited)(1, "killed")
+	time.Sleep(awayFor + 200*time.Millisecond)
+	if !Answers(config().Port) {
+		t.Error("the socket closed before the hub gave it away")
+	}
+}
+
+// MOD1.12: on Windows a socket stays tied to a program that crashed, and no other program can serve it. The hub then opens
+// a new one on the same port before it starts the next program.
+func TestACrashThatTiesTheSocketGetsANewOne(t *testing.T) {
+	got := make(chan started, 2)
+	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
+	h := Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
+		Modules: func(door *os.File) sio.Procs { return starter{door, got} }}, nil)
+	h.ties = true
+	again := func(int, string) { // as the supervisor does: it starts the next program in the word of the end
+		if _, err := h.Start("se", nil, nil, func(int, string) {}); err != nil {
+			t.Error(err)
+		}
+	}
+	if _, err := h.Start("se", nil, nil, again); err != nil {
+		t.Fatal(err)
+	}
+	first := <-got
+	first.exited(2, "it crashed")
+	second := <-got
+	if second.door == nil || second.door == first.door {
+		t.Fatalf("the next program got the socket %v; want a new one", second.door)
+	}
+	stop := second.serve(t, env, "second")
+	defer stop()
+	b, err := os.ReadFile(filepath.Join(env[HubDirEnv], "hook.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := Decode(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a, err := hookTo(c); err != nil || a != `"second"` {
+		t.Errorf("a hook after the crash: %q %v; want the answer of the second", a, err)
+	}
+}
+
 // hookTo posts a hook to the door of c and gives the body of the answer.
 func hookTo(c Config) (string, error) {
 	h := http.Header{}

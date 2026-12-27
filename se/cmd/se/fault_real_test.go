@@ -394,6 +394,8 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	kill(t, host)
 	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
+	// The door and the sentinel run there too (MOD1.12), on the port that they had.
+	r.until("a hook is checked after the crash", 5*time.Second, func() bool { return r.hook() == "deny" })
 }
 
 // The call that starts the hub may come from an agent that joined another workspace. The hub serves every workspace, so

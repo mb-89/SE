@@ -310,7 +310,7 @@ install:
 sedoc:
   element: Documents
   io: [se-documents]
-  note: the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)
+  note: the write gate of SE documents; its part in the module host answers in each workspace (SET1.1)
   ports:
     create: answer request answer
     patch: answer request answer
