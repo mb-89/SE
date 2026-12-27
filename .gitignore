@@ -5,6 +5,9 @@ __pycache__/
 !/.se/calibration.yaml
 !/.se/frozen/
 
+# what pytest-testmon keeps of its last run
+.testmondata*
+
 # Go test binaries (go test -c)
 *.test
 /se/se

@@ -136,6 +136,14 @@ func goReach(x sio.IO, changed []string) bool {
 	})
 }
 
+// hasGo says whether the repository has a Go module.
+func hasGo(x sio.IO, changed []string) bool {
+	return slices.ContainsFunc(goModules(x, changed), func(m string) bool {
+		_, err := x.Files.Read(path.Join(m, "go.mod"))
+		return err == nil
+	})
+}
+
 // goTest is one test function (a Test, a Fuzz function, or an Example with an output): its package, name, file and line, and whether its file is suite-only (C6).
 type goTest struct {
 	pkg, name, file string

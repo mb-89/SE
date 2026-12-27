@@ -32,15 +32,16 @@ func testFile(x sio.IO, p string) bool {
 }
 
 // ranNothing gives the start of the first line of a run in which no test ran although the project has some; "" for every
-// other run. The languages that SE could not run stand at the end of that line (silent).
-func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
+// other run. The languages that SE could not run stand at the end of that line (silent). since is the commit that the run
+// compared with, as the caller wrote it.
+func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string, since string) string {
 	switch {
 	case o.silent() != "" || len(o.OverTime) > 0 || o.Passed+o.Failed > 0 || o.stillPassed() != "" || !o.any(x, changed):
 		return ""
 	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "
 	case len(changed) == 0 && ask.All:
-		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test <test file> runs the tests of a file; "
+		return "NO TEST RAN: no file changed since " + since + ", and se test takes what a change touches; se test <test file> runs the tests of a file; "
 	case ask.All && !slices.Contains(o.reasons(), ReasonSuiteOnly):
 		return "NO TEST RAN: the change touches no test; "
 	case foldersOnly(x, ask) && !slices.Contains(o.reasons(), ReasonSuiteOnly):
@@ -100,7 +101,7 @@ func (o Outcome) files(x sio.IO, changed []string, lang string) bool {
 // exit gives the exit code of a run with no failed test, with tests.exit on.
 func (o Outcome) exit(x sio.IO, ask Ask, changed []string) int {
 	switch {
-	case len(o.failed) > 0 || o.ranNothing(x, ask, changed) != "":
+	case len(o.failed) > 0 || o.ranNothing(x, ask, changed, "") != "":
 		return exitNotRun
 	case slices.ContainsFunc(o.none, func(l string) bool { return o.files(x, changed, l) }):
 		return exitNotRun

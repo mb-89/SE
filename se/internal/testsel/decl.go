@@ -7,6 +7,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/printer"
+	"go/scanner"
 	"go/token"
 	"io"
 	"maps"
@@ -516,4 +517,47 @@ func readsOf(p string, b []byte) []string {
 		}
 	}
 	return out
+}
+
+// codeComment is a comment that is more than one: go, a tool or SE reads it, or go test compares it (the output of an example).
+var codeComment = regexp.MustCompile(`(?i)^//[a-z0-9]+:[a-z0-9]|^//(?:line|export|extern) |^//\s*(?:\+build|se:)|^/\*line |^// Code generated `)
+
+// exampleOutput starts the output of an example: go test compares each line of it.
+var exampleOutput = regexp.MustCompile(`(?i)^/[/*]\s*(?:unordered\s+)?output:`)
+
+// sameCode says whether two texts of a Go file differ at most in comments, spaces and line ends. In doubt they do not: so in
+// a file with cgo, whose C code stands in a comment.
+func sameCode(old, now []byte) bool {
+	a, ok := codeTokens(old)
+	b, too := codeTokens(now)
+	return ok && too && slices.Equal(a, b)
+}
+
+// codeTokens gives the tokens of a Go file, with the comments that are code; false when it does not read, or has cgo.
+func codeTokens(text []byte) (out []string, ok bool) {
+	var s scanner.Scanner
+	fset := token.NewFileSet()
+	s.Init(fset.AddFile("", fset.Base(), len(text)), text, func(token.Position, string) {}, scanner.ScanComments)
+	output := false // in the comment of an example, each line after "Output:" counts
+	for {
+		_, t, lit := s.Scan()
+		switch {
+		case t == token.EOF:
+			return out, s.ErrorCount == 0
+		case t == token.COMMENT:
+			output = output || exampleOutput.MatchString(lit)
+			if output || codeComment.MatchString(lit) {
+				out = append(out, lit)
+			}
+			continue
+		case t == token.SEMICOLON:
+			lit = "" // one that stands there, or the end of a line
+		case t == token.STRING && lit == `"C"`:
+			return nil, false
+		case (t == token.RPAREN || t == token.RBRACE) && len(out) > 0 && out[len(out)-1] == ";":
+			out = out[:len(out)-1] // a line end before it
+		}
+		output = output && t == token.SEMICOLON
+		out = append(out, t.String()+lit)
+	}
 }
