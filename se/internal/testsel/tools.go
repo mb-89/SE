@@ -13,6 +13,56 @@ import (
 	sio "se/internal/io"
 )
 
+// named gives the adapter of a tool that finds the touched tests itself, for an ask with names: the tool's own selection
+// narrows the folders, and the files and test ids run, changed or not (Ask).
+func named(tool adapter) adapter {
+	return func(x sio.IO, s selection) (ran, error) {
+		files, folders := filesOf(x, s.ask)
+		if !s.all || len(folders) == 0 {
+			return tool(x, s)
+		}
+		s.all, s.ask = false, Ask{Names: folders}
+		out, err := tool(x, s)
+		if len(files) == 0 {
+			return out, err
+		}
+		s.all, s.ask = true, Ask{Names: files}
+		more, no := tool(x, s) // the files run also when the tool cannot select in the folders
+		err = errors.Join(err, no)
+		out.tests = slices.DeleteFunc(out.tests, func(t Result) bool { return more.has(t.ID) })
+		more.total = max(more.total, out.total) // both can know the same tests
+		out.total = 0
+		out.add(more)
+		return out, err
+	}
+}
+
+// filesOf gives the names of the ask that are files of the project or tests in one, and the others, which are folders.
+func filesOf(x sio.IO, a Ask) (files, folders []string) {
+	for _, n := range a.Names {
+		file, _, _ := strings.Cut(n, "::")
+		if _, err := x.Files.Read(file); err == nil {
+			files = append(files, n)
+		} else {
+			folders = append(folders, n)
+		}
+	}
+	return files, folders
+}
+
+// foldersOnly says whether the ask names folders and no file.
+func foldersOnly(x sio.IO, a Ask) bool {
+	files, folders := filesOf(x, a)
+	return len(files) == 0 && len(folders) > 0
+}
+
+// hasNamed says whether the name stands for a test file of a tool that names only the tests that it ran.
+func hasNamed(x sio.IO, name string, changed []string) bool {
+	return slices.ContainsFunc([]string{"python", "javascript"}, func(l string) bool {
+		return foldersOnly(x, Ask{Names: []string{name}}) && hasTests(x, selection{ask: Ask{Names: []string{name}}, changed: changed}, l)
+	})
+}
+
 // pyTests is the Python adapter (C19 standard: pytest-testmon 2.x). testmon keeps its own selection key: it runs the
 // tests whose code changed since its last run. Every test runs with plain pytest. The ids are pytest's node ids.
 func pyTests(x sio.IO, s selection) (ran, error) {
@@ -20,7 +70,7 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	if !s.all {
 		args = append([]string{"--testmon"}, args...)
 	}
-	names, ok := askedFor(s.ask, "python")
+	names, ok := askedFor(x, s.ask, "python")
 	if !ok {
 		return ran{}, nil
 	}
@@ -38,7 +88,7 @@ func pytestStopped(r sio.Result, err error) error {
 	case err != nil:
 		return err
 	case r.Exit == 4 && strings.Contains(r.Stderr, "unrecognized arguments: --testmon"):
-		return fmt.Errorf("pytest-testmon %w; remedy: se test --all runs every test without it; or pip install pytest-testmon", sio.ErrNotInstalled)
+		return fmt.Errorf("pytest-testmon %w; remedy: pip install pytest-testmon; or se test <file> runs the tests of a file without it", sio.ErrNotInstalled)
 	case r.Exit != 0 && r.Exit != 1 && r.Exit != 5: // 1: tests failed, 5: no test
 		said := lastLine(r.Stdout + "\n" + r.Stderr)
 		if m := pytestError.FindStringSubmatch(r.Stdout + "\n" + r.Stderr); m != nil { // it could not load the tests
@@ -92,12 +142,32 @@ func unnamed(tool string, exit int, printed string, out ran) error {
 // files changed since the base commit. The ids are "<test file>::<full name>".
 func jestTests(x sio.IO, s selection) (ran, error) {
 	args := []string{"--ci", "--json", "--passWithNoTests"}
-	if !s.all {
-		args = append(args, "--changedSince="+s.base)
-	}
-	names, ok := askedFor(s.ask, "javascript")
+	names, ok := askedFor(x, s.ask, "javascript")
 	if !ok {
 		return ran{}, nil
+	}
+	switch {
+	case s.all:
+	case len(names) == 0:
+		args = append(args, "--changedSince="+s.base)
+	default: // Jest leaves out --changedSince when it gets a path too: it lists the files first, and SE takes those of the names
+		r, err := runJest(x, "--ci", "--listTests", "--passWithNoTests", "--changedSince="+s.base)
+		if err != nil {
+			return ran{}, err
+		}
+		if r.Exit != 0 {
+			return ran{}, fmt.Errorf("jest stopped with exit %d: %s", r.Exit, lastLine(r.Stderr))
+		}
+		ask := Ask{Names: names}
+		names = nil
+		for _, f := range strings.Split(r.Stdout, "\n") {
+			if p, err := x.Files.Rel(strings.TrimSpace(f)); language(p) != "" && err == nil && ask.Wants(p) {
+				names = append(names, p)
+			}
+		}
+		if len(names) == 0 {
+			return ran{}, nil
+		}
 	}
 	for _, n := range names { // Jest takes test path patterns: a file or a folder, not a test name
 		n, _, _ = strings.Cut(n, "::")
@@ -190,17 +260,29 @@ func lastLine(s string) string {
 	return strings.TrimSpace(ls[len(ls)-1])
 }
 
+// isFolder says whether the name is one of a folder: the top one, one that is there, or a name with no suffix.
+func isFolder(x sio.IO, n string) bool {
+	if n = path.Clean(n); n == "." || path.Ext(n) == "" {
+		return true
+	}
+	if _, err := x.Files.Read(n); err == nil {
+		return false
+	}
+	in, err := x.Files.List(n)
+	return err == nil && len(in) > 0
+}
+
 // askedFor gives the names of the ask that a runner of the language lang takes (CK3.1 S9: the tool's own selection
 // is the touched set; the names narrow it): folders, and files and test ids of that language. An ask for all gives
 // none; false when the ask names nothing of the language, so its runner does not run.
-func askedFor(a Ask, lang string) ([]string, bool) {
+func askedFor(x sio.IO, a Ask, lang string) ([]string, bool) {
 	if a.All || len(a.Names) == 0 {
 		return nil, true
 	}
 	var out []string
 	for _, n := range a.Names {
 		file, _, _ := strings.Cut(n, "::")
-		if l := language(file); l == lang || l == "" && path.Ext(file) == "" {
+		if l := language(file); l == lang || l == "" && isFolder(x, file) {
 			out = append(out, n)
 		}
 	}

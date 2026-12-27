@@ -49,9 +49,13 @@ It runs at releases and at overhauls, as every agent run does. It has a ceiling 
 so. In between, the recorded walks of the same stories run for free. They prove SE's side: the hooks, the tools, the files
 and the answers. They do not prove what an agent makes of SE's guidance: only a replay shows that.
 
-To start it: `SE_REAL=1 SE_REPLAY=1 SE_REPLAY_DOLLARS=<ceiling> SE_REAL_MODEL=<session> SE_REPLAY_PEOPLE=<person and judge>
-SE_TRANSCRIPTS=<folder> GOFLAGS=-timeout=90m se test se/tests/stories/replay_test.go::TestReplayTheLearningPath`. The
-folder then holds the table and the words of each story.
+To start it:
+
+```sh
+SE_REAL=1 SE_PAID=1 SE_REPLAY=1 SE_REPLAY_DOLLARS=<ceiling> SE_REAL_MODEL=<session> SE_REPLAY_PEOPLE=<person and judge> SE_TRANSCRIPTS=<folder> GOFLAGS=-timeout=90m se test se/tests/stories/replay_test.go::TestReplayTheLearningPath
+```
+
+The folder then holds the table and the words of each story.
 
 ## Where it may run
 

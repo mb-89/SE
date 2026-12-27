@@ -24,17 +24,22 @@ type command []word
 // line is a shell line split into simple commands, and what the split saw outside any command.
 type line struct {
 	commands []command
+	maybe    []bool // of each command: Simple.Maybe
 	simple   []Simple
 	heredoc  bool // a `<<` here-document
 }
 
 // Simple is one simple command of a shell line: its raw words (quotes kept) and the raw targets of its redirects that
-// write; Ends gives where each word ends in the line (in runes). A mark of a subshell has no words: Sub is 1 where a
+// write, with the operator of each (`>`, `>>`); Ends gives where each word ends in the line (in runes); Bodies are its
+// here-documents; Piped says that the next command reads its output. Maybe: it stands in a branch of a case, or in a
+// function that no other command of the line calls, so nobody knows whether it runs. A mark of a subshell has no words: Sub is 1 where a
 // subshell starts, -1 where it ends.
 type Simple struct {
 	Words, Redirects []string
+	Ops, Bodies      []string
 	Ends             []int
 	Sub              int
+	Piped, Maybe     bool
 }
 
 // Split gives the simple commands of a line of bash as they are written.
@@ -63,6 +68,8 @@ func lex(s string, ps bool) (line, error) {
 		i       int
 		inWord  bool
 		pending []delimiter
+		readers []int // per pending here-document: the place in simple of the command that reads it
+		in      blocks
 	)
 	rs := []rune(s)
 	end := func() {
@@ -78,7 +85,7 @@ func lex(s string, ps bool) (line, error) {
 			cur = append(cur, w)
 		default:
 			if op[0] != '<' || op == "<>" {
-				raw.Redirects = append(raw.Redirects, text)
+				raw.Redirects, raw.Ops = append(raw.Redirects, text), append(raw.Ops, op)
 			}
 			cur = append(cur, w)
 		}
@@ -89,6 +96,9 @@ func lex(s string, ps bool) (line, error) {
 		end()
 		if len(cur) > 0 {
 			out.commands = append(out.commands, cur)
+			if !ps {
+				in.read(cur, len(out.commands)-1, len(out.simple))
+			}
 		}
 		if len(raw.Words)+len(raw.Redirects) > 0 {
 			out.simple = append(out.simple, raw)
@@ -139,8 +149,8 @@ func lex(s string, ps bool) (line, error) {
 				return out, errUnparsed
 			}
 			if r != '$' && r != '`' {
-				in, _ := lex(string(rs[i+2:j]), ps)
-				out.commands = append(out.commands, in.commands...)
+				inner, _ := lex(string(rs[i+2:j]), ps)
+				out.commands = append(out.commands, inner.commands...)
 			}
 			if _, in, ok := substitution(rs, i, ps); ok && (r == '$' || r == '`') && in != "" {
 				w.subs = append(w.subs, in)
@@ -157,9 +167,13 @@ func lex(s string, ps bool) (line, error) {
 			i = j
 		case !ps && r == '(' && !inWord && arithmetic(rs, i):
 			i, _ = closing(rs, i, ps)
-		case !ps && inTest(cur) && strings.ContainsRune("()<>|&", r): // [[ a < b && (c || d) ]]
+		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur): // [[ a < b && (c || d) ]]
 			b.WriteRune(r)
 			inWord = true
+		case ps && r == '<' && i+1 < len(rs) && rs[i+1] == '#': // a comment of PowerShell: <# ... #>
+			end()
+			for i += 3; i < len(rs) && !(rs[i-1] == '#' && rs[i] == '>'); i++ {
+			}
 		case r == '#' && !inWord:
 			for i+1 < len(rs) && rs[i+1] != '\n' {
 				i++
@@ -171,7 +185,7 @@ func lex(s string, ps bool) (line, error) {
 			out.heredoc = true
 			var d delimiter
 			d, i = heredoc(rs, i)
-			pending = append(pending, d)
+			pending, readers = append(pending, d), append(readers, len(out.simple))
 		case r == '<' || r == '>' || !ps && r == '&' && i+1 < len(rs) && rs[i+1] == '>':
 			if text := b.String(); inWord && strings.Trim(text, "0123456789") == "" || ps && text == "*" {
 				b.Reset() // the stream number of `2>`
@@ -190,11 +204,31 @@ func lex(s string, ps bool) (line, error) {
 			flush()
 			switch r {
 			case '\n':
-				i = skipBodies(rs, i, pending)
-				pending = nil
+				var bodies [][2]int
+				bodies, i = skipBodies(rs, i, pending)
+				for n, at := range readers {
+					if at < len(out.simple) {
+						out.simple[at].Bodies = append(out.simple[at].Bodies, string(rs[bodies[n][0]:bodies[n][1]]))
+					}
+				}
+				pending, readers = nil, nil
+			case '|':
+				if n := len(out.simple); n > 0 && !(i+1 < len(rs) && rs[i+1] == '|') && rs[i-1] != '|' {
+					out.simple[n-1].Piped = true
+				}
 			case '(':
+				switch {
+				case ps:
+				case i+1 < len(rs) && rs[i+1] == ')' && len(out.commands) > 0:
+					in.defines(out.commands)
+				default:
+					in.enter(&block{kind: "("})
+				}
 				out.simple = append(out.simple, Simple{Sub: 1})
 			case ')':
+				if !ps && in.in != nil && in.in.kind == "(" { // else it ends a pattern of a case, or the () of a function
+					in.leave("(")
+				}
 				out.simple = append(out.simple, Simple{Sub: -1})
 			}
 		default:
@@ -203,7 +237,172 @@ func lex(s string, ps bool) (line, error) {
 		}
 	}
 	flush()
+	in.mark(&out)
 	return out, nil
+}
+
+// blocks reads the blocks of a line of bash that may not run: the branches of each case, and the functions. It looks at
+// each command and each block once or twice, whatever they hold: the guard has little time.
+type blocks struct {
+	top, in *block // the line itself, and the block that is open
+	name    string // the function whose body comes next
+	last    *found // the last command that read kept, with its block
+	defs    map[string][]*block
+	open    map[string]int // the open blocks of each kind
+}
+
+// block is a branch of a case, a group, a subshell, or a function with one of the last two as its body.
+type block struct {
+	kind  string // the word that opens it: case, { or (
+	fn    string // the function whose body it is, "" for none
+	up    *block
+	inner []*block
+	held  []*found
+	runs  bool
+}
+
+// found is a command in a block: its places in commands and in simple, and the programs that it starts.
+type found struct {
+	command, simple int
+	calls           []string
+}
+
+// enter opens a block in the open one: the body of the function whose name came before.
+func (b *blocks) enter(n *block) {
+	b.start()
+	n.fn, b.name = b.name, ""
+	b.open[n.kind]++
+	n.up, b.in.inner = b.in, append(b.in.inner, n)
+	if n.fn != "" {
+		b.defs[n.fn] = append(b.defs[n.fn], n)
+	}
+	b.in = n
+}
+
+// leave closes the open block of the kind, and what is open in it. With none open it does nothing.
+func (b *blocks) leave(kind string) {
+	b.start()
+	for at := b.in; b.open[kind] > 0; at = at.up {
+		b.open[at.kind]--
+		if b.in = at.up; at.kind == kind {
+			return
+		}
+	}
+}
+
+// start makes the block of the line itself.
+func (b *blocks) start() {
+	if b.top == nil {
+		b.top, b.defs, b.open = &block{}, map[string][]*block{}, map[string]int{}
+		b.in = b.top
+	}
+}
+
+// keep keeps the command f in the open block.
+func (b *blocks) keep(f found) {
+	b.start()
+	b.last, b.in.held = &f, append(b.in.held, &f)
+}
+
+// defines takes the last command as the name of a function: name (). That command starts no program.
+func (b *blocks) defines(cs []command) {
+	n := len(cs)
+	if n == 0 {
+		return
+	}
+	b.name = cs[n-1][len(cs[n-1])-1].text
+	if b.last != nil && b.last.command == n-1 {
+		b.last.calls = nil
+	}
+}
+
+// read reads the command c, whose places in commands and in simple are given.
+func (b *blocks) read(c command, at, simple int) {
+	for i := 0; i < len(c); i++ {
+		switch w := c[i].text; {
+		case c[i].quoted:
+		case w == "function" && i+1 < len(c):
+			i++
+			b.name = c[i].text
+			continue
+		case w == "{":
+			b.enter(&block{kind: w})
+			continue
+		case w == "}":
+			b.leave("{")
+			continue
+		case w == "esac":
+			b.leave("case")
+			continue
+		case Opening([]string{w}) > 0:
+			continue
+		case w == "case":
+			b.keep(found{command: at, simple: simple})
+			b.enter(&block{kind: w})
+			return
+		}
+		f := found{command: at, simple: simple}
+		for n := i; n < len(c); n++ {
+			for _, in := range c[n].subs { // x=$(check) starts check
+				if ws := strings.Fields(in); len(ws) > 0 {
+					f.calls = append(f.calls, ws[0])
+				}
+			}
+		}
+		for n := i; n < len(c); n++ {
+			if !assignment(c[n]) {
+				f.calls = append(f.calls, c[n].text)
+				break
+			}
+		}
+		b.keep(f)
+		return
+	}
+}
+
+// mark marks the commands of the line that may not run. A function runs when a command that runs calls it.
+func (b *blocks) mark(l *line) {
+	l.maybe = make([]bool, len(l.commands))
+	b.start()
+	called := map[string]bool{}
+	for next := []*block{b.top}; len(next) > 0; {
+		n := next[len(next)-1]
+		next = next[:len(next)-1]
+		if n.runs {
+			continue
+		}
+		n.runs = true
+		for _, in := range n.inner {
+			if in.kind != "case" && (in.fn == "" || called[in.fn]) {
+				next = append(next, in)
+			}
+		}
+		for _, f := range n.held {
+			for _, c := range f.calls {
+				if called[c] {
+					continue
+				}
+				called[c] = true
+				for _, d := range b.defs[c] {
+					if d.up.runs {
+						next = append(next, d)
+					}
+				}
+			}
+		}
+	}
+	for next := []*block{b.top}; len(next) > 0; {
+		n := next[len(next)-1]
+		next = append(next[:len(next)-1], n.inner...)
+		for _, f := range n.held {
+			if !n.runs {
+				l.maybe[f.command] = true
+				if f.simple < len(l.simple) {
+					l.simple[f.simple].Maybe = true
+				}
+			}
+		}
+	}
 }
 
 // single reads a single-quoted part that starts at i into b and gives the index of its closing quote. In PowerShell
@@ -339,7 +538,7 @@ func closing(rs []rune, i int, ps bool) (int, bool) {
 			d, j = heredoc(rs, j)
 			pending = append(pending, d)
 		case r == '\n':
-			j = skipBodies(rs, j, pending)
+			_, j = skipBodies(rs, j, pending)
 			pending = nil
 		case r == '(':
 			depth++
@@ -423,10 +622,14 @@ type delimiter struct {
 	tabs bool
 }
 
-// skipBodies skips the bodies of the here-documents ds that start after the line break at i, and gives the index
-// of the line break that ends the last one (or the end of the line). Ported from se/internal/checks/shell.go.
-func skipBodies(rs []rune, i int, ds []delimiter) int {
-	for _, d := range ds {
+// skipBodies skips the bodies of the here-documents ds that start after the line break at i, and gives where each body
+// starts and ends, and the index of the line break that ends the last one (or the end of the line). Ported from
+// se/internal/checks/shell.go.
+func skipBodies(rs []rune, i int, ds []delimiter) ([][2]int, int) {
+	bodies := make([][2]int, len(ds))
+	for n, d := range ds {
+		from := min(i+1, len(rs))
+		bodies[n] = [2]int{from, from}
 		for i < len(rs) {
 			j := i + 1
 			for j < len(rs) && rs[j] != '\n' {
@@ -440,9 +643,10 @@ func skipBodies(rs []rune, i int, ds []delimiter) int {
 			if l == d.word {
 				break
 			}
+			bodies[n][1] = min(j+1, len(rs))
 		}
 	}
-	return i
+	return bodies, i
 }
 
 // arithmetic says whether the (( )) of a calculation or of a for loop starts at i: it runs no command.

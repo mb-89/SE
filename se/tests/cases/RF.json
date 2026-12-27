@@ -3191,7 +3191,7 @@
     {
      "file": {
       "path": "calc/calc.go",
-      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
      }
     },
     {
@@ -3202,7 +3202,7 @@
       "tool_name": "Write",
       "tool_input": {
        "file_path": "{root}/calc/calc.go",
-       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
       },
       "tool_use_id": "toolu_test",
       "tool_response": {
@@ -3796,7 +3796,7 @@
     {
      "file": {
       "path": "a/a.go",
-      "text": "package a\n\n// A is one.\nfunc A() int { return 1 }\n"
+      "text": "package a\n\n// A is one.\nfunc A() int { return 2 - 1 }\n"
      }
     },
     {
@@ -3888,13 +3888,7 @@
   "run": {
    "steps": [
     {
-     "file": {
-      "path": "go.mod",
-      "text": "module demo\n\ngo 1.22\n\n// changed: touches every package (CK3.1)\n"
-     }
-    },
-    {
-     "cmd": "se test --all"
+     "cmd": "se test help/contract_test.go"
     },
     {
      "file": {
@@ -3981,7 +3975,7 @@
    {
     "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     }
    }
   ],
@@ -3993,7 +3987,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/calc/calc.go",
-     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     },
     "tool_use_id": "toolu_test",
     "tool_response": {
@@ -4071,7 +4065,7 @@
    {
     "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     }
    }
   ],
@@ -4083,7 +4077,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/calc/calc.go",
-     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     },
     "tool_use_id": "toolu_test",
     "tool_response": {

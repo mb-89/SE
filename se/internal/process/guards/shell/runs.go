@@ -34,9 +34,17 @@ func Runs(line string, pwsh bool, env map[string]string) ([]Run, error) {
 	return rd.out, rd.err
 }
 
+// Sure is Runs without the commands that may not run (Simple.Maybe): for a script, whose arguments nobody knows.
+func Sure(script string, pwsh bool, env map[string]string) ([]Run, error) {
+	rd := reader{ps: pwsh, env: env, turns: map[string][]word{}, sure: true}
+	rd.line(script, map[string]string{}, 0)
+	return rd.out, rd.err
+}
+
 // reader reads a line into its runs.
 type reader struct {
 	ps    bool
+	sure  bool // leave out what may not run
 	env   map[string]string
 	turns map[string][]word // the values of the variable of each loop
 	out   []Run
@@ -54,7 +62,10 @@ func (rd *reader) line(s string, vars map[string]string, depth int) {
 		rd.err = err
 		return
 	}
-	for _, c := range l.commands {
+	for i, c := range l.commands {
+		if rd.sure && l.maybe[i] {
+			continue
+		}
 		for _, w := range c {
 			for _, in := range w.subs { // the shell runs the substitutions first
 				rd.line(in, maps.Clone(vars), depth+1)
@@ -115,7 +126,9 @@ func (rd *reader) command(c command, vars map[string]string, s string, depth int
 		}
 		was := c[0].text
 		if c = rd.valued(c, local); len(c) > 0 && c[0].text == was {
-			break
+			if n, _ := Launched(wordsOf(c)); n == 0 { // a value may complete what starts the program: uv $R pytest
+				break
+			}
 		}
 	}
 	if len(c) == 0 {
@@ -214,10 +227,58 @@ func Wrapped(args []string) (string, bool) {
 		return "", false
 	case prog == "find":
 		return executed(args)
-	case !slices.Contains(strings.Fields("sh bash zsh dash ksh ash mksh"), prog):
+	case !slices.Contains(shells(), prog):
 		return "", false
 	}
-	c := false
+	a, c := operand(args)
+	return a, c && a != ""
+}
+
+// shells are the shells whose script the guard reads.
+func shells() []string { return []string{"sh", "bash", "zsh", "dash", "ksh", "ash", "mksh"} }
+
+// Script gives the script file that the command args runs, "" for none: that of a shell without -c, of source, of pwsh,
+// or a script that is the program itself. ps: it is PowerShell. An own script counts by its suffix only: a program can be
+// large, and a script file with no suffix stays unread.
+func Script(args []string) (file string, ps bool) {
+	prog := Program(args[0])
+	switch {
+	case prog == "source" || prog == ".":
+		if len(args) > 1 {
+			return args[1], strings.HasSuffix(strings.ToLower(args[1]), ".ps1")
+		}
+	case slices.Contains(shells(), prog):
+		a, c := operand(args)
+		if n := slices.Index(args, a); c || n > 0 && slices.ContainsFunc(args[1:n], noRun) {
+			return "", false
+		}
+		return a, false
+	case prog == "pwsh":
+		for i := 1; i < len(args); i++ {
+			if t := strings.ToLower(args[i]); pwshValued(t) {
+				i++
+			} else if strings.HasSuffix(t, ".ps1") {
+				return args[i], true
+			}
+		}
+	case strings.Contains(args[0], "/"):
+		switch strings.ToLower(path.Ext(args[0])) {
+		case ".sh", ".bash", ".zsh", ".ksh":
+			return args[0], false
+		case ".ps1":
+			return args[0], true
+		}
+	}
+	return "", false
+}
+
+// noRun says whether the option of a shell makes it read a script and run nothing: -n, -xn, or noexec after -o.
+func noRun(o string) bool {
+	return o == "noexec" || strings.HasPrefix(o, "-") && !strings.HasPrefix(o, "--") && strings.Contains(o, "n")
+}
+
+// operand gives the first argument of a shell that is no option, "" for none: its script file, or with c its line (-c).
+func operand(args []string) (a string, c bool) {
 	for i := 1; i < len(args); i++ {
 		a := args[i]
 		switch {
@@ -226,11 +287,14 @@ func Wrapped(args []string) (string, bool) {
 		case strings.HasPrefix(a, "--"):
 		case len(a) > 1 && (a[0] == '-' || a[0] == '+'):
 			c = c || a[0] == '-' && strings.ContainsRune(a, 'c')
+			if strings.HasSuffix(a, "o") || strings.HasSuffix(a, "O") { // -euo pipefail
+				i++
+			}
 		default:
-			return a, c // a script file without -c: the guard cannot read it
+			return a, c
 		}
 	}
-	return "", false
+	return "", c
 }
 
 // executed gives the commands that find runs (-exec, -execdir, -ok, -okdir) as one line.
@@ -274,6 +338,96 @@ func Opening(args []string) int {
 		}
 	}
 	return n
+}
+
+// Launched gives how many words at the start of args only start the program after them: uv run with its options,
+// go tool test2json, and python -m before pytest. 0: none do, or no program that the guard can read follows.
+// dir is the folder that they move it to (uv --directory, go -C), "" for none.
+func Launched(args []string) (n int, dir string) {
+	folder := ""
+	switch prog := Program(args[0]); {
+	case prog == "uv":
+		if n = pastOptions(args, 1, uvShort, uvLong); n >= len(args) || args[n] != "run" {
+			return 0, ""
+		}
+		n, folder = pastOptions(args, n+1, uvShort, uvLong), "--directory"
+	case prog == "go":
+		if n = 1 + GoDir(args[1:]); len(args) < n+2 || args[n] != "tool" || args[n+1] != "test2json" {
+			return 0, ""
+		}
+		n, folder = pastOptions(args, n+2, "p", "p"), "-C"
+	case prog == "py" || strings.HasPrefix(prog, "python"):
+		if n = pastOptions(args, 1, "XWcm", "check-hash-based-pycs"); n >= len(args) || args[n] != "pytest" ||
+			!moduleOption.MatchString(args[n-1]) {
+			return 0, ""
+		}
+	}
+	if n >= len(args) || args[n] == "" || strings.ContainsAny(args[n], "$`\x00") {
+		return 0, ""
+	}
+	for i := 1; i < n && folder != ""; i++ {
+		if name, v, inline := strings.Cut(args[i], "="); name == folder || "-"+folder == name {
+			if dir = v; !inline {
+				dir = args[i+1]
+			}
+		}
+	}
+	return n, dir
+}
+
+// moduleOption is the option of python whose value is the module that runs, alone or after others (-m, -um).
+var moduleOption = regexp.MustCompile(`^-[^-XWcm]*m$`)
+
+// GoDir gives how many words go's own option before its command takes, the folder (-C dir, -C=dir): args are those after go.
+func GoDir(args []string) int {
+	switch {
+	case len(args) == 0:
+		return 0
+	case args[0] == "-C" || args[0] == "--C":
+		return min(2, len(args))
+	case strings.HasPrefix(args[0], "-C=") || strings.HasPrefix(args[0], "--C="):
+		return 1
+	}
+	return 0
+}
+
+// The options of uv, and of uv run, that take a value: the letters, and the long names.
+const (
+	uvShort = "wifPCp"
+	uvLong  = " extra no-extra group no-group only-group no-editable-package env-file with with-editable with-requirements package " +
+		"python-platform index default-index index-url extra-index-url find-links index-strategy keyring-provider upgrade-package " +
+		"upgrade-group resolution prerelease fork-strategy exclude-newer exclude-newer-package no-sources-package reinstall-package " +
+		"link-mode config-setting config-settings-package no-build-isolation-package no-build-package no-binary-package cache-dir " +
+		"refresh-package python python-preference preview-features color allow-insecure-host directory project config-file "
+)
+
+// pastOptions gives the place of the first word of args from i on that is no option and no value of one: short are the
+// letters of the options with a value, long the names. The m of python stops there: its value is the module that runs. After
+// its c, whose value is code, no program follows: the place is the end.
+func pastOptions(args []string, i int, short, long string) int {
+	for ; i < len(args) && len(args[i]) > 1 && args[i][0] == '-'; i++ {
+		w := args[i]
+		if w == "--" {
+			return i + 1
+		}
+		if strings.HasPrefix(w, "--") {
+			if strings.Contains(long, w[2:]) && slices.Contains(strings.Fields(long), w[2:]) {
+				i++
+			}
+			continue
+		}
+		k := strings.IndexAny(w[1:], short)
+		if k >= 0 && w[k+1] == 'c' {
+			return len(args)
+		}
+		if k >= 0 && k == len(w)-2 {
+			if w[k+1] == 'm' {
+				return i + 1
+			}
+			i++
+		}
+	}
+	return min(i, len(args))
 }
 
 // Looked says whether command only looks for a program (command -v git), and runs none.
