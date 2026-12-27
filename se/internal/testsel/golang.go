@@ -514,7 +514,7 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 const RealVar = "SE_REAL"
 
 // realLimit is the time limit of go for one package in such a run. These tests start git, the hub and a browser, so on a
-// slow machine they need more than the 10 minutes of go. The job "real" of check.yml reads it here.
+// slow machine they need more than the 10 minutes of go. The job "real" of battery.yml reads it here.
 const realLimit = "30m"
 
 // maxPattern is the length of the -run pattern after which the next package gets a `go test` of its own: Windows
