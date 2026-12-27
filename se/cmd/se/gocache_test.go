@@ -42,7 +42,11 @@ func TestTheFilesPortReadsTheCacheOfGo(t *testing.T) {
 			t.Errorf("a write into the cache by %s passes", by)
 		}
 	}
-	for _, d := range []string{filepath.Dir(top), top, "cache"} {
+	link := filepath.Join(far, "link")
+	if err := os.Symlink(filepath.Dir(top), link); err != nil {
+		link = top // no links here
+	}
+	for _, d := range []string{filepath.Dir(top), top, "cache", link} {
 		if got := goCache(map[string]string{"GOCACHE": d}, top); got != nil {
 			t.Errorf("GOCACHE=%s: %q; a folder above the repository is no cache", d, got)
 		}
