@@ -41,6 +41,16 @@ func TestTheStandInHoldsTheFlowTool(t *testing.T) {
 		return strings.TrimSpace(string(out))
 	}
 	run(js, "new")
+	// The issues that the tool names first say what they do, each something else, and the yes of each is for its text.
+	says := map[string]string{}
+	for _, n := range []string{"2558", "2777", "2512"} {
+		got := run("--require", js, "-e", `const ask = (p, then) => require('https').request('https://api.github.com/repos/mb-89/SE/issues/`+n+`' + p, { method: 'GET' }, (r) => r.on('data', (b) => then(JSON.parse(b)))).end();
+			ask('', (i) => ask('/comments', (c) => console.log(c[0].body.includes(require('crypto').createHash('sha256').update(i.body).digest('hex')), /^Outcome: .*$/m.exec(i.body)[0])));`)
+		if other := says[got]; other != "" || !strings.HasPrefix(got, "true Outcome: ") {
+			t.Errorf("issue %s: %s; the same as issue %q", n, got, other)
+		}
+		says[got] = n
+	}
 	if got := run("--require", js, "-e", ask); got != want {
 		t.Errorf("the folder of the flow tool: %s, want %s", got, want)
 	}

@@ -21,15 +21,18 @@ const named = (labels) => labels.split(' ').map((name) => ({ name }));
 
 function made() {
   const state = JSON.parse(load('state.json'));
-  const body = load('work-item.md');
+  const plain = load('work-item.md');
+  const sum = (text) => crypto.createHash('sha256').update(text).digest('hex');
+  // One text for all issues, but the first ones that the tool names say what they do. A yes is for the text of its issue.
+  const text = (i) => (i.outcome ? plain.replace(/^Outcome: .*$/m, () => `Outcome: ${i.outcome}.`) : plain);
   const hub = { writes: [], repos: {}, me: 'session_of_this_chat', archived: [], started: 0 };
   for (const [name, { looks, issues }] of Object.entries(state.repos)) {
     const url = `https://api.github.com/repos/${name}`;
-    const yes = (n) => ({ ...OWNER, id: n, created_at: '2026-12-20T00:00:00Z', body: state.yes });
+    const yes = (i) => ({ ...OWNER, id: i.number, created_at: '2026-12-20T00:00:00Z', body: state.yes.replace(sum(plain), sum(text(i))) });
     hub.repos[name.toLowerCase()] = {
       url, looks,
-      comments: Object.fromEntries(issues.filter((i) => i.labels.includes('se:wait-output')).map((i) => [i.number, [yes(i.number)]])),
-      issues: issues.map((i) => ({ ...OWNER, number: i.number, title: i.title, body, state: 'open', labels: named(i.labels), created_at: '2026-12-20T00:00:00Z', updated_at: i.updated, repository_url: url, waits_on: i.waits_on || [] })),
+      comments: Object.fromEntries(issues.filter((i) => i.labels.includes('se:wait-output')).map((i) => [i.number, [yes(i)]])),
+      issues: issues.map((i) => ({ ...OWNER, number: i.number, title: i.title, body: text(i), state: 'open', labels: named(i.labels), created_at: '2026-12-20T00:00:00Z', updated_at: i.updated, repository_url: url, waits_on: i.waits_on || [] })),
     };
   }
   return hub;
