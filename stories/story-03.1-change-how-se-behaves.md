@@ -73,8 +73,8 @@ it counts once. It names the setting and the value and nothing else, or it is a 
 a tapped answer does not count. With no place named, it holds for this chat, until the chat ends. For the project it
 holds until you change it back.
 
-Some things never go this way: several settings at once, a value of more than one word, and the settings that hold this
-lock or lead around it, such as `guard.settings.files`. For them you type the command.
+Some things never go this way: several settings at once, and a value of more than one word. The settings that hold this
+lock do not either, such as `guard.settings.files`. For all of them you type the command.
 
 This stops a mistake of an agent, and no fraud: the record lies where the agent works.
 

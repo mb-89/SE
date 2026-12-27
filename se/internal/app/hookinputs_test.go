@@ -255,7 +255,7 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 func saidYes(_ string, from int64, line func(int64, string)) (int64, error) {
 	rows := []string{`{"type":"assistant","sessionId":"s","timestamp":"2026-12-27T15:00:00Z","message":{"content":[{"type":"text","text":"` +
 		settings.Question("tests.quiet", 6, settings.FromSession) + `"}]}}`,
-		`{"type":"user","sessionId":"s","timestamp":"2026-12-27T15:01:00Z","sentAtMs":1798383660000,"origin":{"kind":"human"},"turnOrigin":"human","message":{"content":"yes"}}`}
+		`{"type":"user","sessionId":"s","timestamp":"2026-12-27T15:01:00Z","sentAtMs":1798383660000,"origin":{"kind":"human"},"turnOrigin":"human","promptSource":"sdk","message":{"content":"yes"}}`}
 	for i := max(0, int(from)); i < len(rows); i++ {
 		line(int64(i), rows[i])
 	}

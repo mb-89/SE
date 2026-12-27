@@ -39,7 +39,7 @@ func TestAnOrderInTheChatOpensAGuard(t *testing.T) {
 		}
 		event(map[string]any{"hook_event_name": "UserPromptSubmit", "prompt": order})
 		row, err := json.Marshal(map[string]any{"type": "user", "sessionId": "s-1", "timestamp": time.Now().UTC().Format(time.RFC3339Nano),
-			"origin": map[string]any{"kind": origin}, "turnOrigin": "human", "message": map[string]any{"role": "user", "content": order}})
+			"origin": map[string]any{"kind": origin}, "turnOrigin": "human", "promptSource": "sdk", "message": map[string]any{"role": "user", "content": order}})
 		if err == nil {
 			err = os.WriteFile(record, append(row, '\n'), 0o600)
 		}

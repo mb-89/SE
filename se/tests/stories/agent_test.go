@@ -289,7 +289,7 @@ func (a *standIn) Say(t testing.TB, turn int, words string) {
 		t.Fatalf("the walk has no turn %d", turn)
 	}
 	said := a.turns[turn-1]
-	row := map[string]any{"type": "user", "origin": map[string]any{"kind": cmp.Or(said.From, "human")}, "turnOrigin": "human", "sentAtMs": time.Now().UnixMilli() + 1, "message": map[string]any{"role": "user", "content": words}}
+	row := map[string]any{"type": "user", "origin": map[string]any{"kind": cmp.Or(said.From, "human")}, "turnOrigin": "human", "promptSource": "sdk", "sentAtMs": time.Now().UnixMilli() + 1, "message": map[string]any{"role": "user", "content": words}}
 	if said.Early {
 		row["sentAtMs"] = time.Now().Add(-time.Minute).UnixMilli()
 	}
