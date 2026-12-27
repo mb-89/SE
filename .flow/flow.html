@@ -1204,8 +1204,8 @@ details.item[open] > summary .title { font-weight: var(--strong); }
 }
 :is(button, summary, a):where(:not(#docs *)):hover { transition: background var(--quick), border-color var(--quick), color var(--quick); }
 </style>
-<meta name="flow-built" content="2026-12-27T15:42:33Z">
-<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"0bd023eb26","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"streams","usage":"streams","who":"person, dispatcher","says":"Will we make it? For each stream: how many issues are left, the day on which it probably ends by the time that the issues of the last 14 days took, and the days to spare before the deadline; what waits for another stream, and what is held or refused, with why.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"Claims your issue. Another one has it? Then end.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays. With --asks your build waits for a word of the person: the issue goes back to them with your question, and their bless is the yes to what you propose.","json":true},{"name":"joined","usage":"joined \u003cissue>","who":"agent","says":"Hands in again an output that waits for the person, after the newest base was joined into its branch: the next yes is for the new commit, and the person reads which files were joined by hand, and how. It refuses a branch with other new commits.","json":true},{"name":"tested","usage":"tested \u003cissue>","who":"integrator","says":"Runs the project's own test (the setting merge_test) for one blessed output, on the commit that the merge would make, in a clean checkout on this machine, and records on the issue how it ended. The merge takes the output only with a green record of that same commit.","json":true},{"name":"reply","usage":"reply \u003cissue>","who":"agent","says":"Answers the newest comment of the person on an issue that waits for them; without a text it gives the comment and the issue.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"provisional","usage":"provisional","who":"integrator","says":"Brings the shared branch of provisional work up to date, and names what must go into the base first.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: does what the tool can do, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files. A yes with changes counts too: --changes says what became of their words.","json":true},{"name":"words","usage":"words \u003cissue>","who":"integrator","says":"Says what became of the words that the person wrote with their yes to a result: --became for each of them, such as a new issue or a talk; the merge then goes on. With --work they ask for work on this result, and it goes back to a worker.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"changed","usage":"changed \u003cid>...","who":"agent, person","says":"After a change is written in: tells each open issue that rests on it. With what, a requirement, decision or test says something new: the issue gets an open point. A blessed design stays blessed: a comment tells the change to its builder, who decides and says so in the result. With wording, only the words changed: a row in its Versions. Without either it lists the issues.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"red","usage":"red \u003cfile>","who":"agent, person","says":"Runs the tests that the Design of an issue's text brings, in a scratch worktree of the base (--base, else where the checkout left runner_base): each must fail at its own check before anything is built.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Puts the flow into a project, step by step, and says what is left. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
+<meta name="flow-built" content="2026-12-27T16:31:45Z">
+<script type="application/json" id="flow-manifest">{"name":"se-flow","version":"0.1.0","build":"ab2c664de2","loader":1,"serve":{"run":["node","\u003cfile>","serve"],"protocol":"json-lines","request":{"id":"any","cmd":"string","args":["string"],"stdin":"string, optional"},"answer":{"id":"the request's","ok":"boolean","exit":"number","answer":"the --json answer","text":"the text answer","error":"the refusal"}},"commands":[{"name":"how","usage":"how \u003crole>","who":"everyone","says":"The role's steps, from this definition: what the dispatcher, the integrator, a worker or the person does.","json":true},{"name":"template","usage":"template \u003ckind>","who":"person, agent","says":"The template to fill, before any writing.","json":true},{"name":"new","usage":"new \u003ckind> \u003cfile>","who":"person, agent","says":"Checks it like the page form; refused with every missing field at once. With attach, puts a find on an open issue that it fits instead.","json":true},{"name":"pull","usage":"pull --as \u003crole>","who":"person, agent, runner","says":"The next issue for that role and the chapters to deliver, or why there is none. For a review: its questions to the person first, then the choices the worker made.","json":true},{"name":"waiting","usage":"waiting","who":"person, dispatcher, integrator","says":"What waits for the person, most valuable first: each issue's questions, then the choices the worker made. It only lists; the answers are the person's.","json":true},{"name":"streams","usage":"streams","who":"person, dispatcher","says":"Will we make it? For each stream: how many issues are left, the day on which it probably ends by the time that the issues of the last 14 days took, and the days to spare before the deadline; what waits for another stream, and what is held or refused, with why.","json":true},{"name":"claim","usage":"claim \u003cissue>","who":"agent","says":"Claims your issue. Another one has it? Then end.","json":true},{"name":"release","usage":"release \u003cissue>","who":"agent, integrator, person","says":"Ends a claim the tool cannot judge: your own when you stop, or with --owner that of a session you know has ended. A claim of a run that lives stays. With --asks your build waits for a word of the person: the issue goes back to them with your question, and their bless is the yes to what you propose.","json":true},{"name":"joined","usage":"joined \u003cissue>","who":"agent","says":"Hands in again an output that waits for the person, after the newest base was joined into its branch: the next yes is for the new commit, and the person reads which files were joined by hand, and how. It refuses a branch with other new commits.","json":true},{"name":"tested","usage":"tested \u003cissue>","who":"integrator","says":"Runs the project's own test (the setting merge_test) for one blessed output, on the commit that the merge would make, in a clean checkout on this machine, and records on the issue how it ended. The merge takes the output only with a green record of that same commit.","json":true},{"name":"reply","usage":"reply \u003cissue>","who":"agent","says":"Answers the newest comment of the person on an issue that waits for them; without a text it gives the comment and the issue.","json":true},{"name":"end-dead-claims","usage":"end-dead-claims","who":"integrator, person","says":"One look at the claims: ends those of runs that GitHub says have ended, so their issues go back to the queue, and names those it cannot judge, such as a session's.","json":true},{"name":"provisional","usage":"provisional","who":"integrator","says":"Brings the shared branch of provisional work up to date, and names what must go into the base first.","json":true},{"name":"round","usage":"round","who":"integrator","says":"One round of the integrator: does what the tool can do, and answers with what only a session can do: the workers to start, the sessions to look at, and what to tell the person.","json":true},{"name":"calls","usage":"calls","who":"person, agent","says":"Which door of this machine (the commands, the server of an agent, a job) asked GitHub how often in the last hour, how many of the calls cost nothing, and what is left of GitHub's hour.","json":true},{"name":"propose","usage":"propose","who":"integrator","says":"What to start now: for each issue a worker may pull, a session (it may need a person), the batch (a design that is not urgent) or either box, and the starts that follow.","json":true},{"name":"start","usage":"start","who":"integrator","says":"Start the runner for one issue with an ask, and watch it until it runs or start_check_min passes: started, or why not.","json":true},{"name":"close","usage":"close \u003cissue>","who":"integrator","says":"Closes an issue that has the person's yes and whose work the base holds already, with the proof: a commit of the base and its files. A yes with changes counts too: --changes says what became of their words.","json":true},{"name":"words","usage":"words \u003cissue>","who":"integrator","says":"Says what became of the words that the person wrote with their yes to a result: --became for each of them, such as a new issue or a talk; the merge then goes on. With --work they ask for work on this result, and it goes back to a worker.","json":true},{"name":"look","usage":"look \u003cissue>","who":"agent","says":"The second look at a design that says a person would notice nothing: gives the design and what a person sees; with found, writes its word: nothing, seen (the person would notice it), or fix (wrong or weak, and nobody would see it).","json":true},{"name":"retro","usage":"retro","who":"person, dispatcher","says":"How many designs and builds went in by the rule, and which of them the person changed afterwards, with the kind of decision.","json":true},{"name":"watch","usage":"watch","who":"integrator","says":"The state of a run of the runner, by its id or its ask: queued, starting, started, or how it ended (claim-lost, api-closed, sign-in-refused, budget-out, released, stopped, no-sign-in, done).","json":true},{"name":"push","usage":"push \u003cissue> \u003cfile>","who":"person, agent, runner","says":"Checks the chapters of the target state; refused with every gap, and with every point of a refused hand-in or of the issue before that is gone without an answer. A refused push leaves its points on the issue.","json":true},{"name":"bless","usage":"bless \u003cissue>","who":"person","says":"Blesses what waits for the person; with --text, with changes. The comment is the record.","json":true},{"name":"send-back","usage":"send-back \u003cissue>","who":"person","says":"Sends back what waits for the person, with --text and the reason.","json":true},{"name":"park","usage":"park \u003cissue>","who":"person","says":"Parks an issue that waits for the person, or unparks it with --off.","json":true},{"name":"urgent","usage":"urgent \u003cissue>","who":"person","says":"Marks an issue urgent, or takes the mark off with --off.","json":true},{"name":"changed","usage":"changed \u003cid>...","who":"agent, person","says":"After a change is written in: tells each open issue that rests on it. With what, a requirement, decision or test says something new: the issue gets an open point. A blessed design stays blessed: a comment tells the change to its builder, who decides and says so in the result. With wording, only the words changed: a row in its Versions. Without either it lists the issues.","json":true},{"name":"gate","usage":"gate --event \u003cfile>","who":"tool","says":"The gate on writes from outside: undoes a write on an issue that fails its template, and says why.","json":false},{"name":"moves","usage":"moves \u003cissue>","who":"everyone","says":"Where the issue stands, the moves open from there, and who may make each.","json":true},{"name":"help","usage":"help \u003cissue>","who":"everyone","says":"Which filter or key keeps the issue from being pulled now. Without an issue: every command.","json":true},{"name":"settings","usage":"settings","who":"everyone","says":"The settings and where each value comes from: the default or the project's own section.","json":true},{"name":"check","usage":"check \u003cfile>","who":"person, agent, runner","says":"The page's own checks on an issue, before anyone writes it; every problem at once.","json":true},{"name":"red","usage":"red \u003cfile>","who":"agent, person","says":"Runs the tests that the Design of an issue's text brings, in a scratch worktree of the base (--base, else where the checkout left runner_base): each must fail at its own check before anything is built.","json":true},{"name":"flow","usage":"flow","who":"everyone","says":"This definition, as JSON.","json":true},{"name":"run","usage":"run","who":"runner","says":"One run of the runner for one issue (--card): the claim, the sign-in, the agent's acknowledgement, the work, the hand-in. --dry-run says whether it would take the issue and writes nothing.","json":true},{"name":"sweep","usage":"sweep","who":"runner","says":"The issues that are not urgent, in one batch at half the price; each answer is checked, and pushed as soon as it passes. --resume goes on with a sweep that ended before its issues did.","json":true},{"name":"setup","usage":"setup","who":"person","says":"Puts the flow into a project, step by step, and says what is left. --write writes what it names; --sign-in yes or no says whether the project has a Claude sign-in, where setup cannot read it.","json":true},{"name":"platform","usage":"platform","who":"everyone","says":"Looks at each assumption about Claude Code, the Claude API and GitHub: holds, broken or not probed, with what to do. No session, no model call. It ends with an error when one is broken; --strict also when a probe could not run.","json":true},{"name":"manifest","usage":"manifest","who":"tool","says":"The file's manifest, as the loader contract asks: its name, version, commands and the serve protocol.","json":true},{"name":"serve","usage":"serve","who":"tool","says":"Answers requests as JSON lines on standard input and output, one request per line, with the same answers as --json. A project's loader runs it.","json":false},{"name":"mcp","usage":"mcp","who":"tool","says":"The tool as an MCP server on standard input and output: a project's .mcp.json names it, and its agents call the commands as tools. The person's acts are no tools there.","json":false}]}</script>
 <script>document.addEventListener('DOMContentLoaded',function(){var s='*'+'/';var c=[].slice.call(document.childNodes).reverse().filter(function(n){return n.nodeType===8&&n.data.indexOf(s)===0;})[0];if(c)(new Function(c.data.slice(2)))();});</script>
 </head>
 <body data-conn="idle" data-polls="0">
@@ -2966,12 +2966,14 @@ module.exports = {
 // src/template/checks.js; without it, the project's (the setting trace).
 // --card: the file is the new text of that card: everything that push would refuse, from the same function
 // (src/acts.js refusals). It runs no test of a design: `red` does.
+// Lines that start with "warning" say where the person would stumble (the setting voice); they change no exit code.
 // Exit 0: no problem. Exit 1: problems, one per line; do not write. Exit 2: bad input.
 'use strict';
 const C = require('../template/checks.js');
 const kept = require('../template/kept.js');
 const records = require('../template/records.js');
 const template = require('../template/index.js');
+const reader = require('../template/reader.js');
 const acts = require('../acts.js');
 const R = require('../ref.js');
 const blockers = require('../blockers.js');
@@ -3055,7 +3057,8 @@ async function handIn(o) {
   const { request } = require('../node/github-write.js').client({ repo: o.repo });
   const card = acts.cardOf(await request('GET', `issues/${n}`));
   const { to } = acts.transition(card.state, 'push', 'agent');
-  return { number: n, title: card.title, problems: acts.refusals(card, readText(require('fs'), o.files[0]), to, { tests: require('../node/project.js').effective().values.red_tests === 'on', comments: await require('../node/act.js').comments(request, n) }) };
+  const text = readText(require('fs'), o.files[0]);
+  return { text, number: n, title: card.title, problems: acts.refusals(card, text, to, { tests: require('../node/project.js').effective().values.red_tests === 'on', comments: await require('../node/act.js').comments(request, n) }) };
 }
 
 // The files of `where` that are not there, as `new` refuses them; a folder with no repository says nothing.
@@ -3088,7 +3091,8 @@ module.exports = {
       return 2;
     }
     const one = hand || list.length === 1;
-    const results = hand ? [hand] : list.map(([issue, comments, more = []]) => {
+    const { text, ...found } = hand || {};
+    const results = hand ? [found] : list.map(([issue, comments, more = []]) => {
       const out = C.problems(issue, comments, trace).concat(more);
       // A new card: what `new` refuses beside.
       if (issue.number == null && !was && [null, 'backlog'].includes(issue.state)) out.push(...acts.newGaps(issue.body, require('../node/act.js').notAPerson(process.env) ? 'agent' : 'person'), ...missing(issue.body, o));
@@ -3097,11 +3101,15 @@ module.exports = {
       if (one && C.isOpen(issue) && C.ANSWERED[st] && comments === null) out.push('state ' + st + ' needs its comments to check its answer record; remedy: give --comments <file>');
       return { number: issue.number == null ? null : issue.number, title: issue.title || null, problems: out };
     });
+    // Where the person would stumble: for the agent that writes this one, and no problem.
+    const voice = require('../node/project.js').effective().values.voice === 'on';
+    const texts = hand ? [text] : list.map(([issue]) => (C.isOpen(issue) ? issue.body : ''));
+    if (voice && one) results.forEach((r, i) => { const w = reader.warnings(texts[i] || ''); if (w.length) r.warnings = w; });
     if (o.json) console.log(JSON.stringify(one ? results[0] : results, null, 2));
     else {
       for (const r of results) {
         const name = r.number == null && !r.title ? '' : '#' + (r.number != null ? r.number : '?') + (r.title ? ' ' + r.title : '') + ': ';
-        for (const p of r.problems) console.log(name + p);
+        for (const p of [...r.problems, ...(r.warnings || []).map((x) => 'warning: ' + x)]) console.log(name + p);
       }
     }
     return results.some((r) => r.problems.length) ? 1 : 0;
@@ -3442,17 +3450,19 @@ const { called } = require('../named.js');
 const act = require('../node/act.js');
 const acts = require('../acts.js');
 const rule = require('../design-rule.js');
+const reader = require('../template/reader.js');
 const project = require('../node/project.js');
 const { client } = require('../node/github-write.js');
 const { CARD } = require('../node/cli-args.js');
 
 const refuse = (cause, expected, remedy) => new Error(`${cause}; expected ${expected}; remedy: ${remedy}`);
 
+const READS = 'First read as the owner, on a phone, and only what stands in "reads": can you say in one sentence what they decide and what their yes does, and in one what changes for them? Is it one screen of a phone, with no row that they answered already? Is each question answered with nothing else open, and is each choice one that they would notice? Write the two sentences into the evidence. You cannot say them, a word there means nothing to somebody who did not follow the work, or a choice is only the builder\'s: fix, with the place and what is missing. Then read the whole issue for one thing: a fact that they would be angry to learn only later, and that "reads" does not have: an exception to a promise, what the yes really starts, a question that nobody asks them any more. That is a fix too.';
 const SEEN = 'Would the owner notice it? Look for something of the result that a person of the project would see: a page, a text, a command, an output, a document, a rule, how something behaves for them. Think of what it leads to, not only of the files it names. They would, or you doubt it: seen.';
 const FITS = 'Does it still fit? The text can be older than what was decided and built since. Look up each file, command, issue and number that it names, on the base branch: is it there, and is it as the text says? Is an issue that it waits for closed as not planned? Does a comment add or take away work that the text does not have? Then: fix, with the sentence and what overtook it.';
-const GAPS = 'Would a builder have to make something up? Look for each number, limit, unit, format, order and error case that they would choose, for two sentences that contradict, and for a promise that the named functions cannot keep. It counts only where the sources that the design names do not answer it, two careful builders could build different things, and somebody would notice. A small thing that is easy to turn round, such as a rare case or the form of a name, is no gap: the builder chooses, and the person reads the choice. Else: fix, with the sentence, what two builders would do, and the value that you would set.';
+const GAPS = 'Would a builder have to make something up? Look for each number, limit, unit, format, order and error case that they would choose, for two sentences that contradict, and for a promise that the named functions cannot keep. It counts only where the sources that the design names do not answer it, two careful builders could build different things, and somebody would notice. A small thing that is easy to turn round, such as a rare case or the form of a name, is no gap: the builder chooses. Else: fix, with the sentence, what two builders would do, and the value that you would set.';
 const RIGHT = 'Would the build be right? A poor name, a wrong idea, a missing case that nobody would see is no matter for the owner: fix, with what would be right. A matter of taste is no fix.';
-const asks = (body) => { const all = rule.claims(body) ? [SEEN, FITS, GAPS, RIGHT] : [FITS, GAPS]; return `${all.length} questions, apart.\n${all.map((q, i) => `${i + 1}. ${q}`).join('\n')}\nAt most three points, the heaviest first. Nothing found is a good answer: say so (nothing), and invent none.`; };
+const asks = (body) => { const all = rule.claims(body) ? [SEEN, FITS, GAPS, RIGHT] : [READS, FITS, GAPS]; return `${all.length} questions, apart.\n${all.map((q, i) => `${i + 1}. ${q}`).join('\n')}\nAt most three points, the heaviest first. Nothing found is a good answer: say so (nothing), and invent none.`; };
 
 module.exports = {
   name: 'look',
@@ -3475,7 +3485,7 @@ module.exports = {
     const { visible } = project.load().values;
     if (!a.found) {
       const { comments } = act.read(card, await act.comments(request, n));
-      const out = { number: n, title: card.title, design: card.body, comments, visible, ask: asks(card.body), then: `look with card ${n}, found (${Object.keys(rule.FOUND).join(', ')}) and evidence` };
+      const out = { number: n, title: card.title, reads: reader.openingOf(card.body) || 'nothing: the Overview has no opening, and it asks nothing', design: card.body, comments, visible, ask: asks(card.body), then: `look with card ${n}, found (${Object.keys(rule.FOUND).join(', ')}) and evidence` };
       console.log(a.json ? JSON.stringify(out, null, 2) : `${called(card)}\n\n${out.ask}\nWhat a person sees here (the setting visible): ${visible || 'nothing is said'}\n\n${card.body}${comments.map((c) => `\n\n--- ${c.by}, ${c.at}\n${c.text}`).join('')}`);
       return 0;
     }
@@ -5233,7 +5243,7 @@ const partOf = (body) => sha256(bless.blessedPart(body, 'input'));
 const FOUND = {
   nothing: ['a person would notice nothing, and it is right', 'it fits what is there, and a builder has nothing to make up'],
   seen: ['a person would notice something', ''],
-  fix: ['a person would notice nothing, and it is wrong or weak', 'something overtook it, or it has a gap'],
+  fix: ['a person would notice nothing, and it is wrong or weak', 'something overtook it, it has a gap, or its text does not tell the person what they decide'],
 };
 const MARK = 'flow:look';
 const LOOK = new RegExp(`^<!-- ${MARK} (\\{.*?\\}) --` + '>');
@@ -23512,6 +23522,7 @@ const RUNNER = [
   { id: 'merge', value: 'on', does: 'on: the tool merges each blessed output by itself, once runner_check is green on it with the newest base (flow-merge). off: somebody merges by hand.' },
   { id: 'bless_frees', value: 'on', does: 'on: where the person blesses a design that says implementation_api: true, its mark with-person was of the design, and the runner may build it. off: the build waits for a session until somebody takes the mark off.' },
   { id: 'visible', value: '', does: `What a person sees: paths separated by spaces, with * and **; ! before one names what nobody sees, and the last that fits counts. Tests are never seen, whatever a path here says: ${TESTS.join(' ')}. An output with green checks that changes none of it, and no text in the code, is accepted without a yes. Empty: every output waits for one.` },
+  { id: 'voice', value: 'on', does: 'on: check tells the agent where the text for the person is hard to read: more than one screen of a phone, no opening, a commit, a path or a long sentence in the opening, a question or a choice. It refuses nothing. off: it says nothing of it.' },
   { id: 'red_tests', value: 'off', does: 'on: a design brings its new tests as code blocks, and the tool runs them before anything is built: each must fail at its own check. off: a design needs no tests.' },
   { id: 'contracts', value: '', does: 'The files that hold the contracts of the project: a list, or a text with commas between them. A build that changes one names what it changes in D2 of its Design, or in a deviation. Empty: none.' },
   { id: 'shared_files', value: '', does: 'Files in which parts only register themselves, a list or a text with commas: two builds that both change one of them are no news. Empty: none.' },
@@ -23553,7 +23564,7 @@ function defaults() {
 const LISTS = ['runner_check_jobs', 'contracts', 'shared_files'];
 // The settings that take one of two words, and those that take a word, or paths and groups (src/design-rule.js `narrowed`). A path has a
 // slash, a star or a dot: a bare word is a slip.
-const SWITCHES = ['merge', 'design_look', 'red_tests', 'batch', 'bless_frees'];
+const SWITCHES = ['merge', 'design_look', 'red_tests', 'batch', 'bless_frees', 'voice'];
 const NARROWED = ['by_rule', 'provisional'];
 function check(id, value, dflt) {
   if (id === 'order') {
@@ -24645,7 +24656,7 @@ function workItem(body) {
     if (level === 2) {
       const def = T.chapters.find((c) => B.same(c.name, name));
       if (!def) { if (!T.other.some((o) => B.same(o, name))) w.extra.push(name); ch = null; continue; }
-      ch = { name: def.name, def, rows: [], points: [], bottom: null, outcome: null, last: '', text: [] };
+      ch = { name: def.name, def, rows: [], points: [], bottom: null, outcome: null, last: '', text: [], builder: '' };
       w.chapters[def.name] = ch;
       w.order.push(def.name);
       sub = null;
@@ -24694,6 +24705,7 @@ function workItem(body) {
       const oc = /^Outcome:\s*(.*)$/.exec(line.trim());
       if (oc && ch.outcome == null) ch.outcome = oc[1];
       ch.text.push(line);
+      if (norm(sub) === norm(TEMPLATE.builder)) ch.builder += `${line}\n`;
     }
   }
   return w;
@@ -25079,6 +25091,7 @@ function rules(t) {
     ...(keys.includes('blocked_by') ? ['blocked_by holds issues: "#12" or "owner/name#12"; or the word backlog, for a card that nobody starts now.'] : []),
     ...(keys.includes('where') ? ['where names files and folders that are there; one that the work makes says so: "src/x.js (new)".'] : []),
     ...((t.other || []).includes('Versions') ? [`Versions: each update adds a row; What changed has at most ${WORDS} words; By stays empty.`] : []),
+    ...(t.opening ? [`The Overview opens for one person on a phone who did not follow the work, with ${t.opening.map((x) => `"**${x}**"`).join(', ')}: no commit, branch, file, name in the code or history there, and none in a question or a choice. Such things go under "### ${t.builder}". node flow.html template worker says how ("What the person reads").`] : []),
     ...(t.chapters.length ? [`${first.length ? `A new card has the chapter ${first.join(', ')}` : 'A new card may have no chapter yet'}. Leave out each chapter whose work is not done: one with empty rows is refused.`,
       'The first chapter has its line "Outcome: ". Each chapter ends with its line "Bottom line: ".'] : []),
     ...(t.met && qs.length ? [`Met is ${t.met.join(', ')}. Each one but ${t.met[0]} says why in its Evidence; partly says "${t.partly[0]} <item>; <item>. ${t.partly[1]} <item>."`, 'The column ! holds ! for what the person must see, or nothing.'] : []),
@@ -25090,6 +25103,8 @@ function rules(t) {
   ];
 }
 
+// What stands behind each part of the opening (reader.js says how to write it).
+const OPEN = ['the thing, for somebody who never heard of it', 'at most three points, one line each, that are not so today', 'what their yes does. Nothing else to decide.'];
 // The body to fill. Each answer cell holds what its evidence must say, in angle brackets.
 function skeleton(kind) {
   const t = get(kind);
@@ -25100,10 +25115,11 @@ function skeleton(kind) {
   if ((t.other || []).includes('Versions')) out.push('## Versions', '', ...table(require('./versions.js').HEAD, [['v1', '<YYYY-MM-DD>', 'Card', '', `<what this version is, in at most ${require('./versions.js').WORDS} words>`]]), '');
   for (const ch of t.chapters) {
     out.push(`## ${ch.name}`, '');
-    if (ch === t.chapters[0]) out.push('Outcome: <what works when it is done>', '');
+    if (ch === t.chapters[0]) out.push(...(t.opening ? OPEN.flatMap((x, i) => [`**${t.opening[i]}** <${x}>`, '']) : []), 'Outcome: <what works when it is done>', '');
     const ev = (q) => `<${q.kinds ? `only for kind ${q.kinds.join(', ')}, any other kind leaves this row out: ` : ''}${q.evidence}>`;
     const rows = ch.questions.map((q) => (ch.shape === 'checklist' ? [q.id, q.question, '', '', ev(q)] : [q.id, q.question, '', ev(q)]));
     out.push(...table(t.heads[ch.shape], rows), '');
+    if (t.builder && (ch.points || []).some((p) => p.shape === 'choices')) out.push(`### ${t.builder}`, '', '- <what you chose, instead of what, and why; and what else only a builder needs>', '');
     for (const p of (ch.points || []).filter((x) => !x.setting || recordsOf())) out.push(`### ${p.name}`, '', ...table(t.heads[p.shape], []), '');
     out.push('Bottom line: <one sentence>', '');
   }
@@ -25236,18 +25252,25 @@ function since(comments) {
 }
 
 const HOW = 'keep it, or answer it in a row of ### Choices, which the person can overturn: ';
+const ON_CARD = 'on the card';
+const TO_BUILDER = `; what is settled, or what the person would not notice, may go to ### ${TEMPLATE.builder} instead: - `;
 function gaps(card, body, { comments = [], earlier = [] } = {}) {
   if (!C.isWorkItem(card.body)) return [];
   const now = pointsOf(body);
+  // A choice may go to the list for the builder, by its ID, and so may a point of the card as it stood: the person is not asked about it, and the second
+  // reader still reads it. A question of a refused hand-in may not: that would be the cheap way past the check.
+  const builder = Object.values(C.workItem(body).chapters).map((c) => c.builder).join('\n');
+  const mayMove = (p, where) => p.shape === 'choices' || (p.shape === 'open points' && where === ON_CARD);
+  const moved = ([p, where]) => mayMove(p, where) && C.naming(p.id).test(builder);
   const news = since(comments);
   // A line the person answered is the person's to close. An answer to an earlier hand-in says nothing of this one.
   const said = C.lineAnswers(news);
   const refused = news.map((c) => String(c.body || '').replace(/\r\n/g, '\n')).filter((t) => t.includes(KEEPS));
-  const lost = gone(pointsOf(card.body).filter((p) => !said[p.id]), now).map((p) => [p, 'on the card'])
+  const lost = gone(pointsOf(card.body).filter((p) => !said[p.id]), now).map((p) => [p, ON_CARD])
     .concat([...refused, ...earlier.map(clean)].flatMap((b) => gone(pointsOf(b), now)).map((p) => [p, 'in a hand-in the check refused']));
   // What the hand-in has in its place, if anything.
   const fate = (p) => { const x = now.find((y) => y.shape === p.shape && y.id === p.id); return !x ? 'is gone' : says(x, p) ? 'asks the person no more' : 'says something else now'; };
-  const out = lost.map(([p, where]) => `point ${p.id} ("${p.text}") was ${where} and ${fate(p)}: ${HOW}| CH<n> | ${p.id}: <what you chose> | <the other option> | <why> |`);
+  const out = lost.filter((x) => !moved(x)).map(([p, where]) => `point ${p.id} ("${p.text}") was ${where} and ${fate(p)}: ${HOW}| CH<n> | ${p.id}: <what you chose> | <the other option> | <why> |${mayMove(p, where) ? `${TO_BUILDER}${p.id}: <what you chose>` : ''}`);
   const serves = (b) => C.listOf(C.workItem(b).front.serves || []).map(String);
   for (const f of serves(card.body)) {
     if (!serves(body).includes(f) && !answered(now, f)) out.push(`\`serves\` held ${f} and does not any more: ${HOW}| CH<n> | ${f}: <what you chose> | <the other option> | <why> |`);
@@ -25319,6 +25342,118 @@ module.exports = {
   other: [],
   blessed: { input: [], output: [] },
 };
+
+},
+"./template/reader.js": function (module, exports, require) {
+// What the person reads of an issue, and how to write it (SPEC R4.a): the one text on it, for the worker, for whoever writes a new issue and for the second
+// reader. The template names its parts (work-item.js `opening`, `builder`). Shared: runs in node and in the browser.
+//   TEXT              the chapter of the worker's text
+//   openingOf(body)   what stands before the line Outcome of the Overview, with the questions and choices: all that the person needs to decide
+//   warnings(body)    what makes that hard to read, for the agent alone (the setting voice): it refuses nothing
+'use strict';
+const B = require('../body.js');
+const { opening: [IS, CHANGES, DECIDE], builder: NOTES } = require('./work-item.js');
+
+// One screen of a phone.
+const SCREEN = 120;
+const TEXT = `## What the person reads
+
+**All of it fits on one screen of a phone: 80 to ${SCREEN} words, questions and choices included.** One person reads it who did not
+follow the work, and says yes or no from these words alone: the title, the opening of the Overview, each question under \`### Open points\`
+and each row of \`### Choices\`. More words only where each further question is truly theirs. Write it last, then cut it. All the rest is for
+agents, the tables of questions (O1, D1, M1) too, and may be as long as the builder needs.
+
+The Overview opens with three short paragraphs, before the line \`Outcome:\`:
+
+- \`**${IS}**\` One or two sentences: the thing, and what it is good for, as you would tell it to somebody who never heard of it.
+- \`**${CHANGES}**\` At most three points, one line each: what they will meet on a usual day that is not so today. What they
+  asked for and do not get yet is one of them: "Not yet: ...; it comes next." So is what would make them angry to learn only later: a loss, a price, a risk that stays.
+- \`**${DECIDE}**\` What their yes does in this very issue: does it start a build, and does the result come to them again? Is all of it built, and the yes puts
+  it in? Does it close the issue? Then "Nothing else to decide.", or how many questions follow below.
+
+What gets a row of its own, for they must answer it:
+
+- A question that only they can judge: what they want, what they pay or risk. One sentence for each cell: what happens today, what each answer brings
+  them in their life and not in the code, and your proposal. Not: a question whose answer changes nothing yet, and not the yes itself, such as whether to close the issue.
+- A choice of yours that they could well want otherwise. Few issues have one.
+- No row: what they answered already, also in a short answer that you had to read in one way (do it); what comes later (a line of "${CHANGES}"); and
+  each choice of which they would say "What does this mean?" or "I do not care". Such a choice, and a question of the old text that is settled or was
+  never theirs, is a point of the list \`### ${NOTES}\` in the same chapter, with the other option and why. The builder and the second reader read it there.
+- A point that somebody else must act on (\`mechanism\`, \`access\`, \`design\`) stays an open point: the integrator finds it there. Only the cell "Why not you" names the file.
+
+How it reads:
+
+- Short is not smooth. Each sentence is true as it stands: a promise with an exception names the exception ("unless SE is down"), or promises less. You read
+  their words in one way, and another way is possible? Half a line says so: "I read your answer as ...". A question that you leave for later is not
+  settled: "Not yet: ...; you are asked then."
+- One matter stands in one place. What a row says, the opening does not say.
+- Short sentences and everyday words. A word that only this project knows gets its meaning, or goes. A price is money or time; where nobody
+  knows how much, say what for: "each result costs one more agent that reads it".
+- None of this: commits, branches, files, names in the code, tests, the number of another issue without what it is; what was tried, who said yes
+  when, how careful you were; what they shall remember or watch: see that an agent or the tool does it. Can none, it is one of the three points, with what goes wrong else.
+
+A row that failed: "Merge one fixed commit, 8430be4f: b8cdf1c99 with the two repairs for Windows". The person asked: "What does this mean?" It is a
+point under \`### ${NOTES}\`. An opening that holds, of an issue on a page: "**${IS}** The list of your issues gets a search field. **${CHANGES}** You type a word
+and see only the issues that have it. Not yet: a search over several projects; it comes next. **${DECIDE}** Your yes starts the build. Nothing else to decide."
+
+In a build the Implementation opens the same way, with the result: what is there now, where it differs from what they said yes to, and what
+they decide.
+
+`;
+
+// The text of a chapter before its first table, heading or fixed line.
+function openOf(body, name) {
+  const lines = B.lines(B.withoutFooter(body)), out = [];
+  let on = false;
+  for (const l of lines) {
+    if (l.level === 2) { if (on) break; on = B.same(l.name, name); continue; }
+    if (!on) continue;
+    if (l.level || l.row || /^(?:Outcome|Bottom line):/.test(l.text.trim())) break;
+    out.push(l.text);
+  }
+  return out.join('\n').trim();
+}
+
+// A row as the person sees it: [what it is called, its text].
+function rowsOf(body) {
+  const { workItem } = require('./checks.js');
+  return Object.values(workItem(body).chapters).flatMap((c) => c.points)
+    .filter((p) => p.shape === 'choices' || (p.shape === 'open points' && p.needs === 'decision'))
+    .map((p) => [`${p.shape === 'choices' ? 'choice' : 'question'} ${p.id}`, (p.shape === 'choices' ? [p.text, p.instead, p.why] : [p.text, p.problem, p.whyNot, p.proposal]).filter(Boolean)]);
+}
+
+const openingOf = (body) => [openOf(body, 'Overview'), ...rowsOf(body).map(([name, cells]) => `${name}: ${cells.join(' | ')}`)].filter(Boolean).join('\n\n');
+
+const HASH = /\b(?=[0-9a-f]*\d)(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/;
+const PATH = /`[^`\s]*\/[^`\s]*`|(?:[\w.-]+\/)+[\w-]+\.[a-z]\w{0,4}\b|(?:\.?[\w-]+\/){2,}/;
+// The number of the prose rules of SE.
+const LONG = 25;
+const plain = (t) => t.replace(/https?:\/\/\S+/g, '');
+const sentences = (t) => t.replace(/\*\*/g, '').split(/(?<=[.!?:])\s+|\n\s*(?:[-*]|\d+\.)\s+|\n{2,}/).map((s) => s.trim()).filter(Boolean);
+
+function warnings(body) {
+  const { workItem, isWorkItem } = require('./checks.js');
+  if (!isWorkItem(body)) return [];
+  const { chapters } = workItem(body), out = [];
+  const at = chapters.Implementation ? ['Overview', 'Implementation'] : ['Overview'];
+  const parts = at.filter((n) => chapters[n]).map((n) => [`the opening of ${n}`, [openOf(body, n)]]);
+  for (const [where, [text]] of parts) {
+    const none = [IS, CHANGES, DECIDE].filter((x) => !text.includes(`**${x}**`));
+    if (none.length) out.push(`${where} lacks ${none.map((x) => `"**${x}**"`).join(', ')}: the person reads these first`);
+  }
+  for (const [where, cells] of [...parts, ...rowsOf(body)]) {
+    const text = plain(cells.join('\n\n'));
+    const found = [[HASH, 'a commit'], [PATH, 'a path or a branch']].map(([re, is]) => [re.exec(text), is]).filter(([m]) => m).map(([m, is]) => `${is} (${m[0].replace(/`/g, '')})`);
+    if (found.length) out.push(`${where} names ${found.join(' and ')}: the person can do nothing with it; remedy: say what it means for them, or write it under ### ${NOTES}`);
+    const long = sentences(text).filter((s) => s.split(/\s+/).length > LONG);
+    if (long.length) out.push(`${where} has ${long.length} sentence(s) of more than ${LONG} words, the first is "${long[0].split(/\s+/).slice(0, 8).join(' ')} ..."; remedy: split it`);
+  }
+  const words = (openingOf(body).match(/[\p{L}\p{N}][\p{L}\p{N}'’.-]*/gu) || []).length;
+  if (words > SCREEN) out.push(`the person reads ${words} words of it, questions and choices included; one screen of a phone holds ${SCREEN}; remedy: cut it, or take out each row that is not theirs to answer`);
+  return out;
+}
+
+module.exports = { TEXT, openingOf, warnings };
 
 },
 "./template/records.js": function (module, exports, require) {
@@ -25787,7 +25922,7 @@ const CLASSES = {
   program: ['needs a program that is not there or was refused', 'let it run without that program, or install it'],
   none: ['holds no test that runs', 'write a test into it'],
   unknown: ['fails, and nothing says that it fails at its own check', 'let it fail at a check of its own'],
-  language: ['is in no language that the red run knows (Go, Node, Python)', 'write it in one of them, or say "No new test" with the reason in a row of ### Choices'],
+  language: ['is in no language that the red run knows (Go, Node, Python)', 'write it in one of them, or say "No new test" with the reason under ### ' + checks.TEMPLATE.builder],
   exists: ['is there already', 'change it with a ```diff block'],
   patch: ['cannot be patched', 'make the patch against the base, and let git apply --check take it'],
   path: ['is no path inside the project', 'write the path from the root of the project, with /'],
@@ -25804,8 +25939,8 @@ function gaps(body, red) {
   const design = checks.workItem(body).chapters.Design;
   const tests = testsOf(body).filter((t) => named(t.path));
   if (!tests.length) {
-    if (design && design.points.some((p) => p.shape === 'choices' && WITHOUT.test(p.text))) return [];
-    return ['the Design brings no test; expected its new tests as code blocks under ### Tests, each with its path in its first line, like ```js test/x.test.js; remedy: write them, or a row of ### Choices that says why there is none: | CH<n> | No new test | <what a test would check> | <why> |'];
+    if (design && (design.points.some((p) => p.shape === 'choices' && WITHOUT.test(p.text)) || design.builder.split('\n').some((l) => WITHOUT.test(l.replace(/^\s*[-*]\s+/, ''))))) return [];
+    return ['the Design brings no test; expected its new tests as code blocks under ### Tests, each with its path in its first line, like ```js test/x.test.js; remedy: write them, or a point under ### ' + checks.TEMPLATE.builder + ' that says why there is none: - No new test: <why>'];
   }
   if (red === null) return [`${UNANSWERED}; expected a line for each test; remedy: node flow.html red <file> says what it finds, and the next run hands it in`];
   if (red === undefined) return [];
@@ -26011,6 +26146,9 @@ module.exports = {
   in_way: 'In the way:',
   // How the Implementation of a hand-in that changes nothing names the commit of the base that has its work.
   in_base: 'In the base already:',
+  // How the Overview opens, for the person, and the list that keeps what only the builder and the second reader need (reader.js).
+  opening: ['What it is.', 'What changes for you.', 'What you decide.'],
+  builder: 'For the builder',
   // Starts a choice that closes a gap of the blessed design: the person reads it above the others.
   gap: 'Chosen by me:',
   trivial: 'nothing is left open, no new interface or contract, no spike; changed texts, new files and new dependencies the design names are trivial',
@@ -26127,8 +26265,9 @@ module.exports = {
 // `template work-item --worker` prints it.
 'use strict';
 
-const { why_not: WHY_NOT, chapters: CHAPTERS, in_way: IN_WAY, in_base: IN_BASE, gap: GAP, records: [KEPT, REPLACED] } = require('./work-item.js');
+const { why_not: WHY_NOT, chapters: CHAPTERS, in_way: IN_WAY, in_base: IN_BASE, gap: GAP, builder: NOTES, records: [KEPT, REPLACED] } = require('./work-item.js');
 const { WORDS } = require('./versions.js');
+const READER = require('./reader.js').TEXT;
 const { WORKER: LIVE } = require('../live.js');
 const ONLY = CHAPTERS.flatMap((c) => c.questions).filter((q) => q.kinds).map((q) => `${q.id} for ${q.kinds.join(', ')}`).join('; ');
 const IDS = [...new Map(CHAPTERS.flatMap((c) => c.points || []).filter((p) => !p.setting).map((p) => [p.name, `${p.prefix}1 under ${p.name}`])).values()].join(', ');
@@ -26141,11 +26280,12 @@ gives you its text, its comments and the chapters to deliver. Work in the card's
 card names: its Overview says where you work (\`where\`), what you read (\`refs\`, \`blocked_by\`, \`inherited\`) and
 which guidance you follow (\`guidance\`).
 
-## The work
+${READER}## The work
 
 1. Get the format: \`node flow.html template work-item\`.
 2. Find your phase from the card's state:
    - \`design\`: write the Design chapter. Do not argue choices the Overview made. Write no code.
+     The Overview has no opening for the person, or it holds more than they need? Write the opening, and move the rest into the Design.
      Leave the builder nothing to make up. Read your Design once as the one who builds it. Look for each number, limit, unit and
      error case that they would have to choose, and for each promise that the named functions cannot keep. Set each one, or ask it as
      an open point that needs \`decision\`, with your Proposal.
@@ -26155,14 +26295,14 @@ which guidance you follow (\`guidance\`).
      Where the project's setting \`red_tests\` is on, bring the new tests as code, last, under \`### Tests\`. The first line of a
      block says what it is: \`js test/x.test.js\` is a new file at that path, \`diff\` a patch as \`git apply\` takes it, and any
      other block is only shown. Each test must fail at its own check before anything is built. So a test that calls something new
-     needs its empty shell, in a block too. No test fits, such as for a changed text? Then a row of Choices starts with
-     "No new test" and says why. Name each contract that changes in D2, in backticks.
+     needs its empty shell, in a block too. No test fits, such as for a changed text? Then a point under
+     \`### ${NOTES}\` starts with "No new test" and says why. Name each contract that changes in D2, in backticks.
    - \`build\`: the branch \`work/<id>\` holds the blessed text as its first commit. Merge
      the base branch (runner_base) into it first. Read the Design and the person's answer per line, apply each change it names, then build: tests first and red, with the
      project's own test command (in an SE project: \`se test\`), then the code, then the tests green.
-     A blessed Design can still have a gap. Is it small and easy to turn round, such as a limit or a unit? Choose, and write it as the
-     first row of \`### Choices\`, which begins with \`${GAP}\` and says what else it could be. Is it a contradiction, or a choice that
-     somebody would notice? Then do not settle it alone: build what stands without it, and ask it as the first open point, with your
+     A blessed Design can still have a gap. Is it small and easy to turn round, such as a limit or a unit? Choose. Could the person
+     well want it otherwise? Then it is the first row of \`### Choices\`, which begins with \`${GAP}\` and says what else it could be. Else it is a point under
+     \`### ${NOTES}\`. Is it a contradiction, or a choice that is hard to turn round? Then do not settle it alone: build what stands without it, and ask it as the first open point, with your
      Proposal.
      Change only files that \`where\` names, keep the tests of the Design as they are, and change no
      contract that D2 does not name. Where you must, a row of Deviations names the file in backticks and says why. The push
@@ -26172,12 +26312,12 @@ which guidance you follow (\`guidance\`).
      is a failed run.
      A provisional build (the answer of your claim says so): nobody has said yes to its design. Leave the Design as it stands. Decide each of its
      open points yourself, as a row of \`### Choices\` in the Implementation that names it: \`OP1: <what you chose>\`, the other option and why.
-     Where the design hangs on something that is not built yet, assume what is most likely, and write that down as a choice too. It is never
+     Where the design hangs on something that is not built yet, assume what is most likely, and write that down the same way. It is never
      blessed work, so say so nowhere. You hand it in like any other build, with the same command.
    - A card of the form \`step\` has no design: its section Work says what to write, and its branch \`work/<id>\` is made at the claim. Do the
      step, commit its result there, and write the chapter Result. Its keys \`step\`, \`with_person\`, \`after\` and \`bless\` stay as they are.
    - Sent back: the newest answer in the comments names each line sent back, with its note. Redo that phase as if it
-     had not been done: act on each line sent back, keep what the person blessed, keep every ID.
+     had not been done: act on each line sent back, keep what the person blessed, and keep the ID of each point that stays.
 3. Answer every question row of the chapter. Every Met but \`yes\` needs its explanation. A row answered \`partly\`
    says \`Met: <item>; <item>. Missing: <item>; <item>.\`
    A check of the Implementation that is not \`yes\` and cannot be made so now ends its Evidence with
@@ -26191,8 +26331,9 @@ which guidance you follow (\`guidance\`).
    ones, with commas. Replace one only where the build also changes its text in the file of the records.
 4. End each chapter with its line \`Bottom line: <one sentence>\`.
 5. Add a row to \`## Versions\`: the next number, the date, \`Design\`, \`Build\` or \`Rework\`, By empty, and what changed, in at most ${WORDS} words. Write
-   no model name anywhere on the card: a session may not.
-6. Check first: \`node flow.html check <file> --card <number>\` names everything the push would refuse.
+   no model name anywhere on the card: a session may not. Leave the older rows as they are.
+6. Check first: \`node flow.html check <file> --card <number>\` names everything the push would refuse. A line that starts with
+   "warning" refuses nothing: it says where the person would stumble. Mend it.
    Always with the card for a rework: without it the check cannot see an old point that you dropped without an answer.
    Does the Design bring tests? Then \`node flow.html red <file>\` runs them on the base, as the push does: a design before you
    hand it in, a build before you begin. A test that was never red there needs a deviation that names its file.
@@ -26206,10 +26347,11 @@ which guidance you follow (\`guidance\`).
 
 - A question that is the person's is a good hand-in: an open point that needs \`decision\`, with its options and, as
   its Proposal, the one you would take. The person sees it first, and one tap answers it.
-- A choice you make yourself is a row of \`### Choices\`: what you chose, the other option in "Instead of", and why. The
-  person sees each row and can overturn it. Write no choice only in the text.
+- A choice of yours that they could well want otherwise is a row of \`### Choices\`: what you chose, the other option in "Instead of", and
+  why. They can overturn it. Any other choice is a point under \`### ${NOTES}\`. In doubt it is half a line in the opening.
 - Never delete a point to pass a check. The push compares: a point of a refused hand-in, or of the card before, that
-  is gone needs a row of Choices that names it, such as \`OP2: <what you chose>\`.
+  is gone needs a row of Choices that names it, such as \`OP2: <what you chose>\`. A choice, and a point that the issue had
+  when you got it, may go to \`### ${NOTES}\` instead, with its ID in front: \`- CH2: <what you chose>, instead of <the other option>: <why>\`.
 
 ## Done means done
 
@@ -28375,7 +28517,7 @@ module.exports = {
 };
 },
 "./version.js": function (module, exports, require) {
-module.exports = {"name":"se-flow","version":"0.1.0","build":"0bd023eb26"};
+module.exports = {"name":"se-flow","version":"0.1.0","build":"ab2c664de2"};
 }
 }, typeof require === 'function' ? require : (n) => { throw new Error('flow: ' + n + ' is only there in node'); });
 //-->
