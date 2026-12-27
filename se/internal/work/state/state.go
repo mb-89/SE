@@ -47,7 +47,7 @@ func Owned(steps []Step, p string) bool {
 func (s Step) ownerOf(p string) string { return OwnerOf(s.Owns, p) }
 
 // DecidedFiles is the start of the path of each file that keeps what the person decided with a step.
-const DecidedFiles = "docs/gates/decided-"
+const DecidedFiles = "docs/gates/decided/"
 
 // OwnerOf gives the path of owns that holds p, or "": p itself, a folder that ends in "/", or "*.<ext>", which holds each
 // file with that ending at the top of the project.
@@ -381,7 +381,7 @@ func walk(f sio.Files, p string) ([]string, error) {
 	}
 	var out []string
 	for _, n := range names {
-		if slices.Contains(Junk(), path.Base(n)) { // a test run writes them: they are no input
+		if slices.Contains(Junk(), path.Base(n)) || strings.HasPrefix(p+"/"+path.Base(n), DecidedFiles) { // a test run writes them, or SE: they are no input
 			continue
 		}
 		got, err := walk(f, p+"/"+n)

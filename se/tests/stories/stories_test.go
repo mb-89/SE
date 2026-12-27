@@ -407,7 +407,7 @@ func TestStory3EndAStepByWord(t *testing.T) {
 	if err != nil || strings.Count(string(b), "| the vision | ") != 1 || !strings.Contains(string(b), "| the vision | Good - take it! | session:") {
 		t.Errorf("%v\n%s", err, b)
 	}
-	if out, _ := m.Run(t, dir, "", "git", "show", "--name-only", "--format=%s", "HEAD"); !strings.Contains(out, "step 1.1") || !strings.Contains(out, "docs/gates/decided-1.1.md") {
+	if out, _ := m.Run(t, dir, "", "git", "show", "--name-only", "--format=%s", "HEAD"); !strings.Contains(out, "step 1.1") || !strings.Contains(out, "docs/gates/decided/1.1.md") {
 		t.Errorf("the commit of the step: %s", out)
 	}
 }

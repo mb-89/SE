@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"maps"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
@@ -15,6 +16,7 @@ import (
 
 	"se/internal/api"
 	"se/internal/checks"
+	"se/internal/cli"
 	"se/internal/help"
 	"se/internal/hub"
 	sio "se/internal/io"
@@ -807,5 +809,40 @@ func TestNoStepLogWritten(t *testing.T) {
 	answer(x, sio.Event{Kind: "agent-end", Chat: "c1"}, nil)
 	if _, err := tree.Read(".se/step.log"); err == nil {
 		t.Errorf("the agent's end wrote .se/step.log")
+	}
+}
+
+// inTerminal is the terminal of a person.
+type inTerminal struct{ sio.Programs }
+
+func (inTerminal) Terminal(io.Reader) bool { return true }
+
+// A text that is committed already and waits for the person, as after a squash or a change of its input: the agent gets the question
+// from the command that SE names, and the person ends it with the command that SE names them for their own terminal (#2985).
+func TestACommittedTextWaitsForThePerson(t *testing.T) {
+	x, tree := world(t, true)
+	g := x.VCS.(*vcs.Fake)
+	_ = g.CheckoutNew("work")
+	_ = tree.Seed(fivesteps.Path, []byte("package model\nuses: \"1.1\": #Step & {tags: \"chapter-1\": true, owns: [\"ch1/a/\"]}\n"))
+	_ = tree.Seed("ch1/a/a.md", []byte("text\n"))
+	if _, err := g.CommitAll("a squash", true); err != nil {
+		t.Fatal(err)
+	}
+	m, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := target(x, m[0], m, nil, cli.Term{}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "waits for the yes") {
+		t.Errorf("%+v", a)
+	}
+	if a := state.StepCmd(x, []string{"done", "1.1", "--reason", "squash"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "waits for the yes") {
+		t.Errorf("%+v", a)
+	}
+	x.Programs = inTerminal{x.Programs}
+	if a := target(x, m[0], m, nil, cli.Term{In: strings.NewReader("")}); a.Kind != cli.Done || !strings.Contains(a.Result, "committed") {
+		t.Errorf("the person's own terminal: %+v", a)
+	}
+	if b, _ := x.Files.Read("docs/gates/decided/1.1.md"); !strings.Contains(string(b), "| terminal |") {
+		t.Errorf("the file: %s", b)
 	}
 }

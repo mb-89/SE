@@ -110,8 +110,8 @@ package msg
 
 #requests: "step/word": {
 	examples: "nobody answered yet": {
-		ask: {args: {step: "1.1", label: "1.1 Vision", output: "9f2c"}, actor: "agent", session: "s-1"}
-		answer: {text: "Is step 1.1 Vision of SE right as you see it here? SE keeps your next message as your answer.", needs_person: true}
+		ask: {args: {step: "1.1", label: "1.1 Vision", seen: "9f2c"}, actor: "agent", session: "s-1"}
+		answer: {text: "Is step 1.1 Vision of SE right as you see it here (text 1a2b3c4d)? SE keeps your next message as your answer.", needs_person: true, lines: ["the question did not go out yet"]}
 	}
 }
 

@@ -115,6 +115,7 @@ func (r Rules) command(c command, ps bool) []*msg.Verdict {
 	}
 	prog := Program(c[0].text)
 	add(nested(prog, c))
+	add(ownTerminal(prog, c))
 	if prog == "powershell" || prog == "cmd" {
 		add(refuse("old-shell", prog+" is started as a program"))
 	}
@@ -237,6 +238,20 @@ var durationForm = regexp.MustCompile(`^[0-9.]+[smhd]?$`)
 
 // duration is whether w is a duration of timeout.
 func duration(w string) bool { return durationForm.MatchString(w) }
+
+// callOfSE is a call of se in the text of a command.
+var callOfSE = regexp.MustCompile(`(^|[\s/;&|"'])se(\.exe)?(\s|$)`)
+
+// ownTerminal refuses a program that gives se a terminal of its own: the call of an agent would pass as the person's.
+func ownTerminal(prog string, c command) *msg.Verdict {
+	if !slices.Contains([]string{"script", "tmux", "screen", "expect", "unbuffer"}, prog) {
+		return nil
+	}
+	if callOfSE.MatchString(strings.Join(wordsOf(c[1:]), " ")) {
+		return refuse("own-terminal", prog+" runs se in a terminal of its own")
+	}
+	return nil
+}
 
 // nested refuses a shell that runs an inline script (DEC-U28 rule 2).
 func nested(prog string, c command) *msg.Verdict {
@@ -377,6 +392,10 @@ func texts(rule string) (expectation, remedy, reason string) {
 		return "one shell, never a shell inside another shell (DEC-U28 rule 2)",
 			"run the command in this shell, or " + FileRoute,
 			"the outer shell changes the quotes and the $ variables of the inner script"
+	case "own-terminal":
+		return "an agent runs se itself, and the person ends a step in the chat or in a terminal of their own",
+			"run the se command itself; it says what the person has to answer",
+			"SE would take the call for one that the person typed"
 	case "inline-code":
 		return "no code through a quoted argument (DEC-U28 rule 1)", FileRoute,
 			"the shell changes the quotes of code in an argument"

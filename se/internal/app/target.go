@@ -32,13 +32,15 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
+	own := ownTerminal(x, t)
 	switch {
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
-	case len(st.Changed[s.ID]) > 0, len(said) > 0: // the yes to a text that is committed already
-		return checked(x, passed(x, s, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)})))
+	case len(st.Changed[s.ID]) > 0, len(said) > 0, // the yes to a text that is committed already
+		own && s.End == process.EndYes && state.Held(x, s): // as SE told the person to type
+		return checked(x, passed(x, s, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: own})))
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -66,7 +68,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 		if s.End == process.EndYes {
-			done = "; if its output still holds, their yes to that is enough"
+			done = "" // WithYou says it
 		}
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +

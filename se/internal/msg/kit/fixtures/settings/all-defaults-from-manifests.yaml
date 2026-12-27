@@ -133,6 +133,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.shell.own-terminal
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.shell.ps-expanding
   source: default
   type: settings
@@ -146,6 +152,12 @@
   value: block
 - by: se
   key: guard.shell.wrong-shell
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.steps.decided
   source: default
   type: settings
   v: 1

@@ -93,6 +93,8 @@ func guarded() map[string][]string {
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
+		"steps.decided":         {"cp a.txt docs/gates/decided/1.1.md"},
+		"shell.own-terminal":    {`script -qec "se 1.1" /dev/null`, "tmux new -d se 1.1"},
 		"settings.agent-change": {"se config set rule.x off"},
 		"files.outside":         {"cp a.txt /etc/hosts"},
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},

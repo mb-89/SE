@@ -154,6 +154,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.shell.own-terminal",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.shell.ps-expanding",
   "Value": "block",
   "Source": "default",
@@ -169,6 +176,13 @@
  },
  {
   "Key": "guard.shell.wrong-shell",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "guard.steps.decided",
   "Value": "block",
   "Source": "default",
   "By": "se",

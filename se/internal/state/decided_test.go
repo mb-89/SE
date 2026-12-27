@@ -74,22 +74,22 @@ func TestAStepWithThePersonNeedsTheirYes(t *testing.T) {
 	if !strings.Contains(a.Note.Remedy, `se 1.1 --decided "<what>" --yes "<their whole message>"`) {
 		t.Errorf("the remedy: %q", a.Note.Remedy)
 	}
-	if _, err := x.Files.Read("docs/gates/decided-1.1.md"); err == nil {
+	if _, err := x.Files.Read("docs/gates/decided/1.1.md"); err == nil {
 		t.Error("a refusal wrote a decision")
 	}
 	refused(StepCmd(x, []string{"done", "1.1", "--reason", "it holds"}), "")
 	// The agent's word that the person said it is not enough: SE looks for it, and gives the question.
 	a = CommitStep(x, "1.1", Ending{Said: []Decision{{What: "the vision", Words: "good, take it"}}})
 	refused(a, "waits for the yes of the person; nothing committed: nobody said so")
-	if !strings.HasSuffix(a.Note.Remedy, "The question: Is it right?") || !strings.Contains(a.Note.Remedy, "in a terminal of their own") {
+	if !strings.Contains(a.Note.Remedy, "word for word: Is it right? When they answered") || strings.Contains(a.Note.Remedy, "terminal") {
 		t.Errorf("the remedy: %q", a.Note.Remedy)
 	}
 	refused(CommitStep(x, "1.1", Ending{Said: []Decision{{What: "a", Words: "good"}, {What: "b", Words: "yes"}}}), "different words")
-	was1 := x.Hub.(*hears).ask.Args["output"]
+	was1 := x.Hub.(*hears).ask.Args["seen"]
 	_ = tree.Seed("ch1/a/a.md", []byte("# Vision\n\nA rig that tests new brakes.\n"))
 	CommitStep(x, "1.1")
-	if ask := x.Hub.(*hears).ask; ask.Args["output"] == was1 || ask.Session != "c1" {
-		t.Errorf("the request does not say which output or session: %+v", ask)
+	if ask := x.Hub.(*hears).ask; ask.Args["seen"] == was1 || ask.Session != "c1" {
+		t.Errorf("the request does not say which text or session: %+v", ask)
 	}
 	hub := x.Hub
 	x.Hub = nil
@@ -130,7 +130,7 @@ func TestTheYesStandsInTheCommitOfTheStep(t *testing.T) {
 		!strings.HasPrefix(ds[0].By, "session:") || !strings.HasSuffix(ds[0].At, "Z") {
 		t.Errorf("%+v, %v", ds, err)
 	}
-	if _, err := g.Show("HEAD", "docs/gates/decided-1.1.md"); err != nil {
+	if _, err := g.Show("HEAD", "docs/gates/decided/1.1.md"); err != nil {
 		t.Errorf("the commit lacks the decisions: %v", err)
 	}
 	if st, err := ReadStatus(x); err != nil || !st.Is("1.1", "green") {
@@ -224,10 +224,10 @@ uses: {
 	if a := StepCmd(x, []string{"done", "1.2", "--reason", "it holds"}); a.Kind != cli.Refusal {
 		t.Errorf("an old yes counts after a change of the input: %+v", a)
 	}
-	row, _ := x.Files.Read("docs/gates/decided-1.1.md")
-	_ = tree.Seed("docs/gates/decided-1.1.md", append(row, '\n'))
+	row, _ := x.Files.Read("docs/gates/decided/1.1.md")
+	_ = tree.Seed("docs/gates/decided/1.1.md", append(row, '\n'))
 	_ = tree.Seed("ch1/a/a.md", []byte("a text that nobody saw\n"))
-	if _, err := g.Commit("a squash", nil, []string{"docs/gates/decided-1.1.md", "ch1/a/a.md"}); err != nil {
+	if _, err := g.Commit("a squash", nil, []string{"docs/gates/decided/1.1.md", "ch1/a/a.md"}); err != nil {
 		t.Fatal(err)
 	}
 	if a := StepCmd(x, []string{"done", "1.1", "--reason", "it holds"}); a.Kind != cli.Refusal {
@@ -246,8 +246,101 @@ func TestNoSecretInADecision(t *testing.T) {
 	if a := CommitStep(x, "1.1", Ending{Said: []Decision{{What: "the vision", Words: words}}}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
-	b, err := x.Files.Read("docs/gates/decided-1.1.md")
+	b, err := x.Files.Read("docs/gates/decided/1.1.md")
 	if err != nil || strings.Contains(string(b), "ghp_0123") || !strings.Contains(string(b), "good, my key is ") {
 		t.Errorf("%v\n%s", err, b)
+	}
+}
+
+// withProcess gives a project with the process text, and its files.
+func withProcess(t *testing.T, process string, seeds map[string]string) (sio.IO, *files.Fake, *vcs.Fake) {
+	t.Helper()
+	x, tree, g := withPerson(t)
+	seeds[fivesteps.Path] = process
+	for p, text := range seeds {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := g.Commit("the process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	return x, tree, g
+}
+
+// seen gives what the command tells SE's server of the text and the inputs of the step.
+func seen(x sio.IO, id string) any {
+	CommitStep(x, id)
+	return x.Hub.(*hears).ask.Args["seen"]
+}
+
+// A yes is for the text and the inputs: each change of them needs a new question. What a tool leaves in the folder, and SE's own
+// file of the decisions, change nothing.
+func TestWhatThePersonSaw(t *testing.T) {
+	x, tree, _ := withProcess(t, `package model
+uses: {
+	"1.1": #Step & {tags: "chapter-1": true, owns: ["ch1/a/"]}
+	"1.2": #Step & {tags: "chapter-1": true, inputs: ["1.1"], owns: ["*.go", "docs/"]}
+}
+`, map[string]string{"main.go": "one", "docs/x.md": "x"})
+	was := seen(x, "1.2")
+	for _, c := range []struct {
+		path, text string
+		other      bool
+	}{{"main.go", "two", true}, {"ch1/a/a.md", "another vision", true}, {"docs/x.md", "y", true}, {"docs/gates/decided/1.2.md", "a row", false},
+		{"docs/__pycache__/x.pyc", "junk", false}, {"docs/x.md", "y\r\n", true}, {"docs/x.md", "y\n", false}} {
+		_ = tree.Seed(c.path, []byte(c.text))
+		if now := seen(x, "1.2"); (now != was) != c.other {
+			t.Errorf("%s %q: another text %v, want %v", c.path, c.text, now != was, c.other)
+		} else {
+			was = now
+		}
+	}
+	types(x, "good")
+	if a := CommitStep(x, "1.2", Ending{Said: []Decision{{What: "the parts", Words: "good"}}}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if a := StepCmd(x, []string{"done", "1.2", "--reason", "a squash took its mark"}); a.Kind != cli.Done {
+		t.Errorf("a step that owns docs/: its own row makes it another text: %+v", a)
+	}
+}
+
+// An edit of the process that no commit has takes no step away from the person.
+func TestTheCommittedProcessSaysWhoEndsAStep(t *testing.T) {
+	const process = `package model
+uses: "1.1": #Step & {tags: "chapter-1": true, owns: ["ch1/a/"]}
+`
+	x, tree, _ := withProcess(t, process, map[string]string{})
+	_ = tree.Seed(fivesteps.Path, []byte(strings.Replace(process, `"chapter-1": true`, `{"chapter-1": true, package: true}`, 1)))
+	if a := CommitStep(x, "1.1"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "waits for the yes") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// writer is the test command of a step that writes into the text of the step, as a formatter does.
+type writer struct {
+	sio.Programs
+	do func()
+}
+
+func (w writer) Run(string, []string, string) (sio.Result, error) { w.do(); return sio.Result{}, nil }
+
+// The tests of a step run after the yes: when they change the text, the yes is for another one.
+func TestTheTestsChangeNoTextOfThePerson(t *testing.T) {
+	x, tree, g := withProcess(t, `package model
+uses: "1.1": #Step & {tags: "chapter-1": true, owns: ["ch1/a/"], holds: [{in: "ch1/a/", tests: "pass", command: "ch1/a/"}]}
+`, map[string]string{"ch1/a/a.md": "Test command: go test ./...\n"})
+	types(x, "good")
+	end := Ending{Said: []Decision{{What: "the text", Words: "good"}}}
+	x.Programs = writer{x.Programs, func() { _ = tree.Seed("ch1/a/b.md", []byte("formatted\n")) }}
+	was, _ := g.Tip("HEAD")
+	if a := CommitStep(x, "1.1", end); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "changed its text") {
+		t.Errorf("%+v", a)
+	}
+	if now, _ := g.Tip("HEAD"); now != was {
+		t.Error("it committed")
+	}
+	if a := CommitStep(x, "1.1", end); a.Kind != cli.Done { // the same command changes nothing more
+		t.Errorf("%+v", a)
 	}
 }

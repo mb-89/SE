@@ -37,7 +37,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if len(with) > 0 {
 		end = with[0]
 	}
-	again := step.End == process.EndYes && (end.Own || len(end.Said) > 0) // the yes alone ends a step whose text did not change
+	step = strict(x, step)
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
@@ -59,7 +59,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		switch {
 		case err != nil:
 			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-		case held && !again:
+		case held && step.End != process.EndYes: // else the yes alone ends a text that did not change
 			return cli.Refuse(errid.StateStepHeld, "nothing to commit: the output of step "+step.ID+" is committed already",
 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
 		}
@@ -73,7 +73,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if a := lead(x, step); a != nil {
 		return *a
 	}
-	if a := yes(x, step, &end); a != nil {
+	if a := yes(x, model, step, &end); a != nil {
 		return *a
 	}
 	ran, a := runTests(x, step)
@@ -84,7 +84,12 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	file, undo, err := decide(x, step, end, hash)
+	if step.End == process.EndYes { // the tests run a command of the project, and it can write
+		if seen, err := seenOf(x, model, step); err != nil || seen != end.seen {
+			return cli.Refuse(errid.StateStepIncomplete, "the tests of step "+step.ID+" changed its text after the person saw it; nothing committed", "run se "+step.ID+" again: it gives the question for the text of now")
+		}
+	}
+	file, undo, err := decide(x, step, end)
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write what the person decided ("+err.Error()+")", "run se "+step.ID+" again")
 	}
@@ -422,9 +427,15 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	if step.End == process.EndYes {
-		seen, err := seenOf(wstate.InGit(x.VCS, x.Files), step, hash)
-		ok := false
+	if step = strict(x, step); step.End == process.EndYes {
+		changed, err := changes(x.VCS)
+		if err == nil && slices.ContainsFunc(changed, step.owned) {
+			return cli.Refuse(errid.StateStepIncomplete, "step "+id+" has a text that is not committed; nothing committed", "se "+id+" ends it with the yes of the person")
+		}
+		seen, ok := "", false
+		if err == nil {
+			seen, err = seenOf(x, model, step)
+		}
 		if err == nil {
 			ok, err = decidedThis(x, step, seen)
 		}
@@ -432,7 +443,7 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 			return cli.Fail(errid.StateRead, "cannot read what the person decided with step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 		}
 		if !ok {
-			return *yes(x, step, &Ending{})
+			return *yes(x, model, step, &Ending{})
 		}
 	}
 	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
