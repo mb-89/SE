@@ -488,3 +488,40 @@ func TestEveryKindOfSourceTouches(t *testing.T) {
 		}
 	}
 }
+
+// F54.e: a one-off script in docs/scripts/ is no code of the project. It starts no run and builds nothing, pytest does not
+// collect it when it has the name of a test, and nobody says that its tests did not run.
+func TestKeptScriptsAreNoTests(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	const kept = "docs/scripts/work/test_a.py"
+	_ = tree.Seed(kept, []byte("print(1)\n"))
+	o, err := Select(x, "HEAD", []string{kept}, "t9")
+	if err != nil || o.Selected != 0 || len(o.Notes) != 0 || o.Unproven([]string{kept}) != "" {
+		t.Errorf("a kept script changed: %+v %v, unproven: %q", o, err, o.Unproven([]string{kept}))
+	}
+	p.Teach("pytest --testmon -q -rA --ignore=docs/scripts/", sio.Result{Stdout: "PASSED tests/test_y.py::test_f\n1 passed in 0.01s\n"})
+	if r, err := pyTests(x, selection{ask: AskAll()}); err != nil || len(r.tests) != 1 {
+		t.Errorf("pytest: %+v %v", r, err)
+	}
+}
+
+// The same for a script of Go in a module that holds docs/: go lists it as a package, and one that does not build is no fault.
+func TestAKeptGoScriptIsNotBuilt(t *testing.T) {
+	x, tree, p, _ := goWorld(t)
+	const kept = "docs/scripts/work/count.go"
+	_ = tree.Seed(kept, []byte("package main\n\nfunc main() { gone() }\n"))
+	p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: goList + `{"ImportPath": "m/docs/scripts/work", "Name": "main", "Dir": "/r/docs/scripts/work", "GoFiles": ["count.go"]}`})
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		t.Errorf("go %q", args)
+		return sio.Result{}
+	})
+	if o, err := Select(x, "HEAD", []string{kept}, "t9"); err != nil || o.Selected != 0 {
+		t.Errorf("%+v %v", o, err)
+	}
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	_ = tree.Seed("b/b.go", []byte("package b\n\nfunc F() int { return 3 }\n"))
+	if o, err := Select(x, "HEAD", []string{"b/b.go", kept}, "t8"); err != nil || o.Passed != 1 || o.Failed != 0 || len(runs) != 1 {
+		t.Errorf("beside a change of the code: %+v %v %q", o, err, runs)
+	}
+}

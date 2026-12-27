@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	sio "se/internal/io"
 )
 
 // The answer of se push says all that an agent asks Git for afterwards: what the remote holds now, the branch that is
@@ -52,5 +53,36 @@ func TestPushSaysThatTheRemoteRefused(t *testing.T) {
 	}
 	if a := PushWork(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "not pushed, main is as before: ") || !strings.Contains(a.Note.Remedy, "then se push") {
 		t.Errorf("got %+v", a)
+	}
+}
+
+// F54.e: a script that made a result is committed with its output like each other file, and the push takes it. No check reads
+// the two: code, data and prose that break a rule go through. One that is not committed is named, and stays as it is.
+func TestPushTakesTheScripts(t *testing.T) {
+	x, tree, g := world(t)
+	g.InitBare("/far")
+	if err := g.AddRemote("origin", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {checks: {rule.all.level: error}}}}\n"))
+	long := strings.Repeat("a sentence that has very many words in it and that does not end ", 9) + ".\n"
+	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": long, "test_a.json": "{}\n"} {
+		_ = tree.Seed(sio.ScriptsDir+"work/"+p, []byte(s))
+	}
+	if _, err := g.CommitAll("a result, with the script that made it", false); err != nil {
+		t.Fatal(err)
+	}
+	const late = sio.ScriptsDir + "work/late.py"
+	_ = tree.Seed(late, []byte("print(2)\n"))
+	if a := PushWork(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "not committed, so not pushed: "+late) {
+		t.Errorf("got %+v", a)
+	}
+	for _, p := range []string{"test_a.py", "test_a.md", "test_a.json"} {
+		if b, err := g.Show("origin/main", sio.ScriptsDir+"work/"+p); err != nil || len(b) == 0 {
+			t.Errorf("%s is not pushed: %v", p, err)
+		}
+	}
+	if _, err := g.Show("origin/main", late); err == nil {
+		t.Error("the push committed a file by itself")
 	}
 }

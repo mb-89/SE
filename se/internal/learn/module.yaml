@@ -141,6 +141,10 @@ help:
     kind: term
     text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
     see: [retro]
+  - topic: scratch
+    kind: term
+    text: The scratch folder .se/scratch/ is the place for a script that nobody needs again. Git ignores it. A script that made a result goes with its small output into docs/scripts/<branch>/, and both are committed with the work, so that you can find later where a result came from. No check and no test run reads that folder, and nothing clears it by itself.
+    see: [push]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -171,6 +175,7 @@ owns:
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
+  - {path: ".se/scratch/", local: true}
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
   - {path: "docs/retro/", items: true}
 

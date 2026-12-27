@@ -53,7 +53,7 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 
 // chk-028 (C30): a code file with no serves line; an item whose traces name no item; a story traces to nothing by
 // design; a code file in a module folder of modules.yaml, or in a code folder of an element's manifest, traces to its
-// module. Test data is read by no rule.
+// module. Test data and a one-off script with its output (F54.e) are read by no rule: D9 of an output is no item.
 func TestTraces(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
@@ -76,11 +76,15 @@ func TestTraces(t *testing.T) {
 		"src/testdata/bad.go":    "package bad\n",
 		"src/testdata/bad.md": "---\nid: D8\nkind: element\ntraces: []\n---\nThis sentence has far more than twenty-five words because " +
 			"it is planted here to show that the checks do not read the test data of a project as prose of the project.\n",
+		"docs/scripts/work/count.py": "# serves: R99\nx = 1\n",
+		"docs/scripts/work/count.md": "---\nid: D9\nkind: element\ntraces: []\n---\nThis output has far more than twenty-five words because " +
+			"it is planted here to show that the checks do not read what a one-off script wrote as prose of the project.\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
 	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
 		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
+		"docs/scripts/work/count.py": "", "docs/scripts/work/count.md": "",
 		"app/internal/tank/t.go": "chk-028:app/internal/tank/t.go has no serves line",
 		"src/b.go":               "chk-028:src/b.go has no serves line",
 		"src/c.go":               "chk-028:src/c.go serves nothing (no item D9)",

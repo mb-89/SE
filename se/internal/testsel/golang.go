@@ -189,7 +189,7 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 		case isMain:
 			mains[under] = p
 		case !p.Standard:
-			if dir, err := x.Files.Rel(p.Dir); err == nil { // else a package outside the repository (the module cache)
+			if dir, err := x.Files.Rel(p.Dir); err == nil && !oneOff(dir+"/") { // else a package outside the repository (the module cache)
 				plain[p.ImportPath], dirs[p.ImportPath] = p, dir
 			}
 		}

@@ -70,6 +70,9 @@ func pyTests(x sio.IO, s selection) (ran, error) {
 	if !s.all {
 		args = append([]string{"--testmon"}, args...)
 	}
+	if _, err := x.Files.List(sio.ScriptsDir); err == nil { // a one-off script can have the name of a test
+		args = append(args, "--ignore="+sio.ScriptsDir)
+	}
 	names, ok := askedFor(x, s.ask, "python")
 	if !ok {
 		return ran{}, nil
