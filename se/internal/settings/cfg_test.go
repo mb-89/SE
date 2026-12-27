@@ -94,7 +94,7 @@ func TestContractCfgExamples(t *testing.T) {
 		Refuses bool
 	}
 	causes := map[string]string{ // the export of the contracts says that an ask is refused, not the words
-		"project scope from an agent":   "a project setting is set in the shell",
+		"project scope from an agent":   "no typed word of the person in this chat asks for it",
 		"two matches without --batch":   "the key matches 12 settings and a batch write needs --batch",
 		"a chat setting from the shell": "the shell has no chat; give --project",
 	}
@@ -286,7 +286,7 @@ func TestChatsAreApart(t *testing.T) {
 	}
 }
 
-// C39: the agent changes no setting, and the refusal gives the command for the person. A guard needs its reason.
+// The agent alone changes no setting, and the refusal gives the command for the person. A guard needs its reason.
 func TestOnlyThePersonSets(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
 	_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("finding.level", "off"), Actor: "agent", Session: "s-1"})

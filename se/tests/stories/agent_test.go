@@ -3,6 +3,7 @@ package stories
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,7 +32,11 @@ type Turn struct {
 	Run    string `json:"run,omitempty"`
 	Older  string `json:"older,omitempty"`
 	Newer  bool   `json:"newer,omitempty"`
-	Agent  []Act  `json:"agent"`
+	// From: who sent the words, as the record of the session names them ("peer": another session); none: the person. Early: the
+	// person sent them a minute before they arrive.
+	From  string `json:"from,omitempty"`
+	Early bool   `json:"early,omitempty"`
+	Agent []Act  `json:"agent"`
 }
 
 // Act is one act of the agent: words, or a call of a tool. Fails says that the call is refused, and the agent goes on.
@@ -67,6 +72,32 @@ type standIn struct {
 	hooks map[string][]group
 	mcp   *mcp            // SE's server
 	more  map[string]*mcp // the other servers, by name
+}
+
+// record is the file of the session's record.
+func (a *standIn) record() string { return filepath.Join(a.m.Home, "records", a.chat+".jsonl") }
+
+// write adds a row to the record of the session, as Claude Code writes it.
+func (a *standIn) write(t testing.TB, r map[string]any) {
+	t.Helper()
+	r["sessionId"], r["timestamp"] = a.chat, time.Now().UTC().Format(time.RFC3339Nano)
+	b, err := json.Marshal(r)
+	if err = errors.Join(err, os.MkdirAll(filepath.Dir(a.record()), 0o755)); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(a.record(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.Write(append(b, '\n'))
+	if err = errors.Join(err, f.Close()); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// spoken gives the content of a message with one block.
+func spoken(role, kind, field, text string) map[string]any {
+	return map[string]any{"role": role, "content": []any{map[string]any{"type": kind, field: text}}}
 }
 
 // server is an MCP server as a manifest names it.
@@ -174,7 +205,7 @@ func (a *standIn) add(turn int, kind, text string) {
 // answers together: the last input, the first refusal, and the context, which also goes to the log.
 func (a *standIn) event(t testing.TB, turn int, name string, fields map[string]any) answer {
 	t.Helper()
-	ev := map[string]any{"hook_event_name": name, "session_id": a.chat, "cwd": a.dir}
+	ev := map[string]any{"hook_event_name": name, "session_id": a.chat, "cwd": a.dir, "transcript_path": a.record()}
 	for k, v := range fields {
 		ev[k] = v
 	}
@@ -257,13 +288,21 @@ func (a *standIn) Say(t testing.TB, turn int, words string) {
 	if turn > len(a.turns) {
 		t.Fatalf("the walk has no turn %d", turn)
 	}
-	for _, act := range a.turns[turn-1].Agent {
+	said := a.turns[turn-1]
+	row := map[string]any{"type": "user", "origin": map[string]any{"kind": cmp.Or(said.From, "human")}, "message": map[string]any{"role": "user", "content": words}}
+	if said.Early {
+		row["sentAtMs"] = time.Now().Add(-time.Minute).UnixMilli()
+	}
+	a.write(t, row)
+	for _, act := range said.Agent {
 		if act.Tool == "" {
+			a.write(t, map[string]any{"type": "assistant", "message": spoken("assistant", "text", "text", act.Says)})
 			a.add(turn, "says", act.Says)
 			continue
 		}
 		out, refused := a.call(t, turn, act)
 		a.add(turn, "answer", out)
+		a.write(t, map[string]any{"type": "user", "message": spoken("user", "tool_result", "content", out)})
 		if refused != act.Fails {
 			t.Fatalf("turn %d, %s %v: refused %v, the walk says %v:\n%s", turn, act.Tool, act.Input, refused, act.Fails, out)
 		}

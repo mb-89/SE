@@ -820,6 +820,15 @@ func badFilter(f string, err error) *msg.Refusal {
 	return r
 }
 
+// SetSentence is the plain order that changes a setting: a person can say it in the chat as it stands (settings.Words).
+func SetSentence(key string, value any, project bool) string {
+	place := "this chat"
+	if project {
+		place = "the project"
+	}
+	return fmt.Sprintf("Set %s to %v for %s", key, value, place)
+}
+
 // Show gives an answer as the shell prints it; the MCP tools give the same text.
 func Show(m msg.Message) string {
 	switch a := m.(type) {
@@ -844,7 +853,11 @@ func Show(m msg.Message) string {
 		if a.Why != "" {
 			s += ": " + a.Why
 		}
-		return s + ")"
+		s += ")"
+		if was := fmt.Sprint(a.Was); a.Was != nil && was != "" && was != fmt.Sprint(a.Value) { // a set: how to go back
+			s += "\nit was " + was + "; the way back: " + SetSentence(a.Key, a.Was, a.Source == "project")
+		}
+		return s
 	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did
 		if a.Allow {
 			return cmp.Or(a.Reason, "done")

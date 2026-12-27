@@ -645,7 +645,7 @@ const (
 	SettingsParamNoDefault known = "cfg-016"
 	// SettingsParamSchema: A module declares a setting whose rule for its values SE cannot read.
 	SettingsParamSchema known = "cfg-015"
-	// SettingsPersonOnly: Only the person changes settings, never the agent.
+	// SettingsPersonOnly: The person changes settings. An agent does it for them only when their own typed words in the chat ask for exactly this change.
 	SettingsPersonOnly known = "cfg-006"
 	// SettingsQuery: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
 	SettingsQuery known = "cfg-007"

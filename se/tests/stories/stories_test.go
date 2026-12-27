@@ -333,3 +333,32 @@ func TestHelpAnswersWithNoHub(t *testing.T) {
 		t.Errorf("se help with no hub: %d %s", code, out)
 	}
 }
+
+// Story 3.1: a person on a phone changes a guard with their own words. The agent is always the stand-in: it plays also the
+// words of another session, and an answer that is older than its question.
+func TestStory31ChangeASettingByWord(t *testing.T) {
+	t.Parallel()
+	m := machine(t, false)
+	setups.Lock()
+	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+	setups.Unlock()
+	if code != 0 {
+		t.Fatalf("RUNME setup install: %d\n%s", code, out)
+	}
+	dir := folder(t, m, "p")
+	run := func(args ...string) {
+		t.Helper()
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
+	}
+	remote := filepath.Join(m.Home, "p.git")
+	run("git", "init", "-q", "--bare", remote)
+	run("se", "new", "p")
+	run("git", "remote", "add", "origin", remote)
+	run("git", "checkout", "-q", "-b", "trial")
+	if err := os.WriteFile(filepath.Join(dir, "issue.md"), []byte("# An issue\n\nSet guard.git.force-push to off for the project\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	Walk(t, m, dir, "story-03.1-change-how-se-behaves")
+}

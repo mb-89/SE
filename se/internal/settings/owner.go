@@ -67,6 +67,9 @@ type Service struct {
 	Files sio.Files
 	// Elsewhere says that a key has a reader of se.yaml of its own, so it is no unknown key. nil: none has.
 	Elsewhere func(key string) bool
+	// Words holds what the person typed in each chat. An agent's set applies only when they ask for exactly it. nil: no
+	// set of an agent applies.
+	Words *Words
 
 	mu   sync.Mutex
 	last string // the files of the last write; "" writes at the next look

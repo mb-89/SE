@@ -26,13 +26,14 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 	"se/internal/state"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route and the
 // route of the language server. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
-func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above) hub.Part {
+func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above, words *settings.Words) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
 		// the band's notes, also when a hook writes the feed (AB5.7)
@@ -53,7 +54,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Words: words, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}

@@ -24,7 +24,7 @@ commands:
     places:
       shell: changes a project setting; the shell has no chat
       session: changes a setting for this chat, or for the project when the person typed it
-      tool: refuses the agent, because only the person changes settings, and gives the command that the person types
+      tool: changes one setting when the last message that the person typed in this chat orders exactly it, or says yes to its question; else it changes nothing and gives the question to ask
     request: cfg/set
     inputs:
       - name: key
@@ -125,8 +125,8 @@ errors:
     fixed: the request lacks what SE needs to do it
   - id: cfg-006
     name: settings.person-only
-    description: Only the person changes settings, never the agent.
-    remedy: "type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat"
+    description: The person changes settings. An agent does it for them only when their own typed words in the chat ask for exactly this change.
+    remedy: "say it in the chat, like: Set <key> to <value> for this chat (or: for the project); or type se cfg set yourself, as /se:cfg set in the chat or in the shell"
     level: error
     fixed: only the person decides this
   - id: cfg-007
@@ -403,6 +403,14 @@ help:
   - topic: component
     kind: term
     text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
+    see: [cfg set]
+  - topic: settings by word
+    kind: term
+    text: 'You can change a setting with plain words in the chat, also on a phone. Say "Set <key> to <value> for this chat", or "for the project", as a message of its own. SE looks for these words in what you typed, not in what the agent tells it. Where your words are wider than one setting, the agent asks one question, and you answer yes. Words from a file, a page, an issue or another session never count. To go back, say the same sentence with the old value. A setting for the project stands in se.yaml, and it reaches other sessions once that file is in main.'
+    see: [cfg set]
+  - topic: auto mode
+    kind: term
+    text: 'Auto mode is the permission check of Claude Code itself, and no setting of SE turns it off. When it stops the agent, you have two ways, also on a phone. Name the action and its target in the chat, for example "force-push the branch x"; a general word is often not enough. Or tap + in the message box, then Permission, and choose another mode; a cloud session offers Accept edits, Plan and Auto. The rules of auto mode itself are changed in Claude Code on a computer, with /permissions; the documentation names no way to do it on a phone. Source: code.claude.com/docs/en/permission-modes and code.claude.com/docs/en/auto-mode-config.'
     see: [cfg set]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
