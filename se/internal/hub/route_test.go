@@ -21,22 +21,12 @@ import (
 	"se/internal/resolve"
 )
 
-// openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, and closes it at the end.
+// openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, as the parts of its daemon
+// have it, and closes it at the end.
 func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*Bus, machine) {
 	t.Helper()
 	x := newMachine(t)
-	var b *Bus
-	var err error
-	if x.static != nil {
-		b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), o)
-	} else {
-		b, err = Open(x.m, x.c, "ws-one", embedded(t), o)
-	}
-	if err != nil {
-		t.Fatalf("Open: %v", err)
-	}
-	t.Cleanup(b.Close)
-	return b, x
+	return ownBus(t, x, "ws-one", embedded(t), o), x
 }
 
 // portOf gives the port of instance, or fails the test.
@@ -73,8 +63,8 @@ func refusal(t *testing.T, err error, want ...string) *msg.Refusal {
 // silent is the connection of a stopped process: the hub delivers to it, and nothing comes back.
 type silent struct{ Conn }
 
-func (s silent) Answer(subject string, _ func([]byte) []byte) (func(), error) {
-	return s.Conn.Answer(subject, func([]byte) []byte { return nil })
+func (s silent) AddService(e Endpoint, _ func([]byte) []byte) (func(), error) {
+	return s.Conn.AddService(e, func([]byte) []byte { return nil })
 }
 
 // The bus suite, run on the fake machine always and on the real one when SE_REAL=1.
@@ -260,20 +250,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		wait := Options{Wait: 300 * time.Millisecond}
 		stopped, x := openBus(t, newMachine, wait) // its process is stopped: it is connected and answers nothing
 		stopped.conn = silent{stopped.conn}
-		again := func() *Bus {
-			var b *Bus
-			var err error
-			if x.static != nil {
-				b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), wait)
-			} else {
-				b, err = Open(x.m, x.c, "ws-one", embedded(t), wait)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(b.Close)
-			return b
-		}
+		again := func() *Bus { return ownBus(t, x, "ws-one", embedded(t), wait) }
 		chat, shell := again(), again()
 		for who, b := range map[string]*Bus{"stopped": stopped, "chat": chat, "shell": shell} {
 			if _, err := portOf(t, b, "pages").Answer("pages/open", func(msg.Message) ([]msg.Message, error) {
@@ -694,6 +671,13 @@ func (s *spyConn) Publish(subject string, data []byte) error {
 	s.sent = append(s.sent, subject)
 	s.mu.Unlock()
 	return s.Conn.Publish(subject, data)
+}
+
+func (s *spyConn) Services(kind string, got func([]byte)) (func(), error) {
+	s.mu.Lock()
+	s.sent = append(s.sent, "$SRV."+kind)
+	s.mu.Unlock()
+	return s.Conn.Services(kind, got)
 }
 
 // T8 of MOD1.2 (MOD1 D15): an answer and a call send no lookup of the service ($SRV.INFO) or of anything but the

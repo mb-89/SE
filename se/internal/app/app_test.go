@@ -103,7 +103,7 @@ func busOf(t *testing.T, x sio.IO) sio.Hub {
 		return x.Hub
 	}
 	mc := v.(machine)
-	own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
+	own, err := mc.m.Own(mc.c, "test", fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

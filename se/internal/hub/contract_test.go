@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nats-io/nats.go"
+
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -122,7 +124,7 @@ func suite(t *testing.T, newMachine func(t *testing.T) machine) {
 			return func([]byte) []byte { n.Add(1); return reply }
 		}
 		for _, c := range []Conn{a, b} {
-			if _, err := c.Answer("do", count(&done, []byte("ok"))); err != nil {
+			if _, err := c.AddService(Endpoint{Service: "vc", Name: "do", Subject: "do"}, count(&done, []byte("ok"))); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := c.Subscribe("do", count(&seen, nil)); err != nil {
@@ -252,6 +254,39 @@ func waitFor(cond func() bool) error {
 		time.Sleep(time.Millisecond)
 	}
 	return nil
+}
+
+// ownBus gives a bus of workspace ws as the parts of the daemon of x have it, and closes it at the end.
+func ownBus(t *testing.T, x machine, ws string, k Contracts, o Options) *Bus {
+	t.Helper()
+	open := func() (*Bus, error) {
+		if x.static != nil {
+			return OpenStatic(x.static, x.c, ws, k, o)
+		}
+		if f, ok := x.m.(*Fake); ok {
+			return f.Own(x.c, ws, k, o)
+		}
+		client, _, err := Start(x.m, x.c, ws) // the hub makes the account at the register
+		if err != nil {
+			return nil, err
+		}
+		client.Close()
+		st, err := x.m.Standing()
+		if err != nil {
+			return nil, err
+		}
+		nc, err := nats.Connect(st.URL, nats.UserInfo(hubUser+accountOf(ws), st.Admin), nats.Name(hubUser))
+		if err != nil {
+			return nil, err
+		}
+		return NewBus(newConn(nc), x.c, ws, k, o)
+	}
+	b, err := open()
+	if err != nil {
+		t.Fatalf("the hub's own bus of %s: %v", ws, err)
+	}
+	t.Cleanup(b.Close)
+	return b
 }
 
 func TestFake(t *testing.T) {

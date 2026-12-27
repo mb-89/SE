@@ -30,7 +30,7 @@ func kvHub(t *testing.T) sio.Hub {
 	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
 	t.Cleanup(h.Close)
 	machines.Store(h, func() sio.Hub { // a bus of the daemon's own, which stays open for the test
-		b, err := hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{})
+		b, err := m.Own(c, "test", fakehub.Contracts(t), hub.Options{})
 		if err != nil {
 			t.Fatal(err)
 		}

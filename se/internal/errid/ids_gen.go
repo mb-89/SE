@@ -183,6 +183,8 @@ const (
 	HubMessageType known = "hub-034"
 	// HubModuleBroken: The module failed three times within a minute, so the hub waits a minute.
 	HubModuleBroken known = "hub-045"
+	// HubModuleContracts: A module that runs was built for other contracts than the part of SE that asks it.
+	HubModuleContracts known = "hub-082"
 	// HubModuleDisabled: The module is switched off.
 	HubModuleDisabled known = "hub-042"
 	// HubModuleDown: The process that runs some parts of SE ended.
@@ -203,6 +205,8 @@ const (
 	HubModulesBroken known = "hub-047"
 	// HubModulesNone: The folder with the workspace's own modules has no install record.
 	HubModulesNone known = "hub-046"
+	// HubNameClient: A program that is a client of the hub wants to answer a request. Only the modules that the hub runs answer.
+	HubNameClient known = "hub-081"
 	// HubNameFamily: A module wrote a whole family of values. It writes one member.
 	HubNameFamily known = "hub-030"
 	// HubNameKind: The name is of another kind than the operation, such as a value that is called like a request.
@@ -1168,6 +1172,8 @@ func Errors() []Entry {
 		{ID: MsgRuleAbsent, Name: "msg.rule.absent", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: MsgRuleField, Name: "msg.rule.field", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: HubModuleOther, Name: "hub.module.other", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubNameClient, Name: "hub.name.client", Level: "error", Fixed: "the part that answers cannot go on"},
+		{ID: HubModuleContracts, Name: "hub.module.contracts", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: InstallNone, Name: "install.none", Level: "error", Fixed: "what the command needs is not there"},
 		{ID: InstallRecord, Name: "install.record", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: InstallSource, Name: "install.source", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},

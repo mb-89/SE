@@ -415,11 +415,11 @@ func (g *asked) Changed(base string) ([]string, error) {
 // adds nothing. Git compares the files only when a text is another one than before.
 func TestPromptTellsTheSuspects(t *testing.T) {
 	x, tree := world(t, true)
-	itemindex.Serve(t, x.Hub, x.Files, x.VCS)
+	itemindex.Serve(t, busOf(t, x), x.Files, x.VCS)
 	g := &asked{VersionControl: x.VCS}
 	o := withCalls(x)
 	o.VCS = g
-	p, err := x.Hub.Port(checks.ModuleName)
+	p, err := busOf(t, x).Port(checks.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

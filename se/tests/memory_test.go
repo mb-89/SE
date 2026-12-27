@@ -79,7 +79,7 @@ func newMemory(t *testing.T) *memory {
 		return hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
 	})
 	t.Cleanup(m.hub.Close)
-	daemon, err := hub.Open(machine, m.clock, "test", fakehub.Contracts(t), hub.Options{})
+	daemon, err := machine.Own(m.clock, "test", fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

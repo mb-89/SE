@@ -167,6 +167,7 @@ type run struct {
 type wsState struct {
 	modules string
 	conn    Conn
+	answers []string // the modules that answer a name there
 }
 
 // NewSupervisor gives a supervisor that has started nothing yet.
@@ -201,6 +202,10 @@ func (s *Supervisor) ensure(comp Component) (*mod, error) {
 		return nil, err
 	}
 	if _, err := conn.Subscribe(module.HelloSubject, func(b []byte) []byte { s.hello(m, b); return nil }); err != nil {
+		conn.Close()
+		return nil, err
+	}
+	if err := conn.Flush(); err != nil { // the server knows the subscription before the module says hello, else the hello is lost
 		conn.Close()
 		return nil, err
 	}
@@ -403,8 +408,12 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	if err != nil {
 		return err
 	}
+	var answers []string
 	for _, name := range order {
 		comp := comps[name]
+		if len(comp.Names) > 0 {
+			answers = append(answers, name)
+		}
 		var m *mod
 		if comp.Enabled {
 			if m, err = s.ensure(comp); err != nil {
@@ -419,7 +428,15 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 				return err
 			}
 			n := n
-			if _, err := answerEach(conn, subject, func(ask []byte) []byte { return s.forward(workspace, n, comp, m, ask) }); err != nil {
+			counts := &Counts{}
+			e := Endpoint{Service: comp.Name, Name: n, Subject: subject, Version: comp.Version, Counts: counts,
+				Each: true} // one slow module does not hold the asks behind it
+			if _, err := conn.AddService(e, func(ask []byte) []byte {
+				begin := s.c.Clock.Now()
+				reply := s.forward(workspace, n, comp, m, ask)
+				counts.add(s.c.Clock.Now().Sub(begin), isRefusal(reply))
+				return reply
+			}); err != nil {
 				conn.Close()
 				return err
 			}
@@ -431,10 +448,20 @@ func (s *Supervisor) Register(workspace, account, modules string) error {
 	}
 	s.mu.Lock()
 	old := s.wss[workspace]
-	s.wss[workspace] = &wsState{modules: modules, conn: conn}
+	s.wss[workspace] = &wsState{modules: modules, conn: conn, answers: answers}
 	s.mu.Unlock()
 	if old != nil {
 		old.conn.Close()
+	}
+	return nil
+}
+
+// Answering gives the module programs that answer a name in workspace: each is a micro service there.
+func (s *Supervisor) Answering(workspace string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if w := s.wss[workspace]; w != nil {
+		return w.answers
 	}
 	return nil
 }
@@ -585,15 +612,15 @@ func (s *Supervisor) Faults(name, version string) int {
 	return len(recent(m.faults, s.c.Clock.Now()))
 }
 
-// answerEach answers subject with fn; on a connection that can, each message runs in a goroutine of its own,
-// so one slow module does not hold the asks behind it.
-func answerEach(c Conn, subject string, fn func([]byte) []byte) (func(), error) {
+// subscribeEach subscribes to subject with fn; on a connection that can, each message runs in a goroutine of its own, so
+// a slow one does not hold those behind it.
+func subscribeEach(c Conn, subject string, fn func([]byte) []byte) (func(), error) {
 	if e, ok := c.(interface {
-		answerEach(string, func([]byte) []byte) (func(), error)
+		subscribeEach(string, func([]byte) []byte) (func(), error)
 	}); ok {
-		return e.answerEach(subject, fn)
+		return e.subscribeEach(subject, fn)
 	}
-	return c.Answer(subject, fn)
+	return c.Subscribe(subject, fn)
 }
 
 // idleWatch is the hub's idle stop (HUB1.1): only workspace connections count as clients (S14).

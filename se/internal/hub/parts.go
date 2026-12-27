@@ -54,6 +54,8 @@ type partHost struct {
 	machine  findings
 	starts   starts
 	sessions sessions
+	version  string                     // the version of SE, for the services
+	programs func(ws string) []string   // the module programs that answer in ws
 	hosted   func(ws, name string) bool // says whether the module host answers name in ws
 	endHost  func()                     // ends the module host, which then starts again
 	telling  sync.Mutex                 // held while tell runs: the last word is what is open now
@@ -316,7 +318,8 @@ func (p *partHost) dial(ws string) (*Bus, error) {
 	if err != nil {
 		return nil, err
 	}
-	b, err := NewBus(natsConn{nc: nc}, clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws)})
+	b, err := NewBus(newConn(nc), clock.Real{}, ws, p.c, Options{Wait: PartWait, Fault: p.fault(ws), Version: p.version,
+		Programs: func() []string { return p.programs(ws) }})
 	if err != nil {
 		nc.Close()
 		return nil, err

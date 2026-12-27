@@ -132,6 +132,10 @@ type Options struct {
 	// Until is when a caller that must answer soon, a hook, waits no longer for a hub that starts. Zero: it waits as
 	// long as a start may take.
 	Until time.Time
+	// Version is the version of SE, which the services of the bus say (HUB1.6).
+	Version string
+	// Programs gives the module programs that answer in the workspace beside the modules of the plan. nil: none.
+	Programs func() []string
 }
 
 // Bus is the hub as the element instances of one process see it: one connection, the wiring, and the workspace's
@@ -154,6 +158,7 @@ type Bus struct {
 
 	mu        sync.Mutex
 	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
+	counts    map[string]*Counts             // the asks of each request that this bus answered; they outlast its responder
 	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)
 	working   int                            // the asks that the responders have now
 	closing   sync.Once
@@ -227,7 +232,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		o.Wait = wait
 	}
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, gone: make(chan struct{})}, nil
+		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, counts: map[string]*Counts{}, gone: make(chan struct{})}, nil
 }
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
@@ -677,6 +682,10 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 	if !twice {
 		b.answering[name] = nil
 	}
+	if b.counts[name] == nil {
+		b.counts[name] = &Counts{}
+	}
+	counts := b.counts[name]
 	b.mu.Unlock()
 	if twice {
 		return nil, refused(errid.HubResponderTwice, p.instance+" answers "+name+" twice", "one responder per request",
@@ -693,13 +702,22 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 				one.Lock()
 				defer one.Unlock()
 			}
-			return p.respond(name, n, fn, data)
+			begin := b.clock.Now()
+			reply := p.respond(name, n, fn, data)
+			counts.add(b.clock.Now().Sub(begin), isRefusal(reply))
+			return reply
 		}
 	}
 	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }
-	stop, err := b.conn.Answer(subject, answer(true))
+	stop, err := b.conn.AddService(Endpoint{Service: p.instance, Name: name, Subject: subject, Version: b.o.Version,
+		Protocol: b.checker.Hash(), Counts: counts}, answer(true))
 	if err != nil {
 		forget()
+		if errors.Is(err, errNotHeard) {
+			return nil, refused(errid.HubNameClient, "the hub does not let this connection answer "+name,
+				"the hub answers for the modules that it runs; a command only asks",
+				"answer "+name+" in a part of the module "+p.instance)
+		}
 		return nil, p.lost(err)
 	}
 	b.mu.Lock()

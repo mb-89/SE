@@ -283,8 +283,15 @@ func (l *lasting) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 	return l.keep(func() (func(), error) { return l.conn.Subscribe(subject, fn) })
 }
 
-func (l *lasting) Answer(subject string, fn func([]byte) []byte) (func(), error) {
-	return l.keep(func() (func(), error) { return l.conn.Answer(subject, fn) })
+// AddService is refused in a workspace: a client answers no request there. So nothing goes over to the next hub.
+func (l *lasting) AddService(e Endpoint, fn func([]byte) []byte) (stop func(), err error) {
+	err = l.do(func(c Conn, _ int) (err error) { stop, err = c.AddService(e, fn); return err }, l.again)
+	return stop, err
+}
+
+func (l *lasting) Services(kind string, got func([]byte)) (stop func(), err error) {
+	err = l.do(func(c Conn, _ int) (err error) { stop, err = c.Services(kind, got); return err }, l.again)
+	return stop, err
 }
 
 func (l *lasting) Request(subject string, data []byte, timeout time.Duration) (raw []byte, err error) {
