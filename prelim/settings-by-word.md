@@ -29,15 +29,15 @@ estimate_min: 90
 
 ## Overview
 
-**What it is.** You change a setting of SE with a sentence in the chat, also on your phone.
+**What it is.** You change a setting of SE by a sentence in the chat, also on a phone.
 
 **What changes for you.**
 
 - You type "Set <name> to off for the project", and the agent does it. If unsure, it asks once.
-- SE checks that you typed it. That stops mistakes, but no fraud.
+- SE checks that you typed it. That stops mistakes, no fraud.
 - Not yet: bringing a finished fix live from your phone. It comes next.
 
-**What you decide.** It is built; your yes puts it in. One question follows.
+**What you decide.** It is built; your yes puts it in. One question.
 
 Outcome: a setting changes when the person's own typed words order exactly this change, and in no other case where an agent asks.
 
@@ -122,6 +122,20 @@ A message of a person with a missing or unknown mark orders nothing, but it take
 - CH8. One way back: the same sentence with the old value. Not: a second command for it. One form to remember.
 - CH9. A decided fix goes into `main` in three small steps, text only here: see below. Not: switching off `guard.git.flow-merge`. That guard off lets every agent of the project merge past the flow.
 
+**Round 4 of the tricks: open, and not repaired.** Four rounds found 14, 10, 13 and 10 causes. So the way is too wide, and more repairs do not end it. What works still on the provisional build:
+
+- With nothing forged: a yes that waited in the queue counts where the clock of the phone is ahead. In "change plan.deadline for rig" the name counts as the value. The agent moves the contents of two project folders.
+- With a forged row or a restart: a tool call of a subagent settles a sender too early. A forged row takes a waiting "wait" out of the queue. A project renamed before a restart gets a yes under its new name.
+- Locked out or asked once more: the number of a removed folder comes back for a new one, and SE refuses that project for the chat. The three others are a long record with no times, "ü" on macOS, and an order with the place first.
+
+**The narrower way, proposed.** Only one form counts. SE gives the question with a short code that it makes for this one change, such as: "Set guard.git.flow-merge from block to off for the project SE? Type: yes 4K7". The person types "yes 4K7".
+
+- The code did not exist before the question, so no older yes and no answer to another question can fit. The queue and the clocks no longer matter.
+- SE reads no free sentence any more: no list of words, no name taken for a value, no guess which project is meant.
+- SE still checks that a person typed it, and that nothing of theirs came after it. A code holds once, for a short time, and ends with a restart.
+- The price: one question for each change, also after an exact order, and three characters to type.
+- It leaves: forged rows, and folders that were renamed or refilled. The question can name the whole path for them.
+
 **CH9, a decided fix into `main` without a computer.** What is missing today:
 
 - `guard.git.flow-merge` lets no agent merge. Only the merge of the flow does, after your yes.
@@ -138,7 +152,7 @@ The smallest set, each in an issue of its own:
 
 | ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
-| OP1 | May such a sentence also switch off a guard, a rule that stops agents, for the whole project? | Your older rules want a page or a computer for that. | decision | Yes, and your phone is enough; or no, and guards stay locked there. | Yes. | person |
+| OP1 | May such a sentence also switch off a guard, a rule that stops agents, for the whole project? | Today that needs a page or a computer. | decision | Yes, and your phone is enough; or no, and guards stay locked there. | Yes. | person |
 
 The new words, if OP1 is a yes. They change F11, F51, F64, Q20 and DEC22. The person's words of 27 December: "The whole point is that you can change the cfg." And: "I don't think I can do this from the phone. This is a defect. You need to fix this and garden it with tests and a user story."
 
