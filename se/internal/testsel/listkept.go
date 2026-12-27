@@ -135,7 +135,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 		now, err := listReads(x, m, s.tree)
 		if age := x.Clock.Now().Sub(k.At); err == nil && now.key == k.Reads && age >= 0 && age < goListFor {
 			if set, err := goSettings(x, m); err == nil && set.key == k.Set {
-				return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs, kept: true}, nil
+				return listing{plain: k.Plain, mains: k.Mains, dirs: k.Dirs, kept: true, env: set.env}, nil
 			}
 		}
 	} else if err == nil && !s.sure && json.Unmarshal(b, &k) == nil {
@@ -162,6 +162,7 @@ func (s selection) listed(x sio.IO, m string) (listing, error) {
 	if err != nil {
 		return l, err
 	}
+	l.env = w.set.env
 	after := x
 	after.Files = sio.Still(x.Files) // the files as they are now, after go looked
 	if beside, err0 = s.beside(after, l.dirs); err0 == nil {

@@ -263,6 +263,36 @@ func TestAPushTakesTheListOnlyForTheSameReads(t *testing.T) {
 	}
 }
 
+// A push asks go for its settings once: what the tests of it asked says also what the environment leaves out.
+//
+// serves: F15.b
+func TestAPushAsksGoForItsSettingsOnce(t *testing.T) {
+	x, _, _ := commands(t)
+	p, asked := programs.NewFake(), 0
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		switch {
+		case programs.Line("go", args) == programs.Line("go", goListArgs()):
+			return sio.Result{Stdout: namedList()}
+		case args[0] == "env":
+			asked++
+			return sio.Result{Stdout: `{"GOVERSION": "go1.27.5", "GOFLAGS": "-tags=x", "GOOS": "linux", "GOARCH": "amd64", "GOHOSTOS": "linux", "GOHOSTARCH": "amd64"}`}
+		}
+		return sio.Result{}
+	})
+	x.Programs = p
+	for _, push := range []string{"the first push", "one that takes the kept list"} {
+		r, err := goTests(*x, selection{changed: []string{"a/a.go"}, work: true, extra: extra{sure: true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		was := asked
+		left, err := Filtered(*x, []string{"a/a.go"}, Outcome{listed: r.listed})
+		if err != nil || len(left) != 1 || !strings.Contains(left[0].Cause, "-tags=x in GOFLAGS") || asked != was {
+			t.Errorf("%s: %v, %v, and go is asked %d times more", push, left, err, asked-was)
+		}
+	}
+}
+
 // A file changes while go looks, for the push or for the hook after an edit. Nobody knows then what go read, so no push takes the answer; also where
 // all is as before when go is done.
 func TestNoPushTakesAListOfAMovingTree(t *testing.T) {

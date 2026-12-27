@@ -133,7 +133,8 @@ type listing struct {
 	mark         string
 	plain, mains map[string]goPackage
 	dirs         map[string]string
-	kept         bool // a run took it from an earlier one, and asked go nothing
+	kept         bool              // a run took it from an earlier one, and asked go nothing
+	env          map[string]string // the settings of go that it holds for, as go said them in this run; nil: nobody asked
 }
 
 // packages is goPackages for the hook after the edit of the files edited: it starts go only when the listing that k

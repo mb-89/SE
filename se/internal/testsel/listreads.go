@@ -364,11 +364,11 @@ func (r *reads) embeds(d string, b []byte) {
 
 var goMinor = regexp.MustCompile(`^go1\.(\d+)`)
 
-// goEnvArgs asks go for its settings that go list knows: those of the build and of the modules. With no names go starts the C compiler too.
+// goEnvArgs asks go for its settings that go list knows: those of the build and of the modules; and for the machine, which Filtered needs. With no names go starts the C compiler too.
 // TestRealGoHasNoOtherSetting has the others.
 func goEnvArgs() []string {
 	return []string{"env", "-json", "GOVERSION", "GOROOT", "GOTOOLCHAIN", "GOENV", "GOFLAGS", "GO111MODULE", "GOMOD", "GOWORK", "GOPATH", "GOMODCACHE", "GOOS", "GOARCH",
-		"GO386", "GOAMD64", "GOARM", "GOARM64", "GOMIPS", "GOMIPS64", "GOPPC64", "GORISCV64", "GOWASM", "GOEXPERIMENT", "GODEBUG", "GOFIPS140", "CGO_ENABLED", "CC"}
+		"GO386", "GOAMD64", "GOARM", "GOARM64", "GOMIPS", "GOMIPS64", "GOPPC64", "GORISCV64", "GOWASM", "GOEXPERIMENT", "GODEBUG", "GOFIPS140", "CGO_ENABLED", "CC", "GOHOSTOS", "GOHOSTARCH"}
 }
 
 // goSet is the settings with which go works in one module, as go itself says them.

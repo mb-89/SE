@@ -26,7 +26,7 @@ import (
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	x.VCS = sio.OneLook(x.VCS)
 	langs, none := split(files)
-	if left, err := Filtered(x, files); err != nil || len(left) > 0 {
+	if left, err := Filtered(x, files, Outcome{}); err != nil || len(left) > 0 {
 		return Outcome{Results: Results{Tree: tree}, Unknown: left}, err
 	}
 	o, err := run(x, langs, selection{all: true, reuse: true, suite: around(x), extra: extra{sure: true}}, tree)
@@ -97,8 +97,9 @@ var harmless = regexp.MustCompile(`^--?(timeout|mod|modcacherw|buildvcs|trimpath
 // plain are the options in PYTEST_ADDOPTS that do so, each with its value where it has one.
 var plain = regexp.MustCompile(`^(?:\s*(?:-[vqs]+|-r\w+|--(?:color|tb|durations|strict-markers|strict-config|no-header|no-summary|showlocals)(?:=\S*)?|--(?:color|tb|durations)\s+\w+|-n\s*\w+|-W\s*\S+))*\s*$`)
 
-// Filtered says what in the environment can leave a test of the files out of a run: such a run is no word on the whole.
-func Filtered(x sio.IO, files []string) ([]cli.Note, error) {
+// Filtered says what in the environment can leave a test of the files out of the run o: such a run is no word on the whole. It asks go for its
+// settings only where o did not.
+func Filtered(x sio.IO, files []string, o Outcome) ([]cli.Note, error) {
 	langs, _ := split(files)
 	var out []cli.Note
 	if v := strings.TrimSpace(x.Env["PYTEST_ADDOPTS"]); !plain.MatchString(v) && slices.Contains(langs, "python") {
@@ -107,17 +108,21 @@ func Filtered(x sio.IO, files []string) ([]cli.Note, error) {
 	if !slices.Contains(langs, "go") {
 		return out, nil
 	}
-	names := []string{"GOFLAGS", "GOOS", "GOARCH", "GOHOSTOS", "GOHOSTARCH"}
-	r, err := x.Programs.Run("go", append([]string{"env", "-json"}, names...), "") // the environment, and what go env -w keeps
-	if errors.Is(err, sio.ErrNotInstalled) || errors.Is(err, sio.ErrNotImplemented) {
-		return out, nil // its tests do not run, and that has a finding
-	}
 	var is map[string]string
-	if err == nil {
-		err = json.Unmarshal([]byte(r.Stdout), &is)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("go env: %w", err)
+	if i := slices.IndexFunc(o.listed, func(l listing) bool { return l.env["GOHOSTOS"] != "" }); i >= 0 {
+		is = o.listed[i].env
+	} else {
+		names := []string{"GOFLAGS", "GOOS", "GOARCH", "GOHOSTOS", "GOHOSTARCH"}
+		r, err := x.Programs.Run("go", append([]string{"env", "-json"}, names...), "") // the environment, and what go env -w keeps
+		if errors.Is(err, sio.ErrNotInstalled) || errors.Is(err, sio.ErrNotImplemented) {
+			return out, nil // its tests do not run, and that has a finding
+		}
+		if err == nil {
+			err = json.Unmarshal([]byte(r.Stdout), &is)
+		}
+		if err != nil {
+			return nil, fmt.Errorf("go env: %w", err)
+		}
 	}
 	for _, f := range strings.Fields(is["GOFLAGS"]) {
 		if !harmless.MatchString(f) {

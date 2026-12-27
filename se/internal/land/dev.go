@@ -519,7 +519,7 @@ func tested(x sio.IO, main, work, base, id string, changed []string) (said strin
 	if len(run.OverTime) > 0 {
 		return stop(cli.Refuse(errid.TestselStopped, strings.Join(run.OverTime, "; ")+" (on the merged tree)", run.Read(testsel.OverTimeRemedy+"; then se push")))
 	}
-	left, err := testsel.Filtered(x, changed)
+	left, err := testsel.Filtered(x, changed, run)
 	if err != nil {
 		return stop(cli.Fail(errid.TestselFailed, "cannot read what the environment leaves out of the tests ("+err.Error()+")", "se push again"))
 	}
