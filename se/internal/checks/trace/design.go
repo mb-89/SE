@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"se/internal/checks"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -22,9 +23,9 @@ const Name = checks.TraceName
 
 // The rules of the trace findings.
 const (
-	RuleOrphan  = "trace.orphan"  // warning: a code file, element or test that traces to nothing (F31)
-	RuleUnknown = "trace.unknown" // error: a link to an id that no node has
-	RuleClipped = "trace.clipped" // error: a link into a backlogged branch from outside it (F53.c)
+	RuleOrphan  = string(errid.TraceOrphan)  // warning: a code file, element or test that traces to nothing (F31)
+	RuleUnknown = string(errid.TraceUnknown) // error: a link to an id that no node has
+	RuleClipped = string(errid.TraceClipped) // error: a link into a backlogged branch from outside it (F53.c)
 )
 
 // Node is one thing of the trace: an item, a code file or a test.

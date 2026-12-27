@@ -2,7 +2,7 @@
  {
   "id": "C32.u1",
   "source": "C32 use 1",
-  "text": "se release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.doc-003.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
+  "text": "se release  ->  \"7.3.0 (minor) on release: 12 pushes to dev; passes: all checks; project settings off default: rule.chk-031.on = false (reason ...); chat settings: ignored, checks run again with project settings; pushes to dev under chat settings since the last tag: 2; high risks: R8; tested on: linux. Push and tag? [y/N]\"",
   "serves": [
    "C32.u1",
    "Q9.v"
@@ -42,7 +42,7 @@
     "chat": {
      "id": "c1",
      "set": {
-      "rule.des-004.level": "info"
+      "rule.chk-029.level": "info"
      }
     }
    }
@@ -55,7 +55,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "des-004"
+    "chk-029"
    ],
    "remedy": "",
    "stdout_not_contains": [
@@ -69,7 +69,7 @@
    }
   },
   "status": "ready",
-  "note": "The agent of c1 asks; des-004 is an error at its project level. The other parts of the report: S5.r1 (on release, passes, project settings off default, the question), F40.vd (tested on), C32.u1b.",
+  "note": "The agent of c1 asks; chk-029 is an error at its project level. The other parts of the report: S5.r1 (on release, passes, project settings off default, the question), F40.vd (tested on), C32.u1b.",
   "wave": 3
  }
 ]

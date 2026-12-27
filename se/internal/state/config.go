@@ -107,6 +107,9 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	toProject := me + " set " + key + " " + text + " --project --reason \"why\""
 	switch {
 	case err != nil && schema[key] == nil:
+		if r := settings.NoLevel(errid.Entries(), key, "se config"); r != nil {
+			return cli.Refuse(r.ID, r.Cause, r.Remedy)
+		}
 		return cli.Refuse(errid.SettingsKeyUnknown, err.Error(), schema.nearest(me, key, text))
 	case err != nil:
 		return cli.Refuse(errid.SettingsValue, err.Error(), usage)
@@ -306,6 +309,9 @@ func show(x sio.IO, schema Schema, chat, source string) cli.Answer {
 // showKey is `show <key>`: the value of the key in force and its scope.
 func showKey(x sio.IO, schema Schema, chat, key string) cli.Answer {
 	if _, ok := schema[key]; !ok {
+		if r := settings.NoLevel(errid.Entries(), key, "se config"); r != nil {
+			return cli.Refuse(r.ID, r.Cause, r.Remedy)
+		}
 		near := schema.closest(key)
 		if len(near) > 3 { // nothing close: show lists the keys
 			return cli.Refuse(errid.SettingsKeyUnknown, "no setting "+key, "se config show, which lists the keys")
@@ -440,7 +446,7 @@ func agentShell(x sio.IO) []string {
 }
 
 // machinery checks SE's own machinery (C25 use 3): the installation against its lockfile and the shell door in each
-// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding se-008 that
+// harness (C01 installed.verify). It gives the critical lines, said before everything, and the finding chk-043 that
 // keeps them, or the closed finding when the check passes.
 func machinery(x sio.IO) ([]string, api.Finding) {
 	causes := install.Verify(x)
@@ -455,11 +461,11 @@ func machinery(x sio.IO) ([]string, api.Finding) {
 		Cause: strings.Join(causes, "; "), Remedy: "RUNME setup repair"}
 }
 
-// machineryRule is SE's rule of its own machinery not in force (C05 se-008).
-const machineryRule = "se-008"
+// machineryRule is SE's rule of its own machinery not in force (C05 chk-043).
+const machineryRule = string(errid.SetupBroken)
 
 // osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
-// its finding se-009 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
+// its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
 // when it cannot run. The work goes on either way.
 func osSuite(x sio.IO) []api.Finding {
 	if x.OS == nil {
@@ -479,10 +485,10 @@ func osSuite(x sio.IO) []api.Finding {
 	return nil
 }
 
-// osSuiteKept tells whether the result of the OS door's suite on that system is kept: its se-009 (E6). The next
+// osSuiteKept tells whether the result of the OS door's suite on that system is kept: its chk-044 (E6). The next
 // start does not run the suite again.
 func osSuiteKept(x sio.IO, name string) bool {
-	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "se-009"}`))
+	r, err := api.Call(x, "E6.open_findings", json.RawMessage(`{"rule": "`+string(errid.TestOs)+`"}`))
 	kept, _ := r.([]api.Finding)
 	return err == nil && slices.ContainsFunc(kept, func(f api.Finding) bool { return f.Path == "os/"+name })
 }

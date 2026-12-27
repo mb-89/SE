@@ -19,7 +19,7 @@
   },
   "want": {
    "stdout_contains": [
-    "SE 7.3.0 installed for claude"
+    "SE 7.4.0 installed for claude"
    ]
   },
   "status": "ready",
@@ -97,7 +97,7 @@
   },
   "want": {
    "stdout_contains": [
-    "SE 7.3.0 installed for claude"
+    "SE 7.4.0 installed for claude"
    ],
    "stdout_not_contains": [
     "progress",
@@ -128,7 +128,7 @@
   },
   "want": {
    "stdout_contains": [
-    "1 upgrade: se 7.1.0 -> 7.3.0. Go on?",
+    "1 upgrade: se 7.1.0 -> 7.4.0. Go on?",
     "[y/N]"
    ]
   },
@@ -155,7 +155,7 @@
   },
   "want": {
    "stdout_contains": [
-    "SE 7.3.0 installed"
+    "SE 7.4.0 installed"
    ]
   },
   "status": "ready",

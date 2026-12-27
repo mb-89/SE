@@ -517,7 +517,7 @@ func (l Line) side(t resolve.Tool, rest []string, stdout, stderr io.Writer) int 
 				"se -h lists the commands")
 		}
 		fmt.Fprint(stdout, Help(t))
-		fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+line(errid.Text(r.ID), r.Cause, r.Expectation, r.Remedy))
+		fmt.Fprintln(stderr, "se: not implemented: "+t.Name+": "+msg.Line(errid.Text(r.ID), r.Cause, r.Expectation, r.Remedy))
 		return NotBuilt.exit()
 	}
 	if err != nil {
@@ -532,7 +532,7 @@ func NotBuiltLine(t resolve.Tool) string {
 	r := msg.Refuse(errid.CliNotBuilt, "not built yet: no element of this build answers "+t.Request,
 		"the element "+t.Element+" answers "+t.Request,
 		"use the old way until the package that builds the element "+t.Element+" is in")
-	return "se: not implemented: " + t.Name + ": " + line(errid.Text(r.ID), r.Cause, r.Expectation, r.Remedy)
+	return "se: not implemented: " + t.Name + ": " + msg.Line(errid.Text(r.ID), r.Cause, r.Expectation, r.Remedy)
 }
 
 func noHub(name string) *msg.Refusal {
@@ -546,7 +546,7 @@ func VerdictLine(v *msg.Verdict) string {
 	if v.Guard != "" {
 		id = "guard." + strings.TrimPrefix(v.Guard, "guard.")
 	}
-	return "se: refused: " + line(id, v.Cause, v.Expectation, v.Remedy)
+	return "se: refused: " + msg.Line(id, v.Cause, v.Expectation, v.Remedy)
 }
 
 // refuse writes a refusal in the answer form (C43, Q5) and gives exit 2.
@@ -555,28 +555,8 @@ func refuse(stderr io.Writer, err error) int {
 	return Refusal.exit()
 }
 
-// RefusedLine gives an error as the refusal line: se: refused: <id>: <cause>; expected: <expectation>; remedy: <remedy>.
-// An error that is no *msg.Refusal is the cause of errid.SeUnexpected.
-func RefusedLine(err error) string {
-	var all *resolve.Refused
-	if errors.As(err, &all) { // a refused start: every error of the wiring, one line each (MOD1.2)
-		lines := make([]string, 0, len(all.Errors))
-		for _, e := range all.Errors {
-			lines = append(lines, "se: refused: "+line(errid.Text(e.ID), e.Cause, e.Expectation, e.Remedy))
-		}
-		return strings.Join(lines, "\n")
-	}
-	var r *msg.Refusal
-	if !errors.As(err, &r) {
-		r = msg.Refuse(errid.SeUnexpected, err.Error(), "the command runs", "report it with this line")
-	}
-	return "se: refused: " + line(errid.Text(r.ID), r.Cause, r.Expectation, r.Remedy)
-}
-
-// line gives a refusal as one line; its ID, where it has one, comes first (DEC-U81).
-func line(id, cause, expectation, remedy string) string {
-	return named(id, first(cause)) + "; expected: " + first(expectation) + "; remedy: " + first(remedy)
-}
+// RefusedLine gives an error as the refusal line (resolve.RefusedLine).
+func RefusedLine(err error) string { return resolve.RefusedLine(err) }
 
 // status is se status: the value work/state as one line (DEC-U17). A default that no writer provides shows ? and
 // says so. With a filter (DEC-U5), it lists the counts the filter selects instead (AB5.2).
@@ -763,7 +743,7 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 				b.WriteString("     no findings\n")
 			}
 			for _, x := range list {
-				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), first(x.Cause), first(x.Remedy))
+				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), msg.First(x.Cause), msg.First(x.Remedy))
 			}
 			continue
 		}

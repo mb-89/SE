@@ -21,7 +21,7 @@ func steps() []msg.Message {
 			Texts: map[string]string{skill: "Text of " + skill + ".\nIts second line.\n", rule: "Text of " + rule + ".\n",
 				tool: "Text of " + tool + ".\n"}}
 	}
-	return []msg.Message{step("6.1", "interfaces", "des-004", "iface check", "six"),
+	return []msg.Message{step("6.1", "interfaces", "chk-029", "iface check", "six"),
 		step("4.1", "flows", "lead", "flow tool", "four")}
 }
 
@@ -50,7 +50,7 @@ func TestStepContextOnlyItsStep(t *testing.T) {
 	}
 	want := []string{"SE step context: step 6.1", "Step model:", "suppliers: six supplier",
 		"process: 1. six first.; 2. six second.", "why: six why", "Guidance for this step:", "interfaces:",
-		"Text of interfaces.", "Its second line.", "des-004:", "Text of des-004.", "Tools for this step: iface check",
+		"Text of interfaces.", "Its second line.", "chk-029:", "Text of chk-029.", "Tools for this step: iface check",
 		"iface check:", "Text of iface check."}
 	if !slices.Equal(lines, want) {
 		t.Errorf("lines\n%q\nwant\n%q", lines, want)

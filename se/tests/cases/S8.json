@@ -9,7 +9,7 @@
    "IF3.v"
   ],
   "claims": [
-   "S8.r1: linked: a link that does not resolve to an existing document is reported (doc-001), so every link resolves",
+   "S8.r1: linked: a link that does not resolve to an existing document is reported (chk-030), so every link resolves",
    "IF3.v: a broken link is reported"
   ],
   "level": "system",
@@ -37,12 +37,12 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "doc-001",
+    "chk-030",
     "b.md"
    ]
   },
   "status": "ready",
-  "note": "Rule doc-001: CR-13 #18.",
+  "note": "Rule chk-030: CR-13 #18.",
   "wave": 2
  }
 ]

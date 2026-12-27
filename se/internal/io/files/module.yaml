@@ -1,6 +1,7 @@
 # The door files (MOD1.5): the outside things it leads to. It has no ports: it is no module of the wiring.
 template: manifest/1
 element: files
+short: fil # the prefix of all that the module registers
 door:
   leads: [project-files, se-yaml, se-documents] # se-documents: the SE documents (SET1.1)
 

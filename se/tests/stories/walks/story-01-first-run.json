@@ -9,7 +9,7 @@
  },
  {
   "person": "a named version",
-  "run": "RUNME setup install --version 7.3.0"
+  "run": "RUNME setup install --version 7.4.0"
  },
  {
   "person": "the help",

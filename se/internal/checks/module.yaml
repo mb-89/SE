@@ -1,6 +1,7 @@
 # The manifest of the element Checks (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: checks
+short: chk # the prefix of all that the module registers
 commands:
   - name: release
     purpose: start a release - run every check at full strictness, then ask to release
@@ -12,51 +13,9 @@ commands:
     request: release/start
     needs-agent: true # the run is longer than a hook waits, so the typed /se:release goes to the agent
 parameters:
-  - key: finding.no-example
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that a requirement has no example (an input and the output you expect)
-  - key: finding.links.missing
-    schema: '"off" | "info" | "warn" | *"error" | "critical"'
-    help: the level of the finding that a link names no item; the push verdict refuses dev on error, release also on warn
-  - key: finding.tst-004
-    schema: '"off" | "info" | "warn" | *"error" | "critical"'
-    help: the level of the finding that a test the change reaches has no pass since the change
-  - key: finding.tst-005
-    schema: '"off" | *"info" | "warn" | "error" | "critical"'
-    help: the level of the note that a test is flaky - a pass and a fail on the same inputs
   - key: release.branch
     schema: 'string | *"release"'
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
-  - key: finding.prose.sentence
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that a sentence has more than 25 words (ASD-STE100)
-  - key: finding.prose.paragraph
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that a paragraph has more than 6 sentences
-  - key: finding.prose.words
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that prose uses a word of SE's word list in place of the common word
-  - key: finding.prose.guess
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that prose marks a guess, such as probably or TBD
-  - key: finding.prose.foreshadow
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that prose points to later text, such as see below
-  - key: finding.prose.enumeration
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that one sentence joins four or more items
-  - key: finding.prose.once
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding that two items hold the same sentence of 12 or more words
-  - key: finding.prose.ste
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding of the prose review that text is not simple technical English, such as an idiom or two instructions in one sentence
-  - key: finding.prose.baseball
-    schema: '"off" | "info" | *"warn" | "error" | "critical"'
-    help: the level of the finding of the prose review that text names people, meetings or code names that its reader does not know, or holds a guess
-  - key: finding.prose.vale
-    schema: '"off" | "info" | "warn" | "error" | *"critical"'
-    help: the level of the finding that Vale, the prose checker, does not run
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
@@ -86,355 +45,640 @@ sentinel:
     expectation: tests run through se test, which runs only the tests the change touches
     remedy: se test
   - name: files.outside
-    help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules, and so does a write into the temp folder, the harness's own folders and a working folder of the session.
+    help: A write outside the repository is refused, so that an agent changes no file of the machine by mistake. A write into another repository passes, judged by its own rules. A write into the temp folder, the harness's own folders and a working folder of the session passes too.
     expectation: an agent writes only where the session works, or into the temp folder
     remedy: write inside the repository or the temp folder, add the folder to the session as a working folder, or switch the rule off with guard.files.outside under components.se.config.checks in se.yaml
   - name: files.link-outside
     help: A link in the repository to a file outside it lets a later write leave the repository.
     expectation: a link in the repository leads to a file of the repository
     remedy: copy the file into the repository, or leave it where it is
+# The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
+# goes stands in gone.
+errors:
+  - id: chk-001
+    name: requirement.example
+    description: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
+    remedy: write one input and the output you expect into the check of the requirement
+    level: warning
+    expects: "each requirement has an example: an input and the output you expect"
+    was: no-example
+  - id: chk-002
+    name: links.missing
+    description: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has.
+    remedy: fix the link, or add the item
+    level: error
+  - id: chk-003
+    name: test.affected
+    description: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
+    remedy: run it with se test; a pass closes the finding
+    level: error
+    expects: each test that a change reaches passes on its inputs now
+    was: tst-004
+  - id: chk-004
+    name: test.flaky
+    description: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
+    remedy: "read the test: something in it differs from run to run"
+    level: info
+    expects: a test gives one result for its inputs
+    was: tst-005
+  - id: chk-005
+    name: boundary.import
+    description: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
+    remedy: use the door that the finding names
+    level: error
+  - id: chk-006
+    name: boundary.git
+    description: Only the version control port se/internal/io/vcs and the named doors run git. So every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere.
+    remedy: call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go
+    level: error
+  - id: chk-007
+    name: dep.tidy
+    description: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do.
+    remedy: run go mod tidy, or drop the import that is not needed
+    level: error
+    was: dep-001
+  - id: chk-008
+    name: dep.duplicate
+    description: SE requires one direct module for each job (YAML, JSON schema, HTTP routing, CLI flags), so that it keeps one way to do it. A finding names the job and the modules. Only direct requirements count; a library that another module brings is not a finding.
+    remedy: move the code to one module and drop the other, or change the job table in se/internal/checks/deps/deps.go
+    level: error
+    was: dep-002
+  - id: chk-009
+    name: prose.sentence
+    description: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100).
+    remedy: split the sentence
+    level: warning
+    expects: each sentence of the prose has at most 25 words
+    was: doc-003
+  - id: chk-010
+    name: prose.paragraph
+    description: A paragraph has at most 6 sentences, so that a reader sees its point.
+    remedy: split the paragraph, or put its facts in a list
+    level: warning
+    fixed: no program checks this rule yet
+  - id: chk-011
+    name: prose.words
+    description: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
+    remedy: use the word that the finding names
+    level: warning
+    expects: the prose uses the common word, and no word of the blocked list
+    was: doc-003
+  - id: chk-012
+    name: prose.guess
+    description: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point.
+    remedy: say what is known, or name the open point
+    level: warning
+    fixed: no program checks this rule yet
+  - id: chk-013
+    name: prose.foreshadow
+    description: Prose gives a fact where the reader needs it (F32.g). Words such as see below or as we will see point to later text.
+    remedy: give the fact here, or link to it
+    level: warning
+  - id: chk-014
+    name: prose.enumeration
+    description: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
+    remedy: put the items in a list or a table
+    level: warning
+    fixed: no program checks this rule yet
+  - id: chk-015
+    name: prose.once
+    description: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
+    remedy: keep the sentence in one item, and link to it from the other
+    level: warning
+  - id: chk-016
+    name: prose.bluf
+    description: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early.
+    remedy: move the point to the top
+    level: warning
+  - id: chk-017
+    name: prose.ste
+    description: Prose is simple technical English (F32.c, ASD-STE100), so that every engineer can follow it.
+    remedy: use common words, no idiom, no long cluster of nouns, and one instruction in each sentence
+    level: warning
+  - id: chk-018
+    name: prose.shape
+    description: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them (F32.d).
+    remedy: move them out of the prose
+    level: warning
+  - id: chk-019
+    name: prose.reader
+    description: A document names its reader, and holds only what that reader can act on or use (F32.e).
+    remedy: name the reader, and take out the rest
+    level: warning
+  - id: chk-020
+    name: prose.baseball
+    description: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f).
+    remedy: say what the reader needs in plain words
+    level: warning
+  - id: chk-021
+    name: issuerefs.defers
+    description: A sentence gives its content in the sentence, so that a reader needs no issue. A phrase such as see, per or as discussed in, followed by an issue reference, sends the reader away.
+    remedy: say in the sentence what the issue says, and keep the reference only as a pointer
+    level: warning
+    expects: "the repository reads without the issues: no sentence sends the reader to an issue"
+    was: issuerefs.defers
+  - id: chk-022
+    name: issuerefs.bare
+    description: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue.
+    remedy: write what the issue says in words, and keep the reference only as a pointer
+    level: warning
+    expects: "the repository reads without the issues: no sentence, list item or cell is only an issue reference"
+    was: issuerefs.bare
+  - id: chk-023
+    name: err.shape
+    description: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module. se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
+    remedy: add an entry to the errors of the module and use its constant
+    level: error
+    expects: each error of SE has an ID that a manifest declares, and a remedy
+    was: err.shape
+  - id: chk-024
+    name: prose.vale
+    description: SE checks prose with Vale and SE's style (DEC-8c).
+    remedy: install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH
+    level: critical
+    fixed: no program checks this rule yet
+  - id: chk-025
+    name: id.twice
+    description: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file.
+    remedy: give that file a new ID with se id, and change the links to it
+    level: error
+    expects: each ID names one item of the project
+    was: ids-001
+  - id: chk-026
+    name: id.by-hand
+    description: Each item ID comes from the ID service, so that no two items get one ID. An ID made by hand can be in use on another branch.
+    remedy: take an ID with se id, and give it to the item
+    level: warning
+    expects: each item ID was taken from the ID service (se id)
+    was: ids-002
+  - id: chk-027
+    name: trace.look
+    description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
+    remedy: change what the finding names; when it fits as it is, a person says se fits <id> --why "<reason>"
+    level: error
+    expects: what rests on a text was looked at after the text changed
+    was: trc-002
+  - id: chk-028
+    name: trace.nothing
+    description: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches.
+    remedy: name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID
+    level: warning
+    expects: every item, code file and test names an item it serves
+    was: trc-001
+  - id: chk-029
+    name: contract.unused
+    description: Every contract of the project is used by an element; a contract with no user is work for nothing.
+    remedy: let an element use the contract, or take it out
+    level: error
+    expects: every contract of the project is used by an element
+    was: des-004
+  - id: chk-030
+    name: link.broken
+    description: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises.
+    remedy: correct the link, or add the file
+    level: warning
+    expects: every Markdown link resolves to a file of the repository
+    was: doc-001
+  - id: chk-031
+    name: prose.table
+    description: Each table has a header row, and a table of keys and values names its columns Key and Value, so that a reader knows what a column holds (F32.d).
+    remedy: write the header row that the finding names
+    level: warning
+    expects: each table has a header row (Key and Value on a key-value table)
+    was: doc-003
+  - id: chk-032
+    name: step.heading
+    description: Each output of a step has every heading of the step's template, so that a reviewer finds each part.
+    remedy: add the heading that the finding names
+    level: warning
+    expects: each output of a step has every heading of the step's template
+    was: tpl-001
+  - id: chk-033
+    name: module.block
+    description: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing.
+    remedy: call the module that the finding names
+    level: error
+    expects: only a module's own folder holds the entries of its block list
+    was: mod-001
+  - id: chk-034
+    name: test.failed
+    description: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it.
+    remedy: read the failure, fix the code or the test, and run se test again
+    level: error
+    expects: every test passes
+    was: tst-001
+  - id: chk-035
+    name: test.missing
+    description: A test names each contract use and each error of the project, so that no promise is untested.
+    remedy: add a test with the comment line serves and the ID of the use
+    level: error
+    expects: a test names each contract use and error of the project
+    was: tst-002
+  - id: chk-036
+    name: test.real-old
+    description: The tests of an I/O module run against the real thing after its code or its contract changed. So the stand-in of the other tests stays true.
+    remedy: run se test
+    level: error
+    expects: the suite of an I/O module ran after its code and its contract last changed
+    was: tst-003
+  - id: chk-037
+    name: tool.missing
+    description: A check tool that a rule needs did not run, so the rule checked nothing.
+    remedy: install the tool that the finding names, then check again
+    level: warning
+    expects: every check tool that a rule needs runs
+    was: se-001
+  - id: chk-038
+    name: format.missing
+    description: Every file that SE stores starts with its format line, so that a later SE can read it.
+    remedy: restore the file from Git, or add the line that the finding names
+    level: error
+    expects: every stored file starts with its format line
+    was: se-002
+  - id: chk-039
+    name: log.gap
+    description: SE writes every operation to its log, which the retro reads. The finding says why a line was not written.
+    remedy: read the reason in the finding; the work goes on
+    level: warning
+    expects: SE writes every operation to the op log
+    was: se-003
+  - id: chk-040
+    name: trailer.step
+    description: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
+    remedy: name a step that the process has
+    level: warning
+    expects: a commit trailer names a step of the process
+    was: se-005
+  - id: chk-041
+    name: se.failed
+    description: A command of SE failed by its own fault, not yours.
+    remedy: run it again as the finding says; the finding closes when the command works
+    level: warning
+    expects: SE answers every command without a failure of its own
+    was: se-006
+  - id: chk-042
+    name: test.not-run
+    description: A check needed test results, and the tests did not run.
+    remedy: run se test
+    level: warning
+    expects: the tests run when a check needs their results
+    was: se-007
+  - id: chk-043
+    name: setup.broken
+    description: SE's hooks and installed files must be in force, or its checks do not run.
+    remedy: run the setup of SE again as the finding says
+    level: critical
+    expects: SE's own machinery (its hooks and installed files) is in force
+    was: se-008
+  - id: chk-044
+    name: test.os
+    description: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects.
+    remedy: read the failure that the finding names
+    level: warning
+    expects: the suite of the OS door passes on this machine
+    was: se-009
+  - id: chk-045
+    name: trace.orphan
+    description: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing.
+    remedy: add the link
+    level: warning
+  - id: chk-046
+    name: trace.unknown
+    description: Every ID in a trace names an item that exists.
+    remedy: correct the ID, or add the item
+    level: error
+  - id: chk-047
+    name: trace.clipped
+    description: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
+    remedy: take the requirement out of the backlog, or remove the link
+    level: error
+  - id: chk-048
+    name: land.push.blocked
+    description: More than one error stops the push. Nothing was pushed.
+    remedy: repair each error that stands below the line, commit, then run se push again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-049
+    name: land.nothing
+    description: Your branch has nothing new to push.
+    remedy: commit your work first; se <step> commits the output of a step
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-050
+    name: land.apart
+    description: Your branch and the one on the remote both have commits that the other lacks.
+    remedy: join them with the git merge that the line gives, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-051
+    name: land.checkout
+    description: A file that Git does not know stands where the other branch has a file of the same name.
+    remedy: move your file out of the way, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-052
+    name: land.uncommitted
+    description: You changed files and did not commit them. A release takes only what is committed and pushed.
+    remedy: commit and push them, or put them aside with git stash; then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-053
+    name: land.busy
+    description: Another se push or se release works in this folder.
+    remedy: wait until it ends, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-054
+    name: land.half-way
+    description: An earlier se push or se release stopped half way. Your changes are safe.
+    remedy: do what the line says; to put everything back, run se push
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-055
+    name: land.put-back
+    description: SE could not give you back the files as they were before the push. They are safe in Git.
+    remedy: follow the commands in the line one by one
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: chk-056
+    name: land.branch.card
+    description: This project works with cards, and the work of a card is pushed from its own branch.
+    remedy: change to the branch of your card, as the line says
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-057
+    name: land.branch.held
+    description: The branch cannot move, because another folder of yours has it open with changes.
+    remedy: commit or stash the changes in that folder, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-058
+    name: land.remote.none
+    description: The project has no remote, so your work is on this machine only.
+    remedy: add a remote as the line shows, if you want a copy elsewhere
+    level: error
+    fixed: what the command needs is not there
+  - id: chk-059
+    name: land.remote.silent
+    description: SE cannot read the project on its remote.
+    remedy: check your network and your login, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-060
+    name: land.remote.refused
+    description: The remote did not take the push. Nothing changed there.
+    remedy: do what the remote says in the line, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-061
+    name: land.remote.moved
+    description: Somebody else pushed in the meantime, so the release was not pushed.
+    remedy: run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-062
+    name: land.release.nothing
+    description: Nothing changed since the last release.
+    remedy: push new work first
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-063
+    name: land.release.failed
+    description: A step of the release failed, so nothing was released.
+    remedy: do what the line says, then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-064
+    name: land.release.findings
+    description: A release needs a clean project, and some findings are still open. Warnings count too.
+    remedy: repair the findings that the line names, then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-065
+    name: checks.input
+    description: A check lacks something that it needs, so it could not check.
+    remedy: do what the line says, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-066
+    name: checks.failed
+    description: The checks could not run to their end.
+    remedy: do what the line says, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-067
+    name: checks.findings
+    description: SE cannot read or keep the list of its findings.
+    remedy: run the command again; SE then starts its background program
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-068
+    name: checks.outside
+    description: The file is not in this project, so SE does not check it.
+    remedy: name a file of the project
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-069
+    name: checks.file.unknown
+    description: The project has no file of this name.
+    remedy: check the name; the line shows one that is close
+    level: error
+    fixed: what the command needs is not there
+  - id: chk-070
+    name: checks.ask
+    description: A part of SE asked for a check in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: chk-071
+    name: checks.trace.unread
+    description: SE cannot read which work rests on which requirement.
+    remedy: do what the line says, then run the command again
+    level: error
+    fixed: SE cannot read what it needs
+  - id: chk-072
+    name: checks.trace.unknown
+    description: Nothing in the project has this ID.
+    remedy: check the ID; the line shows one that is close, or how to give an item its ID
+    level: error
+    fixed: what the command needs is not there
+  - id: chk-073
+    name: checks.fits.no-reason
+    description: You say that something still fits, and others need to know why.
+    remedy: add --why and the reason
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: chk-074
+    name: checks.fits.nothing-open
+    description: Nobody asked for a look at this item, so there is nothing to close.
+    remedy: se check --trace lists the items that wait for a look
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-075
+    name: checks.finding.rule
+    description: A check of SE made a finding without saying what it expects. This is a fault of SE.
+    remedy: report the line; if you build SE yourself, add the expectation of the rule
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-076
+    name: checks.finding.closed
+    description: A check of SE made a finding without a cause. This is a fault of SE.
+    remedy: report the line
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-077
+    name: checks.finding.twice
+    description: A check of SE made two findings with one name. This is a fault of SE.
+    remedy: report the line
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-078
+    name: testsel.red
+    description: Tests fail, so SE does not go on.
+    remedy: make the tests that the line names pass, then run the command again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-079
+    name: testsel.stopped
+    description: The tests could not run, so nobody knows whether they pass.
+    remedy: make them run as the line says, or name your own test command with se config set tests.command
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-080
+    name: testsel.failed
+    description: SE could not run the tests to their end.
+    remedy: do what the line says, then run se test again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-081
+    name: testsel.unknown
+    description: No test or function fits this name.
+    remedy: give the path of a test, a file or a folder from the top of the project
+    level: error
+    fixed: what the command needs is not there
+  - id: chk-082
+    name: testsel.no-commit
+    description: The project has no commit yet, and SE tests what changed since the last one.
+    remedy: make the first commit, then run se test again
+    level: error
+    fixed: what the command needs is not there
+  - id: chk-083
+    name: testsel.golden.none
+    description: No stored result changed. The test stores none, or it is the same as before.
+    remedy: name a test that stores its result; when such a test fails, it names the command
+    level: error
+    fixed: what the command needs is not there
+  - id: chk-084
+    name: testsel.results.none
+    description: SE has no result of the tests for this state of the project.
+    remedy: run se test, then run the command again
+    level: error
+    fixed: what the command needs is not there
+  - id: chk-085
+    name: testsel.results.unkept
+    description: SE could not store the results of the tests.
+    remedy: check that the disk has room and that you may write in the folder .se, then run the command again
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: chk-086
+    name: release.bad-ask
+    description: A part of SE asked for a release in a form that does not work.
+    remedy: run RUNME setup install, so that all parts of SE have one version
+    level: error
+    fixed: the request lacks what SE needs to do it
+  - id: chk-087
+    name: release.running
+    description: A release runs already.
+    remedy: wait until it ends; se status shows it
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-088
+    name: release.no-start
+    description: The release could not start.
+    remedy: do what the line says, then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-089
+    name: release.bad-status
+    description: SE cannot tell how far the release is.
+    remedy: run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-090
+    name: release.newer-status
+    description: A newer SE than yours started the release.
+    remedy: update SE, then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-091
+    name: release.merge-failed
+    description: Git could not join the main branch and the release branch.
+    remedy: do what the line says, then run se release again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
+  - id: chk-092
+    name: testkit.script
+    description: An element made a call that its test does not expect. Only the tests of SE show this.
+    remedy: add the call to the test, or correct the element
+    level: error
+    fixed: the part that answers cannot go on
+  - id: chk-093
+    name: testkit.hub
+    description: A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this.
+    remedy: correct the test
+    level: error
+    fixed: the part that answers cannot go on
+  - id: chk-094
+    name: testkit.port
+    description: An element used the connection of another element. Only the tests of SE show this.
+    remedy: let the element open its own port
+    level: error
+    fixed: the part that answers cannot go on
+  - id: chk-095
+    name: testkit.refused
+    description: SE refused the call that a test made. Only the tests of SE show this.
+    remedy: read the cause in the line; it is the one that a person would get
+    level: error
+    fixed: the part that answers cannot go on
+  - id: chk-096
+    name: tests.sandbox.url
+    description: The tests of SE that change a repository run only in the one that is made for them.
+    remedy: give the address of the sandbox repository
+    level: error
+    fixed: the part that answers cannot go on
+  - id: chk-097
+    name: tests.sandbox.clone
+    description: The copy of the sandbox repository cannot be put back to its start.
+    remedy: delete the copy and clone the sandbox again
+    level: error
+    fixed: the part that answers cannot go on
+  - id: chk-098
+    name: datalang.other
+    description: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file. So there is one language to know (C10). A finding names the file and its language.
+    remedy: write it as YAML; a file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml
+    level: error
+  - id: chk-099
+    name: datalang.stale
+    description: Each row of the list of files in another data language covers a file, so that the list only shrinks.
+    remedy: take the row off
+    level: error
 help:
-  - topic: no-example
-    kind: rule
-    text: A requirement with an example, one input and the output you expect, means the same to the person and to the agent, and a test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
   - topic: finding
     kind: term
-    text: A finding is what a check or a monitor reports - its rule, its severity (information, warning, error or critical), its cause, the expectation and the remedy.
+    text: A finding is what a check or a monitor reports - its rule, its severity, its cause, the expectation and the remedy. The severity is information, warning, error or critical.
+    see: [cfg get]
+  - topic: lsp
+    kind: topic
+    text: An editor shows SE's findings on the lines of your files, and the wrong fields of an item before you save it. In se.yaml it is offered the values of a port of connect. SE brings a language server for it, se lsp, which the editor starts for Markdown and code files. In Neovim - vim.lsp.config("se", {cmd = {"se", "lsp"}, root_markers = {"se.yaml"}}), then vim.lsp.enable("se"). In Helix, languages.toml names it under language-server with command se and args lsp. VS Code needs a ready extension for it, Generic LSP Client (llllvvuu-glspc). Its settings are glspc.serverCommand se, glspc.serverCommandArguments ["lsp"] and glspc.languageId markdown. It takes one language, so it offers nothing in se.yaml; the findings show on every file. The findings are those of se findings --open.
     see: [cfg get]
   - topic: guardrail
     kind: term
     text: A guardrail is a check that SE runs on your work. While you work it warns; a release runs every guardrail at full strictness.
     see: [release]
-  - topic: links.missing
-    kind: rule
-    text: Every link names an existing item, so that a reader and the trace reach what the link promises. A finding names the item and the link target that no item has. Fix the link, or add the item. The push verdict refuses dev while such a finding is an error.
-    see: [cfg get]
-  - topic: tst-004
-    kind: rule
-    text: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change. Run it with se test; a pass closes the finding.
-    see: [cfg get]
-  - topic: tst-005
-    kind: rule
-    text: A test gives one result for its inputs. A note names the test that gave a pass and a fail on the same inputs. SE finds this in the kept results and never runs a test twice to find it. The note closes when the test or the code it builds from changes.
-    see: [cfg get]
-  - topic: boundary.import
-    kind: rule
-    text: Only a door in se/internal/io reaches the outside world (files, programs, the network, the system, a model, the clock). The hub and the modules go through the doors (DEC-U63). A main only wires doors. Only test code imports test support. A finding names the file and line and the door to use.
-    see: [release]
-  - topic: boundary.git
-    kind: rule
-    text: Only the version control port se/internal/io/vcs and the named doors run git, so that every Git operation of SE goes through one port and its tests (DEC28). A finding names the file and line that runs git elsewhere. Call the port (vc/read, vc/write) instead, or name the door with its reason in GitDoors() of se/internal/checks/boundary/git.go.
-    see: [release]
-  - topic: datalang.other
-    kind: rule
-    text: Data that people or agents edit is YAML, alone or as the front matter of a Markdown file, so that there is one language to know (C10). A finding names the file and its language. Write it as YAML. A file of a protocol, of a chosen tool or of a program gets a row with its reason in se/internal/checks/datalang/list.yaml.
-    see: [release]
-  - topic: datalang.stale
-    kind: rule
-    text: Each row of the list of files in another data language covers a file, so that the list only shrinks. Take the row off.
-    see: [release]
-  - topic: dep-001
-    kind: rule
-    text: SE's go.mod holds no module that nothing uses, and marks each module direct or indirect as the code needs. The check runs go mod tidy -diff against the module cache; a finding names the module and what tidy would do. Run go mod tidy, or drop the import that is not needed. It is skipped, with a note, where Go is not installed.
-    see: [release]
-  - topic: dep-002
-    kind: rule
-    text: SE requires one direct module for each job (YAML, JSON schema, HTTP routing, CLI flags), so that it keeps one way to do it. A finding names the job and the modules. Only direct requirements count; a library that another module brings is not a finding. Move the code to one module and drop the other, or change the job table in se/internal/checks/deps/deps.go.
-    see: [release]
-  - topic: prose.sentence
-    kind: rule
-    text: A sentence has at most 25 words, so that a reader and a translation tool can follow it (simple technical English, ASD-STE100). Split the sentence.
-    see: [release]
-  - topic: prose.paragraph
-    kind: rule
-    text: A paragraph has at most 6 sentences, so that a reader sees its point. Split the paragraph, or put its facts in a list.
-    see: [release]
-  - topic: prose.words
-    kind: rule
-    text: Prose uses common words (simple technical English, ASD-STE100). The finding names the common word to use.
-    see: [release]
-  - topic: prose.guess
-    kind: rule
-    text: Prose says what is known. A guess marker such as probably, maybe or TBD hides an open point. Say what is known, or name the open point.
-    see: [release]
-  - topic: prose.foreshadow
-    kind: rule
-    text: Prose gives a fact where the reader needs it (F32.g). Words such as see below or as we will see point to later text. Give the fact here, or link to it.
-    see: [release]
-  - topic: prose.enumeration
-    kind: rule
-    text: Four or more items joined in one sentence belong in a list or a table, so that a reader can scan them (F32.d).
-    see: [release]
-  - topic: prose.once
-    kind: rule
-    text: Each fact is written once (F32.b). When two items hold the same sentence of 12 or more words, keep it in one item and link to it from the other.
-    see: [release]
-  - topic: prose.bluf
-    kind: rule
-    text: A document gives its most important point first and the details after it (F32.a), so that a reader can stop early. Move the point to the top.
-    see: [release]
-  - topic: prose.ste
-    kind: rule
-    text: Prose is simple technical English (F32.c, ASD-STE100), so that every engineer can follow it. Use common words, no idiom, no long cluster of nouns, and one instruction in each sentence.
-    see: [cfg get]
-  - topic: prose.shape
-    kind: rule
-    text: Facts that line up stand in a list, a table or a diagram, so that a reader can scan them (F32.d). Move them out of the prose.
-    see: [release]
-  - topic: prose.reader
-    kind: rule
-    text: A document names its reader, and holds only what that reader can act on or use (F32.e). Name the reader, and take out the rest.
-    see: [release]
-  - topic: prose.baseball
-    kind: rule
-    text: Prose holds no names of people, meetings or code names that its reader does not know, and no guess (F32.f). Say what the reader needs in plain words.
-    see: [cfg get]
   - topic: issuerefs
     kind: topic
     text: The repository reads without the issues (IF6). The rules issuerefs.defers and issuerefs.bare warn where a Markdown document needs an issue to make sense. Code spans, fenced code and front matter are not read. Write a step as "step 3", with no number sign.
     see: [release]
-  - topic: issuerefs.defers
-    kind: rule
-    text: A sentence gives its content in the sentence, so that a reader needs no issue. A phrase such as see, per or as discussed in, followed by an issue reference, sends the reader away. Say in the sentence what the issue says, and keep the reference only as a pointer, as in "Values live in memory (#2649)."
-    see: [release]
-  - topic: issuerefs.bare
-    kind: rule
-    text: A sentence, list item or table cell has at least three words beside its issue references, so that it says something with no issue. Write what the issue says in words, and keep the reference only as a pointer.
-    see: [release]
-  - topic: err.shape
-    kind: rule
-    text: Every error that SE shows has an ID, a description and a remedy, so that se help <id> explains it. A finding names the line of SE's own code that makes an error without them. A new error is an entry under errors in the module.yaml of its module; se test --update se/internal/errid makes its constant, and msg.Refuse, cli.Refuse or cli.Fail takes it. Where no remedy exists, write none and why.
-    see: [release]
-  - topic: prose.vale
-    kind: rule
-    text: SE checks prose with Vale and SE's style (DEC-8c). Install Vale with Go - go install github.com/vale-cli/vale/v3/cmd/vale@v3.31.0 - and put Go's bin folder on the PATH.
-    see: [release]
-  - topic: ids-001
-    kind: rule
-    text: Each ID names one item, so that a trace and a link reach the item they mean. Two branches can draw one ID while they are apart; the finding shows when their work meets, on the newer file. Give that file a new ID with se id, and change the links to it.
-    see: [id]
-  - topic: ids-002
-    kind: rule
-    text: Each item ID comes from the ID service, so that no two items get one ID. An ID made by hand can be in use on another branch. Take an ID with se id, and give it to the item.
-    see: [id]
-  - topic: trc-002
-    kind: rule
-    text: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it. Change what it names, and the next step opens. When it fits as it is, a person says so - se fits <id> --why "<reason>". When only the words of the changed text changed, a person names that text itself in se fits. se trace <id> names all that rests on an item, and se check --trace what is open.
-    see: [release]
-  - topic: trc-001
-    kind: rule
-    text: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches. Name an existing item in the item's traces field. For a code file, name its folder in the code list of the module.yaml that owns it, or add the comment line traces with the ID.
-  - topic: des-004
-    kind: rule
-    text: Every contract of the project is used by an element; a contract with no user is work for nothing. Let an element use it, or take it out. SE reads each contracts.json as its own. For the file of another tool, a person switches the rule off.
-  - topic: doc-001
-    kind: rule
-    text: Every Markdown link resolves to a file of the repository, so that a reader reaches what the link promises. Correct the link, or add the file.
-  - topic: doc-003
-    kind: rule
-    text: Prose has sentences of at most 25 words and common words, so that every reader can follow it (simple technical English). Split the sentence, or use the word that the finding names.
-  - topic: tpl-001
-    kind: rule
-    text: Each output of a step has every heading of the step's template, so that a reviewer finds each part. Add the heading that the finding names.
-  - topic: mod-001
-    kind: rule
-    text: Only a module's own folder holds the entries of its block list, so that one place reaches an outside thing. Call the module that the finding names.
-  - topic: tst-001
-    kind: rule
-    text: Every test passes before the work is pushed. A test that failed before SE came counts too, once a change reaches it. Read the failure, fix the code or the test, and run se test again.
-  - topic: tst-002
-    kind: rule
-    text: A test names each contract use and each error of the project, so that no promise is untested. Add a test with the comment line serves and the ID of the use.
-  - topic: tst-003
-    kind: rule
-    text: The tests of an I/O module run against the real thing after its code or its contract changed, so that the stand-in of the other tests stays true. Run se test.
-  - topic: se-001
-    kind: rule
-    text: A check tool that a rule needs did not run, so the rule checked nothing. Install the tool that the finding names, then check again.
-  - topic: se-002
-    kind: rule
-    text: Every file that SE stores starts with its format line, so that a later SE can read it. Restore the file from Git, or add the line that the finding names.
-  - topic: se-003
-    kind: rule
-    text: SE writes every operation to its log, which the retro reads. The finding says why a line was not written.
-    see: [retro]
-  - topic: se-005
-    kind: rule
-    text: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
-  - topic: se-006
-    kind: rule
-    text: A command of SE failed by its own fault, not yours. Run it again as the finding says; the finding closes when the command works. A push to dev shows the open ones.
-  - topic: se-007
-    kind: rule
-    text: A check needed test results, and the tests did not run. Run se test.
-  - topic: se-008
-    kind: rule
-    text: SE's hooks and installed files must be in force, or its checks do not run. Run the setup of SE again as the finding says.
-  - topic: se-009
-    kind: rule
-    text: The tests of the system door pass on this machine, so that locks, folders and links work here as SE expects. Read the failure that the finding names.
-  - topic: trace.orphan
-    kind: rule
-    text: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing. Add the link.
-  - topic: trace.unknown
-    kind: rule
-    text: Every ID in a trace names an item that exists. Correct the ID, or add the item.
-  - topic: trace.clipped
-    kind: rule
-    text: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on. Take the requirement out of the backlog, or remove the link.
-
-# The errors of the module (ER1.0): each ID starts with a word of the module.
-errors:
-  - id: land.push.blocked
-    description: More than one error stops the push. Nothing was pushed.
-    remedy: repair each error that stands below the line, commit, then run se push again
-  - id: land.nothing
-    description: Your branch has nothing new to push.
-    remedy: commit your work first; se <step> commits the output of a step
-  - id: land.apart
-    description: Your branch and the one on the remote both have commits that the other lacks.
-    remedy: join them with the git merge that the line gives, then run the command again
-  - id: land.checkout
-    description: A file that Git does not know stands where the other branch has a file of the same name.
-    remedy: move your file out of the way, then run the command again
-  - id: land.uncommitted
-    description: You changed files and did not commit them. A release takes only what is committed and pushed.
-    remedy: commit and push them, or put them aside with git stash; then run se release again
-  - id: land.busy
-    description: Another se push or se release works in this folder.
-    remedy: wait until it ends, then run the command again
-  - id: land.half-way
-    description: An earlier se push or se release stopped half way. Your changes are safe.
-    remedy: do what the line says; to put everything back, run se push
-  - id: land.put-back
-    description: SE could not give you back the files as they were before the push. They are safe in Git.
-    remedy: follow the commands in the line one by one
-  - id: land.branch.card
-    description: This project works with cards, and the work of a card is pushed from its own branch.
-    remedy: change to the branch of your card, as the line says
-  - id: land.branch.held
-    description: The branch cannot move, because another folder of yours has it open with changes.
-    remedy: commit or stash the changes in that folder, then run the command again
-  - id: land.remote.none
-    description: The project has no remote, so your work is on this machine only.
-    remedy: add a remote as the line shows, if you want a copy elsewhere
-  - id: land.remote.silent
-    description: SE cannot read the project on its remote.
-    remedy: check your network and your login, then run the command again
-  - id: land.remote.refused
-    description: The remote did not take the push. Nothing changed there.
-    remedy: do what the remote says in the line, then run the command again
-  - id: land.remote.moved
-    description: Somebody else pushed in the meantime, so the release was not pushed.
-    remedy: run se release again
-  - id: land.release.nothing
-    description: Nothing changed since the last release.
-    remedy: push new work first
-  - id: land.release.failed
-    description: A step of the release failed, so nothing was released.
-    remedy: do what the line says, then run se release again
-  - id: land.release.findings
-    description: A release needs a clean project, and some findings are still open. Warnings count too.
-    remedy: repair the findings that the line names, then run se release again
-  - id: checks.input
-    description: A check lacks something that it needs, so it could not check.
-    remedy: do what the line says, then run the command again
-  - id: checks.failed
-    description: The checks could not run to their end.
-    remedy: do what the line says, then run the command again
-  - id: checks.findings
-    description: SE cannot read or keep the list of its findings.
-    remedy: run the command again; SE then starts its background program
-  - id: checks.outside
-    description: The file is not in this project, so SE does not check it.
-    remedy: name a file of the project
-  - id: checks.file.unknown
-    description: The project has no file of this name.
-    remedy: check the name; the line shows one that is close
-  - id: checks.ask
-    description: A part of SE asked for a check in a form that does not work.
-    remedy: run RUNME setup install, so that all parts of SE have one version
-  - id: checks.trace.unread
-    description: SE cannot read which work rests on which requirement.
-    remedy: do what the line says, then run the command again
-  - id: checks.trace.unknown
-    description: Nothing in the project has this ID.
-    remedy: check the ID; the line shows one that is close, or how to give an item its ID
-  - id: checks.fits.no-reason
-    description: You say that something still fits, and others need to know why.
-    remedy: add --why and the reason
-  - id: checks.fits.nothing-open
-    description: Nobody asked for a look at this item, so there is nothing to close.
-    remedy: se check --trace lists the items that wait for a look
-  - id: checks.finding.rule
-    description: A check of SE made a finding without saying what it expects. This is a fault of SE.
-    remedy: report the line; if you build SE yourself, add the expectation of the rule
-  - id: checks.finding.closed
-    description: A check of SE made a finding without a cause. This is a fault of SE.
-    remedy: report the line
-  - id: checks.finding.twice
-    description: A check of SE made two findings with one name. This is a fault of SE.
-    remedy: report the line
-  - id: testsel.red
-    description: Tests fail, so SE does not go on.
-    remedy: make the tests that the line names pass, then run the command again
-  - id: testsel.stopped
-    description: The tests could not run, so nobody knows whether they pass.
-    remedy: make them run as the line says, or name your own test command with se config set tests.command
-  - id: testsel.failed
-    description: SE could not run the tests to their end.
-    remedy: do what the line says, then run se test again
-  - id: testsel.unknown
-    description: No test or function fits this name.
-    remedy: give the path of a test, a file or a folder from the top of the project
-  - id: testsel.no-commit
-    description: The project has no commit yet, and SE tests what changed since the last one.
-    remedy: make the first commit, then run se test again
-  - id: testsel.golden.none
-    description: No stored result changed. The test stores none, or it is the same as before.
-    remedy: name a test that stores its result; when such a test fails, it names the command
-  - id: testsel.results.none
-    description: SE has no result of the tests for this state of the project.
-    remedy: run se test, then run the command again
-  - id: testsel.results.unkept
-    description: SE could not store the results of the tests.
-    remedy: check that the disk has room and that you may write in the folder .se, then run the command again
-  - id: release.bad-ask
-    description: A part of SE asked for a release in a form that does not work.
-    remedy: run RUNME setup install, so that all parts of SE have one version
-  - id: release.running
-    description: A release runs already.
-    remedy: wait until it ends; se status shows it
-  - id: release.no-start
-    description: The release could not start.
-    remedy: do what the line says, then run se release again
-  - id: release.bad-status
-    description: SE cannot tell how far the release is.
-    remedy: run se release again
-  - id: release.newer-status
-    description: A newer SE than yours started the release.
-    remedy: update SE, then run se release again
-  - id: release.merge-failed
-    description: Git could not join the main branch and the release branch.
-    remedy: do what the line says, then run se release again
-  - id: testkit.script
-    description: An element made a call that its test does not expect. Only the tests of SE show this.
-    remedy: add the call to the test, or correct the element
-  - id: testkit.hub
-    description: A test names a caller that the wiring does not have, or scripts a reply that does not read. Only the tests of SE show this.
-    remedy: correct the test
-  - id: testkit.port
-    description: An element used the connection of another element. Only the tests of SE show this.
-    remedy: let the element open its own port
-  - id: testkit.refused
-    description: SE refused the call that a test made. Only the tests of SE show this.
-    remedy: read the cause in the line; it is the one that a person would get
-  - id: tests.sandbox.url
-    description: The tests of SE that change a repository run only in the one that is made for them.
-    remedy: give the address of the sandbox repository
-  - id: tests.sandbox.clone
-    description: The copy of the sandbox repository cannot be put back to its start.
-    remedy: delete the copy and clone the sandbox again
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -442,9 +686,10 @@ title: "Checks"
 note: "the language server is the one I/O module of Checks; the rest of Checks is pure"
 io: ["editor"]
 outside:
-  editor: {what: "the editor, through SE's language server (8b)", nodoor: "the editor talks to SE's language server, which is not built"}
+  editor: {what: "the editor, through SE's language server (8b)"}
 ports:
   findings: {port: out finding, name: findings/checks}
+  open: {port: in finding, name: "findings/*"}
   faults: {port: out finding, name: findings/se}
   trace: {port: out trace, name: trace/current}
   results: {port: out result, name: results/tests}
@@ -477,5 +722,5 @@ owns:
   - {path: "modules.yaml", format: modules/1}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
-code: [internal/checks, internal/release, internal/testsel, internal/land, internal/testkit, tests]
+code: [internal/checks, internal/lsp, internal/release, internal/testsel, internal/land, internal/testkit, tests]
 part: true

@@ -31,15 +31,15 @@ To discuss; not clear enough to build.
 - It is one HTML file: a page for the person, and functions that an agent calls with Node (`node flow.html <function>`). A test showed that one file can do both.
 - Node is an accepted dependency. Other tools can take the same shape.
 - SE's process only says: plan with the flow cockpit's plan stage, and do the work with its loop. SE keeps the architecture, the contracts and the project's check command.
-- A project adds its own rules to the flow cockpit: the label prefix, the check command and its limits, such as 4 agents at a time.
+- A project adds its own rules to the flow cockpit: the label prefix, the check command and its limits. A limit is, for example, 4 agents at a time.
 - SE computes the guidance in advance and writes its keywords into a guidance field of each ticket. The cockpit does not know how SE computed it.
-- Pages: one for planning, one for the loop (the dispatcher uses it), and maybe one that helps a worker agent take and hand back its work. Open: does the worker agent use the cockpit?
+- Pages: one for planning, and one for the loop (the dispatcher uses it). Maybe a third page helps a worker agent take and hand back its work. Open: does the worker agent use the cockpit?
 - Calibration stays inside the cockpit, where no agent reads it.
 - It would replace IS1.1, MSG1.6, parts of VC3.1, WQ2.x and PL1, CS1's card writer and the integrator's helper scripts.
 
 ## Marked values (parked)
 Notes: [ch8/marked-values.md](ch8/marked-values.md).
-- A value marked as config is projected into the config files; a value marked as persistent (a counter) gets a copy on disk or in the cloud. Unmarked values never touch the disk.
+- A value marked as config is projected into the config files. A value marked as persistent (a counter) gets a copy on disk or in the cloud. Unmarked values never touch the disk.
 
 ## Inner loop prototype (the person)
 Discussion: [ch8/inner-loop-prototype.md](ch8/inner-loop-prototype.md).
@@ -74,7 +74,7 @@ Notes: [ch8/git-research.md](ch8/git-research.md), section "Proposal".
 - The full documentation hosted as pages: the latest release and the latest development version.
 
 ## Benchmark (the person)
-- SE against a bare agent, a product built and then changed: research in [ch8/benchmark-research.md](ch8/benchmark-research.md); proposal in [ch8/benchmark-proposal.md](ch8/benchmark-proposal.md) (SlopCodeBench and ICAE-Bench first, Loop Tuner later; decisions E1 to E4).
+- SE against a bare agent, a product built and then changed. Research: [ch8/benchmark-research.md](ch8/benchmark-research.md). Proposal: [ch8/benchmark-proposal.md](ch8/benchmark-proposal.md) (SlopCodeBench and ICAE-Bench first, Loop Tuner later; decisions E1 to E4).
 
 - Bench manager (the person): one session owns the benchmark runs, checks them and lands them on the branch `bench-results`. Make it an SE agent if the pilot shows it is productive.
 - Tags for benchmark runs: a cloud session cannot push tags (only its own branches). Without tags, each run names its SE commit.
@@ -104,7 +104,7 @@ From Story 9; chapter 2 keeps only the use (UC13). Details: [ch8/benchmark-propo
 - The bench manager session is the agent's prototype. Loop Tuner: later.
 
 ## Templates: class design (for chapter 4 or 5)
-Requirements: F44 to F50, C10, C11 in chapter 3. A template is a typed class: a generic base template, and templates that inherit from it. The base has a generic HTML representation. Agents later get a typed representation of their own (for example a tool with a schema), so filling one needs no reasoning and cannot break its types.
+Requirements: F44 to F50, C10, C11 in chapter 3. A template is a typed class: a generic base template, and templates that inherit from it. The base has a generic HTML representation. Agents later get a typed representation of their own, for example a tool with a schema. Then filling one needs no reasoning and cannot break its types.
 
 ## Work item page look (for chapter 3, an interface requirement)
-From Story 10: a progress bar with the state and the review rounds; tabs for design input and output; sections collapsed; a switch per decision, set to its proposal.
+From Story 10: a progress bar with the state and the review rounds; tabs for design input and output. Sections are collapsed. There is a switch per decision, set to its proposal.

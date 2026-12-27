@@ -23,7 +23,7 @@ func TestErrorsHaveTheirShape(t *testing.T) {
 	ids := map[string]bool{}
 	for _, m := range ms {
 		for _, e := range m.Errors {
-			ids[errid.Name(e.ID)] = true
+			ids[errid.Name(e.Name)] = true
 		}
 	}
 	top := filepath.Join("..", "..", "..")

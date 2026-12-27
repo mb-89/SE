@@ -16,6 +16,7 @@ import (
 	cueerrors "cuelang.org/go/cue/errors"
 	cuejson "cuelang.org/go/encoding/json"
 
+	"se/internal/errid"
 	"se/internal/msg"
 )
 
@@ -177,13 +178,13 @@ func allowed(v cue.Value) string {
 	return s
 }
 
-// Findings turns the problems of the item at p into findings of one value (Q5). The rules are <prefix>.field-value,
-// <prefix>.field-unknown and <prefix>.field-missing, all errors; the id is <rule>@<p>#<field>, with "-" for a
+// Findings turns the problems of the item at p into findings of one value (Q5). The rules are items.field-value,
+// items.field-unknown and items.field-missing, all errors; the id is <rule>@<p>#<field>, with "-" for a
 // space. line gives the line of a field in the file, 0 for none; it may be nil.
-func Findings(prefix, p, template string, ps []Problem, line func(field string) int) []msg.Finding {
+func Findings(p, template string, ps []Problem, line func(field string) int) []msg.Finding {
 	out := make([]msg.Finding, 0, len(ps))
 	for _, pr := range ps {
-		rule := prefix + ".field-" + pr.Kind
+		rule := map[string]string{KindValue: string(errid.ItemsFieldValue), KindUnknown: string(errid.ItemsFieldUnknown), KindMissing: string(errid.ItemsFieldMissing)}[pr.Kind]
 		f := msg.Finding{ID: rule + "@" + p + "#" + strings.ReplaceAll(pr.Field, " ", "-"), Rule: rule,
 			Severity: "error", Path: p, Link: "se help " + rule}
 		if line != nil {

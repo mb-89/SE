@@ -68,7 +68,7 @@ func kvIO(t *testing.T, h sio.Hub) (sio.IO, *files.Fake) {
 }
 
 func opLog(cause string) Finding {
-	return Finding{Rule: "se-003", Path: ".se/op.log", Severity: "critical", Cause: cause, Remedy: "r"}
+	return Finding{Rule: "chk-039", Path: ".se/op.log", Severity: "critical", Cause: cause, Remedy: "r"}
 }
 
 // F-T1 (card): a finding outlives its writer.
@@ -111,7 +111,7 @@ func TestWatcherGetsTheCounts(t *testing.T) {
 	}{
 		{"a new finding", func() error { return Apply(x, []Finding{opLog("no op log")}) }, []int{1}},
 		{"the same finding again", func() error { return Apply(x, []Finding{opLog("no op log")}) }, []int{1}},
-		{"the finding closed", func() error { return Resolve(x, "se-003", ".se/op.log") }, []int{1, 0}},
+		{"the finding closed", func() error { return Resolve(x, "chk-039", ".se/op.log") }, []int{1, 0}},
 	} {
 		if err := c.do(); err != nil || !slices.Equal(got, c.want) {
 			t.Fatalf("%s: the watcher got %v, %v; want %v", c.what, got, err, c.want)
@@ -129,7 +129,7 @@ func TestUnknownFindingsReadAsQuestionMark(t *testing.T) {
 	if a := Findings(x, []string{"--open"}); !strings.HasPrefix(a.Result, "? open") {
 		t.Fatalf("se findings: %q; want ? open", a.Result)
 	}
-	one := Finding{Rule: "doc-001", Path: "docs/a.md", Severity: "warning", Cause: "c", Remedy: "r"}
+	one := Finding{Rule: "chk-030", Path: "docs/a.md", Severity: "warning", Cause: "c", Remedy: "r"}
 	if err := Apply(x, []Finding{one}); err != nil { // one file was checked: it says nothing about the others
 		t.Fatal(err)
 	}
@@ -215,8 +215,8 @@ func TestBlockingReadsTheValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	r, err := Blocking(x, []string{"docs/a.md"})
-	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "se-003" {
-		t.Fatalf("%+v %v; want the critical finding of se-003", r, err)
+	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-039" {
+		t.Fatalf("%+v %v; want the critical finding of chk-039", r, err)
 	}
 }
 
@@ -244,7 +244,7 @@ func TestNoRepositoryIsSaid(t *testing.T) {
 	x.VCS = vcs.NewFake(tree)
 	_ = tree.Seed("n.md", []byte("---\nid: X-1\ntraces: [Y-1]\n---\n# A\n\nSee [x](nope.md).\n"))
 	res, err := Paths(x, "", []string{"n.md"})
-	if err != nil || len(res.Found) != 1 || res.Found[0].Rule != "doc-001" {
+	if err != nil || len(res.Found) != 1 || res.Found[0].Rule != "chk-030" {
 		t.Fatalf("%+v %v; want the finding of the broken link", res.Found, err)
 	}
 	if len(res.Missed) != 1 || res.Missed[0].Error() != "not checked: the item index of an SE project is missing" ||

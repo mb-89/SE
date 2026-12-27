@@ -13,7 +13,7 @@ import (
 	"se/internal/state"
 )
 
-// What the kept results say to the verdict per requirement (checks, trc-002): what each run saw (E7.seen), and which
+// What the kept results say to the verdict per requirement (checks, chk-027): what each run saw (E7.seen), and which
 // results hold for the files as they are now (E7.holds).
 
 // runs gives the kept results of every tree, the newest first. A file from before the field at has no time: it comes last.
@@ -150,7 +150,7 @@ func held(x sio.IO, now []Result) []string {
 	return out
 }
 
-// traceLines gives what se test tells of the requirements, and keeps their findings (trc-002).
+// traceLines gives what se test tells of the requirements, and keeps their findings (chk-027).
 func traceLines(x sio.IO) ([]string, error) {
 	if state.Mode(x) != "SE" {
 		return nil, nil

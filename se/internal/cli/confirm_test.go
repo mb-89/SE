@@ -18,7 +18,7 @@ import (
 func terminal(io.Reader) bool { return true }
 func piped(io.Reader) bool    { return false }
 
-var projectSetting = []string{"cfg", "set", "finding.no-example", "warn", "--project", "--why", "old requirements"}
+var projectSetting = []string{"cfg", "set", "rule.chk-001.level", "warn", "--project", "--why", "old requirements"}
 
 // Y2 (card): a reserved act asks y/N; y sends the proof shell prompt, anything else sends nothing. A session
 // setting asks nothing.
@@ -38,7 +38,7 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 			t.Errorf("%q: stderr %q; want the prompt", answer, errs)
 		}
 		if !yes {
-			if code != 2 || len(h.Made()) != 0 || !strings.Contains(errs, "se: refused: cli.declined: the person did not confirm se cfg set") {
+			if code != 2 || len(h.Made()) != 0 || !strings.Contains(errs, "se: refused: cli-010: the person did not confirm se cfg set") {
 				t.Errorf("%q: %d %q %q, %d calls; want a refusal and no call", answer, code, out, errs, len(h.Made()))
 			}
 			continue
@@ -54,7 +54,7 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
 	l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 		Stdin: strings.NewReader(""), Terminal: piped}
-	code, _, errs := run(l, "cfg", "set", "finding.no-example", "warn")
+	code, _, errs := run(l, "cfg", "set", "rule.chk-001.level", "warn")
 	h.Done()
 	var sent msg.Request
 	if code != 0 || errs != "" || json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Proof != "typed command" {
@@ -132,7 +132,7 @@ func TestAnAgentsShellCallIsTheAgents(t *testing.T) {
 	h.Script(fakehub.Call{Name: "cfg/set", Reply: reply})
 	l := cli.Line{Tools: tools(t), Hub: h.Hub(),
 		Caller: func() sio.Caller { return sio.Caller{By: "agent", Chat: "c-1"} }}
-	run(l, "cfg", "set", "finding.no-example", "warn")
+	run(l, "cfg", "set", "rule.chk-001.level", "warn")
 	h.Done()
 	var sent msg.Request
 	if json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Actor != "agent" || sent.Session != "c-1" {

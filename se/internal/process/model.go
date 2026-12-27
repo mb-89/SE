@@ -22,6 +22,7 @@ import (
 	"cuelang.org/go/cue/parser"
 	"cuelang.org/go/cue/token"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	processfiles "se/process"
 )
@@ -104,8 +105,8 @@ func (m *Model) Uses() []Use {
 
 // Rules of the findings of a load (Q5).
 const (
-	ruleParam = "process.param" // a use sets a parameter its step does not declare
-	ruleModel = "process.model" // any other fault of the process files
+	ruleParam = string(errid.ProcessParam) // a use sets a parameter its step does not declare
+	ruleModel = string(errid.ProcessModel) // any other fault of the process files
 )
 
 // schemaFile is the embedded file with #StepDef; every load includes it.

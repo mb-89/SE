@@ -203,3 +203,16 @@ func TestAgentIsToldWhereToCloseAnIssue(t *testing.T) {
 		t.Errorf("%+v; want a refusal that names the place", a)
 	}
 }
+
+// A session in the folder above the project, as with several repositories, works there too: a line that also works in the
+// project may write in that folder, and in no other one outside.
+func TestGuardFromTheFolderAboveTheProject(t *testing.T) {
+	x, _ := outsideWorld(t, "{}\n")
+	x.Dir = "/w"
+	for line, want := range map[string]string{"cd proj && ls > ../list.txt": "allow", "cd proj && ls > /etc/list": "refuse Q16", "cd proj && echo x > se.yaml": "refuse C04"} {
+		args, _ := json.Marshal(map[string]string{"command": line})
+		if got := kind(Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w", Args: string(args)})); got != want {
+			t.Errorf("%s: %s, want %s", line, got, want)
+		}
+	}
+}

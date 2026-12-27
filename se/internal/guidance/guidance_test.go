@@ -103,10 +103,10 @@ func TestExplainFromTheLedger(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := Explain(x)
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for this step: rule des-004 (why: tags interfaces, source: the installed guidance), tool iface check (") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for this step: rule chk-029 (why: tags interfaces, source: the installed guidance), tool iface check (") {
 		t.Fatalf("%+v", a)
 	}
-	if b, _ := tree.Read(ledgerPath); !strings.HasPrefix(string(b), "# format: ledger/1\nc1\t6.1\trule\tdes-004\ttags interfaces\t") {
+	if b, _ := tree.Read(ledgerPath); !strings.HasPrefix(string(b), "# format: ledger/1\nc1\t6.1\trule\tchk-029\ttags interfaces\t") {
 		t.Fatalf("ledger %q", b)
 	}
 	x.Env["SE_CHAT"] = "c2"
@@ -115,7 +115,7 @@ func TestExplainFromTheLedger(t *testing.T) {
 	}
 	_, _ = StepContext(x, "6.2")
 	x.Env["SE_CHAT"] = "c1"
-	if a := Explain(x); !strings.HasPrefix(a.Result, "loaded for this step: rule des-004 (why: tags interfaces") {
+	if a := Explain(x); !strings.HasPrefix(a.Result, "loaded for this step: rule chk-029 (why: tags interfaces") {
 		t.Fatalf("c1 after c2 loaded: %+v", a)
 	}
 	tree.Delete("se.yaml")
@@ -137,7 +137,7 @@ func TestExplainFromTheOpenStep(t *testing.T) {
 	}
 	_ = tree.Seed("ch6/contracts.json", []byte("{}\n"))
 	a := Explain(x)
-	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for this step: rule des-004 (why: tags interfaces, source: the installed guidance), tool iface check (") {
+	if a.Kind != cli.Done || !strings.HasPrefix(a.Result, "loaded for this step: rule chk-029 (why: tags interfaces, source: the installed guidance), tool iface check (") {
 		t.Fatalf("%+v", a)
 	}
 	if _, err := tree.Read(ledgerPath); err == nil {
@@ -151,7 +151,7 @@ func TestSessionLoadsOnlyItsStepsGuidance(t *testing.T) {
 	x, tree := seProject(t, nil)
 	x.Env["SE_CHAT"] = "c1"
 	c, err := StepContext(x, "6.1")
-	if err != nil || strings.Join(c.Skills, ",") != "interfaces" || strings.Join(c.Rules, ",") != "des-004" ||
+	if err != nil || strings.Join(c.Skills, ",") != "interfaces" || strings.Join(c.Rules, ",") != "chk-029" ||
 		strings.Join(c.Tools, ",") != "iface check,iface list" || c.Template != "" {
 		t.Fatalf("6.1: %+v %v", c, err)
 	}
@@ -164,7 +164,7 @@ func TestSessionLoadsOnlyItsStepsGuidance(t *testing.T) {
 	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n")[1:] {
 		lines = append(lines, strings.Join(strings.Split(l, "\t")[:4], " "))
 	}
-	if strings.Join(lines, "; ") != "c1 6.1 rule des-004; c1 6.1 tool iface check; c1 6.1 tool iface list; c1 6.1 skill interfaces" {
+	if strings.Join(lines, "; ") != "c1 6.1 rule chk-029; c1 6.1 tool iface check; c1 6.1 tool iface list; c1 6.1 skill interfaces" {
 		t.Fatalf("ledger: %q", lines)
 	}
 }

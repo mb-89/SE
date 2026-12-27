@@ -5,8 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"testing"
-
-	"go.yaml.in/yaml/v3"
+	"testing/fstest"
 
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -14,8 +13,8 @@ import (
 	"se/internal/testkit/golden"
 )
 
-// The contract tests of registry/manifests for its writer (contracts.md, process). Run
-// `se test --update se/internal/resolve` after a change of a built-in manifest: it writes the default fixture again.
+// The contract tests of registry/manifests for its writer (contracts.md, process). The kit makes the default fixture from
+// the built-in manifests, so a change of a module.yaml needs no other file. The recorded value of one manifest is TestTheRecordedValue.
 
 const defaultFixture = "item/manifests-built-into-se.yaml"
 
@@ -77,15 +76,12 @@ func TestWritesExampleSeH(t *testing.T) {
 	}
 }
 
-// C2: Writes the default: with only the inputs of the default, the value equals the default.
+// C2: Writes the default: with only the inputs of the default, the value equals the default, which went over the hub.
 func TestWritesTheDefault(t *testing.T) {
 	items := builtinValue(t)
-	if golden.Renew() {
-		writeFixture(t, items)
-	}
 	want := kit.Load(t, defaultFixture)
 	if len(want) != len(items) {
-		t.Fatalf("%d items, the default has %d; remedy: %s", len(items), len(want), golden.Remedy(t))
+		t.Fatalf("%d items, the default has %d", len(items), len(want))
 	}
 	for i, w := range want {
 		wi, ok := w.(*msg.Item)
@@ -93,8 +89,32 @@ func TestWritesTheDefault(t *testing.T) {
 			t.Fatalf("the default holds a %T", w)
 		}
 		if a, b := comparable(t, items[i]), comparable(t, wi); !bytes.Equal(a, b) {
-			t.Errorf("item %d differs from the default; remedy: %s\n got %s\nwant %s", i, golden.Remedy(t), a, b)
+			t.Errorf("item %d differs from the default\n got %s\nwant %s", i, a, b)
 		}
+	}
+}
+
+// The value of testdata/example.yaml, whole, as testdata/example.golden.json records it: a change of the code that makes a value
+// shows here.
+func TestTheRecordedValue(t *testing.T) {
+	items, err := resolve.Value(fstest.MapFS{"sample.yaml": {Data: example(t)}}, "se/internal/resolve/testdata")
+	if err != nil || len(items) != 1 {
+		t.Fatalf("%d items, %v", len(items), err)
+	}
+	var got bytes.Buffer
+	if err := json.Indent(&got, comparable(t, items[0]), "", "  "); err != nil {
+		t.Fatal(err)
+	}
+	got.WriteByte('\n')
+	const file = "testdata/example.golden.json"
+	if golden.Renew() {
+		if err := os.WriteFile(file, got.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, _ := os.ReadFile(file)
+	if !bytes.Equal(got.Bytes(), want) {
+		t.Errorf("the value differs from %s; remedy: %s\n got %s\nwant %s", file, golden.Remedy(t), got.Bytes(), want)
 	}
 }
 
@@ -117,32 +137,4 @@ func comparable(t *testing.T, it *msg.Item) []byte {
 		t.Fatal(err)
 	}
 	return b
-}
-
-func writeFixture(t *testing.T, items []*msg.Item) {
-	t.Helper()
-	var list []any
-	for _, it := range items {
-		b, err := msg.Encode(it)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var v map[string]any
-		if err := json.Unmarshal(b, &v); err != nil {
-			t.Fatal(err)
-		}
-		list = append(list, v)
-	}
-	var out bytes.Buffer
-	out.WriteString("# registry/manifests, the default: the manifests built into SE. Written by\n")
-	out.WriteString("# se test --update se/internal/resolve; do not edit it by hand.\n")
-	enc := yaml.NewEncoder(&out)
-	enc.SetIndent(2)
-	if err := enc.Encode(list); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile("../msg/kit/fixtures/"+defaultFixture, out.Bytes(), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	t.Skipf("wrote %s", defaultFixture)
 }

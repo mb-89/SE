@@ -26,12 +26,12 @@ the filter language. SE's defaults are not set through `cfg`: they change in SE'
 
 ### Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value
 ```session
-/se:cfg set finding.no-example warn
-# expect: says "for this chat: finding.no-example is warn (was error)"
+/se:cfg set rule.chk-001.level warning
+# expect: says "for this chat: rule.chk-001.level is warning (was error)"
 # expect: the findings move from E to W in the status bar; the operation log has the change
-/se:cfg set finding.* warn
+/se:cfg set rule.*.level warning
 # expect: a warning that the key matches 12 settings and that a batch write needs `--batch`; nothing changes
-/se:cfg set finding.* warn --batch
+/se:cfg set rule.*.level warning --batch
 # expect: sets the 12 settings for this chat and lists them
 ```
 Without `--project`, a setting holds for this chat. A chat setting is not a reserved act: the person types it, or
@@ -39,14 +39,14 @@ asks the agent in plain words (F11.a, F11.d).
 
 ### Set it for the project, in the shell or on the cockpit's settings view
 ```shell
-se cfg set finding.no-example warn --project --why "the old requirements have no examples yet"
+se cfg set rule.chk-001.level warning --project --why "the old requirements have no examples yet"
 # expect: `se.yaml` holds the value with who, when and why
-se cfg set finding.no-example warn
+se cfg set rule.chk-001.level warning
 # expect: refused: "the shell has no chat; give --project"
 ```
 A project setting is a reserved act: the shell or the cockpit's settings view, never the chat (F11.d, F64, DEC22).
 ```session
-/se:cfg set finding.no-example warn --project
+/se:cfg set rule.chk-001.level warning --project
 # expect: refused: "a project setting is set in the shell or on the cockpit's settings view"
 ```
 If spike SP7 holds, SE catches this typed command before the model and applies it. The person typed it, so it counts
@@ -54,8 +54,8 @@ as the person's act.
 
 ### Ask what is set
 ```session
-/se:cfg get finding.no-example
-# expect: "finding.no-example = warn (chat, set by you, with the time)"
+/se:cfg get rule.chk-001.level
+# expect: "rule.chk-001.level = warning (chat, set by you, with the time)"
 /se:cfg get *
 # expect: the whole configuration, each value with its source (chat, project or SE) and who set it
 ```

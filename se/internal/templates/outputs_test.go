@@ -64,14 +64,14 @@ func TestContractFindingsProcessOutputMissing(t *testing.T) {
 	}
 	var f *msg.Finding
 	for _, x := range fs {
-		if x.ID == "step.output-missing@6.3" {
+		if x.ID == "prc-006@6.3" {
 			f = x
 		}
 	}
 	if f == nil {
-		t.Fatalf("findings/process: no step.output-missing@6.3 in %v", fs)
+		t.Fatalf("findings/process: no prc-006@6.3 in %v", fs)
 	}
-	if f.Rule != "step.output-missing" || f.Severity != "warning" || f.Step != "6.3" ||
+	if f.Rule != "prc-006" || f.Severity != "warning" || f.Step != "6.3" ||
 		!strings.Contains(f.Cause, "ch6/chapter6.md") {
 		t.Errorf("the finding: %+v", f)
 	}
@@ -132,7 +132,7 @@ func TestOutputWrongTemplate(t *testing.T) {
 	uses := []process.Use{{ID: "r", Kind: "step", Owns: []string{"docs/req/"}, Template: "Requirement"}}
 	items := map[string]string{"docs/req/F1.md": "requirement@708ee71f", "docs/req/R1.md": "risk"}
 	got := outputIDs(Outputs(uses, map[string]string{"r": "green"}, items))
-	if want := []string{"step.output-template@r#docs/req/R1.md"}; !slices.Equal(got, want) {
+	if want := []string{"prc-007@r#docs/req/R1.md"}; !slices.Equal(got, want) {
 		t.Errorf("findings %v; want %v", got, want)
 	}
 }
@@ -151,7 +151,7 @@ func TestStepInWorkNotChecked(t *testing.T) {
 	}
 	// A folder with no item in it is missing; a file next to it with the same prefix does not count.
 	delete(items, "docs/f/one.md")
-	if got := outputIDs(Outputs(uses, states, items)); !slices.Equal(got, []string{"step.output-missing@f"}) {
-		t.Errorf("findings %v; want step.output-missing@f", got)
+	if got := outputIDs(Outputs(uses, states, items)); !slices.Equal(got, []string{"prc-006@f"}) {
+		t.Errorf("findings %v; want prc-006@f", got)
 	}
 }

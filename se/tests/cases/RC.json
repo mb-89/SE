@@ -212,7 +212,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "des-004"
+    "chk-029"
    ],
    "remedy": "",
    "remote": {
@@ -270,7 +270,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "doc-001"
+    "chk-030"
    ],
    "remedy": "",
    "remote": {
@@ -286,7 +286,7 @@
    ]
   },
   "status": "ready",
-  "note": "doc-001 is a warning (C05); a warning stops a push to release (F16).",
+  "note": "chk-030 is a warning (C05); a warning stops a push to release (F16).",
   "wave": 3
  },
  {

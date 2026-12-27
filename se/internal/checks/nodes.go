@@ -229,7 +229,7 @@ type edge struct {
 
 // newGraph gives the graph of the nodes. An ID that stands at two places is the one whose place says what it is, then the
 // first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
-// left out: trc-001 tells it.
+// left out: chk-028 tells it.
 func newGraph(all []Node) *graph {
 	all = slices.Clone(all)
 	slices.SortStableFunc(all, func(a, b Node) int { return cmp.Or(strings.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line)) })

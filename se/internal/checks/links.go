@@ -18,7 +18,7 @@ var link = regexp.MustCompile(`!?\[[^\]]*\]\(\s*(?:<([^<>]*)>|((?:[^()<>\s]|\([^
 // percentCode is one byte of a name, as a link may write it: %20 for a space.
 var percentCode = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
 
-// brokenLinks is doc-001 (C05, IF3): each link of the Markdown file p to a file of the repository that is not there.
+// brokenLinks is chk-030 (C05, IF3): each link of the Markdown file p to a file of the repository that is not there.
 // A link with a scheme (https:, mailto:) or to an anchor of the same file is not read; an anchor is cut off. A target
 // names a file as it is written, or with its percent codes decoded. A docs site
 // has addresses of its own: a page with no ending, or a place from the top of the site (elsewhere). A page that says how

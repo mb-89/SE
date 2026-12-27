@@ -11,7 +11,7 @@ import (
 	"se/internal/resolve"
 )
 
-// doc-001 (C05, IF3): a Markdown link that does not resolve to an existing document is a warning, at its line.
+// chk-030 (C05, IF3): a Markdown link that does not resolve to an existing document is a warning, at its line.
 // Links to the web, to an anchor of the same file or to an existing file (with an anchor) are fine.
 func TestBrokenLinks(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
@@ -27,7 +27,7 @@ func TestBrokenLinks(t *testing.T) {
 	}
 	var got []Finding
 	for _, f := range res.Found {
-		if f.Rule == "doc-001" {
+		if f.Rule == "chk-030" {
 			got = append(got, f)
 		}
 	}

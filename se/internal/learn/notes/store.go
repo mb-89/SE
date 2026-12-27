@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
 )
@@ -15,7 +16,6 @@ const (
 	ArtifactName = "notes/artifact"
 	StoreSetting = "notes.store" // "shared" (default) or "local": the project keeps its notes local (S6)
 	SettingsName = "settings/effective"
-	noArtifacts  = "no artifacts here" // the cause of notes/artifact where the session has no artifact tools
 )
 
 // Shared is the store choice of LN1.2: each note is kept in notes/local first, then queued for the notes artifact
@@ -75,7 +75,7 @@ func (s *Shared) refused(session string, err error) string {
 	if r, ok := err.(*msg.Refusal); ok {
 		cause = r.Cause
 	}
-	if cause == noArtifacts {
+	if msg.Is(err, errid.AgentArtifactNone) {
 		s.quiet[session] = true
 		return "no notes artifact here"
 	}

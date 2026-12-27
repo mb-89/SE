@@ -25,12 +25,16 @@ func module(t *testing.T) string {
 }
 
 // T1: on SE's own module, go mod tidy -diff gives nothing. It runs the real Go, against the module cache.
+// With a module missing there it can say nothing; the step of CI before the tests fetches each one, so it runs there.
 func TestTidyLeavesNoChange(t *testing.T) {
 	r, env := programs.Real{Dir: module(t)}, map[string]string{"PATH": os.Getenv("PATH")}
 	if !r.OnPath("go", env) {
 		t.Skip("no Go on this machine")
 	}
 	fs, err := Tidy(r, env)
+	if err != nil && strings.Contains(err.Error(), "dial tcp 127.0.0.1:9:") { // the address of a sealed run: no network
+		t.Skip("the module cache of this machine lacks a module that go mod tidy reads: run go mod tidy -diff in se once")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +55,7 @@ const unusedDiff = `diff current/go.mod tidy/go.mod
  )
 `
 
-// T2: a module that nothing imports gives one dep-001.
+// T2: a module that nothing imports gives one chk-007.
 func TestUnusedModuleFinding(t *testing.T) {
 	f := programs.NewFake()
 	f.Teach("go mod tidy -diff", sio.Result{Exit: 1, Stdout: unusedDiff})
@@ -107,7 +111,7 @@ func TestTidyFailureAndNoGo(t *testing.T) {
 	}
 }
 
-// T3: a module that requires gopkg.in/yaml.v3 and go.yaml.in/yaml/v3 directly gives one dep-002.
+// T3: a module that requires gopkg.in/yaml.v3 and go.yaml.in/yaml/v3 directly gives one chk-008.
 func TestDuplicateJobFinding(t *testing.T) {
 	got := Duplicates([]byte(`module m
 

@@ -9,15 +9,16 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/errid"
 	"se/internal/items/values"
 	"se/internal/msg"
 )
 
 // The rules of the value findings. Each has the severity error.
 const (
-	RuleValueMissing = "values.missing"
-	RuleValueClash   = "values.clash"
-	RuleValueBad     = "values.bad"
+	RuleValueMissing = string(errid.ValuesMissing)
+	RuleValueClash   = string(errid.ValuesClash)
+	RuleValueBad     = string(errid.ValuesBad)
 )
 
 // The derived fields of items/get. A put of a field with the prefix is refused.

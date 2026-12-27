@@ -44,7 +44,7 @@ package msg
 	examples: "an output of step 6.3 is missing": {
 		member: "findings/process"
 		given: "items/changed":          #Fixture & {fixture: "item/step-6.3-without-output.yaml"}
-		then: "step.output-missing@6.3": #Q5Finding & {severity: "warning", rule: "step.output-missing", step: "6.3"}
+		then: "prc-006@6.3": #Q5Finding & {severity: "warning", rule: "prc-006", step: "6.3"}
 	}
 }
 

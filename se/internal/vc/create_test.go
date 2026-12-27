@@ -97,7 +97,7 @@ func TestExistingRepositoryRefused(t *testing.T) {
 	g, f := empty(), &gh{owner: "acme"}
 	g.Init("main")
 	_, err := ServeWith(g, f, initAsk(t, "rig"))
-	r := refusal(t, err, "vc.create.exists")
+	r := refusal(t, err, "vc-028")
 	if r.Cause != "a Git repository exists here" || r.Remedy != "run se new in an empty folder" || len(f.made) != 0 {
 		t.Fatalf("%+v, calls %v", r, f.made)
 	}
@@ -107,12 +107,12 @@ func TestExistingRepositoryRefused(t *testing.T) {
 func TestNoTokenRefused(t *testing.T) {
 	g := empty()
 	_, err := ServeWith(g, nil, initAsk(t, "rig"))
-	refusal(t, err, "vc.create.no-token")
+	refusal(t, err, "vc-029")
 	if _, err := g.Branch(); err == nil {
 		t.Fatal("a repository was made")
 	}
 	_, err = ServeWith(g, &gh{err: &gf.Error{Status: 401, Message: "Bad credentials"}}, initAsk(t, "rig"))
-	refusal(t, err, "vc.create.no-token")
+	refusal(t, err, "vc-029")
 	if _, err := g.Branch(); err == nil {
 		t.Fatal("a repository was made")
 	}
@@ -122,7 +122,7 @@ func TestNoTokenRefused(t *testing.T) {
 func TestNameTakenRefused(t *testing.T) {
 	g := empty()
 	_, err := ServeWith(g, &gh{err: &gf.Error{Status: 422, Message: "name already exists"}}, initAsk(t, "rig"))
-	r := refusal(t, err, "vc.create.name-taken")
+	r := refusal(t, err, "vc-030")
 	if !strings.Contains(r.Cause, "rig") {
 		t.Fatalf("the cause names no repository: %q", r.Cause)
 	}
@@ -136,7 +136,7 @@ func TestLocalFailureNamesRemote(t *testing.T) {
 	g := empty()
 	g.initErr = fmt.Errorf("disk full")
 	_, err := ServeWith(g, &gh{owner: "acme"}, initAsk(t, "rig"))
-	r := refusal(t, err, "vc.create.local-failed")
+	r := refusal(t, err, "vc-031")
 	if !strings.Contains(r.Cause, "acme/rig") || !strings.Contains(r.Remedy, "delete it on GitHub") {
 		t.Fatalf("%+v", r)
 	}

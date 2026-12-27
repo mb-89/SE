@@ -166,11 +166,11 @@ func TestTwoWritersRefused(t *testing.T) {
 	t.Run("value", func(t *testing.T) {
 		ports := strings.Replace(tinyPorts, "    findings: in finding", "    findings: out finding", 1)
 		wiring := strings.Replace(tinyWiring, "work.findings: [findings/checks]", "work.findings: findings/checks", 1)
-		refusedWith(t, ports, wiring, NotOneLead, "findings/checks")
+		refusedWith(t, ports, wiring, TwoLeads, "findings/checks")
 	})
 	t.Run("request", func(t *testing.T) {
 		ports := strings.Replace(tinyPorts, "guard: call action verdict", "guard: answer action verdict", 1)
-		refusedWith(t, ports, tinyWiring, NotOneLead, "guard/check")
+		refusedWith(t, ports, tinyWiring, TwoLeads, "guard/check")
 	})
 }
 
@@ -179,7 +179,7 @@ func TestRemovedComponentRefused(t *testing.T) {
 	wiring := strings.Replace(tinyWiring, "[checks, pages, work, process]", "[pages, work, process]", 1)
 	wiring = strings.Replace(wiring, "  checks.findings: findings/checks\n", "", 1)
 	wiring = strings.Replace(wiring, "  checks.guard: guard/check\n", "", 1)
-	refusedWith(t, tinyPorts, wiring, NotOneLead, "findings/checks")
+	refusedWith(t, tinyPorts, wiring, NoLead, "findings/checks")
 	for _, f := range faults(t, tinyPorts, wiring) {
 		if f.At == "guard/check" {
 			t.Errorf("a request with a responder and no caller is refused: %v", f)

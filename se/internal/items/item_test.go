@@ -307,7 +307,7 @@ func TestContractItemsPutTemplateFinding(t *testing.T) {
 	}
 	f := v.Messages[0].(*msg.Finding)
 	kit.Sends(t, f, "finding/an-answer-the-template-does-not-allow.yaml")
-	if f.Path != p || f.Severity != "error" || f.ID != "items.field-value@"+p+"#F12" ||
+	if f.Path != p || f.Severity != "error" || f.ID != "itm-005@"+p+"#F12" ||
 		!strings.Contains(f.Cause, "maybe") || f.Line == 0 {
 		t.Errorf("the finding: %+v", f)
 	}

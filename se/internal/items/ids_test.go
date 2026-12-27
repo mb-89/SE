@@ -264,14 +264,14 @@ func TestKeepTellsItsFindings(t *testing.T) {
 		}
 		t.Fatalf("%s: the findings are %v (unknown: %v); want %v", what, findingIDs(v), v.Unknown, want)
 	}
-	gone := "items.link-missing@docs/a.md#gone"
+	gone := "itm-001@docs/a.md#gone"
 	wait("the start", gone)
 	w.seed("se.yaml", "components: {acme: {version: v2.0.0}}\n")
 	src.Write("se.yaml")
-	wait("another version of acme", gone, "items.template-version-missing@docs/r.md")
+	wait("another version of acme", gone, "itm-009@docs/r.md")
 	w.seed("docs/a.md", named("A", ""))
 	src.Write("docs/a.md")
-	wait("an edit", "items.template-version-missing@docs/r.md")
+	wait("an edit", "itm-009@docs/r.md")
 }
 
 // The folder of the project went and another one came at its path, as after a new clone. The index is of the old one: it

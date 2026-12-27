@@ -4,5 +4,5 @@ v: 1
 allow: false
 cause: "link [[F99]] names no item"
 expectation: every link names an existing item
-remedy: "fix the link or add F99; or ask the person to lower the level: se cfg set finding.links.missing warning --why <reason>"
+remedy: "fix the link or add F99; or ask the person to lower the level: se cfg set rule.chk-002.level warning --why <reason>"
 reason: "4f2a1c: 1 open finding blocks dev (1 error)"

@@ -3,6 +3,7 @@ package main
 import (
 	"crypto/sha256"
 	"maps"
+	"se/internal/api"
 	"slices"
 	"sync"
 
@@ -38,6 +39,15 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	}
 	var mu sync.Mutex
 	last, size := "", "" // of the last write: the digest of the model, and the size that the settings had
+	var faults []msg.Finding
+	tell := func() {
+		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
+		var fs []msg.Message
+		for _, x := range api.Leveled(faults, levels) {
+			fs = append(fs, &x)
+		}
+		_ = p.Write("findings/process", fs...)
+	}
 	write := func(force bool) {
 		mu.Lock()
 		defer mu.Unlock()
@@ -47,16 +57,13 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		}
 		v, _ := p.Read(settings.Name) // before the files: an edit after it comes as one more change
 		size = sizeOf(v)
-		steps, faults := process.ProjectSteps(f, g) // a model that does not load has no steps: readers show it unknown
+		steps, found := process.ProjectSteps(f, g) // a model that does not load has no steps: readers show it unknown
 		ms := make([]msg.Message, len(steps))
 		for i := range steps {
 			ms[i] = &steps[i]
 		}
-		fs := make([]msg.Message, len(faults))
-		for i := range faults {
-			fs[i] = &faults[i]
-		}
-		_ = p.Write("findings/process", fs...)
+		faults = found
+		tell()
 		if p.Write("steps/resolved", ms...) == nil {
 			last = sum
 		}
@@ -77,9 +84,12 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	stopSize, err := p.Watch(settings.Name, func(v sio.Value) {
+	quiet, err := p.Watch(settings.Name, func(v sio.Value) { // the person sets the size or a level: the steps and the findings follow
 		mu.Lock()
 		same := sizeOf(v) == size
+		if same {
+			tell()
+		}
 		mu.Unlock()
 		if !same {
 			write(true)
@@ -88,7 +98,7 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return stop
 	}
-	return func() { stopSize(); stop() }
+	return func() { quiet(); stop() }
 }
 
 // sizeOf gives the process.size of a value of the settings, "" for none. The size is the project's: a value that only a

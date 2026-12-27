@@ -76,9 +76,9 @@ func TestDerivationWithConditionIsRefused(t *testing.T) {
 	p["docs/F12.md"] = strings.Replace(p["docs/F12.md"], `[[#max-load]] * [[#safety-factor]]`,
 		`{if [[#max-load]] > 1000 {x: 2}}.x`, 1)
 	fs := findingsOf(t, p)
-	f, ok := fs["values.flow@docs/F12.md#design-load"]
+	f, ok := fs["itm-014@docs/F12.md#design-load"]
 	if !ok || len(fs) != 1 {
-		t.Fatalf("findings %v; want one values.flow", fs)
+		t.Fatalf("findings %v; want one itm-014", fs)
 	}
 	q5(t, &f)
 	if f.Rule != RuleValueFlow || f.Severity != "error" || !strings.Contains(f.Cause, "a condition (if)") {
@@ -121,9 +121,9 @@ func TestUnitsAreCheckedInItems(t *testing.T) {
 	p["docs/F12.md"] = strings.Replace(p["docs/F12.md"], `[[#max-load]] * [[#safety-factor]]`,
 		`[[#max-load]] + [[#safety-factor]]`, 1)
 	fs := findingsOf(t, p)
-	f, ok := fs["values.derive@docs/F12.md#design-load"]
+	f, ok := fs["itm-015@docs/F12.md#design-load"]
 	if !ok || len(fs) != 1 {
-		t.Fatalf("findings %v; want one values.derive", fs)
+		t.Fatalf("findings %v; want one itm-015", fs)
 	}
 	q5(t, &f)
 	if !strings.Contains(f.Cause, "kg") || f.Severity != "error" {
@@ -157,7 +157,7 @@ func TestChainAndCycle(t *testing.T) {
 	}
 	p["docs/H.md"] = "---\nid: H\ntemplate: req\nvalues:\n  a: {derive: \"[[#b]] + 1\"}\n  b: {derive: \"[[#a]] * 2\"}\n---\n"
 	fs := findingsOf(t, p)
-	for _, id := range []string{"values.derive@docs/H.md#a", "values.derive@docs/H.md#b"} {
+	for _, id := range []string{"itm-015@docs/H.md#a", "itm-015@docs/H.md#b"} {
 		if f, ok := fs[id]; !ok || !strings.Contains(f.Cause, "uses itself") {
 			t.Errorf("%s: %+v; findings %v", id, f, fs)
 		}
@@ -172,7 +172,7 @@ func TestMissingInputIsAFinding(t *testing.T) {
 	p := loadProject()
 	p["docs/F12.md"] = strings.Replace(p["docs/F12.md"], "[[#safety-factor]]", "[[#safety]]", 1)
 	fs := findingsOf(t, p)
-	if f, ok := fs["values.derive@docs/F12.md#design-load"]; !ok || !strings.Contains(f.Cause, "#safety") {
+	if f, ok := fs["itm-015@docs/F12.md#design-load"]; !ok || !strings.Contains(f.Cause, "#safety") {
 		t.Errorf("findings %v; want a values.derive that names #safety", fs)
 	}
 }

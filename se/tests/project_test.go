@@ -41,7 +41,7 @@ func TestThisRepositoryIsAnSEProject(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, more := settings.Resolve(params, keys, nil)
+	_, more := settings.Resolve(params, nil, keys, nil)
 	for _, p := range append(probs, more...) {
 		t.Errorf("%s: %s; remedy: %s", settings.ProjectFile, p.Cause, p.Remedy)
 	}

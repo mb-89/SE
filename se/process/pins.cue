@@ -69,7 +69,7 @@ pins: {
 		"round 8 verdict": "114870a7f26d"
 	}
 	"6.3": {
-		"des-004": "9a777dcf2f38"
+		"chk-029": "9a777dcf2f38"
 		"iface check": "9c7c6f9a98ca"
 		"iface list": "5e64b5c1c323"
 		"interfaces": "b9788f03389c"

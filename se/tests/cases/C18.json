@@ -47,7 +47,7 @@
     {
      "call": "E6.report_finding",
      "args": {
-      "rule": "se-008",
+      "rule": "chk-043",
       "path": "README.md",
       "line": 1,
       "severity": "critical",
@@ -64,7 +64,7 @@
    "exit": 2,
    "stderr_contains": [
     "refused",
-    "se-008"
+    "chk-043"
    ],
    "remedy": "RUNME setup repair",
    "unchanged": [

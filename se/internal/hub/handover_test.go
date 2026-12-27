@@ -140,7 +140,7 @@ func TestAStuckPartIsEnded(t *testing.T) {
 		got = append(got, f.ID+" "+f.Severity)
 	}
 	slices.Sort(got)
-	want := []string{"hub.part.panic@vc/read@" + ws + " warning", "hub.part.stuck@doc/get@" + ws + " critical", "hub.part.stuck@guard/check@" + ws + " critical"}
+	want := []string{"hub-001@vc/read@" + ws + " warning", "hub-002@doc/get@" + ws + " critical", "hub-002@guard/check@" + ws + " critical"}
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %v; want %v", got, want)
 	}

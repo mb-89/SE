@@ -76,7 +76,7 @@ func load(x sio.IO, step string, notes []entry) error {
 }
 
 // Explain is `se explain` (C27): the guidance loaded for this step in the caller's chat, from the load ledger:
-// "loaded for this step: skill interfaces (why: ..., source: ...), rule des-004 (...)". Where the harness sent no
+// "loaded for this step: skill interfaces (why: ..., source: ...), rule chk-029 (...)". Where the harness sent no
 // load event and the chat has none in the ledger, the guidance of the open step's context (C15). No step open: a
 // refusal (C27 error 1).
 func Explain(x sio.IO) cli.Answer {

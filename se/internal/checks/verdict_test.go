@@ -49,22 +49,22 @@ func TestInfoNeverBlocks(t *testing.T) {
 	}
 }
 
-// V-4: finding.links.missing set to warning lets dev pass and release refuse; off drops it.
+// V-4: rule.chk-002.level set to warning lets dev pass and release refuse; off drops it.
 func TestLevelFromSettings(t *testing.T) {
 	items := kit.Load(t, "item/plan-links-f99.yaml")
 	for _, c := range []struct {
 		value      string
 		dev, relea bool
-	}{{"warn", true, false}, {"warning", true, false}, {"off", true, true}, {"error", false, false}, {"", false, false}} {
+	}{{"warning", true, false}, {"off", true, true}, {"error", false, false}, {"", false, false}} {
 		var settings sio.Value
 		if c.value != "" {
 			settings.Messages = []msg.Message{&msg.Settings{Type: "settings", V: 1,
-				Key: "finding." + RuleLinksMissing, Value: c.value, Source: "session", By: "person"}}
+				Key: "rule." + RuleLinksMissing + ".level", Value: c.value, Source: "session", By: "person"}}
 		}
 		for target, want := range map[string]bool{"dev": c.dev, "release": c.relea} {
 			v := NewVerdicts().judge("4f2a1c", target, items, settings)
 			if v.Allow != want {
-				t.Errorf("finding.links.missing %q, %s: allow %v; want %v (%+v)", c.value, target, v.Allow, want, v)
+				t.Errorf("rule.chk-002.level %q, %s: allow %v; want %v (%+v)", c.value, target, v.Allow, want, v)
 			}
 		}
 	}
@@ -86,7 +86,7 @@ func TestCauseListsAtMostThree(t *testing.T) {
 	if v.Allow || named != 3 || !strings.Contains(v.Cause, "and 2 more") || !strings.Contains(v.Cause, "5 open") {
 		t.Errorf("the cause %q names %d of 5 findings; want 3, the count 5 and \"and 2 more\"", v.Cause, named)
 	}
-	if !strings.Contains(v.Remedy, "se cfg set finding.a warning") {
+	if !strings.Contains(v.Remedy, "se cfg set rule.a.level warning") {
 		t.Errorf("the remedy %q does not say how to lower the level", v.Remedy)
 	}
 }
@@ -107,7 +107,7 @@ func TestVerdictReused(t *testing.T) {
 		t.Errorf("a changed item: %+v after %d runs; want a new refusal", v, e.runs)
 	}
 	off := sio.Value{Messages: []msg.Message{&msg.Settings{Type: "settings", V: 1,
-		Key: "finding." + RuleLinksMissing, Value: "off", Source: "session", By: "person"}}}
+		Key: "rule." + RuleLinksMissing + ".level", Value: "off", Source: "session", By: "person"}}}
 	if v := e.judge("4f2a1c", "dev", changed, off); !v.Allow || e.runs != 4 {
 		t.Errorf("a changed setting: %+v after %d runs; want a new verdict that allows", v, e.runs)
 	}
@@ -138,11 +138,11 @@ func TestLinkRule(t *testing.T) {
 	for _, f := range fs {
 		got[f.ID] = f
 		if err := kit.Check(t, &f); err != nil || f.Severity != "error" || f.Rule != RuleLinksMissing ||
-			f.Link != "se help links.missing" {
+			f.Link != "se help chk-002" {
 			t.Errorf("finding %s is not in the shape: %v %+v", f.ID, err, f)
 		}
 	}
-	for _, id := range []string{"links.missing@docs/b.md#X9", "links.missing@docs/b.md#Y8"} {
+	for _, id := range []string{"chk-002@docs/b.md#X9", "chk-002@docs/b.md#Y8"} {
 		if _, ok := got[id]; !ok {
 			t.Errorf("no finding %s; got %v", id, keys(got))
 		}
@@ -150,7 +150,7 @@ func TestLinkRule(t *testing.T) {
 	if len(fs) != 2 {
 		t.Errorf("%d findings: %v; want 2", len(fs), keys(got))
 	}
-	if f := got["links.missing@docs/b.md#X9"]; f.Cause != "link [[X9]] names no item" ||
+	if f := got["chk-002@docs/b.md#X9"]; f.Cause != "link [[X9]] names no item" ||
 		f.Expectation != "every link names an existing item" || f.Remedy != "fix the link or add X9" {
 		t.Errorf("the finding of X9: %+v; want the texts of the findings/checks example", f)
 	}

@@ -30,7 +30,7 @@ As a user, I want to pick up a project where I left it, on any machine, and be g
 git clone https://github.com/<owner>/<project>.git && cd <project> && claude
 # expect: the status bar shows "SE 0", the counts of findings, "brake-test-rig · iteration 2 · step 3.2" and "?"
 ```
-The status bar under the prompt shows that SE runs; there is no start report. From left to right:
+The status bar above the prompt shows that SE runs; there is no start report. From left to right:
 - `SE 0`: SE and its major version, in every folder, as one link: a click prints the versions of SE and of each installed
   component, as `se/RUNME setup list` does. Behind the version of SE stands the day of the installed code. A `*` behind it
   marks an update, and the list then shows what is new. Ask for it in your words: the agent runs `se update`, and the
@@ -47,7 +47,7 @@ The status bar under the prompt shows that SE runs; there is no start report. Fr
 A session with several repositories starts in the folder above them. There the counts are the sum over the projects one
 folder down. The state names its project, and goes to the next one every 10 seconds.
 
-The bar may take two lines when it holds many counts. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
+The bar always has two lines; `[+]` opens the list under them. The status bar rests on spike SP6. If SP6 fails, the start report and `se check` stay.
 
 A plain `claude` starts SE in an SE project: the project's `.claude/settings.json` names SE as its agent. Outside a
 project, `claude --agent se` starts it.

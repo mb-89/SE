@@ -1,6 +1,7 @@
 # The manifest of the element Clock (manifest/1, MF1.2). The format is in se/internal/resolve/manifest.go.
 template: manifest/1
 element: clock
+short: clk # the prefix of all that the module registers
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Clock"

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/resolve"
@@ -73,7 +74,7 @@ func TestDefinedOncePerChapter(t *testing.T) {
 // PR-3: a review that reads nothing is a fault of the process model.
 func TestReadsRequired(t *testing.T) {
 	for _, with := range []string{`{chapter: 7}`, `{chapter: 7, reads: []}`} {
-		if _, fds := loadReviews(t, `"p": #ProseReview & {with: `+with+`}`); len(fds) == 0 || !strings.HasPrefix(fds[0].Rule, "process.") {
+		if _, fds := loadReviews(t, `"p": #ProseReview & {with: `+with+`}`); len(fds) == 0 || !strings.HasPrefix(fds[0].Rule, "prc-") {
 			t.Errorf("%s gives the findings %v; want one of the process model", with, fds)
 		}
 	}
@@ -105,17 +106,17 @@ func TestAgentCoversEachRule(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := string(b)
-	for i, id := range []string{"bluf", "once", "ste", "shape", "reader", "baseball", "foreshadow"} {
-		if want := fmt.Sprintf("F32.%c, `prose.%s`", 'a'+i, id); !strings.Contains(text, want) {
+	for i, id := range []errid.ID{errid.ProseBluf, errid.ProseOnce, errid.ProseSte, errid.ProseShape, errid.ProseReader, errid.ProseBaseball, errid.ProseForeshadow} {
+		if want := fmt.Sprintf("F32.%c, `%s`", 'a'+i, id); !strings.Contains(text, want) {
 			t.Errorf("the prompt does not name %s", want)
 		}
 	}
-	if !strings.Contains(text, "se cfg get 'finding.prose.*'") || strings.Contains(text, "doc-003") {
-		t.Error("the prompt reads the level of another rule than finding.prose.*")
+	if !strings.Contains(text, "se cfg get 'rule.chk-*'") || strings.Contains(text, "chk-031") {
+		t.Error("the prompt reads the level of the rules another way")
 	}
 }
 
-// PR-5: each rule that only the reviewer judges has its help entry; the two that a project may change have a level.
+// PR-5: each rule that only the reviewer judges is in the register, and the person can set its level.
 func TestJudgedRulesRegistered(t *testing.T) {
 	fsys, _ := resolve.Builtin()
 	b, err := fs.ReadFile(fsys, "internal/checks/module.yaml")
@@ -126,13 +127,9 @@ func TestJudgedRulesRegistered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for id, level := range map[string]bool{"bluf": false, "ste": true, "shape": false, "reader": false, "baseball": true} {
-		if !slices.ContainsFunc(m.Help, func(e resolve.Entry) bool { return e.Topic == "prose."+id && e.Kind == "rule" }) {
-			t.Errorf("no help entry of kind rule for prose.%s", id)
-		}
-		i := slices.IndexFunc(m.Parameters, func(p resolve.Parameter) bool { return p.Key == "finding.prose."+id })
-		if (i >= 0) != level || level && m.Parameters[i].Default() != "warn" {
-			t.Errorf("finding.prose.%s: a setting %v; want %v, with the default warn", id, i >= 0, level)
+	for _, id := range []errid.ID{errid.ProseBluf, errid.ProseSte, errid.ProseShape, errid.ProseReader, errid.ProseBaseball} {
+		if !slices.ContainsFunc(m.Errors, func(e resolve.Error) bool { return e.ID == id.String() && e.Level == "warning" && e.Fixed == "" }) {
+			t.Errorf("no rule %s at the level warning", id)
 		}
 	}
 }
