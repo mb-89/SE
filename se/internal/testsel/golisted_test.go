@@ -11,6 +11,7 @@ import (
 
 	"se/internal/api"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/items"
@@ -323,4 +324,66 @@ func TestTheHookAsksGoOnceForACompiledPackage(t *testing.T) {
 	edit("a compiled form that is gone", "a/c.go", "package a\n", "net/http", "strings", "testing")
 	edit("another module file", "go.mod", "module m\n\ngo 1.25\n") // no Go file: the hook does not look
 	edit("an edit after it", "a/d.go", "package a\n", "net/http", "strings", "testing")
+}
+
+// Go can take long for the compiled form of the packages, as with an empty build cache. The hook then goes by the files, which finds too many
+// tests and never too few, and the reading goes on: a later edit has it, and nobody asks go a second time.
+func TestAnEditDoesNotWaitForASlowReading(t *testing.T) {
+	x, tree := codeWorld(t, map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n\nfunc G() int { return 1 }\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n\nfunc TestG(t *testing.T) { G() }\n"})
+	list, c := x.Programs, x.Clock.(*clock.Fake)
+	p := programs.NewFake()
+	slow, begun := make(chan struct{}), make(chan struct{}, 9)
+	p.TeachProgram("go", func(args []string, in string) sio.Result {
+		r, _ := list.Run("go", args, in)
+		if slices.Contains(args, "-export") {
+			begun <- struct{}{}
+			<-slow
+			return r
+		}
+		q := goPackage{}
+		if err := json.NewDecoder(strings.NewReader(r.Stdout)).Decode(&q); err != nil {
+			t.Error(err)
+		}
+		q.Name, q.TestImports = "a", []string{"testing"}
+		b, _ := json.Marshal(q)
+		_, tests, _ := strings.Cut(r.Stdout, "\n")
+		r.Stdout = string(b) + "\n" + tests
+		return r
+	})
+	x.Programs = p
+	x, kept := indexed(t, x), new(Kept)
+	edit := func(n string) <-chan int {
+		_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return "+n+" }\n\nfunc G() int { return 1 }\n"))
+		found := make(chan int, 1)
+		go func() { found <- len(pending(kept, x, "a/a.go")) }()
+		return found
+	}
+	for i, n := range []string{"2", "3"} {
+		found := edit(n)
+		if i == 0 {
+			<-begun
+		}
+		for stop := time.Now().Add(10 * time.Second); len(found) == 0 && time.Now().Before(stop); { // hang safety
+			c.Advance(readWait)
+			time.Sleep(5 * time.Millisecond)
+		}
+		if len(found) == 0 {
+			t.Fatal("the edit waits for go")
+		}
+		if got := <-found; got != 2 {
+			t.Errorf("edit %d while go compiles: %d tests; want both, by the files", i+1, got)
+		}
+	}
+	close(slow)
+	for stop := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if got := <-edit("4"); got == 1 {
+			break
+		} else if time.Now().After(stop) {
+			t.Fatalf("after go is done: %d tests; want TestF alone", got)
+		}
+	}
+	if len(begun) != 0 {
+		t.Errorf("go was asked %d more times", len(begun))
+	}
 }

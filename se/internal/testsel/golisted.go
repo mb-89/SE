@@ -30,6 +30,7 @@ type Kept struct {
 	turn module.Turn         // go starts for one edit at a time
 	mu   sync.Mutex          // held for a moment only
 	by   map[string]listing  // by the folder of the module
+	now  map[string]*reading // by the folder of the module: the reading of its source that goes on or was the last
 	last string              // the commit whose texts was holds
 	outs map[string]compiled // by the folder of the module: the packages outside it
 	was  map[string][]byte   // by file: its text at the commit last; nil: it had none
@@ -225,7 +226,8 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 // then use now is added by their names alone (withNames).
 func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
 	k.mu.Lock()
-	l, outs := k.by[m], k.outs[m]
+	l, held := k.by[m]
+	outs := k.outs[m]
 	k.mu.Unlock()
 	if l.uses != nil {
 		return l.uses.withNames(x, l.edits, dirs), nil
@@ -233,7 +235,57 @@ func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[st
 	if l.untyped != nil {
 		return nil, l.untyped
 	}
-	g, outs, err := readGraph(x, m, plain, dirs, outs)
+	if !held { // no index says what changes from now on, so the next edit reads it anew
+		g, _, err := readGraph(x, m, plain, dirs, outs)
+		return g, err
+	}
+	k.mu.Lock()
+	r := k.now[m]
+	own := r == nil || r.turn != l.turn
+	if own {
+		r = &reading{turn: l.turn, done: make(chan struct{})}
+		if k.now == nil {
+			k.now = map[string]*reading{}
+		}
+		k.now[m] = r
+		go func() {
+			defer close(r.done)
+			r.err = unbroken(func() (err error) { r.g, err = k.reads(x, m, l, outs); return err })
+		}()
+	}
+	k.mu.Unlock()
+	select {
+	case <-r.done:
+	case <-x.Clock.After(readWait):
+		return nil, errReads
+	}
+	if r.err != nil {
+		return nil, r.err
+	}
+	if own { // it read this edit
+		return r.g, nil
+	}
+	return r.g.withNames(x, l.edits, dirs), nil
+}
+
+// reading is one reading of the source of a module, for the listing with the number turn.
+type reading struct {
+	turn int
+	done chan struct{} // closed when g and err are there
+	g    *graph
+	err  error
+}
+
+// readWait is how long an edit waits for the source with its types. The reading takes two seconds for SE itself, and much longer when go
+// has to compile the packages outside the module first. Then this edit goes by the files, which has its place in the time of the hook too.
+const readWait = 3 * time.Second
+
+// errReads is the error of a source that is still read.
+var errReads = errors.New("the source is still read")
+
+// reads is readGraph for the listing l, which it keeps the graph with.
+func (k *Kept) reads(x sio.IO, m string, l listing, outs compiled) (*graph, error) {
+	g, outs, err := readGraph(x, m, l.plain, l.dirs, outs)
 	if errors.As(err, new(Broke)) {
 		return nil, err
 	}
