@@ -5,6 +5,7 @@
 //   as <session>    the next session is this one of sessions.js
 //   dies <session>  that session has ended, and nobody hears of it
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const https = require('https');
 const path = require('path');
@@ -15,6 +16,7 @@ const load = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const save = (hub) => fs.writeFileSync(file, JSON.stringify(hub));
 const now = () => new Date().toISOString();
 const OWNER = { author_association: 'OWNER', user: { login: 'person' } };
+const blob = (at) => { const b = fs.readFileSync(at); return crypto.createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
 const named = (labels) => labels.split(' ').map((name) => ({ name }));
 
 function made() {
@@ -67,6 +69,8 @@ function answer(method, url, body) {
     return { ...rest, comments: (repo.comments[i.number] || []).length, issue_dependencies_summary: { blocked_by: on.length, total_blocked_by: on.length, blocking: repo.issues.filter((x) => x.waits_on.includes(i.number)).length } };
   };
   if (!p) return { default_branch: 'main' };
+  // The folder of the flow tool on the main branch: each project of the story holds the copy of this repository, so its tool is not old.
+  if (p === 'contents/.flow') return [{ name: 'flow.html', type: 'file', sha: blob(path.join(__dirname, '../../../../../.flow/flow.html')) }];
   if (p === 'issues') {
     const [labels, page] = [url.searchParams.get('labels').split(','), Number(url.searchParams.get('page') || 1)];
     return repo.issues.filter((i) => i.state === 'open' && labels.every((name) => i.labels.some((l) => l.name === name))).slice((page - 1) * 100, page * 100).map(shown);
