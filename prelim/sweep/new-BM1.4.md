@@ -4,7 +4,7 @@ template_version: 2
 kind: tool
 element: Benchmark
 serves: ["F55.e"]
-blocked_by: ["#2632"]
+blocked_by: [backlog, "#2632"]
 where: ["se/tools/benchmark/", "se/internal/errid/ids_gen.go", "se/internal/msg/kit/fixtures/"]
 refs: ["#2632: the stop on a fault, where this stood until 27 December", "#2986: its OP7 asked the question below", "commit fe4dbc707: this part, built once and taken out again on the trial branch"]
 corrects:
@@ -25,7 +25,7 @@ estimate_min: 60
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-27 | Card |  | Taken out of #2632, for the person said on 21 December that it is two things. |
+| v1 | 2026-12-27 | Card |  | Taken out of #2632 |
 
 ## Overview
 

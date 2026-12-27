@@ -4,8 +4,8 @@ template_version: 2
 kind: tool
 element: Version control
 serves: ["F57.h"]
-blocked_by: ["#2903"]
-where: ["the history of the repository mb-89/SE", "README.md"]
+blocked_by: [backlog, "#2903"]
+where: ["README.md"]
 refs: ["#2903: its OP5 names this as left over, and it keeps new retros out"]
 corrects:
 inherited:
@@ -25,7 +25,7 @@ estimate_min: 60
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-27 | Card |  | Taken out of #2903, which only names it (OP5). |
+| v1 | 2026-12-27 | Card |  | Taken out of #2903 |
 
 ## Overview
 
