@@ -113,20 +113,25 @@ func TestANewConstantInTwoModules(t *testing.T) {
 	}
 }
 
-// The hook after an edit reads no types: it knows the type of a new constant by the words of its line.
+// The hook after an edit knows the type of a new constant.
 func TestTheHookKnowsTheTypeOfANewConstant(t *testing.T) {
-	x, tree := codeWorld(t, map[string]string{"a/a.go": constHead + constSwitch, "b/b.go": "package b\n\nimport (\n\t\"m/a\"\n)\n\nfunc G(a.M) {}\n"})
+	x, tree := codeWorld(t, map[string]string{"a/a.go": constHead + constSwitch, "b/b.go": "package b\n\nimport (\n\t\"m/a\"\n)\n\nfunc G(a.M) {}\n", "a/n.go": "package a\n"})
 	plain, _, dirs, err := goPackages(x, ".")
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, _, err := readGraph(x, ".", plain, dirs, compiled{})
+	r, _, err := readModel(x, ".", plain, dirs, compiled{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = tree.Seed("a/n.go", []byte("package a\n\nconst (\n\tA M = iota + 3\n\tB\n)\n\nconst X, C = 7, M(3)\n\nconst D = On + 1\n\nconst _ M = 9\n"))
-	_ = tree.Seed("b/b.go", []byte("package b\n\nimport (\n\tq \"m/a\"\n)\n\nconst E q.M = 5\n\nconst Other = 1\n"))
-	got := slices.Sorted(maps.Keys(g.withNames(x, []string{"a/n.go", "b/b.go"}, dirs).consts["m/a.M"]))
+	_ = tree.Seed("b/b.go", []byte("package b\n\nimport (\n\tq \"m/a\"\n)\n\nconst E q.M = 5\n\nconst Other = 1\n\nfunc G(q.M) {}\n"))
+	g := r.g
+	now, err := r.now(x, []string{"a/n.go", "b/b.go"}, plain, dirs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := slices.Sorted(maps.Keys(now.consts["m/a.M"]))
 	if want := []string{"m/a.A", "m/a.B", "m/a.C", "m/a.D", "m/a.Off", "m/a.On", "m/b.E"}; !slices.Equal(got, want) {
 		t.Errorf("the constants %q, want %q", got, want)
 	}
