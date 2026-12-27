@@ -4,7 +4,7 @@ template_version: 2
 kind: feature
 element: Settings
 serves: ["F51.a"]
-blocked_by: [backlog, "#3030"]
+blocked_by: ["#3030"]
 where: ["se/internal/settings/", "se/internal/sentinel/ (new)", "se/internal/process/", "se/internal/state/", "se/internal/vc/ids.go", "se/internal/agent/bridgehead/", "se/internal/msg/", "se/internal/errid/ids_gen.go"]
 refs: ["#3030: its OP3 names this as left over", "commits 1499854f and 9b259284 on provisional/answers-24: this issue, built"]
 corrects:

@@ -4,7 +4,7 @@ template_version: 2
 kind: tool
 element: Version control
 serves: ["F57.h"]
-blocked_by: [backlog, "#2903"]
+blocked_by: ["#2903"]
 where: ["README.md"]
 refs: ["#2903: its OP5 names this as left over, and it keeps new retros out"]
 corrects:
