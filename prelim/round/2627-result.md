@@ -41,7 +41,7 @@ template_version: 2
 - One command starts it, and names the microphone to select in that app.
 - Without a virtual cable, a driver you install once, your speaker can echo without end. New: the tool ends by itself at a loud one.
 
-**What you decide.** It has never run on a Windows computer with sound: nobody but you can try that. A yes puts it in untried; it does nothing until you start it. Or try it first: the four steps are in the Design. Nothing else to decide.
+**What you decide.** It has never run on a Windows computer with sound: nobody but you can try that. A yes puts it in untried, with the frame of the tool (#2626), which is not in yet. It does nothing until you start it. Or try it first: the Design has four steps.
 
 Outcome: dictation hears both sides of a call through one microphone device.
 
@@ -270,7 +270,7 @@ Bottom line: three streams mix both sides into the device that #2626 finds; no s
 - One command starts it, and names the microphone to select in that app.
 - Without a virtual cable, a driver you install once, your speaker can echo without end. New: the tool ends by itself at a loud one.
 
-**What you decide.** It has never run on a Windows computer with sound: nobody but you can try that. A yes puts it in untried; it does nothing until you start it. Or try it first: the four steps are in the Design. Nothing else to decide.
+**What you decide.** It has never run on a Windows computer with sound: nobody but you can try that. A yes puts it in untried, with the frame of the tool (#2626), which is not in yet. It does nothing until you start it. Or try it first: the Design has four steps.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
