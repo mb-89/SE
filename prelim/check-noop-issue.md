@@ -29,6 +29,8 @@ estimate_min: 30
 
 ## Overview
 
+**The price, first:** after this, a merge rests on a check that is always green. That includes finished work that goes in without your yes, because you would not notice it.
+
 Outcome: the check on GitHub passes at once and runs no test, and every test runs only for a release.
 
 It rests on your words of 27 December: "we don't rely on ci. So GitHub shouldn run anything. Make the check in ci smaller or a noop".
@@ -37,12 +39,12 @@ What is different afterwards:
 
 - The job `check` stays, because a merge asks for it by its name. It is empty, so its green says nothing about the code.
 - Its former tests, on Linux and Windows, and the install test on Windows run on GitHub only when something is pushed to the branch `release`.
-- Before that, only the tests that SE runs before a push look at a change.
+- Before that, only the tests that an agent or `se push` runs look at a change.
 
 What you should know before a yes:
 
 - Two changes that each pass alone can break each other on `main`. Nothing sees it before the next release.
-- Finished work that you would not notice goes in without your yes when its check is green. That check is then always green.
+- What should take the place of the check is `se test`, run by the worker before it hands in. SE's rules tell agents to run it, and the worker writes the result into the issue. Nothing enforces that today: the flow tool neither runs the tests nor compares the text with their result. `se push` does run the tests that a change needs, but work that goes through the flow does not pass by it.
 - A fault that shows only on Windows shows only at a release.
 
 It goes in only after these four: #3042 (SE starts a test only when it is wanted), #2558, #2511 and #3028. They still use the full check.
