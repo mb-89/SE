@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/vcs"
@@ -44,7 +43,7 @@ func TestIOStale(t *testing.T) {
 
 // F29: a user's package runs after the suites of the other modules it builds from; with a loop, all at once.
 func TestGoReady(t *testing.T) {
-	ms := []checks.Module{{Name: "help", Folder: "help", Suite: "help/c_test.go"}, {Name: "user", Folder: "user", Suite: "user/u_test.go"}}
+	ms := []part{{name: "help", folder: "help", suites: []string{"help/c_test.go"}}, {name: "user", folder: "user", suites: []string{"user/u_test.go"}}}
 	dirs := map[string]string{"m/help": "help", "m/user": "user"}
 	help := goPkg{"m/help", []string{"m/help"}, []goTest{{file: "help/c_test.go"}}}
 	user := goPkg{"m/user", []string{"m/user", "m/help"}, []goTest{{file: "user/u_test.go"}}}
@@ -54,5 +53,10 @@ func TestGoReady(t *testing.T) {
 	help.deps = []string{"m/help", "m/user"}
 	if g := goReady([]goPkg{user, help}, ms, dirs); len(g) != 2 {
 		t.Fatalf("loop: %+v", g)
+	}
+	third := goPkg{"m/x", []string{"m/x", "m/help", "m/user"}, []goTest{{file: "x/x_test.go"}}} // a loop: the packages with a suite go first
+	dirs["m/x"] = "x"
+	if g := goReady([]goPkg{third, user, help}, ms, dirs); len(g) != 2 || g[0].ip != "m/user" || g[1].ip != "m/help" {
+		t.Fatalf("loop with a user: %+v", g)
 	}
 }

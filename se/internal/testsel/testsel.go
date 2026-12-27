@@ -53,7 +53,7 @@ type selection struct {
 	ask                          Ask // the caller's ask (CK3.1 S9); the zero ask is all
 	base                         string
 	changed                      []string
-	open                         []string // the tests with an open finding, which run also when no change affects them
+	open, red                    []string // the tests with an open finding, which run also when no change affects them; red: those that failed
 	passed                       map[Result]bool
 	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
@@ -132,12 +132,12 @@ type skip struct{ lang, cause, remedy string }
 // base, and keeps the results for the tree (C10): SelectAsk with the ask "all". A language with no selector
 // affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, AskAll(), base, changed, nil, tree, nil)
+	return selectTests(x, AskAll(), base, changed, nil, nil, tree, nil)
 }
 
 // selectTests is SelectAsk with the progress lines on progress. An ask for every test, or by name, does not look at
 // the change: it takes the languages of the whole tree. The tests open run too.
-func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer) (Outcome, error) {
+func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tree string, progress io.Writer) (Outcome, error) {
 	files, all := changed, ask.Every || len(ask.Names) > 0
 	if all {
 		committed, err := x.VCS.Files("HEAD")
@@ -150,7 +150,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree st
 	if !slices.Contains(langs, "go") && goReach(x, files) {
 		langs = append(langs, "go")
 	}
-	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, work: true,
+	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, red: red, work: true,
 		fresh: len(ask.Names) == 0, progress: progress}, tree)
 	if len(ask.Names) == 0 {
 		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
@@ -308,8 +308,8 @@ const Usage = "se test, se test --all, se test <test, file or folder>..., se tes
 const listed = 50
 
 // Test is `se test` (C19, CK3.1). With no argument it runs the tests that the files changed since HEAD touch. --all
-// asks for every test. Neither runs a test with a pass kept for its inputs, nor a user of a module whose contract
-// suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
+// asks for every test, whatever a contract says. Neither runs a test with a pass kept for its inputs. With no argument, a
+// user of a module whose contract passes does not run either (F29.c). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
 // or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
 // Each test that ran reports to E6 (C05, F27): a failed test is the error finding chk-034; a pass closes it, and chk-003 of a
@@ -366,12 +366,12 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the changed files ("+err.Error()+")", "se test")
 	}
-	var again []string
+	var again, broken []string
 	if ask.All { // no hub, no findings: the end says so
 		open, _ := checks.Open(x)
-		again = openIDs(open.Findings)
+		again, broken = openIDs(open.Findings)
 	}
-	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress)
+	o, err := selectTests(x, ask, "HEAD", changed, again, broken, tree, progress)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()

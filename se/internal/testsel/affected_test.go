@@ -34,6 +34,9 @@ func goPasses(runs *[]string, fail map[string]bool) func(args []string, _ string
 			}
 			pkgs = append(pkgs, args[i])
 		}
+		if names == nil { // the release suite names no test: every test of goWorld and of contractWorld
+			names = []string{"TestA", "TestA2", "TestB", "TestContract"}
+		}
 		var out strings.Builder
 		for _, p := range pkgs {
 			for _, n := range names {
@@ -262,7 +265,7 @@ func TestRippleStopsAtPassingContract(t *testing.T) {
 	fail := map[string]bool{}
 	p.TeachProgram("go", goPasses(&runs, fail))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
+	o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1")
 	if err != nil || o.Passed != 2 || !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestContract)$ m/c",
 		"test -json -count=1 -run ^(TestB)$ m/b"}) {
 		t.Fatalf("first: %+v %v %q", o, err, runs)

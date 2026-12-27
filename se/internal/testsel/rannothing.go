@@ -62,6 +62,9 @@ func (o Outcome) stillPassed() string {
 	if o.Selected > 0 || !slices.Contains(rs, ReasonPassed) && !slices.Contains(rs, ReasonContract) {
 		return ""
 	}
+	if slices.Contains(rs, ReasonContract) {
+		return ": each passed before on the same inputs, or builds on a contract that still passes"
+	}
 	return ": each passed before on the same inputs"
 }
 
