@@ -1,0 +1,121 @@
+# HUB1.6 Modules as micro services: draft of the Implementation chapter
+
+Provisional. The card (#2651) still waits for #2757, so this text is not handed in.
+The work is on the branch `provisional/HUB1.6-next`, made from main 4205a597e.
+
+## Implementation
+
+**What the person gets.** A new command, `se services`, shows what runs behind SE in a project.
+It lists each module, the requests it answers, how often each was asked, how long an answer took and how many were refused.
+It is for the moment when SE is slow or does not answer.
+The agent has the same list as a tool, and the chat has it as `/se:services`.
+
+```
+11 modules of SE 7.4.0 answer 23 requests, since the hub started:
+items
+  items/ids          1 ask, 27ms
+vc
+  ids/take           1 ask, 30ms
+  vc/read            2 asks, 3ms on average, 1 refused
+```
+
+**What is safer.** Only the hub's own modules can answer a request. A program that joins a project as a client can neither answer nor overhear one.
+The server itself refuses it, and the program gets a clear refusal (`hub-081`).
+
+**What it costs.** `se services` takes about 0.3 seconds, because it waits up to 200 ms for modules that do not answer.
+Three modules of the plan have nothing that answers yet: `agent`, `benchmark` and `programs`. So the wait is always the full 200 ms today.
+No other command waits for this. A module that starts sends no lookup; it waits for one round trip to the server.
+
+| ID | Question | Met | ! | Evidence |
+| --- | --- | --- | --- | --- |
+| M1 | Does a real session reach the new part, not only a test? | yes | | `se services` of a program built from the branch, in a new project with its own hub, printed the list above (shortened). In a project made with `se new` it lists 12 modules and 26 requests. |
+
+### The design's decisions, one by one
+
+| Decision | State | Where, or what is missing |
+| --- | --- | --- |
+| M1 one service per module, one endpoint per request | met | `services.go`. Micro allows no `/` in the name of an endpoint, so it is `ids-take`. The standard name is in its metadata. |
+| M2 subject and queue group `se` | met | The subject is unchanged. |
+| M3 protocol, instance and version | met in part | The protocol is the hash of the compiled catalog, as `contracts.json` is gone. A module program of its own tells no hash (DV3). |
+| M4 no `$SRV.INFO` lookup before `Answer` | met | The bus refuses a second `Answer` in one process from its own list (S2, S9). |
+| M5 other contracts are refused | met | `Bus.Services()` gives `hub-082`, and `se services` shows it. |
+| M6 counts and times | met, with DV1 | `Bus.Stats()` reads `$SRV.STATS`; the numbers are SE's own. |
+| M7 the error header at a refusal | met | Shown on the real server. |
+| M8 `AddService` and `Services` on three transports | met | The real, the fake and the static one pass the same suite. |
+| M9 the plan's count, at most 200 ms | met, with a limit | The bus waits for the names of the plan's modules, not only for their number. The plan does not say which modules start (OP1). |
+| M10 only the hub's user hears request names | met | `auth.Check` denies `se.*.>` to each client of a workspace. |
+| M11 the server's refusal reaches `Answer` | met | One flush after the subscribe, then the server's word is read. |
+
+### Choices
+
+| ID | Choice | Instead of | Why |
+| --- | --- | --- | --- |
+| CH1 | Write M5, M9 and M11 as the design says. | Copy the trial build, which left M5 out and solved M9 and M11 without the server. | The design is blessed. |
+| CH2 | Bring the command `se services` over from the trial. | Functions that only tests call. | The outcome says that an agent can ask. |
+| CH3 | Keep the connection's own error handler. | The handler of micro. | Micro stops a whole module when a slow answer loses one message. |
+| CH4 | Flush before a module program starts. | The start without it. | A module that starts fast said its hello before the server knew who hears it. |
+| CH5 | Leave the fix of the log's double line out. | Bring it over from 4cd285cbe. | It is no part of this card, and main does not have the fault: `jsStream.Append` differs there. |
+| CH6 | Take nothing of HUB1.8. | Join the whole trial branch. | The card stands without it. |
+
+### Deviations
+
+| ID | Deviation | Why |
+| --- | --- | --- |
+| DV1 | SE counts the asks itself and gives the counts to micro as data (M6 rejected own timers). | An ask between two parts of the hub never passes the server, so the server's counts miss it. |
+| DV2 | A request whose module stopped stays in the list, marked "nobody answers it now". | Micro cannot take one endpoint away. An ask gets the usual "no responder". |
+| DV3 | A module program of its own is listed with no protocol, so M5 does not check it. | Its hello names a protocol number, not the hash. No such program with requests is installed today. |
+| DV4 | `se services` is a new command and a new request, `hub/services`. The design names neither. | See CH2. |
+| DV5 | One statement of a test is gone: that a client's own responder outlasts the hub. | M10 forbids such a responder. See "Tests that changed". |
+
+### Tests
+
+| Test of the design | Shown by |
+| --- | --- |
+| S1 a second responder in another process is refused | `servicesSuite`, case S1 |
+| S2 a second responder in one process is refused | `servicesSuite`, case S2 |
+| S3 a stopped responder frees the name | `servicesSuite`, case S3 with S4 |
+| S4 stats show each request | `servicesSuite`, case S3 with S4 |
+| S5 the handshake refuses other contracts | `servicesSuite`, case S5 |
+| S6 services list each endpoint | `servicesSuite`, case S6 with S7 |
+| S7 workspaces do not see each other's services | `servicesSuite`, case S6 with S7. The static router has one workspace, so it shows only S6. |
+| S8 `Services` waits for the plan, not for silence | `servicesSuite`, case S8, on the fake clock and on the real one |
+| S9 `Answer` sends nothing | `servicesSuite`, case S2, and `TestRealAnswerSendsNothing` on the real server |
+
+`servicesSuite` is in `se/internal/hub/services_test.go`. `TestServicesFake`, `TestServicesStatic` and `TestServicesReal` run it.
+
+**What ran**, all with `se test` and named tests:
+
+- `se/internal/hub` with `SE_REAL=1`: 135 passed.
+- The real daemon of `se/cmd/se`, `se-hook` and `se-hub` with `SE_REAL=1`: 39 passed, 6 not run (see below).
+- `app`, `land`, `testsel` and the findings test of `checks`: 292 passed, 9 not run (real Go and Git).
+- `msg/contract`, `resolve`, `errid` and `tests/contracts`: all passed.
+- `items`, `work`, `testkit`, `cli`, `agent`, `mcp`, `log`, `learn`, `sedoc`, `settings`, `io/clock`, `replay` and `memory_test.go`: all passed.
+  Most of these ran on the first of the two code commits; the second one changes only tests, the test kit and one number.
+- `fakehub`, `help`, `sedoc` and `settings` with the hub off (`SE_HUB_OFF=1`): 154 passed.
+
+Two tests failed in the first runs, `TestAHookRowReadsTheSameOnALargeProject` and `TestEveryPartIsReached`. Both are repaired and pass.
+
+**What did not run:**
+
+- The whole selection of `se test`. By a count of the packages it would take about 2,416 of 2,463 tests.
+- The six tests that need the program `claude`. It was off the PATH, so no paid session could start.
+- The other tests with `SE_REAL=1` outside the hub and the files named above.
+- The tests that need valgrind, the time measurements of the overhaul, and Windows.
+- A measurement of how long an `Answer` takes. The guard refused a `go test` by hand, and nothing replaced it.
+- CI.
+
+**Tests that changed.** No test was deleted or skipped.
+
+- Many tests let a client answer requests. M10 forbids that, so they now take the hub's own bus (`Fake.Own`).
+- `TestACommandOutlastsItsHub` no longer says that a client's own responder outlasts the hub: a client has none.
+  The next hub's part answers there now.
+- `TestAnOwnAnswerOutlastsTheHub` says the same as before of a part of the hub.
+
+### Open points
+
+| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
+| --- | --- | --- | --- | --- | --- | --- |
+| OP1 | The wait of `se services` is always the full 200 ms. | The plan names three modules, and nothing answers for them yet. | nothing now | Their cards build the answers (AB2.1, AB3.2, LN1.6, BM1.3, CK5.2). | Leave it. The wait gets shorter by itself once they are built. | |
+| OP2 | `internal/module.Main` still has no caller, and `unreached.yaml` names this card for it. | The design of this card does not use it. | a card | Another card starts module programs. | Move the entry to MOD2 (#2863). | |
+
+Bottom line: the card is built as designed on today's main, and a person notices one thing: the new command `se services`.
