@@ -89,9 +89,8 @@ type Mutation struct {
 	Took                                  time.Duration
 }
 
-// Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD (all of them
-// with Every), and gives the breaks that no test sees. One run at a time: a second one waits for the lock of the work
-// folder, and after its limit the files door names it.
+// Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD, and gives
+// the breaks that no test sees. One run at a time: a second one waits for the lock of the work folder, and after its limit the files door names it.
 func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 	err = x.Files.Update(mutateDir+"lock", owner, func([]byte) ([]byte, error) {
 		defer func() {
@@ -236,9 +235,18 @@ func (w *mutateWorld) copyTree() error {
 	return nil
 }
 
+// testFiles gives the files of the tests, for a line of se test that runs them changed or not.
+func testFiles(tests []goTest) string {
+	var out []string
+	for _, t := range tests {
+		out = append(out, t.file)
+	}
+	return strings.Join(slices.Compact(slices.Sorted(slices.Values(out))), " ")
+}
+
 // chosen gives the breaks that the ask names; with no name, those in a function that differs from HEAD.
 func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Break {
-	if len(ask.Names) > 0 || ask.Every {
+	if len(ask.Names) > 0 {
 		return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !ask.Wants(b.File + "::" + b.Func) })
 	}
 	touched := map[string]bool{}
@@ -309,7 +317,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		kept, err := w.try(ip, u, files, all, todo, until)
 		if err != nil {
 			out.Notes = append(out.Notes, cli.Note{Cause: "the breaks of " + ip + " not tried on the tests of " + u + ": " + err.Error(),
-				Remedy: "se test " + w.dirs[u] + ", then se test --mutate " + w.dirs[ip]})
+				Remedy: "se test " + testFiles(w.tests[u]) + ", then se test --mutate " + w.dirs[ip]})
 			for _, b := range todo {
 				later[b.n] = true
 			}
@@ -332,7 +340,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		if len(alone) > 0 {
 			slices.Sort(alone)
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
-				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + w.dirs[u]})
+				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + testFiles(w.tests[u])})
 		}
 		todo = slices.DeleteFunc(todo, func(b Break) bool {
 			if slices.Contains(kept.Unbuilt, b.id) {

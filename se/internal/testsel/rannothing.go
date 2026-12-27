@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"bytes"
+	"regexp"
 	"slices"
 
 	"se/internal/checks"
@@ -38,10 +39,12 @@ func (o Outcome) ranNothing(x sio.IO, ask Ask, changed []string) string {
 		return ""
 	case o.Skips != "":
 		return "NO TEST RAN: each test skipped itself; "
-	case len(changed) == 0 && ask.All && !ask.Every:
-		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test --all runs every test; "
-	case ask.All && !ask.Every && !slices.Contains(o.reasons(), ReasonSuiteOnly):
+	case len(changed) == 0 && ask.All:
+		return "NO TEST RAN: no file changed since HEAD, and se test takes what a change touches; se test <test file> runs the tests of a file; "
+	case ask.All && !slices.Contains(o.reasons(), ReasonSuiteOnly):
 		return "NO TEST RAN: the change touches no test; "
+	case foldersOnly(x, ask) && !slices.Contains(o.reasons(), ReasonSuiteOnly):
+		return "NO TEST RAN: the change touches no test of " + ask.String() + "; se test <test file> runs the tests of a file; "
 	}
 	return "NO TEST RAN: "
 }
@@ -67,6 +70,21 @@ func (o Outcome) stillPassed() string {
 
 // any says whether the project has a test: one the run met, or a test file.
 func (o Outcome) any(x sio.IO, changed []string) bool { return o.Total > 0 || o.files(x, changed, "") }
+
+// changedTest says whether a changed file holds a test of the language, also one that the runner of SE does not know by
+// its name, such as a test of node. A helper in a test folder is none.
+func changedTest(x sio.IO, changed []string, lang string) bool {
+	return slices.ContainsFunc(changed, func(p string) bool {
+		if language(p) != lang || !testFile(x, p) {
+			return false
+		}
+		b, err := x.Files.Read(p)
+		return err == nil && aTest.Match(b)
+	})
+}
+
+// aTest is the sign of a test in a file of Python or JavaScript.
+var aTest = regexp.MustCompile(`node:test|\b(?:test|it|describe)\s*\(|\bdef test_|\bunittest\b`)
 
 // files says whether the project has a test file of the language; "" for any.
 func (o Outcome) files(x sio.IO, changed []string, lang string) bool {

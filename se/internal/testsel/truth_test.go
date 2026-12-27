@@ -23,11 +23,12 @@ func seTest(t *testing.T, args ...string) ([]string, cli.Answer) {
 	return runs, a
 }
 
-// --all on a tree with no change runs every test. Asked again, it runs none and says that each passed.
+// After a change that touches every test, --all runs every test. Asked again, it runs none and says that each passed.
 func TestAllRunsAll(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
+	touchAll(t, x)
 	a := Test(x, []string{"--all"}, nil)
 	if !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestA|TestA2|TestB)$ m/a m/b"}) || !strings.HasPrefix(a.Result, "3 selected of 3 ") {
 		t.Fatalf("%q %+v", runs, a)
@@ -40,13 +41,13 @@ func TestAllRunsAll(t *testing.T) {
 	}
 }
 
-// A named folder runs with no change, and each time it is asked for. A name that no test has is refused.
+// A named test file runs with no change, and each time it is asked for. A name that no test has is refused.
 func TestNamedRunsUnchanged(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
 	for n := 1; n <= 2; n++ {
-		a := Test(x, []string{"b"}, nil)
+		a := Test(x, []string{"b/b_test.go"}, nil)
 		if len(runs) != n || runs[n-1] != "test -json -count=1 -run ^(TestB)$ m/b" || !strings.Contains(a.Result, "1 passed") {
 			t.Fatalf("%q %+v", runs, a)
 		}
@@ -54,7 +55,7 @@ func TestNamedRunsUnchanged(t *testing.T) {
 	if runs, a := seTest(t, "nowhere"); len(runs) != 0 || a.Kind != cli.Refusal || a.Note.Cause != "no test matches nowhere" {
 		t.Errorf("%q %+v", runs, a)
 	}
-	if _, a := seTest(t, "b", "nowhere"); a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0].Cause != "not run: no test matches nowhere" {
+	if _, a := seTest(t, "b/b_test.go", "nowhere"); a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0].Cause != "not run: no test matches nowhere" {
 		t.Errorf("%+v", a)
 	}
 }
@@ -71,6 +72,7 @@ func goSays(t *testing.T, events string) (*files.Fake, cli.Answer) {
 	t.Helper()
 	x, tree, p, _ := goWorld(t)
 	p.TeachProgram("go", func([]string, string) sio.Result { return sio.Result{Exit: 1, Stdout: events} })
+	touchAll(t, x)
 	return tree, Test(x, []string{"--all"}, nil)
 }
 
@@ -154,6 +156,7 @@ func TestRealRunsUnsealed(t *testing.T) {
 	x, _, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
+	touchAll(t, x)
 	Test(x, []string{"--all"}, nil)
 	sealed := slices.Clone(p.SealedLines)
 	x.Env = map[string]string{RealVar: "1"}
@@ -240,7 +243,7 @@ func TestFindingOfATestThatDidNotRunStays(t *testing.T) {
 		}
 		return out
 	}
-	if got := causes("a"); !slices.Equal(got, []string{"TestA failed"}) {
+	if got := causes("a/a_test.go"); !slices.Equal(got, []string{"TestA failed"}) {
 		t.Fatalf("a fail: %q", got)
 	}
 	if got := causes("a/a_test.go::TestA2"); !slices.Equal(got, []string{"TestA failed"}) {
@@ -277,7 +280,7 @@ func TestMissingToolWithNoTest(t *testing.T) {
 	_ = tree.Seed("tools/test_plan.py", []byte("def test_p(): pass\n"))
 	a := Test(x, nil, nil)
 	if len(a.Warnings) != 1 || a.Warnings[0] != (cli.Note{Cause: "python tests not run: pytest-testmon is not installed",
-		Remedy: "se test --all runs every test without it; or pip install pytest-testmon, then se test"}) {
+		Remedy: "pip install pytest-testmon; or se test <file> runs the tests of a file without it, then se test"}) {
 		t.Errorf("a test: %+v", a)
 	}
 	r, err := pyTests(x, selection{all: true}) // every test needs no testmon
@@ -336,6 +339,7 @@ func TestRealTestsGetMoreTime(t *testing.T) {
 		var runs []string
 		p.TeachProgram("go", goPasses(&runs, nil))
 		x.Env = map[string]string{RealVar: c.real, "GOFLAGS": c.flags}
+		touchAll(t, x)
 		Test(x, []string{"--all"}, nil)
 		if len(runs) != 1 || c.want == "" && strings.Contains(runs[0], "-timeout") || !strings.Contains(runs[0], c.want) {
 			t.Errorf("%+v: %q", c, runs)

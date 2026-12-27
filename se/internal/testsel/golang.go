@@ -243,7 +243,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	if err != nil {
 		return ran{}, err
 	}
-	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
+	every := s.all && len(s.ask.Names) == 0 || slices.ContainsFunc(s.changed, func(c string) bool {
 		return slices.Contains(moduleFiles(m), c)
 	})
 	modules, err := checks.Modules(x.Files) // for the order of the runs: with no list, all at once
@@ -272,10 +272,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				slices.ContainsFunc(deps, func(d string) bool { return dirs[d] == was }))
 		})
 		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
-			return s.ask.Wants(path.Join(dirs[ip], f) + "::" + buildName)
+			id := path.Join(dirs[ip], f) + "::" + buildName
+			return s.ask.Wants(id) && (touched || f != "." && s.exact(id)) // "." is the folder
 		})
 		if len(tests) == 0 {
-			if touched && wanted {
+			if wanted {
 				build = append(build, ip)
 			}
 			continue
@@ -310,8 +311,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				out.total++
 			}
 		}
-		// The AND of the ask and the touched set, then the suite-only filter of a work run (C6).
-		c := Choose(s.ask, ids, func(string) bool { return touched }, func(id string) string {
+		// The AND of the ask and the touched set (a test named by its id or file counts as touched), then the suite-only filter of a work run (C6).
+		c := Choose(s.ask, ids, func(id string) bool { return touched || s.exact(id) }, func(id string) string {
 			if s.work && byID[id].suiteOnly {
 				return ReasonSuiteOnly
 			}
@@ -331,7 +332,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	}
 	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too
 		r := Result{ID: id, Result: "pass", Inputs: inputs}
-		if s.all {
+		if s.all && (len(s.ask.Names) == 0 || s.exact(id)) {
 			r.Rest = rest[ip]
 		}
 		return s.passed[r]
@@ -364,7 +365,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 					sel = append(sel, t)
 				case s.reuse:
 					out.tests, out.reused = append(out.tests, pass), out.reused+1
-				case !s.fresh:
+				case !s.fresh || s.rerun && s.exact(pass.ID):
 					sel = append(sel, t)
 				case contract: // the ripple stops at a passing contract (DEC-8g, CK3.1 S8)
 					out.left[pass.ID] = ReasonContract

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"se/internal/checks"
-	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -117,6 +116,7 @@ func TestResultsHoldForTheCode(t *testing.T) {
 	if got := reqStates(t, x); got != "R1 not run, R2 not run" {
 		t.Errorf("before any run: %s", got)
 	}
+	write("fee.py", "def fee(h): return 15 # euros\n")
 	Test(x, []string{"--all"}, nil)
 	write("README.md", "# Fees\n")
 	write("tests/__pycache__/x.pyc", "x")
@@ -160,6 +160,7 @@ func TestGoResultsHoldForTheInputs(t *testing.T) {
 {"Action":"pass","Package":"m/b","Test":"TestB"}
 {"Action":"pass","Package":"m/b"}
 `})
+	touchAll(t, x)
 	Test(x, []string{"--all"}, nil)
 	if got := reqStates(t, x); got != "R1 fine, R2 fine" {
 		t.Fatalf("after the run: %s", got)
@@ -175,35 +176,31 @@ func TestGoResultsHoldForTheInputs(t *testing.T) {
 	}
 }
 
-// se test --all runs the test command of the project too, so the push of the same code does not. A bare call of a runner
-// that SE has is that run itself.
-func TestEveryTestRunsTheTestCommand(t *testing.T) {
+// se test never runs the test command of the project, which can run every test: a push does, once for the same code.
+func TestOnlyAPushRunsTheTestCommand(t *testing.T) {
 	x, write, _ := feeWorld(t)
 	runs, exit := 0, 0
 	x.Programs.(*programs.Fake).TeachProgram("sh", func([]string, string) sio.Result {
 		runs++
 		return sio.Result{Exit: exit, Stdout: "done\n"}
 	})
+	write("fee.py", "def fee(h): return 20\n")
 	for _, c := range []struct {
-		command string
-		exit    int
-		runs    int
-		tells   string
-	}{
-		{"", 0, 0, ""},
-		{"pytest -q", 0, 0, ""},
-		{"make check", 1, 1, ""},
-		{"make check", 0, 1, "the project's tests pass: make check"},
-	} {
+		command    string
+		exit, runs int
+	}{{"pytest -q", 0, 1}, {"make check", 1, 2}, {"make check", 0, 1}} {
 		write("se.yaml", "components: {se: {config: {checks: {tests.command: \""+c.command+"\"}}}}\n")
 		runs, exit = 0, c.exit
-		a := Test(x, []string{"--all"}, nil)
-		red := slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return strings.Contains(n.Cause, "the project's tests fail: make check") })
-		if runs != c.runs || red != (c.exit != 0) || !strings.Contains(a.Result, c.tells) {
-			t.Errorf("%q with exit %d: %d runs, %+v", c.command, c.exit, runs, a)
+		if a := Test(x, []string{"--all"}, nil); runs != 0 || a.Exit != 0 {
+			t.Errorf("%q: se test --all started it %d times: %+v", c.command, runs, a)
 		}
-		if ran, no, err := RunCommand(x, c.command); c.command != "" && c.exit == 0 && (ran || no != nil || err != nil) {
-			t.Errorf("%q: the push runs it again: %v %v %v", c.command, ran, no, err)
+		for range 2 { // a command that failed runs again
+			if _, no, err := RunCommand(x, c.command); err != nil || (no != nil) != (c.exit != 0) {
+				t.Errorf("%q with exit %d: %v %v", c.command, c.exit, no, err)
+			}
+		}
+		if runs != c.runs {
+			t.Errorf("%q with exit %d: a push started it %d times, want %d", c.command, c.exit, runs, c.runs)
 		}
 	}
 }

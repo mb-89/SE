@@ -20,7 +20,8 @@ import (
 func TestWhyTheProjectsTestsDoNotRun(t *testing.T) {
 	const command = `se config set tests.command "<command>"`
 	t.Run("an import is missing", func(t *testing.T) {
-		x, _, _ := feeWorld(t)
+		x, write, _ := feeWorld(t)
+		write("fee.py", "def fee(h): return 20\n")
 		p := x.Programs.(*programs.Fake)
 		p.TeachProgram("pytest", func([]string, string) sio.Result {
 			return sio.Result{Exit: 2, Stdout: "==== ERRORS ====\ntests/test_fee.py:1: in <module>\n    import flask\n" +
