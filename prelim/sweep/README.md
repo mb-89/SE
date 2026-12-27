@@ -40,3 +40,4 @@ and is no quote of their words. "The word of 27 December" is what the dispatcher
 | 2564 | The release needs no page, for a yes in the chat is enough (q21). | OP2: shall it be closed? Proposal: yes | none. #2568 must first wait for #2560 in its place. |
 | 2626 | No full run and no check of GitHub (C13); the battery of a release runs the tests of the tool. | nothing but the yes; the one question stands at 2627 | The branch adds a step to check.yml, which meets `provisional/check-noop`: it goes to battery.yml. |
 | 2627 | No full run and no check of GitHub (C13). | OP1: the new code, or your own file? Proposal: the new code | none |
+| 2628 | No full run and no check of GitHub (C13). | nothing but the yes | none |
