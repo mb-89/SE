@@ -226,7 +226,7 @@ func TestProseClosesToolFinding(t *testing.T) {
 // Review r2 #9 (C04: no setting is locked): each of SE's rules has rule.<id>.on and rule.<id>.level.
 func TestEveryRuleHasSettings(t *testing.T) {
 	s := Settings()
-	for _, id := range []string{"chk-034", "chk-035", "chk-036", "chk-033", "chk-028", "chk-043", "chk-044"} {
+	for _, id := range []string{"chk-034", "chk-035", "chk-036", "chk-033", "chk-028", "chk-043", "chk-044", "chk-100"} {
 		if _, ok := s["rule."+id+".on"]; !ok {
 			t.Errorf("no rule.%s.on", id)
 		}

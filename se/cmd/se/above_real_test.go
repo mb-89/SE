@@ -61,16 +61,16 @@ func TestRealTheBandAboveProjects(t *testing.T) {
 	if p := f.Projects; p[0].Name != "proj" || p[1].Name != "rig" || p[2].Name != "theirs" || p[2].Step != statusbar.Flow || f.Counts["I"] != p[0].Counts["I"]+p[1].Counts["I"] {
 		t.Error("the feed is not the sum of its projects")
 	}
-	link := filepath.Join(folder, "run", "up") // the person's name of the folder is not the one that git gives
-	if os.Symlink(folder, link) == nil {       // Windows may refuse it
-		r.post(link, "SessionStart", "", nil)
-		r.until("the feed under the other name has the same counts", 30*time.Second, func() bool {
-			b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
-			all := map[string]statusbar.Feed{}
-			_ = json.Unmarshal(b, &all)
-			return all[link].Counts["Q"] == 7 && all[folder].Counts["Q"] == 7
-		})
-	}
+	// The person's name of the folder is not the one that git gives. It is written another way: a link would need a
+	// right that a normal user on Windows has not (chk-100), and the unit test of statusbar covers names that differ more.
+	other := folder + "/."
+	r.post(other, "SessionStart", "", nil)
+	r.until("the feed under the other name has the same counts", 30*time.Second, func() bool {
+		b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
+		all := map[string]statusbar.Feed{}
+		_ = json.Unmarshal(b, &all)
+		return all[other].Counts["Q"] == 7 && all[folder].Counts["Q"] == 7
+	})
 	if _, err := os.Stat(filepath.Join(folder, ".se")); err == nil {
 		t.Error("SE wrote in the folder above the projects")
 	}

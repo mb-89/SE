@@ -547,6 +547,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
 		{id: ErrRule, reads: isGo, find: errShape, tree: true},
+		{id: noLinkRule, reads: testsLink, find: testLinks, places: byText},
 	}
 }
 
