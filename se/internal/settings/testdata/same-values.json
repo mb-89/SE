@@ -84,6 +84,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.push-dev",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.push-release",
   "Value": "block",
   "Source": "default",
