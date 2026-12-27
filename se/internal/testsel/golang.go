@@ -179,15 +179,16 @@ func loud(err error) error {
 }
 
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
-// embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches.
-func goReach(x sio.IO, changed []string) bool {
+// embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches. An error: git lists no file, so
+// nobody knows whether there is a module.
+func goReach(x sio.IO, changed []string) (bool, error) {
 	mods, err := goModules(x, changed)
-	return err != nil || slices.ContainsFunc(changed, func(c string) bool {
+	return err == nil && slices.ContainsFunc(changed, func(c string) bool {
 		return slices.ContainsFunc(mods, func(m string) bool {
 			_, err := x.Files.Read(path.Join(m, "go.mod"))
 			return err == nil && (m == "." || strings.HasPrefix(c, m+"/"))
 		})
-	})
+	}), err
 }
 
 // goTest is one test function (a Test, a Fuzz function, or an Example with an output): its package, name, file and line, and whether its file is suite-only (C6).
