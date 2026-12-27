@@ -23,9 +23,19 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 
 | Branch, commit | What it is |
 | --- | --- |
-| `provisional/sweep`, `481347807` | `prelim/round/`: the texts of the results as on the issues, #3030's new design (the old tool refuses it, so it goes in after #3029), #3029's result |
+| `provisional/sweep`, `6f6ed1171` | `prelim/round/`: the texts of the results as on the issues, #3030's new design (the old tool refuses it, so it goes in after #3029), #3029's result |
+| the same branch | `prelim/round/second.md` and ten files: 2526, 2527, 2528, 2568, 2572, 2573, 2574, 2593, 2617, 2714. None is on an issue. Most rest on the yes to #2985. #2714 and #2593 only close, and only after the new texts of #2528 and #2526 stand on GitHub. All but 2617 and 2714 need the newer flow tool (#3029) |
 | `provisional/round-rest`, `4e8fbd880` | 16 texts, all on the issues; `rest-report.md` says what ten other issues need |
 
 ## Known faults that nothing shows after the package
 
 - The test of the language server is red on Windows on main. The repair is part of #3030 (`af19675ac`).
+
+## Left open, so that nobody forgets it
+
+- Issues that do not exist yet: one common way to start an agent; the stop for a release whose tests did not run; a hostile program inside the hub can copy requests (JetStream); three remedies of the hub (hub-040, hub-041, hub-045) name no setup command.
+- #2614: a guard keeps its clean second branch out, although the person decided it (q48). It needs their own push.
+- #3029: `serves` should name F56.b, or nothing holds the lock once #2593 closes. It waits for se-flow's "Take back a yes".
+- Out of the backlog, by the person's move only: #2574 and #2573 after the yes to #2985 and the two missing issues; #2617 after #2610 and #2572; #2568 after one chapter went through its issues.
+- `--since` stands on `work/CI1.6` too (#2918): if that issue closes, nothing is left of the clash.
+- If a design that rests on #2985 gets its yes first, no tool holds its build back.
