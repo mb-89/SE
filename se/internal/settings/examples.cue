@@ -91,7 +91,7 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		ask:            {args: {key: "rule.chk-001.level", value: "warning", scope: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: "no typed word of the person in this chat asks for it", expectation: "the person's last typed message orders exactly this change, or says yes to its question", remedy: "the person types se cfg set ... --project in the shell"}
+		reply: refused: {cause: "only the person makes this change, by a command of their own", expectation: "a command that the person typed", remedy: "type se cfg set ... --project in the shell"}
 	}
 	errors: "two matches without --batch": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set rule.*.level warning"}

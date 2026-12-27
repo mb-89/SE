@@ -190,7 +190,6 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		Command string `json:"command_name"`
 		Record  string `json:"transcript_path"`
 		Final   string `json:"last_assistant_message"`
-		Source  string `json:"source"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return pass()
@@ -202,8 +201,6 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		return pass()
 	}
 	switch m.Hook {
-	case "SessionStart":
-		b.Words.Start(m.Session, m.Cwd, m.Record, m.Source == "startup" || m.Source == "clear")
 	case "UserPromptSubmit":
 		b.Words.Hear(m.Session, m.Cwd, m.Record, m.Prompt)
 	case "Stop":

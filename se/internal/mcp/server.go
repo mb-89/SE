@@ -185,6 +185,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
 		return err
 	})
+	if text, ok := cli.AskLines(err); ok {
+		return result(text, false)
+	}
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}

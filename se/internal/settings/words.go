@@ -1,33 +1,32 @@
 package settings
 
-// This file holds the words of the person. An agent's set applies only when the person asked for exactly it, in words
-// that they typed into this chat. SE does not take the agent's word for that. Two witnesses must agree on what the person
-// said, and on the question that they answered: the hooks of the harness, and the record of the session. The prompt hook
-// cannot tell who sent a prompt: it also runs for scheduled tasks and for the messages of other sessions. The record can,
-// but a program can write a row into it. In doubt SE refuses.
+// This file holds the answers of the person. An agent's set applies only when the person said yes to it, and there is one
+// way to say it: SE writes a question for this one change, with a number of two digits, the agent sends it as its whole
+// message, and the person types "yes" and the number. SE reads no other sentence. An order in the chat makes the agent ask.
+//
+// SE does not take the agent's word for the answer. The prompt hook brings what was typed, before the model reads it. It
+// cannot tell who sent it: it also runs for scheduled tasks and for the messages of other sessions. The record of the
+// session can tell. The Stop hook and the record both show that the question went out. In doubt nothing changes.
 //
 // The rows of the record are no documented contract of Claude Code. SE takes only the marks that it knows for a typed
-// message; a missing or unknown one is a no. This stops a mistake of an agent. It does not stop a fraud: an agent that
+// message; a missing or unknown one is a no. A question tool of the harness does not count: a hook can answer it for the
+// person (code.claude.com/docs/en/hooks). All this stops a mistake of an agent. It does not stop a fraud: an agent that
 // forges a hook call and the record from its shell gets through, and perhaps one that starts a second claude there, as with
 // a typed command (DEC-U42).
 
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
-	"maps"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
-	"time"
-	"unicode"
-
-	"se/internal/cli"
 )
 
-// Words keeps the last words of the person in each chat of this daemon. A daemon that starts again knows none.
+// Words keeps the questions of SE in each chat of this daemon, and the answers. A daemon that starts again knows none.
 type Words struct {
 	// Read gives each complete line of a record from an offset on, with the offset where it starts, and the offset after
 	// the last one; below 0 it reads the end of the file (harness.Lines).
@@ -35,27 +34,35 @@ type Words struct {
 	// Folder gives the folder where the session of a record stands, "" when it cannot tell. cwd is where its shell is now
 	// (harness.SessionFolder).
 	Folder func(record, cwd string) string
-	// Land gives the SE projects at a folder.
-	Land func(folder string) Land
-	// ID gives a number for the folder at a path, the same one for the same folder under another name.
-	ID func(dir string) int
 	// Wait waits a moment for the harness, which writes the record beside its work.
 	Wait func()
+	// Pick gives a number from 0 to below n, by chance.
+	Pick func(n int) int
 
 	mu    sync.Mutex
 	chats map[string]*spoken
 }
 
-// Land is the SE projects at the folder of a session, each by its real top folder.
-type Land struct {
-	Own   string   // the one that the folder stands in; "" for none
-	Below []string // those below the folder
-	Links bool     // a link leads to one of them
-}
-
 // Change is the one change that an agent asks for: the project by its real top folder, the key, its old value and its
 // new one, and the place.
 type Change struct{ Top, Key, Old, Value, Scope string }
+
+// question is a question of SE that nobody used up yet.
+type question struct {
+	Change
+	number int
+	text   string
+	shown  bool // it was the whole last message of the agent
+	// answer is where the person's yes stands in the record, and words what they typed; nil: no yes, or one taken back.
+	answer *place
+	words  string
+}
+
+// place is a place in a record. from: the prompts that went into the queue after it came later.
+type place struct {
+	record   string
+	at, from int64
+}
 
 // tries is how often Look reads the record for a prompt that is not there yet.
 const tries = 5
@@ -65,41 +72,20 @@ const unread = -1
 
 // spoken is what SE knows of one chat.
 type spoken struct {
-	record  string
-	folder  string          // where the session stands; "": nobody knows
-	owns    []string        // the project that the folder stood in at each look; an agent can make one or take one away
-	below   map[string]bool // each project that ever stood below the folder in this chat
-	links   bool            // a link led to one of them
-	started bool            // SE heard the session start: it knows what stood there before the agent did anything
-	ids     map[string]int  // the number of each project's folder when SE saw it first
-	spoke   map[int64]bool  // where the rows start that SE took for a message of the person: only these are believed
-	seen    int64           // where the record ended at the last look, before a tool ran; unread: no look yet
-	final   string          // the agent's last message of its turn, as the harness gave it at the end of the turn
-	pending []heard         // the prompts since the last tool call: nobody knows yet who sent them
-	last    *message
+	record    string
+	folder    string  // where the session stands; "": nobody knows
+	seen      int64   // where the record ended at the last look, before a tool ran; unread: no look yet
+	pending   []heard // the prompts since the last tool call: nobody knows yet who sent them
+	questions []*question
+	used      map[int]bool // the numbers of this chat: none comes twice while another is free
+	doubt     string       // why the last message of the person is no answer, where that helps them
 }
 
 // heard is a prompt as the hook brought it. Its row stands after from: the harness can write it before it calls the hook.
 type heard struct {
-	text, record, final string
-	from                int64
-}
-
-// message is the last message of the person. doubt says why it cannot count at all; "" when it can.
-type message struct {
-	heard
-	at    int64     // where its row starts
-	whole bool      // asked goes back to the person's message before
-	sent  time.Time // when the person sent it; zero: nothing says it
-	asked []remark  // what the agent said since the person's message before
-	doubt string
-}
-
-// remark is a text of the agent that the person sees. box: a tool shows it.
-type remark struct {
-	text string
-	at   time.Time
-	box  bool
+	text, record string
+	from         int64
+	shown        []*question // the questions that had gone out by then
 }
 
 // line is a row of the record with its place.
@@ -113,100 +99,9 @@ func (w *Words) chat(id string) *spoken {
 		w.chats = map[string]*spoken{}
 	}
 	if w.chats[id] == nil {
-		w.chats[id] = &spoken{seen: unread, spoke: map[int64]bool{}, below: map[string]bool{}, ids: map[string]int{}}
+		w.chats[id] = &spoken{seen: unread, used: map[int]bool{}}
 	}
 	return w.chats[id]
-}
-
-// Start takes the start of a session. fresh: the agent did nothing in it yet.
-func (w *Words) Start(chat, cwd, record string, fresh bool) {
-	if w == nil || chat == "" {
-		return
-	}
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	s := w.chat(chat)
-	s.started = s.started || fresh
-	w.stand(s, record, cwd)
-}
-
-// stand notes where the session stands, and the projects there now.
-func (w *Words) stand(s *spoken, record, cwd string) {
-	if s.folder == "" {
-		s.folder = w.Folder(record, cwd)
-	}
-	if s.folder == "" {
-		return
-	}
-	l := w.Land(s.folder)
-	if !slices.Contains(s.owns, l.Own) {
-		s.owns = append(s.owns, l.Own)
-	}
-	for _, p := range l.Below {
-		s.below[p] = true
-		w.moved(s, p)
-	}
-	if l.Own != "" {
-		w.moved(s, l.Own)
-	}
-	s.links = s.links || l.Links
-}
-
-// moved says whether the folder at top is not the one that SE saw there first, or stood at another place before: then its
-// name tells the person of another project.
-func (w *Words) moved(s *spoken, top string) bool {
-	id := w.ID(top)
-	if first, ok := s.ids[top]; ok {
-		return first != id
-	}
-	for _, other := range s.ids {
-		if other == id {
-			return true
-		}
-	}
-	s.ids[top] = id
-	return false
-}
-
-// means says whether "the project" of the person can only be the one at top: their session stands in it, or it is the
-// only one that ever stood below the folder of the session.
-func (s *spoken) means(top string) bool {
-	if s.folder == "" || len(s.owns) != 1 {
-		return false
-	}
-	return s.owns[0] == top || s.owns[0] == "" && s.started && !s.links && len(s.below) == 1 && s.below[top]
-}
-
-// name gives the project at top as the person sees it from the folder of their session: its short name, or its whole path
-// where another project has that name.
-func (s *spoken) name(top string) string {
-	name := s.short(top)
-	for _, p := range slices.Concat(s.owns, slices.Collect(maps.Keys(s.below))) {
-		if p != "" && p != top && s.short(p) == name {
-			return top
-		}
-	}
-	return name
-}
-
-func (s *spoken) short(top string) string {
-	switch rel, below := strings.CutPrefix(top, strings.TrimSuffix(s.folder, "/")+"/"); {
-	case s.folder == "":
-		return top
-	case below:
-		return rel
-	case len(s.owns) == 1 && s.owns[0] == top:
-		return path.Base(top)
-	}
-	return top
-}
-
-// shown gives a name as it stands in the question: in quotes where it could read as something else than a name.
-func shown(name string) string {
-	if plainValue.MatchString(strings.TrimLeft(name, "/")) && !slices.Contains(small(), strings.ToLower(name)) {
-		return name
-	}
-	return `"` + name + `"`
 }
 
 // Hear takes a prompt that the hook brings, before the model reads it. cwd is the folder of the hook call; record is the
@@ -218,9 +113,11 @@ func (w *Words) Hear(chat, cwd, record, prompt string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	s := w.chat(chat)
-	w.stand(s, record, cwd)
+	if s.folder == "" {
+		s.folder = w.Folder(record, cwd)
+	}
 	if s.record != record {
-		s.record, s.seen, s.spoke = record, unread, map[int64]bool{}
+		s.record, s.seen = record, unread
 	}
 	var end int64 // after the last row of the agent and its tools: the prompt's row can stand there already
 	ended := false
@@ -238,15 +135,13 @@ func (w *Words) Hear(chat, cwd, record, prompt string) {
 	case errors.Is(err, fs.ErrNotExist): // the first message of a session: its record is not there yet
 		s.seen = 0
 	case err == nil && (s.seen == unread || next < s.seen): // a record that got shorter is written anew
-		if next < s.seen {
-			s.spoke = map[int64]bool{}
-		}
 		s.seen = end
 	}
-	h := heard{text: strings.TrimSpace(prompt), record: record, final: s.final, from: s.seen}
-	s.final = ""                                                                      // it was the last message before this prompt only
-	if n := len(s.pending); n > 0 && s.pending[n-1].text == h.text && h.final == "" { // the hook can run twice for one prompt
-		h.final = s.pending[n-1].final
+	h := heard{text: strings.TrimSpace(prompt), record: record, from: s.seen}
+	for _, q := range s.questions {
+		if q.shown {
+			h.shown = append(h.shown, q)
+		}
 	}
 	s.pending = append(s.pending, h)
 }
@@ -258,7 +153,9 @@ func (w *Words) Final(chat, text string) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.chat(chat).final = text
+	for _, q := range w.chat(chat).questions {
+		q.shown = q.shown || strings.TrimSpace(text) == q.text
+	}
 }
 
 // Look finds out who sent the prompts that were heard since the last tool call. It runs before a tool of the agent does,
@@ -269,10 +166,6 @@ func (w *Words) Look(chat string) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.look(chat)
-}
-
-func (w *Words) look(chat string) {
 	s := w.chats[chat]
 	if s == nil {
 		return
@@ -284,8 +177,27 @@ func (w *Words) look(chat string) {
 				same++
 			}
 		}
-		if m := w.find(chat, h, same, s.spoke); m != nil {
-			s.last = m
+		who, ls, n := w.find(chat, h, same)
+		if who == nobody {
+			continue
+		}
+		s.doubt = ""
+		for _, q := range s.questions { // the last word of the person counts
+			q.answer = nil
+		}
+		number, yes := agrees(h.text)
+		switch {
+		case !yes:
+		case who == tapped:
+			s.doubt = "the answer was tapped or suggested, and an agent can write such a text: the person types it"
+		case who == unsure:
+			s.doubt = "SE cannot tell who sent the answer"
+		default:
+			for _, q := range h.shown {
+				if q.number == number {
+					q.answer, q.words = answered(ls, n, h, q), h.text
+				}
+			}
 		}
 	}
 	s.pending = nil
@@ -304,10 +216,10 @@ func (w *Words) Forget(chat string) {
 	delete(w.chats, chat)
 }
 
-// rows gives the rows of a record from an offset on.
-func (w *Words) rows(record string, from int64) ([]line, error) {
+// rows gives the rows at the end of a record.
+func (w *Words) rows(record string) ([]line, error) {
 	var out []line
-	_, err := w.Read(record, from, func(at int64, text string) {
+	_, err := w.Read(record, unread, func(at int64, text string) {
 		var r recorded
 		if json.Unmarshal([]byte(text), &r) == nil {
 			out = append(out, line{at, r})
@@ -316,13 +228,13 @@ func (w *Words) rows(record string, from int64) ([]line, error) {
 	return out, err
 }
 
-// find gives the prompt h as a message of the person, nil for one of somebody else, or one with a doubt.
-func (w *Words) find(chat string, h heard, same int, spoke map[int64]bool) *message {
+// find gives who sent the prompt h, with the rows of the record and the number of its own.
+func (w *Words) find(chat string, h heard, same int) (sender, []line, int) {
 	for i := range tries {
 		if i > 0 {
 			w.Wait()
 		}
-		ls, err := w.rows(h.record, unread)
+		ls, err := w.rows(h.record)
 		if h.from == unread || err != nil {
 			continue
 		}
@@ -344,243 +256,157 @@ func (w *Words) find(chat string, h heard, same int, spoke map[int64]bool) *mess
 		case people+others == 0:
 			continue
 		case people == 0:
-			return nil
+			return nobody, nil, 0
 		case others > 0 || people > same:
-			return &message{doubt: unclear}
+			return unsure, nil, 0
 		}
-		m := &message{heard: h, at: ls[last].at}
-		switch ls[last].sender(chat) {
-		case tapped:
-			m.doubt = "the last message of the person was tapped or suggested, and not typed"
-		case unsure:
-			m.doubt = unclear
-		}
-		m.asked, m.whole = before(ls[:last], spoke)
-		m.sent = sent(ls[:last], ls[last], h.text)
-		if m.doubt != unclear {
-			spoke[m.at] = true
-		}
-		return m
+		return ls[last].sender(chat), ls, last
 	}
-	return &message{doubt: unclear}
+	return unsure, nil, 0
 }
 
-// unclear is the doubt about a prompt whose row is missing, or stands there twice.
-const unclear = "SE cannot tell who sent the last message of this chat"
-
-// before gives what the agent said since the person's message before, and whether the part of the record that SE reads
-// goes back to it. A message of the person ends only what was said before they sent it.
-func before(ls []line, spoke map[int64]bool) (said []remark, whole bool) {
-	whole = len(ls) == 0 || ls[0].at == 0
-	for i, l := range ls {
-		switch {
-		case l.Side:
-		case l.Type == "assistant":
-			said = append(said, l.remarks()...)
-		case spoke[l.at]:
-			whole = true
-			sent := sent(ls[:i], l, strings.TrimSpace(strings.Join(l.said(), "\n")))
-			said = slices.DeleteFunc(said, func(r remark) bool { return !sent.IsZero() && r.at.Before(sent) })
+// answered gives the place of the answer h at the row n to the question q; nil when the record does not show the
+// question before the answer. An answer can wait in the queue: then its place is there.
+func answered(ls []line, n int, h heard, q *question) *place {
+	from := ls[n].at
+	mine := func(l line) bool { return l.waiting() == h.text }
+	waits, left := inQueue(ls[:n], ls[n].at)
+	if i := slices.IndexFunc(waits, mine); i >= 0 {
+		from = waits[i].at
+	} else if i := slices.IndexFunc(left, mine); i >= 0 { // it left the queue before its row
+		from = left[i].at
+	}
+	for _, l := range ls[:n] {
+		if l.at < from && l.Type == "assistant" && !l.Side && strings.TrimSpace(strings.Join(blocks(l.Message.Content), "\n")) == q.text {
+			return &place{h.record, ls[n].at, from}
 		}
 	}
-	return said, whole
-}
-
-// queued is a prompt in the queue.
-type queued struct {
-	text string
-	at   time.Time
-}
-
-// sent gives when the prompt with this text at the row at was sent. A message can wait for long before its row comes: the
-// row, or the queue before it, says since when. Zero: neither does.
-func sent(ls []line, at line, text string) time.Time {
-	out := at.sent()
-	for _, q := range queue(ls, false) {
-		if q.text == text && (out.IsZero() || q.at.Before(out)) {
-			out = q.at
-		}
-	}
-	for i := len(ls) - 1; i >= 0 && out.IsZero(); i-- { // it left the queue just before its row
-		if s, _ := ls[i].Content.(string); ls[i].Operation == "enqueue" && strings.TrimSpace(s) == text {
-			out = ls[i].At
-		}
-	}
-	return out
-}
-
-// queue gives the prompts that wait in the queue after the rows. cut: the rows do not go back to the start of the record,
-// so what an operation with no text takes out can be a prompt that they do not show.
-func queue(ls []line, cut bool) []queued {
-	var out []queued
-	for _, l := range ls {
-		if l.Type != "queue-operation" {
-			continue
-		}
-		text, _ := l.Content.(string)
-		text = strings.TrimSpace(text)
-		switch i := slices.IndexFunc(out, func(q queued) bool { return q.text == text }); {
-		case l.Operation == "enqueue":
-			out = append(out, queued{text, l.At})
-		case l.Operation == "popAll": // the person took them back into their input
-			out = nil
-		case l.Operation == "dequeue": // it names no text: the oldest goes
-			if len(out) > 0 && !cut {
-				out = out[1:]
-			}
-		case i >= 0:
-			out = slices.Delete(out, i, i+1)
-		}
-	}
-	return out
-}
-
-// sent gives when a prompt was sent, by its own row; zero when the row does not say it.
-func (r recorded) sent() time.Time {
-	var out time.Time
-	for _, t := range []time.Time{ms(r.SentMs), ms(r.Attachment.SentMs)} {
-		if !t.IsZero() && (out.IsZero() || t.Before(out)) {
-			out = t
-		}
-	}
-	if r.Type == "attachment" && out.IsZero() || !out.IsZero() && r.At.Before(out) { // the time of an attachment is the one at which it went into the queue
-		return r.At
-	}
-	return out
+	return nil
 }
 
 // Taken is what Take gives.
 type Taken struct {
-	Words    string // the words of the person that order the change; "" when they do not
-	Cause    string // why they do not
-	Question string // the one question to ask then; "" when no question can say it
-	Place    string // the place that the person's words name when only the place differs
+	Words    string // the words of the person that order the change; "" when there is no yes to it
+	Doubt    string // why an answer did not count; "" when there was none
+	Question string // the question to send then; "" when no question can say this change plainly
+	Answer   string // what the person types for a yes
 	Project  string // the project as the person sees it
 }
 
-// Take gives the words of the person that order this one change, and spends them: an order counts once.
+// Take gives the person's yes to this one change, and spends it: a yes counts once. Without one it gives the question.
 func (w *Words) Take(chat string, c Change) Taken {
-	const none = "no typed word of the person in this chat asks for it"
 	if w == nil {
-		return Taken{Cause: none, Project: path.Base(c.Top)}
+		return Taken{Project: shown(path.Base(c.Top))}
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	s := w.chats[chat]
-	if s == nil { // SE started again: the question names the whole path, for nobody knows where the session stands
-		s = &spoken{}
-	}
-	if s.folder != "" {
-		w.stand(s, s.record, "")
-	}
+	s := w.chat(chat)
 	name := s.name(c.Top)
-	out := Taken{Project: shown(name)}
-	if s.folder != "" && w.moved(s, c.Top) {
-		out.Cause = "the folder of this project was moved or replaced in this chat, so its name can mislead; a new chat knows it"
-		return out
-	}
-	if showable(name, c) {
-		out.Question = Question(out.Project, c)
-	}
-	m := s.last
-	switch {
-	case len(s.pending) > 0: // only a look before a tool of the agent settles who sent them
-		out.Cause = unclear
-	case m == nil:
-		out.Cause = none
-	case m.doubt != "":
-		out.Cause = m.doubt
-	default:
-		out.Cause = w.after(chat, m)
-	}
-	if out.Cause != "" {
-		return out
-	}
-	at, named, ok := order(m.text, c.Key, c.Value, name)
-	switch {
-	case ok && at != c.Scope:
-		out.Cause, out.Place = "the person's words name another place", at
-	case ok && !named && !s.means(c.Top):
-		out.Cause = "the person's words do not say which project they mean"
-	case ok:
-		out.Words = m.text
-	case !agrees(m.text):
-		out.Cause = "the last message of the person is no plain order for this change"
-	case out.Question == "":
-		out.Cause = "no question can say this change plainly"
-	default:
-		if out.Cause = m.answers(out.Question); out.Cause == "" {
-			out.Words = m.text + " (to: " + out.Question + ")"
+	out := Taken{Project: shown(name), Doubt: s.doubt}
+	i := slices.IndexFunc(s.questions, func(q *question) bool { return q.Change == c })
+	if i >= 0 && s.questions[i].answer != nil {
+		q := s.questions[i]
+		switch {
+		case len(s.pending) > 0: // only a look before a tool of the agent settles who sent them
+			out.Doubt = "SE cannot tell yet who sent the last message"
+		default:
+			out.Doubt = w.after(chat, q.answer)
+		}
+		if out.Doubt == "" {
+			out.Words = q.words + " (to: " + q.text + ")"
+			s.questions = slices.Delete(s.questions, i, i+1)
+			return out
 		}
 	}
-	if out.Words != "" {
-		m.doubt = "the last order of the person is done already"
+	if i < 0 {
+		if !showable(name, c) {
+			return out
+		}
+		q := &question{Change: c, number: w.number(s)}
+		q.text = Question(out.Project, c, q.number)
+		s.questions = append(s.questions, q)
+		i = len(s.questions) - 1
 	}
+	out.Question, out.Answer = s.questions[i].text, fmt.Sprintf("yes %d", s.questions[i].number)
 	return out
 }
 
-// after says why the message m is not the person's last word; "" when it is. A message that the hook did not bring, or
-// that still waits in the queue, can take the order back.
-func (w *Words) after(chat string, m *message) string {
-	ls, err := w.rows(m.record, unread)
-	i := slices.IndexFunc(ls, func(l line) bool { return l.at == m.at })
+// number gives a number of two digits that this chat did not have yet. After the last one the oldest question goes, and
+// the numbers of the others stay taken.
+func (w *Words) number(s *spoken) int {
+	const first, count = 10, 90
+	if len(s.used) == count {
+		if len(s.questions) == count {
+			s.questions = s.questions[1:]
+		}
+		clear(s.used)
+		for _, q := range s.questions {
+			s.used[q.number] = true
+		}
+	}
+	n := w.Pick(count)
+	for s.used[first+n] {
+		n = (n + 1) % count
+	}
+	s.used[first+n] = true
+	return first + n
+}
+
+// after says why the answer at p is not the person's last word; "" when it is. A message that the hook did not bring, or
+// that still waits in the queue, can take it back.
+func (w *Words) after(chat string, p *place) string {
+	ls, err := w.rows(p.record)
+	i := slices.IndexFunc(ls, func(l line) bool { return l.at == p.at })
 	if err != nil || i < 0 {
-		return unclear
+		return "SE cannot find the answer in the record of the session"
 	}
 	if slices.ContainsFunc(ls[i+1:], func(l line) bool { return l.sender(chat) != nobody }) {
-		return "the person wrote something after it, or stopped the agent"
+		return "the person wrote something after the answer, or stopped the agent"
 	}
-	for _, q := range queue(ls, ls[0].at > 0) {
-		if m.sent.IsZero() || q.at.After(m.sent) && q.text != m.text {
-			return "a message waits, and SE cannot tell yet who sent it"
-		}
+	if waits, _ := inQueue(ls, p.from); slices.ContainsFunc(waits, func(q line) bool { return q.at > p.from }) {
+		return "a message waits, and SE cannot tell yet who sent it"
 	}
 	return ""
 }
 
-// answers says why the message is no answer to the question q; "" when it is one: q is the whole last message of the
-// agent, no other question stands beside it, and it went out before the person sent the answer.
-func (m *message) answers(q string) string {
-	const no = "the person's yes does not answer the one question for this change"
-	var last *remark
-	for i, r := range m.asked {
-		if r.box {
-			if strings.TrimSpace(r.text) != q {
-				return no
+// inQueue gives the prompts that wait in the queue after the rows, and those that left it for the agent. Where the rows do not go back to the start of the record,
+// an operation with no text can take out a prompt that they do not show: then it takes out none that came after keep.
+func inQueue(ls []line, keep int64) (out, left []line) {
+	for _, l := range ls {
+		switch i := slices.IndexFunc(out, func(q line) bool { return q.waiting() == l.waiting() }); {
+		case l.Type != "queue-operation":
+		case l.enqueues():
+			out = append(out, l)
+		case l.Operation == "popAll": // the person took them back into their input
+			out = nil
+		case l.Operation == "dequeue": // it names no text: the oldest goes
+			if len(out) > 0 && (ls[0].at == 0 || out[0].at <= keep) {
+				out, left = out[1:], append(left, out[0])
 			}
-			continue
-		}
-		last = &m.asked[i]
-		if strings.TrimSpace(r.text) != q && asks(r.text) {
-			return no
+		case i >= 0:
+			left = append(left, out[i])
+			out = slices.Delete(out, i, i+1)
 		}
 	}
-	if last == nil || !m.whole || strings.TrimSpace(last.text) != q || strings.TrimSpace(m.final) != q {
-		return no
+	return out, left
+}
+
+// name gives the project at top as the person sees it from the folder of their session: its short name, or its whole path
+// where that could be another one.
+func (s *spoken) name(top string) string {
+	if s.folder == top || strings.HasPrefix(s.folder, top+"/") {
+		return path.Base(top)
 	}
-	if m.sent.IsZero() || last.at.IsZero() || !last.at.Before(m.sent) {
-		return "SE cannot tell that the person's yes came after the question"
+	rel, below := strings.CutPrefix(top, strings.TrimSuffix(s.folder, "/")+"/")
+	if s.folder == "" || !below || rel == path.Base(s.folder) {
+		return top
 	}
-	return ""
+	return rel
 }
 
-// asks says whether a text of the agent can ask for a yes: it holds a question mark of any kind, or a word of an answer.
-func asks(s string) bool {
-	return strings.ContainsAny(s, "?？؟⸮\u037e⁇⁈⁉﹖︖❓❔¿‽՞፧꘏⳺⳻") || strings.Contains(s, "&quest") || strings.Contains(s, "&#") ||
-		slices.ContainsFunc(append(answers(), "no", "nein", "answer", "reply", "antwort"), func(a string) bool {
-			said := strings.Join(strings.FieldsFunc(low(s), func(r rune) bool { return !unicode.IsLetter(r) && r != '👍' }), " ")
-			return strings.Contains(" "+said+" ", " "+a+" ")
-		})
-}
-
-// Sentence is the plain order for a change. The person can say it as it stands.
-func Sentence(key string, value any, scope string) string {
-	return cli.SetSentence(key, value, scope == FromProject, "")
-}
-
-// Question is the one question that a yes of the person answers.
-// It names the project, the key, and the old and the new value, so the yes covers exactly these.
-func Question(project string, c Change) string {
+// Question is the question for one change. It names the project, the key, and the old and the new value, so a yes covers
+// exactly these. The agent can say before it that the answer will mean something more: the person reads this end last.
+func Question(project string, c Change, number int) string {
 	old, place := c.Old, "this chat in "+project
 	if old == "" {
 		old = "empty"
@@ -588,12 +414,8 @@ func Question(project string, c Change) string {
 	if c.Scope == FromProject {
 		place = "the project " + project
 	}
-	return "Set " + c.Key + " from " + old + " to " + c.Value + " for " + place + "?" + only
+	return fmt.Sprintf("Set %s from %s to %s for %s? To do it, type: yes %d. A yes does this and nothing else.", c.Key, old, c.Value, place, number)
 }
-
-// only ends the question in SE's own words. The agent can say before it that the answer will mean something more; this is
-// what the person reads last.
-const only = " A yes does this and nothing else."
 
 // showable says whether the names in the question read as what they are.
 func showable(project string, c Change) bool {
@@ -601,7 +423,18 @@ func showable(project string, c Change) bool {
 }
 
 // plainName is a name of a project that can stand in the question.
-var plainName = regexp.MustCompile(`^(?:[A-Za-z]:)?/?[A-Za-zÀ-ɏ0-9_][A-Za-zÀ-ɏ0-9 ._/+()-]{0,254}$`)
+var plainName = regexp.MustCompile(`^(?:[A-Za-z]:)?/?[\p{L}0-9_@.][\p{L}\p{M}0-9 ._/+()@&#-]{0,254}$`)
+
+// asciiName is a name that needs no quotes.
+var asciiName = regexp.MustCompile(`^/?[A-Za-z0-9][A-Za-z0-9._/-]*$`)
+
+// shown gives a name as it stands in the question: in quotes where it could read as something else than a name.
+func shown(name string) string {
+	if asciiName.MatchString(name) {
+		return name
+	}
+	return `"` + name + `"`
+}
 
 // NeverByWord says that the person changes the key only by their own command: the settings that hold this lock, or that
 // open a way around it. This is the one list of them; TestNoGuardOfTheSettingsGoesByWord looks for one that is missing.
@@ -621,111 +454,38 @@ func NeverByWord(key string) bool {
 }
 
 // plainValue is a value that can go by word: one word of plain letters, so that the question reads as what SE sets.
-var plainValue = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/:+-]{0,59}$`)
+var plainValue = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9._/:+-]{0,58}[A-Za-z0-9/+])?$`)
 
 // sayable says whether a value can go by word.
-func sayable(value string) bool {
-	return plainValue.MatchString(value) && !slices.Contains(small(), strings.ToLower(value)) && !strings.HasSuffix(value, ".")
-}
+func sayable(value string) bool { return plainValue.MatchString(value) }
 
-// small are the small words that a plain order can hold after its verb.
-func small() []string {
-	return []string{"please", "to", "for", "this", "the", "in", "guard", "setting", "now", "chat", "session", "project", "bitte", "auf", "für", "fuer",
-		"diesen", "dieses", "das", "den", "die", "im", "projekt", "einstellung", "jetzt"}
-}
+// yes is the one form of an answer: the word and the number of the question, and nothing else.
+var yes = regexp.MustCompile(`^(?i:yes|ja)[ ,]{1,2}([1-9][0-9])[.!]?$`)
 
-// words gives the words of a sentence, without the marks around them.
-func words(s string) []string {
-	var out []string
-	for _, f := range strings.Fields(s) {
-		if f = strings.Trim(strings.TrimRight(f, ".,!`"), "`"); f != "" {
-			out = append(out, f)
-		}
+// agrees gives the number of the question that the text says yes to.
+func agrees(text string) (number int, ok bool) {
+	m := yes.FindStringSubmatch(text)
+	if m == nil {
+		return 0, false
 	}
-	return out
-}
-
-// low gives the letters A to Z of a word small, and leaves each other one: another alphabet has letters that look alike.
-func low(s string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= 'A' && r <= 'Z' {
-			return r + 'a' - 'A'
-		}
-		return r
-	}, s)
-}
-
-// order reads the text as one plain order of key and value, and gives its place, and whether it names the project. It starts with its verb and takes only
-// words that it knows: a reason, a condition, a doubt, a quote or a second matter makes it no plain order, and the agent asks.
-func order(text, key, value, project string) (place string, named, ok bool) {
-	const quoted = "\x01" // the name in quotes, as one word
-	for _, q := range [][2]string{{`"`, `"`}, {"“", "”"}, {"„", "“"}, {"'", "'"}} {
-		text = strings.ReplaceAll(text, q[0]+project+q[1], quoted)
-	}
-	ws := words(text)
-	for len(ws) > 0 && slices.Contains([]string{"please", "ok", "okay", "yes", "now", "ja", "bitte", "jetzt"}, low(ws[0])) {
-		ws = ws[1:]
-	}
-	if strings.ContainsAny(strings.TrimSpace(text), "\n\r") || len(ws) == 0 ||
-		!slices.Contains([]string{"set", "switch", "turn", "change", "setz", "setze", "stell", "stelle", "schalt", "schalte"}, low(ws[0])) {
-		return "", false, false
-	}
-	keys, values, chat, whole := 0, 0, false, false
-	for i, w := range ws[1:] {
-		switch l := low(w); {
-		case slices.Contains([]string{"project", "projekt"}, low(ws[i])) && !slices.Contains(small(), l): // a word right after "the project" is its name
-			if named || w != quoted && (w != project || shown(project) != project) {
-				return "", false, false
-			}
-			named = true
-		case l == key:
-			keys++
-		case w == value, l == value && slices.ContainsFunc([]string{"guard.", "rule.", "component."}, func(p string) bool { return strings.HasPrefix(key, p) }):
-			values++
-		case !slices.Contains(small(), l):
-			return "", false, false
-		case l == "chat" || l == "session":
-			chat = true
-		case l == "project" || l == "projekt":
-			whole = true
-		}
-	}
-	if keys != 1 || values != 1 || chat && whole {
-		return "", false, false
-	}
-	if whole {
-		return FromProject, named, true
-	}
-	return FromSession, false, true
-}
-
-// agrees says whether the whole text is a plain yes.
-func agrees(text string) bool {
-	return slices.Contains(answers(), low(strings.Join(words(text), " ")))
-}
-
-// answers are the plain forms of a yes.
-func answers() []string {
-	return []string{"yes", "y", "yep", "yeah", "yes please", "yes do it", "yes do that", "yes go ahead", "yes thanks", "ok", "okay",
-		"ok do it", "sure", "do it", "go ahead", "ja", "ja bitte", "ja gerne", "ja mach das", "ja mach", "mach das", "mach es", "klar", "👍"}
+	_, err := fmt.Sscan(m[1], &number)
+	return number, err == nil
 }
 
 // recorded is a line of a record, as far as SE reads it.
 type recorded struct {
-	Type      string    `json:"type"`
-	Session   string    `json:"sessionId"`
-	At        time.Time `json:"timestamp"`
-	SentMs    int64     `json:"sentAtMs"`
-	Meta      bool      `json:"isMeta"`
-	Side      bool      `json:"isSidechain"`
-	Summary   bool      `json:"isCompactSummary"`
-	Task      string    `json:"scheduledTaskId"`
-	Fire      string    `json:"scheduledFireId"`
-	Source    string    `json:"promptSource"`
-	RowSource string    `json:"rowSource"`
-	Turn      string    `json:"turnOrigin"`
-	Operation string    `json:"operation"`
-	Content   any       `json:"content"`
+	Type      string `json:"type"`
+	Session   string `json:"sessionId"`
+	Meta      bool   `json:"isMeta"`
+	Side      bool   `json:"isSidechain"`
+	Summary   bool   `json:"isCompactSummary"`
+	Task      string `json:"scheduledTaskId"`
+	Fire      string `json:"scheduledFireId"`
+	Source    string `json:"promptSource"`
+	RowSource string `json:"rowSource"`
+	Turn      string `json:"turnOrigin"`
+	Operation string `json:"operation"`
+	Content   any    `json:"content"`
 	marks
 	Message struct {
 		Content any `json:"content"`
@@ -736,7 +496,6 @@ type recorded struct {
 		Mode   string `json:"commandMode"`
 		Meta   bool   `json:"isMeta"`
 		Human  bool   `json:"humanTurn"`
-		SentMs int64  `json:"sentAtMs"`
 		marks
 	} `json:"attachment"`
 }
@@ -755,7 +514,7 @@ type sender int
 
 const (
 	nobody sender = iota // no prompt, or one that no person sent into this chat
-	unsure               // perhaps a person: it orders nothing, and takes an order back
+	unsure               // perhaps a person: it answers nothing, and takes an answer back
 	tapped               // a person sent it, and the harness says that they may not have typed it: an agent can write the text of a button
 	person               // a person typed it
 )
@@ -830,36 +589,11 @@ func (r recorded) holds(text string) bool {
 	return slices.ContainsFunc(r.said(), func(t string) bool { return strings.TrimSpace(t) == text })
 }
 
-// remarks gives what a row of the agent shows the person: its texts, and the questions of the tools that ask.
-func (r recorded) remarks() []remark {
-	var out []remark
-	for _, s := range blocks(r.Message.Content) {
-		out = append(out, remark{text: s, at: r.At})
-	}
-	c, _ := r.Message.Content.([]any)
-	for _, b := range c {
-		m, _ := b.(map[string]any)
-		in, _ := m["input"].(map[string]any)
-		switch name, _ := m["name"].(string); {
-		case m["type"] != "tool_use":
-		case name == "WrapUp":
-			if q, _ := in["ask"].(string); q != "" {
-				out = append(out, remark{text: q, at: r.At, box: true})
-			}
-		case strings.HasSuffix(name, "AskUserQuestion"), name == "ExitPlanMode":
-			out = append(out, remark{at: r.At, box: true})
-		case strings.HasSuffix(name, "SendUserMessage"), strings.HasSuffix(name, "SendUserFile"), strings.HasSuffix(name, "PushNotification"):
-			if b, _ := json.Marshal(in); asks(string(b)) {
-				out = append(out, remark{at: r.At, box: true})
-			}
-		}
-	}
-	return out
-}
+// enqueues says whether the row puts a prompt into the queue.
+func (r recorded) enqueues() bool { return r.Type == "queue-operation" && r.Operation == "enqueue" }
 
-func ms(n int64) time.Time {
-	if n <= 0 {
-		return time.Time{}
-	}
-	return time.UnixMilli(n)
+// waiting gives the text of a row of the queue.
+func (r recorded) waiting() string {
+	s, _ := r.Content.(string)
+	return strings.TrimSpace(s)
 }

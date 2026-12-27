@@ -94,7 +94,7 @@ func TestContractCfgExamples(t *testing.T) {
 		Refuses bool
 	}
 	causes := map[string]string{ // the export of the contracts says that an ask is refused, not the words
-		"project scope from an agent":   "no typed word of the person in this chat asks for it",
+		"project scope from an agent":   "only the person makes this change, by a command of their own",
 		"two matches without --batch":   "the key matches 12 settings and a batch write needs --batch",
 		"a chat setting from the shell": "the shell has no chat; give --project",
 	}

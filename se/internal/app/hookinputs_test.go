@@ -71,7 +71,7 @@ func samples() []sample {
 		{"UserPromptSubmit", "", map[string]any{"prompt": "go on"}, nil},
 		{"UserPromptSubmit", "", map[string]any{"prompt": "/se-config set learn.retro_every 7"}, map[string]string{transcript: gone}},
 		{"PreCompact", "auto", map[string]any{"trigger": "auto"}, nil},
-		{"Stop", "", map[string]any{"last_assistant_message": settings.Question("p", quieter())}, nil},
+		{"Stop", "", map[string]any{"last_assistant_message": settings.Question("/p", quieter(), 47)}, nil},
 		{"SessionEnd", "clear", map[string]any{"reason": "clear"}, nil},
 		{"SessionEnd", "logout", map[string]any{"reason": "logout"}, nil},
 	}
@@ -232,8 +232,10 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 		t.Fatal(err)
 	}
 	defer stop()
-	words := &settings.Words{Read: saidYes, Wait: func() {}, Folder: func(string, string) string { return "/p" },
-		Land: func(string) settings.Land { return settings.Land{Own: "/p"} }, ID: func(string) int { return 0 }}
+	words := &settings.Words{Read: saidYes, Wait: func() {}, Folder: func(string, string) string { return "/p" }, Pick: func(int) int { return 37 }}
+	if s.event == "Stop" { // it gives no answer: SE learns that its question went out, for a yes of the person to it
+		words.Take("s", quieter())
+	}
 	b := bridgehead.Bridge{Words: words, At: func(string) (bridgehead.Place, bool) {
 		return bridgehead.Place{Hub: x.Hub, Files: x.Files, Prompt: func(chat, prompt string) (string, bool) {
 			return Prompt(func() sio.IO { return x }, chat, prompt)
@@ -244,8 +246,8 @@ func runRow(t *testing.T, row resolve.Hook, s sample, x sio.IO) (map[string]int,
 		}}, true
 	}}
 	out := b.Route("claude", ev, func(string) string { return "" })
-	if s.event == "Stop" { // it gives no answer: SE keeps the agent's last message, for a yes of the person to its question
-		words.Hear("s", "/p", "r", "yes")
+	if s.event == "Stop" {
+		words.Hear("s", "/p", "r", "yes 47")
 		words.Look("s")
 		return m.read, words.Take("s", quieter()).Words != ""
 	}
@@ -260,8 +262,8 @@ func quieter() settings.Change {
 // saidYes is the record of a chat where the agent asked for a setting and the person typed yes (settings.Words).
 func saidYes(_ string, from int64, line func(int64, string)) (int64, error) {
 	rows := []string{`{"type":"assistant","sessionId":"s","timestamp":"2026-12-27T15:00:00Z","message":{"content":[{"type":"text","text":"` +
-		settings.Question("p", quieter()) + `"}]}}`,
-		`{"type":"user","sessionId":"s","timestamp":"2026-12-27T15:01:00Z","sentAtMs":1798383660000,"origin":{"kind":"human"},"turnOrigin":"human","promptSource":"sdk","message":{"content":"yes"}}`}
+		settings.Question("/p", quieter(), 47) + `"}]}}`,
+		`{"type":"user","sessionId":"s","timestamp":"2026-12-27T15:01:00Z","sentAtMs":1798383660000,"origin":{"kind":"human"},"turnOrigin":"human","promptSource":"sdk","message":{"content":"yes 47"}}`}
 	for i := max(0, int(from)); i < len(rows); i++ {
 		line(int64(i), rows[i])
 	}

@@ -142,6 +142,10 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			Proof: proof, Session: caller.Chat})
 		return err
 	})
+	if text, ok := AskLines(err); ok { // the exit code says that nothing is done, so that no command after it goes on
+		fmt.Fprintln(stdout, text)
+		return Refusal.exit(), true
+	}
 	if err != nil {
 		return refuse(stderr, err), true
 	}
@@ -553,6 +557,16 @@ func VerdictLine(v *msg.Verdict) string {
 func refuse(stderr io.Writer, err error) int {
 	fmt.Fprintln(stderr, RefusedLine(err))
 	return Refusal.exit()
+}
+
+// AskLines gives the text of a question that SE has for the person before it does what an agent asked: it is no refusal.
+// false: err is none.
+func AskLines(err error) (string, bool) {
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID == nil || r.ID.String() != errid.SettingsAsk.String() {
+		return "", false
+	}
+	return r.Cause + ". " + r.Remedy, true
 }
 
 // RefusedLine gives an error as the refusal line (resolve.RefusedLine).

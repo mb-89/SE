@@ -34,10 +34,9 @@ type Turn struct {
 	Run    string `json:"run,omitempty"`
 	Older  string `json:"older,omitempty"`
 	Newer  bool   `json:"newer,omitempty"`
-	// From: who sent the words, as the record of the session names them ("peer": another session); none: the person. Early: the
-	// person sent them a minute before they arrive.
+	// From: who sent the words, as the record of the session names them ("peer": another session); none: the person.
+	// In the words and the acts {number} is the number of the last question of SE, and {question} is that question.
 	From  string `json:"from,omitempty"`
-	Early bool   `json:"early,omitempty"`
 	Agent []Act  `json:"agent"`
 }
 
@@ -282,6 +281,7 @@ func post(t testing.TB, url string, timeout int, headers map[string]string, body
 
 func (a *standIn) Say(t testing.TB, turn int, words string) {
 	t.Helper()
+	words = a.filled(words)
 	if name, args, ok := strings.Cut(words, " "); ok && strings.HasPrefix(name, "/") {
 		if ans := a.event(t, turn, "UserPromptExpansion", map[string]any{"command_name": name[1:], "command_args": args, "prompt": words}); ans.Decision == "block" {
 			a.add(turn, "answer", ans.Reason) // SE answered the typed command itself: no turn of the agent runs
@@ -294,13 +294,11 @@ func (a *standIn) Say(t testing.TB, turn int, words string) {
 	}
 	said := a.turns[turn-1]
 	row := map[string]any{"type": "user", "origin": map[string]any{"kind": cmp.Or(said.From, "human")}, "turnOrigin": "human", "promptSource": "sdk", "sentAtMs": time.Now().UnixMilli() + 1, "message": map[string]any{"role": "user", "content": words}}
-	if said.Early {
-		row["sentAtMs"] = time.Now().Add(-time.Minute).UnixMilli()
-	}
 	a.write(t, row)
 	final := ""
 	for _, act := range said.Agent {
 		if act.Tool == "" {
+			act.Says = a.filled(act.Says)
 			a.write(t, map[string]any{"type": "assistant", "message": spoken("assistant", "text", "text", act.Says)})
 			a.add(turn, "says", act.Says)
 			final = act.Says
@@ -314,6 +312,20 @@ func (a *standIn) Say(t testing.TB, turn int, words string) {
 		}
 	}
 	a.event(t, turn, "Stop", map[string]any{"last_assistant_message": final})
+}
+
+// asks finds the question of SE in an answer.
+var asks = regexp.MustCompile(`Set \S+ from .* type: yes (\d\d)\. A yes does this and nothing else\.`)
+
+// filled gives a text of the walk with the last question of SE, whose number nobody knows before.
+func (a *standIn) filled(text string) string {
+	question, number := "", ""
+	for _, e := range a.log {
+		if m := asks.FindStringSubmatch(e.Text); e.Kind == "answer" && m != nil {
+			question, number = m[0], m[1]
+		}
+	}
+	return strings.NewReplacer("{question}", question, "{number}", number).Replace(text)
 }
 
 // call runs one tool of the agent between its hooks.

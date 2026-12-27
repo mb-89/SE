@@ -163,27 +163,22 @@ func personOnly(key string, value any, project bool) *msg.Refusal {
 		"a command that the person typed", remedy)
 }
 
-// byWord gives the words of the person that order the change, or the refusal with the one question to ask them.
+// byWord gives the person's yes to the change, or the question to send to them.
 func (o *Service) byWord(chat string, c Change) (Taken, error) {
-	if !sayable(c.Value) {
-		return Taken{}, personOnly(c.Key, c.Value, c.Scope == FromProject)
-	}
 	t := o.Words.Take(chat, c)
-	if t.Cause == "" {
+	switch {
+	case t.Words != "":
 		return t, nil
+	case t.Question == "":
+		return t, personOnly(c.Key, c.Value, c.Scope == FromProject)
 	}
-	remedy := "the person types /se:cfg set " + c.Key + " " + c.Value + ` --why "<why>" in this chat`
-	if c.Scope == FromProject {
-		remedy = "the person types se cfg set ... --project in the shell"
+	cause := "nothing is changed yet: SE asks the person first"
+	if t.Doubt != "" {
+		cause += " (" + t.Doubt + ")"
 	}
-	if t.Question != "" {
-		remedy += "; or send a last message that is only this question, with nothing before or after it and no question box, and call again " +
-			"when the person typed yes (a tapped answer does not count): " + t.Question
-	}
-	if t.Place != "" {
-		remedy = "call again with the scope that the person named: " + t.Place
-	}
-	return t, msg.Refuse(errid.SettingsPersonOnly, t.Cause, "the person's last typed message orders exactly this change, or says yes to its question", remedy)
+	return t, msg.Refuse(errid.SettingsAsk, cause, "the person types "+t.Answer,
+		"send the next line to the person as your whole message, word for word, with nothing before or after it, and end your turn. "+
+			"When they typed "+t.Answer+", call again with the same words.\n"+t.Question)
 }
 
 // before gives the value of a setting that holds now, also where the flow raises it.
