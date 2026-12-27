@@ -487,7 +487,7 @@ title: "Hub"
 note: "the hub daemon writes the machine's findings, such as a taken port of the local door, into each workspace (HUB1.9)"
 io: ["local-door"]
 outside:
-  local-door: {what: "the loopback port of SE's local door, from hook.json, that the hub daemon listens on (AB1.5)"}
+  local-door: {what: "the loopback port of SE's local door, from hook.json: the hub holds its socket, and the module host answers on it (AB1.5)"}
 ports:
   findings: {port: out finding, name: findings/hub}
   settings: {port: in settings, name: settings/effective}

@@ -1,4 +1,4 @@
-package main
+package part
 
 import (
 	"sync"
@@ -9,9 +9,9 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/learn"
+	"se/internal/module/world"
 	"se/internal/settings"
 	"se/internal/state"
-	"se/internal/testsel/part"
 )
 
 // notesEvery is how long the band's notes of a workspace stay: a due retro changes rarely. It is shorter
@@ -47,7 +47,7 @@ func bandNotes(mem *files.Memory, env map[string]string, c sio.Clock, door func(
 
 // notesIO gives the I/O modules that readNotes needs of the workspace at top; false for a foreign project.
 func notesIO(mem *files.Memory, env map[string]string, top string) (sio.IO, bool) {
-	x, ok := part.WorkspaceIO(mem, env, top)
+	x, ok := world.IO(mem, env, top)
 	home := sio.Home(env)
 	x.Home, x.Install = home, home+"/.se"
 	return x, ok

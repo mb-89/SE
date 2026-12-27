@@ -96,6 +96,7 @@ wires:
   shell.next: next/get
   settings.get: cfg/get
   agent.cfg-get: cfg/get
+  process.cfg-get: cfg/get
   shell.cfg-get: cfg/get
   pages.cfg-get: cfg/get
   settings.set: cfg/set

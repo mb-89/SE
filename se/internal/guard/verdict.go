@@ -78,8 +78,8 @@ func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
 	return e
 }
 
-// WithSettings gives the element the owner of settings/effective in this process: a rule that matches asks it to look
-// at the settings files first, so an edit of se.yaml holds for the next call.
+// WithSettings gives the element a way to ask the owner of settings/effective for a look: a rule that matches has it
+// look at the settings files first, so an edit of se.yaml holds for the next call.
 func (e *Element) WithSettings(follow func() error) *Element {
 	e.follow = follow
 	return e

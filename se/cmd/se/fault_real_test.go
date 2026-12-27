@@ -377,6 +377,9 @@ func TestRealTheStatusCountsThatTheModuleHostIsDown(t *testing.T) {
 		kill(t, last)
 	}
 	r.until("se status counts it", 5*time.Second, func() bool { return strings.Contains(r.run("status"), " C 1") })
+	// The door is down with it (MOD1.12). Its port is closed, so a hook ends at once: it does not wait for nobody (DEC-3b).
+	port, _ := strconv.Atoi(strings.TrimSuffix(r.url[strings.LastIndex(r.url, ":")+1:], "/hook/claude"))
+	r.until("the port of the door is closed", 5*time.Second, func() bool { return !localdoor.Answers(port) })
 }
 
 // The parts of the module host answer again after its process ended.
@@ -391,6 +394,8 @@ func TestRealTheModuleHostComesBack(t *testing.T) {
 	kill(t, host)
 	r.until("another module host runs", 5*time.Second, func() bool { p := real.Child(r.pid(), "se"); return p != 0 && p != host })
 	r.until("the documents part answers after the crash", 5*time.Second, answered)
+	// The door and the sentinel run there too (MOD1.12), on the port that they had.
+	r.until("a hook is checked after the crash", 5*time.Second, func() bool { return r.hook() == "deny" })
 }
 
 // The call that starts the hub may come from an agent that joined another workspace. The hub serves every workspace, so

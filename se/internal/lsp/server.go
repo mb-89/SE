@@ -1,6 +1,6 @@
 // Package lsp is SE's language server (CK6.1, DEC-8b): an editor shows the findings that the daemon keeps, and what is wrong
 // with the text of an item before it is saved. The editor starts `se lsp`, which forwards its messages to the route of this
-// server in the daemon (localdoor.LSP), so many editors share one daemon. The server checks nothing that the daemon checks:
+// server in the module host (localdoor.LSP), so many editors share one server. The server checks nothing that the daemon checks:
 // it reads findings/*. Of a text that is not saved it runs the one check of the Items element (items.CheckText).
 package lsp
 
@@ -54,7 +54,7 @@ type Options struct {
 	Pause time.Duration
 }
 
-// Server is the language server of the daemon: its sessions, one for each editor, and the workspaces that they show.
+// Server is the language server in the module host: its sessions, one for each editor, and the workspaces that they show.
 type Server struct {
 	o        Options
 	mu       sync.Mutex // guards the maps, and is never held while a session or a workspace is

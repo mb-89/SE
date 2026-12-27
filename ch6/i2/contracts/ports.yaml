@@ -158,6 +158,7 @@ process:
     query: call request item
     put: call request item
     vc-write: call request answer
+    cfg-get: call request settings # MOD1.12: the sentinel asks the owner of the settings for a look
     log: call log answer
 
 checks:
@@ -309,7 +310,7 @@ install:
 sedoc:
   element: Documents
   io: [se-documents]
-  note: the write gate of SE documents; a part of the daemon answers in each workspace until MOD1.12 makes it a module (SET1.1)
+  note: the write gate of SE documents; its part in the module host answers in each workspace (SET1.1)
   ports:
     create: answer request answer
     patch: answer request answer
