@@ -117,6 +117,16 @@ func hookEnd(args []string, now time.Time) time.Time {
 	return now.Add(localdoor.HookWait)
 }
 
+// goCache gives the folder of Go's build cache when the environment puts it somewhere else than Go does (GOCACHE), which is in the home
+// folder. The choice of tests reads the types of compiled packages there, and nothing writes there through the files port.
+func goCache(env map[string]string, top string) []string {
+	d := filepath.ToSlash(filepath.Clean(env["GOCACHE"]))
+	if !filepath.IsAbs(env["GOCACHE"]) || strings.HasPrefix(d+"/", strings.TrimSuffix(filepath.ToSlash(top), "/")+"/") { // in the repository it is no other place
+		return nil
+	}
+	return []string{d}
+}
+
 // modules are the real modules of the repository that holds the folder dir, rooted at its top folder (C13: the
 // marker file is in the repository root, wherever in it se runs); a relative path of the call is dir's.
 // The installed SE is ~/.se (C01).
@@ -134,7 +144,7 @@ func modules(dir string, env map[string]string, opened *[]*vcs.Real, static *hub
 		mem.Recall(folder, memoryFile, top, owned.Local)
 	}
 	return sio.IO{
-		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Home: home},
+		Files: files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: install, Own: goCache(env, top), Home: home},
 			Clock: clock.Real{}, Memory: mem},
 		VCS:      vc,
 		Identity: vcs.RealIdentity{Dir: top},
