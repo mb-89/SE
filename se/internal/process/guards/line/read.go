@@ -41,6 +41,7 @@ type Reading struct {
 	branch   string  // the branch the line switched to (moved), for the git commands after it
 	moved    bool
 	made     []string // the tags that the line made, for the pushes after it
+	scripts  *scripts // the scripts that the line runs (Scripts); nil: they stay unread
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -119,6 +120,12 @@ func hasBranch(g sio.VersionControl, b string) bool {
 // it in the line and the known environment env; rel places a path in the repository.
 func Read(line string, env map[string]string, rel func(string) (string, bool), paths, commands []Entry) Reading {
 	rd := Reading{rel: rel, paths: paths, commands: commands}
+	rd.line(line, known(env), "", 0)
+	return rd
+}
+
+// known gives the variables that a line starts with in the environment env.
+func known(env map[string]string) map[string]string {
 	vars := maps.Clone(env)
 	if vars == nil {
 		vars = map[string]string{}
@@ -126,8 +133,7 @@ func Read(line string, env map[string]string, rel func(string) (string, bool), p
 	if h := sio.HomeOn("", vars); h != "" { // bash sets HOME where the daemon's environment has none
 		vars["HOME"] = h
 	}
-	rd.line(line, vars, "", 0)
-	return rd
+	return vars
 }
 
 // line reads a shell line into rd. dir is the folder the line runs in, relative to the call's folder ("" for that
@@ -148,6 +154,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 	var left []string     // the folders that pushd left
 	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range turned(cmds) {
+		if rd.scripts != nil && rd.scripts.inside && c.Maybe {
+			continue
+		}
 		if n := len(subshells); c.Sub > 0 {
 			subshells = append(subshells, frame{dir, maps.Clone(vars)})
 			continue
@@ -262,6 +271,12 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		rd.guarded(written, astray, trees)
+		if rd.scripts != nil {
+			rd.scripts.feed(c, args, written, func(t string) (string, bool) {
+				v, ok := expand(t, lookup)
+				return join(dir, v), ok && (isAbs(v) || dir != unknownDir)
+			})
+		}
 		if k := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
 			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] && !slices.Contains(rd.chats, c.Ends[k]) {
 				rd.chats = append(rd.chats, c.Ends[k])
@@ -290,6 +305,14 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				rd.line(inner, maps.Clone(vars), at, depth+1)
 			}
 			continue
+		}
+		if f, ps := shell.Script(args); rd.scripts != nil && f != "" && isKnown(f) && (isAbs(f) || at != unknownDir) && depth < maxDepth {
+			if text, ok := rd.scripts.take(join(at, f), ps); ok {
+				was := rd.scripts.inside
+				rd.scripts.inside = true
+				rd.line(text, maps.Clone(vars), at, depth+1)
+				rd.scripts.inside = was
+			}
 		}
 		for _, e := range rd.commands {
 			if e, ok := e.Meets(args, vars); ok {
@@ -425,12 +448,19 @@ func Takes(adds []string, p string) bool {
 	})
 }
 
-// strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
+// strip removes the prefixes (env, timeout, xargs, exec, sudo and the like, and what shell.Launched counts) with their options,
 // assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
 // its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
-// command to, in their order; outs are the files `time -o` (--output) writes.
+// command to (with uv --directory and go -C before a tool), in their order; outs are the files `time -o` (--output) writes.
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
 	for len(args) > 0 && !shell.Looked(args) {
+		if n, dir := shell.Launched(args); n > 0 {
+			if dir != "" {
+				chdirs = append(chdirs, dir)
+			}
+			args = args[n:]
+			continue
+		}
 		prog := path.Base(args[0])
 		g := grammars()[prog]
 		if !g.prefix {
