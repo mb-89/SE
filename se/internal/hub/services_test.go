@@ -210,6 +210,46 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 			t.Errorf("after the answer: %+v; want one ask and none open", s)
 		}
 	})
+	t.Run("S3 a new responder answers while the stopped one is still busy", func(t *testing.T) {
+		x := newMachine(t)
+		b := ownBus(t, x, "ws-one", embedded(t), Options{})
+		client, _ := clientBus(t, x)
+		held, free := make(chan struct{}), make(chan struct{})
+		stop, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+			close(held)
+			<-free
+			return line("REQ-OLD")
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		type result struct {
+			ms  []msg.Message
+			err error
+		}
+		asker := portOf(t, client, "agent")
+		ask := func() chan result {
+			c := make(chan result, 1)
+			go func() { ms, err := asker.Call("ids/take", takeID()); c <- result{ms, err} }()
+			return c
+		}
+		first := ask()
+		<-held
+		stop()
+		takes(t, b, "REQ-NEW")
+		select {
+		case got := <-ask():
+			if got.err != nil || got.ms[0].(*msg.Answer).Lines[0] != "REQ-NEW" {
+				t.Errorf("the new responder: %v %v", got.ms, got.err)
+			}
+		case <-time.After(2 * time.Second):
+			t.Error("the new responder gets no ask while the old one is busy")
+		}
+		close(free)
+		if got := <-first; got.err != nil || got.ms[0].(*msg.Answer).Lines[0] != "REQ-OLD" {
+			t.Errorf("the ask that the stopped responder had taken: %v %v", got.ms, got.err)
+		}
+	})
 	t.Run("S5 the handshake refuses other contracts", func(t *testing.T) {
 		x := newMachine(t)
 		b := ownBus(t, x, "ws-one", embedded(t), Options{})
@@ -269,6 +309,18 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 		if text := ms[0].(*msg.Answer).Text; !strings.HasSuffix(text, "\nno module answers for: log") {
 			t.Errorf("the list does not name log:\n%s", text)
+		}
+		end, err := portOf(t, b, "log").Answer("log/read", func(msg.Message) ([]msg.Message, error) { return nil, nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		end() // as when the program of the module crashed
+		ms, err = portOf(t, b, "shell").Call(ServicesName, &msg.Request{Kind: ServicesName, Args: map[string]any{}, Actor: "person"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if text := ms[0].(*msg.Answer).Text; !strings.HasPrefix(text, "2 modules answer 2 requests") || !strings.HasSuffix(text, "\nno module answers for: log") {
+			t.Errorf("a module that stopped counts as one that answers:\n%s", text)
 		}
 	})
 	t.Run("S8 Services waits for the plan, not for silence", func(t *testing.T) {
@@ -522,7 +574,7 @@ func TestTheListOfTheServices(t *testing.T) {
 		{Service: "work", Endpoint: "work/ask", Open: 1},
 		{Service: "work", Endpoint: "work/get", Requests: 1, Average: 2 * time.Second, Open: 3},
 	}, "7.3.0")
-	want := `2 modules of SE 7.3.0 answer 5 requests, since the hub started:
+	want := `2 modules of SE 7.3.0 answer 4 requests, since the hub started:
 log
   log/append         1 ask, under 1ms
   log/read           not asked yet
@@ -594,4 +646,40 @@ func TestNoHelloIsLost(t *testing.T) {
 	}
 	r.sup.Start()
 	answered(t, r.client("ws-a", ""), "ws-a", "echo/ask", `"hi"`)
+}
+
+// writes is a request that notes an answer over micro, whose own code reads the request as soon as Handle returned.
+type writes struct {
+	micro.Request
+	used chan string
+}
+
+func (w writes) Data() []byte  { return nil }
+func (w writes) Reply() string { return "" }
+func (w writes) Respond([]byte, ...micro.RespondOpt) error {
+	w.used <- "Respond"
+	return nil
+}
+func (w writes) Error(string, string, []byte, ...micro.RespondOpt) error {
+	w.used <- "Error"
+	return nil
+}
+
+// An answer that comes after Handle returned does not touch the request of micro: that is a data race.
+func TestALateAnswerLeavesTheRequestAlone(t *testing.T) {
+	sent := make(chan *nats.Msg, 1)
+	e := &endpoint{Endpoint: Endpoint{Each: true}, send: func(m *nats.Msg) error { sent <- m; return nil }}
+	e.on.Store(&responder{fn: func([]byte) []byte { return []byte(`{"refused":{}}`) }, stopped: make(chan struct{})})
+	w := writes{used: make(chan string, 1)}
+	e.Handle(w)
+	select {
+	case how := <-w.used:
+		t.Errorf("the late answer went over %s of the request", how)
+	case m := <-sent:
+		if m.Header.Get(micro.ErrorCodeHeader) == "" || !isRefusal(m.Data) {
+			t.Errorf("the refusal has the header %v and the body %s", m.Header, m.Data)
+		}
+	case <-time.After(5 * time.Second):
+		t.Error("no answer")
+	}
 }

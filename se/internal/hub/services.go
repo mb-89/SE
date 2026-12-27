@@ -131,7 +131,14 @@ type service struct {
 // and says as the server does that nobody answers.
 type endpoint struct {
 	Endpoint
-	fn atomic.Pointer[func([]byte) []byte]
+	on   atomic.Pointer[responder]
+	send func(*nats.Msg) error // over the connection, for an answer that comes after Handle returned
+}
+
+// responder answers the asks of an endpoint until it is stopped.
+type responder struct {
+	fn      func([]byte) []byte
+	stopped chan struct{}
 }
 
 // add makes fn the responder of e until stop. It waits for one flush: the server's word on the subscription (M11).
@@ -154,7 +161,7 @@ func (s *services) add(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (stop 
 	}
 	end := v.ends[e.Subject]
 	if end == nil {
-		end = &endpoint{Endpoint: e}
+		end = &endpoint{Endpoint: e, send: nc.PublishMsg}
 		id := strings.ReplaceAll(e.Name, "/", "-")
 		v.ids.Store(id, end)
 		err = v.srv.AddEndpoint(id, end, micro.WithEndpointSubject(e.Subject),
@@ -176,9 +183,9 @@ func (s *services) add(nc *nats.Conn, e Endpoint, fn func([]byte) []byte) (stop 
 		}
 		s.of[e.Service] = v
 	}
-	mine := &fn
-	end.fn.Store(mine)
-	return func() { end.fn.CompareAndSwap(mine, nil) }, nil
+	mine := &responder{fn: fn, stopped: make(chan struct{})}
+	end.on.Store(mine)
+	return sync.OnceFunc(func() { end.on.CompareAndSwap(mine, nil); close(mine.stopped) }), nil
 }
 
 // heard waits for the server's word on the subscriptions sent until now, and gives errNotHeard when it refused the one on
@@ -197,33 +204,56 @@ func heard(nc *nats.Conn, subject string) error {
 func (v *service) counted(e *micro.Endpoint) any {
 	if end, ok := v.ids.Load(e.Name); ok {
 		end := end.(*endpoint)
-		return end.Counts.now(end.fn.Load() == nil)
+		return end.Counts.now(end.on.Load() == nil)
 	}
 	return nil
 }
 
-// Handle answers a request.
+// The refusal as the header of micro says it: any client of NATS sees it (M7).
+const (
+	refusalCode = "refused"
+	refusalText = "the module refused the request"
+)
+
+// Handle answers a request. The asks come one after the other, but one that the responder still has when it is stopped
+// does not hold those of the next responder.
 func (e *endpoint) Handle(r micro.Request) {
-	fn := e.fn.Load()
-	if fn == nil {
+	on := e.on.Load()
+	if on == nil {
 		_ = r.Respond(nil, micro.WithHeaders(micro.Headers{"Status": {"503"}})) // the client reads it as no responders
 		return
 	}
-	answer := func() {
-		b := (*fn)(r.Data())
+	to, data := r.Reply(), r.Data()
+	if e.Each {
+		go func() { e.late(to, on.fn(data)) }()
+		return
+	}
+	reply := make(chan []byte, 1)
+	go func() { reply <- on.fn(data) }()
+	select {
+	case b := <-reply:
 		switch {
 		case b == nil:
 		case isRefusal(b):
-			_ = r.Error("refused", "the module refused the request", b) // any client of NATS sees it in the header (M7)
+			_ = r.Error(refusalCode, refusalText, b)
 		default:
 			_ = r.Respond(b)
 		}
+	case <-on.stopped:
+		go func() { e.late(to, <-reply) }()
 	}
-	if e.Each {
-		go answer()
+}
+
+// late sends the reply b to the subject to after Handle returned. Micro then reads its request, so this leaves it alone.
+func (e *endpoint) late(to string, b []byte) {
+	if b == nil {
 		return
 	}
-	answer()
+	m := &nats.Msg{Subject: to, Data: b}
+	if isRefusal(b) {
+		m.Header = nats.Header{micro.ErrorCodeHeader: {refusalCode}, micro.ErrorHeader: {refusalText}}
+	}
+	_ = e.send(m)
 }
 
 // isRefusal says whether the reply b is a refusal (refusedReply).
@@ -402,9 +432,16 @@ func ServeServices(b *Bus) (stop func(), err error) {
 		text := servicesText(stats, b.o.Version)
 		missing := b.planned()
 		for _, s := range stats {
-			delete(missing, s.Service)
+			if s.Stopped {
+				missing[s.Service] = true
+			}
 		}
-		if len(missing) > 0 { // not started, or its card is not built yet: the plan does not say which
+		for _, s := range stats {
+			if !s.Stopped {
+				delete(missing, s.Service)
+			}
+		}
+		if len(missing) > 0 { // it stopped, it did not start, or its card is not built yet: the plan does not say which
 			text += "\nno module answers for: " + strings.Join(slices.Sorted(maps.Keys(missing)), ", ")
 		}
 		return []msg.Message{&msg.Answer{Text: text}}, nil
@@ -423,12 +460,16 @@ func servicesPart(_ string, h sio.Hub) func() {
 
 // servicesText is the list of the services for a person.
 func servicesText(ss []EndpointStats, version string) string {
-	modules := map[string]bool{}
+	modules, live, last := map[string]bool{}, 0, "" // the modules and the requests that somebody answers now
 	var lines []string
 	for _, s := range ss {
-		if !modules[s.Service] {
-			modules[s.Service] = true
+		if s.Service != last {
+			last = s.Service
 			lines = append(lines, s.Service)
+		}
+		if !s.Stopped {
+			modules[s.Service] = true
+			live++
 		}
 		l := fmt.Sprintf("  %-18s", s.Endpoint)
 		switch {
@@ -456,7 +497,7 @@ func servicesText(ss []EndpointStats, version string) string {
 		version = " of SE " + version
 	}
 	return fmt.Sprintf("%d modules%s answer %d requests, since the hub started:\n%s", len(modules),
-		version, len(ss), strings.Join(lines, "\n"))
+		version, live, strings.Join(lines, "\n"))
 }
 
 // short gives a time with no more digits than a person reads.
