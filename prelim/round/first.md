@@ -25,10 +25,10 @@ Only the openings, one below the other, with the count of words. The whole texts
 **What changes for you.**
 
 - SE's push and release stop when a check gave no answer. A push also needs your project's tests green.
-- An agent's command waits for its check; target: under two seconds. I read "No timeout" so: only a check hanging for a minute ends in refusal. With SE down or broken, commands run unchecked.
+- Agents' commands wait for their check, usually under two seconds. I read "No timeout" so: giant commands, checks over a minute and those a restart cuts are refused. With SE down or broken, commands run unchecked.
 - Not yet: changed settings put back, and release by your yes in the chat; use your own terminal. An agent that hides its origin still passes for you.
 
-**What you decide.** Your yes lets an agent finish this; the result comes to you. Nothing else to decide.
+**What you decide.** Your yes starts the rest; the result comes to you. Nothing else to decide.
 
 ## CK5.9 No two test homes take one port (3028)
 
