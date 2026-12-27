@@ -377,7 +377,7 @@ func TestRippleStopsAtPassingContract(t *testing.T) {
 	fail := map[string]bool{}
 	p.TeachProgram("go", goPasses(&runs, fail))
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
+	o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1")
 	if err != nil || o.Passed != 2 || !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestContract)$ m/c",
 		"test -json -count=1 -run ^(TestB)$ m/b"}) {
 		t.Fatalf("first: %+v %v %q", o, err, runs)

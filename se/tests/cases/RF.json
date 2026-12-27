@@ -3906,13 +3906,7 @@
   "run": {
    "steps": [
     {
-     "file": {
-      "path": "go.mod",
-      "text": "module demo\n\ngo 1.22\n\n// changed: touches every package (CK3.1)\n"
-     }
-    },
-    {
-     "cmd": "se test --all"
+     "cmd": "se test help/contract_test.go"
     },
     {
      "file": {

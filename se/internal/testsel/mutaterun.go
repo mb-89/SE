@@ -370,7 +370,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 // try runs the breaks todo of the package ip on the tests of the package u, but those with a kept try, and keeps what
 // it finds.
 func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Break, until time.Time) (mutateKept, error) {
-	sum, _, err := goInputs(w.x, w.m, w.dirs[u], w.built[u], nil, nil)
+	sum, err := goInputs(w.x, w.m, w.built[u])
 	if err != nil {
 		return mutateKept{}, err
 	}
