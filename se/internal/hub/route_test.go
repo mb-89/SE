@@ -21,9 +21,27 @@ import (
 	"se/internal/resolve"
 )
 
-// openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, as the parts of its daemon
-// have it, and closes it at the end.
+// openBus gives a bus of workspace "ws-one" on a new machine, with the embedded wiring, as a command has it: it reads,
+// writes and asks. It closes the bus at the end. With the hub off a command has the static router's own bus.
 func openBus(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*Bus, machine) {
+	t.Helper()
+	x := newMachine(t)
+	var b *Bus
+	var err error
+	if x.static != nil {
+		b, err = OpenStatic(x.static, x.c, "ws-one", embedded(t), o)
+	} else {
+		b, err = Open(x.m, x.c, "ws-one", embedded(t), o)
+	}
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	t.Cleanup(b.Close)
+	return b, x
+}
+
+// openOwn is openBus for a case that answers requests: the bus as the parts of the daemon have it (M10 of HUB1.6).
+func openOwn(t *testing.T, newMachine func(t *testing.T) machine, o Options) (*Bus, machine) {
 	t.Helper()
 	x := newMachine(t)
 	return ownBus(t, x, "ws-one", embedded(t), o), x
@@ -206,7 +224,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 	})
 	t.Run("a request reaches its one responder", func(t *testing.T) {
-		b, _ := openBus(t, newMachine, Options{})
+		b, _ := openOwn(t, newMachine, Options{})
 		var mu sync.Mutex
 		calls := 0
 		stop, err := portOf(t, b, "process").Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
@@ -248,7 +266,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 	t.Run("a request goes to the caller's own responder", func(t *testing.T) {
 		wait := Options{Wait: 300 * time.Millisecond}
-		stopped, x := openBus(t, newMachine, wait) // its process is stopped: it is connected and answers nothing
+		stopped, x := openOwn(t, newMachine, wait) // its process is stopped: it is connected and answers nothing
 		stopped.conn = silent{stopped.conn}
 		again := func() *Bus { return ownBus(t, x, "ws-one", embedded(t), wait) }
 		chat, shell := again(), again()
@@ -280,7 +298,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		refusal(t, err, "guard/check", "process")
 	})
 	t.Run("a responder's refusal reaches the caller", func(t *testing.T) {
-		b, _ := openBus(t, newMachine, Options{})
+		b, _ := openOwn(t, newMachine, Options{})
 		stop, err := portOf(t, b, "process").Answer("guard/check", func(ask msg.Message) ([]msg.Message, error) {
 			if ask.(*msg.Action).Tool == "rm" {
 				return nil, errors.New("disk full")
@@ -302,7 +320,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		refusal(t, err, "disk full")
 	})
 	t.Run("a newer ask is refused", func(t *testing.T) {
-		b, _ := openBus(t, newMachine, Options{})
+		b, _ := openOwn(t, newMachine, Options{})
 		stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
 			t.Error("the responder got a newer ask")
 			return kit.Load(t, "verdict/a-force-push-refused.yaml"), nil
@@ -346,7 +364,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 	})
 	t.Run("a log answer keeps the times of its lines", func(t *testing.T) {
-		b, x := openBus(t, newMachine, Options{})
+		b, x := openOwn(t, newMachine, Options{})
 		var asked *msg.Log
 		stop, err := portOf(t, b, "log").Answer("log/append", func(m msg.Message) ([]msg.Message, error) {
 			asked = m.(*msg.Log)
@@ -385,7 +403,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 	})
 	t.Run("Raw sends the bytes as they are", func(t *testing.T) {
-		b, _ := openBus(t, newMachine, Options{})
+		b, _ := openOwn(t, newMachine, Options{})
 		var got msg.Message
 		stop, err := portOf(t, b, "log").Answer("log/read", func(m msg.Message) ([]msg.Message, error) {
 			got = m
@@ -404,7 +422,7 @@ func busSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 		}
 	})
 	t.Run("the wrong type is refused", func(t *testing.T) {
-		b, _ := openBus(t, newMachine, Options{})
+		b, _ := openOwn(t, newMachine, Options{})
 		refusal(t, portOf(t, b, "work").Write("work/state", one(t, "finding/a-link-that-names-no-item.yaml")), "work/state", "state")
 		agent := portOf(t, b, "agent")
 		_, err := agent.Call("guard/check", one(t, "state/se-status.yaml"))
@@ -629,7 +647,7 @@ func TestBusChildEnv(t *testing.T) {
 // rule of their type are refused, with the rule's ID.
 func TestReceiverRefusesABadMessage(t *testing.T) {
 	f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
-	b, _ := openBus(t, func(t *testing.T) machine { return machine{m: f, c: f.clock, kill: f.Kill} }, Options{})
+	b, _ := openOwn(t, func(t *testing.T) machine { return machine{m: f, c: f.clock, kill: f.Kill} }, Options{})
 	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
 		return []msg.Message{&msg.Verdict{Allow: false, Cause: "", Expectation: "e", Remedy: "r"}}, nil
 	})
@@ -753,7 +771,7 @@ func (c waitConn) Request(subject string, data []byte, timeout time.Duration) ([
 // The wait that contracts.cue declares for a request holds on each way it takes: the module host asks the hub, and the
 // hub asks a responder in the module host.
 func TestTheModuleHostWaitsAsTheContractSays(t *testing.T) {
-	b, _ := openBus(t, func(t *testing.T) machine {
+	b, _ := openOwn(t, func(t *testing.T) machine {
 		f := NewFake(clock.NewFake(time.Date(2026, 12, 13, 22, 0, 0, 0, time.UTC)))
 		return machine{m: f, c: f.clock, kill: f.Kill}
 	}, Options{})
