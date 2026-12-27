@@ -72,7 +72,7 @@ func run(env map[string]string) int {
 	}
 	dir := statedir.Run(env, runtime.GOOS, os.UserCacheDir, os.TempDir())
 	start := self()
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, Untie: programs.Untie, // the module host serves it
 		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, nil)
 	doors := hub.Doors{Files: files.Private, Process: programs.Process{}, Clock: clock.Real{},
 		Lock: osdoor.Real{}.TryLock, Procs: door,

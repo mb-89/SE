@@ -7,7 +7,26 @@ import (
 	"os/exec"
 	"strings"
 	"syscall"
+	"unsafe"
+
+	"golang.org/x/sys/windows"
 )
+
+// Untie frees the socket f from the program that had it. Windows ties a socket to the I/O port of the program that opens
+// it, for as long as any program has a handle on it, and no other program can open it then. Go unties only what this
+// program tied, so a program that crashed leaves its socket tied.
+func Untie(f *os.File) { untie(windows.Handle(f.Fd())) }
+
+// untie does what Go does for its own handles (internal/poll, DisassociateIOCP): it sets no I/O port. An error stays
+// untold: a handle that was not tied may give one, and who opens the socket sees whether it is free.
+func untie(h windows.Handle) {
+	var none struct { // FILE_COMPLETION_INFORMATION
+		port windows.Handle
+		key  uintptr
+	}
+	_ = windows.NtSetInformationFile(h, new(windows.IO_STATUS_BLOCK), (*byte)(unsafe.Pointer(&none)), uint32(unsafe.Sizeof(none)),
+		windows.FileReplaceCompletionInformation)
+}
 
 // noWindow starts the starter with no console window.
 const noWindow = 0x08000000
@@ -58,8 +77,10 @@ func pass(run *exec.Cmd, f *os.File) int {
 	return int(h)
 }
 
-// inherited gives the handle of the starter, closed to the children of this program.
+// inherited gives the handle of the starter, closed to the children of this program. A program that had it before may have
+// left it tied.
 func inherited(h int) *os.File {
+	untie(windows.Handle(h))
 	syscall.CloseOnExec(syscall.Handle(h))
 	return os.NewFile(uintptr(h), "inherited")
 }

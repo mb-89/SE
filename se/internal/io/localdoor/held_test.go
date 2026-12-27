@@ -1,16 +1,19 @@
 package localdoor
 
 import (
+	"errors"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/msg"
 )
 
 // started is a program that the fake starter runs: the socket it got, and its end.
@@ -239,40 +242,147 @@ func TestTheSocketOutlastsASlowHandover(t *testing.T) {
 	}
 }
 
-// MOD1.12: on Windows a socket stays tied to a program that crashed, and no other program can serve it. The hub then opens
-// a new one on the same port before it starts the next program.
-func TestACrashThatTiesTheSocketGetsANewOne(t *testing.T) {
-	got := make(chan started, 2)
-	env := map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}
-	h := Hold(&Held{Env: env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true },
-		Modules: func(door *os.File) sio.Procs { return starter{door, got} }}, nil)
-	h.ties = true
-	again := func(int, string) { // as the supervisor does: it starts the next program in the word of the end
-		if _, err := h.Start("se", nil, nil, func(int, string) {}); err != nil {
-			t.Error(err)
+// port stands in for what Windows keeps of a socket: the program to whose I/O port it is tied, "" for none. A tied socket
+// opens in no other program, also when its program has ended. Go ties a socket that it opens, and ties it again when it
+// takes a handle on it (net.TCPListener.File).
+type port struct {
+	mu sync.Mutex
+	to string
+}
+
+func (p *port) tie(to string) { p.mu.Lock(); p.to = to; p.mu.Unlock() }
+
+func (p *port) untie(*os.File) { p.tie("") }
+
+// opener opens a socket as the program by does.
+func (p *port) opener(by string) func(*os.File) (net.Listener, error) {
+	return func(f *os.File) (net.Listener, error) {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.to != "" && p.to != by {
+			return nil, errors.New("the socket is tied to " + p.to)
 		}
+		p.to = by
+		return net.FileListener(f)
 	}
-	if _, err := h.Start("se", nil, nil, again); err != nil {
-		t.Fatal(err)
+}
+
+// heldRig is a hub whose door is on a socket that ties as on Windows.
+type heldRig struct {
+	t    *testing.T
+	port port
+	h    *Held
+	env  map[string]string
+	got  chan started
+}
+
+func newHeldRig(t *testing.T, untie func(*port) func(*os.File)) *heldRig {
+	t.Helper()
+	r := &heldRig{t: t, env: map[string]string{HubDirEnv: filepath.ToSlash(t.TempDir())}, got: make(chan started, 1)}
+	r.h = Hold(&Held{Env: r.env, Write: files.WritePrivate, Runs: func(map[string]string) bool { return true }, Untie: untie(&r.port),
+		Modules: func(door *os.File) sio.Procs {
+			if r.port.to == "the hub" { // a start asks for the number of the handle, and Go unties what this program tied
+				r.port.tie("")
+			}
+			return starter{door, r.got}
+		}}, nil)
+	r.h.socket.open = r.port.opener("the hub")
+	t.Cleanup(func() {
+		if f := r.h.Take(); f != nil {
+			_ = f.Close()
+		}
+	})
+	return r
+}
+
+// program starts a program that serves the door as by. stop ends it in order, crash at once.
+func (r *heldRig) program(by string) (stop, crash func()) {
+	r.t.Helper()
+	if _, err := r.h.Start("se", nil, nil, func(int, string) {}); err != nil {
+		r.t.Fatal(err)
 	}
-	first := <-got
-	first.exited(2, "it crashed")
-	second := <-got
-	if second.door == nil || second.door == first.door {
-		t.Fatalf("the next program got the socket %v; want a new one", second.door)
-	}
-	stop := second.serve(t, env, "second")
-	defer stop()
-	b, err := os.ReadFile(filepath.Join(env[HubDirEnv], "hook.json"))
+	p := <-r.got
+	d, err := copyOf(p.door)
 	if err != nil {
-		t.Fatal(err)
+		r.t.Fatal(err)
+	}
+	s := &Socket{File: d, open: r.port.opener(by), untie: r.port.untie}
+	end, err := OpenReal(r.env, s, files.WritePrivate, map[string]Route{"hook": func(string, []byte, func(string) string) []byte {
+		return []byte(strconv.Quote(by))
+	}}, nil, func(m *msg.Refusal) { r.t.Errorf("%s has no door: %s", by, m.Cause) })
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	return func() { end(); r.port.tie(by); s.Free(); p.exited(0, "") },
+		func() { end(); r.port.tie(by); _ = s.File.Close(); p.exited(2, "it crashed") }
+}
+
+// hook posts a hook and gives the channel of its answer.
+func (r *heldRig) hook() chan string {
+	r.t.Helper()
+	b, err := os.ReadFile(filepath.Join(r.env[HubDirEnv], "hook.json"))
+	if err != nil {
+		r.t.Fatal(err)
 	}
 	c, err := Decode(b)
 	if err != nil {
-		t.Fatal(err)
+		r.t.Fatal(err)
 	}
-	if a, err := hookTo(c); err != nil || a != `"second"` {
-		t.Errorf("a hook after the crash: %q %v; want the answer of the second", a, err)
+	out := make(chan string, 1)
+	go func() {
+		a, err := hookTo(c)
+		if err != nil {
+			a = err.Error()
+		}
+		out <- a
+	}()
+	return out
+}
+
+// MOD1.12: a door that ends in order leaves its socket untied, so the next program serves the hook that waits in it. Go
+// does this by itself, with no call that only Windows has.
+func TestADoorThatEndsUntiesItsSocket(t *testing.T) {
+	r := newHeldRig(t, func(*port) func(*os.File) { return func(*os.File) {} })
+	stop, _ := r.program("first")
+	stop()
+	waits := r.hook()
+	time.Sleep(50 * time.Millisecond)
+	stop, _ = r.program("second")
+	defer stop()
+	if a := <-waits; a != `"second"` {
+		t.Errorf("a hook between two doors: %s; want the answer of the second", a)
+	}
+}
+
+// MOD1.12: a program that crashes leaves the socket tied. The hub unties it, and the hook that waits gets its answer.
+func TestTheHubUntiesTheSocketOfACrash(t *testing.T) {
+	r := newHeldRig(t, func(p *port) func(*os.File) { return p.untie })
+	_, crash := r.program("first")
+	crash()
+	waits := r.hook()
+	time.Sleep(50 * time.Millisecond)
+	stop, _ := r.program("second")
+	defer stop()
+	if a := <-waits; a != `"second"` {
+		t.Errorf("a hook after a crash: %s; want the answer of the second", a)
+	}
+}
+
+// MOD1.12: a socket that stays tied is of no use. The hub opens a new one on the same port, so the door comes back.
+func TestASocketThatStaysTiedGivesWayToANewOne(t *testing.T) {
+	r := newHeldRig(t, func(*port) func(*os.File) { return func(*os.File) {} })
+	_, crash := r.program("first")
+	crash()
+	r.h.socket.open = func(*os.File) (net.Listener, error) { // the new socket has no tie
+		if r.port.to != "" {
+			defer r.port.tie("")
+		}
+		return nil, errors.New("tied")
+	}
+	stop, _ := r.program("second")
+	defer stop()
+	if a := <-r.hook(); a != `"second"` {
+		t.Errorf("a hook after a crash: %s; want the answer of the second", a)
 	}
 }
 

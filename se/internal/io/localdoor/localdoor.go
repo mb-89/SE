@@ -383,11 +383,19 @@ type Socket struct {
 	File *os.File // from the one who holds it until the door opens, and this door's own once it has ended; nil: none
 	port atomic.Int32
 	open func(*os.File) (net.Listener, error) // nil: net.FileListener
+	// untie frees File from this program, on Windows; nil: Fd does it.
+	untie func(*os.File)
 }
 
-// Free lets the socket go.
+// Free lets the socket go. Another program can hold it too, and opens it next. On Windows it is tied to this program until
+// Go unties it, and it would stay tied after this program ended.
 func (s *Socket) Free() {
 	if s.File != nil {
+		if s.untie != nil {
+			s.untie(s.File)
+		} else {
+			s.File.Fd()
+		}
 		_ = s.File.Close()
 		s.File = nil
 	}

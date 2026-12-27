@@ -2,6 +2,7 @@ package part
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 	"time"
 
@@ -123,6 +124,39 @@ func TestBandPartSkipsAForeignProject(t *testing.T) {
 		c.Advance(Look)
 	}
 	fs.none(t, "a foreign project")
+}
+
+// A folder that is deleted while the part looks stays deleted: the feed does not make it again.
+func TestTheBandMakesNoDeletedFolderAgain(t *testing.T) {
+	c := clock.NewFake(time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC))
+	owned := resolve.BuiltinTable()
+	top := t.TempDir() + "/proj"
+	fs := files.Real{Root: top, Rules: files.Rules{Owners: files.Owners(owned.Owners), Local: owned.Local}, Clock: clock.Real{}}
+	if err := os.Mkdir(top, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(top+"/se.yaml", []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	looked := make(chan bool, 8)
+	notes := func(string) func() statusbar.Notes {
+		return func() statusbar.Notes { // the look has seen the project; the person deletes it now
+			if err := os.RemoveAll(top); err != nil {
+				t.Error(err)
+			}
+			return statusbar.Notes{}
+		}
+	}
+	stop := feeder(c, notes, feedOf(fs), func(string, statusbar.Feed) error { looked <- true; return nil })(top, busHub{bus(t)})
+	defer stop()
+	select {
+	case <-looked:
+	case <-time.After(2 * time.Second): // hang safety
+		t.Fatal("no look")
+	}
+	if _, err := os.Stat(top); !os.IsNotExist(err) {
+		t.Errorf("the deleted folder is there again (%v)", err)
+	}
 }
 
 // A project that leaves SE (its se.yaml goes, story 4) loses its feed, and gets one again when it comes back.

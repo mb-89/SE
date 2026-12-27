@@ -92,13 +92,24 @@ func feedOf(fs sio.Files) func(top string) (statusbar.Files, bool) {
 	return func(string) (statusbar.Files, bool) {
 		if sio.IsProject(fs) {
 			left = false
-			return fs, true
+			return ofProject{fs}, true
 		}
 		if !left {
 			left = fs.Remove(statusbar.File, statusbar.Instance) == nil
 		}
 		return nil, false
 	}
+}
+
+// ofProject is the feed's files port of a project. A look takes a moment, and the person may delete the project in it: a
+// write asks again, for it would make the folder anew.
+type ofProject struct{ sio.Files }
+
+func (f ofProject) Write(p string, data []byte, by string) error {
+	if !sio.IsProject(f.Files) {
+		return sio.ErrNotFound
+	}
+	return f.Files.Write(p, data, by)
 }
 
 // feeder gives the starter of the band part: for the workspace at top it keeps the feed of files(top) right on the clock

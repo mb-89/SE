@@ -62,6 +62,11 @@ func taker() {
 			said := fmt.Sprint(err)
 			if err == nil {
 				said = ln.Addr().String()
+				if os.Getenv(asEnv) == "takes" { // the caller that waits in the socket
+					_ = ln.(*net.TCPListener).SetDeadline(time.Now().Add(5 * time.Second)) // a hang guard only
+					_, err = ln.Accept()
+					said += fmt.Sprint(" with a caller, error ", err)
+				}
 			}
 			_ = os.WriteFile(to, []byte(said+" "+os.Getenv(doorEnv)), 0o600)
 			os.Exit(0)
@@ -201,4 +206,42 @@ func TestAModuleProgramGetsTheDoor(t *testing.T) {
 			t.Errorf("start %d: the program has the socket %q; want %s, and no variable that a child would read", i+1, got, ln.Addr())
 		}
 	}
+}
+
+// MOD1.12: a program that ends without a word leaves the socket whole: the call that comes before the next program starts
+// waits in it, and the next program takes it. On Windows the socket is still tied to the first program then.
+func TestACallerWaitsForTheNextModuleProgram(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	door, err := ln.(*net.TCPListener).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer door.Close()
+	a := ln.Addr().String()
+	_ = ln.Close() // only door holds the port, as in the hub
+	run := func(as, want string) {
+		t.Helper()
+		to, end := filepath.Join(t.TempDir(), "said"), make(chan int, 1)
+		if _, err := (Modules{Door: door}).Start(os.Args[0], nil, map[string]string{takerEnv: to, asEnv: as}, func(code int, _ string) { end <- code }); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case <-end:
+		case <-time.After(20 * time.Second): // a hang guard only
+			t.Fatal("the module program does not end")
+		}
+		if got, _ := os.ReadFile(to); string(got) != want+" " {
+			t.Errorf("the program says %q; want %q", got, want)
+		}
+	}
+	run("", a)
+	caller, err := net.DialTimeout("tcp", a, time.Second)
+	if err != nil {
+		t.Fatalf("a call between two programs: %v; want it to wait", err)
+	}
+	defer caller.Close()
+	run("takes", a+" with a caller, error <nil>")
 }

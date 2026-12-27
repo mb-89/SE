@@ -225,9 +225,9 @@ func daemonParts(env map[string]string, keeps func(hub.Part) hub.Part) []hub.Par
 // serveHub runs the machine's hub daemon until a signal ends it or it stands idle (hub.IdleStop). It is not a tool
 // of the registry: se starts it, detached, on first use.
 func serveHub(env map[string]string) int {
-	start, runs := self(), programs.Process{}.Stamp()                                                       // first: a new install can take the file at any time
-	b, handle, _ := programs.Process{}.Left()                                                               // what the daemon left whose place this one takes (hub.HandsOver)
-	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, // the module host serves it
+	start, runs := self(), programs.Process{}.Stamp()                                                                              // first: a new install can take the file at any time
+	b, handle, _ := programs.Process{}.Left()                                                                                      // what the daemon left whose place this one takes (hub.HandsOver)
+	door := localdoor.Hold(&localdoor.Held{Env: env, Write: files.WritePrivate, Modules: programs.WithDoor, Untie: programs.Untie, // the module host serves it
 		Runs: func(env map[string]string) bool { return env[module.NameEnv] == module.HostName }}, handle)
 	left := hub.LeftOf(b, env)
 	osdoor.Real{}.Forget(hub.WhyEnv) // told once: no child of this daemon tells it again

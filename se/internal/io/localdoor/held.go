@@ -2,7 +2,6 @@ package localdoor
 
 import (
 	"os"
-	"runtime"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -21,17 +20,18 @@ type Held struct {
 	Modules func(door *os.File) sio.Procs
 	// Runs says of the variables of a program that the hub starts whether it runs the door.
 	Runs func(env map[string]string) bool
+	// Untie frees the socket from the program that had it (programs.Untie).
+	Untie func(door *os.File)
 
 	mu     sync.Mutex
 	socket Socket
-	ties   bool // a program that crashes keeps the socket tied to itself (Windows)
 	again  bool // the door had a socket before: it keeps its port and token
 	starts int
 }
 
 // Hold gives h with the socket of the last hub, nil: none.
 func Hold(h *Held, file *os.File) *Held {
-	h.socket.File, h.again, h.ties = file, file != nil, runtime.GOOS == "windows"
+	h.socket.File, h.again = file, file != nil
 	return h
 }
 
@@ -52,11 +52,8 @@ func (h *Held) Start(program string, args []string, env map[string]string, exite
 	var killed atomic.Bool
 	p, err := h.Modules(f).Start(program, args, env, func(code int, text string) {
 		wait := awayFor
-		switch {
-		case killed.Load():
+		if killed.Load() {
 			wait = handFor
-		case h.ties && code != 0:
-			h.free(n) // the next program gets a new socket on the same port
 		}
 		go func() {
 			<-clock.Real{}.After(wait)
@@ -91,19 +88,21 @@ func (p held) Kill() {
 	p.Proc.Kill()
 }
 
-// open gives the socket, which it opens when none is open, and the number of the start. nil: it does not open, and the
-// door finds out why.
+// open gives the socket, and the number of the start. It frees the socket from the last program and opens it once here: one
+// that no program can use gives way to a new one, which only the hub can open, for it holds the port. nil: it does not
+// open, and the door finds out why.
 func (h *Held) open() (*os.File, int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.starts++
-	if h.starts == 1 || h.socket.File == nil { // at the first start hook.json may name another port than the last hub had
-		x := onMachine(h.Env, &h.socket, h.Write)
-		x.Again = h.again
-		if ln, _, err := x.socket(); err == nil {
-			_ = ln.Close() // its handle stays, as socket.File
-			h.again = true
-		}
+	if h.socket.File != nil && h.Untie != nil {
+		h.Untie(h.socket.File)
+	}
+	x := onMachine(h.Env, &h.socket, h.Write)
+	x.Again = h.again
+	if ln, _, err := x.socket(); err == nil {
+		_ = ln.Close() // its handle stays, as socket.File
+		h.again = true
 	}
 	return h.socket.File, h.starts
 }

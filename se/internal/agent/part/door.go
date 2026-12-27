@@ -97,7 +97,7 @@ func (c Commands) openDoor(h module.Host, socket *localdoor.Socket, above *statu
 		if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 			return p, true
 		}
-		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
+		p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: ofProject{fs}, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 		p.Guide = &agent.Guide{}
 		p.Prompt = func(chat, prompt string) (string, bool) { return c.Prompt(x, chat, prompt) }
 		mu.Lock()

@@ -8,6 +8,9 @@ import (
 	"syscall"
 )
 
+// Untie does nothing here: only Windows ties a socket to a program.
+func Untie(*os.File) {}
+
 // detached makes the daemon lead a session of its own, so the end of its starter's group leaves it standing.
 // Ported from quackitect src/index/detach_unix.go.
 func detached(run *exec.Cmd) *exec.Cmd {
