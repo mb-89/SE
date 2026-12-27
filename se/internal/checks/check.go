@@ -684,7 +684,7 @@ func lineOf(b []byte, s string) int {
 }
 
 // summary is the answer of a run: a count that lacks rules says so in the same line, for a caller may read no other.
-// CI reads the count from this line (check.yml).
+// CI reads the count from this line (battery.yml).
 func (r Result) summary() string {
 	n := 0
 	for _, m := range r.Missed {
