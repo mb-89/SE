@@ -254,11 +254,11 @@ func TestTheAgentOwnsItsWork(t *testing.T) {
 	flat := func(s string) string { return strings.Join(strings.Fields(s), " ") }
 	for _, want := range []string{
 		"When the person asks a question, the first sentence of your answer answers it",
-		"What you can do with a tool, you do",
-		"Ask the person only for what no tool and no record gives: a decision, an access, a fact",
-		"When work was interrupted, go on with it from its last commit, step or issue",
+		"What you can do with a tool, you do. Never tell the person to do it",
+		"Ask the person only for what no tool and no record gives: a decision, an access, a fact. What is hard to undo still needs their word",
+		"When work was interrupted, go on with it from its last commit, step or issue. Do not leave it parked",
 		"Start no session, no worker and no other work that the person did not ask for",
-		"say in one or two sentences what happened and why. Repair the cause, and say what you changed",
+		"say in one or two sentences what happened and why. Repair the cause, and say what you changed. When you cannot, name the cause and the one thing you need. Do not apologise, and never blame the model",
 		"or two rules of the project differ, ask the person before you act on it",
 		// These stood there before.
 		"`se push` checks the committed work and pushes it to the remote",
@@ -266,6 +266,7 @@ func TestTheAgentOwnsItsWork(t *testing.T) {
 		"When the person corrects you, follow it for the rest of the session",
 		"Keep a correction of the person at once with `se note",
 		"name exactly one thing",
+		"Where a rule of the project is unclear, ask",
 	} {
 		if n := strings.Count(flat(string(b)), want); n != 1 {
 			t.Errorf("the agent file says %q %d times; want once", want, n)
