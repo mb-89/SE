@@ -9,6 +9,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/testkit/fivesteps"
 )
 
@@ -33,8 +34,29 @@ uses: {
 	seed("ch1/a/a.md", "# Vision\n\nA rig that tests brakes.\n")
 	x.Env["SE_CHAT"] = "c1"
 	x.Harness = harness.NewFake(nil)
+	x.Hub = &hears{}
 	return x, tree, g
 }
+
+// hears is SE's server that finds the message typed in the session; "" for none.
+type hears struct {
+	sio.HubPort
+	typed string
+	ask   *msg.Request
+}
+
+func (h *hears) Port(string) (sio.HubPort, error) { return h, nil }
+func (h *hears) Close()                           {}
+func (h *hears) Call(_ string, ask msg.Message) ([]msg.Message, error) {
+	h.ask = ask.(*msg.Request)
+	if named, _ := h.ask.Args["words"].(string); h.typed != "" && named == h.typed {
+		return []msg.Message{&msg.Answer{Text: "typed: " + h.typed}}, nil
+	}
+	return []msg.Message{&msg.Answer{Text: "Is it right?", NeedsPerson: true, Lines: []string{"nobody said so"}}}, nil
+}
+
+// types makes the person type the words.
+func types(x sio.IO, words string) { x.Hub.(*hears).typed = words }
 
 // serves: F8.c
 // A step up to the chapter of the setting ends only with the yes of the person, and a step that needs none takes none.
@@ -49,13 +71,31 @@ func TestAStepWithThePersonNeedsTheirYes(t *testing.T) {
 	}
 	a := CommitStep(x, "1.1")
 	refused(a, "step 1.1 waits for the yes of the person")
-	if !strings.Contains(a.Note.Remedy, `se 1.1 --decided "<what>" --yes "<their words>"`) {
+	if !strings.Contains(a.Note.Remedy, `se 1.1 --decided "<what>" --yes "<their whole message>"`) {
 		t.Errorf("the remedy: %q", a.Note.Remedy)
 	}
 	if _, err := x.Files.Read("docs/gates/decided-1.1.md"); err == nil {
 		t.Error("a refusal wrote a decision")
 	}
 	refused(StepCmd(x, []string{"done", "1.1", "--reason", "it holds"}), "")
+	// The agent's word that the person said it is not enough: SE looks for it, and gives the question.
+	a = CommitStep(x, "1.1", Ending{Said: []Decision{{What: "the vision", Words: "good, take it"}}})
+	refused(a, "waits for the yes of the person; nothing committed: nobody said so")
+	if !strings.HasSuffix(a.Note.Remedy, "The question: Is it right?") || !strings.Contains(a.Note.Remedy, "in a terminal of their own") {
+		t.Errorf("the remedy: %q", a.Note.Remedy)
+	}
+	refused(CommitStep(x, "1.1", Ending{Said: []Decision{{What: "a", Words: "good"}, {What: "b", Words: "yes"}}}), "different words")
+	was1 := x.Hub.(*hears).ask.Args["output"]
+	_ = tree.Seed("ch1/a/a.md", []byte("# Vision\n\nA rig that tests new brakes.\n"))
+	CommitStep(x, "1.1")
+	if ask := x.Hub.(*hears).ask; ask.Args["output"] == was1 || ask.Session != "c1" {
+		t.Errorf("the request does not say which output or session: %+v", ask)
+	}
+	hub := x.Hub
+	x.Hub = nil
+	refused(CommitStep(x, "1.1", Ending{Said: []Decision{{What: "the vision", Words: "good, take it"}}}), "server does not run")
+	x.Hub = hub
+	types(x, "good, take it")
 	if a := CommitStep(x, "1.1", Ending{Said: []Decision{{What: "the vision", Words: "good, take it"}}}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
@@ -76,7 +116,8 @@ func TestAStepWithThePersonNeedsTheirYes(t *testing.T) {
 // The words of the person, the time and who wrote them down stand in the commit of the step. A step that ends again needs a new yes, and the old rows stay.
 func TestTheYesStandsInTheCommitOfTheStep(t *testing.T) {
 	x, tree, g := withPerson(t)
-	said := []Decision{{What: "the vision | its name", Words: "good,\ntake it"}, {What: "the unit", Words: "bar"}}
+	types(x, "good,\ntake | it")
+	said := []Decision{{What: "the vision | its name", Words: "good,\ntake | it"}, {What: "the unit", Words: "good,\ntake | it"}}
 	if a := CommitStep(x, "1.1", Ending{Said: said}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
@@ -85,7 +126,7 @@ func TestTheYesStandsInTheCommitOfTheStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	ds, err := Decided(x, model[0])
-	if err != nil || len(ds) != 2 || ds[0].What != "the vision | its name" || ds[0].Words != "good, take it" || ds[1].Words != "bar" ||
+	if err != nil || len(ds) != 2 || ds[0].What != "the vision | its name" || ds[0].Words != "typed: good, take | it" || ds[1].What != "the unit" ||
 		!strings.HasPrefix(ds[0].By, "session:") || !strings.HasSuffix(ds[0].At, "Z") {
 		t.Errorf("%+v, %v", ds, err)
 	}
@@ -150,6 +191,7 @@ uses: {
 		t.Fatalf("%v; green %v, next %v", err, st.Green, st.Next)
 	}
 	_ = tree.Seed("ch1/a/a.md", []byte("# Vision\n\nA rig that tests all brakes.\n"))
+	types(x, "yes, keep it")
 	said := Ending{Said: []Decision{{What: "it still holds", Words: "yes, keep it"}}}
 	if a := CommitStep(x, "1.1", said); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
@@ -172,5 +214,40 @@ uses: {
 	}
 	if a := StepCmd(x, []string{"done", "1.2", "--reason", "a squash took its mark"}); a.Kind != cli.Done {
 		t.Errorf("the yes to this text does not count: %+v", a)
+	}
+	// A yes is for the text and the inputs that the person saw: no old one counts after a change of an input, nor for a text that
+	// a squash brought together with the file of the decisions.
+	_ = tree.Seed("ch1/a/a.md", []byte("# Vision\n\nA rig that tests no brakes.\n"))
+	if a := CommitStep(x, "1.1", said); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if a := StepCmd(x, []string{"done", "1.2", "--reason", "it holds"}); a.Kind != cli.Refusal {
+		t.Errorf("an old yes counts after a change of the input: %+v", a)
+	}
+	row, _ := x.Files.Read("docs/gates/decided-1.1.md")
+	_ = tree.Seed("docs/gates/decided-1.1.md", append(row, '\n'))
+	_ = tree.Seed("ch1/a/a.md", []byte("a text that nobody saw\n"))
+	if _, err := g.Commit("a squash", nil, []string{"docs/gates/decided-1.1.md", "ch1/a/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := StepCmd(x, []string{"done", "1.1", "--reason", "it holds"}); a.Kind != cli.Refusal {
+		t.Errorf("an old yes counts for a new text: %+v", a)
+	}
+	if a := CommitStep(x, "1.1", said); a.Kind != cli.Done {
+		t.Errorf("a text that Git committed takes no yes: %+v", a)
+	}
+}
+
+// What the person types goes into the repository: a token and an address in it do not.
+func TestNoSecretInADecision(t *testing.T) {
+	x, _, _ := withPerson(t)
+	words := "good, my key is ghp_0123456789abcdefghijABCDEFGHIJ012345 for the test"
+	types(x, words)
+	if a := CommitStep(x, "1.1", Ending{Said: []Decision{{What: "the vision", Words: words}}}); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	b, err := x.Files.Read("docs/gates/decided-1.1.md")
+	if err != nil || strings.Contains(string(b), "ghp_0123") || !strings.Contains(string(b), "good, my key is ") {
+		t.Errorf("%v\n%s", err, b)
 	}
 }

@@ -432,6 +432,7 @@ ports:
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
   renew: {port: answer request answer, name: cfg/renew}
+  word: {port: answer request answer, name: step/word}
   guard: {port: call action verdict, name: guard/check}
   log: {port: call log answer, name: log/append}
 

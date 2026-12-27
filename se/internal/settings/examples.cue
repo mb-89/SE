@@ -108,6 +108,13 @@ package msg
 	}
 }
 
+#requests: "step/word": {
+	examples: "nobody answered yet": {
+		ask: {args: {step: "1.1", label: "1.1 Vision", output: "9f2c"}, actor: "agent", session: "s-1"}
+		answer: {text: "Is step 1.1 Vision of SE right as you see it here? SE keeps your next message as your answer.", needs_person: true}
+	}
+}
+
 #requests: "cfg/renew": {
 	commands: ["cfg renew"]
 	examples: "no old key": {

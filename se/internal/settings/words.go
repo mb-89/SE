@@ -79,6 +79,8 @@ type spoken struct {
 	pending   []heard // the prompts since the last tool call: nobody knows yet who sent them
 	questions []*question
 	used      map[int]bool // the numbers of this chat: none comes twice while another is free
+	asks      []*ask       // the questions for steps (steps.go)
+	last      *newest      // the newest message of the person
 	doubt     string       // why the last message of the person is no answer, where that helps them
 }
 
@@ -87,6 +89,7 @@ type heard struct {
 	text, record string
 	from         int64
 	shown        []*question // the questions that had gone out by then
+	to           *ask        // the question for a step that ended the last message of the agent
 }
 
 // line is a row of the record with its place.
@@ -144,6 +147,11 @@ func (w *Words) Hear(chat, cwd, record, prompt string) {
 			h.shown = append(h.shown, q)
 		}
 	}
+	for _, a := range s.asks {
+		if a.out {
+			h.to = a
+		}
+	}
 	s.pending = append(s.pending, h)
 }
 
@@ -156,6 +164,9 @@ func (w *Words) Final(chat, text string) {
 	defer w.mu.Unlock()
 	for _, q := range w.chat(chat).questions {
 		q.shown = q.shown || strings.TrimSpace(text) == q.text
+	}
+	for _, a := range w.chat(chat).asks {
+		a.out = strings.HasSuffix(strings.TrimSpace(text), a.text)
 	}
 }
 
@@ -186,6 +197,10 @@ func (w *Words) Look(chat string) {
 		for _, q := range s.questions { // the last word of the person counts
 			q.answer = nil
 		}
+		s.last = &newest{text: h.text, who: who, to: h.to}
+		if who == person && h.to != nil {
+			s.last.at = answered(ls, n, h, func(text string) bool { return strings.HasSuffix(text, h.to.text) }, 0)
+		}
 		number, yes := agrees(h.text)
 		switch {
 		case !yes:
@@ -201,7 +216,7 @@ func (w *Words) Look(chat string) {
 		default:
 			for _, q := range h.shown {
 				if q.number == number {
-					q.answer, q.words = answered(ls, n, h, q), h.text
+					q.answer, q.words = answered(ls, n, h, func(text string) bool { return text == q.text }, q.number), h.text
 				}
 			}
 		}
@@ -271,10 +286,10 @@ func (w *Words) find(chat string, h heard, same int) (sender, []line, int) {
 	return unsure, nil, 0
 }
 
-// answered gives the place of the answer h at the row n to the question q; nil when the record does not show the
-// question before the answer, or shows its number in other words of the agent after it. An answer can wait in the queue: then
+// answered gives the place of the answer h at the row n to the question that asks knows; nil when the record does not show the
+// question before the answer, or shows its number (0: it has none) in other words of the agent after it. An answer can wait in the queue: then
 // its place is there.
-func answered(ls []line, n int, h heard, q *question) *place {
+func answered(ls []line, n int, h heard, asks func(text string) bool, number int) *place {
 	from := ls[n].at
 	mine := func(l line) bool { return l.waiting() == h.text }
 	waits, left := inQueue(ls[:n], ls[n].at)
@@ -291,9 +306,9 @@ func answered(ls []line, n int, h heard, q *question) *place {
 	for _, l := range ls[:n] {
 		switch {
 		case l.at >= from || l.Type != "assistant" || l.Side:
-		case strings.TrimSpace(strings.Join(blocks(l.Message.Content), "\n")) == q.text:
+		case asks(strings.TrimSpace(strings.Join(blocks(l.Message.Content), "\n"))):
 			asked = true
-		case l.names(q.number): // the number got another meaning since
+		case number > 0 && l.names(number): // the number got another meaning since
 			asked = false
 		}
 	}

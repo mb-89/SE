@@ -616,6 +616,14 @@ package msg
 	guarantee: #Answer & {text: =~"^renewed "}
 }
 
+#requests: "step/word": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "finds the words of the person that end a step: the newest message that they typed, when it answers SE's question for this output; without them it gives the question to send, and the reason"
+	assume: args: close({step: #Text, label: #Text, output: #Text, words?: #Text})
+	guarantee: #Answer & {text: #Text} // the words, or with needs_person the question; lines: why the words did not count
+}
+
 #requests: "help/ask": {
 	asks:     "request"
 	answers:  "answer"

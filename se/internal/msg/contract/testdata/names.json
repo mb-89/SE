@@ -391,5 +391,10 @@
     "Kind": "request",
     "Type": "request",
     "Answers": "answer"
+  },
+  "step/word": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
   }
 }

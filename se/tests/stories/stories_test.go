@@ -363,6 +363,55 @@ func TestStory31ChangeASettingByWord(t *testing.T) {
 	Walk(t, m, dir, "story-03.1-change-how-se-behaves")
 }
 
+// Story 3: a person ends a step of the first chapters with their own words. The agent is the stand-in: another session says the
+// same words first, and they end nothing.
+func TestStory3EndAStepByWord(t *testing.T) {
+	t.Parallel()
+	m := machine(t, false)
+	setups.Lock()
+	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+	setups.Unlock()
+	if code != 0 {
+		t.Fatalf("RUNME setup install: %d\n%s", code, out)
+	}
+	dir := folder(t, m, "p")
+	step := "package model\n\nuses: \"1.1\": #Step & {name: \"Vision\", tags: \"chapter-1\": true, owns: [\"ch1/vision/\"]}\n"
+	if out, code := m.Run(t, dir, "", "se", "new", "p"); code != 0 {
+		t.Fatalf("se new: %d\n%s", code, out)
+	}
+	if err := errors.Join(os.Mkdir(filepath.Join(dir, "process"), 0o755), os.WriteFile(filepath.Join(dir, "process", "steps.cue"), []byte(step), 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"git", "checkout", "-q", "-b", "work"}, {"git", "add", "-A"}, {"git", "commit", "-q", "-m", "the process"}} {
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
+	}
+	end := func(fails bool) Act {
+		return Act{Tool: "Bash", Input: map[string]any{"command": `se 1.1 --decided "the vision" --yes "good, take it"`}, Fails: fails}
+	}
+	const vision = "A rig that tests the brakes of a train.\n"
+	turns := []Turn{
+		{Person: "let's write the vision", Agent: []Act{
+			{Tool: "Write", Input: map[string]any{"file_path": "ch1/vision/v.md", "content": "# Vision\n\n" + vision}},
+			{Tool: "Bash", Input: map[string]any{"command": "se 1.1"}, Fails: true}, {Says: vision + "\n{question}"}}},
+		{Person: "good, take it", From: "peer", Agent: []Act{end(true), {Says: "Another session said so. I ask you:\n{question}"}}},
+		{Person: "Good - take it!", Agent: []Act{end(false), {Says: "The vision is done."}}},
+	}
+	a := newStandIn(t, m, dir, turns)
+	for i, turn := range turns {
+		a.Say(t, i+1, turn.Person)
+	}
+	a.End(t)
+	b, err := os.ReadFile(filepath.Join(dir, "docs", "gates", "decided-1.1.md"))
+	if err != nil || strings.Count(string(b), "| the vision | ") != 1 || !strings.Contains(string(b), "| the vision | Good - take it! | session:") {
+		t.Errorf("%v\n%s", err, b)
+	}
+	if out, _ := m.Run(t, dir, "", "git", "show", "--name-only", "--format=%s", "HEAD"); !strings.Contains(out, "step 1.1") || !strings.Contains(out, "docs/gates/decided-1.1.md") {
+		t.Errorf("the commit of the step: %s", out)
+	}
+}
+
 // Story 3.1 where a phone session stands: in a folder above five checkouts. The person types there, and the change lands in
 // the one SE project and nowhere else. With a second SE project the question names the one that is meant.
 func TestStory31AboveSeveralCheckouts(t *testing.T) {

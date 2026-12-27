@@ -2,10 +2,8 @@ package process
 
 import (
 	"errors"
-	"fmt"
 	"path"
 	"slices"
-	"strconv"
 	"testing/fstest"
 
 	sio "se/internal/io"
@@ -49,7 +47,7 @@ func WithPerson(f sio.Files) int {
 	}
 	es, _ := settings.ParseProject(b)
 	e, ok := es[WithKey]
-	if n, err := strconv.Atoi(fmt.Sprint(e.Value)); ok && err == nil {
+	if n, isInt := e.Value.(int); ok && isInt && n >= 0 && n <= 7 { // any other value is none, as for every setting
 		return n
 	}
 	return withPerson
@@ -58,19 +56,16 @@ func WithPerson(f sio.Files) int {
 // What ends a step.
 const (
 	EndGreen = "green" // its checks
-	EndYes   = "yes"   // a yes of the person in the session
-	EndGate  = "gate"  // the verdict in the report of the gate
+	EndYes   = "yes"   // the words of the person in the session
 )
 
 // End says what ends the step (F8.c). with is the last chapter whose every step is done with the person; after it the person ends
-// each kickoff and each step where they have a real choice (the tag asks). No other code decides it.
+// each kickoff, each gate and each step where they have a real choice (the tag asks). No other code decides it.
 func (u Use) End(with int) string {
 	switch {
 	case u.Chapter == 0 || slices.Contains(u.Tags, "package"): // the packages are issues and keep their own rules
 		return EndGreen
-	case u.Kind == "gate":
-		return EndGate
-	case u.Chapter <= with, u.Step == "Kickoff", slices.Contains(u.Tags, "asks"):
+	case u.Chapter <= with, u.Kind == "gate", u.Step == "Kickoff", slices.Contains(u.Tags, "asks"):
 		return EndYes
 	}
 	return EndGreen

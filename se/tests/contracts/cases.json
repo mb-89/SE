@@ -12264,6 +12264,30 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
+  "id": "CT.process.step/word.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "process step/word: Takes the answer of example \"nobody answered yet\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.process.step/word.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
   "id": "CT.process.steps/gates.1",
   "source": "se/internal/msg/contracts.cue",
   "text": "process steps/gates: Writes example \"gate 6 open\": the value holds a message that meets then and the invariant",
@@ -13908,6 +13932,54 @@
   "run": {
    "args": {
     "case": "CT.settings.settings/effective.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.step/word.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings step/word: Answers example \"nobody answered yet\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.step/word.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.step/word.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings step/word: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.step/word.2"
    },
    "call": "pending"
   },

@@ -10,7 +10,7 @@ import (
 
 // serves: F8.c
 // Each step of the full process has one end: a yes of the person in the session up to the chapter of the setting, and after it at
-// each kickoff and where the person has a real choice; the verdict at a gate; else its checks. The four packages of chapter 7 and the small process keep
+// each kickoff, each gate and where the person has a real choice; else its checks. The four packages of chapter 7 and the small process keep
 // their own rules.
 func TestWhoEndsAStep(t *testing.T) {
 	const (
@@ -26,9 +26,9 @@ func TestWhoEndsAStep(t *testing.T) {
 		yes       string
 		nYes, nGo int
 	}{
-		{4, first + " " + asks, 36, 17},
-		{0, asks + " 1.0 2.0 3.0 4.0 4.2 4.4", 14, 39},
-		{7, "", 49, 4},
+		{4, first + " " + asks + " " + gates, 43, 17},
+		{0, asks + " 1.0 2.0 3.0 4.0 4.2 4.4 " + gates, 21, 39},
+		{7, "", 56, 4},
 	} {
 		got := map[string][]string{}
 		for _, u := range uses {
@@ -37,8 +37,8 @@ func TestWhoEndsAStep(t *testing.T) {
 		for _, ids := range got {
 			slices.Sort(ids)
 		}
-		if len(got[EndYes]) != c.nYes || len(got[EndGreen]) != c.nGo || !slices.Equal(got[EndGate], want(gates)) || c.yes != "" && !slices.Equal(got[EndYes], want(c.yes)) {
-			t.Errorf("with %d: %d yes %v, %d green, gates %v", c.with, len(got[EndYes]), got[EndYes], len(got[EndGreen]), got[EndGate])
+		if len(got[EndYes]) != c.nYes || len(got[EndGreen]) != c.nGo || c.yes != "" && !slices.Equal(got[EndYes], want(c.yes)) {
+			t.Errorf("with %d: %d yes %v, %d green", c.with, len(got[EndYes]), got[EndYes], len(got[EndGreen]))
 		}
 		for _, id := range want(none) {
 			if c.with == 4 && !slices.Contains(got[EndGreen], id) {
@@ -55,7 +55,7 @@ func TestWhoEndsAStep(t *testing.T) {
 
 // The setting is the project's, and 4 when nobody set it.
 func TestWithPerson(t *testing.T) {
-	for text, want := range map[string]int{"project: {}\n": 4, "process.with-person: 0\n": 0, "process:\n  with-person: 6\n": 6} {
+	for text, want := range map[string]int{"project: {}\n": 4, "process.with-person: 0\n": 0, "process:\n  with-person: 6\n": 6, "process.with-person: \"2\"\n": 4, "process.with-person: 9\n": 4, "process.with-person: -1\n": 4} {
 		f := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
 		if err := f.Seed("se.yaml", []byte(text)); err != nil {
 			t.Fatal(err)

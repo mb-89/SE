@@ -643,8 +643,7 @@
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "step 1.1 waits for the yes of the person",
-    "--decided"
+    "step 1.1 waits for the yes of the person"
    ],
    "branch_log": {
     "work": [
@@ -698,27 +697,21 @@
    "cmd": "se 1.1 --decided \"the vision\" --yes \"good, take it\""
   },
   "want": {
-   "exit": 0,
-   "stdout_contains": [
-    "committed",
-    "step 1.1"
+   "exit": 2,
+   "stderr_contains": [
+    "step 1.1 waits for the yes of the person",
+    "in a terminal of their own"
    ],
-   "commit_files": {
-    "HEAD": {
-     "ch1/vision/v.md": true,
-     "docs/gates/decided-1.1.md": true
-    }
-   },
-   "files": {
-    "docs/gates/decided-1.1.md": [
-     "| the vision | good, take it |",
-     "session:"
+   "branch_log": {
+    "work": [
+     "the process"
     ]
    }
   },
   "status": "ready",
   "reqs": [
    "F8"
-  ]
+  ],
+  "note": "Here the agent names words that nobody typed, and they end nothing. TestStory3EndAStepByWord walks the way on the installed program: the person types them, and the step ends."
  }
 ]

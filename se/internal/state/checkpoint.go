@@ -73,7 +73,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if a := lead(x, step); a != nil {
 		return *a
 	}
-	if a := yes(step, end); a != nil {
+	if a := yes(x, step, &end); a != nil {
 		return *a
 	}
 	ran, a := runTests(x, step)
@@ -84,7 +84,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	file, undo, err := decide(x, step, end)
+	file, undo, err := decide(x, step, end, hash)
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write what the person decided ("+err.Error()+")", "run se "+step.ID+" again")
 	}
@@ -113,7 +113,7 @@ func CommitStep(x sio.IO, stepID string, with ...Ending) cli.Answer {
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
 	}
-	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
+	if step.Gate && step.End != process.EndYes && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
 		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
 			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
 	}
@@ -418,18 +418,22 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
+	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+	}
 	if step.End == process.EndYes {
-		ok, err := decidedThis(x, step)
+		seen, err := seenOf(wstate.InGit(x.VCS, x.Files), step, hash)
+		ok := false
+		if err == nil {
+			ok, err = decidedThis(x, step, seen)
+		}
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read what the person decided with step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 		}
 		if !ok {
-			return *yes(step, Ending{})
+			return *yes(x, step, &Ending{})
 		}
-	}
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
-	if err != nil {
-		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
 	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
 	if err != nil {

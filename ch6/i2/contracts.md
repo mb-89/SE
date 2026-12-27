@@ -644,7 +644,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### process (Process steps): 54 tests
+### process (Process steps): 55 tests
 
 - `checks/verdict`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -708,6 +708,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "a session setting" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
+- `step/word`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "nobody answered yet": the fake responder gives it; the caller does not fail
 - `steps/gates`
   - Writes example "gate 6 open": the value holds a message that meets then and the invariant
   - Writes example "the process view with CR-4": the value holds a message that meets then and the invariant
@@ -1158,7 +1161,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 39 tests
+### settings (Settings): 41 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1213,6 +1216,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Writes example "a session setting": the value holds a message that meets then and the invariant
   - Writes the default: with only the inputs of the default, the value equals the default
   - Writes within the invariant: the kit checks every message the instance writes
+- `step/word`
+  - Answers example "nobody answered yet": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
 ### log (Log): 7 tests
 

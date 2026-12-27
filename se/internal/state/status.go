@@ -229,7 +229,7 @@ func (st Status) Lines() []string {
 			lines = append(lines, w)
 		}
 	case st.Next != nil:
-		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()), "; ")}, st.Early...)
+		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()+withThem(*st.Next)), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
 	}
@@ -245,6 +245,14 @@ func (st Status) Lines() []string {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
 	}
 	return lines
+}
+
+// withThem marks a step that the person ends.
+func withThem(s Step) string {
+	if s.End == process.EndYes {
+		return " (done with the person)"
+	}
+	return ""
 }
 
 // withYou names the next step of a project of the flow when the person ends it: no worker of the flow takes it. "" for any other,

@@ -1,7 +1,13 @@
 package state
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"io/fs"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -9,16 +15,21 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/process"
+	"se/internal/settings"
+	wstate "se/internal/work/state"
 )
 
-// This file keeps the yes of the person that ends a step (F8.d). An agent brings the words, and SE writes who wrote them down and
-// when. So a row is no proof that the person said it. The person reads the rows before they pass the gate.
+// This file keeps the yes of the person that ends a step (F8.d). SE finds the words in the session itself: an agent only
+// names them. Whether they mean a yes, the agent decides. So the row keeps them, and the person can read it before they pass the gate.
 
 // Decision is one thing that the person decided with a step.
 type Decision struct {
 	What, Words string
 	By, At      string // SE writes them: "session:<id>" or "terminal", and the time
+	Seen        string // the text and the inputs that they saw, as a hash (seenOf)
 }
 
 // Ending is what the end of a step takes along.
@@ -28,12 +39,12 @@ type Ending struct {
 }
 
 const (
-	decidedHead = "# Decided with the person\n\n| Decided | Their words | By | When |\n| --- | --- | --- | --- |\n"
+	decidedHead = "# Decided with the person\n\n| Decided | Their words | By | When | Of the text |\n| --- | --- | --- | --- | --- |\n"
 	decidedRow  = "| "
 )
 
 // decidedPath is the file of the decisions of the step s, beside the notes of its gate: SE writes no file of an output.
-func decidedPath(s Step) string { return GateNotes + "decided-" + s.ID + ".md" }
+func decidedPath(s Step) string { return wstate.DecidedFiles + s.ID + ".md" }
 
 // Decided gives what the person decided with the step s, oldest first.
 func Decided(x sio.IO, s Step) ([]Decision, error) {
@@ -45,8 +56,7 @@ func Decided(x sio.IO, s Step) ([]Decision, error) {
 		return nil, err
 	}
 	var out []Decision
-	_, rows, _ := strings.Cut(strings.ReplaceAll(string(b), "\r\n", "\n"), "| --- |\n")
-	for _, l := range strings.Split(rows, "\n") {
+	for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
 		if !strings.HasPrefix(l, decidedRow) {
 			continue
 		}
@@ -54,62 +64,165 @@ func Decided(x sio.IO, s Step) ([]Decision, error) {
 		for i, c := range cs {
 			cs[i] = strings.TrimSpace(strings.ReplaceAll(c, "\x00", "|"))
 		}
-		if len(cs) == 4 {
-			out = append(out, Decision{cs[0], cs[1], cs[2], cs[3]})
+		if len(cs) != 5 {
+			continue
+		}
+		if _, err := time.Parse(time.RFC3339, cs[3]); err == nil { // else it is the head
+			out = append(out, Decision{cs[0], cs[1], cs[2], cs[3], cs[4]})
 		}
 	}
 	return out, nil
 }
 
-// decidedThis says whether the person decided on the output of the step as it is committed now: no commit after the one with their
-// newest decision changed it.
-func decidedThis(x sio.IO, s Step) (bool, error) {
-	if ds, err := Decided(x, s); err != nil || len(ds) == 0 {
-		return false, err
-	}
-	log, err := x.VCS.Log("HEAD")
-	if err != nil {
-		return false, err
-	}
-	for _, c := range log {
-		if slices.Contains(c.Files, decidedPath(s)) {
-			return true, nil
-		}
-		if slices.ContainsFunc(c.Files, s.owned) {
-			return false, nil
-		}
-	}
-	return false, nil
+// decidedThis says whether the newest answer of the person is one to this text of the step with these inputs (seen). A squash, a
+// merge or a commit by hand can take the mark of the step away or bring another text, so no commit is asked.
+func decidedThis(x sio.IO, s Step, seen string) (bool, error) {
+	ds, err := Decided(x, s)
+	return len(ds) > 0 && ds[len(ds)-1].Seen == seen, err
 }
 
-// yes checks the end of the step against who ends it: a step with the person needs their yes, and any other takes none.
-func yes(s Step, with Ending) *cli.Answer {
+// seenOf names what the person saw: the output of the step in f, and its inputs by their hash.
+func seenOf(f sio.Files, s Step, inputs string) (string, error) {
+	output, err := outputHash(f, s)
+	sum := sha256.Sum256([]byte(output + "\n" + inputs))
+	return hex.EncodeToString(sum[:8]), err
+}
+
+// yes checks the end of the step against who ends it: a step with the person needs their own words, and any other takes none.
+// SE looks for the words in the session (settings.Words), and puts the person's message in the place of the agent's copy.
+func yes(x sio.IO, s Step, with *Ending) *cli.Answer {
 	switch {
 	case s.End != process.EndYes && len(with.Said) > 0:
 		a := cli.Refuse(errid.CliUsage, "step "+s.ID+" does not end with a yes in the chat; nothing committed", "se "+s.ID)
 		return &a
-	case s.End != process.EndYes, with.Own, len(with.Said) > 0:
+	case s.End != process.EndYes, with.Own:
 		return nil
 	}
-	a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" waits for the yes of the person; nothing committed",
-		"show them the output and name what they decide; then "+YesForm(s))
-	return &a
+	named := ""
+	if len(with.Said) > 0 {
+		named = with.Said[0].Words
+		if slices.ContainsFunc(with.Said, func(d Decision) bool { return d.Words != named }) {
+			a := cli.Refuse(errid.CliUsage, "the decisions name different words; nothing committed", "give each --yes the whole newest message of the person")
+			return &a
+		}
+	}
+	cause := "step " + s.ID + " waits for the yes of the person; nothing committed"
+	own := "the person types se " + s.ID + " in a terminal of their own"
+	said, err := word(x, s, named)
+	switch {
+	case err != nil:
+		a := cli.Refuse(errid.StateStepIncomplete, cause+" ("+err.Error()+")", own)
+		return &a
+	case said.NeedsPerson:
+		if len(said.Lines) > 0 {
+			cause += ": " + strings.Join(said.Lines, "; ")
+		}
+		a := cli.Refuse(errid.StateStepIncomplete, cause, "show them the output and name what they decide; end your message with the question below, word for word, and end your turn. "+
+			"When they answered and mean yes: "+YesForm(s)+". Where SE sees no session, "+own+". The setting "+process.WithKey+" says which steps are done so. The question: "+said.Text)
+		return &a
+	}
+	with.Said = slices.Clone(with.Said)
+	for i := range with.Said {
+		with.Said[i].Words = said.Text
+	}
+	return nil
+}
+
+// word asks the daemon for the words of the person that end the step with its output of now.
+func word(x sio.IO, s Step, named string) (*msg.Answer, error) {
+	if x.Hub == nil {
+		return nil, errors.New("SE's server does not run, so nobody heard the person")
+	}
+	p, err := x.Hub.Port(process.ModuleName)
+	if err != nil {
+		return nil, err
+	}
+	output, err := outputHash(x.Files, s)
+	if err != nil {
+		return nil, err
+	}
+	args := map[string]any{"step": s.ID, "label": s.Label(), "output": output}
+	if named != "" {
+		args["words"] = named
+	}
+	got, err := p.Call(settings.WordName, &msg.Request{Kind: settings.WordName, Args: args, Actor: "agent", Session: x.Harness.Caller(x.Env).Chat})
+	if err != nil {
+		return nil, err
+	}
+	if len(got) == 1 {
+		if a, ok := got[0].(*msg.Answer); ok {
+			return a, nil
+		}
+	}
+	return nil, errors.New("SE's server gave no answer")
+}
+
+// outputHash gives the hash of the files of the step as they are on the disk.
+func outputHash(f sio.Files, s Step) (string, error) {
+	h := sha256.New()
+	var walk func(p string) error
+	walk = func(p string) error {
+		b, err := f.Read(p)
+		if err == nil {
+			b = bytes.ReplaceAll(b, []byte("\r\n"), []byte("\n")) // Git on Windows can write other line ends
+			fmt.Fprintf(h, "%s %d\n%s", p, len(b), b)
+			return nil
+		}
+		names, lerr := f.List(p)
+		if errors.Is(err, sio.ErrNotFound) && len(names) == 0 {
+			return nil
+		}
+		if lerr != nil {
+			return err
+		}
+		for _, n := range slices.Sorted(slices.Values(names)) {
+			if err := walk(p + "/" + path.Base(n)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	for _, p := range s.Owns {
+		if err := walk(strings.TrimSuffix(p, "/")); err != nil {
+			return "", err
+		}
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
 // YesForm is the command that ends a step with the yes of the person.
-func YesForm(s Step) string { return "se " + s.ID + ` --decided "<what>" --yes "<their words>"` }
+func YesForm(s Step) string {
+	return "se " + s.ID + ` --decided "<what>" --yes "<their whole message>"`
+}
 
 // WithYou says how a step that the person ends is done, for the agent; "" for any other step.
 func WithYou(s Step) string {
 	if s.End != process.EndYes {
 		return ""
 	}
-	return "; this step is done with the person: ask what you lack, show the output, and end it with their own words: " + YesForm(s)
+	return "; this step is done with the person: ask what you lack, show the output, and end it with their own words; se " + s.ID + " gives the question to ask"
+}
+
+// privateList gives the check that takes tokens, addresses and the person's own private words out of what they said.
+func privateList(x sio.IO) (*private.List, error) {
+	read := func(p string) ([]byte, error) {
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil, fs.ErrNotExist
+		}
+		return b, err
+	}
+	at := ""
+	if b, err := x.Files.Read(settings.ProjectFile); err == nil {
+		es, _ := settings.ParseProject(b)
+		at, _ = es[private.KeyList].Value.(string)
+	}
+	return private.Load(private.Config{List: at}, x.Home, read)
 }
 
 // decide adds the decisions to the file of the step and gives its path; "" for a step that the person does not end. undo puts the
 // file back when the commit fails.
-func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
+func decide(x sio.IO, s Step, with Ending, inputs string) (p string, undo func(), err error) {
 	undo = func() {}
 	if s.End != process.EndYes {
 		return "", undo, nil
@@ -117,6 +230,14 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
 	p = decidedPath(s)
 	was, err := x.Files.Read(p)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return "", undo, err
+	}
+	seen, err := seenOf(x.Files, s, inputs)
+	if err != nil {
+		return "", undo, err
+	}
+	clean, err := privateList(x)
+	if err != nil {
 		return "", undo, err
 	}
 	by, said := "session:"+x.Harness.Caller(x.Env).Chat, with.Said
@@ -132,7 +253,9 @@ func decide(x sio.IO, s Step, with Ending) (p string, undo func(), err error) {
 	}
 	at := x.Clock.Now().UTC().Format(time.RFC3339)
 	for _, d := range said {
-		row := []string{d.What, d.Words, by, at}
+		what, _ := clean.Scrub(d.What) // the file goes into the repository
+		words, _ := clean.Scrub(d.Words)
+		row := []string{what, words, by, at, seen}
 		for i, c := range row {
 			row[i] = strings.ReplaceAll(strings.Join(strings.Fields(c), " "), "|", `\|`)
 		}

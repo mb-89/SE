@@ -46,9 +46,15 @@ func Owned(steps []Step, p string) bool {
 // ownerOf gives the owned path of the step that holds p, or "".
 func (s Step) ownerOf(p string) string { return OwnerOf(s.Owns, p) }
 
+// DecidedFiles is the start of the path of each file that keeps what the person decided with a step.
+const DecidedFiles = "docs/gates/decided-"
+
 // OwnerOf gives the path of owns that holds p, or "": p itself, a folder that ends in "/", or "*.<ext>", which holds each
 // file with that ending at the top of the project.
 func OwnerOf(owns []string, p string) string {
+	if strings.HasPrefix(p, DecidedFiles) { // SE writes them beside each step: they are no output, also of a step that owns docs/
+		return ""
+	}
 	for _, o := range owns {
 		ext, atTop := strings.CutPrefix(o, "*")
 		switch {

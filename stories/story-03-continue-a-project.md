@@ -136,5 +136,6 @@ let's write the vision
 good, take it
 # expect: ends step 1.1, and keeps your words with the time and the session
 ```
-You press nothing: your words end the step. The setting `process.with-person` names the last chapter whose every step is done so,
+You press nothing: your words end the step. SE finds them in what you typed, so the word of the agent is not enough. The agent
+decides whether they mean yes, and you find them in `docs/gates/decided-1.1.md`. The setting `process.with-person` names the last chapter whose every step is done so,
 4 by default.

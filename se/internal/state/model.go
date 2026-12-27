@@ -35,7 +35,7 @@ type Step struct {
 	Chapter     int        `json:"-"`                  // the chapter that it belongs to; 0 for none
 	Template    string     `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
 	Holds       []msg.Hold `json:"holds,omitempty"`    // what its output must say
-	End         string     `json:"-"`                  // what ends it: process.EndGreen, EndYes or EndGate
+	End         string     `json:"-"`                  // what ends it: process.EndGreen or EndYes
 	DefHash     string     `json:"-"`                  // the hash of its CUE definition (PS1.1)
 }
 

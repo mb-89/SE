@@ -27,7 +27,7 @@ parameters:
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
   - key: process.with-person
     schema: "*4 | (int & >=0 & <=7)"
-    help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the person ends each kickoff and each step with a real choice, and passes each gate
+    help: the last chapter whose every step ends with your own words, 0 to 7; after it only each kickoff, each gate and each step with a real choice does
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -318,6 +318,7 @@ ports:
   checks: {port: call request verdict, name: checks/verdict}
   query: {port: call request item, name: items/query}
   put: {port: call request item, name: items/put}
+  word: {port: call request answer, name: step/word}
   vc-write: {port: call request answer, name: vc/write}
   log: {port: call log answer, name: log/append}
 

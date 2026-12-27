@@ -315,7 +315,7 @@ func (a *standIn) Say(t testing.TB, turn int, words string) {
 }
 
 // asks finds the question of SE in an answer.
-var asks = regexp.MustCompile(`Set \S+ from .* type: yes (\d\d)\. A yes does this and nothing else\.`)
+var asks = regexp.MustCompile(`Set \S+ from .* type: yes (\d\d)\. A yes does this and nothing else\.|Is step .* SE keeps your next message as your answer\.`)
 
 // filled gives a text of the walk with the last question of SE, whose number nobody knows before.
 func (a *standIn) filled(text string) string {
