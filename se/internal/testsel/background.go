@@ -8,6 +8,7 @@ package testsel
 // the open tests of the quiet files whose other inputs are quiet too.
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -142,9 +143,16 @@ func (b *Background) Minute(m Mode) ([]string, []api.Finding) {
 	if len(quiet) == 0 {
 		return nil, nil
 	}
-	ids := b.open(quiet)
+	ids, err := b.open(quiet)
+	var held []string
+	if err == nil && len(busy) > 0 {
+		held, err = b.open(busy)
+	}
+	if err != nil { // silence would look like no open test
+		return nil, []api.Finding{{Rule: BackgroundRule, Severity: "warning", Path: "se test",
+			Cause: "the open tests did not start in the background (" + err.Error() + ")", Remedy: "se test"}}
+	}
 	if len(busy) > 0 {
-		held := b.open(busy)
 		ids = slices.DeleteFunc(ids, func(id string) bool { return slices.Contains(held, id) })
 	}
 	state := stateOf(b.seen)
@@ -173,10 +181,17 @@ func (b *Background) hash(p string) string {
 }
 
 // open gives the ids of the open tests that the files ps affect: no pass kept for their inputs now.
-func (b *Background) open(ps []string) []string {
-	r, err := goTests(b.x, selection{changed: ps, fresh: true, work: true, dry: true, passed: passed(b.x.Files)})
+func (b *Background) open(ps []string) ([]string, error) {
+	var r ran
+	err := unbroken(func() (err error) {
+		r, err = goTests(b.x, selection{changed: ps, fresh: true, work: true, dry: true, passed: passed(b.x.Files)})
+		return err
+	})
+	if errors.As(err, new(unlisted)) || errors.As(err, new(noStart)) { // the tree is in the middle of an edit, or there is no go
+		return nil, nil
+	}
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var ids []string
 	for _, t := range r.tests {
@@ -185,7 +200,7 @@ func (b *Background) open(ps []string) []string {
 		}
 	}
 	slices.Sort(ids)
-	return slices.Compact(ids)
+	return slices.Compact(ids), nil
 }
 
 // look forgets the files seen that are no longer changed, and notes for each of ps its content and when that content

@@ -2,6 +2,7 @@ package testsel
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -11,6 +12,7 @@ import (
 	"io"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -116,6 +118,9 @@ type compiled struct {
 	at     map[string]string
 }
 
+// errTypes is the error of a source whose compiled packages are there, and their types cannot be read.
+var errTypes = errors.New("the types of the packages outside the module cannot be read")
+
 // errNoForm is the error of a package that go did not compile.
 var errNoForm = errors.New("no compiled form")
 
@@ -138,6 +143,18 @@ func (c *compiled) ask(x sio.IO, m string, pkgs []string) error {
 	return nil
 }
 
+// besideTheModule says whether the files that rule the build bring in a folder by its path (replace, use): its source can change with no
+// change of these files.
+func besideTheModule(x sio.IO, m string) bool {
+	return slices.ContainsFunc(moduleFiles(m), func(f string) bool {
+		b, err := x.Files.Read(f)
+		return err == nil && folderOf.Match(b)
+	})
+}
+
+// folderOf is a path of a folder in a go.mod or a go.work.
+var folderOf = regexp.MustCompile(`(?m)(=>|^\s*use\b|^)\s*"?(\.\.?/|/|[A-Za-z]:[/\\])`)
+
 // readGraph reads the module in the folder m. known is what an earlier reading learned of the packages outside it, and comes back with
 // what this one learned; an empty one knows nothing. An error: go does not say where the compiled packages are.
 func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, known compiled) (*graph, compiled, error) {
@@ -153,8 +170,11 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 	if err != nil {
 		return nil, known, err
 	}
+	for _, v := range []string{"GOFLAGS", "GOOS", "GOARCH", "GOROOT", "GOTOOLCHAIN", "GOEXPERIMENT", "CGO_ENABLED"} {
+		module += " " + x.Env[v]
+	}
 	export := compiled{module: module, at: map[string]string{}}
-	if known.module == module {
+	if known.module == module && !besideTheModule(x, m) {
 		maps.Copy(export.at, known.at)
 	}
 	old := maps.Clone(export.at)
@@ -210,7 +230,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 	}
 	c.own = nil
 	if c.lost != nil { // without the interfaces of a package a method that it calls would look unused
-		return nil, export, c.lost
+		return nil, export, fmt.Errorf("%w (%w)", errTypes, c.lost)
 	}
 	rd.pairs(c)
 	return g, export, nil
@@ -219,6 +239,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 // parseAll reads the Go files of the packages, some at a time.
 func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs map[string]string) (map[string]parsed, error) {
 	var ps []string
+	var unread error
 	for ip, p := range plain {
 		for _, n := range slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles) {
 			ps = append(ps, path.Join(dirs[ip], n))
@@ -229,6 +250,11 @@ func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs ma
 		return func(p string) {
 			b, err := x.Files.Read(p)
 			if err != nil {
+				if !errors.Is(err, sio.ErrNotFound) { // one that went since the listing is no hole
+					mu.Lock()
+					unread = fmt.Errorf("%s: %w", p, err)
+					mu.Unlock()
+				}
 				return
 			}
 			if f, err := parseDecls(fset, p, b); err == nil {
@@ -238,7 +264,7 @@ func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs ma
 			}
 		}
 	})
-	return out, err
+	return out, cmp.Or(err, unread)
 }
 
 // inOrder gives the packages, each after those that it imports.

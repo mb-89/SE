@@ -27,25 +27,33 @@ import (
 
 // Kept keeps the listing of each module of one project between two edits.
 type Kept struct {
-	turn module.Turn         // go starts for one edit at a time
-	mu   sync.Mutex          // held for a moment only
-	by   map[string]listing  // by the folder of the module
-	now  map[string]*reading // by the folder of the module: the reading of its source that goes on or was the last
-	last string              // the commit whose texts was holds
-	outs map[string]compiled // by the folder of the module: the packages outside it
-	was  map[string][]byte   // by file: its text at the commit last; nil: it had none
+	turn  module.Turn         // go starts for one edit at a time
+	mu    sync.Mutex          // held for a moment only
+	by    map[string]listing  // by the folder of the module
+	now   map[string]*reading // by the folder of the module: the reading of its source that goes on or was the last
+	last  string              // the commit whose texts was holds
+	outs  map[string]compiled // by the folder of the module: the packages outside it
+	turns int                 // the number of the last listing or reading: it never starts again, so an old one is none of a new listing
+	was   map[string][]byte   // by file: its text at the commit last; nil: it had none
 }
 
 // old gives the text of the file f at base, nil when there is none. For the last commit k keeps it until the next one: the hook asks
-// after each edit, and the process of git that answers has mostly ended by then. A nil k asks each time.
-func (k *Kept) old(x sio.IO, base, f string) []byte {
+// after each edit, and the process of git that answers has mostly ended by then. A nil k asks each time. An error: git did not answer, so
+// nobody knows what changed in f.
+func (k *Kept) old(x sio.IO, base, f string) ([]byte, error) {
+	show := func(at string) ([]byte, error) {
+		b, err := x.VCS.Show(at, f)
+		if errors.Is(err, sio.ErrNotFound) {
+			return nil, nil
+		}
+		return b, err
+	}
 	id, err := "", error(nil)
 	if k != nil && base == "HEAD" {
 		id, err = x.VCS.Tip(base)
 	}
 	if id == "" || err != nil {
-		b, _ := x.VCS.Show(base, f)
-		return b
+		return show(base)
 	}
 	k.mu.Lock()
 	if k.last != id {
@@ -54,21 +62,26 @@ func (k *Kept) old(x sio.IO, base, f string) []byte {
 	b, ok := k.was[f]
 	k.mu.Unlock()
 	if ok {
-		return b
+		return b, nil
 	}
 	if files, no := x.VCS.Files(base); no != nil || slices.Contains(files, f) { // the list of the last commit is kept: a new file is not in it
-		b, err = x.VCS.Show(id, f)
+		if b, err = show(id); err != nil {
+			return nil, err // the next edit asks again
+		}
 	}
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return nil // git did not answer: the next edit asks again
+	if now, no := x.VCS.Tip(base); no != nil || now != id { // the list of files can be of the commit that came meanwhile
+		return b, nil
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.last == id {
 		k.was[f] = b
 	}
-	return b
+	return b, nil
 }
+
+// next gives the number of a new listing or reading. The caller holds k.mu.
+func (k *Kept) next() int { k.turns++; return k.turns }
 
 // ListTurn is how long an edit waits for the go list of the one before: as long as the hook of that one does. A start of
 // go that never ends then costs one hook.
@@ -106,12 +119,17 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 			k.mu.Unlock()
 			return nil, nil, nil, err
 		}
-		l.uses, l.untyped, l.edits, l.turn = nil, nil, nil, l.turn+1
+		l.uses, l.untyped, l.edits, l.turn = nil, nil, nil, 0
 	}
 	l.edits = slices.Compact(slices.Sorted(slices.Values(slices.Concat(l.edits, c.Paths, edited))))
 	l.mark = c.Mark
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if l.turn == 0 {
+		l.turn = k.next()
+	} else if now := k.by[m]; now.turn == l.turn { // a reading can have ended since this edit looked
+		l.uses, l.untyped = now.uses, now.untyped
+	}
 	if k.by == nil {
 		k.by = map[string]listing{}
 	}
@@ -223,41 +241,43 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 }
 
 // graph is readGraph for the hook: it reads the source with its types once for each listing. What the files changed since
-// then use now is added by their names alone (withNames).
-func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
+// then use now is added by their names alone (withNames). It waits for a reading until the time until at most (readWait).
+func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, until time.Time) (*graph, error) {
 	k.mu.Lock()
 	l, held := k.by[m]
-	outs := k.outs[m]
-	k.mu.Unlock()
 	if l.uses != nil {
+		k.mu.Unlock()
 		return l.uses.withNames(x, l.edits, dirs), nil
 	}
 	if l.untyped != nil {
+		k.mu.Unlock()
 		return nil, l.untyped
 	}
 	if !held { // no index says what changes from now on, so the next edit reads it anew
-		g, _, err := readGraph(x, m, plain, dirs, outs)
-		return g, err
+		l = listing{turn: k.next(), plain: plain, dirs: dirs}
 	}
-	k.mu.Lock()
 	r := k.now[m]
-	own := r == nil || r.turn != l.turn
-	if own {
+	own := r == nil
+	if own { // one at a time for a module: a go that hangs costs one, however many edits come
 		r = &reading{turn: l.turn, done: make(chan struct{})}
 		if k.now == nil {
 			k.now = map[string]*reading{}
 		}
 		k.now[m] = r
-		go func() {
-			defer close(r.done)
-			r.err = unbroken(func() (err error) { r.g, err = k.reads(x, m, l, outs); return err })
-		}()
+		go k.reads(x, m, l, k.outs[m], r)
 	}
 	k.mu.Unlock()
+	if r.turn != l.turn { // it reads for an older listing: an edit after its end starts the next one
+		return nil, errReads
+	}
 	select {
 	case <-r.done:
-	case <-x.Clock.After(readWait):
-		return nil, errReads
+	default:
+		select {
+		case <-r.done:
+		case <-x.Clock.After(max(until.Sub(x.Clock.Now()), 0)):
+			return nil, errReads
+		}
 	}
 	if r.err != nil {
 		return nil, r.err
@@ -268,7 +288,7 @@ func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[st
 	return r.g.withNames(x, l.edits, dirs), nil
 }
 
-// reading is one reading of the source of a module, for the listing with the number turn.
+// reading is a reading of the source of a module that goes on, for the listing with the number turn.
 type reading struct {
 	turn int
 	done chan struct{} // closed when g and err are there
@@ -276,39 +296,45 @@ type reading struct {
 	err  error
 }
 
-// readWait is how long an edit waits for the source with its types. The reading takes two seconds for SE itself, and much longer when go
-// has to compile the packages outside the module first. Then this edit goes by the files, which has its place in the time of the hook too.
+// readWait is how long an edit waits for the source with its types, of all modules together. The reading takes two seconds for SE itself,
+// and much longer when go has to compile the packages outside the module first. Then this edit goes by the files, which has its place in
+// the time of the hook too.
 const readWait = 3 * time.Second
 
 // errReads is the error of a source that is still read.
 var errReads = errors.New("the source is still read")
 
-// reads is readGraph for the listing l, which it keeps the graph with.
-func (k *Kept) reads(x sio.IO, m string, l listing, outs compiled) (*graph, error) {
-	g, outs, err := readGraph(x, m, l.plain, l.dirs, outs)
-	if errors.As(err, new(Broke)) {
-		return nil, err
-	}
+// reads is readGraph for the listing l. It keeps the graph with the listing while that one stands. An error is kept only when the same
+// listing gives it again, as types that cannot be read (errTypes): any other can be gone with the next edit.
+func (k *Kept) reads(x sio.IO, m string, l listing, known compiled, r *reading) {
+	defer close(r.done)
+	outs := known
+	r.err = unbroken(func() (err error) {
+		r.g, outs, err = readGraph(x, m, l.plain, l.dirs, known)
+		return err
+	})
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	delete(k.now, m)
 	if k.outs == nil {
 		k.outs = map[string]compiled{}
 	}
 	k.outs[m] = outs
 	if now, ok := k.by[m]; ok && now.turn == l.turn { // else another hook made a new listing meanwhile
-		now.uses, now.untyped = g, err
+		if now.uses = r.g; errors.Is(r.err, errTypes) {
+			now.untyped = r.err
+		}
 		k.by[m] = now
 	}
-	return g, err
 }
 
 // withNames gives g with what the Go files changed use now. Without their types a method counts by its name, and a constant
 // has the type that its line names; the switches and lists are those of the listing. So the hook may name a test too many,
-// or miss one that a new constant touches. se test reads the types.
+// or miss one that a new constant touches, or a method whose signature changed. se test reads the types.
 func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *graph {
 	out := *g
 	out.ids, out.keys, out.uses, out.in = maps.Clone(g.ids), slices.Clone(g.keys), slices.Clone(g.uses), maps.Clone(g.in)
-	out.consts = map[string]map[string]bool{}
+	out.reads, out.consts = maps.Clone(g.reads), map[string]map[string]bool{}
 	of := map[string]string{} // by the key of a constant, or of a type with constants: the type
 	for t, all := range g.consts {
 		out.consts[t], of[t] = maps.Clone(all), t
@@ -348,8 +374,16 @@ func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *g
 		}
 		es = append(es, edit{ip, p})
 		for _, d := range p.decls { // first each new declaration, for another file can use it
+			_, was := out.ids[ip+"."+d.name]
 			i := out.id(ip + "." + d.name)
 			out.in[i] = strings.TrimSuffix(ip, "_test")
+			if strings.HasSuffix(f, "_test.go") {
+				out.reads[i] = opened(path.Dir(f), d.node)
+			}
+			if n := strings.LastIndex(d.name, "."); d.kind == "method" && !was && n > 0 { // it can make its type fit an interface
+				t := out.id(ip + "." + d.name[:n])
+				out.uses[t] = append(slices.Clone(out.uses[t]), i)
+			}
 			if d.kind == "init" {
 				s := out.id(starts(ip))
 				out.uses[s] = append(slices.Clone(out.uses[s]), i)

@@ -167,6 +167,11 @@ type noStart struct{ error }
 
 func (e noStart) Unwrap() error { return e.error }
 
+// unlisted is the error of a tree that go cannot list, as in the middle of an edit: an import of a package that comes next.
+type unlisted struct{ said string }
+
+func (u unlisted) Error() string { return "go list: " + u.said }
+
 // goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
 // binary of each package with tests, by the package's import path, and the folder of each in the repository.
 func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
@@ -175,7 +180,7 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 		return nil, nil, nil, noStart{err}
 	}
 	if r.Exit != 0 {
-		return nil, nil, nil, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))
+		return nil, nil, nil, unlisted{strings.TrimSpace(r.Stderr)}
 	}
 	pkgs, err := decodeAll[goPackage](r.Stdout)
 	if err != nil {
@@ -298,9 +303,13 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			rest[ip] = s.whole
 		}
 	}
-	touches, uses, err := reasonsOf(x, s, m, every, plain, dirs, cs)
-	if err != nil {
-		return ran{}, err
+	touches, uses, broke := reasonsOf(x, s, m, every, plain, dirs, cs)
+	if files, folders := filesOf(x, s.ask); broke != nil && s.all && len(files) > 0 { // tests named by their files run without the choice
+		if len(folders) == 0 {
+			broke = nil
+		}
+	} else if broke != nil {
+		return ran{}, broke
 	}
 	for _, ip := range order {
 		p, tests, deps := plain[ip], known[ip], goDeps(plain, mains, ip)
@@ -466,7 +475,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			}
 		}
 	}
-	return out, goBuild(x, s, m, build, plain, dirs, &out)
+	return out, cmp.Or(goBuild(x, s, m, build, plain, dirs, &out), broke)
 }
 
 // goBuild compiles the packages, which no test of this call compiles, and adds to out the folder of each one that

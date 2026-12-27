@@ -58,6 +58,7 @@ type selection struct {
 	passed                       map[Result]bool
 	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
+	until                        time.Time // when the wait of an edit for the types ends (readWait)
 	kept                         *Kept     // the answers of go list to use again; nil: go is asked
 }
 
@@ -500,6 +501,9 @@ func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 	if errors.As(err, new(Broke)) {
 		return nil, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: " + brokeRemedy
 	}
+	if err != nil && !errors.As(err, new(unlisted)) {
+		return nil, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: se test, when the cause is gone"
+	}
 	return found, effectiveMode(x).Line(len(found))
 }
 
@@ -524,7 +528,7 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	}
 	var r ran
 	err := unbroken(func() (err error) {
-		r, err = goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
+		r, err = goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k, until: x.Clock.Now().Add(readWait)})
 		return err
 	})
 	if err != nil {

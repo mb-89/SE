@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"go/build"
+	"go/parser"
 	"go/token"
 	"io"
 	"maps"
@@ -11,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	sio "se/internal/io"
 )
@@ -75,7 +77,7 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 	if every || len(s.changed) == 0 {
 		return nil, byFile, nil
 	}
-	read := func(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
+	read := func(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, _ time.Time) (*graph, error) {
 		g, _, err := readGraph(x, m, plain, dirs, compiled{})
 		return g, err
 	}
@@ -84,7 +86,7 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 	}
 	var r reach
 	no := unbroken(func() error {
-		g, err := read(x, m, plain, dirs)
+		g, err := read(x, m, plain, dirs, s.until)
 		if err == nil {
 			r, err = reached(x, s, g, plain, dirs, cs)
 		}
@@ -95,24 +97,58 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 		return r.tests, func(ip string, files []string) bool {
 			return r.of[ip] || slices.ContainsFunc(files, func(f string) bool { return path.Dir(f) == dirs[ip] && path.Ext(f) == ".go" })
 		}, nil
-	case errors.As(no, new(Broke)) && !namesFiles(x, s): // tests named by their files run without the choice
-		return nil, nil, no
+	case errors.As(no, new(Broke)):
+		return nil, func(string, []string) bool { return false }, no
 	}
+	var mu sync.Mutex
 	touches = map[string][]reason{}
-	for _, c := range cs {
-		for _, t := range c.tests {
-			for _, f := range c.files {
-				touches[t.id()] = append(touches[t.id()], reason{f, -1})
+	err = atOnce(cs, func() func(candidate) {
+		return func(c candidate) {
+			got := c.byFiles(x, plain[c.ip], s.changed)
+			mu.Lock()
+			maps.Copy(touches, got)
+			mu.Unlock()
+		}
+	})
+	return touches, byFile, err
+}
+
+// byFiles gives the reasons of each test of the package p by files alone: those that it is built from, those that a test file states with
+// "se: reads", and those whose path stands in the code of its test files, which then count for each test of the package.
+func (c candidate) byFiles(x sio.IO, p goPackage, changed []string) map[string][]reason {
+	var each []reason
+	for _, f := range c.files {
+		each = append(each, reason{f, -1})
+	}
+	for _, n := range slices.Concat(p.TestGoFiles, p.XTestGoFiles) {
+		b, err := x.Files.Read(path.Join(c.dir, n))
+		if err != nil {
+			continue // it went, so it is a changed file of the package
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), n, b, parser.SkipObjectResolution)
+		if err != nil {
+			continue
+		}
+		names := opened(c.dir, f)
+		for _, ch := range changed {
+			if slices.ContainsFunc(names, func(p string) bool { ok, _ := path.Match(p, ch); return ok }) {
+				each = append(each, reason{ch, -1})
 			}
 		}
 	}
-	return touches, byFile, nil
-}
-
-// namesFiles says whether the ask names tests by their ids or files only: they run whatever the change touches.
-func namesFiles(x sio.IO, s selection) bool {
-	files, folders := filesOf(x, s.ask)
-	return s.all && len(files) > 0 && len(folders) == 0
+	out := map[string][]reason{}
+	for _, t := range c.tests {
+		rs := slices.Clone(each)
+		for _, ch := range changed {
+			if slices.ContainsFunc(c.reads[t.file], func(p string) bool { return covers(p, ch) }) {
+				rs = append(rs, reason{ch, -1})
+			}
+		}
+		if len(rs) > 0 {
+			out[t.id()] = rs
+		}
+	}
+	return out
 }
 
 // ofGo says whether the type with the key t is one of Go's own library, such as time.Duration: its constants are no set
@@ -162,9 +198,9 @@ func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs m
 	mains := map[string]string{} // by package: the file that held its TestMain, which is gone
 	whole := map[string]bool{}   // the changed files that count for each test of a package built from them
 	for _, f := range s.changed {
-		old := s.kept.old(x, base, f)
+		old, silent := s.kept.old(x, base, f)
 		now, gone := x.Files.Read(f)
-		if slices.Contains(strings.Split(f, "/"), "testdata") {
+		if silent != nil || slices.Contains(strings.Split(f, "/"), "testdata") {
 			whole[f] = true
 		}
 		for i, ps := range g.reads {

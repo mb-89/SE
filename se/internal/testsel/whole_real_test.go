@@ -2,15 +2,19 @@ package testsel
 
 import (
 	"bytes"
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"maps"
 	"os"
+	"os/exec"
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	sio "se/internal/io"
 	"se/internal/io/clock"
@@ -160,5 +164,101 @@ func TestRealTheChoiceReadsEachFileOfSE(t *testing.T) {
 	}
 	if met < 100 {
 		t.Errorf("only %d edits inside a test: the look finds the tests no more", met)
+	}
+}
+
+// patient is a clock whose waits never end, so that each choice here has its types.
+type patient struct{ clock.Real }
+
+func (patient) After(time.Duration) <-chan time.Time { return nil }
+
+// SE_REAL=1: a row of edits in a copy of SE's own tree, with the real go and git, as the hook gets them one after the other. After each one the
+// hook that remembers the edits before finds each test that one with no memory finds. In the row are an import of a package that comes only
+// with the next edit, a new method, a new test, a commit and an edit that is taken back.
+func TestRealARowOfEditsMissesNoTest(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("the go of this machine lists a copy of SE: SE_REAL=1")
+	}
+	top, err := filepath.Abs("../../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := filepath.Join(t.TempDir(), "se")
+	git := func(args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	git("clone", "-q", top, copied)
+	home, _ := os.UserHomeDir()
+	g := vcs.At(copied)
+	defer g.Close()
+	x := indexed(t, sio.IO{Files: files.Real{Root: copied, Rules: files.Rules{Home: filepath.ToSlash(home), Temp: filepath.ToSlash(filepath.Join(copied, "none"))}},
+		Programs: programs.Real{Dir: copied}, Clock: patient{}, VCS: g})
+	const line, more, own, check = "se/internal/cli/line.go", "se/internal/zzrow/row.go", "se/internal/zzrow/more.go", "se/internal/zzrow/row_test.go"
+	was, err := os.ReadFile(filepath.Join(copied, filepath.FromSlash(line)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	calls := strings.Replace(string(was), "import (\n", "import (\n\t\"se/internal/zzrow\"\n", 1)
+	at := strings.Index(calls, "\nfunc ")
+	at += strings.Index(calls[at:], "{\n") + 2
+	calls = calls[:at] + "\tzzrow.Row()\n" + calls[at:]
+	inside, _, _ := inBody(was)
+	kept, met := new(Kept), 0
+	for _, e := range []struct {
+		what, file, text string
+		some             bool // it touches a test
+	}{
+		{"an edit inside a function", line, string(inside), true},
+		{"an import of a package that is not there", line, calls, false},
+		{"the package comes", more, "package zzrow\n\nfunc Row() int { return 1 }\n", true},
+		{"an edit in it", more, "package zzrow\n\nfunc Row() int { return 2 }\n", true},
+		{"a type beside it", own, "package zzrow\n\ntype T struct{}\n", false},
+		{"a test", check, "package zzrow\n\nimport (\n\t\"fmt\"\n\t\"testing\"\n)\n\nfunc TestRow(t *testing.T) { _ = fmt.Sprint(T{}, Row()) }\n", true},
+		{"a method that fmt calls", own, "package zzrow\n\ntype T struct{}\n\nfunc (T) String() string { return \"\" }\n", true},
+		{"an edit of the method", own, "package zzrow\n\ntype T struct{}\n\nfunc (T) String() string { return \"x\" }\n", true},
+		{"a commit, and an edit", more, "package zzrow\n\nfunc Row() int { return 3 }\n", true},
+		{"the edit is taken back", more, "package zzrow\n\nfunc Row() int { return 2 }\n", false},
+		{"the call is taken back", line, string(was), true},
+	} {
+		if strings.HasPrefix(e.what, "a commit") {
+			git("-C", copied, "add", "-A")
+			git("-C", copied, "commit", "-q", "-m", "a row")
+		}
+		full := filepath.Join(copied, filepath.FromSlash(e.file))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(e.text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		found := func(k *Kept) (ids []string, err error) {
+			fs, err := k.pending(x, e.file)
+			for _, f := range fs {
+				name, _, _ := strings.Cut(f.Cause, " ")
+				ids = append(ids, f.Path+"::"+name)
+			}
+			return ids, err
+		}
+		want, no := found(new(Kept))
+		got, err := found(kept)
+		if (err == nil) != (no == nil) || err != nil && !errors.As(err, new(unlisted)) {
+			t.Errorf("%s: %v; with no memory: %v", e.what, err, no)
+		}
+		if e.some && len(want) == 0 {
+			t.Errorf("%s touches no test: the row says nothing", e.what)
+		}
+		met += len(want)
+		for _, id := range want {
+			if !slices.Contains(got, id) {
+				t.Errorf("%s: the hook misses %s (%d found, %d without memory)", e.what, id, len(got), len(want))
+				break
+			}
+		}
+	}
+	if met == 0 {
+		t.Error("no edit touched a test")
 	}
 }
