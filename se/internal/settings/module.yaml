@@ -81,6 +81,12 @@ sentinel:
       - {pattern: .se/sessions/, cause: only se config changes the settings (C04)}
     expectation: a settings file changes only through se config
     remedy: tell the person to type /se-config set <key> <value>
+  - name: steps.decided
+    help: "Only SE writes what the person decided with a step: it finds their words itself."
+    writes:
+      - {pattern: "docs/gates/decided/", cause: "SE alone writes what the person decided"}
+    expectation: the words of the person come from the person
+    remedy: "run se <step>, and end your message with the question that it gives. For two branches that both ended the step: git checkout --ours or --theirs on that file, then se <step>"
   - name: settings.agent-change
     help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
     match:

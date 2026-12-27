@@ -393,8 +393,8 @@ func texts(rule string) (expectation, remedy, reason string) {
 			"run the command in this shell, or " + FileRoute,
 			"the outer shell changes the quotes and the $ variables of the inner script"
 	case "own-terminal":
-		return "an agent runs se itself, and the person ends a step in the chat or in a terminal of their own",
-			"run the se command itself; it says what the person has to answer",
+		return "an agent runs the command of SE with no such program around it, and the person ends a step in the chat or in a terminal of their own",
+			"run the command of SE with no such program around it; it says what the person has to answer",
 			"SE would take the call for one that the person typed"
 	case "inline-code":
 		return "no code through a quoted argument (DEC-U28 rule 1)", FileRoute,

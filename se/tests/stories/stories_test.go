@@ -403,7 +403,7 @@ func TestStory3EndAStepByWord(t *testing.T) {
 		a.Say(t, i+1, turn.Person)
 	}
 	a.End(t)
-	b, err := os.ReadFile(filepath.Join(dir, "docs", "gates", "decided-1.1.md"))
+	b, err := os.ReadFile(filepath.Join(dir, "docs", "gates", "decided", "1.1.md"))
 	if err != nil || strings.Count(string(b), "| the vision | ") != 1 || !strings.Contains(string(b), "| the vision | Good - take it! | session:") {
 		t.Errorf("%v\n%s", err, b)
 	}

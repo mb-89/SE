@@ -124,14 +124,8 @@ sentinel:
     remedy: use the tool that the cause names
   - name: shell.own-terminal
     help: "A program such as script or tmux gives a call a terminal of its own, and SE would take the call for one that the person typed."
-    expectation: "an agent runs se itself, and the person ends a step in the chat or in a terminal of their own"
-    remedy: "run the se command itself; it says what the person has to answer"
-  - name: steps.decided
-    help: "Only SE writes what the person decided with a step: it finds their words itself."
-    writes:
-      - {pattern: "docs/gates/decided/", cause: "SE alone writes what the person decided"}
-    expectation: the words of the person come from the person
-    remedy: "run se <step>, and end your message with the question that it gives. For two branches that both ended the step: git checkout --ours or --theirs on that file, then se <step>"
+    expectation: "an agent runs the command of SE with no such program around it, and the person ends a step in the chat or in a terminal of their own"
+    remedy: "run the command of SE with no such program around it; it says what the person has to answer"
   - name: shell.nested
     help: "The outer shell changes the quotes and the $ variables of a script run inside another shell."
     expectation: "one shell, never a shell inside another shell (DEC-U28 rule 2)"
