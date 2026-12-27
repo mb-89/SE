@@ -3,6 +3,8 @@
 package model
 
 uses: [=~"^7\\."]: tags: "chapter-7": true
+// package: these steps are done once for each work package, which is an issue already.
+uses: ["7.1" | "7.2" | "7.3" | "7.4"]: tags: package: true
 
 uses: {
 	"7.0": #Kickoff & {with: chapter: 7}

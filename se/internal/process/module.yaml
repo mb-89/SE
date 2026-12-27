@@ -25,6 +25,9 @@ parameters:
   - key: process.size
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+  - key: process.with-person
+    schema: "*4 | (int & >=0 & <=7)"
+    help: the last chapter whose every step is done with the person - 0 is never, 7 is always; after it the person ends each kickoff and each step with a real choice, and passes each gate
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
@@ -326,6 +329,7 @@ owns:
   # The folder of a module's skills, as se new --module makes it (PS6.1).
   - {path: "skills/.gitkeep"}
   - {path: "docs/decisions/", format: madr/4}
+  - {path: "docs/gates/"}
   - {path: "docs/", items: true, remedy: "write under docs/, outside docs/findings/ and docs/retro/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.

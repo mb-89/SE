@@ -10,6 +10,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/state"
 	"se/internal/testsel"
 )
@@ -19,8 +20,12 @@ import (
 // (its owned files changed), it ends the step with its checkpoint: a step runs from start to end without an agent
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
-func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answer {
-	if len(args) > 0 {
+func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
+	said, ok := state.Said(args)
+	if !ok {
+		if s.End == process.EndYes {
+			return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes only the yes of the person", state.YesForm(s))
+		}
 		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no arguments", "se "+s.ID)
 	}
 	st, err := state.ReadStatus(x)
@@ -33,7 +38,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
-		return checked(x, passed(x, s, state.CommitStep(x, s.ID)))
+		return checked(x, passed(x, s, state.CommitStep(x, s.ID, state.Ending{Said: said, Own: ownTerminal(x, t)})))
 	}
 	var paths, waiting []string
 	for _, in := range s.Inputs {
@@ -62,7 +67,13 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
-		", then se " + s.ID + done + holdText(s))
+		", then se " + s.ID + state.WithYou(s) + done + holdText(s))
+}
+
+// ownTerminal says whether a person typed the command in a terminal of their own: no agent, and nothing inside a session.
+func ownTerminal(x sio.IO, t cli.Term) bool {
+	c := x.Harness.Caller(x.Env)
+	return c.By == "person" && !c.Within && t.In != nil && x.Programs != nil && x.Programs.Terminal(t.In)
 }
 
 // holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.

@@ -2,8 +2,10 @@ package process
 
 import (
 	"errors"
+	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"testing/fstest"
 
 	sio "se/internal/io"
@@ -31,6 +33,47 @@ func SizeOf(f sio.Files, g wstate.Git) string {
 		return Full
 	}
 	return Small
+}
+
+// WithKey is the setting of the last chapter whose every step is done with the person: 0 is never, 7 is always.
+const WithKey = "process.with-person"
+
+// withPerson is the value of WithKey that no project set.
+const withPerson = 4
+
+// WithPerson gives the last chapter whose every step is done with the person, as se.yaml sets it. A session cannot change it.
+func WithPerson(f sio.Files) int {
+	b, err := f.Read(settings.ProjectFile)
+	if err != nil {
+		return withPerson
+	}
+	es, _ := settings.ParseProject(b)
+	e, ok := es[WithKey]
+	if n, err := strconv.Atoi(fmt.Sprint(e.Value)); ok && err == nil {
+		return n
+	}
+	return withPerson
+}
+
+// What ends a step.
+const (
+	EndGreen = "green" // its checks
+	EndYes   = "yes"   // a yes of the person in the session
+	EndGate  = "gate"  // the verdict in the report of the gate
+)
+
+// End says what ends the step (F8.c). with is the last chapter whose every step is done with the person; after it the person ends
+// each kickoff and each step where they have a real choice (the tag asks). No other code decides it.
+func (u Use) End(with int) string {
+	switch {
+	case u.Chapter == 0 || slices.Contains(u.Tags, "package"): // the packages are issues and keep their own rules
+		return EndGreen
+	case u.Kind == "gate":
+		return EndGate
+	case u.Chapter <= with, u.Step == "Kickoff", slices.Contains(u.Tags, "asks"):
+		return EndYes
+	}
+	return EndGreen
 }
 
 // sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml.
