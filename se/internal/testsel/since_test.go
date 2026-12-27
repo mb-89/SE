@@ -121,7 +121,7 @@ func TestCounts(t *testing.T) {
 			p.Teach(list, sio.Result{Exit: 1, Stderr: "c/c.go:3:8: package gone is not in std\n"})
 		}, `{"ran":1,"passed":0,"failed":1,"not_run":0}`, 1},
 		{"a text alone", map[string]string{"README.md": "# Hello\n"}, nil,
-			`{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"no test reads the changed files"}`, 0},
+			`{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"SE finds no test that reads the changed files"}`, 0},
 		{"code that no test uses", map[string]string{"a/new.go": "package a\n\nfunc new1() {}\n"}, nil, "", exitNotRun},
 		{"a script that no test reads", map[string]string{"tools/a.sh": "true\n", "README.md": "# Hello\n"}, nil, "", exitNotRun},
 		{"a start file that no test reads", map[string]string{"RUNME.cmd": "true\n"}, nil, "", exitNotRun},
@@ -155,5 +155,43 @@ func TestCounts(t *testing.T) {
 		if w, _ := json.Marshal(want); string(got) != string(w) || a.Exit != c.exit || a.Kind != cli.Done {
 			t.Errorf("%s: counts %s, exit %d; want %s, %d\n%+v", c.name, got, a.Exit, w, c.exit, a)
 		}
+	}
+}
+
+// A test can read a file outside its Go module: a change of that file alone chooses it, against a commit.
+func TestSinceAsksGoOfAFileOutsideTheModule(t *testing.T) {
+	const text = "package a\n\nimport \"testing\"\n\n// se: reads ../../flow.yaml\n\nfunc TestFlow(t *testing.T) {}\n"
+	x, tree, p, _ := goWorld(t)
+	seed := func(f, text string) {
+		if err := tree.Seed(f, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{"go.mod", "a/a.go", "a/a_test.go", "b/b.go", "b/b_test.go", "c/c.go"} {
+		if err := x.Files.Remove(f, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seed("se/go.mod", "module m\n\ngo 1.24\n")
+	seed("se/a/a_test.go", text)
+	seed("flow.yaml", "a: 1\n")
+	if _, err := x.VCS.Commit("base", nil, []string{"."}); err != nil {
+		t.Fatal(err)
+	}
+	base, _ := x.VCS.Tip("HEAD")
+	seed("flow.yaml", "a: 2\n")
+	if _, err := x.VCS.Commit("joined", nil, []string{"."}); err != nil {
+		t.Fatal(err)
+	}
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if strings.Contains(strings.Join(args, " "), "test -json -count") {
+			return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestFlow"}`}
+		}
+		return sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "/r/se/a", "TestGoFiles": ["a_test.go"]}
+{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a"]}`}
+	})
+	a := Test(x, []string{"--since", base, "--counts"}, nil)
+	if got, _ := json.Marshal(countsOf(t, x)); string(got) != `{"failed":0,"not_run":0,"passed":1,"ran":1}` || a.Exit != 0 {
+		t.Errorf("counts %s\n%+v", got, a)
 	}
 }

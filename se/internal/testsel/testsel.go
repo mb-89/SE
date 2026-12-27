@@ -157,7 +157,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tr
 		files = slices.Concat(committed, changed)
 	}
 	langs, none := split(files)
-	if !slices.Contains(langs, "go") && goReach(x, files) {
+	if !slices.Contains(langs, "go") && (goReach(x, files) || ask.Outside && len(changed) > 0 && hasGo(x, changed)) {
 		langs = append(langs, "go")
 	}
 	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, red: red, work: true,
@@ -411,6 +411,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		}
 		against = " since " + since
 	}
+	ask.Outside = count || since != "HEAD"
 	o, err := selectTests(x, ask, base, changed, again, broken, tree, progress)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):

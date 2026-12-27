@@ -49,7 +49,7 @@ func (o Outcome) counts(x sio.IO, changed []string) (c counts, unknown string) {
 	case slices.ContainsFunc(changed, isProgram):
 		return c, "code changed, and no test was chosen for it"
 	}
-	c.Why = "no test reads the changed files"
+	c.Why = "SE finds no test that reads the changed files"
 	return c, ""
 }
 

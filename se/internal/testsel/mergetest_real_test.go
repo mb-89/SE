@@ -10,7 +10,7 @@ import (
 
 // The test of a merge (tools/merge-test.sh) with a real shell and a real go, on a checkout whose se is a small program: it
 // writes down what it got (door, SE_REAL=1).
-// se: reads tools/merge-test.sh
+// se: reads ../../../tools/merge-test.sh
 
 // mergeScript is the script, from this folder.
 const mergeScript = "../../../tools/merge-test.sh"
