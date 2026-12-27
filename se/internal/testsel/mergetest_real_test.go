@@ -122,6 +122,7 @@ func TestMergeTestTellsAFaultFromNoResult(t *testing.T) {
 		"se gives no counts":     {map[string]string{"se/do": "0"}, nil, 5, ""},
 		"se was killed":          {map[string]string{"se/do": "137 " + red}, nil, 137, ""},
 		"no network":             {map[string]string{"se/go.mod": "module se\n\ngo 1.24\n\nrequire example.com/x v1.0.0\n"}, []string{"GOPROXY=http://127.0.0.1:9", "GOFLAGS=-mod=mod"}, 5, ""},
+		"no memory":              {map[string]string{"se/cmd/se/more.go": "package main\n\nvar x = \"fatal error: out of memory\" + gone\n", "se/cmd/se/out.go": "package main\n\n//line signal: killed.go:1\nvar y = gone\n"}, nil, 5, ""},
 		"no base":                {nil, []string{"FLOW_BASE="}, 5, ""},
 	} {
 		if exit, counts, _, out := merges(t, c.files, c.env...); exit != c.exit || counts != c.counts {

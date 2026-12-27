@@ -129,6 +129,33 @@ func TestCounts(t *testing.T) {
 		{"each test skipped itself", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) {
 			p.TeachProgram("go", events(ev("skip", "TestB")))
 		}, "", exitNotRun},
+		{"a package at its time limit", all, func(p *programs.Fake) {
+			p.TeachProgram("go", events(ev("pass", "TestA"), `{"Action":"output","Package":"m/a","Output":"panic: test timed out after 10m0s\n"}`,
+				`{"Action":"fail","Package":"m/a"}`, ev("pass", "TestB")))
+		}, "", 1},
+		{"the machine killed a test", all, func(p *programs.Fake) {
+			p.TeachProgram("go", events(ev("pass", "TestA"), ev("pass", "TestA2"), `{"Action":"output","Package":"m/b","Output":"signal: killed\n"}`,
+				`{"Action":"fail","Package":"m/b"}`))
+		}, "", 1},
+		{"the machine killed one, and another failed", all, func(p *programs.Fake) {
+			p.TeachProgram("go", events(ev("pass", "TestA"), ev("fail", "TestA2"), `{"Action":"output","Package":"m/b","Output":"signal: killed\n"}`,
+				`{"Action":"fail","Package":"m/b"}`))
+		}, `{"ran":2,"passed":1,"failed":1,"not_run":1}`, 1},
+		{"go has no temp folder", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) {
+			p.Teach(list, sio.Result{Exit: 1, Stderr: "go: creating work dir: stat /gone: no such file or directory\n"})
+		}, "", exitNotRun},
+		{"go has no memory", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) {
+			p.Teach(list, sio.Result{Exit: 1, Stderr: "fatal error: out of memory\nruntime/panic.go:1245\n"})
+		}, "", exitNotRun},
+		{"a page", map[string]string{"flow.html": "<script></script>\n"}, nil, "", exitNotRun},
+		{"a test failed, and python has no tool", map[string]string{"c/c.go": changedC, "tests/test_fee.py": "def test_fee(): pass\n"},
+			func(p *programs.Fake) {
+				p.Missing("pytest")
+				p.TeachProgram("go", events(ev("fail", "TestB")))
+			}, `{"ran":1,"passed":0,"failed":1,"not_run":0}`, 1},
+		{"a text alone, with tests.exit on", map[string]string{"README.md": "# Hello\n", "se.yaml": "components: {se: {config: {checks: {tests.exit: \"on\"}}}}\n"}, nil,
+			`{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"SE finds no test that reads the changed files"}`, 0},
+		{"a data file of a suite-only test", map[string]string{"a/testdata/x.txt": "x\n", "a/a_test.go": "// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"}, nil, "", exitNotRun},
 		{"no go", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) { p.Missing("go") }, "", exitNotRun},
 		{"one of two languages has no tool", map[string]string{"c/c.go": changedC, "tests/test_fee.py": "def test_fee(): pass\n"},
 			func(p *programs.Fake) {

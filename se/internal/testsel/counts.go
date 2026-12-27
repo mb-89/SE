@@ -3,6 +3,7 @@ package testsel
 import (
 	"encoding/json"
 	"path"
+	"regexp"
 	"slices"
 
 	"se/internal/checks/trace"
@@ -23,27 +24,55 @@ type counts struct {
 	Why    string `json:"why,omitempty"`
 }
 
+// machine is the sign that the machine stopped a run, and not the code: a killed program, a full disk, no memory.
+var machine = regexp.MustCompile(`(?m)^\s*(?:FAIL\s.*)?signal: (?:killed|terminated)|no space left on device|cannot allocate memory|fatal error: (?:runtime: )?(?:out of memory|cannot allocate)`)
+
+// codePlace is the sign that go tells a fault of the code: a place in it, or its module file.
+var codePlace = regexp.MustCompile(`\.go:\d+|go\.(?:mod|sum)\b|import cycle|is not in std`)
+
+// noBuild says whether go says in the text that the code does not build.
+func noBuild(text string) bool { return codePlace.MatchString(text) && !machine.MatchString(text) }
+
 // counts gives the counts of the run. Where the run does not say whether the change is good, it gives none, with the
-// reason: a chosen test that nobody ran must not look like a pass, nor a tool that is not here like a fault of the change.
+// reason: a chosen test that nobody ran must not look like a pass, nor a fault of the machine like one of the change. A
+// test that failed says enough, whatever else did not run.
 func (o Outcome) counts(x sio.IO, changed []string) (c counts, unknown string) {
-	broken := 0 // go is here and cannot read the module: the code does not build
-	for _, s := range o.failed {
-		if !s.broken {
-			return c, s.lang + " tests did not run: " + s.cause
+	c.Passed = o.Passed
+	stopped := 0 // failed, because the machine stopped it
+	for _, t := range o.Tests {
+		if t.Result == "fail" && machine.MatchString(t.out) {
+			stopped++
 		}
-		broken++
+	}
+	c.Failed = o.Failed - stopped
+	for _, s := range o.failed {
+		if s.broken { // go is here and cannot read the module
+			c.Failed++
+		} else if unknown == "" {
+			unknown = s.lang + " tests did not run: " + s.cause
+		}
 	}
 	for _, l := range o.none {
-		if o.files(x, changed, l) {
-			return c, noRunnerFor + l
+		if unknown == "" && o.files(x, changed, l) {
+			unknown = noRunnerFor + l
 		}
 	}
-	c = counts{Ran: o.Passed + o.Failed + broken, Passed: o.Passed, Failed: o.Failed + broken, NotRun: o.Selected - o.Passed - o.Failed}
+	c.Ran, c.NotRun = c.Passed+c.Failed, o.Selected-o.Passed-o.Failed+stopped
 	switch {
+	case c.Failed > 0:
+		return c, ""
+	case unknown != "":
+		return c, unknown
+	case len(o.OverTime) > 0:
+		return c, o.OverTime[0]
+	case stopped > 0:
+		return c, "the machine stopped a test (killed, no memory or a full disk)"
 	case c.Ran > 0:
 		return c, ""
 	case o.Selected > 0:
 		return c, "no chosen test gave a result"
+	case slices.Contains(o.reasons(), ReasonSuiteOnly):
+		return c, "only tests of the release suite read the changed files"
 	case len(changed) == 0:
 		return c, "no file changed"
 	case slices.ContainsFunc(changed, isProgram):
@@ -53,9 +82,9 @@ func (o Outcome) counts(x sio.IO, changed []string) (c counts, unknown string) {
 	return c, ""
 }
 
-// isProgram says whether the file p is code, that of a script too.
+// isProgram says whether the file p is code, that of a script, a page or a schema too.
 func isProgram(p string) bool {
-	return language(p) != "" || trace.IsCode(p) || slices.Contains([]string{".cmd", ".bat", ".cjs", ".mjs"}, path.Ext(p))
+	return language(p) != "" || trace.IsCode(p) || slices.Contains([]string{".cmd", ".bat", ".cjs", ".mjs", ".html", ".cue"}, path.Ext(p))
 }
 
 // keepCounts writes the counts of the run to countsFile. A run with none keeps no file and does not end with 0.
@@ -67,6 +96,7 @@ func keepCounts(x sio.IO, a cli.Answer, o Outcome, changed []string) (cli.Answer
 		}
 		return a.Warn("no counts: "+unknown, "nobody knows whether the change passes; run the tests that it needs by hand"), nil
 	}
+	a.Exit = 0 // the counts tell what tests.exit would
 	if c.Failed > 0 {
 		a.Exit = exitFailed
 	}

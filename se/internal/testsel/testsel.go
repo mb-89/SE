@@ -132,7 +132,7 @@ type Outcome struct {
 // skip is a language whose tests did not run, and why.
 type skip struct {
 	lang, cause, remedy string
-	broken              bool // go is here, and could not read the module or its tests
+	broken              bool // go is here, and says that the code does not build
 }
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
@@ -262,7 +262,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 				remedy = "RUNME setup repair"
 			}
 			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + cause, Remedy: remedy + ", then se test"})
-			o.failed = append(o.failed, skip{l, cause, remedy, l == "go" && !errors.Is(err, sio.ErrNotInstalled) && !errors.As(err, new(noStart))})
+			o.failed = append(o.failed, skip{l, cause, remedy, l == "go" && !errors.Is(err, sio.ErrNotInstalled) && !errors.As(err, new(noStart)) && noBuild(cause)})
 			if !errors.Is(err, sio.ErrNotInstalled) {
 				o.Stopped = append(o.Stopped, l+" tests not run: "+cause)
 			}

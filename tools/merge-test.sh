@@ -9,9 +9,12 @@
 #   FLOW_BASE    the commit of main that was joined
 #   FLOW_RESULT  the file for the counts: {"ran": 2, "passed": 2, "failed": 0, "not_run": 1}
 #
+# The tests of this script need SE_REAL=1, so a commit that changes only this script gets no result from it.
+#
 # It ends with 0 for a pass and with 1 for a fault of the commit. For everything else, such as a missing tool, it writes no
 # counts and ends with another code: then nobody knows whether the commit is good.
 set -u
+unset CDPATH
 
 none() {
 	echo "merge-test: no result: $*" >&2
@@ -36,9 +39,10 @@ mkdir -p "$out/bin" || none "cannot write $out"
 
 # The tests judge the commit, and not the settings of the one who merges: no variable of SE counts. So no test starts a paid
 # session (SE_REAL, SE_PAID, SE_SUITE, SE_REPLAY). With the hub off, this se starts none and asks none of another version.
-for v in $(env | sed -n 's/^\(\(SE\|FLOW\)_[A-Za-z0-9_]*\)=.*/\1/p'); do
+for v in $(env | sed -n -e 's/^\(SE_[A-Za-z0-9_]*\)=.*/\1/p' -e 's/^\(FLOW_[A-Za-z0-9_]*\)=.*/\1/p'); do
 	unset "$v"
 done
+[ -z "${SE_REAL:-}${SE_PAID:-}${SE_SUITE:-}${SE_REPLAY:-}" ] || none "a variable for paid tests is still set"
 export SE_HUB_OFF=1
 
 # No test finds the agent. A folder of the PATH that holds it can hold node too: a folder of links to all else stands for it.
@@ -67,13 +71,14 @@ export PATH="$path"
 ! command -v claude >/dev/null 2>&1 || none "claude is still on the PATH"
 command -v go >/dev/null 2>&1 || none "go is not installed"
 
-# step runs go in the module. The end says whether the commit is at fault, by what go names; a full disk or no network is not.
+# step runs go in the module. The end says whether the commit is at fault, by what go names; no network, a full disk or no memory is not.
+machine='signal: |fatal error: |no space left|cannot allocate|out of memory'
 step() {
 	(cd se && go "$@") >"$out/log" 2>&1 && return
 	code=$?
 	cat "$out/log" >&2
 	[ "$code" -lt 126 ] || exit "$code"
-	if grep -Eq "$faults" "$out/log"; then
+	if ! grep -Eq "$machine" "$out/log" && grep -Eq "$faults" "$out/log"; then
 		broken
 	fi
 	none "go $1 failed"
