@@ -499,10 +499,10 @@ func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 			"; when go is there: start a new session, which gives SE its PATH)"
 	}
 	if errors.As(err, new(Broke)) {
-		return nil, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: " + brokeRemedy
+		return found, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: " + brokeRemedy
 	}
-	if err != nil && !errors.As(err, new(unlisted)) {
-		return nil, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: se test, when the cause is gone"
+	if err = loud(err); err != nil {
+		return found, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: se test, when the cause is gone"
 	}
 	return found, effectiveMode(x).Line(len(found))
 }
@@ -521,7 +521,8 @@ func effectiveMode(x sio.IO) Mode {
 }
 
 // pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
-// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run.
+// inputs (F27): the PostToolUse hook reports them. None outside an SE project. An error: what go could not say, with the findings of the
+// other modules.
 func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
@@ -531,10 +532,10 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 		r, err = goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k, until: x.Clock.Now().Add(readWait)})
 		return err
 	})
-	if err != nil {
+	if len(r.tests) == 0 {
 		return nil, err
 	}
-	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
+	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), err
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.

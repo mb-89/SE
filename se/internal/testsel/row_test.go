@@ -69,7 +69,7 @@ func (e exact) Run(program string, args []string, in string) (sio.Result, error)
 		p.Imports, p.TestImports, p.XTestImports = imports(p.GoFiles), imports(p.TestGoFiles), imports(p.XTestGoFiles)
 		for _, i := range slices.Concat(p.Imports, p.TestImports, p.XTestImports) {
 			if strings.HasPrefix(i, "m/") && !slices.ContainsFunc(ps, func(q goPackage) bool { return q.ImportPath == i }) {
-				return sio.Result{Exit: 1, Stderr: "package " + i + " is not in std"}, nil
+				return sio.Result{Exit: 1, Stderr: "a.go:3:8: package " + i + " is not in std"}, nil
 			}
 		}
 		b, _ := json.Marshal(p)
@@ -343,5 +343,53 @@ func TestANamedFileRunsBesideAFolderWhenTheChoiceBreaks(t *testing.T) {
 		if a.Exit != exitFailed || !strings.Contains(a.Result, "TestF: pass") || len(a.Warnings) == 0 || !strings.Contains(a.Warnings[0].Cause, "planted in "+where) {
 			t.Errorf("%s: exit %d, %+v; want TestF run, and the break told", where, a.Exit, a)
 		}
+	}
+}
+
+// go says more than that the tree is in the middle of an edit: then the check of an edit says it. And one module that go cannot list hides no
+// test of another one.
+func TestAListThatFailsIsTold(t *testing.T) {
+	r := newRow(t, map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n", "a/a_test.go": "package a\n\n" + testOf + "F(t *testing.T) { F() }\n",
+		"0other/go.mod": "module other\n\ngo 1.24\n"})
+	r.x.Programs = other{r.x.Programs}
+	r.seed("a/a.go", "package a\n\nfunc F() int { return 2 }\n")
+	found, line := r.kept.AfterChange(r.x, "", "a/a.go")
+	if len(found) != 1 || !strings.Contains(line, "updates to go.mod needed") || !strings.Contains(line, "remedy: ") {
+		t.Errorf("%v, %q; want TestF, and the module that go cannot list", found, line)
+	}
+	r = newRow(t, map[string]string{"a/a.go": "package a\n"})
+	r.x.VCS = nolist{r.x.VCS}
+	if _, line := new(Kept).AfterChange(r.x, "", "a/a.go"); !strings.Contains(line, "git gave no list") {
+		t.Errorf("a git that lists no file: %q; want the cause", line)
+	}
+}
+
+// other is a go that cannot list the module 0other.
+type other struct{ sio.Programs }
+
+func (o other) Run(program string, args []string, in string) (sio.Result, error) {
+	if slices.Contains(args, "0other") {
+		return sio.Result{Exit: 1, Stderr: "go: updates to go.mod needed"}, nil
+	}
+	return o.Programs.Run(program, args, in)
+}
+
+// nolist is a git that does not list the files.
+type nolist struct{ sio.VersionControl }
+
+func (nolist) Files(string) ([]string, error) { return nil, errors.New("git gave no list") }
+
+// A test file that is not finished says nothing in the background: the edit that ends it comes next. A go.mod that go refuses does.
+func TestTheBackgroundIsSilentInTheMiddleOfAnEdit(t *testing.T) {
+	code := map[string]string{"a/a.go": "package a\n", "a/a_test.go": "package a\n\n" + testOf + "F(t *testing.T) {}\n"}
+	x, tree := codeWorld(t, code)
+	_ = tree.Seed("a/a_test.go", []byte("package a\n\n"+testOf+"F(t *testing.T) {\n"))
+	if ids, err := NewBackground(x).open([]string{"a/a_test.go"}); len(ids) != 0 || err != nil {
+		t.Errorf("an unfinished test file: %q, %v; want nothing", ids, err)
+	}
+	r := newRow(t, map[string]string{"a/a.go": "package a\n", "0other/go.mod": "module other\n\ngo 1.24\n"})
+	r.x.Programs = other{r.x.Programs}
+	if _, err := NewBackground(r.x).open([]string{"a/a.go"}); err == nil {
+		t.Error("a go.mod that go refuses: no word")
 	}
 }

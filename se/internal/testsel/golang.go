@@ -65,9 +65,15 @@ func inModule(dir string, args []string) []string {
 }
 
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
-// but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
-func goModules(x sio.IO, changed []string) []string {
-	files, _ := x.VCS.Files("HEAD")
+// but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod. An error: git lists no
+// file, so nobody knows the modules.
+func goModules(x sio.IO, changed []string) ([]string, error) {
+	files, err := x.VCS.Files("HEAD")
+	if err != nil {
+		if _, none := x.VCS.Tip("HEAD"); !errors.Is(none, sio.ErrNotFound) { // else there is no commit yet
+			return nil, err
+		}
+	}
 	var dirs []string
 	for _, p := range slices.Concat(files, changed) {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
@@ -79,9 +85,9 @@ func goModules(x sio.IO, changed []string) []string {
 	}
 	slices.Sort(dirs)
 	if dirs = slices.Compact(dirs); len(dirs) == 0 {
-		return []string{"."}
+		return []string{"."}, nil
 	}
-	return dirs
+	return dirs, nil
 }
 
 // moduleFiles gives the paths of the files that rule the build of every package of the module in the folder m: its
@@ -114,21 +120,69 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			}
 		}()
 	}
-	for _, m := range goModules(x, s.changed) {
+	mods, err := goModules(x, s.changed)
+	if err != nil {
+		return out, err
+	}
+	var failed failures
+	for _, m := range mods { // one that go cannot list hides no test of another one
 		r, err := goModuleTests(x, s, m)
 		out.add(r)
 		if err != nil {
-			return out, err
+			failed = append(failed, err)
+		}
+		if errors.As(err, new(noStart)) || errors.Is(err, sio.ErrNotInstalled) || errors.Is(err, sio.ErrNotImplemented) || errors.As(err, new(Broke)) {
+			break // nor does it for another one
 		}
 	}
-	return out, nil
+	switch len(failed) {
+	case 0:
+		return out, nil
+	case 1:
+		return out, failed[0]
+	}
+	return out, failed
+}
+
+// failures are the errors of several modules.
+type failures []error
+
+func (f failures) Error() string {
+	var out []string
+	for _, e := range f {
+		out = append(out, e.Error())
+	}
+	return strings.Join(out, "; ")
+}
+
+func (f failures) Unwrap() []error { return f }
+
+// loud gives the error without what only says that the tree is in the middle of an edit (unlisted): the edits after an edit bring that in
+// order. nil: it says no more.
+func loud(err error) error {
+	if f := (failures{}); errors.As(err, &f) {
+		var out failures
+		for _, e := range f {
+			if loud(e) != nil {
+				out = append(out, e)
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
+	if errors.As(err, new(unlisted)) {
+		return nil
+	}
+	return err
 }
 
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
 // embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches.
 func goReach(x sio.IO, changed []string) bool {
-	mods := goModules(x, changed)
-	return slices.ContainsFunc(changed, func(c string) bool {
+	mods, err := goModules(x, changed)
+	return err != nil || slices.ContainsFunc(changed, func(c string) bool {
 		return slices.ContainsFunc(mods, func(m string) bool {
 			_, err := x.Files.Read(path.Join(m, "go.mod"))
 			return err == nil && (m == "." || strings.HasPrefix(c, m+"/"))
@@ -172,6 +226,10 @@ type unlisted struct{ said string }
 
 func (u unlisted) Error() string { return "go list: " + u.said }
 
+// inCode is a place in a Go file, as go names it before what is wrong there. Any other error of go list is none of an edit that goes on,
+// as a go.mod that needs an update: no edit of a Go file ends it.
+var inCode = regexp.MustCompile(`(?m)^.+\.go:\d+`)
+
 // goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
 // binary of each package with tests, by the package's import path, and the folder of each in the repository.
 func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map[string]string, err error) {
@@ -180,7 +238,11 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 		return nil, nil, nil, noStart{err}
 	}
 	if r.Exit != 0 {
-		return nil, nil, nil, unlisted{strings.TrimSpace(r.Stderr)}
+		u := unlisted{strings.TrimSpace(r.Stderr)}
+		if !inCode.MatchString(u.said) {
+			return nil, nil, nil, errors.New(u.Error())
+		}
+		return nil, nil, nil, u
 	}
 	pkgs, err := decodeAll[goPackage](r.Stdout)
 	if err != nil {
@@ -663,7 +725,7 @@ func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leave
 		}
 		file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution|parser.ParseComments)
 		if err != nil {
-			return nil, false, nil, err
+			return nil, false, nil, unlisted{err.Error()}
 		}
 		leaves = leaves || leavesFolder.Match(b)
 		if ps := readsOf(p, b); len(ps) > 0 {
