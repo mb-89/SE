@@ -200,6 +200,13 @@ func jestTests(x sio.IO, s selection) (ran, error) {
 		if p, err := x.Files.Rel(f.Name); err == nil {
 			name = p
 		}
+		if oneOff(name) { // Jest ran a one-off script: it is no test of the project
+			out.total -= len(f.AssertionResults)
+			if f.Status == "failed" {
+				r.Exit = 0
+			}
+			continue
+		}
 		named := f.Status != "failed" // or the file failed outside its tests: it does not compile, or an import is missing
 		for _, a := range f.AssertionResults {
 			named = named || a.Status == "failed"

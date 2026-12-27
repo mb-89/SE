@@ -143,7 +143,7 @@ help:
     see: [retro]
   - topic: scratch
     kind: term
-    text: The scratch folder .se/scratch/ is the place for a script that nobody needs again. Git ignores it. A script that made a result goes with its small output into docs/scripts/<branch>/, and both are committed with the work, so that you can find later where a result came from. No check and no test run reads that folder, and nothing clears it by itself.
+    text: The scratch folder .se/scratch/ is the place for a script that nobody needs again. Git ignores it. A script that made a result goes with its small output into docs/scripts/<branch>/, and both are committed with the work, so that you can find later where a result came from. No rule for the code and the prose of the project reads that folder, and se test runs nothing in it. Nothing clears it by itself.
     see: [push]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml

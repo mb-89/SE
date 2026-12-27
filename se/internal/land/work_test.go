@@ -1,11 +1,14 @@
 package land
 
 import (
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 )
 
 // The answer of se push says all that an agent asks Git for afterwards: what the remote holds now, the branch that is
@@ -64,11 +67,12 @@ func TestPushTakesTheScripts(t *testing.T) {
 	if err := g.AddRemote("origin", "/far"); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {checks: {rule.all.level: error}}}}\n"))
-	long := strings.Repeat("a sentence that has very many words in it and that does not end ", 9) + ".\n"
-	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": long, "test_a.json": "{}\n"} {
+	_ = tree.Seed("se.yaml", []byte("components: {se: {config: {checks: {rule.chk-030.level: error}}}}\n")) // a dead link stops a push
+	const dead = "# The count\n\nIt comes from [the list](gone.md).\n"
+	for p, s := range map[string]string{"test_a.py": "# serves: R99\nprint(1)\n", "test_a.md": dead, "test_a.json": "{}\n"} {
 		_ = tree.Seed(sio.ScriptsDir+"work/"+p, []byte(s))
 	}
+	x.Clock = clock.NewFake(time.Date(2026, 12, 27, 0, 0, 0, 0, time.UTC))
 	if _, err := g.CommitAll("a result, with the script that made it", false); err != nil {
 		t.Fatal(err)
 	}
@@ -84,5 +88,13 @@ func TestPushTakesTheScripts(t *testing.T) {
 	}
 	if _, err := g.Show("origin/main", late); err == nil {
 		t.Error("the push committed a file by itself")
+	}
+	// The same text elsewhere stops the push: so it is the folder that lets it through.
+	_ = tree.Seed("notes/count.md", []byte(dead))
+	if _, err := g.CommitAll("a note", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := PushWork(x, schema()); a.Kind != cli.Refusal || !strings.Contains(fmt.Sprint(a), "notes/count.md") || strings.Contains(fmt.Sprint(a), sio.ScriptsDir) {
+		t.Errorf("a dead link in a note: %+v", a)
 	}
 }
