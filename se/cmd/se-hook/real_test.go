@@ -70,16 +70,10 @@ func TestRealCallCost(t *testing.T) {
 	}
 }
 
-// R-1 (card, SE_REAL=1): Claude Code loads SE's generated plugin hooks and reports no SE entry as invalid, skipped
+// R-1 (card, SE_REAL=1 SE_PAID=1): Claude Code loads SE's generated plugin hooks and reports no SE entry as invalid, skipped
 // or ignored. Skipped with a note where no claude program is on the PATH.
 func TestRealClaudeAcceptsHooks(t *testing.T) {
-	if os.Getenv("SE_REAL") != "1" {
-		t.Skip("the real harness: SE_REAL=1")
-	}
-	claude, err := exec.LookPath("claude")
-	if err != nil {
-		t.Skip("no claude program on the PATH: R-1 not run")
-	}
+	claude := real.PaidAgent(t)
 	reg, err := resolve.Default()
 	if err != nil {
 		t.Fatal(err)
