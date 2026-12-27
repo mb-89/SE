@@ -209,6 +209,14 @@ func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[st
 func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *graph {
 	out := *g
 	out.ids, out.keys, out.uses, out.in = maps.Clone(g.ids), slices.Clone(g.keys), slices.Clone(g.uses), maps.Clone(g.in)
+	out.consts = map[string]map[string]bool{}
+	of := map[string]string{} // by the key of a constant, or of a type with constants: the type
+	for t, all := range g.consts {
+		out.consts[t], of[t] = maps.Clone(all), t
+		for c := range all {
+			of[c] = t
+		}
+	}
 	methods, folder := map[string][]int32{}, map[string]string{}
 	for i, k := range g.keys {
 		if n := strings.LastIndex(k, "."); n > 0 && strings.Contains(k[strings.LastIndex(k, "/")+1:n], ".") {
@@ -256,6 +264,11 @@ func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *g
 		from := importsOf(e.file)
 		for _, d := range e.decls {
 			i := out.ids[e.ip+"."+d.name]
+			if key := e.ip + "." + d.name; d.kind == "const" && !strings.HasPrefix(d.name, "_ ") && of[key] == "" {
+				if of[key] = typeOf(d, e.ip, from, of); of[key] != "" {
+					out.constant(of[key], key)
+				}
+			}
 			us := slices.Clone(out.uses[i])
 			use := func(key string) {
 				if u, ok := out.ids[key]; ok {
@@ -279,4 +292,40 @@ func (g *graph) withNames(x sio.IO, changed []string, dirs map[string]string) *g
 		}
 	}
 	return &out
+}
+
+// typeOf gives the type of the constant d of the package ip by its words: the one that its line names, or that of a
+// constant in its value; "" when it names none that has constants.
+func typeOf(d decl, ip string, from map[string]string, of map[string]string) string {
+	s, ok := d.node.(*ast.ValueSpec)
+	if l, repeats := d.like.(*ast.ValueSpec); repeats {
+		s = l
+	}
+	if !ok {
+		return ""
+	}
+	var at ast.Node = s.Type
+	if s.Type == nil {
+		i := slices.IndexFunc(d.node.(*ast.ValueSpec).Names, func(n *ast.Ident) bool { return n.Name == d.name })
+		if i >= len(s.Values) {
+			return ""
+		}
+		at = s.Values[i]
+	}
+	t := ""
+	ast.Inspect(at, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.SelectorExpr:
+			if q, ok := n.X.(*ast.Ident); ok && t == "" {
+				t = of[from[q.Name]+"."+n.Sel.Name]
+			}
+			return false
+		case *ast.Ident:
+			if t == "" {
+				t = of[ip+"."+n.Name]
+			}
+		}
+		return t == ""
+	})
+	return t
 }

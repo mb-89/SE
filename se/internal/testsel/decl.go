@@ -28,7 +28,6 @@ type decl struct {
 	name  string // F, T.M, or init of a file and _ of a line with the file
 	kind  string // func, method, type, const, var or init
 	text  string // the hash of its code, with no comment and in the form of gofmt
-	of    string // of a constant: the name of its type, as it is written
 	node  ast.Node
 	like  ast.Node // of a constant with no value: the line whose value it repeats
 	binds []string // the patterns of a //go:embed
@@ -189,7 +188,6 @@ func (m imported) of(n ast.Node) string {
 func specs(d *ast.GenDecl, base string, binds map[ast.Spec][]string, made bool, from imported) []decl {
 	var out []decl
 	var like *ast.ValueSpec
-	of := ""
 	for n, s := range d.Specs {
 		switch s := s.(type) {
 		case *ast.TypeSpec:
@@ -210,19 +208,10 @@ func specs(d *ast.GenDecl, base string, binds map[ast.Spec][]string, made bool, 
 					t += fmt.Sprint("\n", n)
 				}
 			}
-			if s.Type != nil {
-				of = code(s.Type)
-			} else if len(s.Values) > 0 {
-				of = ""
-				if c, ok := s.Values[0].(*ast.CallExpr); ok && d.Tok == token.CONST {
-					of = code(c.Fun)
-				}
-			}
 			for i, n := range s.Names {
 				x := decl{name: n.Name, kind: d.Tok.String(), text: hashOf(t), node: s, binds: binds[s]}
 				switch {
 				case d.Tok == token.CONST:
-					x.of = of
 					if like != nil && like != s {
 						x.like = like
 					}

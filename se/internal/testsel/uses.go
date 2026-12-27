@@ -28,21 +28,21 @@ import (
 // type counts there for each interface of theirs that it satisfies (error, fmt.Stringer, json.Marshaler), and an error for
 // its Unwrap, Is and As. What reflection, a program that a test starts, or a file that it opens hides is not seen.
 type graph struct {
-	ids   map[string]int32
-	keys  []string
-	uses  [][]int32
-	calls map[int32][]pair    // by the method of an interface: the types that satisfy it
-	kinds map[int32][]pair    // the same by the type
-	lists map[string][]lister // by the key of a type: the declarations with a switch or a list over its constants
-	many  map[string]int      // the constants of each type
-	gives map[int32]bool      // the functions that only return something: they hand on what a variable binds
-	alls  map[int32]int32     // the functions that take nothing and give a list or a map, with the type that they are a method of (-1: none)
-	makes map[int32][]int32   // the functions that take nothing and give an object, with its type
-	alone map[int32]bool      // the functions to which nobody tells an entry, and the variables of the test files
-	asks  map[int32]bool      // the declarations of the test files
-	in    map[int32]string    // the package that holds the declaration
-	binds map[int32][]string  // the files that a variable binds, as patterns of the repository
-	reads map[int32][]string  // the files of other folders whose path stands in a declaration of a test file
+	ids    map[string]int32
+	keys   []string
+	uses   [][]int32
+	calls  map[int32][]pair           // by the method of an interface: the types that satisfy it
+	kinds  map[int32][]pair           // the same by the type
+	lists  map[string][]lister        // by the key of a type: the declarations with a switch or a list over its constants
+	consts map[string]map[string]bool // by the key of a type: the keys of its constants in the module
+	gives  map[int32]bool             // the functions that only return something: they hand on what a variable binds
+	alls   map[int32]int32            // the functions that take nothing and give a list or a map, with the type that they are a method of (-1: none)
+	makes  map[int32][]int32          // the functions that take nothing and give an object, with its type
+	alone  map[int32]bool             // the functions to which nobody tells an entry, and the variables of the test files
+	asks   map[int32]bool             // the declarations of the test files
+	in     map[int32]string           // the package that holds the declaration
+	binds  map[int32][]string         // the files that a variable binds, as patterns of the repository
+	reads  map[int32][]string         // the files of other folders whose path stands in a declaration of a test file
 }
 
 // pair is a type that satisfies an interface: the method m of the interface leads to the declaration to.
@@ -57,7 +57,15 @@ func (g *graph) id(key string) int32 {
 	return i
 }
 
-// lister is a declaration with a switch or a list that names some constants of a type.
+// constant notes the constant key of the type t.
+func (g *graph) constant(t, key string) {
+	if g.consts[t] == nil {
+		g.consts[t] = map[string]bool{}
+	}
+	g.consts[t][key] = true
+}
+
+// lister is a declaration with one switch or one list that names some constants of a type, each by its key.
 type lister struct {
 	decl  int32
 	names map[string]bool
@@ -135,7 +143,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 		return io.NopCloser(bytes.NewReader(b)), err
 	})
 	files := parseAll(x, c.fset, plain, dirs)
-	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]lister{}, many: map[string]int{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, alone: map[int32]bool{}, asks: map[int32]bool{}}
+	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]lister{}, consts: map[string]map[string]bool{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, alone: map[int32]bool{}, asks: map[int32]bool{}}
 	rd := &userReader{g: g, faces: map[string][]*types.Interface{}}
 	at := func(ip string, names []string) (out []parsed) {
 		for _, n := range names {
@@ -313,7 +321,7 @@ func (rd *userReader) read(c *checker, ip, dir string, files []parsed, add bool)
 			if d.kind == "const" {
 				if o := pkg.Scope().Lookup(d.name); o != nil {
 					if t := namedOf(o.Type()); t != nil {
-						rd.g.many[keyOf(t.Obj())]++
+						rd.g.constant(keyOf(t.Obj()), ip+"."+d.name)
 					}
 				}
 			}
@@ -451,8 +459,7 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 	if i := strings.LastIndex(d.name, "."); d.kind == "method" && i > 0 {
 		use(ip + "." + d.name[:i]) // a method works on its type
 	}
-	cases, listed := map[string]map[string]bool{}, map[string]map[string]bool{} // the constants of each type in a switch, in a list
-	fields := func(e ast.Expr) ([]ast.Expr, bool) {                             // the fields of a struct that is written out, or of a pointer to one
+	fields := func(e ast.Expr) ([]ast.Expr, bool) { // the fields of a struct that is written out, or of a pointer to one
 		if u, ok := e.(*ast.UnaryExpr); ok {
 			e = u.X
 		}
@@ -497,18 +504,32 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 					if listed[t] == nil {
 						listed[t] = map[string]bool{}
 					}
-					listed[t][k.Name()] = true
+					listed[t][keyOf(k)] = true
 				}
+			}
+		}
+	}
+	keep := func(listed map[string]map[string]bool, least int) { // each switch and each list counts by itself
+		for _, t := range slices.Sorted(maps.Keys(listed)) {
+			if names := listed[t]; len(names) >= least {
+				t, _, _ = strings.Cut(t, " ")
+				rd.g.lists[t] = append(rd.g.lists[t], lister{from, names})
 			}
 		}
 	}
 	look := func(n ast.Node) bool {
 		switch n := n.(type) {
-		case *ast.CaseClause:
-			list(cases, "", n.List)
+		case *ast.SwitchStmt:
+			cases := map[string]map[string]bool{}
+			for _, c := range n.Body.List {
+				list(cases, "", c.(*ast.CaseClause).List)
+			}
+			keep(cases, 1)
 		case *ast.CompositeLit:
 			if _, ok := fields(n); !ok { // the fields of a struct are no list
+				listed := map[string]map[string]bool{}
 				list(listed, "", n.Elts)
+				keep(listed, 2)
 			}
 		case *ast.SelectorExpr:
 			if x, ok := n.X.(*ast.Ident); ok {
@@ -528,16 +549,6 @@ func (rd *userReader) decl(ip string, from int32, d decl, info *types.Info) {
 	ast.Inspect(d.node, look)
 	if d.like != nil {
 		ast.Inspect(d.like, look)
-	}
-	for t, names := range cases {
-		t, _, _ = strings.Cut(t, " ")
-		rd.g.lists[t] = append(rd.g.lists[t], lister{from, names})
-	}
-	for _, t := range slices.Sorted(maps.Keys(listed)) {
-		names := listed[t]
-		if t, _, _ = strings.Cut(t, " "); len(names) > 1 {
-			rd.g.lists[t] = append(rd.g.lists[t], lister{from, names})
-		}
 	}
 }
 

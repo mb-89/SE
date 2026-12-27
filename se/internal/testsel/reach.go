@@ -96,12 +96,21 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 	return touches, byFile
 }
 
+// ofGo says whether the type with the key t is one of Go's own library, such as time.Duration: its constants are no set
+// that a switch or a list has to name.
+func ofGo(t string, plain map[string]goPackage) bool {
+	ip := strings.TrimSuffix(t[:strings.LastIndex(t, ".")], "_test")
+	host, _, _ := strings.Cut(ip, "/")
+	_, ours := plain[ip]
+	return !ours && !strings.Contains(host, ".")
+}
+
 // reached says which tests of the packages the changed files touch.
 //
 //   - A changed declaration touches each test that uses it, directly or through others, and so does one that is gone.
 //   - A new declaration touches nothing old: nobody uses it. A new method that satisfies an interface is met where a
 //     test reaches the type and a call through that interface. A new init runs in each program that holds the package.
-//   - A new constant touches each switch and each list over the constants of its type.
+//   - A new constant touches each switch and each list that names at least half of the old constants of its type.
 //   - A comment and the form of the code touch nothing. A directive such as //go:build counts for its whole file.
 //   - A file of another folder touches the tests whose code names its path, and those that state it with "se: reads".
 //   - A bound file touches the tests that reach the variable that binds it. An entry that was only added to a file of data,
@@ -129,8 +138,7 @@ func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs m
 			}
 		}
 	}
-	type value struct{ file, name string }
-	values := map[string][]value{} // the new constants of each type that a switch or a list names
+	values := map[string]map[string]string{} // by the key of a type: its new constants, each with its file
 	var diffs []change
 	mains := map[string]string{} // by package: the file that held its TestMain, which is gone
 	whole := map[string]bool{}   // the changed files that count for each test of a package built from them
@@ -225,20 +233,34 @@ func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs m
 			}
 		}
 		for _, c := range d.fresh {
-			if c.kind == "const" {
-				for t := range g.lists {
-					if t == pkg+"."+c.of || strings.HasSuffix(t, "/"+c.of) {
-						values[t] = append(values[t], value{f, c.name})
+			if c.kind != "const" {
+				continue
+			}
+			for t, all := range g.consts {
+				if key := pkg + "." + c.name; all[key] && !ofGo(t, plain) {
+					if values[t] == nil {
+						values[t] = map[string]string{}
 					}
+					values[t][key] = f
 				}
 			}
 		}
 	}
-	for t, vs := range values {
+	for t, fresh := range values {
 		for _, l := range g.lists[t] {
-			// one that names a few of the old ones, as two errors out of all, has to know no new one; one that names it knows it
-			if i := slices.IndexFunc(vs, func(v value) bool { return !l.names[v.name] }); i >= 0 && 2*len(l.names) >= g.many[t]-len(vs) {
-				mark(vs[i].file, g.keys[l.decl])
+			named := 0 // of the constants that were there before
+			for key := range l.names {
+				if fresh[key] == "" {
+					named++
+				}
+			}
+			if 2*named < len(g.consts[t])-len(fresh) {
+				continue // one that names a few, as two errors out of all, has to know no new one
+			}
+			for key, f := range fresh { // each file counts: a contract can stop the change of one and not that of another
+				if !l.names[key] {
+					mark(f, g.keys[l.decl])
+				}
 			}
 		}
 	}
