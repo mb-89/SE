@@ -5,7 +5,7 @@ B, C and D are off.
 
 ## The count
 
-Counted over the last 25 commits on main. No test ran for it. SE has about 2450 tests.
+Counted over the last 25 commits on main, before the last repair of the rule for new constants (S3d). No test ran for it. SE has about 2450 tests.
 
 | Way | What it is | Sum | Median | MOD1.12 | A change of comments |
 |---|---|---|---|---|---|
@@ -73,7 +73,7 @@ contract passed. "Found" means that a selected test failed.
 | changed body | Git's list of changed files loses its end | 31 | 166 | yes |
 | constant | the form of the time in the log | 32 | 0 | yes |
 | constant | how far back SE looks for a broken state | 43 | 22 | yes |
-| type or field | the name of a field in the kept results of tests | 297 | 0 | no. No test finds it, of 305 that ran |
+| type or field | the name of a field in the kept results of tests | 297 | 0 | no. No test finds it, of 305 that ran, and it breaks no promise |
 | type or field | the type of a field of a help entry | 28 | 30 | yes, the package does not build |
 | new value | one more level of a rule | 460 | 0 | yes |
 | through an interface | the real files are listed in reverse | 340 | 0 | yes, with SE_REAL=1 |
@@ -81,7 +81,7 @@ contract passed. "Found" means that a selected test failed.
 | through an interface | the harness gives no working folder | 47 | 0 | yes, with SE_REAL=1 |
 | through an interface | the port of the hub says that nothing was written | 125 | 358 | yes |
 | through an interface | the fake clock moves twice as far | 301 | 674 | **missed at first**: `TestProgress` of the installer finds it. Yes with the new example |
-| data in the program | the remedy of an error | 1434 | 0 | no. No test finds it, of 1144 that ran |
+| data in the program | the remedy of an error | 1434 | 0 | no. It breaks Q17.a, so branch provisional/test-gaps has a new test, which finds it |
 | data in the program | a field of an item template needs more | 66 | 0 | yes |
 | start of the program | a new `init` that stops the program | 1631 | 0 | yes |
 | changed output | the words of a push about its tests | 123 | 0 | yes |
@@ -89,10 +89,16 @@ contract passed. "Found" means that a selected test failed.
 | code and contract together | a line of `se next`, with its example gone from the contract | 70 | 0 | yes |
 | code alone | the same line, the contract as it was | 48 | 22 | yes, by the contract too |
 
-So 16 of 19 were found at first. No test finds two of them, as far as I ran: about 240 of the 1434 selected tests did not run for the
-remedy. One was missed behind the contract of `io/clock`. That contract asked only whether the clock moves far enough. It says now
-that the fake moves exactly as far as it is told. The same fault and one more of its kind are caught. The
-contract says nothing of the speed of a clock: a clock may run at any speed.
+So 16 of 19 were found at first. No test found two of them:
+
+- **The renamed field** breaks no promise. SE writes and reads the field under one name, and no other part reads it. After such
+  a change SE does not know its old passes any more, so tests run once more. SE keeps no old formats (DEC-U66).
+- **The changed remedy** said "run nothing" where an install is needed. By Q17.a such a remedy names the setup command. The
+  about 240 selected tests that had not run did not find it either. One of them needs the real Claude Code and did not run.
+
+One was missed behind the contract of `io/clock`. That contract asked only whether the clock moves far enough. It says now that
+the fake moves exactly as far as it is told. The same fault and one more of its kind are caught. The contract says nothing of the
+speed of a clock: a clock may run at any speed.
 
 ## Should a change of comments select anything?
 
