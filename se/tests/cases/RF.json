@@ -3191,7 +3191,7 @@
     {
      "file": {
       "path": "calc/calc.go",
-      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
      }
     },
     {
@@ -3202,7 +3202,7 @@
       "tool_name": "Write",
       "tool_input": {
        "file_path": "{root}/calc/calc.go",
-       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
       },
       "tool_use_id": "toolu_test",
       "tool_response": {
@@ -3814,7 +3814,7 @@
     {
      "file": {
       "path": "a/a.go",
-      "text": "package a\n\n// A is one.\nfunc A() int { return 1 }\n"
+      "text": "package a\n\n// A is one.\nfunc A() int { return 2 - 1 }\n"
      }
     },
     {
@@ -3993,7 +3993,7 @@
    {
     "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     }
    }
   ],
@@ -4005,7 +4005,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/calc/calc.go",
-     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     },
     "tool_use_id": "toolu_test",
     "tool_response": {
@@ -4083,7 +4083,7 @@
    {
     "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     }
    }
   ],
@@ -4095,7 +4095,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/calc/calc.go",
-     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     },
     "tool_use_id": "toolu_test",
     "tool_response": {

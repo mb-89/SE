@@ -40,7 +40,7 @@ func manifestWorld(t *testing.T, more map[string]string) (x sio.IO, tree *files.
 func changeC(t *testing.T, x sio.IO, tree *files.Fake, runs *[]string, code string, more map[string]string) string {
 	t.Helper()
 	changed := []string{"c/c.go"}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// "+code+"\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\""+code+"\") }\n"))
 	for f, text := range more {
 		_ = tree.Seed(f, []byte(text))
 		changed = append(changed, f)
@@ -60,7 +60,7 @@ func changeC(t *testing.T, x sio.IO, tree *files.Fake, runs *[]string, code stri
 // module whose contract is unchanged and passes leaves its users closed.
 func TestAModuleWithAManifestStopsAtItsContract(t *testing.T) {
 	x, tree, runs, _ := manifestWorld(t, nil)
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
 	if o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "v1"); err != nil || o.Passed != 2 { // b has a pass
 		t.Fatalf("%+v %v", o, err)
 	}
@@ -80,9 +80,8 @@ func TestABrokenOrChangedContractSelectsTheUsers(t *testing.T) {
 		}
 	})
 	for file, text := range map[string]string{
-		"c/contract_test.go":  "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { t.Log(1) }\n",
+		"c/contract_test.go":  "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { t.Log(1, F()) }\n",
 		"c/examples.cue":      "package examples\n\n// more\n",
-		"c/help_test.go":      "package c\n\nconst want = 2\n",
 		"c/testdata/want.txt": "2\n",
 		"c/module.yaml":       "template: manifest/1\nelement: c\nshort: c\n",
 	} {
@@ -96,7 +95,7 @@ func TestABrokenOrChangedContractSelectsTheUsers(t *testing.T) {
 	}
 	t.Run("a module with nothing but its manifest", func(t *testing.T) {
 		x, tree, runs, _ := manifestWorld(t, nil)
-		_ = tree.Seed("c/c_test.go", []byte("package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) {}\n"))
+		_ = tree.Seed("c/c_test.go", []byte("package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { F() }\n"))
 		_ = tree.Remove("c/contract_test.go", "checks")
 		x.Programs.(*programs.Fake).Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"], "TestGoFiles": ["c_test.go"]}
 {"ImportPath": "m/b", "Dir": "/r/b", "GoFiles": ["b.go"], "XTestGoFiles": ["b_test.go"]}
@@ -139,11 +138,11 @@ func TestAPassingContractClosesUsersWithNoPass(t *testing.T) {
 				t.Errorf("the contract fails: %s", got)
 			}
 			x, tree, runs, _ = world(t)
-			if got := changeC(t, x, tree, runs, "v1", map[string]string{"c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { t.Log(1) }\n"}); got != "ran" {
+			if got := changeC(t, x, tree, runs, "v1", map[string]string{"c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { t.Log(1, F()) }\n"}); got != "ran" {
 				t.Errorf("the contract changed: %s", got)
 			}
 			x, tree, runs, _ = world(t)
-			if got := changeC(t, x, tree, runs, "v1", map[string]string{"b/b.go": "package b\n\n// changed\n"}); got != "ran" {
+			if got := changeC(t, x, tree, runs, "v1", map[string]string{"b/b.go": "package b\n\nfunc F() int { return len(\"changed\") }\n"}); got != "ran" {
 				t.Errorf("its own code changed too: %s", got)
 			}
 			x, tree, runs, _ = world(t)
@@ -156,14 +155,15 @@ func TestAPassingContractClosesUsersWithNoPass(t *testing.T) {
 
 // The code of a module that its contract does not build from stands behind no contract: a change there selects the users.
 func TestACodeOutsideTheContractSelectsTheUsers(t *testing.T) {
-	x, tree, runs, _ := manifestWorld(t, map[string]string{"c/in/in.go": "package in\n"})
+	x, tree, runs, _ := manifestWorld(t, map[string]string{"c/in/in.go": "package in\n\nfunc F() int { return 0 }\n",
+		"b/b_test.go": "package b_test\n\nimport (\n\t\"testing\"\n\n\t\"m/c\"\n\t\"m/c/in\"\n)\n\nfunc TestB(t *testing.T) { t.Log(c.F(), in.F()) }\n"})
 	x.Programs.(*programs.Fake).Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"], "TestGoFiles": ["contract_test.go"]}
 {"ImportPath": "m/c/in", "Dir": "/r/c/in", "GoFiles": ["in.go"]}
 {"ImportPath": "m/b", "Dir": "/r/b", "GoFiles": ["b.go"], "XTestGoFiles": ["b_test.go"]}
 {"ImportPath": "m/c.test", "Dir": "/tmp/go-build", "Deps": ["m/c [m/c.test]", "testing"]}
 {"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "m/c/in", "testing"]}
 `})
-	if got := changeC(t, x, tree, runs, "v1", map[string]string{"c/in/in.go": "package in\n\n// changed\n"}); got != "ran" {
+	if got := changeC(t, x, tree, runs, "v1", map[string]string{"c/in/in.go": "package in\n\nfunc F() int { return len(\"changed\") }\n"}); got != "ran" {
 		t.Errorf("%s", got)
 	}
 }
@@ -188,12 +188,12 @@ func TestAClosedUserKeepsItsFailure(t *testing.T) {
 		}
 		return len(o.Findings)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
 	finding(noPass, AffectedRule)
 	if a := Test(x, nil, nil); open() != 0 || strings.Contains(strings.Join(*runs, " "), "TestB") {
 		t.Errorf("it waited for a pass only: %d open, %q %+v", open(), *runs, a)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v2\") }\n"))
 	finding(failed, TestRule)
 	fail["m/b.TestB"] = true
 	if a := Test(x, nil, nil); open() != 1 || !strings.Contains(strings.Join(*runs, " "), "TestB") || a.Exit != exitFailed {
@@ -232,7 +232,7 @@ func TestTheReleaseSuiteLooksBehindAContract(t *testing.T) {
 	if o, err := All(x, files, "v0"); err != nil || o.Passed != 2 {
 		t.Fatalf("%+v %v", o, err)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
 	fail["m/b.TestB"] = true
 	if o, err := All(x, files, "v1"); err != nil || o.Failed != 1 {
 		t.Errorf("%+v %v %q", o, err, *runs)
@@ -243,9 +243,9 @@ func TestTheReleaseSuiteLooksBehindAContract(t *testing.T) {
 func TestAFailureBehindAContractStays(t *testing.T) {
 	x, tree, _, fail := manifestWorld(t, nil)
 	x = withHub(t, x)
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
 	Test(x, []string{"c/contract_test.go", "b/b_test.go"}, nil)
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v2\") }\n"))
 	fail["m/b.TestB"] = true
 	if a := Test(x, []string{"b/b_test.go"}, nil); a.Exit != exitFailed {
 		t.Fatalf("%+v", a)
@@ -261,10 +261,10 @@ func TestAFailureBehindAContractStays(t *testing.T) {
 }
 
 // Only results hold a contract: one whose tests all skip themselves, and one with a suite-only test, hold none. One test
-// of it that passes, beside one that skips itself, does.
+// of it that passes, beside one that skips itself, does, when it uses what changed.
 func TestOnlyResultsHoldAContract(t *testing.T) {
 	suite := func(file, name, mark string) map[string]string {
-		return map[string]string{file: mark + "package c\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) {}\n"}
+		return map[string]string{file: mark + "package c\n\nimport \"testing\"\n\nfunc " + name + "(t *testing.T) { F() }\n"}
 	}
 	list := `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"], "TestGoFiles": ["contract_test.go", "suite_test.go"]}
 {"ImportPath": "m/b", "Dir": "/r/b", "GoFiles": ["b.go"], "XTestGoFiles": ["b_test.go"]}
@@ -277,16 +277,25 @@ func TestOnlyResultsHoldAContract(t *testing.T) {
 		want       string
 	}{
 		{"one skips itself", "", []string{"TestReal"}, ReasonContract},
+		{"a case of the one that uses the change skips itself", "", []string{"TestContract/a", "TestReal"}, "ran"},
+		{"the only one that uses the change skips itself", "", []string{"TestReal"}, "ran"},
 		{"all skip themselves", "", []string{"TestReal", "TestContract"}, "ran"},
 		{"one is suite-only", "// se: suite-only\n", nil, "ran"},
 	} {
-		x, tree, runs, _ := manifestWorld(t, suite("c/suite_test.go", "TestReal", c.mark))
+		more := suite("c/suite_test.go", "TestReal", c.mark)
+		if strings.HasPrefix(c.name, "the only one") {
+			more["c/contract_test.go"] = "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) {}\n"
+		}
+		x, tree, runs, _ := manifestWorld(t, more)
 		p := x.Programs.(*programs.Fake)
 		p.Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: list})
 		pass := goPasses(runs, nil)
 		p.TeachProgram("go", func(args []string, in string) sio.Result {
 			r := pass(args, in)
 			for _, n := range c.skips {
+				if strings.Contains(n, "/") && strings.Contains(r.Stdout, "TestContract") {
+					r.Stdout = `{"Action":"skip","Package":"m/c","Test":"` + n + `"}` + "\n" + r.Stdout
+				}
 				r.Stdout = strings.ReplaceAll(r.Stdout, `{"Action":"pass","Package":"m/c","Test":"`+n+`"}`, `{"Action":"skip","Package":"m/c","Test":"`+n+`"}`)
 			}
 			return r
@@ -300,8 +309,8 @@ func TestOnlyResultsHoldAContract(t *testing.T) {
 // A suite that a contract closed has no result, so it holds nothing for its own users. c builds from d, b from both. c is
 // broken, so its contract and b fail; then only d changes, and d's contract passes.
 func TestAClosedSuiteHoldsNothing(t *testing.T) {
-	x, tree, _, fail := manifestWorld(t, map[string]string{"d/d.go": "package d\n", "d/module.yaml": "template: manifest/1\nelement: d\n",
-		"d/contract_test.go": "package d\n\nimport \"testing\"\n\nfunc TestD(t *testing.T) {}\n"})
+	x, tree, _, fail := manifestWorld(t, map[string]string{"d/d.go": "package d\n\nfunc F() int { return 0 }\n", "d/module.yaml": "template: manifest/1\nelement: d\n",
+		"d/contract_test.go": "package d\n\nimport \"testing\"\n\nfunc TestD(t *testing.T) { F() }\n"})
 	x = withHub(t, x)
 	x.Programs.(*programs.Fake).Teach(programs.Line("go", goListArgs()), sio.Result{Stdout: `{"ImportPath": "m/c", "Dir": "/r/c", "GoFiles": ["c.go"], "TestGoFiles": ["contract_test.go"], "Deps": ["m/d"]}
 {"ImportPath": "m/d", "Dir": "/r/d", "GoFiles": ["d.go"], "TestGoFiles": ["contract_test.go"]}
@@ -312,7 +321,7 @@ func TestAClosedSuiteHoldsNothing(t *testing.T) {
 `})
 	all := []string{"c/contract_test.go", "b/b_test.go", "d/contract_test.go"}
 	Test(x, all, nil)
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// broken\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"broken\") }\n"))
 	fail["m/c.TestContract"], fail["m/b.TestB"] = true, true
 	Test(x, all, nil)
 	want := []string{"TestB failed", "TestContract failed"}
@@ -322,7 +331,7 @@ func TestAClosedSuiteHoldsNothing(t *testing.T) {
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("broken", false); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("d/d.go", []byte("package d\n\n// changed\n"))
+	_ = tree.Seed("d/d.go", []byte("package d\n\nfunc F() int { return len(\"changed\") }\n"))
 	if a := Test(x, nil, nil); a.Exit != exitFailed || !slices.Equal(slices.Sorted(slices.Values(openCauses(t, x))), want) {
 		t.Errorf("%+v %q", a, openCauses(t, x))
 	}
@@ -333,8 +342,8 @@ func TestAClosedSuiteHoldsNothing(t *testing.T) {
 func TestAContractHidesNoResult(t *testing.T) {
 	x, tree, runs, fail := manifestWorld(t, map[string]string{"docs/x.md": "good\n"})
 	x = withHub(t, x)
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
-	_ = tree.Seed("b/b.go", []byte("package b\n\n// v1\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
+	_ = tree.Seed("b/b.go", []byte("package b\n\nfunc F() int { return len(\"v1\") }\n"))
 	Test(x, []string{"b/b_test.go"}, nil) // no contract runs here
 	_ = tree.Seed("docs/x.md", []byte("bad\n"))
 	fail["m/b.TestB"] = true
@@ -353,9 +362,9 @@ func TestAContractHidesNoResult(t *testing.T) {
 	x, tree, _, fail = manifestWorld(t, nil)
 	x = withHub(t, x)
 	both := []string{"c/contract_test.go", "b/b_test.go"}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
 	Test(x, both, nil)
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v2\") }\n"))
 	fail["m/b.TestB"] = true
 	Test(x, both, nil)
 	if got := openCauses(t, x); !slices.Equal(got, []string{"TestB failed"}) {

@@ -163,7 +163,7 @@ func TestOneFileChangeRunsSmallSubset(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1")
 	if err != nil || o.Selected != 1 || o.Total != 3 || len(runs) != 1 || runs[0] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("%+v %v %q", o, err, runs)
@@ -236,7 +236,7 @@ func TestPassedOnSameInputsReused(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 1 {
 		t.Fatalf("first: %+v %v", o, err)
 	}
@@ -244,7 +244,7 @@ func TestPassedOnSameInputsReused(t *testing.T) {
 	if err != nil || o.Selected != 0 || len(runs) != 1 || o.Left["b/b_test.go::TestB"] != ReasonPassed {
 		t.Fatalf("second: %+v %v %q", o, err, runs)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed again.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed again.\") }\n"))
 	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3"); err != nil || o.Selected != 1 || len(runs) != 2 {
 		t.Fatalf("changed: %+v %v %q", o, err, runs)
 	}
@@ -346,8 +346,8 @@ func contractWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake) {
 	for p, s := range map[string]string{
 		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: c, folder: c/, suite: c/contract_test.go}\n",
-		"c/c.go":       "package c\n", "c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) {}\n",
-		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
+		"c/c.go":       "package c\n\nfunc F() int { return 0 }\n", "c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { F() }\n",
+		"b/b.go": "package b\n\nfunc F() int { return 0 }\n", "b/b_test.go": "package b_test\n\nimport (\n\t\"testing\"\n\n\t\"m/b\"\n\t\"m/c\"\n)\n\nfunc TestB(t *testing.T) { t.Log(b.F(), c.F()) }\n",
 	} {
 		_ = tree.Seed(p, []byte(s))
 	}
@@ -376,19 +376,19 @@ func TestRippleStopsAtPassingContract(t *testing.T) {
 	var runs []string
 	fail := map[string]bool{}
 	p.TeachProgram("go", goPasses(&runs, fail))
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v1\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v1\") }\n"))
 	o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1")
 	if err != nil || o.Passed != 2 || !slices.Equal(runs, []string{"test -json -count=1 -run ^(TestContract)$ m/c",
 		"test -json -count=1 -run ^(TestB)$ m/b"}) {
 		t.Fatalf("first: %+v %v %q", o, err, runs)
 	}
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v2\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v2\") }\n"))
 	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2")
 	if err != nil || o.Passed != 1 || len(runs) != 3 || o.Left["b/b_test.go::TestB"] != ReasonContract {
 		t.Fatalf("contract holds: %+v %v %q", o, err, runs)
 	}
 	fail["m/c.TestContract"] = true
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// v3\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"v3\") }\n"))
 	o, err = SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3")
 	if err != nil || o.Failed != 1 || len(runs) != 5 || runs[4] != "test -json -count=1 -run ^(TestB)$ m/b" {
 		t.Fatalf("contract fails: %+v %v %q", o, err, runs)
@@ -400,7 +400,8 @@ func TestFilterReasons(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	var runs []string
 	p.TeachProgram("go", goPasses(&runs, nil))
-	_ = tree.Seed("a/a_test.go", []byte("// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"))
+	_ = tree.Seed("a/a_test.go", []byte("// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"changed\") }\n"))
 	o, err := SelectAsk(x, AskAll(), "HEAD", []string{"a/a_test.go", "c/c.go"}, "t1")
 	if err != nil || o.Selected != 1 || o.Left["a/a_test.go::TestA"] != ReasonSuiteOnly {
 		t.Fatalf("%+v %v %q", o, err, runs)
@@ -438,14 +439,23 @@ func mapsEqual(a, b map[string]string) bool {
 	return true
 }
 
-// A file that is gone touches the tests of the package it was part of, and of the packages that build from it: go
-// list names only the files that are there. A test file touches the tests of its own package alone.
+// A file that is gone touches the tests that used a declaration of it: go list names only the files that are there. A
+// page touches each test of its package.
 func TestGoneFileTouches(t *testing.T) {
 	for gone, want := range map[string][]string{
 		"c/reg.go": {"b/b_test.go::TestB"}, "c/help_test.go": nil, "a/pages/deep/x.html": {"a/a_test.go::TestA", "a/a_test.go::TestA2"},
-		"b/help_test.go": {"b/b_test.go::TestB"},
+		"b/help_test.go": {"b/b_test.go::TestB"}, "c/unused.go": nil,
 	} {
-		x, _, p, _ := goWorld(t)
+		x, tree, p, _ := goWorld(t)
+		for f, text := range map[string]string{"c/reg.go": "package c\n\nfunc Reg() {}\n", "c/unused.go": "package c\n\nfunc Unused() {}\n",
+			"c/help_test.go": "package c\n\nfunc help() {}\n", "b/help_test.go": "package b_test\n\nfunc help() {}\n", "a/pages/deep/x.html": "x",
+			"b/b_test.go": "package b_test\n\nimport (\n\t\"testing\"\n\n\t\"m/c\"\n)\n\nfunc TestB(t *testing.T) { c.Reg(); help() }\n"} {
+			_ = tree.Seed(f, []byte(text))
+		}
+		if _, err := x.VCS.(*vcs.Fake).CommitAll("all", false); err != nil {
+			t.Fatal(err)
+		}
+		tree.Delete(gone)
 		var runs []string
 		p.TeachProgram("go", goPasses(&runs, nil))
 		o, err := SelectAsk(x, AskAll(), "HEAD", []string{gone}, "t1")

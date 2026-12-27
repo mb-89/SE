@@ -24,7 +24,7 @@ func TestNoFalseGreenWithAFault(t *testing.T) {
 			if a := Test(x, []string{"--all"}, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "3 passed") {
 				t.Fatalf("before the change: %+v", a)
 			}
-			_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+			_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 			fail["m/b.TestB"] = true
 			return x, func(a cli.Answer) error {
 				if !strings.Contains(a.Result, failed) {
