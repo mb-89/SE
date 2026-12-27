@@ -20,13 +20,13 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 *sent back; one issue for all six of the gates, 120 words*
 
-**What it is.** A second agent reviews each finished chapter. Today agents can pass it; then only you.
+**What it is.** A second agent reviews each chapter. Today agents can pass it; then only you.
 
 **What changes for you.**
 
-- One issue per chapter, finished ones too. Say yes there; in the chat once SE can check you typed it. The next chapter need not wait.
-- Each review costs one agent run, also between releases. An agent with your GitHub sign-in could still press yes.
-- An agent answers your notes, perhaps unread; answers show on GitHub. A changed vision or requirement needs no new yes; a changed decision or failed review does.
+- One issue per chapter, finished ones too. Say yes there (without GitHub: your terminal); in the chat once SE can check you typed it. For now the next need not wait.
+- Each review costs one agent run, also between releases. An agent with your GitHub sign-in could press yes.
+- An agent answers your notes, perhaps unread; answers show on GitHub. A changed vision or requirement needs no new yes, a changed decision does.
 
 **What you decide.** Your yes starts the build, after two other pieces, and closes five issues. You try a chapter, then judge. Nothing else to decide.
 

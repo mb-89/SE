@@ -59,7 +59,7 @@ The gate needs a yes of its own (#2516). You give it in the cockpit, or in the c
 New:
 
 ~~~~
-The gate needs a yes of its own (#2516): a press on its issue, a yes in the chat that SE finds itself, or, where there is no issue, a y in your own terminal (the next part, CH15). What an agent writes down as your yes passes no gate.
+The gate needs a yes of its own (#2516): a press on its issue, a yes in the chat that SE finds itself, or, where no issue can carry the yes, a y in your own terminal (the next part, CH15). What an agent writes down as your yes passes no gate.
 ~~~~
 
 ## 6. New part before "A step with a bless"
@@ -75,7 +75,7 @@ New:
 ~~~~
 ### A yes in the chat to a chapter
 
-With #2516 a gate passes only by a press on its issue, or, where there is none, by a y in a terminal of the person. This issue adds the chat, by the same check as for a step.
+With #2516 a gate passes only by a press on its issue, or, where no issue can carry the yes, by a y in a terminal of the person. This issue adds the chat, by the same check as for a step.
 
 1. `se gate-1` ends the report of the reviewer. It asks for no words of the person. When the gate is ready for them, the answer also gives the question of SE. Its mark stands for the report and its inputs.
 2. The agent shows the text of the issue in the chat, and ends its message with that question.
