@@ -24,6 +24,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 )
 
 // Words keeps the questions of SE in each chat of this daemon, and the answers. A daemon that starts again knows none.
@@ -60,8 +61,8 @@ type question struct {
 
 // place is a place in a record. from: the prompts that went into the queue after it came later.
 type place struct {
-	record   string
-	at, from int64
+	record, text string
+	at, from     int64
 }
 
 // tries is how often Look reads the record for a prompt that is not there yet.
@@ -188,6 +189,11 @@ func (w *Words) Look(chat string) {
 		number, yes := agrees(h.text)
 		switch {
 		case !yes:
+			for _, q := range h.shown {
+				if nearly.MatchString(h.text) && strings.Contains(h.text, fmt.Sprint(q.number)) {
+					s.doubt = fmt.Sprintf("the answer has more or other signs than yes %d", q.number)
+				}
+			}
 		case who == tapped:
 			s.doubt = "the answer was tapped or suggested, and an agent can write such a text: the person types it"
 		case who == unsure:
@@ -266,22 +272,35 @@ func (w *Words) find(chat string, h heard, same int) (sender, []line, int) {
 }
 
 // answered gives the place of the answer h at the row n to the question q; nil when the record does not show the
-// question before the answer. An answer can wait in the queue: then its place is there.
+// question before the answer, or shows its number in other words of the agent after it. An answer can wait in the queue: then
+// its place is there.
 func answered(ls []line, n int, h heard, q *question) *place {
 	from := ls[n].at
 	mine := func(l line) bool { return l.waiting() == h.text }
 	waits, left := inQueue(ls[:n], ls[n].at)
 	if i := slices.IndexFunc(waits, mine); i >= 0 {
 		from = waits[i].at
-	} else if i := slices.IndexFunc(left, mine); i >= 0 { // it left the queue before its row
-		from = left[i].at
-	}
-	for _, l := range ls[:n] {
-		if l.at < from && l.Type == "assistant" && !l.Side && strings.TrimSpace(strings.Join(blocks(l.Message.Content), "\n")) == q.text {
-			return &place{h.record, ls[n].at, from}
+	} else {
+		for _, l := range left { // it left the queue before its row; one of before has the same text
+			if mine(l) {
+				from = l.at
+			}
 		}
 	}
-	return nil
+	asked := false
+	for _, l := range ls[:n] {
+		switch {
+		case l.at >= from || l.Type != "assistant" || l.Side:
+		case strings.TrimSpace(strings.Join(blocks(l.Message.Content), "\n")) == q.text:
+			asked = true
+		case l.names(q.number): // the number got another meaning since
+			asked = false
+		}
+	}
+	if !asked {
+		return nil
+	}
+	return &place{h.record, h.text, ls[n].at, from}
 }
 
 // Taken is what Take gives.
@@ -319,7 +338,7 @@ func (w *Words) Take(chat string, c Change) Taken {
 		}
 	}
 	if i < 0 {
-		if !showable(name, c) {
+		if !showable(name) {
 			return out
 		}
 		q := &question{Change: c, number: w.number(s)}
@@ -363,6 +382,9 @@ func (w *Words) after(chat string, p *place) string {
 	if slices.ContainsFunc(ls[i+1:], func(l line) bool { return l.sender(chat) != nobody }) {
 		return "the person wrote something after the answer, or stopped the agent"
 	}
+	if slices.ContainsFunc(ls[i+1:], func(l line) bool { return l.prompts(p.text) || l.holds(p.text) }) {
+		return "SE cannot tell who sent the answer"
+	}
 	if waits, _ := inQueue(ls, p.from); slices.ContainsFunc(waits, func(q line) bool { return q.at > p.from }) {
 		return "a message waits, and SE cannot tell yet who sent it"
 	}
@@ -398,7 +420,7 @@ func (s *spoken) name(top string) string {
 		return path.Base(top)
 	}
 	rel, below := strings.CutPrefix(top, strings.TrimSuffix(s.folder, "/")+"/")
-	if s.folder == "" || !below || rel == path.Base(s.folder) {
+	if s.folder == "" || !below || slices.Contains(strings.Split(s.folder, "/"), rel) {
 		return top
 	}
 	return rel
@@ -408,8 +430,14 @@ func (s *spoken) name(top string) string {
 // exactly these. The agent can say before it that the answer will mean something more: the person reads this end last.
 func Question(project string, c Change, number int) string {
 	old, place := c.Old, "this chat in "+project
-	if old == "" {
+	switch {
+	case old == "":
 		old = "empty"
+	case plainValue.MatchString(old):
+	case readable(old):
+		old = `"` + old + `"`
+	default:
+		old = "another value"
 	}
 	if c.Scope == FromProject {
 		place = "the project " + project
@@ -417,13 +445,17 @@ func Question(project string, c Change, number int) string {
 	return fmt.Sprintf("Set %s from %s to %s for %s? To do it, type: yes %d. A yes does this and nothing else.", c.Key, old, c.Value, place, number)
 }
 
-// showable says whether the names in the question read as what they are.
-func showable(project string, c Change) bool {
-	return plainName.MatchString(project) && project == strings.Join(strings.Fields(project), " ") && (c.Old == "" || plainValue.MatchString(c.Old))
+// showable says whether the name of a project can stand in the question.
+func showable(project string) bool {
+	return asciiName.MatchString(project) || readable(project)
 }
 
-// plainName is a name of a project that can stand in the question.
-var plainName = regexp.MustCompile(`^(?:[A-Za-z]:)?/?[\p{L}0-9_@.][\p{L}\p{M}0-9 ._/+()@&#-]{0,254}$`)
+// readable says whether a text can stand in the question in quotes: one line that a person sees as it is, with no sign that
+// a chat reads as its own.
+func readable(s string) bool {
+	return s != "" && len(s) <= 255 && s == strings.Join(strings.Fields(s), " ") &&
+		!strings.ContainsAny(s, "\"<>`\\*[]|~$?") && !strings.ContainsFunc(s, func(r rune) bool { return !unicode.IsPrint(r) })
+}
 
 // asciiName is a name that needs no quotes.
 var asciiName = regexp.MustCompile(`^/?[A-Za-z0-9][A-Za-z0-9._/-]*$`)
@@ -458,6 +490,9 @@ var plainValue = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9._/:+-]{0,58}[A-Za
 
 // sayable says whether a value can go by word.
 func sayable(value string) bool { return plainValue.MatchString(value) }
+
+// nearly is a text that says yes, whatever else it holds.
+var nearly = regexp.MustCompile(`(?i)yes|ja`)
 
 // yes is the one form of an answer: the word and the number of the question, and nothing else.
 var yes = regexp.MustCompile(`^(?i:yes|ja)[ ,]{1,2}([1-9][0-9])[.!]?$`)
@@ -594,6 +629,11 @@ func (r recorded) enqueues() bool { return r.Type == "queue-operation" && r.Oper
 
 // waiting gives the text of a row of the queue.
 func (r recorded) waiting() string {
-	s, _ := r.Content.(string)
-	return strings.TrimSpace(s)
+	return strings.TrimSpace(strings.Join(blocks(r.Content), "\n"))
+}
+
+// names says whether the row of the agent holds the number as a word, in a text or in what it gives to a tool.
+func (r recorded) names(number int) bool {
+	b, err := json.Marshal(r.Message.Content)
+	return err != nil || regexp.MustCompile(fmt.Sprintf(`\b%d\b`, number)).Match(b)
 }
