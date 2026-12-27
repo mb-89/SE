@@ -298,7 +298,10 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			rest[ip] = s.whole
 		}
 	}
-	touches, uses := reasonsOf(x, s, m, every, plain, dirs, cs)
+	touches, uses, err := reasonsOf(x, s, m, every, plain, dirs, cs)
+	if err != nil {
+		return ran{}, err
+	}
 	for _, ip := range order {
 		p, tests, deps := plain[ip], known[ip], goDeps(plain, mains, ip)
 		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {

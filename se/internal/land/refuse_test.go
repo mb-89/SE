@@ -416,3 +416,26 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 		t.Errorf("the same code again: %+v, %d runs", a, runs)
 	}
 }
+
+// A choice of tests that breaks is SE's own fault, and nobody knows which tests the change touches: the push stops with the cause, and does
+// not say that no test is touched.
+func TestPushDevStopsWhenTheChoiceOfTestsBreaks(t *testing.T) {
+	x, tree, g := world(t)
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if slices.Contains(args, "-export") {
+			panic("planted")
+		}
+		return sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"], "TestImports": ["testing"]}` + "\n" +
+			`{"ImportPath": "m/a.test", "Dir": "/tmp/b", "Deps": ["m/a", "testing"]}` + "\n"}
+	})
+	x.Programs, x.Clock = p, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	for f, text := range map[string]string{"go.mod": "module m\n\ngo 1.24\n", "a/a.go": "package a\n\nfunc F() {}\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"} {
+		_ = tree.Seed(f, []byte(text))
+		if _, err := g.Commit(f, nil, []string{f}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refusedDev(t, x, "SE's choice of the tests broke (panic: planted", "make se test run them")
+}

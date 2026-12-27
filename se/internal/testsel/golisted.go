@@ -76,6 +76,7 @@ const ListTurn = 12 * time.Second
 // listing is an answer of go list, and the mark of the index before it.
 type listing struct {
 	mark         string
+	untyped      error    // why the graph cannot be read for this listing
 	uses         *graph   // what uses what, as of the listing; nil: not read yet
 	edits        []string // the files that changed since the listing
 	turn         int      // the number of the listing: a graph belongs to one
@@ -104,7 +105,7 @@ func (k *Kept) packages(x sio.IO, m string, edited []string) (plain, mains map[s
 			k.mu.Unlock()
 			return nil, nil, nil, err
 		}
-		l.uses, l.edits, l.turn = nil, nil, l.turn+1
+		l.uses, l.untyped, l.edits, l.turn = nil, nil, nil, l.turn+1
 	}
 	l.edits = slices.Compact(slices.Sorted(slices.Values(slices.Concat(l.edits, c.Paths, edited))))
 	l.mark = c.Mark
@@ -229,8 +230,11 @@ func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[st
 	if l.uses != nil {
 		return l.uses.withNames(x, l.edits, dirs), nil
 	}
+	if l.untyped != nil {
+		return nil, l.untyped
+	}
 	g, outs, err := readGraph(x, m, plain, dirs, outs)
-	if err != nil {
+	if errors.As(err, new(Broke)) {
 		return nil, err
 	}
 	k.mu.Lock()
@@ -240,10 +244,10 @@ func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[st
 	}
 	k.outs[m] = outs
 	if now, ok := k.by[m]; ok && now.turn == l.turn { // else another hook made a new listing meanwhile
-		now.uses = g
+		now.uses, now.untyped = g, err
 		k.by[m] = now
 	}
-	return g, nil
+	return g, err
 }
 
 // withNames gives g with what the Go files changed use now. Without their types a method counts by its name, and a constant

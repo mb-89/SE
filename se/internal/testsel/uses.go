@@ -11,7 +11,6 @@ import (
 	"io"
 	"maps"
 	"path"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -85,6 +84,7 @@ type checker struct {
 	fset  *token.FileSet
 	done  map[string]*types.Package
 	other types.Importer
+	lost  error          // of a package that go compiled and whose types cannot be read
 	own   *types.Package // the package with its own test files, for its tests of the package x_test
 }
 
@@ -99,7 +99,10 @@ func (c *checker) Import(p string) (*types.Package, error) {
 		return types.Unsafe, nil
 	}
 	q, err := c.other.Import(p)
-	if err != nil { // no compiled form: the rest of the code still says enough
+	if err != nil && !errors.Is(err, errNoForm) && c.lost == nil {
+		c.lost = fmt.Errorf("the types of %s: %w", p, err)
+	}
+	if err != nil { // go compiled it not, as an import that is not there yet: the rest of the code still says enough
 		q = types.NewPackage(p, path.Base(p))
 		q.MarkComplete()
 	}
@@ -112,6 +115,9 @@ type compiled struct {
 	module string // the hash of the files that rule the build (moduleFiles)
 	at     map[string]string
 }
+
+// errNoForm is the error of a package that go did not compile.
+var errNoForm = errors.New("no compiled form")
 
 // ask asks go for the packages and keeps what it says.
 func (c *compiled) ask(x sio.IO, m string, pkgs []string) error {
@@ -161,7 +167,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 	c := &checker{fset: token.NewFileSet(), done: map[string]*types.Package{}}
 	c.other = importer.ForCompiler(c.fset, "gc", func(p string) (io.ReadCloser, error) {
 		if export.at[p] == "" {
-			return nil, errors.New("no compiled form of " + p)
+			return nil, fmt.Errorf("%s: %w", p, errNoForm)
 		}
 		b, err := x.Files.Read(export.at[p])
 		if errors.Is(err, sio.ErrNotFound) && export.at[p] == old[p] { // go takes old files out of its cache: one ask for all of them
@@ -174,7 +180,10 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 		}
 		return io.NopCloser(bytes.NewReader(b)), err
 	})
-	files := parseAll(x, c.fset, plain, dirs)
+	files, err := parseAll(x, c.fset, plain, dirs)
+	if err != nil {
+		return nil, known, err
+	}
 	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]lister{}, consts: map[string]map[string]bool{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, alone: map[int32]bool{}, asks: map[int32]bool{}}
 	rd := &userReader{g: g, faces: map[string][]*types.Interface{}}
 	at := func(ip string, names []string) (out []parsed) {
@@ -200,40 +209,36 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 		}
 	}
 	c.own = nil
+	if c.lost != nil { // without the interfaces of a package a method that it calls would look unused
+		return nil, export, c.lost
+	}
 	rd.pairs(c)
 	return g, export, nil
 }
 
 // parseAll reads the Go files of the packages, some at a time.
-func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs map[string]string) map[string]parsed {
+func parseAll(x sio.IO, fset *token.FileSet, plain map[string]goPackage, dirs map[string]string) (map[string]parsed, error) {
 	var ps []string
 	for ip, p := range plain {
 		for _, n := range slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles) {
 			ps = append(ps, path.Join(dirs[ip], n))
 		}
 	}
-	out, mu, wg, next := map[string]parsed{}, sync.Mutex{}, sync.WaitGroup{}, make(chan string)
-	for range runtime.GOMAXPROCS(0) {
-		wg.Go(func() {
-			for p := range next {
-				b, err := x.Files.Read(p)
-				if err != nil {
-					continue
-				}
-				if f, err := parseDecls(fset, p, b); err == nil {
-					mu.Lock()
-					out[p] = f
-					mu.Unlock()
-				}
+	out, mu := map[string]parsed{}, sync.Mutex{}
+	err := atOnce(ps, func() func(string) {
+		return func(p string) {
+			b, err := x.Files.Read(p)
+			if err != nil {
+				return
 			}
-		})
-	}
-	for _, p := range ps {
-		next <- p
-	}
-	close(next)
-	wg.Wait()
-	return out
+			if f, err := parseDecls(fset, p, b); err == nil {
+				mu.Lock()
+				out[p] = f
+				mu.Unlock()
+			}
+		}
+	})
+	return out, err
 }
 
 // inOrder gives the packages, each after those that it imports.

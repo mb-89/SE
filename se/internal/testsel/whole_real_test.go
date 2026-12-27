@@ -141,7 +141,9 @@ func TestRealTheChoiceReadsEachFileOfSE(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				r = reached(y, selection{base: "HEAD", changed: []string{f}}, now, plain, dirs, cs)
+				if r, err = reached(y, selection{base: "HEAD", changed: []string{f}}, now, plain, dirs, cs); err != nil {
+					panic(err)
+				}
 			}); err != nil {
 				broke++
 				t.Errorf("%s: %s: %v", f, what, err)

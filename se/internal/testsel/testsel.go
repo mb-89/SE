@@ -109,6 +109,8 @@ type Outcome struct {
 	NotRun []string
 	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
 	Stopped []string
+	// Broken gives each language whose choice of tests broke (Broke). Each is in Stopped too.
+	Broken []string
 	// OverTime gives each Go package that reached its time limit, with the tests that had not finished. Nobody knows whether
 	// they pass, so the run is red, but none of them failed.
 	OverTime []string
@@ -237,15 +239,24 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	for _, l := range langs {
 		var r ran
 		err := cli.Slow(x.Clock, s.progress, start, l+" tests", func() (err error) {
-			if slices.Contains(touched, l) {
-				r, err = adapters()[l](x, s)
-			}
-			if err != nil {
-				return err
-			}
-			return r.again(x, s, l)
+			return unbroken(func() (err error) {
+				if slices.Contains(touched, l) {
+					r, err = adapters()[l](x, s)
+				}
+				if err != nil {
+					return err
+				}
+				return r.again(x, s, l)
+			})
 		})
 		switch {
+		case errors.As(err, new(Broke)): // SE's own fault: it is told also where nothing else is
+			o.Broken = append(o.Broken, l)
+			o.failed = append(o.failed, skip{l, err.Error(), brokeRemedy})
+			o.Notes = append(o.Notes, cli.Note{Cause: err.Error() + ": no " + l + " test ran", Remedy: brokeRemedy})
+			o.Stopped = append(o.Stopped, err.Error()+": no "+l+" test ran")
+			all.add(r)
+			continue
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
 		case err != nil && !hasTests(x, s, l) && !(s.ask.All && errors.Is(err, sio.ErrNotInstalled) && changedTest(x, s.changed, l)):
@@ -419,7 +430,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
 	switch {
-	case o.Failed > 0 || len(o.OverTime) > 0: // a script and a chain with && stop here
+	case o.Failed > 0 || len(o.OverTime) > 0 || len(o.Broken) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
@@ -486,6 +497,9 @@ func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
 			"; when go is there: start a new session, which gives SE its PATH)"
 	}
+	if errors.As(err, new(Broke)) {
+		return nil, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: " + brokeRemedy
+	}
 	return found, effectiveMode(x).Line(len(found))
 }
 
@@ -508,7 +522,11 @@ func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
+	var r ran
+	err := unbroken(func() (err error) {
+		r, err = goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
+		return err
+	})
 	if err != nil {
 		return nil, err
 	}

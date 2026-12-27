@@ -2,12 +2,12 @@ package testsel
 
 import (
 	"bytes"
+	"errors"
 	"go/build"
 	"go/token"
 	"io"
 	"maps"
 	"path"
-	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -70,10 +70,10 @@ type candidate struct {
 // the change, given the changed files that it is built from. Where the source cannot be read with its types, the files
 // decide: a test is then touched by each changed file that its package is built from.
 func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goPackage, dirs map[string]string, cs []candidate) (
-	touches map[string][]reason, uses func(ip string, files []string) bool) {
+	touches map[string][]reason, uses func(ip string, files []string) bool, err error) {
 	byFile := func(_ string, files []string) bool { return len(files) > 0 }
 	if every || len(s.changed) == 0 {
-		return nil, byFile
+		return nil, byFile, nil
 	}
 	read := func(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
 		g, _, err := readGraph(x, m, plain, dirs, compiled{})
@@ -82,11 +82,21 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 	if s.kept != nil {
 		read = s.kept.graph
 	}
-	if g, err := read(x, m, plain, dirs); err == nil {
-		r := reached(x, s, g, plain, dirs, cs)
+	var r reach
+	no := unbroken(func() error {
+		g, err := read(x, m, plain, dirs)
+		if err == nil {
+			r, err = reached(x, s, g, plain, dirs, cs)
+		}
+		return err
+	})
+	switch {
+	case no == nil:
 		return r.tests, func(ip string, files []string) bool {
 			return r.of[ip] || slices.ContainsFunc(files, func(f string) bool { return path.Dir(f) == dirs[ip] && path.Ext(f) == ".go" })
-		}
+		}, nil
+	case errors.As(no, new(Broke)) && !namesFiles(x, s): // tests named by their files run without the choice
+		return nil, nil, no
 	}
 	touches = map[string][]reason{}
 	for _, c := range cs {
@@ -96,7 +106,13 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 			}
 		}
 	}
-	return touches, byFile
+	return touches, byFile, nil
+}
+
+// namesFiles says whether the ask names tests by their ids or files only: they run whatever the change touches.
+func namesFiles(x sio.IO, s selection) bool {
+	files, folders := filesOf(x, s.ask)
+	return s.all && len(files) > 0 && len(folders) == 0
 }
 
 // ofGo says whether the type with the key t is one of Go's own library, such as time.Duration: its constants are no set
@@ -122,7 +138,7 @@ func ofGo(t string, plain map[string]goPackage) bool {
 // What it can miss: what only reflection, another program or another process reaches; a file that a test opens and does
 // not state; an old test that would find fault with a new entry; and a panic in the first value of a package variable
 // that the test does not use. The release suite runs every test.
-func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs map[string]string, cs []candidate) reach {
+func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs map[string]string, cs []candidate) (reach, error) {
 	base := s.base
 	if base == "" {
 		base = "HEAD"
@@ -269,30 +285,21 @@ func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs m
 	}
 	out := reach{tests: map[string][]reason{}, of: g.above(want)}
 	var mu sync.Mutex
-	var wg sync.WaitGroup
-	next := make(chan candidate)
-	for range runtime.GOMAXPROCS(0) {
-		wg.Go(func() {
-			w := walker{g: g}
-			for c := range next {
-				got := c.reached(x, s.changed, g, &w, want, from, whole)
-				if f := mains[c.ip]; f != "" {
-					for _, t := range c.tests {
-						got[t.id()] = append(got[t.id()], reason{f, -1})
-					}
+	err := atOnce(cs, func() func(candidate) {
+		w := walker{g: g}
+		return func(c candidate) {
+			got := c.reached(x, s.changed, g, &w, want, from, whole)
+			if f := mains[c.ip]; f != "" {
+				for _, t := range c.tests {
+					got[t.id()] = append(got[t.id()], reason{f, -1})
 				}
-				mu.Lock()
-				maps.Copy(out.tests, got)
-				mu.Unlock()
 			}
-		})
-	}
-	for _, c := range cs {
-		next <- c
-	}
-	close(next)
-	wg.Wait()
-	return out
+			mu.Lock()
+			maps.Copy(out.tests, got)
+			mu.Unlock()
+		}
+	})
+	return out, err
 }
 
 // reached gives the reasons of each test of the package that the change touches.
