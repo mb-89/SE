@@ -61,9 +61,10 @@ func RetroRefusal(ps []string) (cause, remedy string) {
 // retroOut is the remedy for a retro report in the repository.
 const retroOut = "take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores"
 
-// aRetro is the rule retro.tracked: a file that is a retro report is a finding.
-func aRetro(sio.IO, *checkRun, string, []byte) []Finding {
-	return []Finding{{Cause: "a retro report is in the repository", Remedy: retroOut}}
+// aRetro is the rule retro.tracked: a file that is a retro report is a finding. The cause names the file: an old retro that goes
+// is no excuse for a new one that comes.
+func aRetro(_ sio.IO, _ *checkRun, p string, _ []byte) []Finding {
+	return []Finding{{Cause: p + " is a retro report in the repository", Remedy: retroOut}}
 }
 
 // fewReads is how many changed files Views reads before it asks Git which of them are staged.
