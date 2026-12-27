@@ -92,6 +92,7 @@ func TestMain(m *testing.M) {
 
 // caseDirs are the folders of the case tables: the tables of iteration 1, and the cases generated from the stories
 // and the integration tests of iteration 2 (AT1.2, cases/casegen).
+// se: reads cases/*.json cases/i2/*.json
 var caseDirs = []string{"cases", "cases/i2"}
 
 // load reads the cases to run; a table that does not read, or a status other than ready or judged, fails the run.

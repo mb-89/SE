@@ -288,6 +288,8 @@ func TestChangedStoryChangesItsCase(t *testing.T) {
 	}
 }
 
+// se: reads ../i2/*.json ../../../../stories/*.md ../../../../ch6/i2/integration.yaml
+
 // G7: the tables in se/tests/cases/i2 are what the generator gives from the stories and integration.yaml now.
 func TestTablesAreCurrent(t *testing.T) {
 	disk := files.Real{Root: "../../../.."} // the repository, from se/tests/cases/casegen

@@ -173,6 +173,13 @@ func TestCounts(t *testing.T) {
 		{"a text alone, with tests.exit on", map[string]string{"README.md": "# Hello\n", "se.yaml": "components: {se: {config: {checks: {tests.exit: \"on\"}}}}\n"}, nil,
 			`{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"SE finds no test that reads the changed files"}`, 0},
 		{"a data file of a suite-only test", map[string]string{"a/testdata/x.txt": "x\n", "a/a_test.go": "// se: suite-only\npackage a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"}, nil, unknown("only tests of the release suite..."), exitNotRun},
+		{"a table that no test says it reads", map[string]string{"a/tests/cases/S4.json": "[]\n", "README.md": "# Hello\n"}, nil,
+			unknown("a file of the tests changed, and no test says that it reads it: a/tests/cases/S4.json; write // se: reads <path> into the test file that does"), exitNotRun},
+		{"a text beside the tests", map[string]string{"a/tests/README.md": "# Hello\n"}, nil,
+			`{"ran":0,"passed":0,"failed":0,"not_run":0,"why":"SE finds no test that reads the changed files"}`, 0},
+		{"a table that a test reads", map[string]string{"a/tests/cases/S4.json": "[]\n", "a/a_test.go": "package a\n\n// se: reads tests/cases/*.json\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"}, func(p *programs.Fake) {
+			p.TeachProgram("go", events(ev("pass", "TestA")))
+		}, `{"ran":1,"passed":1,"failed":0,"not_run":0}`, 0},
 		{"no go", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) { p.Missing("go") }, unknown("go tests did not run: ..."), exitNotRun},
 		{"one of two languages has no tool", map[string]string{"c/c.go": changedC, "tests/test_fee.py": "def test_fee(): pass\n"},
 			func(p *programs.Fake) {
@@ -207,6 +214,23 @@ func TestCounts(t *testing.T) {
 		if w, _ := json.Marshal(want); string(got) != string(w) || a.Exit != c.exit || a.Kind != cli.Done {
 			t.Errorf("%s: counts %s, exit %d; want %s, %d\n%+v", c.name, got, a.Exit, w, c.exit, a)
 		}
+	}
+}
+
+// A choice of tests that breaks is a red for a merge, with the cause, and never a change with nothing to test. When the machine is at
+// fault, there is no result.
+func TestABrokenChoiceIsNoPassOfAMerge(t *testing.T) {
+	for where, x := range brokenWorlds(t) {
+		a := Test(x, []string{"--counts"}, nil)
+		got := countsOf(t, x)
+		if a.Exit != exitFailed || got["ran"] != 1.0 || got["failed"] != 1.0 || got["passed"] != 0.0 || !strings.Contains(fmt.Sprintf("%+v", a.Warnings), "planted in "+where) {
+			t.Errorf("%s: exit %d, counts %v, %+v; want one failed and the cause", where, a.Exit, got, a.Warnings)
+		}
+	}
+	x := brokenWorlds(t)["the comparison"]
+	x.VCS = planted{x.VCS, "fatal error: out of memory"}
+	if a := Test(x, []string{"--counts"}, nil); a.Exit == 0 || countsOf(t, x)["ran"] != 0.0 {
+		t.Errorf("no memory: exit %d, counts %v; want no result", a.Exit, countsOf(t, x))
 	}
 }
 

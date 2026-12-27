@@ -135,7 +135,7 @@ type Outcome struct {
 // skip is a language whose tests did not run, and why.
 type skip struct {
 	lang, cause, remedy string
-	broken              bool // go is here, and says that the code does not build
+	broken              bool // the code is at fault: go says that it does not build, or the choice of the tests broke
 }
 
 // Select runs the tests that the changed files affect (C19 tests_for, F29), the changes being against the commit
@@ -255,10 +255,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		})
 		switch {
 		case errors.As(err, new(Broke)): // SE's own fault: it is told also where nothing else is
-			o.Broken = append(o.Broken, l)
-			o.failed = append(o.failed, skip{lang: l, cause: err.Error(), remedy: brokeRemedy})
-			o.Notes = append(o.Notes, cli.Note{Cause: err.Error() + ": no " + l + " test ran", Remedy: brokeRemedy})
-			o.Stopped = append(o.Stopped, err.Error()+": no "+l+" test ran")
+			o.broke(l, err)
 			all.add(r)
 			continue
 		case errors.Is(err, sio.ErrNotImplemented):
@@ -317,6 +314,14 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		o.Notes = append(o.Notes, cli.Note{Cause: cause, Remedy: o.Read(OverTimeRemedy)})
 	}
 	return o, keepResults(x, o.Results)
+}
+
+// broke notes that the choice of the tests of the language l broke with err.
+func (o *Outcome) broke(l string, err error) {
+	o.Broken = append(o.Broken, l)
+	o.failed = append(o.failed, skip{l, err.Error(), brokeRemedy, !machine.MatchString(err.Error())})
+	o.Notes = append(o.Notes, cli.Note{Cause: err.Error() + ": no " + l + " test ran", Remedy: brokeRemedy})
+	o.Stopped = append(o.Stopped, err.Error()+": no "+l+" test ran")
 }
 
 // OverTimeRemedy is what helps after a package reached its time limit.
@@ -427,8 +432,10 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	o, err := selectTests(x, ask, base, changed, again, broken, tree, progress)
 	var code []string
 	nearest := ""
-	if count && err == nil {
-		code = codeOf(x, base, changed)
+	if count && err == nil && len(o.Broken) == 0 { // after a break the counts tell it, and no other reading of the change does
+		if no := unbroken(func() error { code = codeOf(x, base, changed); return nil }); no != nil {
+			o.broke("go", no)
+		}
 		if c, _ := o.counts(x, changed, code); len(code) > 0 && c.Ran == 0 && o.Selected == 0 && len(o.failed) == 0 && !slices.Contains(o.reasons(), ReasonSuiteOnly) {
 			if tests := beside(x, code); len(tests) > 0 {
 				nearest = "no test was chosen for the change, so these are the tests of its folders: "

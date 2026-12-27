@@ -47,7 +47,7 @@ func (o Outcome) counts(x sio.IO, changed, code []string) (c counts, unknown str
 	}
 	c.Failed = o.Failed - stopped
 	for _, s := range o.failed {
-		if s.broken { // go is here and cannot read the module
+		if s.broken { // go cannot read the module, or SE of this commit cannot choose its tests: one failed, for no other one ran
 			c.Failed++
 		} else if unknown == "" {
 			unknown = s.lang + " tests did not run: " + s.cause + "; " + s.remedy
@@ -78,12 +78,24 @@ func (o Outcome) counts(x sio.IO, changed, code []string) (c counts, unknown str
 		return c, "no file changed"
 	case len(code) > 0:
 		return c, "code changed, and no test was chosen for it, nor has its folder one: " + strings.Join(code, ", ") + "; write a test for it"
+	case slices.ContainsFunc(changed, ofTests):
+		return c, "a file of the tests changed, and no test says that it reads it: " +
+			strings.Join(slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return !ofTests(p) }), ", ") +
+			"; write // se: reads <path> into the test file that does"
 	case slices.ContainsFunc(changed, isProgram):
 		c.Why = "only comments or spaces of the code changed"
 	default:
 		c.Why = "SE finds no test that reads the changed files"
 	}
 	return c, ""
+}
+
+// testFolder is a folder that holds tests or their data.
+var testFolder = regexp.MustCompile(`(^|/)(tests?|testdata|__tests__)/`)
+
+// ofTests says whether the file p is data of tests, such as a table of cases: not a program, and not a text for people.
+func ofTests(p string) bool {
+	return testFolder.MatchString(p) && !isProgram(p) && !slices.Contains([]string{".md", ".txt"}, path.Ext(p))
 }
 
 // codeOf gives the changed files whose code differs from the commit base: not one of Go where only comments or spaces do.
