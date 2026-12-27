@@ -58,6 +58,7 @@ func (o Outcome) counts(x sio.IO, changed, code []string) (c counts, unknown str
 			unknown = noRunnerFor + l
 		}
 	}
+	unread := slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return !ofTests(p) || slices.Contains(o.met, p) })
 	c.Ran, c.NotRun = c.Passed+c.Failed, o.Selected-o.Passed-o.Failed+stopped
 	switch {
 	case c.Failed > 0:
@@ -68,6 +69,9 @@ func (o Outcome) counts(x sio.IO, changed, code []string) (c counts, unknown str
 		return c, o.OverTime[0]
 	case stopped > 0:
 		return c, "the machine stopped a test (killed, no memory or a full disk)"
+	case len(unread) > 0: // also beside tests that passed: they say nothing of it
+		return c, "a file of the tests changed, and no test says that it reads it: " + strings.Join(unread, ", ") +
+			"; write // se: reads <path> into the test file that does"
 	case c.Ran > 0:
 		return c, ""
 	case o.Selected > 0:
@@ -78,11 +82,7 @@ func (o Outcome) counts(x sio.IO, changed, code []string) (c counts, unknown str
 		return c, "no file changed"
 	case len(code) > 0:
 		return c, "code changed, and no test was chosen for it, nor has its folder one: " + strings.Join(code, ", ") + "; write a test for it"
-	case slices.ContainsFunc(changed, ofTests):
-		return c, "a file of the tests changed, and no test says that it reads it: " +
-			strings.Join(slices.DeleteFunc(slices.Clone(changed), func(p string) bool { return !ofTests(p) }), ", ") +
-			"; write // se: reads <path> into the test file that does"
-	case slices.ContainsFunc(changed, isProgram):
+	case slices.ContainsFunc(changed, func(p string) bool { return isProgram(p) && !strings.HasPrefix(p, ".flow/") }):
 		c.Why = "only comments or spaces of the code changed"
 	default:
 		c.Why = "SE finds no test that reads the changed files"
@@ -98,11 +98,12 @@ func ofTests(p string) bool {
 	return testFolder.MatchString(p) && !isProgram(p) && !slices.Contains([]string{".md", ".txt"}, path.Ext(p))
 }
 
-// codeOf gives the changed files whose code differs from the commit base: not one of Go where only comments or spaces do.
+// codeOf gives the changed files whose code differs from the commit base: not one of Go where only comments or spaces do, nor a copy
+// of the flow tool.
 func codeOf(x sio.IO, base string, changed []string) []string {
 	var out []string
 	for _, p := range changed {
-		if !isProgram(p) {
+		if !isProgram(p) || strings.HasPrefix(p, ".flow/") { // the flow tool has its own tests, in its own repository
 			continue
 		}
 		if path.Ext(p) == ".go" {

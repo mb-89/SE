@@ -319,6 +319,16 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	} else if broke != nil {
 		return ran{}, broke
 	}
+	if touches == nil && broke == nil { // every test, whatever changed
+		out.met = s.changed
+	}
+	for _, rs := range touches {
+		for _, r := range rs {
+			if !slices.Contains(out.met, r.file) {
+				out.met = append(out.met, r.file)
+			}
+		}
+	}
 	for _, ip := range order {
 		p, tests, deps := plain[ip], known[ip], goDeps(plain, mains, ip)
 		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {

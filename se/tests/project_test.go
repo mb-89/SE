@@ -16,6 +16,8 @@ import (
 // root is the top folder of this repository: se/tests is two folders below it.
 const root = "../.."
 
+// se: reads ../../se.yaml ../../.gitignore
+
 // TestThisRepositoryIsAnSEProject (MS1.1 P1, WQ1.6): the repository has se.yaml at its top, so SE runs here in SE
 // mode (DEC-U13) and the band's feed is written (AB5). The file sets only keys that an element registers, and it
 // names the project, so se status names it.

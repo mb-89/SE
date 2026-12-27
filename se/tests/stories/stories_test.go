@@ -1,5 +1,7 @@
 package stories
 
+// se: reads walks/*.json ../cases/i2/*.json
+
 import (
 	"errors"
 	"io/fs"

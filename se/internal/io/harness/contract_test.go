@@ -13,6 +13,8 @@ import (
 	"se/internal/io/files"
 )
 
+// se: reads ../../../tests/events/claude/*
+
 // recorded reads the events recorded from the real harness (wave 0).
 func recorded(t *testing.T) map[string][]byte {
 	m, err := Load(files.Real{Root: "../../../tests"}, "events/claude")

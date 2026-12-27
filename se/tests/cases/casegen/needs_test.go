@@ -46,7 +46,7 @@ func TestDueWhenEachNeedIsMerged(t *testing.T) {
 	}
 }
 
-// se: reads ../i2/*.json ../../../../ch6/i2/packages.yaml ../../../../ch6/i2/integration.yaml
+// se: reads ../i2/*.json ../../../../ch6/i2/packages.yaml ../../../../ch6/i2/integration.yaml ../../../../ch6/i2/plan.md ../../../../ch7/i2/packages/*
 
 // Every generated case can turn red one day: the plan knows its story or test, and packages.yaml plans each package it
 // waits for. A story in unplanned has no package: when the plan gets its row, it goes from the list.

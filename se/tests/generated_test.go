@@ -42,6 +42,8 @@ func unknownSteps(cases []Case) []string {
 	return out
 }
 
+// se: reads cases/*.json cases/i2/*.json
+
 // TestSetupStepNames: a wrong setup step name is an error before the case runs, also in a case with a todo, which
 // never runs (AT1.1 finding: ch7/lint.py does not check the setup steps).
 func TestSetupStepNames(t *testing.T) {

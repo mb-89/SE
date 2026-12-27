@@ -180,6 +180,14 @@ func TestCounts(t *testing.T) {
 		{"a table that a test reads", map[string]string{"a/tests/cases/S4.json": "[]\n", "a/a_test.go": "package a\n\n// se: reads tests/cases/*.json\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"}, func(p *programs.Fake) {
 			p.TeachProgram("go", events(ev("pass", "TestA")))
 		}, `{"ran":1,"passed":1,"failed":0,"not_run":0}`, 0},
+		{"a table that nobody reads, beside a tested change", map[string]string{"a/tests/cases/S4.json": "[]\n", "c/c.go": changedC}, func(p *programs.Fake) {
+			p.TeachProgram("go", events(ev("pass", "TestB")))
+		}, "", exitNotRun},
+		{"a table that a test reads, beside a tested change", map[string]string{"a/tests/cases/S4.json": "[]\n", "c/c.go": changedC, "b/b_test.go": "package b\n\n// se: reads ../a/tests/cases/*.json\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) { G() }\n"}, func(p *programs.Fake) {
+			p.TeachProgram("go", events(ev("pass", "TestB")))
+		}, `{"ran":1,"passed":1,"failed":0,"not_run":0}`, 0},
+		{"a new version of the flow tool", map[string]string{".flow/flow.html": "<script></script>\n"}, nil,
+			unknown("SE finds no test that reads the changed files"), 0},
 		{"no go", map[string]string{"c/c.go": changedC}, func(p *programs.Fake) { p.Missing("go") }, unknown("go tests did not run: ..."), exitNotRun},
 		{"one of two languages has no tool", map[string]string{"c/c.go": changedC, "tests/test_fee.py": "def test_fee(): pass\n"},
 			func(p *programs.Fake) {
@@ -227,11 +235,50 @@ func TestABrokenChoiceIsNoPassOfAMerge(t *testing.T) {
 			t.Errorf("%s: exit %d, counts %v, %+v; want one failed and the cause", where, a.Exit, got, a.Warnings)
 		}
 	}
+	// a break outside the reading of the types: in the list of the files, and in the reading of the changed code after the tests ran
+	for name, spoil := range map[string]func(sio.IO) sio.IO{
+		"the first look at the files": func(x sio.IO) sio.IO { x.VCS = &noFiles{VersionControl: x.VCS}; return x },
+		"the changed code":            func(x sio.IO) sio.IO { x.VCS = &lateBreak{VersionControl: x.VCS}; return x },
+	} {
+		x, tree := codeWorld(t, map[string]string{"a/a.go": "package a\n\nfunc F() int { return 1 }\n",
+			"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"})
+		_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return 2 }\n"))
+		a := Test(spoil(x), []string{"--counts"}, nil)
+		if got := countsOf(t, x); a.Exit != exitFailed || got["failed"] != 1.0 || !strings.Contains(fmt.Sprintf("%+v", a.Warnings), "planted") {
+			t.Errorf("%s: exit %d, counts %v, %+v; want a red with the cause", name, a.Exit, got, a.Warnings)
+		}
+	}
 	x := brokenWorlds(t)["the comparison"]
 	x.VCS = planted{x.VCS, "fatal error: out of memory"}
 	if a := Test(x, []string{"--counts"}, nil); a.Exit == 0 || countsOf(t, x)["ran"] != 0.0 {
 		t.Errorf("no memory: exit %d, counts %v; want no result", a.Exit, countsOf(t, x))
 	}
+}
+
+// noFiles breaks at the first look at the files of the repository: the choice of the tests has that one.
+type noFiles struct {
+	sio.VersionControl
+	n int
+}
+
+func (f *noFiles) Files(ref string) ([]string, error) {
+	if f.n++; f.n == 1 {
+		panic("planted")
+	}
+	return f.VersionControl.Files(ref)
+}
+
+// lateBreak breaks at the second look at the old text of a file: the choice of the tests has had the first one.
+type lateBreak struct {
+	sio.VersionControl
+	n int
+}
+
+func (l *lateBreak) Show(ref, p string) ([]byte, error) {
+	if l.n++; l.n > 1 {
+		panic("planted")
+	}
+	return l.VersionControl.Show(ref, p)
 }
 
 // A test can read a file outside its Go module: a change of that file alone chooses it, against a commit.

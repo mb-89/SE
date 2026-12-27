@@ -1,5 +1,7 @@
 package tests
 
+// se: reads judged/*
+
 // The real harness, headless: the agent run (real_test.go) and the grader of the judged tests (R3). Both call
 // `claude -p` with a scratch home and an environment that holds only what reaches the model. Each call costs model
 // calls, so they belong to the release suite and run only with SE_SUITE=1.

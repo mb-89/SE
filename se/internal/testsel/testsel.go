@@ -76,13 +76,14 @@ type ran struct {
 	built         []string // the folders of the packages that were only compiled, and build
 	asked         []string // what again asked for
 	overTime      []string // each package that go stopped at its time limit, with the tests that had not finished
+	met           []string // the changed files that touch a test
 }
 
 // add adds what another adapter ran.
 func (r *ran) add(o ran) {
 	r.total, r.reused = r.total+o.total, r.reused+o.reused
 	r.suiteOnly, r.tests, r.built = append(r.suiteOnly, o.suiteOnly...), append(r.tests, o.tests...), append(r.built, o.built...)
-	r.asked, r.overTime = append(r.asked, o.asked...), append(r.overTime, o.overTime...)
+	r.asked, r.overTime, r.met = append(r.asked, o.asked...), append(r.overTime, o.overTime...), append(r.met, o.met...)
 	if r.left == nil {
 		r.left, r.skipped = map[string]string{}, map[string]string{}
 	}
@@ -130,6 +131,7 @@ type Outcome struct {
 	none   []string // the languages that SE has no runner for
 	built  []string // the folders of the packages that were only compiled, and build
 	asked  []string // the tests and files that ran for their open finding
+	met    []string // the changed files that touch a test, chosen or not
 }
 
 // skip is a language whose tests did not run, and why.
@@ -287,7 +289,7 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.OverTime = all.built, all.asked, all.overTime
+	o.built, o.asked, o.OverTime, o.met = all.built, all.asked, all.overTime, all.met
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
@@ -429,18 +431,32 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		against = " since " + since
 	}
 	ask.Outside, ask.Anew = count || since != "HEAD", count
-	o, err := selectTests(x, ask, base, changed, again, broken, tree, progress)
+	var o Outcome
+	choose := func(ask Ask, again, broken []string) { // a break outside the runs of the languages is one of the choice too
+		if no := unbroken(func() error { o, err = selectTests(x, ask, base, changed, again, broken, tree, progress); return nil }); no != nil {
+			err = nil
+			o.broke("go", no)
+		}
+	}
+	choose(ask, again, broken)
 	var code []string
 	nearest := ""
 	if count && err == nil && len(o.Broken) == 0 { // after a break the counts tell it, and no other reading of the change does
-		if no := unbroken(func() error { code = codeOf(x, base, changed); return nil }); no != nil {
+		var tests []string
+		if no := unbroken(func() error {
+			code = codeOf(x, base, changed)
+			if c, _ := o.counts(x, changed, code); len(code) > 0 && c.Ran == 0 && o.Selected == 0 && len(o.failed) == 0 && !slices.Contains(o.reasons(), ReasonSuiteOnly) {
+				tests = beside(x, code)
+			}
+			return nil
+		}); no != nil {
 			o.broke("go", no)
 		}
-		if c, _ := o.counts(x, changed, code); len(code) > 0 && c.Ran == 0 && o.Selected == 0 && len(o.failed) == 0 && !slices.Contains(o.reasons(), ReasonSuiteOnly) {
-			if tests := beside(x, code); len(tests) > 0 {
-				nearest = "no test was chosen for the change, so these are the tests of its folders: "
-				o, err = selectTests(x, Ask{Names: tests, Outside: true, Anew: true}, base, changed, nil, nil, tree, progress)
-			}
+		if len(tests) > 0 {
+			nearest = "no test was chosen for the change, so these are the tests of its folders: "
+			none, met := o.none, o.met
+			choose(Ask{Names: tests, Outside: true, Anew: true}, nil, nil)
+			o.none, o.met = none, append(o.met, met...)
 		}
 	}
 	switch {
