@@ -322,9 +322,8 @@ func TestRealARowOfEditsMissesNoTest(t *testing.T) {
 			return ids, err
 		}
 		want, no := found(new(Kept))
-		start := time.Now()
 		got, err := found(kept)
-		t.Logf("%s: %d ms, %d tests", e.what, time.Since(start).Milliseconds(), len(got))
+		t.Logf("%s: %d tests", e.what, len(got))
 		if (err == nil) != (no == nil) || err != nil && !errors.As(err, new(unlisted)) {
 			t.Errorf("%s: %v; with no memory: %v", e.what, err, no)
 		}
