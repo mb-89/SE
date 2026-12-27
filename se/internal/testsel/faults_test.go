@@ -20,6 +20,7 @@ func TestNoFalseGreenWithAFault(t *testing.T) {
 			var runs []string
 			fail := map[string]bool{}
 			p.TeachProgram("go", goPasses(&runs, fail))
+			touchAll(t, x)
 			if a := Test(x, []string{"--all"}, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "3 passed") {
 				t.Fatalf("before the change: %+v", a)
 			}

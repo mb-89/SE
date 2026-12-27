@@ -33,7 +33,7 @@ number of a turn, or nothing for the end). One walk serves all the cases of its 
 The agent is a recorded stand-in (`walks/<story>.json`) that plays Claude Code. It runs the hooks, the MCP server and
 the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1` and
 `claude` on `PATH` the agent is the real one, and it costs model calls. A case about the words of the agent proves the
-agent only in a real walk. Run the recorded walks with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`: a sealed
+agent only in a real walk. Run the recorded walks with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories/*_test.go`: a sealed
 run has no Git and skips them. The variables:
 
 - `SE_AGENT=recorded` keeps the stand-in.
