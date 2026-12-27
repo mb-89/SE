@@ -76,6 +76,12 @@ func partsOf(x sio.IO, changed []string) ([]part, error) {
 	return out, nil
 }
 
+// expects says whether the file f can hold what a test expects: a test file, or a file that is no code. A manifest is none:
+// it is the contract of its own module only.
+func expects(f string) bool {
+	return strings.HasSuffix(f, "_test.go") || path.Ext(f) != ".go" && path.Base(f) != manifestName
+}
+
 // partOf gives the module whose folder holds the path p.
 func partOf(parts []part, p string) (part, bool) {
 	for _, m := range parts {

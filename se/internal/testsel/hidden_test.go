@@ -126,10 +126,10 @@ func TestAHiddenUseCounts(t *testing.T) {
 // list, a map or bytes made from it, also as a method of an object that was made from it, or in a function of the test.
 func TestWhoAsksForTheWhole(t *testing.T) {
 	code := map[string]string{"d/list.yaml": "- a\n", "d/d.go": "package d\n\nimport (\n\t_ \"embed\"\n\t\"strings\"\n)\n\n//go:embed list.yaml\nvar list string\n\ntype Reg struct{ all []string }\n\nfunc New() *Reg { return With(list) }\n\nfunc With(s string) *Reg { return &Reg{strings.Split(s, \"\\n\")} }\n\nfunc (r *Reg) Names() []string { return r.all }\n\nfunc (r *Reg) Has(n string) bool { return r.all[0] == n }\n\nfunc Lines() []string { return strings.Split(list, \"\\n\") }\n\nfunc Has(n string) bool { return strings.Contains(list, n) }\n",
-		"u/u_test.go": testCode("u", "m/d", "TestLines", "t.Log(d.Lines())", "TestNames", "t.Log(d.New().Names())", "TestHelper", "t.Log(sorted())", "TestOne", "t.Log(d.Has(\"a\"))", "TestOneOf", "t.Log(d.New().Has(\"a\"))") +
-			"\nfunc sorted() []string { return d.With(\"x\").Names()[:len(d.Lines())] }\n"}
+		"u/u_test.go": testCode("u", "m/d", "TestLines", "t.Log(d.Lines())", "TestNames", "t.Log(d.New().Names())", "TestHelper", "t.Log(sorted())", "TestCount", "t.Log(count())", "TestVar", "t.Log(all)", "TestOne", "t.Log(d.Has(\"a\"))", "TestOneOf", "t.Log(d.New().Has(\"a\"))") +
+			"\nvar all = d.Lines()\n\nfunc count() int { return len(d.Lines()) }\n\nfunc sorted() []string { return d.With(\"x\").Names()[:len(d.Lines())] }\n"}
 	got := touchedBy(t, code, map[string]string{"d/list.yaml": "- a\n- b\n"})
-	if slices.Sort(got); !slices.Equal(got, []string{"TestHelper", "TestLines", "TestNames"}) {
+	if slices.Sort(got); !slices.Equal(got, []string{"TestCount", "TestHelper", "TestLines", "TestNames", "TestVar"}) {
 		t.Errorf("ran %q", got)
 	}
 }
@@ -151,6 +151,9 @@ func TestAddedEntries(t *testing.T) {
 		{"the second of two equal documents", "a.yaml", "a: 1\n---\na: 1\n", "a: 1\n---\na: 2\n", false},
 		{"no number", "a.yaml", ".nan\n", ".nan\n", false},
 		{"a second block of a name", "a.cue", "#A: {\n\tx: 1\n}\n", "#A: {\n\tx: 1\n}\n#A: {\n\ty: 1\n}\n", false},
+		{"more of a block", "a.cue", "#A: {\n\tx: 1\n}\n", "#A: {\n\tx: 1\n}\n#A: b: {\n\ty: 1\n}\n", false},
+		{"a block with its name in quotes", "a.cue", "A: {\n\tx: 1\n}\n", "A: {\n\tx: 1\n}\n\"A\": {\n\ty: 1\n}\n", false},
+		{"one more name in a block", "a.cue", "#v: \"a\": {\n\tx: 1\n}\n", "#v: \"a\": {\n\tx: 1\n}\n#v: \"b\": {\n\tx: 1\n}\n", true},
 		{"json", "a.json", "[1]", "[1, 2]", true},
 		{"a block at the top", "a.cue", "#A: {\n\tx: 1\n}\n", "#A: {\n\tx: 1\n}\n#B: {\n\ty: 1\n}\n", true},
 		{"a line in a block", "a.cue", "#A: {\n\tx: 1\n}\n", "#A: {\n\tx: 1\n\ty: {z: int}\n}\n", false},
@@ -181,8 +184,18 @@ func TestAPartOfAContractHolds(t *testing.T) {
 	code := map[string]string{"c/module.yaml": "template: manifest/1\nelement: c\n", "c/c.go": "package c\n\nfunc Shown() int { return 1 }\n\nfunc Other() int { return 1 }\n",
 		"c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestShown(t *testing.T) { t.Log(Shown()) }\n\nfunc TestOther(t *testing.T) { t.Log(Other()) }\n",
 		"u/u_test.go":        "package u\n\nimport (\n\t\"testing\"\n\n\t\"m/c\"\n)\n\nfunc TestA(t *testing.T) { t.Log(c.Shown()) }\n"}
-	if got := touchedBy(t, code, map[string]string{"c/c.go": strings.Replace(code["c/c.go"], "Shown() int { return 1 }", "Shown() int { return 2 }", 1)}); !slices.Equal(got, []string{"TestShown"}) {
+	now := strings.Replace(code["c/c.go"], "Shown() int { return 1 }", "Shown() int { return 2 }", 1)
+	if got := touchedBy(t, code, map[string]string{"c/c.go": now}); !slices.Equal(got, []string{"TestShown"}) {
 		t.Errorf("ran %q", got)
+	}
+	// what the contract expects changed with the code, in a helper: the user runs. A helper that is new changes nothing.
+	const help = "package c\n\nconst want = 1\n"
+	code["c/help_test.go"], code["c/contract_test.go"] = help, strings.Replace(code["c/contract_test.go"], "t.Log(Shown())", "t.Log(Shown() == want)", 1)
+	for text, want := range map[string][]string{strings.Replace(help, "1", "2", 1): {"TestA", "TestShown"}, help + "\nconst more = 1\n": {"TestShown"}} {
+		got := touchedBy(t, code, map[string]string{"c/c.go": now, "c/help_test.go": text})
+		if slices.Sort(got); !slices.Equal(got, want) {
+			t.Errorf("%q: ran %q", text, got)
+		}
 	}
 }
 
@@ -219,6 +232,15 @@ func TestTheHookKnowsTheEditsBefore(t *testing.T) {
 		if n := len(pending(kept, x, "b/b.go")); n == 0 {
 			t.Errorf("%s, the second edit: no finding", c.what)
 		}
+	}
+}
+
+// Code that Go refuses is read too, and a type can hold itself there.
+func TestATypeInItself(t *testing.T) {
+	code := map[string]string{"a/a.go": "package a\n\ntype T interface{ M() interface{ T } }\n\ntype R struct{}\n\nfunc (R) M() interface{ T } { return nil }\n\nfunc F(t T) any { return t.M() }\n",
+		"a/a_test.go": testCode("a", "", "TestF", "t.Log(F(R{}))")}
+	if got := touchedBy(t, code, map[string]string{"a/a.go": strings.Replace(code["a/a.go"], "return t.M()", "return nil", 1)}); !slices.Equal(got, []string{"TestF"}) {
+		t.Errorf("ran %q", got)
 	}
 }
 

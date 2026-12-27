@@ -365,7 +365,7 @@ func goneFrom(plain map[string]goPackage, dirs map[string]string, dir string) st
 // wholes gives the declarations of the test files whose code asks for the whole of n, a variable or a table:
 //   - by its name, or through functions that only hand it on, as resolve.Builtin() does;
 //   - a test that calls a function to which nobody tells an entry, and which gives a list, a map or bytes made from it
-//     (userReader.whole).
+//     (userReader.whole), itself or in a variable or such a function of a test file.
 //
 // A test of a function that works with the data asks for no whole.
 func (g *graph) wholes(n int32) []int32 {
@@ -399,8 +399,7 @@ func (g *graph) wholes(n int32) []int32 {
 	}
 	var out []int32
 	for i := range g.asks {
-		isTest := strings.HasPrefix(g.keys[i][strings.LastIndex(g.keys[i], ".")+1:], "Test")
-		if slices.ContainsFunc(g.uses[i], func(u int32) bool { return hand[u] || isTest && all[u] }) {
+		if slices.ContainsFunc(g.uses[i], func(u int32) bool { return hand[u] || g.alone[i] && all[u] }) {
 			out = append(out, i)
 		}
 	}

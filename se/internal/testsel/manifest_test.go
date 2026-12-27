@@ -69,7 +69,7 @@ func TestAModuleWithAManifestStopsAtItsContract(t *testing.T) {
 	}
 }
 
-// The other side: a contract that fails, that changed with the code, or that is not there selects the users.
+// The other side: a contract that fails, that changed with the code or in what it expects, or that is not there selects the users.
 func TestABrokenOrChangedContractSelectsTheUsers(t *testing.T) {
 	t.Run("it fails", func(t *testing.T) {
 		x, tree, runs, fail := manifestWorld(t, nil)
@@ -80,9 +80,10 @@ func TestABrokenOrChangedContractSelectsTheUsers(t *testing.T) {
 		}
 	})
 	for file, text := range map[string]string{
-		"c/contract_test.go": "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { t.Log(1, F()) }\n",
-		"c/examples.cue":     "package examples\n\n// more\n",
-		"c/module.yaml":      "template: manifest/1\nelement: c\nshort: c\n",
+		"c/contract_test.go":  "package c\n\nimport \"testing\"\n\nfunc TestContract(t *testing.T) { t.Log(1, F()) }\n",
+		"c/examples.cue":      "package examples\n\n// more\n",
+		"c/testdata/want.txt": "2\n",
+		"c/module.yaml":       "template: manifest/1\nelement: c\nshort: c\n",
 	} {
 		t.Run(file+" changed", func(t *testing.T) {
 			x, tree, runs, _ := manifestWorld(t, map[string]string{"c/examples.cue": "package examples\n"})
@@ -276,6 +277,7 @@ func TestOnlyResultsHoldAContract(t *testing.T) {
 		want       string
 	}{
 		{"one skips itself", "", []string{"TestReal"}, ReasonContract},
+		{"a case of the one that uses the change skips itself", "", []string{"TestContract/a", "TestReal"}, "ran"},
 		{"the only one that uses the change skips itself", "", []string{"TestReal"}, "ran"},
 		{"all skip themselves", "", []string{"TestReal", "TestContract"}, "ran"},
 		{"one is suite-only", "// se: suite-only\n", nil, "ran"},
@@ -291,6 +293,9 @@ func TestOnlyResultsHoldAContract(t *testing.T) {
 		p.TeachProgram("go", func(args []string, in string) sio.Result {
 			r := pass(args, in)
 			for _, n := range c.skips {
+				if strings.Contains(n, "/") && strings.Contains(r.Stdout, "TestContract") {
+					r.Stdout = `{"Action":"skip","Package":"m/c","Test":"` + n + `"}` + "\n" + r.Stdout
+				}
 				r.Stdout = strings.ReplaceAll(r.Stdout, `{"Action":"pass","Package":"m/c","Test":"`+n+`"}`, `{"Action":"skip","Package":"m/c","Test":"`+n+`"}`)
 			}
 			return r

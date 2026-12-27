@@ -433,10 +433,22 @@ func grew(old, now any, top bool) bool {
 	return reflect.DeepEqual(old, now)
 }
 
-// cueName is what stands before the block that a line of a cue file opens; the line itself when it opens none.
-func cueName(l string) string {
-	name, _, _ := strings.Cut(l, "{")
-	return strings.TrimSpace(name)
+// cueName gives the names before the block that a line of a cue file opens: #values: "a": {.
+func cueName(l string) []string {
+	head, _, _ := strings.Cut(l, "{")
+	var out []string
+	for _, n := range strings.Split(head, ": ") {
+		if n = strings.Trim(n, ": \t\""); n != "" {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+// joined says whether cue joins the blocks of the names a and b: one is the start of the other.
+func joined(a, b []string) bool {
+	n := min(len(a), len(b))
+	return n > 0 && slices.Equal(a[:n], b[:n])
 }
 
 // cueBlock is a block of a cue file: where it stands, and whether each line of its own opens one.
@@ -458,7 +470,7 @@ func newBlocks(old, now string) bool {
 	}
 	was := lines(old)
 	at := make([]*cueBlock, len(was)+1) // the block that each line of old stands in
-	names := map[*cueBlock]map[string]bool{}
+	names := map[*cueBlock][][]string{}
 	in := &cueBlock{blocks: true}
 	for i, l := range was {
 		opens, ends := strings.Count(l, "{"), strings.Count(l, "}")
@@ -468,10 +480,7 @@ func newBlocks(old, now string) bool {
 			continue
 		}
 		at[i] = in
-		if names[in] == nil {
-			names[in] = map[string]bool{}
-		}
-		names[in][cueName(l)] = true
+		names[in] = append(names[in], cueName(l))
 		if opens <= ends {
 			in.blocks = in.blocks && in.up == nil
 		} else {
@@ -495,7 +504,7 @@ func newBlocks(old, now string) bool {
 		if depth == 0 && !place.blocks || depth == 0 && !strings.Contains(l, "{") {
 			return false
 		}
-		if depth == 0 && names[place][cueName(l)] {
+		if depth == 0 && slices.ContainsFunc(names[place], func(n []string) bool { return joined(n, cueName(l)) }) {
 			return false // cue joins two blocks of one name
 		}
 		if depth += strings.Count(l, "{") - strings.Count(l, "}"); depth < 0 {

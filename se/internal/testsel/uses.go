@@ -37,6 +37,7 @@ type graph struct {
 	gives map[int32]bool     // the functions that only return something: they hand on what a variable binds
 	alls  map[int32]int32    // the functions that take nothing and give a list or a map, with the type that they are a method of (-1: none)
 	makes map[int32][]int32  // the functions that take nothing and give an object, with its type
+	alone map[int32]bool     // the functions to which nobody tells an entry, and the variables of the test files
 	asks  map[int32]bool     // the declarations of the test files
 	in    map[int32]string   // the package that holds the declaration
 	binds map[int32][]string // the files that a variable binds, as patterns of the repository
@@ -127,7 +128,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 		return io.NopCloser(bytes.NewReader(b)), err
 	})
 	files := parseAll(x, c.fset, plain, dirs)
-	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]int32{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, asks: map[int32]bool{}}
+	g := &graph{ids: map[string]int32{}, calls: map[int32][]pair{}, kinds: map[int32][]pair{}, lists: map[string][]int32{}, binds: map[int32][]string{}, in: map[int32]string{}, reads: map[int32][]string{}, gives: map[int32]bool{}, alls: map[int32]int32{}, makes: map[int32][]int32{}, alone: map[int32]bool{}, asks: map[int32]bool{}}
 	rd := &userReader{g: g, faces: map[string][]*types.Interface{}}
 	at := func(ip string, names []string) (out []parsed) {
 		for _, n := range names {
@@ -318,6 +319,9 @@ func (rd *userReader) read(c *checker, ip, dir string, files []parsed, add bool)
 			}
 			if strings.HasSuffix(f.path, "_test.go") {
 				rd.g.asks[from] = true
+				if d.kind == "var" || strings.HasPrefix(d.name, "Test") {
+					rd.g.alone[from] = true
+				}
 				rd.g.reads[from] = append(rd.g.reads[from], opened(dir, d.node)...)
 			}
 			rd.decl(ip, from, d, info)
@@ -351,10 +355,11 @@ func handsOn(n ast.Node) bool {
 func (rd *userReader) whole(n int32, f *types.Func) {
 	s := f.Signature()
 	for i := range s.Params().Len() {
-		if t := s.Params().At(i).Type().String(); t != "*testing.T" && t != "testing.TB" {
+		if t := s.Params().At(i).Type().String(); !strings.HasPrefix(t, "*testing.") && t != "testing.TB" {
 			return
 		}
 	}
+	rd.g.alone[n] = true
 	for i := range s.Results().Len() {
 		t := s.Results().At(i).Type()
 		switch t.Underlying().(type) {
@@ -633,6 +638,9 @@ func signature(f *types.Func) string {
 // packages, and without the names of parameters, the names of aliases and the place of a method. false: it holds a type
 // parameter.
 func typeText(b *strings.Builder, t types.Type) bool {
+	if b.Len() > 1<<16 { // a type that holds itself, which Go refuses
+		return false
+	}
 	in := func(before string, t types.Type) bool { b.WriteString(before); return typeText(b, t) }
 	tuple := func(t *types.Tuple) bool {
 		b.WriteString("(")
@@ -680,13 +688,16 @@ func typeText(b *strings.Builder, t types.Type) bool {
 		}
 		b.WriteString("}")
 	case *types.Interface:
-		f := faceOf(t)
 		b.WriteString("interface{")
-		for _, name := range slices.Sorted(maps.Keys(f)) {
-			if f[name] == "" {
+		ms := map[string]*types.Func{}
+		for k := range t.NumMethods() {
+			ms[methodName(t.Method(k))] = t.Method(k)
+		}
+		for _, name := range slices.Sorted(maps.Keys(ms)) {
+			if !in(name, ms[name].Signature()) {
 				return false
 			}
-			b.WriteString(name + f[name] + ";")
+			b.WriteString(";")
 		}
 		if !t.IsMethodSet() { // a constraint: no value has it as its type
 			b.WriteString(t.String())

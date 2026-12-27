@@ -349,6 +349,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		return s.passed[r]
 	}
 	skipsItself := map[string]bool{} // the tests that skipped themselves, as a test of the real system does without SE_REAL
+	partly := map[string]bool{}      // the tests with a case that skipped itself
 	suiteOK := map[string]bool{}     // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
 	if err := keptContracts(x, s, m, modules, todo, known, built, suiteOK, kept); err != nil {
 		return ran{}, err
@@ -361,9 +362,14 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			md, ok := partOf(modules, c.file)
 			return !ok || md.name == own.name || !suiteOK[md.name] || strings.HasPrefix(c.file, dirs[ip]+"/") ||
 				slices.ContainsFunc(md.contract, func(f string) bool { return slices.Contains(s.changed, f) }) ||
+				slices.ContainsFunc(cs, func(k candidate) bool { // so did what it expects
+					return slices.ContainsFunc(k.tests, func(t goTest) bool {
+						return slices.Contains(md.suites, t.file) && slices.ContainsFunc(touches[t.id()], func(r reason) bool { return expects(r.file) })
+					})
+				}) ||
 				!slices.ContainsFunc(cs, func(k candidate) bool {
 					return slices.ContainsFunc(k.tests, func(t goTest) bool {
-						return slices.Contains(md.suites, t.file) && slices.Contains(touches[t.id()], c) && !skipsItself[t.id()]
+						return slices.Contains(md.suites, t.file) && slices.Contains(touches[t.id()], c) && !skipsItself[t.id()] && !partly[t.id()]
 					})
 				})
 		})
@@ -435,6 +441,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]})
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
+					partly[t.id()] = true
 					out.skipped[t.id()+rest] = why
 				}
 			}
@@ -445,7 +452,9 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				suiteOK[md.name] = md.holds(known, func(_ string, t goTest) bool {
 					i := slices.IndexFunc(out.tests, func(r Result) bool { return r.ID == t.id() })
 					if i < 0 && (out.left[t.id()] == ReasonPassed || out.left[t.id()] == ReasonContract) || i >= 0 && out.tests[i].Result == "pass" {
-						passed++
+						if !partly[t.id()] { // the case that uses the change can be the one that did not run
+							passed++
+						}
 						return true
 					}
 					return i >= 0 && md.manifest && skipsItself[t.id()] ||
