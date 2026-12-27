@@ -119,14 +119,20 @@ func hookEnd(args []string, now time.Time) time.Time {
 
 // goCache gives the folder of Go's build cache when the environment puts it somewhere else than Go does (GOCACHE), which is in the home
 // folder. The choice of tests reads the types of compiled packages there, and nothing writes there through the files port. A folder above
-// the repository or the home folder, such as /, is no cache.
+// the repository or the home folder, such as /, is no cache, by a link neither.
 func goCache(env map[string]string, top string) []string {
 	d := env["GOCACHE"]
 	if !filepath.IsAbs(d) {
 		return nil
 	}
+	real := func(p string) string {
+		if to, err := filepath.EvalSymlinks(p); err == nil {
+			return to
+		}
+		return p // it is not there yet
+	}
 	for _, p := range []string{top, sio.Home(env)} {
-		if rel, err := filepath.Rel(d, p); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		if rel, err := filepath.Rel(real(d), real(p)); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 			return nil
 		}
 	}
