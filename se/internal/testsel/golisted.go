@@ -27,11 +27,12 @@ import (
 
 // Kept keeps the listing of each module of one project between two edits.
 type Kept struct {
-	turn module.Turn        // go starts for one edit at a time
-	mu   sync.Mutex         // held for a moment only
-	by   map[string]listing // by the folder of the module
-	last string             // the commit whose texts was holds
-	was  map[string][]byte  // by file: its text at the commit last; nil: it had none
+	turn module.Turn         // go starts for one edit at a time
+	mu   sync.Mutex          // held for a moment only
+	by   map[string]listing  // by the folder of the module
+	last string              // the commit whose texts was holds
+	outs map[string]compiled // by the folder of the module: the packages outside it
+	was  map[string][]byte   // by file: its text at the commit last; nil: it had none
 }
 
 // old gives the text of the file f at base, nil when there is none. For the last commit k keeps it until the next one: the hook asks
@@ -221,17 +222,21 @@ func (p goPackage) same(x sio.IO, dir, c string) bool {
 // then use now is added by their names alone (withNames).
 func (k *Kept) graph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
 	k.mu.Lock()
-	l := k.by[m]
+	l, outs := k.by[m], k.outs[m]
 	k.mu.Unlock()
 	if l.uses != nil {
 		return l.uses.withNames(x, l.edits, dirs), nil
 	}
-	g, err := readGraph(x, m, plain, dirs)
+	g, outs, err := readGraph(x, m, plain, dirs, outs)
 	if err != nil {
 		return nil, err
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if k.outs == nil {
+		k.outs = map[string]compiled{}
+	}
+	k.outs[m] = outs
 	if now, ok := k.by[m]; ok && now.turn == l.turn { // else another hook made a new listing meanwhile
 		now.uses = g
 		k.by[m] = now

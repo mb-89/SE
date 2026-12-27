@@ -75,7 +75,10 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 	if every || len(s.changed) == 0 {
 		return nil, byFile
 	}
-	read := readGraph
+	read := func(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
+		g, _, err := readGraph(x, m, plain, dirs, compiled{})
+		return g, err
+	}
 	if s.kept != nil {
 		read = s.kept.graph
 	}

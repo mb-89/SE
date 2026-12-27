@@ -262,3 +262,60 @@ func TestTheHookAsksGitOnceForTheOldText(t *testing.T) {
 	edit("the text of a new commit", "4", 1, 0)
 	edit("an edit after it", "1", 0, 1)
 }
+
+// Where the compiled form of a package outside the module stands changes with the module file only. So the hook starts go for it once for
+// each package: a new file, or an import that another file has, needs none.
+func TestTheHookAsksGoOnceForACompiledPackage(t *testing.T) {
+	const f = "\n\nfunc F() int { return 1 }\n"
+	x, tree := codeWorld(t, map[string]string{"a/a.go": "package a\n\nimport _ \"net/http\"" + f,
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"})
+	list := x.Programs
+	p := programs.NewFake()
+	compiled := map[string]string{}
+	place := func(ip string) string {
+		at := "compiled/" + strings.ReplaceAll(ip, "/", "-")
+		_ = tree.Seed(at, []byte("no real form"))
+		return at
+	}
+	imports := []string{"net/http"}
+	var asked []string
+	p.TeachProgram("go", func(args []string, in string) sio.Result {
+		r, _ := list.Run("go", args, in)
+		if slices.Contains(args, "-export") {
+			asked = args[slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-json") })+1:]
+			for _, ip := range asked {
+				compiled[ip] = place(ip)
+				r.Stdout += `{"ImportPath":"` + ip + `","Export":"` + compiled[ip] + `"}` + "\n"
+			}
+			return r
+		}
+		q := goPackage{}
+		if err := json.NewDecoder(strings.NewReader(r.Stdout)).Decode(&q); err != nil {
+			t.Fatal(err)
+		}
+		q.Name, q.Imports, q.TestImports = "a", imports, []string{"testing"}
+		b, _ := json.Marshal(q)
+		_, tests, _ := strings.Cut(r.Stdout, "\n")
+		r.Stdout = string(b) + "\n" + tests
+		return r
+	})
+	x.Programs = p
+	x, kept := indexed(t, x), new(Kept)
+	edit := func(what, file, text string, want ...string) {
+		t.Helper()
+		asked = nil
+		_ = tree.Seed(file, []byte(text))
+		pending(kept, x, file)
+		if !slices.Equal(asked, want) {
+			t.Errorf("%s: go was asked for %q; want %q", what, asked, want)
+		}
+	}
+	edit("the first edit", "a/a.go", "package a\n\nimport _ \"net/http\"\n"+f, "net/http", "testing")
+	edit("a new file", "a/b.go", "package a\n\nfunc G() int { return 1 }\n")
+	imports = []string{"net/http", "strings"}
+	edit("a new import", "a/b.go", "package a\n\nimport _ \"strings\"\n", "strings")
+	tree.Delete(compiled["testing"]) // go cleans its cache by itself
+	edit("a compiled form that is gone", "a/c.go", "package a\n", "net/http", "strings", "testing")
+	edit("another module file", "go.mod", "module m\n\ngo 1.25\n") // no Go file: the hook does not look
+	edit("an edit after it", "a/d.go", "package a\n", "net/http", "strings", "testing")
+}

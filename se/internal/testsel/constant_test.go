@@ -120,7 +120,7 @@ func TestTheHookKnowsTheTypeOfANewConstant(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g, err := readGraph(x, ".", plain, dirs)
+	g, _, err := readGraph(x, ".", plain, dirs, compiled{})
 	if err != nil {
 		t.Fatal(err)
 	}

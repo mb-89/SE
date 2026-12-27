@@ -107,8 +107,34 @@ func (c *checker) Import(p string) (*types.Package, error) {
 	return q, nil
 }
 
-// readGraph reads the module in the folder m. An error: go does not say where the compiled packages are.
-func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string) (*graph, error) {
+// compiled says where the compiled form of each package outside a module stands. It holds for one state of the module file.
+type compiled struct {
+	module string // the hash of the files that rule the build (moduleFiles)
+	at     map[string]string
+}
+
+// ask asks go for the packages and keeps what it says.
+func (c *compiled) ask(x sio.IO, m string, pkgs []string) error {
+	r, err := x.Programs.Run("go", inModule(m, exportArgs(pkgs)), "")
+	if err != nil {
+		return err
+	}
+	if r.Exit != 0 {
+		return fmt.Errorf("go list -export: %s", strings.TrimSpace(r.Stderr))
+	}
+	listed, err := decodeAll[struct{ ImportPath, Export string }](r.Stdout)
+	if err != nil {
+		return fmt.Errorf("go list -export: %w", err)
+	}
+	for _, p := range listed {
+		c.at[p.ImportPath] = p.Export
+	}
+	return nil
+}
+
+// readGraph reads the module in the folder m. known is what an earlier reading learned of the packages outside it, and comes back with
+// what this one learned; an empty one knows nothing. An error: go does not say where the compiled packages are.
+func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]string, known compiled) (*graph, compiled, error) {
 	outside := map[string]bool{}
 	for _, p := range plain {
 		for _, i := range slices.Concat(p.Imports, p.TestImports, p.XTestImports) {
@@ -117,29 +143,35 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 			}
 		}
 	}
-	export := map[string]string{}
+	module, err := filesHash(x.Files, moduleFiles(m))
+	if err != nil {
+		return nil, known, err
+	}
+	export := compiled{module: module, at: map[string]string{}}
+	if known.module == module {
+		maps.Copy(export.at, known.at)
+	}
+	old := maps.Clone(export.at)
+	maps.DeleteFunc(outside, func(p string, _ bool) bool { return export.at[p] != "" })
 	if len(outside) > 0 {
-		r, err := x.Programs.Run("go", inModule(m, exportArgs(slices.Sorted(maps.Keys(outside)))), "")
-		if err != nil {
-			return nil, err
-		}
-		if r.Exit != 0 {
-			return nil, fmt.Errorf("go list -export: %s", strings.TrimSpace(r.Stderr))
-		}
-		listed, err := decodeAll[struct{ ImportPath, Export string }](r.Stdout)
-		if err != nil {
-			return nil, fmt.Errorf("go list -export: %w", err)
-		}
-		for _, p := range listed {
-			export[p.ImportPath] = p.Export
+		if err := export.ask(x, m, slices.Sorted(maps.Keys(outside))); err != nil {
+			return nil, known, err
 		}
 	}
 	c := &checker{fset: token.NewFileSet(), done: map[string]*types.Package{}}
 	c.other = importer.ForCompiler(c.fset, "gc", func(p string) (io.ReadCloser, error) {
-		if export[p] == "" {
+		if export.at[p] == "" {
 			return nil, errors.New("no compiled form of " + p)
 		}
-		b, err := x.Files.Read(export[p])
+		b, err := x.Files.Read(export.at[p])
+		if errors.Is(err, sio.ErrNotFound) && export.at[p] == old[p] { // go takes old files out of its cache: one ask for all of them
+			pkgs := slices.Sorted(maps.Keys(old))
+			old = nil
+			if err := export.ask(x, m, pkgs); err != nil {
+				return nil, err
+			}
+			b, err = x.Files.Read(export.at[p])
+		}
 		return io.NopCloser(bytes.NewReader(b)), err
 	})
 	files := parseAll(x, c.fset, plain, dirs)
@@ -169,7 +201,7 @@ func readGraph(x sio.IO, m string, plain map[string]goPackage, dirs map[string]s
 	}
 	c.own = nil
 	rd.pairs(c)
-	return g, nil
+	return g, export, nil
 }
 
 // parseAll reads the Go files of the packages, some at a time.
