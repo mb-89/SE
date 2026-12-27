@@ -86,7 +86,7 @@ func (t *checkRun) graph() *graph {
 	}
 	var all []Node
 	for _, p := range t.tree() {
-		if path.Ext(p) != ".md" && !isCode(p) {
+		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
@@ -861,8 +861,13 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", usage)
 	}
 	g, left, err := looksIn(x)
+	var kept OpenFindings
 	if err == nil {
-		err = publishTrace(x, g, left) // the status counts them: a commit with no file wakes nobody
+		kept, err = Open(x)
+	}
+	if err == nil {
+		_, on := level(state.Read(x, Settings(), ""), testRule, "")
+		err = publishTrace(x, g, left, orphansOf(g, kept.Findings, on)) // the status counts them: a commit with no file wakes nobody
 	}
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
@@ -930,7 +935,13 @@ func lookFindings(now, was []Look) []Finding {
 			out = append(out, api.Closed(lookRule, l.At.Path))
 		}
 	}
-	for _, l := range now {
+	return append(out, lookFound(now)...)
+}
+
+// lookFound gives the finding of each look.
+func lookFound(ls []Look) []Finding {
+	out := []Finding{}
+	for _, l := range ls {
 		out = append(out, l.finding())
 	}
 	return out

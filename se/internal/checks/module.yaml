@@ -54,6 +54,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [45, 46]
 errors:
   - id: chk-001
     name: requirement.example
@@ -337,16 +338,6 @@ errors:
     level: warning
     expects: the suite of the OS door passes on this machine
     was: se-009
-  - id: chk-045
-    name: trace.orphan
-    description: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing.
-    remedy: add the link
-    level: warning
-  - id: chk-046
-    name: trace.unknown
-    description: Every ID in a trace names an item that exists.
-    remedy: correct the ID, or add the item
-    level: error
   - id: chk-047
     name: trace.clipped
     description: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
@@ -662,6 +653,12 @@ errors:
     description: Each row of the list of files in another data language covers a file, so that the list only shrinks.
     remedy: take the row off
     level: error
+  - id: chk-100
+    name: trace.test-not-requirement
+    description: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file, and each of its tests without one. A file with no such line at all is told by trace.nothing.
+    remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"
+    level: warning
+    expects: each test names the requirement it verifies
 help:
   - topic: finding
     kind: term

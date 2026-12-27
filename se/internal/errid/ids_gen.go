@@ -757,10 +757,8 @@ const (
 	TraceLook known = "chk-027"
 	// TraceNothing: Every item, code file and test traces to an item, so that a change of a requirement shows all that it touches.
 	TraceNothing known = "chk-028"
-	// TraceOrphan: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing.
-	TraceOrphan known = "chk-045"
-	// TraceUnknown: Every ID in a trace names an item that exists.
-	TraceUnknown known = "chk-046"
+	// TraceTestNotRequirement: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file, and each of its tests without one. A file with no such line at all is told by trace.nothing.
+	TraceTestNotRequirement known = "chk-100"
 	// TrailerStep: A commit of a step names the step, so that the state of the process can be read from Git. The finding names a step that the process does not have.
 	TrailerStep known = "chk-040"
 	// ValuesBad: A named value has the form that SE reads - a number with its unit, or a text. The finding says what is wrong with it.
@@ -894,11 +892,10 @@ func Rules() []Entry {
 		{ID: TestNotRun, Name: "test.not-run", Level: "warning", Expects: "the tests run when a check needs their results", Was: "se-007"},
 		{ID: SetupBroken, Name: "setup.broken", Level: "critical", Expects: "SE's own machinery (its hooks and installed files) is in force", Was: "se-008"},
 		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine", Was: "se-009"},
-		{ID: TraceOrphan, Name: "trace.orphan", Level: "warning"},
-		{ID: TraceUnknown, Name: "trace.unknown", Level: "error"},
 		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
+		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

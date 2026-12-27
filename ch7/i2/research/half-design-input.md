@@ -1,6 +1,15 @@
+---
+id: RD1
+title: Half the code
+status: planned, not decided
+kind: design
+serves: [Q22]
+---
 # RD1: Half the code
 
 ## Bottom line
+
+The spikes are planned and not decided: the person holds them until the end of the iteration, and may drop them.
 
 SE has 50,473 lines of production Go code today. The goal is 26,389 or fewer. The start was 52,778.
 Steps 1 to 19 removed 2,305 lines. Each step passed all gates.

@@ -32,3 +32,6 @@ func First(s string) string {
 	}
 	return ""
 }
+
+// CodePath is the path of the one finding for all code of a project with no item: it names no file.
+const CodePath = "the code"
