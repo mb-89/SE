@@ -105,9 +105,10 @@ func Choose(ask Ask, known []string, touched func(id string) bool, filter func(i
 }
 
 // SelectAsk is Select for the tests of the ask, then the tool's filter. But for a test named by its id or file, a test
-// that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8).
+// that passed before on the same inputs does not run (S4); nor does a user of a module whose contract suite passes (S8)., with a pass of
+// its own or none (F29.c).
 func SelectAsk(x sio.IO, ask Ask, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, ask, base, changed, nil, tree, nil)
+	return selectTests(x, ask, base, changed, nil, nil, tree, nil)
 }
 
 // leftLines gives one line per reason with the count of the tests it left out: "2 not run: not touched by the

@@ -130,7 +130,7 @@ func TestAFailEndsTheKeptPass(t *testing.T) {
 	suiteNow(x, &runs)
 	fail["m/b.TestB"] = true
 	files, _ := x.VCS.Files("HEAD")
-	if o, err := selectTests(x, Ask{Names: []string{"b/b_test.go"}}, "HEAD", nil, nil, "another tree", nil); err != nil || o.Failed != 1 {
+	if o, err := selectTests(x, Ask{Names: []string{"b/b_test.go"}}, "HEAD", nil, nil, nil, "another tree", nil); err != nil || o.Failed != 1 {
 		t.Fatalf("%+v %v", o, err)
 	}
 	if o, err := All(x, files, "t2"); err != nil || o.Failed != 1 || o.Reused != 2 {
@@ -181,16 +181,13 @@ func TestUserOfAContractBuilds(t *testing.T) {
 	p.TeachProgram("go", func([]string, string) sio.Result {
 		return sio.Result{Stdout: `{"Action":"pass","Package":"m/c","Test":"TestContract"}` + "\n" + `{"Action":"pass","Package":"m/b","Test":"TestB"}`}
 	})
-	files, _ := x.VCS.Files("HEAD")
-	if o, err := All(x, files, "t1"); err != nil || o.Passed != 2 {
+	_ = tree.Seed("c/c.go", []byte("package c\n\n// Max is there.\n"))
+	if o, err := SelectAsk(x, both(), "HEAD", []string{"c/c.go"}, "t1"); err != nil || o.Passed != 2 { // b has a pass
 		t.Fatalf("%+v %v", o, err)
 	}
 	_ = tree.Seed("c/c.go", []byte("package c\n\n// Max is gone.\n"))
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/b"})), sio.Result{Stdout: `{"ImportPath": "m/b", "ForTest": "m/b", "Error": {"Err": "# m/b [m/b.test]\nb/b.go:5:27: undefined: c.Max\n"}}`})
-	if o, err := All(x, files, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
-		t.Errorf("release: %+v %v", o, err)
-	}
-	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t3"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
+	if o, err := SelectAsk(x, AskAll(), "HEAD", []string{"c/c.go"}, "t2"); err != nil || !slices.Equal(o.FailedIDs(), []string{"b/b.go::build"}) {
 		t.Errorf("a change: %+v %v", o, err)
 	}
 }
