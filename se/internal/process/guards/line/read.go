@@ -448,12 +448,19 @@ func Takes(adds []string, p string) bool {
 	})
 }
 
-// strip removes the prefixes (env, timeout, xargs, exec, sudo and the like) with their options,
+// strip removes the prefixes (env, timeout, xargs, exec, sudo and the like, and what shell.Launched counts) with their options,
 // assignments and the duration of timeout. The assignments go into vars; `env -u` removes one; `env -S` splits
 // its string into the words of the command. chdirs are the folders `env -C` and `sudo -D` (--chdir) move the
-// command to, in their order; outs are the files `time -o` (--output) writes.
+// command to (with uv --directory and go -C before a tool), in their order; outs are the files `time -o` (--output) writes.
 func strip(args []string, vars map[string]string) (rest, chdirs, outs []string) {
 	for len(args) > 0 && !shell.Looked(args) {
+		if n, dir := shell.Launched(args); n > 0 {
+			if dir != "" {
+				chdirs = append(chdirs, dir)
+			}
+			args = args[n:]
+			continue
+		}
 		prog := path.Base(args[0])
 		g := grammars()[prog]
 		if !g.prefix {
