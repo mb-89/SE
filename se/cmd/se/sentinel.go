@@ -22,7 +22,7 @@ import (
 func sentinel(env map[string]string, words *settings.Words) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
-			follow, stopSettings := startSettings(disk(h.Memory, env, top), hb, clock.Real{}, words)
+			follow, stopSettings := startSettings(disk(h.Memory, env, top), hb, clock.Real{}, top, words)
 			x := sync.OnceValue(func() sio.IO { return modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{}) })
 			stop := startSentinel(h.Memory, env, top, hb, follow, func(rule, match string) string { return byHand(x, rule, match) })
 			return func() { stop(); stopSettings() }

@@ -70,6 +70,8 @@ type Service struct {
 	// Words holds what the person typed in each chat. An agent's set applies only when they ask for exactly it. nil: no
 	// set of an agent applies.
 	Words *Words
+	// Top is the top folder of the project. The words of a person count only for the project of their session.
+	Top string
 
 	mu   sync.Mutex
 	last string // the files of the last write; "" writes at the next look

@@ -24,10 +24,11 @@ import (
 
 // filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
 // once, with no hub call. PreToolUse goes to guard/check (the sentinel's name today); the session events go to
-// session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
+// session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work). Stop
+// brings the agent's last message to Words.
 func filters() map[string]bool {
 	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
-		"UserPromptSubmit": true, "UserPromptExpansion": true}
+		"UserPromptSubmit": true, "UserPromptExpansion": true, "Stop": true}
 }
 
 // Caught says whether the filter table catches the hook event.
@@ -188,6 +189,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		Prompt  string `json:"prompt"`
 		Command string `json:"command_name"`
 		Record  string `json:"transcript_path"`
+		Final   string `json:"last_assistant_message"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return pass()
@@ -199,8 +201,9 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		return pass()
 	}
 	switch m.Hook {
-	case "UserPromptSubmit":
-		b.Words.Hear(m.Session, m.Record, m.Prompt)
+	case "Stop":
+		b.Words.Final(m.Session, m.Final)
+		return pass()
 	case "PreToolUse": // before the tool runs: afterwards a program of the agent can have written into the record
 		b.Words.Look(m.Session)
 	case "SessionEnd":
@@ -210,6 +213,9 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		go b.Seen(m.Hook, m.Cwd)
 	}
 	p, ok := b.At(m.Cwd)
+	if m.Hook == "UserPromptSubmit" {
+		b.Words.Hear(m.Session, p.Top, m.Record, m.Prompt)
+	}
 	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {
 		// At waits as long as a prompt can. These two have more time, and their answer comes from the hub.
 		for tries := openTries; ok && p.Hub == nil && tries > 0; tries-- {

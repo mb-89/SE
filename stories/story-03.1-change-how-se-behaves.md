@@ -69,11 +69,14 @@ Set guard.git.force-push to block for the project
 # expect: the guard blocks again at the next call
 ```
 SE looks your words up in the record of the session, and does not believe the agent. An order is your last message, and
-it counts once. It names the setting and the value, or it is a plain yes to the question. With no place named, it holds
-for this chat, until the chat ends. For the project it holds until you change it back.
+it counts once. It names the setting and the value and nothing else, or it is a plain yes to the question. You type it:
+a tapped answer does not count. With no place named, it holds for this chat, until the chat ends. For the project it
+holds until you change it back.
 
-Some things never go this way: several settings at once, and the guards that hold this lock (`guard.settings.files`,
-`guard.settings.agent-change`, `guard.acts.reserved`). For them you type the command.
+Some things never go this way: several settings at once, a value of more than one word, and the settings that hold this
+lock or lead around it, such as `guard.settings.files`. For them you type the command.
+
+This stops a mistake of an agent, and no fraud: the record lies where the agent works.
 
 When Claude Code itself stops the agent (auto mode), SE cannot change that. `se help auto mode` says what you can do.
 

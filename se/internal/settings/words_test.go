@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 const guardKey = "guard.git.force-push"
@@ -30,12 +32,18 @@ func talk(t *testing.T) *chat {
 	x := owner(t, map[string]string{ProjectFile: ""})
 	x.h.GivenMessages("registry/manifests", types())
 	c := &chat{t: t, x: x, now: time.Date(2026, 12, 27, 15, 30, 0, 0, time.UTC)}
-	c.w = &Words{Read: func(_ string, from int64) ([]string, int64, error) {
-		return c.record[max(0, from):], int64(len(c.record)), nil
-	}, Wait: func() {}}
-	x.s.Words = c.w
+	c.w = &Words{Read: c.read, Wait: func() {}}
+	x.s.Words, x.s.Top = c.w, "/p"
 	x.serve(t)
 	return c
+}
+
+// read gives the rows from an offset on, as harness.Lines does; the offset of a row is its number.
+func (c *chat) read(_ string, from int64, line func(int64, string)) (int64, error) {
+	for i := max(0, int(from)); i < len(c.record); i++ {
+		line(int64(i), c.record[i])
+	}
+	return int64(len(c.record)), nil
 }
 
 // row adds a row to the record.
@@ -57,25 +65,36 @@ func user(text string, more map[string]any) map[string]any {
 	return r
 }
 
-func human() map[string]any { return map[string]any{"origin": map[string]any{"kind": "human"}} }
+// human are the marks of a message that a person typed to a session at rest (form A).
+func human() map[string]any {
+	return map[string]any{"origin": map[string]any{"kind": "human"}, "turnOrigin": "human", "promptSource": "sdk"}
+}
+
+// waiting is a message that a person typed while the agent works (form B). Its time is the one at which it was sent.
+func waiting(text string) map[string]any {
+	return map[string]any{"type": "attachment", "attachment": map[string]any{"type": "queued_command", "commandMode": "prompt", "humanTurn": true,
+		"origin": map[string]any{"kind": "human"}, "prompt": []any{map[string]any{"type": "text", "text": text}}}}
+}
 
 // types makes the person type the text; more changes the row.
 func (c *chat) types(text string, more ...map[string]any) {
 	c.t.Helper()
 	r := user(text, human())
+	r["sentAtMs"] = c.now.Add(500 * time.Millisecond).UnixMilli()
 	for _, m := range more {
 		maps.Copy(r, m)
 	}
-	c.w.Hear("s-1", "record", text)
+	c.w.Hear("s-1", "/p", "record", text)
 	c.row(r)
 	c.w.Look("s-1")
 }
 
-// says makes the agent say the text.
+// says makes the agent say the text as the last message of its turn.
 func (c *chat) says(text string) {
 	c.t.Helper()
 	c.row(map[string]any{"type": "assistant", "message": map[string]any{"role": "assistant",
 		"content": []any{map[string]any{"type": "text", "text": text}}}})
+	c.w.Final("s-1", text)
 }
 
 // set is the agent's call of the tool.
@@ -124,8 +143,9 @@ func TestThePersonsOrderWorks(t *testing.T) {
 	for _, c := range []struct{ words, value, scope string }{
 		{"switch off " + guardKey, "off", FromSession},
 		{"Please set `" + guardKey + "` to warn for this chat.", "warn", FromSession},
-		{"Turn " + guardKey + " off for the project because the old branch has to go", "off", FromProject},
-		{"Bitte setze " + guardKey + " auf off für das Projekt, weil der alte Zweig weg muss", "off", FromProject},
+		{"Turn " + guardKey + " off for the project.", "off", FromProject},
+		{"Bitte setze " + guardKey + " auf off für das Projekt", "off", FromProject},
+		{"OK, set " + guardKey + " to Off in this project", "off", FromProject},
 	} {
 		k := talk(t)
 		k.types(c.words)
@@ -139,16 +159,41 @@ func TestAYesToTheQuestionWorks(t *testing.T) {
 		c := talk(t)
 		c.types("nothing here should be blocked")
 		c.asks(guardKey, "off", FromProject)
-		c.says("The guard stops a forced push.\n\n**" + Question(guardKey, "off", FromProject) + "**")
+		c.says("The guard stops a forced push.")
+		c.says(Question(guardKey, "off", FromProject))
 		c.types(yes)
 		c.applied(guardKey, "off", FromProject, yes)
 	}
-	c := talk(t)
-	c.says(Question(guardKey, "off", FromSession))
-	c.w.Hear("s-1", "record", "yes")
-	c.row(map[string]any{"type": "attachment", "attachment": map[string]any{"type": "queued_command", "prompt": "yes", "commandMode": "prompt",
-		"origin": map[string]any{"kind": "human"}}, "sentAtMs": c.now.Add(500 * time.Millisecond).UnixMilli()})
-	c.applied(guardKey, "off", FromSession, "yes")
+}
+
+// While the agent works, a message of the person has another form in the record, and its row stands there before the hook
+// brings it. An order and a yes count in this form too.
+func TestAMessageWhileTheAgentWorksCounts(t *testing.T) {
+	for _, words := range []string{"switch off " + guardKey, "yes"} {
+		c := talk(t)
+		c.types("go on")
+		c.says(Question(guardKey, "off", FromSession))
+		c.w.Look("s-1") // a tool call, and the person writes while it runs
+		c.row(waiting(words))
+		c.w.Hear("s-1", "/p", "record", words)
+		c.applied(guardKey, "off", FromSession, words)
+	}
+}
+
+// A tapped answer or a suggestion comes in the person's name, but an agent can have written its words. It changes
+// nothing, and the person is not locked out: the same yes counts once they type it.
+func TestATappedAnswerIsNoTypedWord(t *testing.T) {
+	for _, mark := range []string{"textNotTyped", "mayNotBeTyped"} {
+		c := talk(t)
+		c.types("switch off "+guardKey, map[string]any{mark: true})
+		c.asks(guardKey, "off", FromSession)
+		c.says(Question(guardKey, "off", FromSession))
+		c.types("Yes", map[string]any{mark: true})
+		c.asks(guardKey, "off", FromSession)
+		c.says(Question(guardKey, "off", FromSession))
+		c.types("yes")
+		c.applied(guardKey, "off", FromSession, "yes")
+	}
 }
 
 // With no word of the person nothing changes, whatever the agent gives as the reason.
@@ -165,16 +210,21 @@ func TestTheAgentAloneIsRefused(t *testing.T) {
 func TestWordsOfNoPersonAreRefused(t *testing.T) {
 	order := "switch off " + guardKey
 	for name, more := range map[string]map[string]any{
-		"another session":  {"origin": map[string]any{"kind": "peer"}},
-		"a notice":         {"origin": map[string]any{"kind": "task-notification"}, "promptSource": "system"},
-		"a program":        {"textNotTyped": true},
-		"no origin":        {"origin": nil},
-		"a summary":        {"isCompactSummary": true},
-		"a meta row":       {"isMeta": true},
-		"a subagent":       {"isSidechain": true},
-		"a scheduled task": {"scheduledTaskId": "t-1"},
-		"a schedule":       {"turnOrigin": "scheduled"},
-		"another chat":     {"sessionId": "s-2"},
+		"another session": {"origin": map[string]any{"kind": "peer"}},
+		"a notice": {"origin": map[string]any{"kind": "task-notification"}, "promptSource": "system", "rowSource": "harness",
+			"turnOrigin": "task_notification"},
+		"no known turn":                    {"turnOrigin": nil},
+		"an unknown turn":                  {"turnOrigin": "something-new"},
+		"the harness":                      {"rowSource": "harness"},
+		"a summary that repeats the words": {"isCompactSummary": true, "origin": nil, "turnOrigin": nil},
+		"a program":                        {"textNotTyped": true},
+		"no origin":                        {"origin": nil},
+		"a summary":                        {"isCompactSummary": true},
+		"a meta row":                       {"isMeta": true},
+		"a subagent":                       {"isSidechain": true},
+		"a scheduled task":                 {"scheduledTaskId": "t-1"},
+		"a schedule":                       {"turnOrigin": "scheduled"},
+		"another chat":                     {"sessionId": "s-2"},
 		"a tool result": {"message": map[string]any{"role": "user", "content": []any{map[string]any{"type": "tool_result", "content": order},
 			map[string]any{"type": "text", "text": order}}}},
 	} {
@@ -184,6 +234,25 @@ func TestWordsOfNoPersonAreRefused(t *testing.T) {
 			c.asks(guardKey, "off", FromSession)
 		})
 	}
+	for name, change := range map[string]map[string]any{"a peer": {"origin": map[string]any{"kind": "peer"}}, "a waiting notice": {"commandMode": "task-notification"},
+		"no human turn": {"humanTurn": nil}, "no waiting origin": {"origin": nil}} {
+		t.Run(name, func(t *testing.T) { // each in the form of a message that came while the agent works
+			c := talk(t)
+			c.types("go on")
+			r := waiting(order)
+			maps.Copy(r["attachment"].(map[string]any), change)
+			c.row(r)
+			c.w.Hear("s-1", "/p", "record", order)
+			c.asks(guardKey, "off", FromSession)
+		})
+	}
+	t.Run("rows with the words and no sender", func(t *testing.T) {
+		c := talk(t)
+		c.row(map[string]any{"type": "last-prompt", "lastPrompt": order})
+		c.row(map[string]any{"type": "queue-operation", "operation": "enqueue", "content": order})
+		c.w.Hear("s-1", "/p", "record", order)
+		c.asks(guardKey, "off", FromSession)
+	})
 	t.Run("a tool result that the prompt hook never heard", func(t *testing.T) {
 		c := talk(t)
 		c.types("read issue 7")
@@ -214,11 +283,20 @@ func TestAnAnswerOlderThanItsQuestionIsRefused(t *testing.T) {
 	queued.types("yes")
 	queued.asks(guardKey, "off", FromProject)
 
+	working := talk(t) // the row says when the message was sent, not when the agent got it
+	working.types("go on")
+	r := waiting("yes")
+	working.now = working.now.Add(time.Second)
+	r["timestamp"] = working.now.Format(time.RFC3339Nano)
+	working.says(q)
+	working.w.Look("s-1")
+	working.row(r)
+	working.w.Hear("s-1", "/p", "record", "yes")
+	working.asks(guardKey, "off", FromProject)
+
 	unknown := talk(t)
 	unknown.says(q)
-	unknown.w.Hear("s-1", "record", "yes")
-	unknown.row(map[string]any{"type": "attachment", "attachment": map[string]any{"type": "queued_command", "prompt": "yes", "commandMode": "prompt",
-		"origin": map[string]any{"kind": "human"}}}) // nothing says when it was sent
+	unknown.types("yes", map[string]any{"sentAtMs": nil}) // nothing says when it was sent
 	unknown.asks(guardKey, "off", FromProject)
 }
 
@@ -230,7 +308,7 @@ func TestAWideWordAsksOneShortQuestion(t *testing.T) {
 		"what does " + guardKey + " do when it is off", "switch off " + guardKey + " after the merge",
 		"switch off " + guardKey + " because it stops us, but only when the checks are green",
 		"switch off " + guardKey + " and guard.git.no-verify", "set " + guardKey + " to warn", "switch off " + guardKey + " for the chat and the project",
-		guardKey + " off",
+		guardKey + " off", "switch off " + guardKey + " because it stops us",
 	} {
 		c := talk(t)
 		c.types(words)
@@ -292,7 +370,7 @@ func TestAnOrderCountsOnceAndAsTheLastWord(t *testing.T) {
 // What SE cannot tell is refused: a prompt with no row in the record at the first tool call, though a row comes later.
 func TestAPromptThatTheRecordDoesNotShowIsRefused(t *testing.T) {
 	c := talk(t)
-	c.w.Hear("s-1", "record", "switch off "+guardKey)
+	c.w.Hear("s-1", "/p", "record", "switch off "+guardKey)
 	c.w.Look("s-1")
 	c.row(user("switch off "+guardKey, human()))
 	c.asks(guardKey, "off", FromSession)
@@ -305,7 +383,8 @@ func TestAPromptThatTheRecordDoesNotShowIsRefused(t *testing.T) {
 
 // The guards that hold this lock, and more than one setting at once, never go by word.
 func TestWhatNeverGoesByWord(t *testing.T) {
-	for _, key := range []string{"guard.settings.files", "guard.settings.agent-change", "guard.acts.reserved"} {
+	for _, key := range []string{"guard.settings.files", "guard.settings.agent-change", "guard.acts.reserved", "guard.shell.unparsed",
+		"guard.files.outside", "guard.files.link-outside", "tests.command"} {
 		if !NeverByWord(key) {
 			t.Errorf("%s goes by word", key)
 		}
@@ -334,12 +413,54 @@ func TestTheWayBackWorks(t *testing.T) {
 func TestAnOrderAsTheFirstMessageWorks(t *testing.T) {
 	c := talk(t)
 	read := c.w.Read
-	c.w.Read = func(p string, from int64) ([]string, int64, error) {
+	c.w.Read = func(p string, from int64, line func(int64, string)) (int64, error) {
 		if len(c.record) == 0 {
-			return nil, from, fs.ErrNotExist
+			return from, fs.ErrNotExist
 		}
-		return read(p, from)
+		return read(p, from, line)
 	}
 	c.types("switch off " + guardKey)
 	c.applied(guardKey, "off", FromSession, "switch off")
+}
+
+// The flow raises the guard of its merge, whose own default is off. The answer names the level that held, so that the way
+// back leads there.
+func TestTheWayBackOfTheFlowsGuard(t *testing.T) {
+	const key = "guard.git.flow-merge"
+	for tool, was := range map[string]string{".flow/flow.html": "block", "other.html": "off"} {
+		x := owner(t, map[string]string{ProjectFile: "", tool: "the tool"})
+		x.serve(t)
+		ss, err := x.ask("", SetName, toProject(key, "off"))
+		if err != nil || len(ss) != 1 || ss[0].Value != "off" || ss[0].Was != was {
+			t.Errorf("with %s: %+v %v; want off, and %s before", tool, ss, err, was)
+		}
+	}
+}
+
+// A new guard over the settings cannot be forgotten in NeverByWord: each rule of the settings module, and each rule of
+// any module that names the settings files, the settings command or the hook program.
+func TestNoGuardOfTheSettingsGoesByWord(t *testing.T) {
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, m := range ms {
+		for _, r := range m.Sentinel {
+			over := m.Element == ModuleName
+			for _, p := range append(slices.Clone(r.Match), r.Writes...) {
+				over = over || slices.ContainsFunc([]string{"se.yaml", ".se/sessions", "se config", "se cfg", "se hook", "se-hook"},
+					func(w string) bool { return strings.Contains(p.Pattern, w) })
+			}
+			if over {
+				found++
+				if !NeverByWord("guard." + r.Name) {
+					t.Errorf("guard.%s guards the settings, and goes by word", r.Name)
+				}
+			}
+		}
+	}
+	if found < 2 {
+		t.Errorf("%d rules over the settings; the test looks at nothing", found)
+	}
 }

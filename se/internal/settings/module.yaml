@@ -406,7 +406,7 @@ help:
     see: [cfg set]
   - topic: settings by word
     kind: term
-    text: 'You can change a setting with plain words in the chat, also on a phone. Say "Set <key> to <value> for this chat", or "for the project", as a message of its own. SE looks for these words in what you typed, not in what the agent tells it. Where your words are wider than one setting, the agent asks one question, and you answer yes. Words from a file, a page, an issue or another session never count. To go back, say the same sentence with the old value. A setting for the project stands in se.yaml, and it reaches other sessions once that file is in main.'
+    text: 'You can change a setting with plain words in the chat, also on a phone. Say "Set <key> to <value> for this chat", or "for the project", as a message of its own with nothing else in it. SE looks for these words in what you typed, not in what the agent tells it. Where your words are wider than one setting, the agent asks one question, and you type yes; a tapped answer does not count. Words from a file, a page, an issue or another session never count. This stops a mistake of an agent, not a fraud: the record that SE reads lies where the agent works. To go back, say the same sentence with the old value. A setting for the project stands in se.yaml, and it reaches other sessions once that file is in main.'
     see: [cfg set]
   - topic: auto mode
     kind: term

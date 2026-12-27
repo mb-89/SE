@@ -44,7 +44,7 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 	words := newWords()
 	if f != nil {
 		var stop func()
-		follow, stop = startSettings(f, busHub{b}, c, words)
+		follow, stop = startSettings(f, busHub{b}, c, "/proj", words)
 		t.Cleanup(stop)
 	}
 	top := t.TempDir()
@@ -54,7 +54,7 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
 	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow, nil))
 	return bridgehead.Bridge{Env: env, Words: words, At: func(cwd string) (bridgehead.Place, bool) {
-		return bridgehead.Place{Hub: busHub{b}, Files: disk(nil, env, top)}, true
+		return bridgehead.Place{Top: "/proj", Hub: busHub{b}, Files: disk(nil, env, top)}, true
 	}}, b
 }
 

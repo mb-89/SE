@@ -167,13 +167,17 @@ func (o *Service) byWord(chat, key, value, scope string) (string, error) {
 	if !sayable(value) {
 		return "", personOnly(key, value, scope == FromProject)
 	}
-	words, cause, place := o.Words.Take(chat, key, value, scope)
+	words, cause, place := o.Words.Take(chat, o.Top, key, value, scope)
 	if cause == "" {
 		return words, nil
 	}
-	remedy := "end your message with this one question, in plain text and alone on the last line, and call again after a yes: " +
-		Question(key, value, scope) + "\nor the person types /se:cfg set " + key + " " + value + ` --why "<why>" in this chat` +
-		map[bool]string{true: ", or se cfg set with --project in the shell"}[scope == FromProject]
+	remedy := "the person types /se:cfg set " + key + " " + value + ` --why "<why>" in this chat`
+	if scope == FromProject {
+		remedy = "the person types se cfg set ... --project in the shell"
+	}
+	remedy += "; or send a last message that is only this question, with nothing before or after it and no question box, and call again " +
+		"when the person typed yes (a tapped answer does not count): " +
+		Question(key, value, scope)
 	if place != "" {
 		remedy = "call again with the scope that the person named: " + place
 	}
@@ -193,6 +197,9 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	byWord := r.Actor != "person"
 	if byWord {
 		why = agentsWhy // for the checks below; the person's words take its place
+	}
+	if v, isText := r.Args["value"].(string); byWord && !NeverByWord(key) && file != "" && !batch && isText && !sayable(v) {
+		return nil, personOnly(key, v, project)
 	}
 	switch {
 	case byWord && (r.Actor != "agent" || file == "" || batch || strings.Contains(key, "*") || NeverByWord(key)):
@@ -250,7 +257,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			return nil, msg.Refuse(errid.SettingsNoReason, "the guard "+s.Key+" needs a reason", "a set of a guard with --why",
 				`type it again with --why "<why>"`)
 		}
-		v, refused := p.take(typed(p, r.Args["value"]), why, "se cfg set")
+		value := typed(p, r.Args["value"])
+		if byWord && fmt.Sprint(value) != fmt.Sprint(r.Args["value"]) { // 010 is no 10: the question must read as what SE sets
+			return nil, personOnly(key, r.Args["value"], project)
+		}
+		v, refused := p.take(value, why, "se cfg set")
 		if refused != nil {
 			return nil, refused
 		}
@@ -305,8 +316,17 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	for i, s := range matched {
 		out[i] = by[s.Key]
 		out[i].Was = s.Value
+		if p := params[s.Key]; p.InFlow != "" && s.Source == FromDefault && o.flow() {
+			out[i].Was = p.InFlow
+		}
 	}
 	return messages(out), nil
+}
+
+// flow says whether the project has the flow tool, which raises some guards above their default.
+func (o *Service) flow() bool {
+	names, err := o.Files.List(".flow/")
+	return err == nil && slices.Contains(names, "flow.html")
 }
 
 // typed gives the value of the command, a text, in the type of the parameter: 3 is a number for an int, and on stays a

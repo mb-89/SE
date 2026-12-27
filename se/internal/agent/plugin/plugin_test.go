@@ -123,6 +123,7 @@ func TestTheHookTable(t *testing.T) {
 		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url},
 		"PreCompact":          {"|http " + url},
 		"SessionEnd":          {"|http " + url},
+		"Stop":                {"|http " + url}, // the last message of the agent, for settings by word
 	}
 	if !slices.Equal(slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want))) {
 		t.Fatalf("events %v; want %v", slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want)))

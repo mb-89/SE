@@ -1,6 +1,7 @@
 package main
 
 import (
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -19,14 +20,14 @@ func newWords() *settings.Words {
 }
 
 // startSettings starts the owner of settings/effective (ST1.1, ST1.2) of the workspace whose files f reaches, on the
-// bus h. words holds what the person typed; nil: no agent changes a setting. It gives the owner, for the parts that read a setting right after an edit, and its stop. With no owner the
+// bus h. top is their folder. words holds what the person typed; nil: no agent changes a setting. It gives the owner, for the parts that read a setting right after an edit, and its stop. With no owner the
 // value has no writer, and each reader says so.
-func startSettings(f sio.Files, h sio.Hub, c sio.Clock, words *settings.Words) (follow func() error, stop func()) {
+func startSettings(f sio.Files, h sio.Hub, c sio.Clock, top string, words *settings.Words) (follow func() error, stop func()) {
 	p, err := h.Port(settings.ModuleName)
 	if err != nil {
 		return nil, func() {}
 	}
-	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings(), Words: words}
+	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings(), Words: words, Top: filepath.ToSlash(top)}
 	if stop, err = s.Serve(c); err != nil {
 		return nil, func() {}
 	}

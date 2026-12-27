@@ -91,7 +91,7 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
 		ask:            {args: {key: "rule.chk-001.level", value: "warning", scope: "project"}, actor: "agent", session: "s-41"}
 		outside_assume: false
-		reply: refused: {cause: "no typed word of the person in this chat asks for it", expectation: "the person's last typed message orders exactly this change, or says yes to its question", remedy: "end your message with this one question, in plain text and alone on the last line, and call again after a yes: Set rule.chk-001.level to warning for the project?"}
+		reply: refused: {cause: "no typed word of the person in this chat asks for it", expectation: "the person's last typed message orders exactly this change, or says yes to its question", remedy: "the person types se cfg set ... --project in the shell; or send a last message that is only this question, with nothing before or after it and no question box, and call again when the person typed yes (a tapped answer does not count): Set rule.chk-001.level to warning for the project?"}
 	}
 	errors: "two matches without --batch": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set rule.*.level warning"}

@@ -17,7 +17,7 @@ import (
 // The daemon hears an order through its hook route and reads who sent it in the record of the session: the person's own
 // words open the guard for the agent's very next call, and those of another session do not.
 func TestAnOrderInTheChatOpensAGuard(t *testing.T) {
-	const order = "Switch off guard.git.force-push for this chat because the branch is mine alone"
+	const order = "Switch off guard.git.force-push for this chat"
 	for origin, opens := range map[string]bool{"human": true, "peer": false} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
 		if err := tree.Seed("se.yaml", []byte("project:\n")); err != nil {
@@ -39,7 +39,7 @@ func TestAnOrderInTheChatOpensAGuard(t *testing.T) {
 		}
 		event(map[string]any{"hook_event_name": "UserPromptSubmit", "prompt": order})
 		row, err := json.Marshal(map[string]any{"type": "user", "sessionId": "s-1", "timestamp": time.Now().UTC().Format(time.RFC3339Nano),
-			"origin": map[string]any{"kind": origin}, "message": map[string]any{"role": "user", "content": order}})
+			"origin": map[string]any{"kind": origin}, "turnOrigin": "human", "message": map[string]any{"role": "user", "content": order}})
 		if err == nil {
 			err = os.WriteFile(record, append(row, '\n'), 0o600)
 		}

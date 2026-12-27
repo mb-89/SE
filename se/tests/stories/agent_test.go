@@ -289,15 +289,17 @@ func (a *standIn) Say(t testing.TB, turn int, words string) {
 		t.Fatalf("the walk has no turn %d", turn)
 	}
 	said := a.turns[turn-1]
-	row := map[string]any{"type": "user", "origin": map[string]any{"kind": cmp.Or(said.From, "human")}, "message": map[string]any{"role": "user", "content": words}}
+	row := map[string]any{"type": "user", "origin": map[string]any{"kind": cmp.Or(said.From, "human")}, "turnOrigin": "human", "sentAtMs": time.Now().UnixMilli() + 1, "message": map[string]any{"role": "user", "content": words}}
 	if said.Early {
 		row["sentAtMs"] = time.Now().Add(-time.Minute).UnixMilli()
 	}
 	a.write(t, row)
+	final := ""
 	for _, act := range said.Agent {
 		if act.Tool == "" {
 			a.write(t, map[string]any{"type": "assistant", "message": spoken("assistant", "text", "text", act.Says)})
 			a.add(turn, "says", act.Says)
+			final = act.Says
 			continue
 		}
 		out, refused := a.call(t, turn, act)
@@ -307,6 +309,7 @@ func (a *standIn) Say(t testing.TB, turn int, words string) {
 			t.Fatalf("turn %d, %s %v: refused %v, the walk says %v:\n%s", turn, act.Tool, act.Input, refused, act.Fails, out)
 		}
 	}
+	a.event(t, turn, "Stop", map[string]any{"last_assistant_message": final})
 }
 
 // call runs one tool of the agent between its hooks.
