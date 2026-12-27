@@ -1,3 +1,4 @@
+# Branches of the cleanup of 27 December 2026: still to delete, each with its commit. Nothing is deleted yet.
 repository	branch	commit	held by
 SE	provisional/1668	cf07bb71fc4fdbc1d60bbd9efea67c27789caa29	provisional/2517-verdict
 SE	provisional/1823	2c3d82b1b577a9452817a036fbbf5f331ab6ab2d	provisional/2517-verdict
@@ -225,7 +226,6 @@ SE	provisional/ovh-words-1-a	ccf4ea5936d6affa6301289bfc2658cbcb68595f	lost its c
 SE	provisional/ovh-words-1-b	2dc5f40708794ecd592d75c5d0a9ca33f4032db8	contest entry (also in provisional/agent-release-2)
 SE	provisional/ovh-work-1-a	d9ebda943ce15ed141972917c44ac5bd2f3e6439	lost its contest against provisional/ovh-work-1-b
 SE	provisional/ovh-work-1-b	6be17ac304ec4eabc7dd75910898ece0d4808612	contest entry (also in provisional/contest-next)
-se-flow	claude/gifted-thompson-xl14bd	219838bdb3f9f00f7f6f6387e90816f5a1829042	main
 se-flow	claude/overhaul-agents	72bf0e9aa1475b9ea3c3e52328f8da8b2e2535c8	main
 se-flow	claude/overhaul-bless-by-group	b1ca6ae71ff3d5d6bf79bf3c35ec0d413c363052	main
 se-flow	claude/overhaul-platform-probes	bab4c7ae95979d58bfd1e18f1bac91dffda4f372	main
@@ -271,7 +271,6 @@ se-flow	provisional/tunnel	2f41a3895d533e8f11c76b9370a9149ce86f7716	main
 se-flow	provisional/tunnel-plan	0b1057ee9f6eafb06d9e8ca64a432e0ca70ad1ad	provisional/dev
 obs	ccr-0d2f4014-6z34lf	72255c6182df1f41a78ac87fa85801b0ef7db724	claude/se-ui-provisional
 obs	ccr-e7eee5d4-g9qhd8	47074d607b9c43b6523b30aee886be62ca8235c0	claude/se-ui-provisional
-obs	claude/gifted-thompson-xl14bd	14b3be6d1c82976d42d9422f421a26096b9c33f5	provisional/runme
 obs	provisional/904	215f60a0e56b0d7db624f3485eadbfdf8ec59104	provisional/dev
 obs	provisional/907	3f48a6b73177e0cc149290e540113b521c60dafd	provisional/dev
 obs	provisional/941	79606f24a1595f46b2f400cb3d8d76453db8c96d	provisional/dev
@@ -279,7 +278,6 @@ obs	provisional/950	bcd0ff513923c6ff72d604c40e0edaec0e8350b6	provisional/dev
 obs	provisional/951	933369e58e898a5c83efdf5c93ef6ebb0067259c	provisional/dev
 obs	provisional/952	83cdbe0677a417d767fc700474b3e0f374fe03ff	provisional/dev
 obs	provisional/flow-config	65ee89354ca413d4c22e94be57965e52b32bfa61	main
-obs-html	claude/gifted-thompson-xl14bd	a03a2b0b98d9dfd607c0519475593a5c680e6221	provisional/dev
 obs-html	provisional/115	c12b72635ab140c51c47f9d31723bcb23f92a6b9	provisional/dev
 obs-html	provisional/119	b8f92ea6b7f6b79a1b60c86456f5cdc2ec4a62de	provisional/dev
 obs-html	provisional/121	72b99a10aedb7a9c9048b5818831688393602d34	provisional/dev
