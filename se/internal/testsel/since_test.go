@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/testkit/faults"
 )
 
 // joinedWorld is goWorld with one more commit on the first one, base: the files changed, and a clean working tree.
@@ -283,6 +284,16 @@ func (l *lateBreak) Show(ref, p string) ([]byte, error) {
 
 // A test can read a file outside its Go module: a change of that file alone chooses it, against a commit.
 func TestSinceAsksGoOfAFileOutsideTheModule(t *testing.T) {
+	x, base := outsideWorld(t, "pass")
+	a := Test(x, []string{"--since", base, "--counts"}, nil)
+	if got, _ := json.Marshal(countsOf(t, x)); string(got) != `{"failed":0,"not_run":0,"passed":1,"ran":1}` || a.Exit != 0 {
+		t.Errorf("counts %s\n%+v", got, a)
+	}
+}
+
+// outsideWorld has a commit since base that changes a file alone that a test of the module in se/ reads; the test ends with result.
+func outsideWorld(t *testing.T, result string) (sio.IO, string) {
+	t.Helper()
 	const text = "package a\n\nimport \"testing\"\n\n// se: reads ../../flow.yaml\n\nfunc TestFlow(t *testing.T) {}\n"
 	x, tree, p, _ := goWorld(t)
 	seed := func(f, text string) {
@@ -308,14 +319,37 @@ func TestSinceAsksGoOfAFileOutsideTheModule(t *testing.T) {
 	}
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		if strings.Contains(strings.Join(args, " "), "test -json -count") {
-			return sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestFlow"}`}
+			return sio.Result{Stdout: `{"Action":"` + result + `","Package":"m/a","Test":"TestFlow"}`}
 		}
 		return sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "/r/se/a", "TestGoFiles": ["a_test.go"]}
 {"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a"]}`}
 	})
-	a := Test(x, []string{"--since", base, "--counts"}, nil)
-	if got, _ := json.Marshal(countsOf(t, x)); string(got) != `{"failed":0,"not_run":0,"passed":1,"ran":1}` || a.Exit != 0 {
-		t.Errorf("counts %s\n%+v", got, a)
+	return x, base
+}
+
+// The joined change breaks a test. Whatever door fails in the run, the merge does not pass, and the answer names the failed test or
+// the fault. So it is with a changed file that no language owns: then SE asks for the modules of the repository first.
+func TestAFaultIsNoPassOfAMerge(t *testing.T) {
+	for name, world := range map[string]func() (sio.IO, string){
+		"a change of code": func() (sio.IO, string) {
+			x, p, base := joinedWorld(t, map[string]string{"c/c.go": changedC})
+			var runs []string
+			p.TeachProgram("go", goPasses(&runs, map[string]bool{"m/b.TestB": true}))
+			return x, base
+		},
+		"a change outside the module": func() (sio.IO, string) { return outsideWorld(t, "fail") },
+	} {
+		faults.Each(t, func(d *faults.Doors) {
+			x, base := world()
+			a := Test(d.Wrap(x), []string{"--since", base, "--counts"}, nil)
+			told := fmt.Sprintf("%+v", a)
+			if a.Kind == cli.Done && a.Exit == 0 {
+				t.Errorf("%s: %s fails, and the merge passes: %s", name, d.Last, told)
+			}
+			if !strings.Contains(told, ": fail") && !strings.Contains(told, faults.Err.Error()) {
+				t.Errorf("%s: %s fails, and nothing tells it: %s", name, d.Last, told)
+			}
+		})
 	}
 }
 

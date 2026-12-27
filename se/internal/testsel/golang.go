@@ -66,7 +66,7 @@ func inModule(dir string, args []string) []string {
 
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
 // but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod. An error: git lists no
-// file, so nobody knows the modules.
+// file, or a go.mod does not read, so nobody knows the modules.
 func goModules(x sio.IO, changed []string) ([]string, error) {
 	files, err := x.VCS.Files("HEAD")
 	if err != nil {
@@ -79,7 +79,10 @@ func goModules(x sio.IO, changed []string) ([]string, error) {
 		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
-		if _, err := x.Files.Read(p); err == nil {
+		switch there, err := isModule(x, path.Dir(p)); {
+		case err != nil:
+			return nil, err
+		case there:
 			dirs = append(dirs, path.Dir(p))
 		}
 	}
@@ -88,6 +91,26 @@ func goModules(x sio.IO, changed []string) ([]string, error) {
 		return []string{"."}, nil
 	}
 	return dirs, nil
+}
+
+// noRead is the error of a file that is there and does not read.
+type noRead struct {
+	file string
+	error
+}
+
+func (e noRead) Error() string { return "cannot read " + e.file + ": " + e.error.Error() }
+
+func (e noRead) Unwrap() error { return e.error }
+
+// isModule says whether the folder m has a go.mod that SE may read. An error: it does not read, which is not the same as none.
+func isModule(x sio.IO, m string) (bool, error) {
+	p := path.Join(m, "go.mod")
+	_, err := x.Files.Read(p)
+	if err == nil || errors.Is(err, sio.ErrNotFound) || errors.As(err, new(*sio.Refused)) {
+		return err == nil, nil
+	}
+	return false, noRead{p, err}
 }
 
 // moduleFiles gives the paths of the files that rule the build of every package of the module in the folder m: its
@@ -179,24 +202,31 @@ func loud(err error) error {
 }
 
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
-// embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches.
-func goReach(x sio.IO, changed []string) bool {
-	mods, err := goModules(x, changed)
-	return err != nil || slices.ContainsFunc(changed, func(c string) bool {
-		return slices.ContainsFunc(mods, func(m string) bool {
-			_, err := x.Files.Read(path.Join(m, "go.mod"))
-			return err == nil && (m == "." || strings.HasPrefix(c, m+"/"))
-		})
+// embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches. An error: git lists no file, or
+// a go.mod does not read, so nobody knows whether there is a module.
+func goReach(x sio.IO, changed []string) (bool, error) {
+	return anyModule(x, changed, func(m string) bool {
+		return slices.ContainsFunc(changed, func(c string) bool { return m == "." || strings.HasPrefix(c, m+"/") })
 	})
 }
 
-// hasGo says whether the repository has a Go module; yes also when git lists no file, so that the Go adapter tells it.
-func hasGo(x sio.IO, changed []string) bool {
+// hasGo says whether the repository has a Go module; an error as for goReach.
+func hasGo(x sio.IO, changed []string) (bool, error) {
+	return anyModule(x, changed, func(string) bool { return true })
+}
+
+// anyModule says whether one of the Go modules of the repository is one that is wanted.
+func anyModule(x sio.IO, changed []string, wanted func(m string) bool) (bool, error) {
 	mods, err := goModules(x, changed)
-	return err != nil || slices.ContainsFunc(mods, func(m string) bool {
-		_, err := x.Files.Read(path.Join(m, "go.mod"))
-		return err == nil
-	})
+	if err != nil {
+		return false, err
+	}
+	for _, m := range mods { // the root stands there also with no go.mod
+		if there, err := isModule(x, m); err != nil || there && wanted(m) {
+			return err == nil, err
+		}
+	}
+	return false, nil
 }
 
 // goTest is one test function (a Test, a Fuzz function, or an Example with an output): its package, name, file and line, and whether its file is suite-only (C6).
