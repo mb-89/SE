@@ -58,7 +58,7 @@ func TestStaticRequestTimeout(t *testing.T) {
 	b := staticBus(t, NewStatic(clock.Real{}), Options{Wait: 20 * time.Millisecond})
 	release := make(chan struct{})
 	defer close(release)
-	stop, err := portOf(t, b, "process").Answer("guard/check", func(msg.Message) ([]msg.Message, error) {
+	stop, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { // a name with no wait of its own
 		<-release
 		return nil, nil
 	})
@@ -68,14 +68,35 @@ func TestStaticRequestTimeout(t *testing.T) {
 	defer stop()
 	done := make(chan error, 1)
 	go func() {
-		_, err := portOf(t, b, "agent").Call("guard/check", one(t, "action/a-force-push-by-the-agent.yaml"))
+		_, err := portOf(t, b, "agent").Call("ids/take", takeID())
 		done <- err
 	}()
 	select {
 	case err := <-done:
-		refusal(t, err, "the responder of guard/check did not answer", "may still do the request", "look whether")
+		refusal(t, err, "the responder of ids/take did not answer", "may still do the request", "look whether")
 	case <-time.After(5 * time.Second):
 		t.Fatal("the call hangs with its responder")
+	}
+}
+
+// The limit of an ask counts from when its responder begins with it: one that waits for a slow ask before it is not late.
+func TestAnAskInTheQueueIsNotLate(t *testing.T) {
+	const wait = 400 * time.Millisecond
+	b := staticBus(t, NewStatic(clock.Real{}), Options{Wait: wait})
+	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
+		time.Sleep(wait * 6 / 10)
+		return line("REQ-7K3MQ")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan error, 2)
+	for range 2 {
+		go func() { _, err := portOf(t, b, "agent").Call("ids/take", takeID()); got <- err }()
+	}
+	for range 2 {
+		if err := <-got; err != nil {
+			t.Errorf("two asks of 0.6 of the limit each: %v", err)
+		}
 	}
 }
 

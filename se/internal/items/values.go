@@ -11,6 +11,7 @@ import (
 
 	"se/internal/errid"
 	"se/internal/items/values"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -49,14 +50,10 @@ func valueName(part string) string {
 // headings gives the headings of a Markdown body, outside fenced code.
 func headings(body string) []string {
 	var out []string
-	fence := false
+	var fence keep.Fence
 	for _, l := range strings.Split(body, "\n") {
 		t := strings.TrimSpace(l)
-		if strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			fence = !fence
-			continue
-		}
-		if fence || !strings.HasPrefix(t, "#") {
+		if fence.In(l) || !strings.HasPrefix(t, "#") {
 			continue
 		}
 		h := strings.TrimLeft(t, "#")

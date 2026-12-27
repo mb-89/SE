@@ -25,13 +25,16 @@ import (
 // SessionStart that still has no answer tells the agent so (PS3.7). Where no daemon can come, a program of its own
 // answers the start (Direct).
 
-// Wait is how long the harness waits for the answer to a hook event. A call or a prompt of the agent waits for SE no
-// longer than 2 s (H10). The hooks of a session's end share 1.5 s. An event that is rare, or whose answer the agent
+// Wait is how long the harness waits for the answer to a hook event. A call of the agent waits until its check is done (the person,
+// #3030: "No timeout"): this time is only written out so that no other one counts, for after it the harness lets the call pass
+// unchecked. SE itself answers long before (bridgehead). A prompt waits for SE no longer than 2 s (H10). The hooks of a session's end share 1.5 s. An event that is rare, or whose answer the agent
 // needs, has the time that git and the checks need on a slow machine. For an edit and a compaction it is shorter, as the
 // harness waits all of it for a hub that hangs: their work goes on after it, and the next start waits for that. A typed
 // command is rare too, and the person waits for its answer: /se:new makes a repository, with nine starts of git.
 func Wait(event string) time.Duration {
 	switch event {
+	case "PreToolUse":
+		return 10 * time.Minute
 	case "SessionStart":
 		return 30 * time.Second
 	case "PostToolUse":

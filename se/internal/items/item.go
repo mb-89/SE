@@ -5,7 +5,6 @@ package items
 // `source`: a port stamps its own instance on every ask, so a caller cannot name another.
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"maps"
@@ -19,6 +18,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/sedoc"
@@ -305,17 +305,22 @@ func (s *Server) owner(source, p string, hasBody bool) (string, error) {
 }
 
 // merge gives the new bytes of the item at p: the fields set in the front matter, key by key, the other keys,
-// their order and comments kept; the template set; a given body replaces the old one.
+// their order, comments and layout kept; the template set; a given body replaces the old one.
 func merge(p string, old []byte, template string, fields map[string]any, body any, hasBody bool) ([]byte, error) {
-	head, oldBody, _ := fenced(string(old))
-	doc := &yaml.Node{Kind: yaml.DocumentNode}
-	if strings.TrimSpace(head) != "" {
-		if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) != 1 ||
-			doc.Content[0].Kind != yaml.MappingNode {
-			return nil, refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
-				"fix the front matter of "+p+", then put again")
+	f, ok := keep.Cut(old)
+	if !ok {
+		f.Open, f.Close = "---"+keep.EOL(f.Body), "---"+keep.EOL(f.Body)
+		if rest, marked := strings.CutPrefix(f.Body, keep.BOM); marked {
+			f.Open, f.Body = keep.BOM+f.Open, rest
 		}
-	} else {
+	}
+	head := f.Head
+	doc := &yaml.Node{Kind: yaml.DocumentNode}
+	if err := yaml.Unmarshal([]byte(head), doc); err != nil || len(doc.Content) > 0 && doc.Content[0].Kind != yaml.MappingNode {
+		return nil, refuse(errid.ItemsFrontMatter, "the front matter of "+p+" is no YAML map", "a put changes an item it can read",
+			"fix the front matter of "+p+", then put again")
+	}
+	if len(doc.Content) == 0 {
 		doc.Content = []*yaml.Node{{Kind: yaml.MappingNode}}
 	}
 	m := doc.Content[0]
@@ -330,21 +335,28 @@ func merge(p string, old []byte, template string, fields map[string]any, body an
 	}
 	_ = m.Decode(&was) // an item that names no template, or no text, has no version to keep
 	_ = setKey(m, "template", sedoc.Pin(was.Template, template))
-	var b bytes.Buffer
-	enc := yaml.NewEncoder(&b)
-	enc.SetIndent(2)
-	if err := enc.Encode(doc); err != nil {
+	h, err := keep.YAML([]byte(head), doc)
+	var lost keep.Lost
+	if errors.As(err, &lost) {
+		return nil, refuse(errid.ItemsFrontMatter, p+": "+lost.Below(1).Error(), "a put keeps what a person wrote around the fields",
+			"change these lines of "+p+" by hand, then put again")
+	}
+	if err != nil {
 		return nil, err
 	}
-	_ = enc.Close()
-	text := oldBody
-	if hasBody {
-		text = body.(string)
+	if f.Head = string(h); head == "" { // it has no line end to go by
+		f.Head = keep.Like(f.Open, f.Head)
+	}
+	if text, given := body.(string); hasBody && given && text != keep.LF(f.Body) {
 		if text != "" && !strings.HasSuffix(text, "\n") {
 			text += "\n"
 		}
+		f.Body = keep.Like(f.Open, text)
 	}
-	return []byte("---\n" + b.String() + "---\n" + text), nil
+	if f.Body != "" && !strings.HasSuffix(f.Close, "\n") {
+		f.Close += keep.EOL(f.Open)
+	}
+	return f.Bytes(), nil
 }
 
 // setKey sets the value of k in the mapping m, in its place, or adds it at the end.

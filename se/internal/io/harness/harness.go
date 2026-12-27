@@ -80,6 +80,9 @@ func parse(stdin []byte) (sio.Event, error) {
 		return ev, ErrUnknown
 	}
 	k, ok := kinds()[m.Hook]
+	if m.Hook == "PostToolUseFailure" { // the end of a call whose tool failed: a shell line that gives an error did its work all the same
+		k, ok = "post-tool", true
+	}
 	if !ok || (k == "pre-tool" || k == "post-tool") && m.Tool == "" {
 		return ev, ErrUnknown
 	}
@@ -184,20 +187,14 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
-// withinVar is set in each program that a Claude Code session starts.
-const withinVar = "CLAUDECODE"
-
 // caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
 // session started with no chat says so (Within).
 func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person", Within: env[sessionVar] != "" || env[withinVar] != ""}
+	return sio.Caller{By: "person", Within: slices.ContainsFunc(sio.Marks(), func(n string) bool { return env[n] != "" })}
 }
-
-// sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
-const sessionVar = "CLAUDE_CODE_SESSION_ID"
 
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.
 func spawnDepth(env map[string]string) (int, string) {
@@ -241,7 +238,7 @@ type dialect struct{}
 func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
 func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
 func (dialect) Starter(env map[string]string) string {
-	return cmp.Or(env[chatVar], env[sessionVar])
+	return cmp.Or(env[chatVar], env[SessionVar])
 }
 func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
@@ -391,6 +388,19 @@ func (r Real) Version(env map[string]string, chat, at string) string {
 		}
 	}
 	return named(env)
+}
+
+// marksFrom is the first version of Claude Code that sets one of the marks of a session (sio.Marks) in the shell of the agent.
+const marksFrom = "2.1.132"
+
+// Unmarked says whether the version is older than that: a program that such an agent starts cannot tell it from the person.
+func Unmarked(version string) bool {
+	part := func(v string) (out [3]int) {
+		_, _ = fmt.Sscanf(v, "%d.%d.%d", &out[0], &out[1], &out[2])
+		return out
+	}
+	v, from := part(version), part(marksFrom)
+	return v != [3]int{} && slices.Compare(v[:], from[:]) < 0
 }
 
 // tail is the part of a transcript that newest reads first, in bytes.

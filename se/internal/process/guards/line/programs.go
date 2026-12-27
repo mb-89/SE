@@ -3,6 +3,7 @@ package line
 import (
 	"cmp"
 	"path"
+	"slices"
 	"strings"
 )
 
@@ -37,7 +38,8 @@ func effects(args []string) effect {
 	case "rm":
 		ef.writes, ef.trees = c.plain, folders(nil, false, c.plain...)
 	case "chmod", "chown", "chgrp":
-		if len(c.plain) > 0 {
+		ef.writes = c.plain
+		if minus := prog == "chmod" && slices.ContainsFunc(args[1:], takesMode); !minus && len(c.plain) > 0 {
 			ef.writes = c.plain[1:] // the mode or the owner
 		}
 	case "dd":
@@ -67,6 +69,11 @@ func effects(args []string) effect {
 		}
 	}
 	return ef
+}
+
+// takesMode says whether the word of chmod is a mode that takes rights away (-x, -rwx), and no option.
+func takesMode(w string) bool {
+	return len(w) > 1 && w[0] == '-' && strings.Trim(w[1:], "rwxXst") == ""
 }
 
 // copied reads cp, mv, ln, install and rsync. They write the destination: the last argument, a file of the same

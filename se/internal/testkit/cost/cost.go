@@ -77,7 +77,7 @@ func Why() string {
 		return "no count under the race detector: Valgrind cannot run its shadow memory, and it multiplies the count"
 	}
 	if _, err := exec.LookPath("valgrind"); err != nil {
-		return "valgrind is missing: install it (apt install valgrind) to count instructions"
+		return "valgrind is not on the PATH: install it (apt install valgrind); se test counts only with SE_REAL=1"
 	}
 	return ""
 }

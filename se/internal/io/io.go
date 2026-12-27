@@ -5,6 +5,7 @@
 package io
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	stdio "io"
@@ -214,6 +215,11 @@ type VersionControl interface {
 
 	// Exchange.
 
+	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
+	// with the same second line, which is one that SE wrote. other is what the repository has in place of it, and SetHook then
+	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
+	SetHook(name, script string) (other string, err error)
+
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
 	// AddRemote names a remote and its URL. A remote of that name there already is an error (VC1.4).
@@ -320,6 +326,9 @@ type Programs interface {
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
 	// answer and no interactive program can run.
 	Terminal(stdin stdio.Reader) bool
+	// Above gives each program above this one, the nearest first: the shell, and what started it. A system that does not tell
+	// them gives none.
+	Above() []Running
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
@@ -366,6 +375,28 @@ type Caller struct {
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
 	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
 	Within bool
+	// Above is the program that brought the session's marks here, "bash (PID 12)"; "" where they are on the call alone.
+	Above string
+}
+
+// Below says how the person gets on in a terminal that counts as one of a session: a tmux server or an editor that a session once started
+// passes its marks on. "" for any other caller. It goes behind a remedy.
+func (c Caller) Below() string {
+	if c.By != "person" || !c.Within {
+		return ""
+	}
+	what := "this terminal has the marks of an agent's session"
+	if c.Above != "" {
+		what = "this terminal hangs below " + c.Above + " of an agent's session"
+	}
+	return "; " + what + ": a login by ssh, a new console, or a tmux server started there is free of it"
+}
+
+// Running is a program that runs, with the variables that it was started with; nil where the system does not tell them.
+type Running struct {
+	PID  int
+	Name string
+	Env  map[string]string
 }
 
 // Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.
@@ -624,4 +655,14 @@ type Value struct {
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string
+}
+
+// Marks are the variables that Claude Code sets in what a tool call or a hook starts, and nowhere else. CLAUDECODE is none of them: an
+// extension of an editor sets it in the terminal of the person too (code.claude.com/docs/en/env-vars).
+func Marks() []string { return []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} }
+
+// SameText says whether a and b are one text. Git gives a file other ends of lines than its commit has, where core.autocrlf says so.
+func SameText(a, b []byte) bool {
+	lf := func(t []byte) []byte { return bytes.ReplaceAll(t, []byte("\r\n"), []byte("\n")) }
+	return bytes.Equal(lf(a), lf(b))
 }

@@ -106,3 +106,71 @@ func TestChangeSuspects(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+// A key below a key of the person has the name of one of SE's: it is neither read as SE's nor written over.
+func TestAKeyOfThePersonIsNoKeyOfSE(t *testing.T) {
+	const file = "---\nformat: change/1\nmine:\n  state: my own\nid: CR-1\nenters: s2\nchanges: []\nstate: open\nmore:\n  enters: also mine\n---\n\nAn idea.\n"
+	x, tree, _ := project(t, "work")
+	_ = tree.Seed(stepsFile, []byte(changeModel))
+	_ = tree.Seed("docs/changes/CR-1.md", []byte(file))
+	if k, _ := FrontMatter([]byte(file)); k["state"] != "open" || k["enters"] != "s2" {
+		t.Errorf("the keys are %v", k)
+	}
+	if a := change(t, x, "drop", "CR-1", "--reason", "no"); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	want := strings.Replace(file, "state: open\n", "state: closed\nreason: no\n", 1)
+	if b, _ := tree.Read("docs/changes/CR-1.md"); string(b) != want {
+		t.Errorf("%s\nwant\n%s", b, want)
+	}
+}
+
+// What a person wrote on the line of the state, or in another form of YAML, is read as YAML reads it: a closed request stays closed, and
+// the first reason stays.
+func TestADropKeepsTheFirstReason(t *testing.T) {
+	const head, tail = "---\nformat: change/1\nid: CR-1\nenters: s2\nchanges: []\n", "---\n\nAn idea.\n"
+	for name, c := range map[string][2]string{
+		"a comment":      {"state: open # waits for us\n", "state: closed # waits for us\nreason: no\n"},
+		"a quoted key":   {"\"state\": open\n", "\"state\": closed\nreason: no\n"},
+		"a quoted value": {"state: 'open'\n", "state: 'closed'\nreason: no\n"},
+		"a long reason":  {"state: open\nreason: |\n  first\n  second\nmine: 1\n", "state: closed\nreason: no\nmine: 1\n"},
+	} {
+		x, tree, _ := project(t, "work")
+		_ = tree.Seed(stepsFile, []byte(changeModel))
+		_ = tree.Seed("docs/changes/CR-1.md", []byte(head+c[0]+tail))
+		if a := change(t, x, "drop", "CR-1", "--reason", "no"); a.Kind != cli.Done {
+			t.Errorf("%s: %+v", name, a)
+		}
+		if a := change(t, x, "drop", "CR-1", "--reason", "another"); a.Note.Cause != "CR-1 is closed already" {
+			t.Errorf("%s, a second drop: %+v", name, a)
+		}
+		if b, _ := tree.Read("docs/changes/CR-1.md"); string(b) != head+c[1]+tail {
+			t.Errorf("%s: %q; want %q", name, b, head+c[1]+tail)
+		}
+	}
+	x, tree, _ := project(t, "work") // a reason that YAML reads as something else comes back as it was typed
+	change(t, x, "add", "an idea", "--enters", "kickoff")
+	change(t, x, "drop", "CR-1", "--reason", "no: see #12, \"later\"")
+	b, _ := tree.Read("docs/changes/CR-1.md")
+	if k, _ := FrontMatter(b); k["state"] != "closed" || k["reason"] != "no: see #12, \"later\"" {
+		t.Errorf("%v from\n%s", k, b)
+	}
+}
+
+// Each form in which a person writes a list of ids gives the ids.
+func TestTheIDsOfAList(t *testing.T) {
+	for line, want := range map[string]string{"[F1, F2]": "F1 F2", "[[F1]]": "F1", "[F1, [F2, F3]]": "F1 F2 F3", "['F1', \"F2\"] # both": "F1 F2", "\n  - F1\n  - F2": "F1 F2",
+		"[F1: x, F2]": "F1: x F2", "F1": "F1", "[]": "", "": ""} {
+		k, _ := FrontMatter([]byte("---\nid: A\ntraces: " + line + "\n---\n"))
+		if got := strings.Join(List(k["traces"]), " "); got != want {
+			t.Errorf("traces: %s: %q; want %q", line, got, want)
+		}
+	}
+	k, _ := FrontMatter([]byte("---\none: &a F1\nmany: &b [F2, F3]\ntraces: [*a, *b]\nx: *b\ny: *a\n---\n"))
+	if k["traces"] != "[*a, *b]" || k["x"] != "*b" || k["y"] != "*a" {
+		t.Errorf("aliases: %v", k)
+	}
+	if k, _ := FrontMatter([]byte("---\nid: A\ntraces: &x [F1, *x]\n---\n")); k["traces"] != "[F1, *x]" {
+		t.Errorf("a list that holds itself: %v", k)
+	}
+}

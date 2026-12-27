@@ -90,6 +90,17 @@ func goModules(x sio.IO, changed []string) ([]string, error) {
 	return dirs, nil
 }
 
+// moduleOf gives the folder of the Go module that holds the folder dir: the deepest of mods above it; "." when none is.
+func moduleOf(mods []string, dir string) string {
+	best := "."
+	for _, m := range mods {
+		if (dir == m || strings.HasPrefix(dir, m+"/")) && (best == "." || len(m) > len(best)) {
+			best = m
+		}
+	}
+	return best
+}
+
 // moduleFiles gives the paths of the files that rule the build of every package of the module in the folder m: its
 // go.mod and go.sum, and a go.work of its folder or of one above.
 func moduleFiles(m string) []string {
@@ -126,7 +137,7 @@ func goTests(x sio.IO, s selection) (ran, error) {
 	}
 	var failed failures
 	for _, m := range mods { // one that go cannot list hides no test of another one
-		r, err := goModuleTests(x, s, m)
+		r, err := goModuleTests(x, s, m, mods)
 		out.add(r)
 		if err != nil {
 			failed = append(failed, err)
@@ -296,8 +307,9 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 
 // goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (partsOf)
 // run first: a change that keeps the suite's result leaves the users of the module closed (F29.c). A suite that does not
-// run in this call holds by its kept results (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
+// run in this call holds by its kept results (CK3.2, keptContracts). mods are all module folders: with a go.work, go list -deps
+// also gives the packages of the other modules that m builds from. They count as built, and their tests run in their own module only.
+func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) {
 	list := goPackages
 	if s.kept != nil {
 		list = func(x sio.IO, m string) (_, _ map[string]goPackage, _ map[string]string, _ error) {
@@ -325,7 +337,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	rest := map[string]string{}    // per package with tests: the hash of what its tests can read beside those files
 	leaving := map[string]bool{}   // per package that only a test builds from: whether its code leaves the folder
 	var build []string             // the packages to compile, because no test does
-	order := slices.Sorted(maps.Keys(plain))
+	order := slices.DeleteFunc(slices.Sorted(maps.Keys(plain)), func(ip string) bool { return moduleOf(mods, dirs[ip]) != m })
 	for _, ip := range order {
 		p := plain[ip]
 		tests, leaves, reads, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))

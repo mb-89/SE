@@ -303,7 +303,7 @@ func ids(s string) []string {
 
 var (
 	// tracesLine is the mark of a code file (D3, C30): a comment line `traces: <ids>`.
-	tracesLine = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*traces:\s*(.+?)\s*(?:\*/)?$`)
+	tracesLine = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*traces:\s*(.+?)\s*(?:\*/)?\s*$`)
 	// servesLine is the doc comment line of a test (D4).
 	servesLine = regexp.MustCompile(`^//\s*Serves:\s*(.+?)\s*$`)
 	testFunc   = regexp.MustCompile(`^func (Test\w*)\(`)

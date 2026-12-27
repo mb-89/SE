@@ -7,10 +7,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
+
+	"se/internal/io/localdoor"
+	kit "se/internal/testkit/real"
 )
 
 // folder gives a new empty folder with a short name, as a person makes one for their idea.
@@ -23,21 +26,30 @@ func folder(t *testing.T, m *Machine, name string) string {
 	return dir
 }
 
-// setups lets one setup run at a time.
-var setups sync.Mutex
-
 // installed gives a machine on which the person ran the line of the README and gave Git a name and an email.
 func installed(t *testing.T) *Machine {
 	t.Helper()
 	m := NewMachine(t)
-	setups.Lock() // the machines share the ports of this computer: a setup takes a free one, and the hub then holds it
-	defer setups.Unlock()
-	defer func() { m.Run(t, m.Home, "", "se", "status") }()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	if code != 0 || !strings.Contains(out, "installed for claude") {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	return m
+}
+
+// setUp installs SE on m and starts its hub.
+func setUp(t *testing.T, m *Machine) {
+	t.Helper()
+	kit.Setup(t, func() string {
+		out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+		if code != 0 || !strings.Contains(out, "installed for claude") {
+			t.Fatalf("RUNME setup install: %d\n%s", code, out)
+		}
+		m.Run(t, m.Home, "", "se", "status")
+		return m.door()
+	})
+}
+
+// door is the path of the hook.json of the machine.
+func (m *Machine) door() string {
+	return localdoor.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
 }
 
 // Story 2: a new user, an empty folder, a small working tool.
@@ -113,9 +125,8 @@ func TestStory1FirstRun(t *testing.T) {
 			t.Fatal(out)
 		}
 	}
-	setups.Lock()
-	defer setups.Unlock()
-	a := Walk(t, m, m.Home, "story-01-first-run")
+	var a Agent
+	kit.Setup(t, func() string { a = Walk(t, m, m.Home, "story-01-first-run"); return m.door() })
 	if p := showcase.FindStringSubmatch(a.Log()[0].Text); p != nil && strings.Contains(p[1], "se-showcase-") {
 		_ = os.RemoveAll(strings.TrimSpace(p[1]))
 	}
@@ -179,12 +190,7 @@ func TestStory6RemoveSE(t *testing.T) {
 	t.Parallel()
 	m := machine(t, false)
 	before := below(t, m.Home)
-	setups.Lock()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	setups.Unlock()
-	if code != 0 {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	dir := folder(t, m, "p")
 	run := func(args ...string) {
 		t.Helper()
@@ -268,12 +274,7 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 	}
 	m := machine(t, false)
 	m.Env = append(m.Env, "SE_OBS_STYLE="+style)
-	setups.Lock()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	setups.Unlock()
-	if code != 0 {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	dir := folder(t, m, "p")
 	run := func(args ...string) {
 		t.Helper()
@@ -326,10 +327,13 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 func TestHelpAnswersWithNoHub(t *testing.T) {
 	t.Parallel()
 	m := installed(t)
-	if m.stopHub(); m.stopHub() {
-		t.Fatal("a hub still runs")
-	}
-	if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
-		t.Errorf("se help with no hub: %d %s", code, out)
-	}
+	kit.Setup(t, func() string {
+		if m.stopHub(); m.stopHub() {
+			t.Fatal("a hub still runs")
+		}
+		if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
+			t.Errorf("se help with no hub: %d %s", code, out)
+		}
+		return m.door()
+	})
 }
