@@ -18,17 +18,17 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 ## PS5.2 A chapter ends only with your yes (2516)
 
-*sent back; one issue for all six of the gates, 119 words*
+*sent back; one issue for all six of the gates, 120 words*
 
-**What it is.** Each chapter ends with a review by a second agent. Today an agent can pass it; then only you.
+**What it is.** A second agent reviews each finished chapter. Today agents can pass it; then only you.
 
 **What changes for you.**
 
-- One issue per chapter, finished ones too. Say yes there or in the chat. The next chapter can start without it.
-- Each review costs one agent run, also between releases. An agent records your chat yes, and could invent one.
+- One issue per chapter, finished ones too. Say yes there; in the chat once SE can check you typed it. The next chapter need not wait.
+- Each review costs one agent run, also between releases. An agent with your GitHub sign-in could still press yes.
 - An agent answers your notes, perhaps unread; answers show on GitHub. A changed vision or requirement needs no new yes; a changed decision or failed review does.
 
-**What you decide.** Your yes starts the build, after one other issue, and closes five issues. You try a chapter, then judge. Nothing else to decide.
+**What you decide.** Your yes starts the build, after two other pieces, and closes five issues. You try a chapter, then judge. Nothing else to decide.
 
 ## PS5.1 Gate steps (2515)
 
