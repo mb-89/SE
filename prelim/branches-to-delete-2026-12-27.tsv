@@ -1,4 +1,4 @@
-# Branches of the cleanup of 27 December 2026: still to delete, each with its commit. Nothing is deleted yet.
+# Branches of the cleanup of 27 December 2026, each with its commit. The 226 of SE are deleted, and each stands as the tag archive/<branch>. The 61 of the other four repositories wait for prelim/Remove-OldBranches.ps1.
 repository	branch	commit	held by
 SE	provisional/1668	cf07bb71fc4fdbc1d60bbd9efea67c27789caa29	provisional/2517-verdict
 SE	provisional/1823	2c3d82b1b577a9452817a036fbbf5f331ab6ab2d	provisional/2517-verdict
