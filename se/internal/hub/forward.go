@@ -58,7 +58,7 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 			if json.Unmarshal(b, &s) == nil && s.ID != "" {
 				h.Session(s.ID, s.Open)
 			}
-			return nil
+			return []byte("{}")
 		},
 	}
 	for subject, fn := range serve {
@@ -67,6 +67,11 @@ func newForward(conn Conn, h Host, modules []string) (*forward, error) {
 		}
 	}
 	return f, conn.Flush()
+}
+
+// stopParts asks the module host to stop its parts, and waits at most limit for it. With no module host the ask ends at once.
+func (f *forward) stopParts(limit time.Duration) {
+	_, _ = f.conn.Request(module.StopSubject, nil, limit)
 }
 
 // list gives the workspaces open now.
@@ -172,6 +177,9 @@ func (f *forward) do(op, ws string, o module.Op, h sio.Hub) (module.OpReply, err
 		return module.OpReply{}, nil
 	}
 	if !slices.Contains(f.modules, o.Instance) { // no part speaks for another module
+		// Whoever asked may take the refusal for "no answer", so the person hears of the fault too.
+		f.host.Finding(faultFinding(string(errid.HubModuleOther), o.Instance, "warning",
+			"a part of the module host asked for "+o.Name+" as the module "+o.Instance+", which does not run there"))
 		return module.OpReply{}, refused(errid.HubModuleOther, "the module host runs no module "+o.Instance,
 			"a forwarded operation acts as a module of the module host: "+strings.Join(f.modules, ", "),
 			"open the port of a module that the module host runs, or give the module a part (module.yaml part: true)")

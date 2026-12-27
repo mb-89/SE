@@ -247,23 +247,21 @@ type Setup struct {
 	Rand       io.Reader // nil: crypto/rand
 	Routes     map[string]Route
 	Touch      func()
-	// Again: this daemon takes the place of another one, so an isolated door keeps the port and token of its hook.json.
+	// Again: the socket was open before, so an isolated door keeps the port and token of its hook.json.
 	Again bool
-	// Refuse takes an error the daemon runs on with: a taken port, a broken hook.json. nil drops it.
+	// Patience is how long a port that is taken may take to get free: the door of a hub that crashed closes.
+	Patience time.Duration
+	// Refuse takes an error the program runs on with: a taken port, a broken hook.json. nil drops it.
 	Refuse func(*msg.Refusal)
 }
 
-// Open starts the door: with SE_HUB_DIR on a random port with a new token, written to hook.json in that folder
-// (H4); else on the port and token of the person's hook.json (H3). No hook.json: no door (SE is not installed
-// for a harness). A taken port or a broken hook.json goes to Refuse, and the daemon runs on with no door (H7).
-// stop closes the door.
-func Open(s Setup) (stop func(), err error) {
-	nothing := func() {}
-	refuse := func(r *msg.Refusal) {
-		if s.Refuse != nil {
-			s.Refuse(r)
-		}
-	}
+// errOpen says that no socket opened, and nothing is wrong: SE is not installed for a harness.
+var errOpen = errors.New("no hook.json: no door")
+
+// socket opens the socket of the door, and gives it with the config of the door: with SE_HUB_DIR on a random port with a
+// new token, written to hook.json in that folder (H4); else on the port and token of the person's hook.json (H3). A
+// *msg.Refusal says that the port is taken or hook.json is broken.
+func (s Setup) socket() (net.Listener, Config, error) {
 	path := ConfigPath(s.Env, s.GOOS, s.Home)
 	var cfg Config
 	isolated := s.Env[HubDirEnv] != "" && !s.Again
@@ -272,34 +270,54 @@ func Open(s Setup) (stop func(), err error) {
 		if rnd == nil {
 			rnd = rand.Reader
 		}
-		if cfg.Token, err = NewToken(rnd); err != nil {
-			return nothing, err
+		token, err := NewToken(rnd)
+		if err != nil {
+			return nil, cfg, err
 		}
+		cfg.Token = token
 	} else {
 		b, err := s.Read(path)
 		if err != nil {
-			return nothing, nil
+			return nil, cfg, errOpen
 		}
 		if cfg, err = Decode(b); err != nil {
-			var r *msg.Refusal
-			if errors.As(err, &r) {
-				refuse(r)
-			}
-			return nothing, nil
+			return nil, cfg, err
 		}
 	}
 	ln, err := s.Listen(addr(cfg.Port))
+	for end := time.Now().Add(s.Patience); err != nil && time.Now().Before(end); ln, err = s.Listen(addr(cfg.Port)) {
+		clock.Real{}.Sleep(handPause)
+	}
 	if err != nil {
-		refuse(refusal(errid.HubPortTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
-			"SE's daemon listens on the port of hook.json; while it does not, every hook passes", Remedy))
-		return nothing, nil
+		return nil, cfg, refusal(errid.HubPortTaken, "the port "+strconv.Itoa(cfg.Port)+" of SE's local door is taken: "+err.Error(),
+			"SE listens on the port of hook.json; while it does not, every hook passes", Remedy)
 	}
 	if isolated {
 		cfg.Port = ln.Addr().(*net.TCPAddr).Port
 		if err := s.Write(path, cfg.Bytes()); err != nil {
 			_ = ln.Close()
-			return nothing, err
+			return nil, cfg, err
 		}
+	}
+	return ln, cfg, nil
+}
+
+// Open starts the door on its socket (Setup.socket). No hook.json: no door. A taken port or a broken hook.json goes to
+// Refuse, and the program runs on with no door (H7). stop closes the door.
+func Open(s Setup) (stop func(), err error) {
+	nothing := func() {}
+	ln, cfg, err := s.socket()
+	var r *msg.Refusal
+	switch {
+	case errors.Is(err, errOpen):
+		return nothing, nil
+	case errors.As(err, &r):
+		if s.Refuse != nil {
+			s.Refuse(r)
+		}
+		return nothing, nil
+	case err != nil:
+		return nothing, err
 	}
 	d := New(cfg)
 	for name, r := range s.Routes {
@@ -359,12 +377,20 @@ const (
 	handPause = 10 * time.Millisecond
 )
 
-// Socket is the socket the door listens on, past the end of the door: a daemon that hands over gives it to the next
-// one. A hook that comes between the two waits in the socket's queue, and is not lost.
+// Socket is the socket the door listens on, past the end of the door: who holds it gives it to the next door. A hook that
+// comes between the two waits in the socket's queue, and is not lost.
 type Socket struct {
-	File *os.File // from the last daemon until the door opens, and this door's own once it has ended; nil: none
+	File *os.File // from the one who holds it until the door opens, and this door's own once it has ended; nil: none
 	port atomic.Int32
 	open func(*os.File) (net.Listener, error) // nil: net.FileListener
+}
+
+// Free lets the socket go.
+func (s *Socket) Free() {
+	if s.File != nil {
+		_ = s.File.Close()
+		s.File = nil
+	}
 }
 
 // Port gives the port that the door listens on, also when it has ended; 0 when none opened.
@@ -432,8 +458,16 @@ func (k *kept) Close() error {
 // OpenReal is Open on this machine: the user's config folder, and the TCP socket s on the loopback address. write is
 // Setup.Write.
 func OpenReal(env map[string]string, s *Socket, write func(string, []byte) error, routes map[string]Route, touch func(), refuse func(*msg.Refusal)) (func(), error) {
+	x := onMachine(env, s, write)
+	x.Routes, x.Touch, x.Refuse, x.Patience = routes, touch, refuse, freeWait
+	return Open(x)
+}
+
+// freeWait is Setup.Patience on a real machine.
+const freeWait = time.Second
+
+// onMachine gives what the socket s needs of this machine.
+func onMachine(env map[string]string, s *Socket, write func(string, []byte) error) Setup {
 	home, _ := os.UserHomeDir()
-	return Open(Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write,
-		Listen: s.listen, Again: s.File != nil, Routes: routes, Touch: touch,
-		Refuse: refuse})
+	return Setup{Env: env, GOOS: runtime.GOOS, Home: home, Read: os.ReadFile, Write: write, Listen: s.listen, Again: s.File != nil}
 }
