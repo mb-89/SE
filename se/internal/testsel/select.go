@@ -24,6 +24,8 @@ type Ask struct {
 	// Outside: go is asked also when each changed file lies outside its module, for a test can read a file there. Else a
 	// change of such a file touches no Go test.
 	Outside bool
+	// Anew: a test runs also when it passed before on the same inputs.
+	Anew bool
 }
 
 // AskAll is the ask for every test: only the touched ones run.

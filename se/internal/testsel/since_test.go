@@ -248,6 +248,22 @@ func TestSinceAsksGoOfAFileOutsideTheModule(t *testing.T) {
 	}
 }
 
+// The counts of a merge take no pass from before: a kept one does not see each file that its test reads.
+func TestCountsTakeNoKeptPass(t *testing.T) {
+	x, p, base := joinedWorld(t, map[string]string{"c/c.go": changedC})
+	var runs []string
+	p.TeachProgram("go", goPasses(&runs, nil))
+	for range 2 {
+		Test(x, []string{"--since", base, "--counts"}, nil)
+		if got := countsOf(t, x); got["ran"] != 1.0 {
+			t.Errorf("%v", got)
+		}
+	}
+	if Test(x, []string{"--since", base}, nil); len(runs) != 2 {
+		t.Errorf("without --counts it runs again what passed: %q", runs)
+	}
+}
+
 // Only what the compiler and SE read as a comment is one: a directive, the output of an example and the code of cgo are not.
 func TestSameCode(t *testing.T) {
 	const was = "package a\n\n// F gives 1.\nfunc F() int { return 1 }\n"

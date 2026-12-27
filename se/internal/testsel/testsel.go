@@ -161,7 +161,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tr
 		langs = append(langs, "go")
 	}
 	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, red: red, work: true,
-		fresh: true, rerun: true, progress: progress}, tree)
+		fresh: !ask.Anew, rerun: true, progress: progress}, tree)
 	if len(ask.Names) == 0 {
 		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	}
@@ -411,7 +411,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		}
 		against = " since " + since
 	}
-	ask.Outside = count || since != "HEAD"
+	ask.Outside, ask.Anew = count || since != "HEAD", count
 	o, err := selectTests(x, ask, base, changed, again, broken, tree, progress)
 	var code []string
 	nearest := ""
@@ -420,7 +420,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 		if c, _ := o.counts(x, changed, code); len(code) > 0 && c.Ran == 0 && o.Selected == 0 && len(o.failed) == 0 && !slices.Contains(o.reasons(), ReasonSuiteOnly) {
 			if tests := beside(x, code); len(tests) > 0 {
 				nearest = "no test was chosen for the change, so these are the tests of its folders: "
-				o, err = selectTests(x, Ask{Names: tests, Outside: true}, base, changed, nil, nil, tree, progress)
+				o, err = selectTests(x, Ask{Names: tests, Outside: true, Anew: true}, base, changed, nil, nil, tree, progress)
 			}
 		}
 	}
