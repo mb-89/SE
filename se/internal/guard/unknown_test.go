@@ -57,7 +57,7 @@ func TestAnUnknownWordHidesNoOther(t *testing.T) {
 		"git checkout $FILE && git commit -m x":                     "refuse", // it may be a path
 		"git log --oneline $BASE..HEAD | head -5; git diff $(date)": "allow",
 	} {
-		if got, a := guardPushDev(t, line, "main", true); got != want || strings.Contains(a.Note.Cause, "\x00") {
+		if got, a := guardPushDev(t, line, "main", "git.dev-branch", "block"); got != want || strings.Contains(a.Note.Cause, "\x00") {
 			t.Errorf("on main, %s: %s, want %s: %+v", line, got, want, a.Note)
 		}
 	}
