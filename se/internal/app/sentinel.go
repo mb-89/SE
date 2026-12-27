@@ -35,7 +35,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				branch, _ := v.Value.(string)
 				return branch
 			},
-			Adds: func() (out []line.Entry) {
+			Adds: func(rd line.Reading) (out []line.Entry) {
 				o, err := uncommitted()
 				if err != nil {
 					return nil
@@ -45,7 +45,9 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 					cause, _ := checks.HandoverRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
 				}
-				if ps, err := checks.Retros(x, all, "HEAD"); err == nil && len(ps) > 0 {
+				// a draft that Git does not track counts only when the line adds it: it may be the person's
+				taken := slices.Concat(slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), o.changed)
+				if ps, err := checks.Retros(x, taken, "HEAD"); err == nil && len(ps) > 0 {
 					cause, _ := checks.RetroRefusal(ps)
 					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
 				}
