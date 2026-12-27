@@ -6,6 +6,7 @@ import (
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -32,7 +33,26 @@ const goList = `{"ImportPath": "testing", "Dir": "/usr/lib/go/src/testing", "Sta
 {"ImportPath": "m/b.test", "Dir": "/tmp/go-build", "Deps": ["m/b", "m/b_test [m/b.test]", "m/c", "testing"]}
 `
 
-// goWorld is an SE project with that module committed and the programs fake taught `go list`.
+// machines maps the hub of each goWorld to its fake machine.
+var machines sync.Map
+
+// busOf gives the daemon's parts in the goWorld x a bus of their own, which answers requests: x.Hub is the one of a command.
+func busOf(t *testing.T, x sio.IO) sio.Hub {
+	t.Helper()
+	m, ok := machines.Load(x.Hub)
+	if !ok {
+		t.Fatal("the hub of x is not the one of goWorld")
+	}
+	b, err := m.(*hub.Fake).Own(x.Clock, "test", fakehub.Contracts(t), hub.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Close)
+	return b
+}
+
+// goWorld is an SE project with that module committed and the programs fake taught `go list`. Its hub is the bus of a
+// command, which only asks.
 func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
@@ -56,8 +76,9 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	p.Teach(programs.Line("go", goBuildArgs([]string{"m/c"})), sio.Result{Stdout: `{"ImportPath": "m/c"}`}) // no test compiles c
 	c := clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
 	m := hub.NewFake(c) // the open findings live in the hub (CK1.5)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return m.Own(c, "test", fakehub.Contracts(t), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return fakehub.Open(t, m, c) })
 	t.Cleanup(h.Close)
+	machines.Store(h, m)
 	return sio.IO{Files: tree, VCS: g, Programs: p, Clock: c, Harness: harness.NewFake(nil), Hub: h}, tree, p, c
 }
 

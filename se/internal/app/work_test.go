@@ -10,9 +10,11 @@ import (
 	"se/internal/cli"
 	"se/internal/hub"
 	sio "se/internal/io"
+	"se/internal/io/clock"
 )
 
-// hubWorld gives an SE project with the remote origin on GitHub and an in-memory hub.
+// hubWorld gives an SE project with the remote origin on GitHub and an in-memory hub. Its hub is the bus of a command,
+// which only asks; busOf gives the daemon's parts their own.
 func hubWorld(t *testing.T) sio.IO {
 	t.Helper()
 	x, _ := world(t, true)
@@ -20,11 +22,14 @@ func hubWorld(t *testing.T) sio.IO {
 	if err := x.VCS.(remoter).AddRemote("origin", "git@github.com:acme/app.git"); err != nil {
 		t.Fatal(err)
 	}
-	b, err := hub.NewFake(x.Clock).Own(x.Clock, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	c := x.Clock.(*clock.Fake)
+	m := hub.NewFake(c)
+	b, err := hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
+	machines.Store(b, machine{m, c})
 	x.Hub = b
 	return x
 }
