@@ -9,6 +9,8 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 | `provisional/all-decided`, `bcfff442f` | The package: paid tests only with SE_PAID=1, tests by hand refused, the new choice of tests, two tests (#3041), the empty check on GitHub (#3042) | `se test` on this tree: 2412 chosen, 2178 passed, 0 failed, 234 not run; Linux only | "Block tests" is the person's word | Their "Squash and merge" at a computer. If main moves first: join and test anew |
 | `provisional/flow-56fe1c9`, `997d2f622` | The newest flow tool (#3029) | 45 named tests passed; no real agent, no real GitHub | none open | Two yeses on #3029: the design, then the result. Its text: `prelim/round/3029-result.md` on `provisional/sweep` |
 | `provisional/MOD1.12-windows`, `f417358c5` | The hook door as a module with the Windows repair (#2760) | 325 passed, 0 failed, 28 not run; Linux, with a stand-in for Windows | Each program unties the connection; a new one is the safety net | Send back on #2760, then GitHub's Windows job, then a yes. The job is gone once the package is in |
+| `provisional/2914-repair`, `222c08d` | The rules for the agent (#2914) with the sentence that was lost: ask the person only for what no tool and no record gives | 157 passed, 0 failed, 16 not run; no real agent | The wider wording "what you can do with a tool" stays, named as a deviation | Send back on #2914 with "repair"; then a hand-in. Its text: `prelim/round/2914-repaired.md` there |
+| `provisional/2904-repair`, `5b1722e` | The speed test (#2904) judges what SE loads by itself too | 162 passed, 0 failed, 16 not run; no real agent | Nothing writes that list today, so this part guards nothing yet | Send back on #2904 with "repair"; then a hand-in. Its text: `prelim/round/2904-repaired.md` there |
 
 ## Built, not ready for a yes
 
@@ -39,3 +41,5 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 - Out of the backlog, by the person's move only: #2574 and #2573 after the yes to #2985 and the two missing issues; #2617 after #2610 and #2572; #2568 after one chapter went through its issues.
 - `--since` stands on `work/CI1.6` too (#2918): if that issue closes, nothing is left of the clash.
 - If a design that rests on #2985 gets its yes first, no tool holds its build back.
+- `se.md` still says of the default branch "only `se push` writes that one"; in a project of the flow it never does. `se/tests/README.md` does not say that SE's own loads count.
+- Refused by the permission check, for the person's own yes: the commit on paid agents (it changes RULES.md); one line of `se/tests/workflows_test.go` for #3030 (`check.yml` becomes `battery.yml`).
