@@ -116,7 +116,7 @@ Two tests failed in the first runs, `TestAHookRowReadsTheSameOnALargeProject` an
 - CI.
 
 **Tests that changed.** No test was deleted or skipped. DV5 names the one statement that is gone.
-M10 lets no client answer a request. So each test that answers one now does it on the hub's own bus (`Fake.Own`).
+M10 lets no client answer a request. So each test that answers one now does it on the hub's own bus (`Fake.Own`, `ownBus`).
 
 | Test or helper | What changed | Why |
 | --- | --- | --- |
@@ -131,16 +131,16 @@ M10 lets no client answer a request. So each test that answers one now does it o
 | `app`: `fakeHub`, `busOf`, `hubWorld` | The command has a command's bus. The parts of the daemon have the hub's own. | A command that answers by itself is refused. |
 | `app/hookinputs_test.go`, `app/next_test.go` | The parts of the daemon take `busOf`. | They answer. |
 | `app/requests_test.go`, `hostedAnswers` | It also answers `hub/services`. | The command `se services` sends it. |
-| `testsel`: `goWorld`, `feeWorld` | As in `app`. `TestTheHookAfterAnEditKeepsTheGoList` answers for the index on `busOf`. | As in `app`. |
+| `testsel`: `goWorld` | As in `app`. `TestTheHookAfterAnEditKeepsTheGoList` answers for the index on `busOf`. | As in `app`. |
 | `checks/findings_kv_test.go`, `tests/memory_test.go` | The daemon's bus is the hub's own. | It answers. |
 | `items/index_test.go`, `work/module_test.go`, `testkit/fakehub` | The one bus is the hub's own. | The module under test answers on it. |
-| `land/dev_test.go` | It opens the hub with `fakehub.Open`. | One helper opens a command's bus. |
+| `land/dev_test.go`, `testsel/traced_test.go` | They open the hub with `fakehub.Open`. | One helper opens a command's bus. |
 | `msg/contract/contract_test.go` | 69 names, not 68. | `hub/services` is new. |
-| The recorded lists of names, commands, wiring and contract cases | One entry more, or its cases. | `hub/services` and `se services` are new. |
+| The recorded lists of names, commands, wiring and contract cases | The new entries: a name, a command, three ports and their cases. | `hub/services` and `se services` are new. |
 | `cmd/se/testdata/unreached.yaml` | The number for this card goes down by two. | Two functions more have a caller. |
 
 No command was found that answers a request by itself.
-In a test on `testkit/fakehub` the module under test still has the rights of the hub. There a command that answers would not be noticed.
+In the tests of single modules (`testkit/fakehub`, `items`, `work`) the module still has the rights of the hub. There a command that answers would not be noticed.
 
 ### Open points
 

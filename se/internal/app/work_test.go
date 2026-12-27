@@ -14,7 +14,7 @@ import (
 )
 
 // hubWorld gives an SE project with the remote origin on GitHub and an in-memory hub. Its hub is the bus of a command,
-// which only asks; busOf gives the daemon's parts their own.
+// which only asks; busOf gives the daemon's parts the one they share, so a second answer of one request is refused.
 func hubWorld(t *testing.T) sio.IO {
 	t.Helper()
 	x, _ := world(t, true)
@@ -29,7 +29,12 @@ func hubWorld(t *testing.T) sio.IO {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	machines.Store(b, machine{m, c})
+	own, err := m.Own(c, "test", fakehub.Contracts(t), hub.Options{Wait: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(own.Close)
+	machines.Store(b, machine{m, c, own})
 	x.Hub = b
 	return x
 }
