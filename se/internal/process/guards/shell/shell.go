@@ -171,13 +171,17 @@ var varForm = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 // stripVars removes what runs the rest of the command: the words of Opening, variable assignments, the call operator, and
 // the programs env, sudo, timeout, nohup, nice, exec, command, time, xargs, stdbuf, setsid and wsl with their options. An
 // option that takes a value (nice -n 5, sudo -u me) takes its value with it (ported from the old guard, PS3.7). It also
-// gives the assignments: before the command and as arguments of env.
+// gives the assignments: before the command and as arguments of env. What Launched counts goes too.
 func stripVars(c command) (command, map[string]string) {
 	vars := map[string]string{}
+	all := wordsOf(c)
 	for len(c) > 0 {
-		if ws := wordsOf(c); Looked(ws) {
+		ws := all[len(all)-len(c):]
+		if Looked(ws) {
 			return c, vars
-		} else if n := Opening(ws); n > 0 {
+		}
+		n, _ := Launched(ws)
+		if n = max(n, Opening(ws)); n > 0 {
 			c = c[n:]
 			continue
 		}

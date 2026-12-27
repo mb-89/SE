@@ -92,6 +92,7 @@ const (
 	handover = "git.handover"
 	home     = "templates.home"
 	replaced = "tools.replaced"
+	direct   = "tests.direct"
 )
 
 // Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
@@ -257,12 +258,26 @@ func simple(a *msg.Action, env map[string]string) []shell.Run {
 }
 
 // verdicts gives the refusals of the rules the action meets with its simple commands runs, in order: every shell rule that refuses the line (SH1.3),
-// then each pattern that a simple command matches, then what the line reader finds: one per rule.
+// then each pattern that a simple command matches, then a test run in a script that the line runs, then what the line reader finds: one per rule.
+// Each hit but those of the shell rules goes through add: there alone, and at most once for each pattern, it asks whether the pattern holds here (Unless).
 func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Verdict {
 	var out []*msg.Verdict
 	seen := map[string]bool{}
+	type pattern struct{ rule, match string }
+	passes := map[pattern]bool{}
+	holds := func(x line.Entry) bool {
+		p := pattern{x.Rule, x.Match}
+		if _, asked := passes[p]; !asked && e.unless != nil {
+			why := e.unless(x.Rule, x.Match)
+			passes[p] = why != ""
+			if why != "" {
+				e.log("override", x.Rule, " ("+x.Match+": "+why+")", a)
+			}
+		}
+		return !passes[p]
+	}
 	add := func(x line.Entry) {
-		if !seen[x.Rule] {
+		if !seen[x.Rule] && holds(x) {
 			seen[x.Rule] = true
 			out = append(out, e.refusal(x, at))
 		}
@@ -274,24 +289,40 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			out = append(out, v)
 		}
 	}
-	for _, r := range runs {
-		for _, c := range e.commands {
-			x, ok := c.Meets(r.Words, r.Vars)
-			if ok && e.unless != nil {
-				if why := e.unless(c.Rule, c.Match); why != "" {
-					e.log("override", c.Rule, " ("+c.Match+": "+why+")", a)
-					ok = false
+	meet := func(runs []shell.Run, commands []line.Entry, in string) {
+		for _, r := range runs {
+			for _, c := range commands {
+				if x, ok := c.Meets(r.Words, r.Vars); ok {
+					x.Cause += in
+					add(x)
 				}
 			}
-			if ok {
-				add(x)
-			}
+		}
+	}
+	meet(runs, e.commands, "")
+	if !seen[direct] { // a test run in a script is a test run by hand too (F29.a)
+		tests := slices.DeleteFunc(slices.Clone(e.commands), func(c line.Entry) bool { return c.Rule != direct })
+		for _, s := range scripts(a, at) {
+			in, _ := shell.Sure(s.Text, s.Pwsh, at.Env)
+			meet(in, tests, " (in the script "+s.Path+")")
 		}
 	}
 	for _, x := range e.read(a, at) {
 		add(x)
 	}
 	return out
+}
+
+// scripts gives the scripts that the shell line of the action runs, read by the files door of the place.
+func scripts(a *msg.Action, at Place) []line.Script {
+	if !shell.Shell(a.Tool) || at.Files == nil {
+		return nil
+	}
+	text := strings.Join(a.Args, " ")
+	if shell.Program(a.Tool) == "pwsh" {
+		text = line.FromPwsh(text)
+	}
+	return line.Scripts(text, at.Env, func(p string, max int64) ([]byte, error) { return at.Files.Small(at.Path(p), max) })
 }
 
 // shellRules gives the shell rules with the installed pwsh version of install/record. A record it cannot read leaves the

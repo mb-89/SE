@@ -7,7 +7,7 @@ import (
 
 // FromPwsh gives a line of PowerShell as bash would have it, as far as the folders it works in go: slashes for
 // backslashes, a backslash for the backtick, ${NAME} for $env:NAME and cd for Set-Location. The rest stays, so only Where
-// reads it.
+// and Scripts read it.
 func FromPwsh(s string) string {
 	s = strings.NewReplacer(`\`, "/", "`", `\`).Replace(s)
 	s = pwshEnv.ReplaceAllString(s, "$${$1}")
