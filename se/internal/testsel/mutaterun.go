@@ -107,7 +107,11 @@ func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
 	out := Mutation{NotAsked: map[string]bool{}}
 	start := x.Clock.Now()
-	for _, m := range goModules(x, changed) {
+	mods, err := goModules(x, changed)
+	if err != nil {
+		return out, err
+	}
+	for _, m := range mods {
 		w, err := mutateWorldOf(x, m, changed)
 		if err != nil {
 			return out, err

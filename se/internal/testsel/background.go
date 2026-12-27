@@ -187,10 +187,7 @@ func (b *Background) open(ps []string) ([]string, error) {
 		r, err = goTests(b.x, selection{changed: ps, fresh: true, work: true, dry: true, passed: passed(b.x.Files)})
 		return err
 	})
-	if errors.As(err, new(unlisted)) || errors.As(err, new(noStart)) { // the tree is in the middle of an edit, or there is no go
-		return nil, nil
-	}
-	if err != nil {
+	if err = loud(err); err != nil && !errors.As(err, new(noStart)) { // else the tree is in the middle of an edit, or there is no go
 		return nil, err
 	}
 	var ids []string

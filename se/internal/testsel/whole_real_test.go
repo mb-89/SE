@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -97,7 +98,7 @@ func TestRealTheChoiceReadsEachFileOfSE(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read, outs, err := readGraph(x, "se", plain, dirs, compiled{})
+	read, outs, err := readModel(x, "se", plain, dirs, compiled{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,48 +124,100 @@ func TestRealTheChoiceReadsEachFileOfSE(t *testing.T) {
 	if len(all) < 500 {
 		t.Fatalf("%d files: this is not SE", len(all))
 	}
-	broke, met := 0, 0
-	for i, f := range all {
+	if n := faultsOf(read); n > 0 {
+		t.Errorf("the types find %d errors in the code of SE: an edit can then need all of it again", n)
+	}
+	var order []int
+	for i := range all {
+		order = append(order, i)
+	}
+	var mu sync.Mutex
+	broke, met, again := 0, 0, 0
+	look := func(own *model, i int) {
+		f := all[i]
 		b, err := x.Files.Read(f)
 		if err != nil {
-			t.Fatal(err)
+			t.Error(err)
+			return
 		}
 		edited, in, ok := inBody(b)
 		if !ok {
 			t.Errorf("%s does not parse", f)
-			continue
+			return
 		}
 		for what, text := range map[string][]byte{"an edit inside a function": edited, "more code": slices.Concat(bytes.TrimSpace(b), []byte("\n"), []byte(more))} {
 			y := x
 			y.Files = over{x.Files, f, text}
-			var r reach
-			if err := module.Caught(func() {
-				now := read.withNames(y, []string{f}, dirs)
-				if i%200 == 0 {
-					if now, _, err = readGraph(y, "se", plain, dirs, outs); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if r, err = reached(y, selection{base: "HEAD", changed: []string{f}}, now, plain, dirs, cs); err != nil {
+			touched := func(g *graph) []string {
+				r, err := reached(y, selection{base: "HEAD", changed: []string{f}}, g, plain, dirs, cs)
+				if err != nil {
 					panic(err)
 				}
-			}); err != nil {
-				broke++
-				t.Errorf("%s: %s: %v", f, what, err)
+				return slices.Sorted(maps.Keys(r.tests))
+			}
+			var got []string
+			err := module.Caught(func() {
+				now, no := (&model{c: own.c, table: own.table, parts: own.parts, g: own.g}).now(y, []string{f}, plain, dirs)
+				if no != nil && !errors.Is(no, errAgain) {
+					panic(no)
+				}
+				if no == nil {
+					got = touched(now)
+				}
+				if no == nil && i%100 != 0 {
+					return
+				}
+				r, _, err := readModel(y, "se", plain, dirs, outs)
+				if err != nil {
+					panic(err)
+				}
+				whole := touched(r.g)
+				if no == nil && !slices.Equal(got, whole) {
+					t.Errorf("%s: %s: the package read alone touches %d tests, all of SE read %d", f, what, len(got), len(whole))
+				}
+				got = whole
+				if no != nil {
+					mu.Lock()
+					again++
+					mu.Unlock()
+				}
+			})
+			mu.Lock()
+			if err != nil {
+				if broke++; broke <= 20 {
+					t.Errorf("%s: %s: %v", f, what, err)
+				}
 			}
 			if id := f + "::" + in; what == "an edit inside a function" && known[id] {
-				if met++; len(r.tests[id]) == 0 {
+				if met++; !slices.Contains(got, id) {
 					t.Errorf("an edit inside %s does not touch it", id)
 				}
 			}
+			mu.Unlock()
 		}
-		if broke > 20 {
-			t.Fatal("and more")
-		}
+	}
+	if err := atOnce(order, func() func(int) {
+		c := *read.c
+		c.done = maps.Clone(c.done) // each at once has its own
+		own := &model{c: &c, table: read.table, parts: read.parts, g: read.g}
+		return func(i int) { look(own, i) }
+	}); err != nil {
+		t.Error(err)
+	}
+	if again > 20 {
+		t.Errorf("%d edits had all of SE read again; one package is enough for them", again)
 	}
 	if met < 100 {
 		t.Errorf("only %d edits inside a test: the look finds the tests no more", met)
 	}
+}
+
+// faultsOf gives the number of errors in the code that r holds.
+func faultsOf(r *model) (n int) {
+	for _, p := range r.parts {
+		n += p.faults
+	}
+	return n
 }
 
 // patient is a clock whose waits never end, so that each choice here has its types.
@@ -173,8 +226,8 @@ type patient struct{ clock.Real }
 func (patient) After(time.Duration) <-chan time.Time { return nil }
 
 // SE_REAL=1: a row of edits in a copy of SE's own tree, with the real go and git, as the hook gets them one after the other. After each one the
-// hook that remembers the edits before finds each test that one with no memory finds. In the row are an import of a package that comes only
-// with the next edit, a new method, a new test, a commit and an edit that is taken back.
+// hook that remembers the edits before finds the tests that one with no memory finds, and says how long it took. In the row are code that
+// is broken for one edit, a signature that changes, an import of a package that comes only with the next edit, a new method, a new test, a commit and an edit that is taken back.
 func TestRealARowOfEditsMissesNoTest(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("the go of this machine lists a copy of SE: SE_REAL=1")
@@ -206,12 +259,38 @@ func TestRealARowOfEditsMissesNoTest(t *testing.T) {
 	at += strings.Index(calls[at:], "{\n") + 2
 	calls = calls[:at] + "\tzzrow.Row()\n" + calls[at:]
 	inside, _, _ := inBody(was)
+	first := string(inside)
+	plus := func(s, more string) string { return s + "\n" + more + "\n" }
+	at = strings.Index(first, "\nfunc ") + len("\nfunc ")
+	renamed := first[:at] + "Zz" + first[at:]
+	end := at + strings.Index(first[at:], ")")
+	signed := first[:end] + ", _ ...int" + first[end:] // no caller has to give it
+	const other, in = "se/internal/testsel/testsel.go", "func languages() map[string]string {\n"
+	user, err := os.ReadFile(filepath.Join(copied, filepath.FromSlash(other)))
+	if err != nil || !strings.Contains(string(user), in) {
+		t.Fatalf("no function for the call: %v", err)
+	}
+	using := strings.Replace(string(user), in, in+"\tcli.ZzNew()\n", 1)
 	kept, met := new(Kept), 0
 	for _, e := range []struct {
 		what, file, text string
 		some             bool // it touches a test
 	}{
 		{"an edit inside a function", line, string(inside), true},
+		{"code that does not parse", line, string(inside) + "\nfunc zz( {\n", true},
+		{"the repair", line, string(inside), true},
+		{"an edit after it", line, strings.Replace(string(inside), "_ = 1", "_ = 2", 1), true},
+		{"a function with another name", line, renamed, true},
+		{"its own name again", line, string(inside), true},
+		{"another signature", line, signed, true},
+		{"an edit after that", line, strings.Replace(signed, "_ = 1", "_ = 2", 1), true},
+		{"new code beside it", line, plus(first, "func ZzNew() int { return 1 }"), true},
+		{"a call of it in another package", other, using, true},
+		{"an edit of the new code", line, plus(first, "func ZzNew() int { return 2 }"), true},
+		{"a type beside it, which only the package uses", line, plus(first, "func ZzNew() int { return zzType{}.zz() }\n\ntype zzType struct{}\n\nfunc (zzType) zz() int { return 2 }"), true},
+		{"the type is gone, and the new code is used", line, plus(first, "func ZzNew() int { return 3 }"), true},
+		{"the other package is taken back", other, string(user), false},
+		{"the new code is taken back", line, first, true},
 		{"an import of a package that is not there", line, calls, false},
 		{"the package comes", more, "package zzrow\n\nfunc Row() int { return 1 }\n", true},
 		{"an edit in it", more, "package zzrow\n\nfunc Row() int { return 2 }\n", true},
@@ -243,7 +322,9 @@ func TestRealARowOfEditsMissesNoTest(t *testing.T) {
 			return ids, err
 		}
 		want, no := found(new(Kept))
+		start := time.Now()
 		got, err := found(kept)
+		t.Logf("%s: %d ms, %d tests", e.what, time.Since(start).Milliseconds(), len(got))
 		if (err == nil) != (no == nil) || err != nil && !errors.As(err, new(unlisted)) {
 			t.Errorf("%s: %v; with no memory: %v", e.what, err, no)
 		}
@@ -251,6 +332,9 @@ func TestRealARowOfEditsMissesNoTest(t *testing.T) {
 			t.Errorf("%s touches no test: the row says nothing", e.what)
 		}
 		met += len(want)
+		if len(got) > len(want) {
+			t.Errorf("%s: the hook finds %d tests, %d without memory", e.what, len(got), len(want))
+		}
 		for _, id := range want {
 			if !slices.Contains(got, id) {
 				t.Errorf("%s: the hook misses %s (%d found, %d without memory)", e.what, id, len(got), len(want))
