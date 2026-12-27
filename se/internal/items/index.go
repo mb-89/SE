@@ -189,6 +189,19 @@ func join(a, b string) string {
 	return a + "; " + b
 }
 
+// Of gives the index of the files ps alone, as they stand in tree: for a checkout that no hub follows. Nothing is saved.
+func Of(tree sio.Files, ps []string) (*Index, error) {
+	x, c := newIndex(), &client{o: Options{Tree: tree}}
+	x.names(ps)
+	for _, p := range slices.Sorted(maps.Keys(markdownOf(ps))) {
+		if err := c.fromTree(x, p); err != nil {
+			return nil, err
+		}
+	}
+	x.derive()
+	return x, nil
+}
+
 // client asks vc/read and reads the working tree for one start.
 type client struct{ o Options }
 

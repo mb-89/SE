@@ -31,6 +31,7 @@ type checkRun struct {
 	known map[string]bool     // those that the project holds
 	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
 	index error               // why the index did not answer; nil: it did
+	own   *items.Index        // the index of a checkout that no hub follows; nil: the hub is asked
 	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
 	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
 	stale map[string]bool     // the I/O modules that were asked for, by name: whether the suite of each is stale
@@ -211,7 +212,7 @@ func (t *checkRun) look(ids []string) {
 		if t.index != nil {
 			return
 		}
-		known, twice, err := items.AskIDs(t.x.Hub, ModuleName, part)
+		known, twice, err := t.ask(part)
 		if err != nil {
 			t.index = t.noIndex(err)
 			return
@@ -223,6 +224,23 @@ func (t *checkRun) look(ids []string) {
 			t.twice[id] = ps
 		}
 	}
+}
+
+// ask asks the index which of ids the project holds, and which two items name.
+func (t *checkRun) ask(ids []string) (known []string, twice map[string][]string, err error) {
+	if t.own != nil {
+		known, twice = t.own.Known(ids)
+		return known, twice, nil
+	}
+	return items.AskIDs(t.x.Hub, ModuleName, ids)
+}
+
+// items asks the index how many items the project holds.
+func (t *checkRun) items() (int, error) {
+	if t.own != nil {
+		return t.own.Items(), nil
+	}
+	return items.AskItems(t.x.Hub, ModuleName)
 }
 
 // noIndex is the missing input of a rule that asked the item index and got err.
@@ -273,7 +291,7 @@ func (t *checkRun) anItem(rule string) (some, ok bool) {
 	}
 	if t.some == nil {
 		if t.index == nil {
-			n, err := items.AskItems(t.x.Hub, ModuleName)
+			n, err := t.items()
 			if err == nil {
 				some = n > 0
 				t.some = &some

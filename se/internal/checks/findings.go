@@ -14,6 +14,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/items"
 	"se/internal/msg"
 	"se/internal/state"
 )
@@ -170,9 +171,34 @@ func sure(x sio.IO, run func() (Result, error), counts func(rule string) bool) (
 
 // Release checks the files, all of the tree, for a release: at the levels of the project, and with every rule that is on.
 func Release(x sio.IO, files []string) error {
-	in := state.Read(x, Settings(), "")
-	_, err := sure(x, func() (Result, error) { return Whole(x, "", files) }, func(id string) bool { l, on := level(in, id, ""); return on && l != "info" })
+	_, err := sure(x, func() (Result, error) { return Whole(x, "", files) }, stops(x))
 	return err
+}
+
+// stops says of a rule whether its finding stops a release: at the levels of the project it is on and is no information.
+func stops(x sio.IO) func(rule string) bool {
+	in := state.Read(x, Settings(), "")
+	return func(id string) bool { l, on := level(in, id, ""); return on && l != "info" }
+}
+
+// Copied is Release for a checkout x of the files that no hub follows. It gives the findings, and keeps none.
+func Copied(x sio.IO, files []string) ([]Finding, error) {
+	x.Hub = nil
+	ids, err := items.Of(x.Files, files)
+	if err != nil {
+		return nil, err
+	}
+	res, err := sure(x, func() (Result, error) {
+		t := newRun(x)
+		t.own = ids
+		res, err := t.checkAll("", files, true)
+		if err == nil && t.se() {
+			_, err = t.looked("", &res)
+		}
+		return res, err
+	}, stops(x))
+	res.fold()
+	return res.Found, err
 }
 
 // Blocking runs the rules on the changed files at the levels in force (the prose rules too: a person may raise

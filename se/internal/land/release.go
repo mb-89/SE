@@ -27,7 +27,7 @@ import (
 )
 
 // Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
+func Settings() map[string]any { return map[string]any{"release.branch": "release", CopyKey: "on"} }
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
@@ -159,7 +159,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := checks.Release(x, files); err != nil {
 		return stopped(err, "check the release tree")
 	}
-	suite, err := testsel.All(x, files, tip)
+	ran, err := suite(x, schema, files, tip)
 	if err != nil {
 		return stopped(err, "run the release suite")
 	}
@@ -176,7 +176,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			found = append(found, api.Closed(f.Rule, f.Path))
 		}
 	}
-	if err := checks.Apply(x, append(found, suite.Found...)); err != nil {
+	if err := checks.Apply(x, append(found, ran.Found...)); err != nil {
 		return cli.Fail(errid.ChecksFindings, "cannot keep the findings of the settings ("+err.Error()+")", "se release again")
 	}
 	if o, err = checks.Open(x); err != nil {
@@ -186,25 +186,29 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
 		return f.Severity == "info" || own
 	})
+	open = ran.also(open)
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")
 	}
 	version, kind := nextVersion(last, since)
-	items := report(version, kind, branch, since, suite, settings, risks, open)
+	items := report(version, kind, branch, since, ran.Outcome, settings, risks, open)
 	if x.OS != nil { // the operating system the suites ran on (F40)
 		if name, _, err := x.OS.Name(); err == nil {
 			items = append(items, "tested on: "+name)
 		}
 	}
+	if ran.inPlace != "" {
+		items = append(items, ran.inPlace)
+	}
 	if len(drafts) > 0 {
 		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
 	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
-	if a := refuseRelease(open, suite); a.Kind != cli.Done {
+	if a := refuseRelease(open, ran); a.Kind != cli.Done {
 		return a
 	}
-	a := testsel.Tell(cli.Result(""), suite)
+	a := testsel.Tell(cli.Result(""), ran.Outcome)
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
 	}
@@ -538,7 +542,7 @@ func orNone(items []string, sep string) string {
 
 // refuseRelease refuses a release with open findings, or a suite that failed or did not end, else answers Done. Failed suite-only tests
 // are logged as suite-only=<ids> on either refusal, so the next se retro is an overhaul (C32 use 5, F25).
-func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
+func refuseRelease(open []checks.Finding, suite ran) cli.Answer {
 	var a cli.Answer
 	ids := suite.FailedIDs()
 	switch {
@@ -546,17 +550,20 @@ func refuseRelease(open []checks.Finding, suite testsel.Outcome) cli.Answer {
 		a = cli.Refuse(errid.LandReleaseFindings, findingsCause(open), strings.Join(remedies(open), "; ")+"; then se release").Log(fmt.Sprintf("findings=%d", len(open)))
 	case len(ids) > 0:
 		a = cli.Refuse(errid.TestselRed, fmt.Sprintf("the release suite failed: %d of %d tests (%s)", len(ids), suite.Selected, testsel.Brief(ids)),
-			"make them pass on a work branch, se push, then se release")
+			"make them pass on a work branch, se push, then se release"+suite.missing)
 	case len(suite.OverTime) > 0:
 		a = cli.Refuse(errid.TestselStopped, "the release suite did not end: "+strings.Join(suite.OverTime, "; "), testsel.OverTimeRemedy+"; then se release")
 	case len(suite.Unknown) == 1:
 		a = cli.Refuse(errid.LandReleaseFailed, suite.Unknown[0].Cause, suite.Unknown[0].Remedy+", then se release")
+		if suite.RedCommand {
+			a.Note.Remedy += suite.missing
+		}
 	case len(suite.Unknown) > 0:
 		a = cli.RefuseAll(errid.LandReleaseFailed, "stop the release", "fix each one below, then se release", suite.Unknown)
 	default:
 		return cli.Result("")
 	}
-	if only := suiteOnlyFailed(suite); len(only) > 0 {
+	if only := suiteOnlyFailed(suite.Outcome); len(only) > 0 {
 		a = a.Log("suite-only=" + strings.Join(only, ","))
 	}
 	return a

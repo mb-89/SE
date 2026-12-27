@@ -16,6 +16,9 @@ parameters:
   - key: release.branch
     schema: 'string | *"release"'
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+  - key: release.copy
+    schema: '"off" | *"on"'
+    help: whether the tests of a release run in a clean copy of the commit, without what Git ignores and what nobody committed. off runs them in your folder, for a project that needs files there which Git does not have; the report of the release then names these files (a project setting)
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)

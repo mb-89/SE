@@ -231,6 +231,13 @@
   "Why": ""
  },
  {
+  "Key": "release.copy",
+  "Value": "on",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "rule.cfg-001.level",
   "Value": "warning",
   "Source": "default",

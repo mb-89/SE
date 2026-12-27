@@ -199,6 +199,12 @@
   v: 1
   value: release
 - by: se
+  key: release.copy
+  source: default
+  type: settings
+  v: 1
+  value: "on"
+- by: se
   key: rule.cfg-001.level
   source: default
   type: settings
