@@ -44,7 +44,7 @@ func startSentinel(mem *files.Memory, env map[string]string, top string, h sio.H
 	x.VCS = g
 	e, err := app.Sentinel(p, nil, func(cwd string) (sio.IO, func()) {
 		y := x
-		y.Dir = cwd
+		y.Dir, y.Files = cwd, glance(x.Files)
 		return y, func() {}
 	})
 	if err != nil {

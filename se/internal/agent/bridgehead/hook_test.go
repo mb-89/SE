@@ -224,7 +224,7 @@ func TestUnderTheBudget(t *testing.T) {
 // allowingBus gives a hub whose guard/check allows every action.
 func allowingBus(t *testing.T) sio.Hub {
 	t.Helper()
-	h, b := static(t, Wait)
+	h, b := static(t, 2*time.Second)
 	p, err := b.Port("process")
 	if err != nil {
 		t.Fatal(err)
@@ -239,7 +239,7 @@ func allowingBus(t *testing.T) sio.Hub {
 // in silence: the agent and the person read that nobody checked it. No responder of guard/check, a refusal of the ask,
 // and a workspace that does not open are alike.
 func TestSentinelDownPassesAndSaysSo(t *testing.T) {
-	h, _ := static(t, Wait)
+	h, _ := static(t, 2*time.Second)
 	f := fakehub.New(t, Instance)
 	f.Script(fakehub.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
 	for _, c := range []struct {
@@ -286,7 +286,7 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	stuck := Bridge{Clock: due{c}, Missed: missed, At: func(string) (Place, bool) { <-never; return Place{}, false }}
 	broken := Bridge{Missed: missed, At: func(string) (Place, bool) { panic("planted") }}
 	tool := pre("Bash", map[string]any{"command": "git push -f"})
-	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 1.8s")
+	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 1m10s")
 	saysUnchecked(t, "broken", broken.Route("claude", tool, noHeader), "planted")
 	end := []byte(`{"session_id":"s-1","hook_event_name":"SessionEnd","reason":"exit"}`)
 	if got := string(broken.Route("claude", end, noHeader)); got != "{}" {

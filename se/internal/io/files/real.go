@@ -29,7 +29,8 @@ type Real struct {
 	Clock sio.Clock
 	// Memory is what the process remembers of the files that it read; nil: nothing.
 	Memory  *Memory
-	patient bool // Patient made it
+	patient bool    // Patient made it
+	seen    *glance // Glance made it; nil: each path is resolved anew
 	// Private makes folders (privateFolder) and files that only the user reads: the hub's runtime folder, which holds
 	// tokens. Else folders get mode 0755 and files 0644.
 	Private bool
@@ -61,6 +62,9 @@ func (r Real) rules() Rules {
 		}
 	}
 	r.Rules.real = realPath
+	if r.seen != nil {
+		r.Rules.real = r.seen.real
+	}
 	return r.Rules
 }
 
@@ -126,12 +130,16 @@ func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, 
 
 // Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by the mark in its se.yaml.
 func (r Real) Holder(p string) (sio.Holder, bool) {
-	return r.rules().holder(p, func(dir string) (bool, bool) {
+	at := func(dir string) (bool, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
 		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir), Memory: r.Memory})
-	})
+	}
+	if r.seen != nil {
+		return r.rules().holder(p, func(dir string) (bool, bool) { return r.seen.top(dir, at) })
+	}
+	return r.rules().holder(p, at)
 }
 
 func (r Real) Read(p string) ([]byte, error) {

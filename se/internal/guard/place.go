@@ -20,6 +20,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if at.Files == nil {
 		return nil
 	}
+	at.Harness = &onceHarness{Harness: at.Harness}
 	rel := func(t string) (string, bool) {
 		p, err := at.Files.Rel(at.Path(t))
 		return p, err == nil
@@ -57,7 +58,12 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 			out = append(out, line.Entry{Rule: home, Cause: cause, Remedy: remedy})
 		}
 	}
+	done := map[string]bool{}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
+		if done[t] {
+			continue
+		}
+		done[t] = true
 		if x := e.outside(at, at.Path(t)); x != nil {
 			out = append(out, *x)
 		}
@@ -70,6 +76,22 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	}
 	return out
 }
+
+// onceHarness is the harness of one check: it reads the settings of the harness once, however many files the line names.
+type onceHarness struct {
+	sio.Harness
+	folders, work []string
+	known         bool
+}
+
+func (h *onceHarness) look(env map[string]string) {
+	if !h.known {
+		h.folders, h.work, h.known = h.Harness.Folders(env), h.Harness.WorkFolders(env), true
+	}
+}
+
+func (h *onceHarness) Folders(env map[string]string) []string     { h.look(env); return h.folders }
+func (h *onceHarness) WorkFolders(env map[string]string) []string { h.look(env); return h.work }
 
 // outside judges a write of the file abs outside the repository; nil: it passes. The repository that holds abs judges
 // it (#2943): an SE project by the same guarded paths, as its own guard does; any other repository lets it through, as

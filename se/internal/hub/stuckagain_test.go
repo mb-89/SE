@@ -238,14 +238,21 @@ func TestTheGuardGetsItsNewStartWithinAMinute(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, want := range map[string]time.Duration{"guard/check": faultWindow, "checks/run": againAfter, "vc/read": againAfter} {
-		if got := againWithin(stuckAfter(names[name])); got != want {
+		if got := againWithin(names[name]); got != want {
 			t.Errorf("%s: the starts of %s count; want %s", name, got, want)
 		}
 	}
 	now := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 	guard := stuck{part: "guard/check@a", why: "it is stuck", again: faultWindow}
 	var env []string
-	for at := time.Duration(0); at < againAfter; at += 4 * time.Second { // it hangs in each hub: 3 s until it counts, and a start
+	for at := time.Duration(0); at < againAfter; at += stuckAfter(names["guard/check"]) + time.Second { // it hangs in each hub until it counts, and a start
+		next, ok := StuckEnv(env, guard, now.Add(at))
+		if env = next; !ok {
+			t.Fatalf("after %s: no new start of a guard that hangs at each call, so each call is refused", at)
+		}
+	}
+	env = nil
+	for at := time.Duration(0); at < againAfter; at += 4 * time.Second { // it counts as stuck much earlier
 		if next, ok := StuckEnv(env, guard, now.Add(at)); ok {
 			env = next
 		} else if _, ok := StuckEnv(env, guard, now.Add(at+faultWindow)); !ok {

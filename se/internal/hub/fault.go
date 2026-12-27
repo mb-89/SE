@@ -28,10 +28,11 @@ const stuckWait = 30 * time.Second
 // a part can answer short asks and hang at the long work each time.
 const againAfter = time.Hour
 
-// againWithin gives the time in which the new starts for a stuck part with this limit are counted. The hour is for work that can be long. A part
-// whose contract gives it less, as the guard, begins none: its hang must heal within a minute, for until then each call passes unchecked.
-func againWithin(limit time.Duration) time.Duration {
-	if limit < stuckWait {
+// againWithin gives the time in which the new starts for the stuck responder of n are counted. The hour is for work that can be long. A part
+// whose contract gives it less time of its own (stuck), as the guard, begins none: its hang must heal within a minute, for until then each
+// call is refused, also the ones that would repair SE. How long its callers wait says nothing about that.
+func againWithin(n msg.Name) time.Duration {
+	if n.Stuck > 0 && n.Stuck < stuckWait {
 		return faultWindow
 	}
 	return againAfter
@@ -56,7 +57,7 @@ func (b *Bus) tend(name string, n msg.Name, fn func()) error {
 				select {
 				case <-done: // it came back at the same moment, as after a pause of the machine
 				default:
-					b.o.Fault(Fault{Name: name, Stuck: true, Again: againWithin(limit), Back: done, Cause: "it did not come back within " + limit.String()})
+					b.o.Fault(Fault{Name: name, Stuck: true, Again: againWithin(n), Back: done, Cause: "it did not come back within " + limit.String()})
 				}
 			}
 		}()

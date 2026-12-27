@@ -654,8 +654,12 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 			cause = "the responder of " + name + " did not answer: " + err.Error() + "; it may still do the request"
 			first = "look whether the change is there; if not, "
 		}
-		return nil, refused(errid.HubUnanswered, cause, lead.Instance+" answers "+name+" while se runs",
+		no := refused(errid.HubUnanswered, cause, lead.Instance+" answers "+name+" while se runs",
 			first+"run the command again; if it fails again, run RUNME setup install, which starts a new hub")
+		if errors.Is(err, ErrNoResponders) {
+			return nil, no
+		}
+		return nil, sio.Silent{Err: no}
 	}
 	return p.b.reply(name, n.Answers, raw)
 }

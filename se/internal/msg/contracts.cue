@@ -562,7 +562,8 @@ package msg
 	asks:      "action"
 	answers:   "verdict"
 	does:      "the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts"
-	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
+	wait:      60 // a tool call waits for its check, however long the line is; what takes a minute hangs, and the call is refused
+	stuck:     3
 	assume:    #Action
 	guarantee: #Verdict
 }

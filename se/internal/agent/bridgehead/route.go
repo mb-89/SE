@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"se/internal/agent"
@@ -58,6 +59,9 @@ type Place struct {
 	Work func(ev sio.Event, env map[string]string) sio.Answer
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
+	// Asked hears that the sentinel gets the call; nil: nobody listens. The route sets it: a call whose check began does not pass
+	// without the verdict.
+	Asked func()
 }
 
 // project says whether the place is an SE project, whose calls the sentinel judges (C13).
@@ -72,8 +76,8 @@ type Bridge struct {
 	}
 	// At gives the place of the workspace that holds the folder cwd; false: no workspace of the hub (H9).
 	At func(cwd string) (Place, bool)
-	// Holder gives the repository that holds a path; nil: each call is of the session's folder.
-	Holder func(abs string) (sio.Holder, bool)
+	// Holder gives, for one call, what says which repository holds a path; nil: each call is of the session's folder.
+	Holder func() func(abs string) (sio.Holder, bool)
 	// Session tells the daemon that the harness session id is open (true) or ended (false) (HUB1.11); nil: nobody
 	// listens.
 	Session func(id string, open bool)
@@ -89,13 +93,22 @@ type Bridge struct {
 // pass gives the default answer: the call goes on.
 func pass() []byte { return []byte(`{}`) }
 
+// checkWait is how long a tool call waits for the route: more than its check may take (the wait of guard/check in contracts.cue, a
+// minute), and far less than the harness waits, for that lets the call pass in silence.
+const checkWait = 70 * time.Second
+
 // answerWait is how long a hook waits for the route: a little less than the harness waits for the answer
 // (localdoor.Wait, AB1.5 H14), so that it always gets one that says what happened. The work goes on after it.
-func answerWait(event string) time.Duration { return localdoor.Wait(event) - 200*time.Millisecond }
+func answerWait(event string) time.Duration {
+	if event == "PreToolUse" {
+		return checkWait
+	}
+	return localdoor.Wait(event) - 200*time.Millisecond
+}
 
-// Route answers one hook post of the harness (route). A tool call whose answer does not come, because something in
-// the daemon is stuck or breaks, passes, and its answer says that nobody checked it. Such a call counts once, also when
-// the late route ends with no verdict after the answer.
+// Route answers one hook post of the harness (route). A tool call whose answer does not come is refused when its check began (hung).
+// Before that something else in the daemon is stuck or breaks, which no new start heals: the call passes, so that the agent can repair
+// SE, and its answer says that nobody checked it. Such a call counts once, also when the late route ends with no verdict after the answer.
 func (b Bridge) Route(harness string, body []byte, header func(key string) string) []byte {
 	event := localdoor.Event(body)
 	var late <-chan time.Time
@@ -108,9 +121,10 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 	}
 	got := make(chan result, 1)
 	missed := sync.OnceFunc(func() { b.Missed.add(1) })
+	var asked atomic.Bool
 	go func() {
 		var r result
-		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed) })
+		r.broke = module.Caught(func() { r.answer = b.route(harness, body, header, missed, func() { asked.Store(true) }) })
 		got <- r
 	}()
 	cause := "no answer within " + answerWait(event).String()
@@ -121,6 +135,10 @@ func (b Bridge) Route(harness string, body []byte, header func(key string) strin
 		}
 		cause = r.broke.Error()
 	case <-late:
+		if asked.Load() && event == "PreToolUse" {
+			code, out, errs := harnessio.Real{}.Answer(hung("pre-tool", cause))
+			return httpForm(event, code, out, errs)
+		}
 	}
 	if harness != "claude" {
 		return pass()
@@ -172,9 +190,25 @@ func unfinished(event, cause string, body []byte) sio.Answer {
 // (hub.PartWait), so all of them end before the time of a typed command does.
 const openTries = 5
 
+// checkTries is openTries for a tool call: it waits for a project that still opens as for its check, a minute.
+const checkTries = 40
+
+// open is At for the call of an SE project, which waits while the project still opens.
+func (b Bridge) open(cwd string) (Place, bool) {
+	p, ok := b.At(cwd)
+	if !ok || p.Hub != nil || !p.project() {
+		return p, ok
+	}
+	for tries := checkTries; ok && p.Hub == nil && tries > 0; tries-- {
+		p, ok = b.At(cwd)
+	}
+	return p, ok
+}
+
 // route answers one hook post of the harness: {} unless the filter table catches the event and SE answers.
-// Only Claude Code's dialect is read today; another harness passes. missed counts the call as one with no verdict.
-func (b Bridge) route(harness string, body []byte, header func(key string) string, missed func()) []byte {
+// Only Claude Code's dialect is read today; another harness passes. missed counts the call as one with no verdict; asked
+// hears that its check began.
+func (b Bridge) route(harness string, body []byte, header func(key string) string, missed, asked func()) []byte {
 	if harness != "claude" {
 		return pass()
 	}
@@ -198,7 +232,11 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	if b.Seen != nil && m.Cwd != "" {
 		go b.Seen(m.Hook, m.Cwd)
 	}
-	p, ok := b.At(m.Cwd)
+	at := b.At
+	if m.Hook == "PreToolUse" {
+		at = b.open
+	}
+	p, ok := at(m.Cwd)
 	if m.Hook == "SessionStart" || m.Hook == "UserPromptExpansion" && typed.Ours(m.Command) {
 		// At waits as long as a prompt can. These two have more time, and their answer comes from the hub.
 		for tries := openTries; ok && p.Hub == nil && tries > 0; tries-- {
@@ -246,7 +284,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	}
 	code, out, errs := 0, "", ""
 	for _, q := range places {
-		q.Missed = missed
+		q.Missed, q.Asked = missed, asked
 		c, o, e := RunAt(body, env, q)
 		if code, out, errs = c, both(out, o), e; code == 2 {
 			break // one that refuses is enough
@@ -267,6 +305,7 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	if b.Holder == nil || ev.Kind != "pre-tool" && ev.Kind != "post-tool" {
 		return []Place{p}
 	}
+	kind := ev.Kind
 	ev.Kind = "pre-tool"
 	a, ok := Action(ev)
 	if !ok {
@@ -275,12 +314,17 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 	var out []Place
 	var tops []string
 	own := false
+	holder, isProject, done := b.Holder(), sync.OnceValue(p.project), map[string]bool{} // a line can name thousands of files
 	for _, abs := range guard.Where(a, env) {
-		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && p.project() { // no look at the disk
+		if done[abs] {
+			continue
+		}
+		done[abs] = true
+		if p.Top != "" && strings.HasPrefix(abs+"/", p.Top+"/") && isProject() { // no look at the disk
 			own = true
 			continue
 		}
-		h, ok := b.Holder(abs)
+		h, ok := holder(abs)
 		if !ok || !h.SE || h.Top == p.Top {
 			own = true
 			continue
@@ -289,7 +333,11 @@ func (b Bridge) places(ev sio.Event, env map[string]string, p Place) []Place {
 			continue
 		}
 		tops = append(tops, h.Top)
-		switch q, ok := b.At(h.Top); {
+		at := b.At
+		if kind == "pre-tool" {
+			at = b.open
+		}
+		switch q, ok := at(h.Top); {
 		case ok && q.Top != "" && q.Top == p.Top: // the session's own project: Windows and git can write its name in two ways
 			own = true
 		case ok:

@@ -27,7 +27,8 @@ type Part = module.Part
 // Host is what the daemon offers a part: the module SDK's Host (MOD1.9.2 H1).
 type Host = module.Host
 
-// PartWait is how long a part's call waits for its answer: under the 2 s timeout of a hook (AB1.5 H14).
+// PartWait is how long a part's call waits for its answer: under the 2 s timeout of a hook (AB1.5 H14). A request with a wait of its
+// own in contracts.cue waits that long: the check of a tool call does.
 const PartWait = 1500 * time.Millisecond
 
 // MachineFindings is the value of the daemon's machine findings in each workspace (HUB1.9): a member of the

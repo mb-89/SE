@@ -53,7 +53,8 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(nil, sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
+		anywhere := disk(h.Memory, env, "")
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: func() func(string) (sio.Holder, bool) { return glance(anywhere).Holder }, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -162,6 +163,14 @@ func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
 		Clock: clock.Real{}, Memory: mem}
+}
+
+// glance gives fs for the check of one tool call, which asks the disk once for each path (files.Real.Glance).
+func glance(fs sio.Files) sio.Files {
+	if r, ok := fs.(files.Real); ok {
+		return r.Glance()
+	}
+	return fs
 }
 
 // envOS is the operating system with the environment env, the one SE was given.

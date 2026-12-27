@@ -1,6 +1,7 @@
 package hub
 
 import (
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -125,14 +126,14 @@ func TestAPanicOfAResponderIsARefusal(t *testing.T) {
 	}
 }
 
-// A responder that does not come back is told as stuck once its limit is over, and not before: the guard after 3 s,
-// for a hook waits 2 s, any other name after 30 s more than its callers wait.
+// A responder that does not come back is told as stuck once its limit is over, and not before: the guard 3 s after the
+// minute that a tool call waits for it, any other name after 30 s more than its callers wait.
 func TestAStuckResponderIsTold(t *testing.T) {
 	names, err := embedded(t).Checker.Names()
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, want := range map[string]time.Duration{"guard/check": 3 * time.Second, "ids/take": 30 * time.Second,
+	for name, want := range map[string]time.Duration{"guard/check": 63 * time.Second, "ids/take": 30 * time.Second,
 		"retro/run": 10*time.Minute + 30*time.Second} {
 		if got := stuckAfter(names[name]); got != want {
 			t.Errorf("%s is stuck after %s; want %s", name, got, want)
@@ -282,8 +283,8 @@ func TestTheAsksOfAStuckPartEndWithItsBus(t *testing.T) {
 	p.drop([]stuck{{workspace: "a", back: never}})
 	select {
 	case err := <-got:
-		if err == nil {
-			t.Error("the stuck part answered")
+		if err == nil || !errors.As(err, new(sio.Silent)) {
+			t.Errorf("%v; want the error of an ask that was taken and not answered: a tool call must not pass with it", err)
 		}
 	case <-time.After(5 * time.Second): // a hang guard only
 		t.Error("the ask still waits for the stuck part")

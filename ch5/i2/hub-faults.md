@@ -45,7 +45,7 @@ module host serves. Such an ask got "no responder" at once.
   responder of each name. That was the whole cause of fault a.
 - **Responders and watchers.** The hub's bus catches a panic of a responder and refuses that one ask. It measures how
   long each takes. A part is stuck only after the `wait` that its contract declares, and then 30 s more. The field
-  `stuck` in `contracts.cue` replaces the 30 s: `guard/check` has 3 s. So a retro of 10 minutes is never stuck.
+  `stuck` in `contracts.cue` replaces the 30 s: `guard/check` has a `wait` of 60 s and then 3 s. So a retro of 10 minutes is never stuck.
 - **Stuck.** Go cannot end a goroutine, so the process ends. A part of the module host ends that host. A part of the
   daemon ends the daemon, which hands over to a new one.
   Work that takes longer than the limit looks stuck too, and a new process begins it from the start. So the same part ends
@@ -61,7 +61,9 @@ module host serves. Such an ask got "no responder" at once.
 - **Crash of the hub.** The module host outlives it for a moment and starts it again, at most three times a minute.
   So Windows has no job object any more, which DEC-U46 asked for: a module ends when its connection closes, on each system.
   When a client started a hub first, the hub of the module host tells that one why, and what was open, and then ends.
-- **The hook.** Each tool call gets an answer within 1.8 s, whatever in the daemon hangs or breaks.
+- **The hook.** A tool call waits until its check is done (#3030: "No timeout"). A check that does not come back in a minute
+  is refused, and the hub starts again. When something else in the daemon hangs, the call passes after 70 s, and its answer
+  says that nobody checked it. The check of a usual line takes less than a millisecond, and a test holds that number.
 - **Told.** The findings are `hub.part.panic`, `hub.part.stuck`, `hub.module.down` and `hub.again`. A critical one means
   that something does not serve now; it becomes a warning when the module host serves again.
 - **The queue.** A request to GitHub now ends after 30 s. A hanging one kept `work/packages` old for good.

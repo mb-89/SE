@@ -39,3 +39,12 @@ func (v Value) Need(remedy string) error {
 	}
 	return NotChecked{Input: v.Name, Remedy: remedy}
 }
+
+// Silent is the error of an ask that a part of SE took and did not answer: its time ended, or the hub ended meanwhile. An ask that
+// nobody takes, or that is refused, has another error.
+type Silent struct{ Err error }
+
+func (s Silent) Error() string { return s.Err.Error() }
+
+// Unwrap gives the refusal that the caller shows.
+func (s Silent) Unwrap() error { return s.Err }
