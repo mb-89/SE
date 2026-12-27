@@ -23,6 +23,7 @@ func oldHelp() map[string]string {
 		"correct":     "keep the person's correction: se correct <words>",
 		"explain":     "explain what guidance was loaded and why",
 		"findings":    "list the open findings: se findings --open",
+		"lsp":         "show SE's findings in an editor, which starts it as a language server (se help lsp): se lsp",
 		"mcp":         "serve the agent tools to the agent over MCP on stdin and stdout",
 		"mode":        "say whether this is an SE project",
 		"raid":        "add or close an entry of the RAID register docs/raid.md: se raid add <risk|assumption|issue|dependency> <entry> [--p 1-5 --i 1-5] [--tripwire <sign>] | close <id> --reason <why>",
