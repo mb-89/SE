@@ -6,7 +6,7 @@ element: Benchmark
 serves: ["F55.e"]
 blocked_by: ["#2632"]
 where: ["se/tools/benchmark/", "se/internal/errid/ids_gen.go", "se/internal/msg/kit/fixtures/"]
-refs: ["#2632: the stop on a fault, where this stood until 27 December", "#2986: its OP7 asked the question below", "commit fe4dbc707: this part, built once and taken out again on provisional/BM1.3"]
+refs: ["#2632: the stop on a fault, where this stood until 27 December", "#2986: its OP7 asked the question below", "commit fe4dbc707: this part, built once and taken out again on the trial branch"]
 corrects:
 inherited: ["OP7 of #2986: must the benchmark still run with the hub off?"]
 guidance: [work agent, Go code]
@@ -31,7 +31,7 @@ estimate_min: 60
 
 The hub is the part of SE that runs in the background. F55.e says: "While the hub can be switched off (DEC17), each run also runs its tasks with the hub off." So the benchmark would show what the hub brings.
 
-The person decided since then that the hub stays. So first comes one question to them: must the benchmark still run with the hub off? My proposal is no. Then F55.e goes, and this issue closes. With a yes, the design is there: it stands in version v4 of #2632, and it was built once (`fe4dbc707`).
+The person decided since then that the hub stays. So first comes one question to them: must the benchmark still run with the hub off? My proposal is no. Then F55.e goes, and this issue closes. With a yes, the design is there: it stands in version v4 of #2632, in the history of that issue on GitHub from before 27 December. It was built once (`fe4dbc707`).
 
 The person also asked on 21 December: "why is the hub off with workers". The answer: it is not. The switch belongs to the whole run and not to one worker.
 
