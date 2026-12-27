@@ -256,3 +256,11 @@ New:
 ~~~~
 the options `--decided` and `--yes` of `se <step>`, and `--yes` alone of `se gate-<n>`; the line `SE-Blessed-By: words` in a commit;
 ~~~~
+
+## 20. What to take, new 6
+
+Behind the line that begins with `5. Generate the lists that follow the settings`, new:
+
+~~~~
+6. From `60c38334` only the bullet in `se/internal/agent/agents/se.md` and the changed answer in `se/internal/app/target.go`: from chapter 5 on the agent fills in the form of a step itself, and asks only what the project does not answer (q29, sent here by #2521). What a form lacks becomes a note, `se note "form <name>: <what it lacks>"`. That such a note waits for the retro comes with #2516.
+~~~~
