@@ -290,7 +290,13 @@ func (m *memory) setup(c *Case, step string, v any) error {
 				pkgs[k] = strs(x)
 			}
 		}
-		m.releases = releases.NewFake(strs(r["se"]), pkgs)
+		f := releases.NewFake(strs(r["se"]), pkgs)
+		for k := range pkgs {
+			if v, err := f.Package(k); err == nil {
+				m.os.Offers[k] = v // an install names no version, so the package manager has the newest too
+			}
+		}
+		m.releases = f
 	default:
 		return fmt.Errorf("unknown setup step %q", step)
 	}
