@@ -38,7 +38,7 @@ func handover(t *testing.T, f *Fake, ws string) {
 }
 
 // A command that works while a new daemon takes over goes on with it: its reads, its writes, its changes of a set
-// that began in the old hub, its watches, its own responders, its asks and its claims (C10).
+// that began in the old hub, its watches, its asks and its claims (C10).
 func TestACommandOutlastsItsHub(t *testing.T) {
 	f, c := fakeMachine()
 	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
@@ -52,9 +52,6 @@ func TestACommandOutlastsItsHub(t *testing.T) {
 	}
 	seen := 0
 	if _, err := portOf(t, b, "pages").Watch(findingsSet, func(sio.Value) { seen++ }); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-7K3MQ") }); err != nil {
 		t.Fatal(err)
 	}
 	claims := b.Claims("log")
@@ -73,6 +70,10 @@ func TestACommandOutlastsItsHub(t *testing.T) {
 	}
 	if seen == 0 {
 		t.Error("the watch does not hear the new hub")
+	}
+	next := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{}) // a part of the next daemon: only that answers
+	if _, err := portOf(t, next, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) { return line("REQ-7K3MQ") }); err != nil {
+		t.Fatal(err)
 	}
 	if ms, err := portOf(t, b, "agent").Call("ids/take", takeID()); err != nil || len(ms) != 1 {
 		t.Errorf("an ask after the handover: %v %v", ms, err)
@@ -136,10 +137,7 @@ func TestAnAskThatWasCutIsNotAskedTwice(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	other, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
+	other := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{Wait: time.Second})
 	n := 0
 	if _, err := portOf(t, other, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
 		n++
@@ -231,16 +229,11 @@ func TestAWatchThatDoesNotStartIsTriedAgain(t *testing.T) {
 	stop()
 }
 
-// A command that answers its own ask needs no hub for it: the end of the hub does not cut the ask.
+// A part of the daemon that answers an ask of the daemon needs no hub for it: the end of the hub does not cut the ask.
 func TestAnOwnAnswerOutlastsTheHub(t *testing.T) {
 	f, c := fakeMachine()
-	b, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Second})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(b.Close)
-	last := b.conn.(*lasting)
-	last.conn = cutConn{last.conn}
+	b := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{Wait: time.Second})
+	b.conn = cutConn{b.conn}
 	if _, err := portOf(t, b, "vc").Answer("ids/take", func(msg.Message) ([]msg.Message, error) {
 		f.Kill()
 		return line("REQ-7K3MQ")
@@ -261,11 +254,7 @@ func TestAnAskWaitsForAResponderThatStarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
-	other, err := Open(f, c, "ws-one", embedded(t), Options{Wait: time.Minute})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(other.Close)
+	other := ownBus(t, machine{m: f, c: c}, "ws-one", embedded(t), Options{Wait: time.Minute})
 	began := c.Now()
 	if _, err := portOf(t, b, "agent").Call("ids/take", takeID()); !strings.Contains(errText(err), "no responder answers ids/take") {
 		t.Errorf("an ask that nobody answers: %v", err)

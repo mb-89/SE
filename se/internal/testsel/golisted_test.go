@@ -35,7 +35,7 @@ func TestTheHookAfterAnEditKeepsTheGoList(t *testing.T) {
 		starts++
 		return sio.Result{Stdout: list}
 	})
-	port, err := x.Hub.Port(items.ModuleName)
+	port, err := busOf(t, x).Port(items.ModuleName)
 	if err != nil {
 		t.Fatal(err)
 	}

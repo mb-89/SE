@@ -41,7 +41,7 @@ func newBus(t *testing.T, r *rig) *bus {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := hub.Open(hub.NewFake(c), c, "test", contracts, hub.Options{Wait: time.Second})
+	b, err := hub.NewFake(c).Own(c, "test", contracts, hub.Options{Wait: time.Second})
 	if err != nil {
 		t.Fatal(err)
 	}

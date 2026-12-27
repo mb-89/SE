@@ -174,7 +174,24 @@ func (f *Fake) Dial(url, token string) (Conn, error) {
 	}
 	h.router.mu.Lock()
 	defer h.router.mu.Unlock()
-	return h.conn(acc), nil
+	c := h.conn(acc)
+	c.client = isWorkspace(acc)
+	return c, nil
+}
+
+// Own gives the bus of workspace as the parts of the daemon have it, on a connection of the hub's own: it answers
+// requests, which the bus of a client (Open) does not. It starts the hub when none runs, and ends with that hub.
+func (f *Fake) Own(c sio.Clock, workspace string, k Contracts, o Options) (*Bus, error) {
+	client, _, err := Start(f, c, workspace) // the hub makes the account at the register
+	if err != nil {
+		return nil, err
+	}
+	own := client.(*memConn).r
+	client.Close()
+	own.mu.Lock()
+	conn := own.conn(accountOf(workspace))
+	own.mu.Unlock()
+	return NewBus(conn, c, workspace, k, o)
 }
 
 // Supervise gives the supervisor of the hub that runs, as the daemon makes it: the hub's own connections, the

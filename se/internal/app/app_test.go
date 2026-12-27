@@ -79,23 +79,24 @@ func findingsOf(x sio.IO) string {
 func fakeHub(t *testing.T, c *clock.Fake) sio.Hub {
 	t.Helper()
 	m := hub.NewFake(c)
-	h := hub.NewLazy(func() (*hub.Bus, error) { return hub.Open(m, c, "test", fakehub.Contracts(t), hub.Options{}) })
+	h := hub.NewLazy(func() (*hub.Bus, error) { return fakehub.Open(t, m, c) })
 	t.Cleanup(h.Close)
-	machines.Store(h, machine{m, c})
+	machines.Store(h, machine{m: m, c: c})
 	return h
 }
 
 // machine is the fake machine of a test's hub, for the daemon's parts (daemon).
 type machine struct {
-	m *hub.Fake
-	c *clock.Fake
+	m   *hub.Fake
+	c   *clock.Fake
+	own *hub.Bus // the one bus of the daemon's parts; nil: each busOf opens one
 }
 
 // machines maps each test hub to its fake machine.
 var machines sync.Map
 
-// busOf gives the bus on which a test serves the daemon's parts: x's own hub when it stays open for the test, else, for a
-// hub that each command closes, a bus of their own on the same machine.
+// busOf gives the bus on which a test serves the daemon's parts: x.Hub is the bus of a command, which answers nothing, so
+// they have one of their own on the same machine. A hub of no fake machine here is such a bus already.
 func busOf(t *testing.T, x sio.IO) sio.Hub {
 	t.Helper()
 	v, ok := machines.Load(x.Hub)
@@ -103,7 +104,10 @@ func busOf(t *testing.T, x sio.IO) sio.Hub {
 		return x.Hub
 	}
 	mc := v.(machine)
-	own, err := hub.Open(mc.m, mc.c, "test", fakehub.Contracts(t), hub.Options{})
+	if mc.own != nil {
+		return mc.own
+	}
+	own, err := mc.m.Own(mc.c, "test", fakehub.Contracts(t), hub.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}

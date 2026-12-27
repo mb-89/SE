@@ -1,11 +1,11 @@
 package hub
 
 import (
-	"sync"
-
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strings"
+	"sync"
 
 	"se/internal/errid"
 	"se/internal/msg"
@@ -68,6 +68,9 @@ func accountOf(ws string) string {
 	h := sha256.Sum256([]byte(ws))
 	return "ws-" + hex.EncodeToString(h[:8])
 }
+
+// isWorkspace says whether account is the one of a workspace (accountOf).
+func isWorkspace(account string) bool { return strings.HasPrefix(account, "ws-") }
 
 // workspaceOf reads the workspace of an ask on hub.register; "" when it names none.
 func workspaceOf(ask []byte) string {

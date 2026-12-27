@@ -44,14 +44,7 @@ func newHostRig(t *testing.T) *hostRig {
 		return module.RunHost(p.Sys(), parts, p.Args[1:],
 			func(stand []byte) { h.orphan <- stand })
 	})
-	c, err := Embedded()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if h.bus, err = Open(h.f, h.c, Workspace(h.top), c, Options{Wait: time.Second}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(h.bus.Close)
+	h.bus = ownBus(t, machine{m: h.f, c: h.c}, Workspace(h.top), embedded(t), Options{Wait: time.Second})
 	conn, err := h.sup.c.Dial(ModuleAccount(module.HostName, hostVersion))
 	if err != nil {
 		t.Fatal(err)

@@ -106,11 +106,11 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		if err != nil {
 			return nil, err
 		}
-		return natsConn{nc: c}, nil
+		return newConn(c), nil
 	}
 	values := func(ws string) (Conn, error) { return into(accountOf(ws)) }
 	var stand Left // what the daemon has open at a handover
-	ph := &partHost{s: s, a: a, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
+	ph := &partHost{s: s, a: a, version: d.Version, buses: map[string]*Bus{}, again: make(chan stuck, 1), starts: starts{folder: d.Folder}}
 	defer func() { // after every part has ended, and before the server does
 		if d.Left != nil && HandsOver(end) {
 			dropClients(s) // the standing file is gone: they wait for the next hub, and write no value that is lost
@@ -159,6 +159,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		f := fwd.Load()
 		return f != nil && f.serves(ws, name)
 	}
+	ph.programs = sup.Answering
 	ph.endHost = func() { sup.End(module.HostName) }
 	defer sup.Stop() // before the server ends: every module stops with the hub (S14)
 	sup.Start()
@@ -184,9 +185,10 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 	if why := d.Env[WhyEnv]; why != "" {
 		again(why, known)
 	}
+	ph.starts.each(servicesPart)
 	ph.starts.each(ph.machine.starter) // first: every workspace gets the machine findings before a part sees it
 	defer ph.close()
-	if _, err := (natsConn{nc: nc}).answerEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
+	if _, err := newConn(nc).subscribeEach(registerSubject, func(ask []byte) []byte { // one that opens slowly holds no other
 		reply := ph.register(ask)
 		if reply != nil {
 			// A client's workspace opens with no hook (HUB1.9 F4), before the reply: the client's first ask finds
@@ -198,7 +200,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 		return err
 	}
 	there := func(top string) bool { _, err := d.Files(top, nil).List("."); return err == nil }
-	if _, err := (natsConn{nc: nc}).Subscribe(crashSubject, func(b []byte) []byte { // a client started this hub first
+	if _, err := newConn(nc).Subscribe(crashSubject, func(b []byte) []byte { // a client started this hub first
 		var k crash
 		if json.Unmarshal(b, &k) != nil {
 			return nil
@@ -234,7 +236,7 @@ func Serve(dir string, idle time.Duration, done <-chan struct{}, d Doors, record
 			return err
 		}
 		defer hc.Close()
-		f, err := newForward(natsConn{nc: hc}, host, d.ModuleHost[1:])
+		f, err := newForward(newConn(hc), host, d.ModuleHost[1:])
 		if err != nil {
 			return err
 		}
@@ -406,18 +408,22 @@ func (a *auth) Check(c server.ClientAuthentication) bool {
 	o := c.GetOpts()
 	t := o.Token
 	acc, ok := a.of(t)
+	var may *server.Permissions
+	if isWorkspace(acc) { // a client asks and does not answer: only the hub hears a request (HUB1.6 M10, MOD1 D15)
+		may = &server.Permissions{Subscribe: &server.SubjectPermission{Deny: []string{Requests}}}
+	}
 	if t == a.sys && a.sys != "" {
 		c.RegisterUser(&server.User{Username: "se-hub-sys", Account: a.srv.SystemAccount()})
 		return true
 	}
 	if own, found := strings.CutPrefix(o.Username, hubUser); found && o.Password == a.admin && own != "" {
-		acc, ok = own, true
+		acc, ok, may = own, true, nil
 	}
 	if !ok {
 		return false
 	}
 	account, _ := a.srv.LookupOrRegisterAccount(acc)
-	c.RegisterUser(&server.User{Username: acc, Account: account})
+	c.RegisterUser(&server.User{Username: acc, Account: account, Permissions: may})
 	return true
 }
 

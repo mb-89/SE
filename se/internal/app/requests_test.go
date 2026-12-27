@@ -14,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"se/internal/cli"
+	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/resolve"
@@ -67,14 +68,16 @@ func (p sentPort) Call(name string, ask msg.Message) ([]msg.Message, error) {
 	return p.HubPort.Call(name, ask)
 }
 
-// hostedAnswers answers the requests of the commands that a module of the module host answers, but those of work, which
-// the test's daemon runs: the parts have tests of their own, and TestRealOffersAnswer asks them in the module host.
+// hostedAnswers answers the requests of the commands that no part of the test's daemon answers: those of the modules of
+// the module host (but not of work, which the test's daemon runs) and the hub's own request, hub/services. They have tests
+// of their own. TestRealOffersAnswer asks them of a real daemon: there the module host answers for its modules, and the
+// daemon itself answers hub/services (hub.ServeServices).
 func hostedAnswers(t *testing.T, x sio.IO, ms []*resolve.Manifest) {
 	t.Helper()
 	b := busOf(t, x)
 	here := here(x, "cli")
 	for _, m := range ms {
-		if !m.Part || m.Element == work.ModuleName {
+		if !m.Part && m.Element != hub.ModuleName || m.Element == work.ModuleName {
 			continue
 		}
 		p, err := b.Port(m.Element)

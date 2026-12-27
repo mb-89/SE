@@ -15,6 +15,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nats-io/nats.go/micro"
+
 	sio "se/internal/io"
 )
 
@@ -65,6 +67,7 @@ type router struct {
 	subs    map[string][]*sub // account and subject -> subscriptions, in the order they came
 	wild    []*sub            // subscriptions with a wildcard
 	conns   []*memConn        // the open connections
+	ends    []*memEnd         // the endpoints of the micro services (HUB1.6)
 	buckets memBuckets        // the value buckets (HUB1.5)
 	disk    *memDisk          // the file storage: the fake machine keeps it across a stopped hub (LOG1.4 L6)
 	claims  *tally            // the claims of every account (HUB1.7)
@@ -143,6 +146,7 @@ func matches(pattern, subject string) bool {
 type memConn struct {
 	r       *router
 	account string
+	client  bool          // a client of a workspace: it hears no request
 	closed  bool          // guarded by r.mu
 	done    chan struct{} // closed with the connection
 }
@@ -190,8 +194,77 @@ func (c *memConn) Subscribe(subject string, fn func([]byte) []byte) (func(), err
 	return c.subscribe(subject, &sub{conn: c, fn: fn})
 }
 
-func (c *memConn) Answer(subject string, fn func([]byte) []byte) (func(), error) {
-	return c.subscribe(subject, &sub{conn: c, fn: fn, group: true})
+// AddService refuses a request of a workspace to a client, as the permissions of the real server do (HUB1.6 M10).
+func (c *memConn) AddService(e Endpoint, fn func([]byte) []byte) (func(), error) {
+	if c.client && matches(Requests, e.Subject) {
+		return nil, errNotHeard
+	}
+	stop, err := c.subscribe(e.Subject, &sub{conn: c, fn: fn, group: true})
+	if err != nil {
+		return nil, err
+	}
+	c.r.mu.Lock()
+	defer c.r.mu.Unlock()
+	i := slices.IndexFunc(c.r.ends, func(x *memEnd) bool { return x.conn == c && x.Service == e.Service && x.Subject == e.Subject })
+	if i < 0 {
+		i = len(c.r.ends)
+		c.r.ends = append(c.r.ends, &memEnd{conn: c})
+	}
+	end := c.r.ends[i]
+	end.Endpoint = e
+	end.running++
+	return func() {
+		stop()
+		c.r.mu.Lock()
+		defer c.r.mu.Unlock()
+		end.running--
+	}, nil
+}
+
+// memEnd is an endpoint of a micro service in memory. One whose responder stopped stays, as on the real hub.
+type memEnd struct {
+	Endpoint
+	conn    *memConn
+	running int // its responders
+}
+
+// Services gives what each micro service of the account says of itself, in the form of package micro.
+func (c *memConn) Services(kind string, got func([]byte)) (func(), error) {
+	if _, err := c.subs(""); err != nil {
+		return nil, err
+	}
+	type of struct {
+		conn *memConn
+		name string
+	}
+	infos, stats, order := map[of]*micro.Info{}, map[of]*micro.Stats{}, []of{}
+	c.r.mu.Lock()
+	for _, e := range c.r.ends {
+		if e.conn.account != c.account {
+			continue
+		}
+		k := of{e.conn, e.Service}
+		if infos[k] == nil {
+			id := micro.ServiceIdentity{Name: e.Service, ID: e.conn.holder(), Version: semantic(e.Version), Metadata: e.metadata()}
+			infos[k] = &micro.Info{ServiceIdentity: id, Type: micro.InfoResponseType}
+			stats[k] = &micro.Stats{ServiceIdentity: id, Type: micro.StatsResponseType}
+			order = append(order, k)
+		}
+		name := strings.ReplaceAll(e.Name, "/", "-")
+		infos[k].Endpoints = append(infos[k].Endpoints, micro.EndpointInfo{Name: name, Subject: e.Subject, QueueGroup: answerers,
+			Metadata: map[string]string{"name": e.Name}})
+		stats[k].Endpoints = append(stats[k].Endpoints, &micro.EndpointStats{Name: name, Subject: e.Subject, QueueGroup: answerers,
+			Data: mustJSON(e.Counts.now(e.running == 0))})
+	}
+	c.r.mu.Unlock()
+	for _, k := range order {
+		if kind == servicesInfo {
+			got(mustJSON(infos[k]))
+		} else {
+			got(mustJSON(stats[k]))
+		}
+	}
+	return func() {}, nil
 }
 
 func (c *memConn) subscribe(subject string, s *sub) (func(), error) {
@@ -200,6 +273,9 @@ func (c *memConn) subscribe(subject string, s *sub) (func(), error) {
 	}
 	if _, err := c.subs(subject); err != nil {
 		return nil, err
+	}
+	if c.client && matches(Requests, subject) { // the real server says it later, and delivers nothing
+		return func() {}, nil
 	}
 	key := c.account + " " + subject
 	c.r.mu.Lock()
@@ -283,6 +359,7 @@ func (c *memConn) Close() {
 	for key, l := range c.r.subs {
 		c.r.subs[key] = slices.DeleteFunc(slices.Clone(l), mine)
 	}
+	c.r.ends = slices.DeleteFunc(c.r.ends, func(e *memEnd) bool { return e.conn == c })
 	c.r.conns = slices.DeleteFunc(c.r.conns, func(x *memConn) bool { return x == c })
 }
 
