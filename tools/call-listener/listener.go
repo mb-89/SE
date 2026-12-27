@@ -264,8 +264,11 @@ func start(m machine, w wish, stdout io.Writer) error {
 		close(over)
 	}()
 	var l lost
-	if err := play(near, far, p.into.name, out, tick, over); errors.As(err, &l) {
+	switch err := play(near, far, p.into.name, out, tick, over); {
+	case errors.As(err, &l):
 		return refusal(l.device, l.err)
+	case errors.Is(err, errEcho):
+		return p.echo()
 	}
 	fmt.Fprintln(stdout, "stopped")
 	return nil

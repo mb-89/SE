@@ -33,6 +33,7 @@ type fake struct {
 	closed    int
 	heard     map[string]*recording
 	out       *speaker
+	echo      *echoes // the speaker that comes back into the microphone; nil: none
 
 	mu    sync.Mutex
 	text  string
@@ -52,6 +53,9 @@ func (f *fake) record(d device) (source, error) {
 	if f.heard == nil {
 		f.heard = map[string]*recording{}
 	}
+	if f.echo != nil && d.records {
+		return f.echo, nil
+	}
 	f.heard[d.id] = &recording{hz: map[bool]float64{true: 440, false: 1000}[d.records], words: true, each: steady(480)}
 	return f.heard[d.id], nil
 }
@@ -59,6 +63,9 @@ func (f *fake) record(d device) (source, error) {
 func (f *fake) play(d device) (sink, error) {
 	if err := f.refuses[d.id]; err != nil {
 		return nil, err
+	}
+	if f.echo != nil {
+		return f.echo, nil
 	}
 	f.out = &speaker{}
 	return f.out, nil
@@ -271,6 +278,11 @@ func TestStereoMixAndALostDevice(t *testing.T) {
 		if _, both := s.heard[call]; both != (call == "hear") {
 			t.Errorf("the call on %s: its device is recorded: %v", call, both)
 		}
+	}
+	e := &echoes{person: said(440, 1, true), gain: 1.3, played: make([]int16, after*channels)}
+	s := &fake{ds: board(), mic: "hmic", call: "hear", echo: e}
+	if code, _, errs := call(s, "start"); code != 2 || !strings.Contains(errs, errLoop) || !strings.Contains(errs, "mute") {
+		t.Errorf("an echo without end: %d %q", code, errs)
 	}
 	near := &part{name: "Headset", from: &recording{hz: 1, each: steady(480), fails: 3}}
 	var l lost

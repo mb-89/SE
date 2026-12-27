@@ -383,3 +383,84 @@ func TestRefusalsOfADevice(t *testing.T) {
 		}
 	}
 }
+
+// echoes is a microphone beside the speaker of the computer: it hears the voice of the person, and gain times what the tool
+// played a while ago. It clips as a real one does.
+type echoes struct {
+	person func(from, to int) []int16
+	gain   float64
+	played []int16 // what the tool wrote, from a delay on
+	at     int
+}
+
+// after is how long the sound takes from the speaker back through the microphone: 80 ms.
+const after = 80 * rate / 1000
+
+func (e *echoes) read() ([]int16, error) {
+	out := e.person(e.at, e.at+480)
+	e.at += 480
+	for i := range out {
+		v := float64(out[i])
+		if i < len(e.played) {
+			v += e.gain * float64(e.played[i])
+		}
+		out[i] = int16(max(min(v, math.MaxInt16), math.MinInt16))
+	}
+	e.played = e.played[min(len(out), len(e.played)):]
+	return out, nil
+}
+func (e *echoes) close()                {}
+func (e *echoes) room() (int, error)    { return 480, nil }
+func (e *echoes) write(b []int16) error { e.played = append(e.played, b...); return nil }
+
+func said(hz, loud float64, words bool) func(from, to int) []int16 {
+	return func(from, to int) []int16 {
+		s := voice(hz, words, from, to)
+		for i := range s {
+			s[i] = int16(max(min(loud*float64(s[i]), math.MaxInt16), math.MinInt16))
+		}
+		return s
+	}
+}
+
+// F60.a: with Stereo Mix the speaker of the computer can come back into the microphone. When it comes back louder each time,
+// the tool stops by itself. A call that is only loud goes on.
+func TestAnEchoWithoutEndStops(t *testing.T) {
+	quiet := func(from, to int) []int16 { return make([]int16, (to-from)*channels) }
+	short := func(from, to int) []int16 { // one word, then nothing: only the echo is left
+		if from < rate/2 {
+			return said(440, 1, false)(from, to)
+		}
+		return quiet(from, to)
+	}
+	for _, c := range []struct {
+		what   string
+		person func(from, to int) []int16
+		gain   float64
+		far    source
+		stops  bool
+	}{
+		{"it comes back louder", short, 1.3, nil, true},
+		{"it comes back louder, with a voice of the others", short, 1.3, &recording{hz: 700, words: true, each: steady(480)}, true},
+		{"it comes back quieter", short, 0.7, nil, false},
+		{"the person shouts, in words", said(440, 4, true), 0, nil, false},
+		{"loud music of the others, and nobody speaks", quiet, 0, loudly{&recording{hz: 700, each: steady(480)}}, false},
+	} {
+		e := &echoes{person: c.person, gain: c.gain, played: make([]int16, after*channels)}
+		err := turns(t, 3000, &part{name: "Mikrofon", from: e}, &part{name: "Headset", from: c.far}, e) // 30 seconds
+		if errors.Is(err, errEcho) != c.stops || !c.stops && err != nil {
+			t.Errorf("%s: %v", c.what, err)
+		}
+	}
+}
+
+// loudly is a recording at the limit of the scale.
+type loudly struct{ source }
+
+func (l loudly) read() ([]int16, error) {
+	s, err := l.source.read()
+	for i := range s {
+		s[i] = int16(max(min(4*int(s[i]), math.MaxInt16), math.MinInt16))
+	}
+	return s, err
+}

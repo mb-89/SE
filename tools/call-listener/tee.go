@@ -72,10 +72,12 @@ func (q *queue) take(n int) []int16 {
 	return out
 }
 
+// knee is three quarters of the scale.
+const knee = 24576
+
 // mix gives the sum of both sides. Above three quarters of the scale it grows five times slower, so that two loud voices at
 // once stay clear and never leave the scale.
 func mix(a, b []int16) []int16 {
-	const knee = 24576
 	out := make([]int16, len(a))
 	for i := range a {
 		s := int(a[i]) + int(b[i])
@@ -103,6 +105,32 @@ type sink interface {
 	close()
 }
 
+// howl notices an echo without end. What the tool plays aloud comes back through the microphone, and each time louder, until
+// the microphone is at its limit and stays there. A voice does not do that: it has a pause within seconds. An echo that comes
+// back quieter ends by itself; one that a program of the microphone holds down is not noticed.
+type howl struct{ frames, peak, blocks int }
+
+// howls is how long the microphone stays at its limit: 3 seconds, in blocks of 100 ms.
+const howls = 30
+
+func (h *howl) hears(near []int16) bool {
+	for _, s := range near {
+		h.peak = max(h.peak, int(s), -int(s))
+	}
+	if h.frames += len(near) / channels; h.frames < rate/10 {
+		return false
+	}
+	h.blocks++
+	if h.peak <= knee {
+		h.blocks = 0
+	}
+	h.frames, h.peak = 0, 0
+	return h.blocks >= howls
+}
+
+// errEcho is the end of the tool for an echo without end.
+var errEcho = errors.New("an echo without end")
+
 // lost is the end of a device while the tool ran.
 type lost struct {
 	device string
@@ -118,8 +146,10 @@ type part struct {
 	q    queue
 }
 
-// play plays the mix of near and far into out, one turn for each tick, until stop closes or a device ends.
+// play plays the mix of near and far into out, one turn for each tick, until stop closes, a device ends or
+// the tool hears itself without end.
 func play(near, far *part, into string, out sink, tick <-chan time.Time, stop <-chan struct{}) error {
+	var h howl
 	for {
 		select {
 		case <-stop:
@@ -138,7 +168,11 @@ func play(near, far *part, into string, out sink, tick <-chan time.Time, stop <-
 		}
 		n, err := out.room()
 		if err == nil && n > 0 {
-			err = out.write(mix(near.q.take(n), far.q.take(n)))
+			mine := near.q.take(n)
+			if h.hears(mine) {
+				return errEcho
+			}
+			err = out.write(mix(mine, far.q.take(n)))
 		}
 		if err != nil {
 			return lost{into, err}
@@ -194,11 +228,11 @@ func plan(ds []device, w wish, mic, call string) (s setup, err error) {
 	}
 	switch {
 	case s.mic.id == rec.id && rec.id != "":
-		return s, fault{errLoop, "the microphone \"" + s.mic.name + "\" is the device that the mix goes to, so it would hear itself without end",
-			"name your real microphone with --mic, or select it in Windows"}
+		return s, loop("the microphone \""+s.mic.name+"\" is the device that the mix goes to, so it would hear itself without end",
+			"name your real microphone with --mic, or select it in Windows")
 	case s.call.id == s.into.id && kind != stereoMix:
-		return s, fault{errLoop, "the call plays on \"" + s.call.name + "\", the device that the mix goes to, so it would hear itself without end",
-			"let the call app play on your headset or speaker"}
+		return s, loop("the call plays on \""+s.call.name+"\", the device that the mix goes to, so it would hear itself without end",
+			"let the call app play on your headset or speaker")
 	case kind == stereoMix && s.call.card == s.into.card:
 		s.nearOnly = true
 		s.say = append(s.say, "The call plays on the same sound card, so you will hear your own voice; on a speaker your microphone hears it again, and the others hear an echo. A headset that is not on this card, or a virtual cable, avoids both.")
@@ -206,6 +240,15 @@ func plan(ds []device, w wish, mic, call string) (s setup, err error) {
 		s.say = append(s.say, "\""+s.into.name+"\" plays the call aloud, with your own voice. A microphone beside it hears both again, and that echoes without end: plug something into the headphone jack of this computer, or mute that speaker in Windows; when Stereo Mix is silent then, use the jack. A virtual cable avoids it.")
 	}
 	return s, nil
+}
+
+// loop is the fault of a tool that hears itself.
+func loop(what, remedy string) fault { return fault{errLoop, what, remedy} }
+
+// echo is the fault of an echo without end during the call.
+func (s setup) echo() fault {
+	return loop("\""+s.mic.name+"\" was at its limit for 3 seconds without a pause, as when it hears \""+s.into.name+"\" again and again, so it stopped",
+		"mute \""+s.into.name+"\" in Windows, plug something into the headphone jack, or use a virtual cable; then start again")
 }
 
 // route gives the way that start takes: a virtual cable that is ready before Stereo Mix, for it makes no sound. With none

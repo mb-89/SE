@@ -26,7 +26,7 @@ administrator rights.
 se tool call-listener start --mic headset --call headset --into "cable input"
 ```
 
-`se tool call-listener status` says whether it runs, and with which devices. Three notes:
+`se tool call-listener status` says whether it runs, and with which devices. Four notes:
 
 - A virtual cable is the safe way: you hear nothing extra, and nothing echoes.
 - With Stereo Mix you hear something extra, and `start` says what to do:
@@ -34,6 +34,8 @@ se tool call-listener start --mic headset --call headset --into "cable input"
     microphone beside it hears both again, and that echoes without end. Mute that speaker, or plug something into its jack.
   - The call plays on the same sound card: you hear your own voice there. On headphones it stays there; on a speaker the others
     hear an echo. A USB headset with the speaker muted, or a virtual cable, avoids it.
+- When your microphone is at its limit for 3 seconds without a pause, `start` ends by itself: that is an echo without end. It
+  does not notice a quieter echo, such as one that the call app or the driver of the microphone holds down.
 - A stop, a crash or a killed process leaves nothing to repair, for the tool changes no default device and no level.
 
 ## Try it on your computer
