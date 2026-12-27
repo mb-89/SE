@@ -12,6 +12,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/sedoc"
 	"se/internal/state"
 	"se/internal/testsel"
 	wstate "se/internal/work/state"
@@ -39,6 +40,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
 		if a := tooEarly(x, st, s, model); a != nil {
+			return *a
+		}
+		if a := halfFilled(x, s, st.Changed[s.ID]); a != nil {
 			return *a
 		}
 		done, refused := prepared(x, s, model, t)
@@ -127,6 +131,31 @@ func tooEarly(x sio.IO, st state.Status, s state.Step, model []state.Step) *cli.
 		return refuse("the reviewer said "+said+", and there is no newer preparation", "repair the chapter, end "+strings.Join(s.Inputs, ", ")+" again; then the report")
 	}
 	return nil
+}
+
+// halfFilled refuses the end of a step while a form of its output lacks a field or holds a wrong one: a draft may do that, and the end
+// of a step takes none. It names each of them at once. nil when there is no such form.
+func halfFilled(x sio.IO, s state.Step, changed []string) *cli.Answer {
+	var lack []string
+	remedy := ""
+	for _, p := range changed {
+		b, err := x.Files.Read(p)
+		if err != nil || !strings.HasSuffix(p, ".md") { // a file that went
+			continue
+		}
+		faults, err := sedoc.FormFaults(b)
+		if err != nil {
+			faults = []sedoc.Error{{Path: "the form", Observed: err.Error(), Remedy: "RUNME setup install"}}
+		}
+		for _, f := range faults {
+			lack, remedy = append(lack, p+" has "+f.Observed+" at "+f.Path), cmp.Or(remedy, f.Remedy)
+		}
+	}
+	if len(lack) == 0 {
+		return nil
+	}
+	a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+strings.Join(lack, "; "), remedy+"; then se "+s.ID)
+	return &a
 }
 
 // brief gives what the fresh reviewer of the gate s gets (F61.b), for the agent to pass on; "" for a step that is no gate

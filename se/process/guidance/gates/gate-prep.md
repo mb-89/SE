@@ -5,6 +5,9 @@ kind: rule
 tags: [gate-prep]
 ---
 
+The form `se-std/form/gate-preparation` has the fields of the output: `se doc create` makes the file and checks each field. Say
+`--state complete`, for the end of the step takes no draft with a field left out.
+
 1. Check each item of the Passes-when list against the outputs, and fill the gaps.
 2. Run the review rounds on your own work, and repair each finding.
 3. Ask of every item in the chapter: what do we lose without it? An item with no answer goes, and so does a fact that stands twice.

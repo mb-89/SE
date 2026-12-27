@@ -220,7 +220,7 @@ func proofIn(x sio.IO, line string) (string, error) {
 }
 
 // became gives what a text says that became of the thing with the name, such as "gate-5 OP2" or "n-12", on one line: done, dropped or
-// open, and the line; "" for nothing. The last line that says it counts.
+// open, and the line; "" for nothing. The word stands behind the name, and the last line that says it counts.
 func became(text, name string) (word, line string) {
 	for _, l := range strings.Split(text, "\n") {
 		rest, ok := l, true
@@ -230,7 +230,7 @@ func became(text, name string) (word, line string) {
 				rest = rest[at:]
 			}
 		}
-		if w := stateWord.FindString(l); ok && w != "" {
+		if w := stateWord.FindString(rest); ok && w != "" {
 			word, line = strings.ToLower(w), l
 		}
 	}

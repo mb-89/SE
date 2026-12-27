@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"maps"
 	"slices"
 	"strings"
@@ -9,6 +10,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/log"
 	"se/internal/msg"
+	"se/internal/sedoc"
+	"se/std"
 )
 
 // localNotes answers notes/local on the hub of x from the notes open, by id, as the store of this machine does.
@@ -246,4 +249,40 @@ func TestADroppedNoteWasReadAndStays(t *testing.T) {
 	if b, _ := x.Files.Read(report); len(open) != 0 || strings.Contains(string(b), "loud") {
 		t.Errorf("the note is still open (%v), or its text is in the repository:\n%s", open, b)
 	}
+}
+
+// serves: F8.f, Q5
+// A draft of the form of a gate preparation may lack fields, and the end of the step takes none such: SE names each field at once. With all
+// fields the step ends, and SE reads a point of an earlier gate there.
+func TestAHalfFilledFormEndsNoStep(t *testing.T) {
+	x, write := gates(t, nil, true)
+	tp, err := sedoc.Load(std.FS, "form/gate-preparation")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fill := func(state string, without ...string) {
+		t.Helper()
+		doc := map[string]any{}
+		b, _ := json.Marshal(tp.Valid["bike-light.json"])
+		_ = json.Unmarshal(b, &doc)
+		for _, k := range without {
+			if k == "goals" {
+				delete(doc["handover"].(map[string]any), k)
+			}
+			delete(doc, k)
+		}
+		home, err := tp.Home(sedoc.Doc{Template: tp.Ref(), ID: "GP-5", State: state, Instance: doc})
+		if err != nil {
+			t.Fatal(err)
+		}
+		write("ch5/gate-prep/p.md", string(home))
+	}
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	fill(sedoc.Draft, "pruning", "goals")
+	refuses(t, x, "", "5.2", "ch5/gate-prep/p.md has nothing at /pruning", "ch5/gate-prep/p.md has nothing at /handover/goals", "add /")
+	fill(sedoc.Complete, "goals") // a page that an older form made
+	refuses(t, x, "", "5.2", "ch5/gate-prep/p.md has nothing at /handover/goals")
+	fill(sedoc.Complete)
+	ends(t, x, "", "5.2", "committed")
 }

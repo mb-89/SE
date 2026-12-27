@@ -46,9 +46,12 @@ func TestPughExamplesPass(t *testing.T) {
 }
 
 // T2 (SET1.1): each invalid example gives its expected error, with the allowed values; nothing else.
-func TestPughInvalidExamples(t *testing.T) {
-	tp := pugh(t)
-	es, err := fs.ReadDir(std.FS, "pugh/examples/invalid")
+func TestPughInvalidExamples(t *testing.T) { invalidExamples(t, pugh(t)) }
+
+// invalidExamples checks each invalid example of the template tp against the errors beside it.
+func invalidExamples(t *testing.T, tp *Template) {
+	t.Helper()
+	es, err := fs.ReadDir(std.FS, tp.Name+"/examples/invalid")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,9 +63,9 @@ func TestPughInvalidExamples(t *testing.T) {
 		}
 		n++
 		var want []Error
-		b, _ := json.Marshal(readJSON(t, "pugh/examples/invalid/"+e.Name()))
+		b, _ := json.Marshal(readJSON(t, tp.Name+"/examples/invalid/"+e.Name()))
 		_ = json.Unmarshal(b, &want)
-		got := tp.Check(readJSON(t, "pugh/examples/invalid/"+name+".json"), Complete)
+		got := tp.Check(readJSON(t, tp.Name+"/examples/invalid/"+name+".json"), Complete)
 		if len(got) != len(want) {
 			t.Errorf("%s: %d errors %+v; want %+v", name, len(got), got, want)
 			continue
