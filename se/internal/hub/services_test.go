@@ -277,6 +277,55 @@ func servicesSuite(t *testing.T, newMachine func(t *testing.T) machine) {
 	})
 }
 
+// commandSuite is S1 on the bus that a command really has (Open): its connection goes on with the next hub (lasting), and
+// the refusal comes through it.
+func commandSuite(t *testing.T, newMachine func(t *testing.T) machine) {
+	x := newMachine(t)
+	takes(t, ownBus(t, x, "ws-one", embedded(t), Options{}), "REQ-7K3MQ")
+	command, err := Open(x.m, x.c, "ws-one", embedded(t), Options{Wait: 5 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(command.Close)
+	last, ok := command.conn.(*lasting)
+	if !ok {
+		t.Fatalf("a command has the connection %T; want the lasting one", command.conn)
+	}
+	for _, name := range []string{"ids/take", "ids/take", "guard/check"} { // one twice, and one that nobody answers
+		module := map[string]string{"ids/take": "vc", "guard/check": "process"}[name]
+		_, err := portOf(t, command, module).Answer(name, func(msg.Message) ([]msg.Message, error) {
+			t.Errorf("the command was asked %s", name)
+			return line("REQ-FALSE")
+		})
+		if r := refusal(t, err, "the hub does not let this connection answer "+name); r.ID.String() != "hub-081" {
+			t.Errorf("the refusal has the ID %s", r.ID)
+		}
+	}
+	if _, epoch := last.now(); epoch != 0 || len(last.subs) != 0 {
+		t.Errorf("after the refusal the command is at hub %d and keeps %d responders; want the same hub and none", epoch, len(last.subs))
+	}
+	for range 5 {
+		ms, err := portOf(t, command, "agent").Call("ids/take", takeID())
+		if err != nil || ms[0].(*msg.Answer).Lines[0] != "REQ-7K3MQ" {
+			t.Fatalf("an ask of the command: %v %v; want the answer of the hub's part", ms, err)
+		}
+	}
+}
+
+func TestACommandAnswersNothingFake(t *testing.T) {
+	commandSuite(t, func(t *testing.T) machine {
+		f, c := fakeMachine()
+		return machine{m: f, c: c, kill: f.Kill}
+	})
+}
+
+func TestACommandAnswersNothingReal(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	commandSuite(t, func(t *testing.T) machine { return realMachine(t) })
+}
+
 func TestServicesFake(t *testing.T) {
 	servicesSuite(t, func(t *testing.T) machine {
 		f, c := fakeMachine()
