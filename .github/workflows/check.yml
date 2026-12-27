@@ -1,8 +1,6 @@
-# The check that main requires (the ruleset of main names the status check "check").
-# The job "work" runs the same gate as each merge: gofmt, go vet on Linux and Windows, the full go test, and the
-# plan check verify65.py. The job "real" runs the tests that meet the real modules (SE_REAL=1) on Linux and Windows.
-# The job "check" passes only when "work" and the Linux part of "real" ran and passed.
-# It runs on each push to main, on each pull request and by hand.
+# This check runs no test, and its green says nothing about the code: SE relies on no CI (C13). SE runs the tests that a change
+# touches before the push. The full battery runs for a release only, in battery.yml.
+# The job keeps its name, for the merge of the flow asks for it (runner_check_jobs in flow.yaml).
 name: check
 
 on:
@@ -11,127 +9,10 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 jobs:
-  work:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: se/go.mod
-          cache-dependency-path: se/go.sum
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Git identity for the tests' repositories
-        run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
-      - name: Format
-        working-directory: se
-        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
-      - name: Vet on Linux and Windows
-        working-directory: se
-        run: go vet ./... && GOOS=windows go vet ./...
-      # A test runs the same with no network, so this step also fetches each module that go mod tidy reads.
-      - name: go mod tidy changes nothing
-        working-directory: se
-        run: go mod tidy -diff
-      - name: Tests
-        working-directory: se
-        run: go test -count=1 ./...
-      - name: Each offer of the built se with its daemon has an answer
-        working-directory: se
-        env:
-          SE_REAL: "1"
-        run: go test -count=1 -run TestRealOffersAnswer ./cmd/se/
-      - name: CUE for the plan check
-        run: go install cuelang.org/go/cmd/cue@v0.18.1
-      - name: Plan check
-        run: pip install -q pyyaml && python3 ch6/i2/verify65.py | tail -1 | tee /dev/stderr | grep -q "errors 0"
-      - name: The trace is current (remedy - run ch6/i2/verify65.py and commit ch6/i2/trace65.json)
-        run: git diff --exit-code ch6/i2/trace65.json
-
-  # Without SE_REAL=1 these tests skip themselves, so no other job shows that they do not run. A test that skips here,
-  # because the runner has no such tool, is a warning on the run and a line of its summary.
-  real:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    outputs:
-      linux: ${{ steps.linux.outputs.passed }}
-    env:
-      SE_REAL: "1"
-    defaults:
-      run:
-        shell: bash
-        working-directory: se
-    steps:
-      # The tests compare files byte for byte: no CRLF from the checkout.
-      - name: Line ends as in the repository
-        working-directory: .
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: se/go.mod
-          cache-dependency-path: se/go.sum
-      - name: Git identity for the tests' repositories
-        run: git config --global user.name "SE CI" && git config --global user.email "ci@example.com"
-      - name: A browser and Vale
-        run: |
-          npm install -g playwright && npx playwright install --with-deps chromium
-          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
-          pin() { sed -n "s/^\t$1 *= \"\(.*\)\"$/\1/p" internal/process/vale/vale.go; } # the one place that names the version
-          go install "$(pin Module)@$(pin Version)"
-      - name: The tests of the real modules
-        run: |
-          pkgs=$(grep -rlE --include='*_test.go' 'SE_REAL|testkit/(real|faults)' . | xargs -n1 dirname | sort -u)
-          limit=$(sed -n 's/^const realLimit = "\(.*\)"$/\1/p' internal/testsel/golang.go) # the limit of se test
-          go test -count=1 -p 1 -timeout "$limit" -v $pkgs 2>&1 | tee "$RUNNER_TEMP/real.txt"
-      # A hub that a test killed starts again by itself, so a test stops its hub (real.StopHub) or leaves one behind.
-      - name: No hub is left behind
-        if: ${{ !cancelled() }}
-        run: if [ "$RUNNER_OS" = Windows ]; then ! tasklist | grep -i '^se\.exe'; else ! pgrep -af ' hub$'; fi
-      - name: What did not run, and why
-        if: ${{ !cancelled() }}
-        run: |
-          awk '/^=== (RUN|CONT|NAME)/ { test = $3 }
-            /^ +[^ ]+\.go:[0-9]+: / { sub(/^ +[^ ]+: /, ""); why[test] = $0 }
-            /--- SKIP: / { print $3 ": " why[$3] }' "$RUNNER_TEMP/real.txt" | sort -u > "$RUNNER_TEMP/skipped.txt"
-          { echo "### Not run on ${{ runner.os }}: $(wc -l < "$RUNNER_TEMP/skipped.txt") tests"; sed 's/^/- /' "$RUNNER_TEMP/skipped.txt"; } | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ -s "$RUNNER_TEMP/skipped.txt" ]; then echo "::warning::$(wc -l < "$RUNNER_TEMP/skipped.txt") real tests not run on ${{ runner.os }}: see the summary"; fi
-          ! grep "SE_REAL=1" "$RUNNER_TEMP/skipped.txt"
-      # This repository has no open critical finding, error or warning: the first one fails the run. The informations are
-      # listed, such as a rule that did not run, and never fail it. The first line of se findings has the count of each kind.
-      - name: No errors and no warnings
-        if: ${{ runner.os == 'Linux' }}
-        run: |
-          go build -o "$RUNNER_TEMP/se" ./cmd/se
-          cd ..
-          "$RUNNER_TEMP/se" check --all > "$RUNNER_TEMP/check.txt" 2>&1 || { cat "$RUNNER_TEMP/check.txt"; exit 1; }
-          "$RUNNER_TEMP/se" findings --open | tee "$RUNNER_TEMP/findings.txt"
-          head=$(head -n 1 "$RUNNER_TEMP/findings.txt")
-          if ! grep -qE '^[0-9]+ open' <<< "$head" || grep -qE '[0-9] (critical|error|warning)' <<< "$head"; then
-            echo "::error::$head. Remedy: fix each critical finding, error and warning (se check --all lists them)"
-            exit 1
-          fi
-      - name: Linux passed
-        id: linux
-        if: ${{ runner.os == 'Linux' }}
-        run: echo "passed=yes" >> "$GITHUB_OUTPUT"
-
-  # A skipped job counts as passed for a required check, so this job always runs and asks for the results.
   check:
-    needs: [work, real]
-    if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          echo "work: ${{ needs.work.result }}, real on Linux: ${{ needs.real.outputs.linux || 'not passed' }}, real in all: ${{ needs.real.result }}"
-          test "${{ needs.work.result }}" = success && test "${{ needs.real.outputs.linux }}" = yes
+      - run: echo "No test runs here. SE runs the tests that a change touches before the push (C13)."
