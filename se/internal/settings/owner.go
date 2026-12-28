@@ -74,9 +74,11 @@ type Service struct {
 	Top string
 
 	mu    sync.Mutex
-	last  string                    // the files of the last write; "" writes at the next look
-	seen  map[string]map[string]any // the values of each settings file at the last look; nil: none yet
-	clock sio.Clock                 // the time of a record
+	last  string                     // the files of the last write; "" writes at the next look
+	seen  map[string]map[string]seen // the values of each settings file at the last look; none yet for one that is missing
+	clock sio.Clock                  // the time of a record
+
+	changing sync.Mutex // one change at a time: what a command looked at holds until it wrote
 
 	wallsOnce sync.Once
 	walls     []string // Walls, once

@@ -60,6 +60,7 @@ commands:
       - key: guard.git.flow-merge
       - key: guard.card.direct-write
       - key: guard.acts.reserved
+      - key: guard.settings.files
       - key: guard.settings.agent-change
       - key: guard.git.record
       - key: guard.steps.decided

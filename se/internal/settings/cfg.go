@@ -194,6 +194,8 @@ func (o *Service) before(p Param, s *msg.Settings) any {
 // change settings, and each change has its record (record.go). One kind is the person's: to make a wall towards the outside weaker
 // (Walls). An agent does that only with the person's own typed words (words.go).
 func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
+	o.changing.Lock()
+	defer o.changing.Unlock()
 	key, why := strings.TrimSpace(fmt.Sprint(r.Args["key"])), ""
 	if w, ok := r.Args["why"].(string); ok {
 		why = strings.TrimSpace(w)
@@ -213,13 +215,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	}
 	now := o.files()
 	if len(now) == 0 {
-		return nil, msg.Refuse(errid.SettingsNoProject, "this folder is no SE project: SE keeps no settings here",
-			ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
+		return nil, noProject()
 	}
 	for _, f := range now { // an edit of a file that does not read would drop what the person wrote
 		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.path == file || project && f.chat == "") {
-			return nil, msg.Refuse(errid.SettingsFileForm, f.path+" does not read as settings", "a settings file in YAML",
-				"fix "+f.path+" first; se status W names the line")
+			return nil, noRead(f.path)
 		}
 	}
 	if err := o.Follow(); err != nil { // a change by hand comes on record before this one
@@ -252,8 +252,8 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	opens := func(s *msg.Settings) bool {
 		return o.IsWall(s.Key) && weaker(o.before(params[s.Key], s), typed(params[s.Key], r.Args["value"]))
 	}
-	var left []msg.Message                          // the walls that a batch of an agent does not make weaker
-	if (agent || !batch) && matched[0].Key != key { // a pattern or a filter names no wall by accident, and is no way around the question
+	var left []msg.Message              // the walls that a batch of an agent does not make weaker
+	if agent && matched[0].Key != key { // a pattern or a filter names no wall by accident, and is no way around the question
 		matched = slices.DeleteFunc(slices.Clone(matched), func(s *msg.Settings) bool {
 			if !opens(s) {
 				return false
@@ -316,11 +316,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		c := change{record: record{At: at, By: by, Session: r.Session, In: file, Key: s.Key, Was: was, Value: taken[i], Why: why},
 			entry: Long(values[i], mark{why, by, was, at})}
 		if p := params[s.Key]; project && !p.Core {
-			c.module = p.Module
+			c.Module = p.Module
 		}
 		cs[i] = c
 	}
-	done, err := o.make(cs)
+	done, err := o.make(r, cs, byWord)
 	if err != nil {
 		return nil, err
 	}

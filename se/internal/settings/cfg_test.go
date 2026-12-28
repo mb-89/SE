@@ -51,7 +51,11 @@ func (x *harness) serve(t *testing.T) *clock.Fake {
 
 // ask sends a request of the person in the chat; "" is the shell.
 func (x *harness) ask(chat, name string, args map[string]any) ([]*msg.Settings, error) {
-	ms, err := x.h.Ask(name, &msg.Request{Kind: name, Args: args, Actor: "person", Proof: "typed command", Session: chat})
+	proof := "typed command"
+	if chat == "" { // the shell of a terminal asked y/N
+		proof = "shell prompt"
+	}
+	ms, err := x.h.Ask(name, &msg.Request{Kind: name, Args: args, Actor: "person", Proof: proof, Session: chat})
 	var out []*msg.Settings
 	for _, m := range ms {
 		out = append(out, m.(*msg.Settings))

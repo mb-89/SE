@@ -2,19 +2,24 @@ package settings
 
 // This file keeps the record of each changed setting: who, when, why and the value before, with a number that se cfg undo
 // takes. It lies beside the settings of the chats, on this machine; se.yaml holds the same words for a project setting, and
-// Git the older ones.
+// Git the older ones. It is also the one place where a change is written, and where a wall towards the outside is held.
 
 import (
+	"bytes"
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -34,24 +39,30 @@ const byHand = "hand"
 type record struct {
 	No      int    `json:"no"`
 	At      string `json:"at"`
-	By      string `json:"by"`            // person, agent or hand
-	Session string `json:"session"`       // the chat of who made it; "" for a shell of the person
-	In      string `json:"in"`            // the settings file that changed
-	Key     string `json:"key"`           //
-	Was     any    `json:"was"`           // the value that held before
-	Value   any    `json:"value"`         // the value that the file has since; nil: none
-	Old     string `json:"old,omitempty"` // the whole entry of the file before, in YAML; "" for none
-	Why     string `json:"why,omitempty"` //
-	Undoes  int    `json:"undoes,omitempty"`
-	Void    int    `json:"void,omitempty"` // the number of a change that was not written after all
+	By      string `json:"by"`               // person, agent or hand
+	Session string `json:"session"`          // the chat of who made it; "" for a shell of the person
+	In      string `json:"in"`               // the settings file that changed
+	Module  string `json:"module,omitempty"` // the module whose entry of se.yaml holds the key; "" at the top
+	Key     string `json:"key"`              //
+	Was     any    `json:"was"`              // the value that held before
+	Value   any    `json:"value"`            // the value that the file has since; nil: none
+	Old     string `json:"old,omitempty"`    // the whole entry of the file before, in YAML; "" for none
+	Why     string `json:"why,omitempty"`    //
+	Undoes  int    `json:"undoes,omitempty"` //
+	Void    int    `json:"void,omitempty"`   // the number of a change that was not written after all
+	Before  string `json:"before,omitempty"` // the file before, where this change was the only one
+	After   string `json:"after,omitempty"`  // the hash of the file after it: while it holds, an undo gives back Before to the letter
 }
 
 // change is one change to make: the record without its number, and the new entry; nil takes the key out.
 type change struct {
 	record
-	module string
-	entry  *yaml.Node
+	entry *yaml.Node
+	back  *record // the change that this one takes back
 }
+
+// keepable is the largest settings file that a record keeps whole.
+const keepable = 64 << 10
 
 // Walls gives the settings that open a way into the outside world, or to a yes in the name of the person: an agent makes
 // one of them stricter, and only the person makes it weaker. The one list of them is reserved: of cfg set in the
@@ -87,17 +98,22 @@ func weaker(was, now any) bool {
 	return b < a
 }
 
-// records gives the changes of this project, oldest first. A line that does not read is left out.
-func (o *Service) records() ([]record, error) {
-	b, err := o.Files.Read(recordsFile)
+// book is the file of the records.
+type book struct{ files sio.Files }
+
+// all gives the changes of this project, oldest first. A line that does not read is left out.
+func (b book) all() ([]record, error) {
+	data, err := b.files.Read(recordsFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
 	var out []record
 	void := map[int]bool{}
-	for _, l := range strings.Split(string(b), "\n") {
+	for _, l := range bytes.Split(data, []byte("\n")) {
 		var r record
-		if json.Unmarshal([]byte(l), &r) != nil {
+		d := json.NewDecoder(bytes.NewReader(l))
+		d.UseNumber() // 1000000 stays as it is written
+		if d.Decode(&r) != nil {
 			continue
 		}
 		if r.Void > 0 {
@@ -114,9 +130,9 @@ func (o *Service) records() ([]record, error) {
 	return out, nil
 }
 
-// append writes records at the end of the file, each with the next number, and gives them.
-func (o *Service) append(rs []record) ([]record, error) {
-	have, err := o.records()
+// add writes records at the end of the file, each with the next number, and gives them.
+func (b book) add(rs []record) ([]record, error) {
+	have, err := b.all()
 	if err != nil {
 		return nil, err
 	}
@@ -124,20 +140,40 @@ func (o *Service) append(rs []record) ([]record, error) {
 	if n := len(have); n > 0 {
 		next = have[n-1].No + 1
 	}
-	var text strings.Builder
+	var text bytes.Buffer
 	for i := range rs {
 		if rs[i].Void == 0 {
 			rs[i].No, next = next, next+1
 		}
-		b, err := json.Marshal(rs[i])
+		l, err := json.Marshal(rs[i])
 		if err != nil {
 			return nil, err
 		}
-		text.Write(append(b, '\n'))
+		text.Write(append(l, '\n'))
 	}
-	err = o.Files.Update(recordsFile, ModuleName, func(b []byte) ([]byte, error) { return append(b, text.String()...), nil })
+	err = b.files.Update(recordsFile, ModuleName, func(old []byte) ([]byte, error) { return append(old, text.Bytes()...), nil })
 	return rs, err
 }
+
+// Kept is a change of a setting that a command beside the owner makes (se config).
+type Kept struct {
+	At, By, Session, In, Module, Key, Why string
+	Was, Value                            any
+	Before                                []byte // the settings file before the change
+}
+
+// Keep puts the change on record and gives its number. The caller writes it after that, and calls Drop when it cannot.
+func Keep(f sio.Files, k Kept) (int, error) {
+	rs, err := book{f}.add([]record{{At: k.At, By: k.By, Session: k.Session, In: k.In, Module: k.Module, Key: k.Key, Was: k.Was, Value: k.Value, Why: k.Why,
+		Old: entryOf(k.Before, k.Module, k.Key)}})
+	if err != nil {
+		return 0, err
+	}
+	return rs[0].No, nil
+}
+
+// Drop says that the change with the number was not made.
+func Drop(f sio.Files, no int) { _, _ = book{f}.add([]record{{Void: no}}) }
 
 // now is the time of a record.
 func (o *Service) now() string {
@@ -147,67 +183,171 @@ func (o *Service) now() string {
 	return o.clock.Now().UTC().Format(time.RFC3339)
 }
 
-// make makes the changes and gives their records. Each change is on record before it is written: a change that nobody
-// can find is none.
-func (o *Service) make(cs []change) ([]record, error) {
+// apply gives the settings file b with the change c.
+func (c change) apply(b []byte) []byte {
+	switch {
+	case c.back != nil && c.back.After != "" && c.back.After == hash(b): // nothing else changed since
+		return []byte(c.back.Before)
+	case c.entry == nil || c.back != nil: // an undo gives back the whole entry, and keeps no word of the one that goes
+		return replace(b, c.Module, c.Key, c.entry)
+	}
+	return SetKey(b, c.Module, c.Key, c.entry)
+}
+
+func hash(b []byte) string { sum := sha256.Sum256(b); return hex.EncodeToString(sum[:]) }
+
+// make makes the changes that r asks for and gives their records. The caller holds o.changing. Each change is on record before
+// it is written: a change that nobody can find is none. approved: the person said yes to it.
+func (o *Service) make(r *msg.Request, cs []change, approved bool) ([]record, error) {
 	o.mu.Lock() // Follow would take a change with no record yet for one by hand
 	defer o.mu.Unlock()
-	rs := make([]record, len(cs))
-	var files []string
-	for i, c := range cs {
-		rs[i] = c.record
-		if !slices.Contains(files, c.In) {
-			files = append(files, c.In)
+	was := o.files()
+	if len(was) == 0 {
+		return nil, noProject()
+	}
+	now := slices.Clone(was)
+	at := func(p string) *file {
+		i := slices.IndexFunc(now, func(f file) bool { return f.path == p })
+		if i < 0 {
+			now = append(now, file{path: p, chat: strings.TrimSuffix(strings.TrimPrefix(p, chats), ".yaml")})
+			i = len(now) - 1
 		}
-		b, err := o.Files.Read(c.In)
-		if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return &now[i]
+	}
+	rs := make([]record, len(cs))
+	var touched []string
+	for i, c := range cs {
+		f := at(c.In)
+		if !slices.Contains(touched, c.In) {
+			if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 { // to edit it would drop what stands there
+				return nil, noRead(f.path)
+			}
+			touched = append(touched, c.In)
+		}
+		rs[i] = c.record
+		rs[i].Old = entryOf(f.data, c.Module, c.Key)
+		next := c.apply(f.data)
+		if one := func(x change) bool { return x.In == c.In }; len(f.data) <= keepable && !slices.ContainsFunc(cs[i+1:], one) && !slices.ContainsFunc(cs[:i], one) {
+			rs[i].Before, rs[i].After = string(f.data), hash(next)
+		}
+		f.data = next
+		es, _ := parse(f.path, next)
+		rs[i].Value = plain(es[c.Key].Value)
+	}
+	if !approved && !trusted(r) {
+		if err := o.held(r, was, now, cs); err != nil {
 			return nil, err
 		}
-		rs[i].Old = entryOf(b, c.module, c.Key)
 	}
-	rs, err := o.append(rs)
+	rs, err := book{o.Files}.add(rs)
 	if err != nil {
 		return nil, msg.Refuse(errid.SettingsRecord, "SE cannot write down the change of the setting, so it is not made: "+err.Error(),
 			"each change has its record in "+recordsFile, "check that the disk has room and that you may write in .se/, then try again")
 	}
-	for _, f := range files {
-		err := o.Files.Update(f, ModuleName, func(b []byte) ([]byte, error) {
-			for _, c := range cs {
-				if c.In != f {
-					continue
-				}
-				if c.entry == nil || c.Undoes > 0 { // an undo gives back the whole entry, and keeps no word of the one that goes
-					b = replace(b, c.module, c.Key, c.entry)
-					continue
-				}
-				b = SetKey(b, c.module, c.Key, c.entry)
+	for i, p := range touched {
+		old := []byte(nil)
+		if k := slices.IndexFunc(was, func(f file) bool { return f.path == p }); k >= 0 {
+			old = was[k].data
+		}
+		next := at(p).data
+		err := o.Files.Update(p, ModuleName, func(b []byte) ([]byte, error) {
+			if !bytes.Equal(b, old) {
+				return nil, msg.Refuse(errid.SettingsFileForm, p+" changed at the same moment", "one change of a settings file at a time", "run the command again")
 			}
-			return append([]byte{}, b...), nil // nil would mean no change
+			return append([]byte{}, next...), nil // nil would mean no change
 		})
 		if err != nil {
 			var void []record
-			for _, r := range rs {
-				if r.In == f {
-					void = append(void, record{Void: r.No})
+			for _, x := range rs {
+				if slices.Contains(touched[i:], x.In) {
+					void = append(void, record{Void: x.No})
 				}
 			}
-			_, _ = o.append(void)
+			_, _ = book{o.Files}.add(void)
 			return nil, err
 		}
-	}
-	for _, r := range rs {
-		o.see(r.In, r.Key, r.Value)
+		o.look(*at(p))
 	}
 	return rs, nil
+}
+
+func noProject() error {
+	return msg.Refuse(errid.SettingsNoProject, "this folder is no SE project: SE keeps no settings here",
+		ProjectFile+" at the top of the project, with the key project:", "se new makes it an SE project")
+}
+
+func noRead(p string) error {
+	return msg.Refuse(errid.SettingsFileForm, p+" does not read as settings", "a settings file in YAML", "fix "+p+" first; se status W names the line")
+}
+
+// trusted says whether the request is the person's for sure: typed in the chat, answered at the prompt of a terminal, or a button of
+// a page. A command in a shell with no chat can also come from an agent that SE does not see.
+func trusted(r *msg.Request) bool {
+	return r.Actor == "person" && r.Proof != "" && (r.Proof != cli.ProofTyped || r.Session != "")
+}
+
+// held refuses changes that make a wall weaker anywhere: in the project, or in a chat. An agent may take back its own change,
+// when nobody else changed the wall since.
+func (o *Service) held(r *msg.Request, was, now []file, cs []change) error {
+	a, err := o.layers(was)
+	if err != nil {
+		return err
+	}
+	b, err := o.layers(now)
+	if err != nil {
+		return err
+	}
+	params := map[string]Param{}
+	for _, p := range a.params {
+		params[p.Key] = p
+	}
+	var rs []record
+	for _, chat := range append([]string{""}, slices.Sorted(maps.Keys(join(a.chats, b.chats)))...) {
+		before := map[string]any{}
+		ss, _ := a.in(chat)
+		for _, s := range ss {
+			before[s.Key] = o.before(params[s.Key], s)
+		}
+		ss, _ = b.in(chat)
+		for _, s := range ss {
+			if !o.IsWall(s.Key) || !weaker(before[s.Key], o.before(params[s.Key], s)) {
+				continue
+			}
+			if rs == nil {
+				if rs, err = (book{o.Files}).all(); err != nil {
+					return err
+				}
+			}
+			if r.Actor == "agent" && slices.ContainsFunc(cs, func(c change) bool { return c.back != nil && c.Key == s.Key && ownOnly(rs, *c.back) }) {
+				continue
+			}
+			want := fmt.Sprintf("se cfg set %s %v", s.Key, o.before(params[s.Key], s))
+			if r.Actor == "agent" {
+				return msg.Refuse(errid.SettingsPersonOnly, "this change opens "+s.Key+", a way into the outside world", "only the person makes such a setting weaker",
+					"run "+want+` --why "<why>": it gives the question for the person`)
+			}
+			return msg.Refuse(errid.SettingsPersonOnly, "this change opens "+s.Key+", a way into the outside world, and nobody was asked", "the person says yes to it in a terminal",
+				"type "+want+` --project --why "<why>" in a terminal: SE asks there`)
+		}
+	}
+	return nil
+}
+
+// ownOnly says whether the change x is an agent's and nobody else changed its key since.
+func ownOnly(rs []record, x record) bool {
+	return x.By == "agent" && !slices.ContainsFunc(rs, func(r record) bool { return r.Key == x.Key && r.No > x.No && r.By != "agent" && r.Void == 0 })
+}
+
+func join(a, b map[string][]Override) map[string][]Override {
+	out := maps.Clone(a)
+	maps.Copy(out, b)
+	return out
 }
 
 // entryOf gives the entry of the key in a settings file as YAML, "" for none.
 func entryOf(b []byte, module, key string) string {
 	_, top := tree(b)
 	if module != "" {
-		if i := index(top, "components"); i < 0 {
-			return ""
-		}
 		top = child(top, "components", "se", "config", module)
 	}
 	m, _, i := lookup(top, key)
@@ -220,83 +360,105 @@ func entryOf(b []byte, module, key string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// see keeps the value that a settings file holds for the key; nil: none.
-func (o *Service) see(file, key string, v any) {
-	if o.seen == nil {
-		return // the next look reads all of them
-	}
-	if o.seen[file] == nil {
-		o.seen[file] = map[string]any{}
-	}
-	if v == nil {
-		delete(o.seen[file], key)
-		return
-	}
-	o.seen[file][key] = v
+// seen is a value of a settings file at the last look: the value, and when a command of SE set it.
+type seen struct {
+	value any
+	at    string
 }
 
-// notice writes a record of each change of the files that came by no command of this machine: written by hand, or by Git.
-// An entry that says who set it, and when, keeps its words. It runs under o.mu, at each look that finds other files.
-func (o *Service) notice(files []file) {
-	first := o.seen == nil
-	if first {
-		o.seen = map[string]map[string]any{}
+// look keeps the values that a settings file has now.
+func (o *Service) look(f file) {
+	es, _ := parse(f.path, f.data)
+	if o.seen == nil {
+		o.seen = map[string]map[string]seen{}
 	}
-	var known map[[2]string]record // the last change of each setting
-	if first {
-		rs, err := o.records()
-		if err != nil {
-			o.seen = nil
-			return
+	o.seen[f.path] = map[string]seen{}
+	for k, e := range es {
+		o.seen[f.path][k] = seen{plain(e.Value), e.At}
+	}
+}
+
+// notice writes a record of each change of the files that came by no command of this owner: written by hand, or by Git. An
+// entry with a time that SE did not see before keeps its own words: a command of SE wrote it, on another machine or in a shell.
+// A file that does not read now, such as one with a conflict of a merge, waits until it does. It runs under o.mu, at each
+// look that finds other files.
+func (o *Service) notice(files []file) {
+	var rs []record
+	read := false
+	last := func(p, key string) (record, bool) { // the last record of a setting
+		if !read {
+			all, err := book{o.Files}.all()
+			if err != nil {
+				return record{}, false
+			}
+			rs, read = all, true
 		}
-		known = map[[2]string]record{}
-		for _, r := range rs {
-			if r.Void == 0 {
-				known[[2]string{r.In, r.Key}] = r
+		for _, r := range slices.Backward(rs) {
+			if r.In == p && r.Key == key && r.Void == 0 {
+				return r, true
 			}
 		}
+		return record{}, false
 	}
 	var found []record
 	for _, f := range files {
-		if f.err != nil {
+		es, probs := parse(f.path, f.data)
+		if f.err != nil || len(probs) > 0 {
 			continue
 		}
-		es, _ := parse(f.path, f.data)
-		had := o.seen[f.path]
-		now := map[string]any{}
-		for _, key := range sorted(es) {
-			e := es[key]
-			e.Value, e.Was = plain(e.Value), plain(e.Was)
-			now[key] = e.Value
+		had, known := o.seen[f.path]
+		if !known { // the first look of this owner: the records say what it was
+			had = map[string]seen{}
+			_, _ = last("", "")
+			for _, r := range rs {
+				if r.In == f.path && r.Void == 0 {
+					had[r.Key] = seen{r.Value, r.At}
+				}
+			}
+		}
+		for _, key := range slices.Sorted(maps.Keys(join2(had, es))) {
 			was, there := had[key]
-			if first {
-				r, ok := known[[2]string{f.path, key}]
-				was, there = r.Value, ok
-				if !ok && e.At == "" { // nobody knows since when it stands there
-					continue
+			e, is := es[key]
+			e.Value, e.Was = plain(e.Value), plain(e.Was)
+			if !is && was.value == nil || is && there && fmt.Sprint(was.value) == fmt.Sprint(e.Value) || !known && !there && e.At == "" {
+				continue // the same, or nobody knows since when it stands there
+			}
+			if r, ok := last(f.path, key); ok && known && fmt.Sprint(r.Value) == fmt.Sprint(e.Value) {
+				continue // a command beside the owner put it on record (Keep)
+			}
+			r := record{At: o.now(), By: byHand, In: f.path, Module: e.Module, Key: key, Was: was.value, Value: e.Value, Why: "no reason given"}
+			if !is {
+				if x, ok := last(f.path, key); ok {
+					r.Module = x.Module
 				}
 			}
-			if !there || fmt.Sprint(was) != fmt.Sprint(e.Value) {
-				found = append(found, o.byHand(f, key, was, e))
+			if e.At != "" && e.At != was.at {
+				r.At, r.By, r.Was, r.Why = e.At, cmp.Or(e.By, byHand), e.Was, cmp.Or(e.Why, r.Why)
 			}
-		}
-		for _, key := range sorted(had) {
-			if _, ok := now[key]; !ok {
-				found = append(found, o.byHand(f, key, had[key], Entry{}))
+			var v yaml.Node
+			if r.Was != nil && v.Encode(r.Was) == nil { // the entry before is gone: its value stands for it
+				b, _ := yaml.Marshal(Long(&v, mark{why: "the value before", by: r.By}))
+				r.Old = strings.TrimSpace(string(b))
 			}
+			found = append(found, r)
 		}
-		if first {
-			for _, k := range sorted2(known) {
-				if r := known[k]; k[0] == f.path && r.Value != nil && now[k[1]] == nil {
-					found = append(found, o.byHand(f, k[1], r.Value, Entry{}))
-				}
-			}
-		}
-		o.seen[f.path] = now
+		o.look(f)
 	}
 	if len(found) > 0 {
-		_, _ = o.append(found) // with no record, se.yaml and Git still hold the change
+		slices.SortStableFunc(found, func(a, b record) int { return strings.Compare(a.At, b.At) })
+		_, _ = book{o.Files}.add(found) // with no record, se.yaml and Git still hold the change
 	}
+}
+
+func join2(a map[string]seen, b map[string]Entry) map[string]bool {
+	out := map[string]bool{}
+	for k := range a {
+		out[k] = true
+	}
+	for k := range b {
+		out[k] = true
+	}
+	return out
 }
 
 // plain gives a value as the file of the records keeps it: YAML reads a date as a time, and JSON has none.
@@ -305,32 +467,6 @@ func plain(v any) any {
 		return text(t)
 	}
 	return v
-}
-
-// byHand gives the record of the change of the key from was to the entry e that the file has now.
-func (o *Service) byHand(f file, key string, was any, e Entry) record {
-	r := record{At: o.now(), By: byHand, In: f.path, Key: key, Was: was, Value: e.Value, Why: "no reason given"}
-	if e.At != "" { // a command of SE wrote it, on another machine or in a shell
-		r.At, r.By, r.Was = e.At, cmp.Or(e.By, byHand), e.Was
-	}
-	if e.Why != "" {
-		r.Why = e.Why
-	}
-	var v yaml.Node
-	if r.Was != nil && v.Encode(r.Was) == nil { // the entry before is gone: its value stands for it
-		b, _ := yaml.Marshal(Long(&v, mark{why: "the value before", by: r.By}))
-		r.Old = strings.TrimSpace(string(b))
-	}
-	return r
-}
-
-func sorted2(m map[[2]string]record) [][2]string {
-	out := make([][2]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	slices.SortFunc(out, func(a, b [2]string) int { return strings.Compare(a[0]+"\x00"+a[1], b[0]+"\x00"+b[1]) })
-	return out
 }
 
 // standing gives the changes of one place that nobody took back, oldest first: an undo takes the one it names away.
@@ -349,16 +485,22 @@ func standing(rs []record, in, key string) []record {
 }
 
 // undo answers cfg/undo: it takes back the change with the number, else the last one of an agent, or with agent all that agents
-// changed since the last retro. An undo gives back what was before, so an agent may undo each change of an agent. It is a
-// change with a record of its own.
+// changed since the last retro. An undo gives back what was before. It is a change with a record of its own.
 func (o *Service) undo(r *msg.Request) ([]msg.Message, error) {
+	o.changing.Lock()
+	defer o.changing.Unlock()
 	if r.Actor != "agent" && (r.Actor != "person" || r.Proof == "") {
-		return nil, personOnly("", nil, false)
+		return nil, personOnly("<key>", "<value>", false)
+	}
+	for _, f := range o.files() { // the records of a file that does not read are not up to date
+		if _, probs := parse(f.path, f.data); f.err != nil || len(probs) > 0 && (f.chat == "" || f.chat == r.Session) {
+			return nil, noRead(f.path)
+		}
 	}
 	if err := o.Follow(); err != nil { // a change by hand comes on record first
 		return nil, err
 	}
-	rs, err := o.records()
+	rs, err := book{o.Files}.all()
 	if err != nil {
 		return nil, err
 	}
@@ -366,36 +508,17 @@ func (o *Service) undo(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	l, err := o.layers(o.files())
-	if err != nil {
-		return nil, err
-	}
-	params := map[string]Param{}
-	for _, p := range l.params {
-		params[p.Key] = p
-	}
 	cs := make([]change, len(pick))
 	for i, x := range pick {
-		if r.Actor == "agent" && x.By != "agent" && o.IsWall(x.Key) && weaker(x.Value, x.Was) {
-			return nil, msg.Refuse(errid.SettingsPersonOnly, fmt.Sprintf("the person made change #%d, and to take it back opens %s", x.No, x.Key),
-				"an agent makes a wall towards the outside no weaker", fmt.Sprintf("run se cfg set %s %v: it gives the question for the person", x.Key, x.Was))
-		}
-		c := change{record: record{At: o.now(), By: r.Actor, Session: r.Session, In: x.In, Key: x.Key, Was: x.Value,
+		c := change{back: &pick[i], record: record{At: o.now(), By: r.Actor, Session: r.Session, In: x.In, Module: x.Module, Key: x.Key, Was: x.Value,
 			Why: fmt.Sprintf("undo of #%d", x.No), Undoes: x.No}}
-		if p := params[x.Key]; x.In == ProjectFile && !p.Core {
-			c.module = p.Module
-		}
 		var doc yaml.Node
 		if x.Old != "" && yaml.Unmarshal([]byte(x.Old), &doc) == nil && len(doc.Content) == 1 {
 			c.entry = doc.Content[0]
-			_ = c.entry.Decode(&c.Value)
-			if m, ok := c.Value.(map[string]any); ok && hasValue(m) {
-				c.Value = m["value"]
-			}
 		}
 		cs[i] = c
 	}
-	done, err := o.make(cs)
+	done, err := o.make(r, cs, false)
 	if err != nil {
 		return nil, err
 	}
@@ -447,21 +570,19 @@ func (o *Service) toUndo(r *msg.Request, rs []record) ([]record, error) {
 		return out, nil
 	}
 	var no int
-	switch n := r.Args["number"].(type) {
-	case int:
-		no = n
-	case float64:
-		no = int(n)
-	}
+	_, _ = fmt.Sscan(fmt.Sprint(r.Args["number"]), &no)
 	if no == 0 {
-		mine := []string{ProjectFile, ChatFile(r.Session)}
-		for _, x := range slices.Backward(rs) {
-			if x.By != "agent" || x.Undoes > 0 || !slices.Contains(mine, x.In) {
+		var last *record // by its time: a change that came with a pull has a high number and can be old
+		for i, x := range rs {
+			if x.By != "agent" || x.Undoes > 0 || x.In != ProjectFile && x.In != ChatFile(r.Session) || last != nil && x.At < last.At {
 				continue
 			}
 			if st := standing(rs, x.In, x.Key); len(st) > 0 && st[len(st)-1].No == x.No {
-				return []record{x}, nil
+				last = &rs[i]
 			}
+		}
+		if last != nil {
+			return []record{*last}, nil
 		}
 		return nil, none("no change of an agent stands, in this chat or in the project", "give the number of a change: se cfg undo <number>; se cfg get '*' shows the settings")
 	}

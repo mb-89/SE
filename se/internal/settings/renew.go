@@ -50,6 +50,8 @@ func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool
 // renew answers cfg/renew: each old key of se.yaml gets its name and its place of now, with its value, its reason and its
 // comments. A key that SE cannot name stays, and the answer names it.
 func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
+	o.changing.Lock()
+	defer o.changing.Unlock()
 	if r.Actor != "agent" && (r.Actor != "person" || r.Proof == "") {
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "a request that names nobody changes no setting", "the person or an agent renews the keys",
 			"type se cfg renew in the shell")
@@ -93,7 +95,7 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 				left = append(left, key+" stays: SE has no key for it")
 				continue
 			}
-			if r.Actor == "agent" && slices.ContainsFunc(names, o.IsWall) { // it had no effect where it stood, and now it would
+			if !trusted(r) && slices.ContainsFunc(names, o.IsWall) { // it had no effect where it stood, and now it would
 				left = append(left, key+" stays: only the person puts "+names[0]+" into force")
 				continue
 			}

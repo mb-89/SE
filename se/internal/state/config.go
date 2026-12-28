@@ -51,10 +51,13 @@ func Changes(verb string) bool { return verb == "set" || verb == "reset" }
 // PersonOnly is the refusal of `se config set` or `reset` of a wall from a tool call: the remedy is the command that asks the
 // person. args start with the verb.
 func PersonOnly(args []string) (cause, remedy string) {
-	remedy = "se cfg set <key> <value>: it gives the question to send to the person"
-	if args[0] == "set" {
-		remedy = "se cfg " + cli.Join(args) + ": it gives the question to send to the person"
+	what := "<key> <value>"
+	if words, project, _ := setArgs(args[1:]); args[0] == "set" && len(words) == 2 {
+		if what = cli.Join(words); project {
+			what += " --project"
+		}
 	}
+	remedy = "se cfg set " + what + ` --why "<why>": it gives the question to send to the person`
 	return "only the person makes this setting weaker: it opens a way into the outside world", remedy
 }
 
@@ -79,7 +82,7 @@ func config(x sio.IO, schema Schema, chat, by, source, op string, args []string)
 	case args[0] == "set":
 		return set(x, schema, chat, by, source, op, args[1:])
 	case args[0] == "reset":
-		return reset(x, schema, chat, source, op, args[1:])
+		return reset(x, schema, chat, by, source, op, args[1:])
 	case args[0] != "show":
 		return cli.Refuse(errid.CliUsage, "unknown verb "+args[0], verbs)
 	case len(args) == 1:
@@ -147,11 +150,33 @@ func set(x sio.IO, schema Schema, chat, by, source, op string, args []string) cl
 	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) && (!project || committed(x.VCS, p)) {
 		return cli.Result("already set; nothing changed")
 	}
-	n := settings.Marked(schema.scalar(key, text), strings.TrimSpace(reason), by, was.Value, x.Clock.Now().UTC().Format(time.RFC3339))
-	a := store(x, p, write(l.data, key, n), trailers, "settings: "+key+" = "+text, source, op, done)
+	at := x.Clock.Now().UTC().Format(time.RFC3339)
+	n := settings.Marked(schema.scalar(key, text), strings.TrimSpace(reason), by, was.Value, at)
+	kept := settings.Kept{At: at, By: by, Session: x.Harness.Caller(x.Env).Chat, In: p, Key: key, Why: strings.TrimSpace(reason), Was: was.Value, Value: v, Before: l.data}
+	if project {
+		kept.Module = keyModules()[key]
+	}
+	a := onRecord(x, kept, func() cli.Answer {
+		return store(x, p, write(l.data, key, n), trailers, "settings: "+key+" = "+text, source, op, done)
+	})
 	if warn != "" {
 		a = a.Warn(warn, fix)
 	}
+	return a
+}
+
+// onRecord puts the change on record, then writes it, and says how to take it back.
+func onRecord(x sio.IO, k settings.Kept, write func() cli.Answer) cli.Answer {
+	no, err := settings.Keep(x.Files, k)
+	if err != nil {
+		return cli.Fail(errid.SettingsRecord, "SE cannot write down the change of the setting, so it is not made ("+err.Error()+")", "check the folder .se, then type the command again")
+	}
+	a := write()
+	if a.Kind != cli.Done {
+		settings.Drop(x.Files, no)
+		return a
+	}
+	a.Result += fmt.Sprintf("; #%d; undo: se cfg undo %d", no, no)
 	return a
 }
 
@@ -179,7 +204,7 @@ func setArgs(args []string) (words []string, project bool, reason string) {
 
 // reset is `reset <key>` (C33): in an SE project only (C13), it removes the key from the chat layer, so the
 // project value or the default holds again, and logs the write with the file's hash (C04, C06).
-func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
+func reset(x sio.IO, schema Schema, chat, by, source, op string, args []string) cli.Answer {
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE keeps no settings here", "")
 	}
@@ -200,7 +225,11 @@ func reset(x sio.IO, schema Schema, chat, source, op string, args []string) cli.
 	if _, ok := keysOf(l.data)[key]; !ok {
 		return cli.Result(key + " is not set for this chat; nothing changed")
 	}
-	return store(x, p, settings.Unset(l.data, key), nil, "", source, op, "reset for this chat")
+	was, _ := Read(x, schema, chat).Get(key)
+	kept := settings.Kept{At: x.Clock.Now().UTC().Format(time.RFC3339), By: by, Session: chat, In: p, Key: key, Why: "reset", Was: was.Value, Before: l.data}
+	return onRecord(x, kept, func() cli.Answer {
+		return store(x, p, settings.Unset(l.data, key), nil, "", source, op, "reset for this chat")
+	})
 }
 
 // keysOf gives the keys of a settings file as it is, a module's key at the top included; none for a file that is

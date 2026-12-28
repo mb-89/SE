@@ -29,7 +29,11 @@ func (x *harness) agentSets(t *testing.T, chat, scope, key string, value any, mo
 
 // undo takes changes back as the actor, in the chat s-1.
 func (x *harness) undo(actor string, args map[string]any) (*msg.Answer, error) {
-	ms, err := x.h.Ask(UndoName, &msg.Request{Kind: UndoName, Args: args, Actor: actor, Proof: "typed command", Session: "s-1"})
+	return x.undoIn("s-1", actor, args)
+}
+
+func (x *harness) undoIn(chat, actor string, args map[string]any) (*msg.Answer, error) {
+	ms, err := x.h.Ask(UndoName, &msg.Request{Kind: UndoName, Args: args, Actor: actor, Proof: "typed command", Session: chat})
 	if err != nil {
 		return nil, err
 	}
@@ -39,7 +43,7 @@ func (x *harness) undo(actor string, args map[string]any) (*msg.Answer, error) {
 // lines gives the records of the project, each as its words.
 func (x *harness) lines(t *testing.T) []string {
 	t.Helper()
-	rs, err := x.s.records()
+	rs, err := book{x.tree}.all()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +176,6 @@ func TestUndoOfAllAgents(t *testing.T) {
 // F51.a: an agent makes a wall stricter and takes that back, and it takes back no change by which the person made one stricter. A batch
 // changes the other guards and names the walls that it left.
 func TestWallsAndTheAgent(t *testing.T) {
-	const wall = "guard.git.force-push"
 	x := owner(t, map[string]string{ProjectFile: ""})
 	x.h.GivenMessages("registry/manifests", types(), &msg.Item{Path: "m/process.yaml", Template: "manifest/1", Hash: "2", Fields: map[string]any{"element": "process",
 		"sentinel": []any{map[string]any{"name": "shell.nested", "level": "block"}, map[string]any{"name": "shell.long-text", "level": "block"}}}})
@@ -192,7 +195,7 @@ func TestWallsAndTheAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := x.undo("agent", map[string]any{"number": 4})
-	refused(t, err, "the person made change #4")
+	refused(t, err, "a way into the outside world")
 	if _, err := x.undo("person", map[string]any{"number": 4}); err != nil { // 5
 		t.Error(err)
 	}
@@ -244,7 +247,7 @@ func TestAnEditByHandComesOnRecord(t *testing.T) {
 	if got := x.lines(t); len(got) != 3 {
 		t.Errorf("after a new start there are\n%s", strings.Join(got, "\n"))
 	}
-	if a, err := x.undo("person", map[string]any{"number": 3}); err != nil || x.inForce(t, "", "finding.level") != "off" {
+	if a, err := x.undo("person", map[string]any{"number": 3}); err != nil || !strings.HasPrefix(x.file(ProjectFile), "plan.deadline:") || !strings.Contains(x.file(ProjectFile), "\nfinding.level: {value: \"off\"") {
 		t.Errorf("%+v %v", a, err)
 	}
 }
@@ -253,7 +256,7 @@ func TestAnEditByHandComesOnRecord(t *testing.T) {
 // asked there.
 func TestOneListOfWalls(t *testing.T) {
 	walls := Walls()
-	if len(walls) != 14 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.settings.files") {
+	if len(walls) != 15 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.shell.nested") {
 		t.Errorf("the walls are %v", walls)
 	}
 	b, err := os.ReadFile("../msg/contracts.cue")
@@ -278,5 +281,154 @@ func TestOneListOfWalls(t *testing.T) {
 		if !set.ReservedFor(map[string]any{"key": key, "scope": "session"}) {
 			t.Errorf("a person sets %s in a shell with no question", key)
 		}
+	}
+}
+
+// wallAt gives a project whose wall has the value, set by the person, and a step for each who changes it for the project.
+func wallAt(t *testing.T, value string) (x *harness, person, agent func(value string)) {
+	t.Helper()
+	x, _ = serving(t, map[string]string{ProjectFile: "# mine\nproject:\n"})
+	person = func(value string) {
+		t.Helper()
+		if _, err := x.ask("", SetName, toProject(wall, value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	agent = func(value string) { t.Helper(); x.agentSets(t, "s-1", FromProject, wall, value) }
+	person(value)
+	return x, person, agent
+}
+
+const wall = "guard.git.force-push"
+
+// An agent opens no wall by what it takes back. The change counts by what holds after it, in the project and in each chat, and
+// not by what its record says.
+func TestNoUndoOpensAWall(t *testing.T) {
+	closed := func(t *testing.T, x *harness, chat string, args map[string]any) {
+		t.Helper()
+		before := x.file(ProjectFile) + x.file(ChatFile("s-1"))
+		_, err := x.undo("agent", args)
+		refused(t, err, "a way into the outside world")
+		if x.file(ProjectFile)+x.file(ChatFile("s-1")) != before || x.inForce(t, chat, wall) != "block" {
+			t.Errorf("a refused undo changed something: %v", x.inForce(t, chat, wall))
+		}
+	}
+	t.Run("the person confirmed the strict value", func(t *testing.T) {
+		x, person, agent := wallAt(t, "off")
+		agent("block") // 2
+		person("block")
+		if _, err := x.undo("agent", map[string]any{"number": 3}); err != nil { // block to block opens nothing
+			t.Fatal(err)
+		}
+		closed(t, x, "", map[string]any{})
+	})
+	t.Run("the layer below is open", func(t *testing.T) {
+		x, person, _ := wallAt(t, "block")
+		args := session(wall, "block")
+		args["why"] = "here at least"
+		if _, err := x.ask("s-1", SetName, args); err != nil { // 2
+			t.Fatal(err)
+		}
+		person("off")
+		closed(t, x, "s-1", map[string]any{"number": 2})
+	})
+	t.Run("the person edited the entry of an agent", func(t *testing.T) {
+		x, _, agent := wallAt(t, "off")
+		agent("warn")
+		x.put(t, ProjectFile, strings.Replace(x.file(ProjectFile), "value: warn", "value: block", 1))
+		if err := x.s.Follow(); err != nil {
+			t.Fatal(err)
+		}
+		if got := x.lines(t); got[len(got)-1] != "#3 hand se.yaml "+wall+": warn to block (no reason given)" {
+			t.Errorf("the record is %s", got[len(got)-1])
+		}
+		closed(t, x, "", map[string]any{"number": 3})
+	})
+	t.Run("in a shell that names no agent", func(t *testing.T) {
+		x, _, _ := wallAt(t, "block")
+		x.agentSets(t, "s-1", FromSession, "finding.level", "off")
+		_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: toProject(" "+wall, "off"), Actor: "person", Proof: "typed command"})
+		refused(t, err, "nobody was asked")
+		x.put(t, ProjectFile, "project:\n") // the person took it out
+		if _, err := x.undoIn("", "person", map[string]any{}); err == nil {
+			t.Error("a shell takes back a change of a chat")
+		}
+	})
+}
+
+// Two sets at the same time come one after the other: the second sees what the first wrote.
+func TestTwoSetsAtATime(t *testing.T) {
+	x, _, _ := wallAt(t, "off")
+	done := make(chan error, 2)
+	go func() {
+		_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: toProject(wall, "warn"), Actor: "agent", Session: "s-1"})
+		done <- err
+	}()
+	go func() { _, err := x.ask("", SetName, toProject(wall, "block")); done <- err }()
+	for range 2 {
+		<-done // the agent's is refused when the person's came first
+	}
+	if v := x.inForce(t, "", wall); v != "block" {
+		t.Errorf("the wall is at %v; want what the person set", v)
+	}
+}
+
+// A settings file that does not read, such as one with a conflict of a merge, loses nothing: no undo writes it, and the records wait.
+func TestABrokenFileIsLeftAlone(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "# mine\nproject:\nproject.name: demo\n"})
+	x.agentSets(t, "s-1", FromProject, "tests.quiet", "3")
+	good := x.file(ProjectFile)
+	broken := "<<<<<<< a\n" + good + "=======\n>>>>>>> b\n"
+	x.put(t, ProjectFile, broken)
+	_ = x.s.Follow()
+	_, err := x.undo("person", map[string]any{"number": 1})
+	refused(t, err, "does not read as settings")
+	if got := x.lines(t); x.file(ProjectFile) != broken || len(got) != 1 {
+		t.Errorf("%s\n%v", x.file(ProjectFile), got)
+	}
+	x.put(t, ProjectFile, good)
+	if _, err := x.undo("person", map[string]any{"number": 1}); err != nil || x.file(ProjectFile) != "# mine\nproject:\nproject.name: demo\n" {
+		t.Errorf("%v\n%s", err, x.file(ProjectFile))
+	}
+}
+
+// An undo gives back the file to the letter while nothing else changed: a comment, and a copy of the key at the old place. After another
+// change it gives back the entry.
+func TestUndoGivesBackTheWholeFile(t *testing.T) {
+	const text = "# mine\nproject: {}\ntests.quiet: 9 # slow\nsteps: {} # none\n"
+	x, _ := serving(t, map[string]string{ProjectFile: text})
+	x.agentSets(t, "s-1", FromProject, "tests.quiet", "3")
+	if _, err := x.undo("agent", map[string]any{}); err != nil || x.file(ProjectFile) != text {
+		t.Errorf("%v\n%s", err, x.file(ProjectFile))
+	}
+	x.agentSets(t, "s-1", FromProject, "tests.quiet", "3")
+	x.agentSets(t, "s-1", FromProject, "plan.deadline", "soon")
+	if _, err := x.undo("agent", map[string]any{"number": 3}); err != nil || fmt.Sprint(x.inForce(t, "", "plan.deadline")) != "soon" {
+		t.Errorf("%v\n%s", err, x.file(ProjectFile))
+	}
+}
+
+// The first look at a clone takes the changes in the order of their time, so the plain undo finds the last one.
+func TestAFreshCloneKnowsTheLastChange(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "project:\ncomponents: {se: {config: {checks: {" +
+		`finding.level: {value: warn, by: agent, was: error, at: "2026-12-13T08:00:00Z"}, tests.quiet: {value: 1000000, by: agent, was: 5, at: "2026-10-01T08:00:00Z"}}}}}` + "\n"})
+	if a, err := x.undo("person", map[string]any{}); err != nil || !strings.HasPrefix(a.Lines[0], "finding.level is back from warn to error") {
+		t.Errorf("%+v %v", a, err)
+	}
+	again := &Service{Port: x.s.Port, Files: x.tree}
+	if err := again.Follow(); err != nil || len(x.lines(t)) != 3 {
+		t.Errorf("a new start: %v %v", err, x.lines(t))
+	}
+}
+
+// A key that stands at the wrong place goes back there.
+func TestUndoAtTheWrongPlace(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "project:\n"})
+	x.put(t, ProjectFile, "project:\ntests.quiet: 9\n")
+	if err := x.s.Follow(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.undo("person", map[string]any{"number": 1}); err != nil || strings.Contains(x.file(ProjectFile), "tests.quiet") || len(x.lines(t)) != 2 {
+		t.Errorf("%v %v\n%s", err, x.lines(t), x.file(ProjectFile))
 	}
 }

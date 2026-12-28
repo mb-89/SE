@@ -114,7 +114,7 @@ func TestConfigCaller(t *testing.T) {
 		t.Fatalf("the agent's change: %q", b)
 	}
 	for _, args := range [][]string{{"set", "guard.git.force-push", "off", "--reason", "r"}, {"reset", "guard.git.force-push"}, {"set", "--project", "release.branch", "x", "--reason", "r"}} {
-		if a := Config(x, schema, args); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se cfg set") {
+		if a := Config(x, schema, args); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se cfg set") || strings.Contains(a.Note.Remedy, "--reason") {
 			t.Errorf("%v: %+v; want the way to the question for the person", args, a)
 		}
 	}
@@ -361,7 +361,7 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 			t.Fatalf("%s: %+v", args, a)
 		}
 	}
-	if a := typed("reset rule.chk-031.on"); a.Kind != cli.Done || a.Result != "reset for this chat; logged" {
+	if a := typed("reset rule.chk-031.on"); a.Kind != cli.Done || a.Result != "reset for this chat; logged; #3; undo: se cfg undo 3" {
 		t.Fatalf("reset: %+v", a)
 	}
 	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "rule.chk-035.level: {value: warning, by: person, was: error, at: \"2026-12-08T00:00:00Z\"}\n" {
@@ -392,7 +392,7 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 		t.Fatalf("no key: %+v", a)
 	}
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if a := Config(x, schema, []string{"reset", "rule.chk-035.level"}); a.Kind != cli.Done || a.Result != "reset for this chat; logged" {
+	if a := Config(x, schema, []string{"reset", "rule.chk-035.level"}); a.Kind != cli.Done || a.Result != "reset for this chat; logged; #4; undo: se cfg undo 4" {
 		t.Fatalf("the agent's reset: %+v", a)
 	}
 }
