@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -44,6 +45,20 @@ func TestForeignProjectPasses(t *testing.T) {
 	}
 	m.scans.Wait()
 	h.Done()
+}
+
+// PS3.8 D6 (C29 use 1): a harness that cannot change a shell call gets no shell, for an se with no chat ID would pass as the person's. The one
+// that can gets the line with the ID.
+func TestAHarnessThatCannotRewriteGetsNoShell(t *testing.T) {
+	ev := sio.Event{Kind: "pre-tool", Dialect: "copilot", Chat: "c1", Name: "Bash", Args: `{"command": "se config show"}`}
+	in, no := chatID(harness.Real{}, ev, "se config show", nil)
+	if no == nil || !no.Refuse || in != "" || !strings.Contains(no.Reason, "cannot give the chat ID") || no.Remedy != "run SE's commands through the tools of se mcp" {
+		t.Errorf("copilot: %q %+v; want a refusal that names se mcp", in, no)
+	}
+	ev.Dialect = "claude"
+	if in, no := chatID(harness.Real{}, ev, "se config show", nil); no != nil || !strings.Contains(in, "se --chat c1 config show") {
+		t.Errorf("claude: %q %+v", in, no)
+	}
 }
 
 // #2943: in a foreign project the SE project that a call writes to guards its settings: a verdict of the place's

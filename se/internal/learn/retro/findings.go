@@ -27,7 +27,7 @@ const (
 func Classes(r Report) []Class {
 	shares, _ := Shares(r.Chats)
 	same, seqs := Repeats(r.Chats, RepeatMin)
-	refusals, overrides, _ := Guards(r.Chats, r.Ops)
+	refusals, overrides := Guards(r.Chats, r.Ops)
 	var out []Class
 	add := func(name string, fs []Finding) {
 		if len(fs) > 0 {

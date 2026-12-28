@@ -7,6 +7,7 @@ package bridgehead
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -123,12 +124,27 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		out.Context = v.Reason
 	}
 	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
-		out.Input, _ = ad.Door(ev, line.WithChat(a.Args[0], env, ev.Chat)) // Claude Code takes a rewrite
+		input, no := chatID(ad, ev, a.Args[0], env)
+		if no != nil {
+			return ad.Answer(*no)
+		}
+		out.Input = input
 	}
 	if out.Context == "" && out.Input == "" {
 		return 0, "", ""
 	}
 	return ad.Answer(out)
+}
+
+// chatID gives the input of the agent's shell call ev with the chat ID in each se of its line cmd. A harness that cannot change a call gets no
+// shell: an se with no chat ID would pass as the person's.
+func chatID(ad harness.Real, ev sio.Event, cmd string, env map[string]string) (input string, no *sio.Answer) {
+	input, err := ad.Door(ev, line.WithChat(cmd, env, ev.Chat))
+	if errors.Is(err, sio.ErrNoRewrite) {
+		return "", &sio.Answer{Event: ev.Kind, Refuse: true, Reason: "this harness cannot give the chat ID to a shell call",
+			Remedy: "run SE's commands through the tools of se mcp"}
+	}
+	return input, nil
 }
 
 // work gives the answer of the elements to the event (Place.Work).
