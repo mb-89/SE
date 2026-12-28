@@ -703,6 +703,15 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
+		if st, err := state.ReadStatus(x); err == nil && !s.Gate && slices.Contains(st.HandIn, s.ID) { // the person decides here
+			ts, err := outputs.Blessed(x.VCS, s.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := x.VCS.CommitEmpty("the word on "+s.ID, ts); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if s.Gate {
 			st, err := state.ReadStatus(x)
 			if err != nil || st.Gate[s.ID] != "open" || !slices.Contains(st.HandIn, s.ID) || slices.ContainsFunc(st.HandIn, func(id string) bool { return id != s.ID && st.Waits[id] != wstate.WaitsForWord }) {

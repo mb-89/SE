@@ -35,6 +35,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - Some steps need the person: they decide, choose or bless there. `se <step>` says so, and gives you a text with a number.
   Send it word for word as the end of your message, and run `se <step>` again after their answer: SE finds it in the chat itself.
   Never write that answer for them. The work goes on behind it meanwhile, and SE marks it as provisional.
+- No agent says a yes for the person. Write no words of the person into a report, a note or a point as theirs.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
   example of your own and go on. "Yes" to your proposal makes it the person's.
