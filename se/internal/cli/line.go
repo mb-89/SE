@@ -142,6 +142,10 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			Proof: proof, Session: caller.Chat})
 		return err
 	})
+	if text, ok := AskLines(err); ok { // the exit code says that nothing is done, so that no command after it goes on
+		fmt.Fprintln(stdout, text)
+		return Refusal.exit(), true
+	}
 	if err != nil {
 		return refuse(stderr, err), true
 	}
@@ -555,6 +559,16 @@ func refuse(stderr io.Writer, err error) int {
 	return Refusal.exit()
 }
 
+// AskLines gives the text of a question that SE has for the person before it does what an agent asked: it is no refusal.
+// false: err is none.
+func AskLines(err error) (string, bool) {
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID == nil || r.ID.String() != errid.SettingsAsk.String() {
+		return "", false
+	}
+	return r.Cause + ". " + r.Remedy, true
+}
+
 // RefusedLine gives an error as the refusal line (resolve.RefusedLine).
 func RefusedLine(err error) string { return resolve.RefusedLine(err) }
 
@@ -820,6 +834,16 @@ func badFilter(f string, err error) *msg.Refusal {
 	return r
 }
 
+// SetSentence is the plain order that changes a setting: a person can say it in the chat as it stands (settings.Words).
+// name is the project's, "" for none.
+func SetSentence(key string, value any, project bool, name string) string {
+	place := "this chat"
+	if project {
+		place = strings.TrimSpace("the project " + name)
+	}
+	return fmt.Sprintf("Set %s to %v for %s", key, value, place)
+}
+
 // Show gives an answer as the shell prints it; the MCP tools give the same text.
 func Show(m msg.Message) string {
 	switch a := m.(type) {
@@ -837,14 +861,18 @@ func Show(m msg.Message) string {
 		}
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
-		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
+		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, strings.TrimSpace(a.Source+" "+a.Project))
 		if a.By != "" && a.By != a.Source { // a source as the setter: SE does not know who wrote the file
 			s += ", " + a.By
 		}
 		if a.Why != "" {
 			s += ": " + a.Why
 		}
-		return s + ")"
+		s += ")"
+		if was := fmt.Sprint(a.Was); a.Was != nil && was != "" && was != fmt.Sprint(a.Value) { // a set: how to go back
+			s += "\nit was " + was + "; the way back: " + SetSentence(a.Key, a.Was, a.Source == "project", a.Project)
+		}
+		return s
 	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did
 		if a.Allow {
 			return cmp.Or(a.Reason, "done")

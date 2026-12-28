@@ -1,25 +1,46 @@
 package main
 
 import (
+	"math/rand/v2"
+	"path/filepath"
 	"sync"
 	"time"
 
 	"se/internal/app"
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/clock"
+	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/settings"
 )
 
+// newWords gives the ear for what a person types in the chats of this daemon (settings.Words).
+func newWords() *settings.Words {
+	return &settings.Words{Read: harness.Lines, Wait: func() { <-clock.Real{}.After(100 * time.Millisecond) },
+		Folder: func(record, cwd string) string { return realPath(harness.SessionFolder(record, cwd)) }, Pick: rand.IntN}
+}
+
+// realPath gives a folder with no link in its path, with slashes; "" stays.
+func realPath(dir string) string {
+	if dir == "" {
+		return ""
+	}
+	if p, err := filepath.EvalSymlinks(filepath.FromSlash(dir)); err == nil {
+		dir = p
+	}
+	return filepath.ToSlash(dir)
+}
+
 // startSettings starts the owner of settings/effective (ST1.1, ST1.2) of the workspace whose files f reaches, on the
-// bus h. It gives the owner, for the parts that read a setting right after an edit, and its stop. With no owner the
+// bus h. top is their folder. words holds what the person typed; nil: no agent changes a setting. It gives the owner, for the parts that read a setting right after an edit, and its stop. With no owner the
 // value has no writer, and each reader says so.
-func startSettings(f sio.Files, h sio.Hub, c sio.Clock) (follow func() error, stop func()) {
+func startSettings(f sio.Files, h sio.Hub, c sio.Clock, top string, words *settings.Words) (follow func() error, stop func()) {
 	p, err := h.Port(settings.ModuleName)
 	if err != nil {
 		return nil, func() {}
 	}
-	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings()}
+	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings(), Words: words, Top: realPath(top)}
 	if stop, err = s.Serve(c); err != nil {
 		return nil, func() {}
 	}

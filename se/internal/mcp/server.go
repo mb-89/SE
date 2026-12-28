@@ -37,6 +37,9 @@ type Server struct {
 	Here map[string]cli.Here
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
+	// Of gives the hub for a request, or why there is none: in a folder above projects a setting is one of a project there.
+	// nil: each request goes to Hub.
+	Of func(request string) (sio.Hub, error)
 	// Clock times the progress reports of a hub call (RG1.5). nil: no report.
 	Clock resolve.Timer
 	// Session is the agent's session (its chat), as the harness names it; "" when it names none.
@@ -161,6 +164,13 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	if t.Request == "" {
 		return result(cli.NotBuiltLine(t), true)
 	}
+	if s.Of != nil {
+		h, err := s.Of(t.Request)
+		if err != nil {
+			return result(cli.RefusedLine(err), true)
+		}
+		s.Hub = h
+	}
 	if s.Hub == nil {
 		return result(cli.RefusedLine(msg.Refuse(errid.HubNone, "no hub in this run",
 			"the tool "+t.AgentName()+" asks the hub of the machine",
@@ -175,6 +185,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: args, Actor: "agent", Session: s.Session})
 		return err
 	})
+	if text, ok := cli.AskLines(err); ok {
+		return result(text, false)
+	}
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
 	}

@@ -19,14 +19,16 @@ import (
 	"se/internal/io/localdoor"
 	"se/internal/module"
 	"se/internal/msg"
+	"se/internal/settings"
 )
 
 // filters is the filter table (H8, DEC-U84): the hook events the agent module catches. Any other event passes at
 // once, with no hub call. PreToolUse goes to guard/check (the sentinel's name today); the session events go to
-// session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work).
+// session/events; the prompt events go to the typed commands (AB6); a tool call that ended goes to the checks (Work). Stop
+// brings the agent's last message to Words.
 func filters() map[string]bool {
 	return map[string]bool{"PreToolUse": true, "PostToolUse": true, "SessionStart": true, "PreCompact": true, "SessionEnd": true,
-		"UserPromptSubmit": true, "UserPromptExpansion": true}
+		"UserPromptSubmit": true, "UserPromptExpansion": true, "Stop": true}
 }
 
 // Caught says whether the filter table catches the hook event.
@@ -81,6 +83,8 @@ type Bridge struct {
 	Seen func(event, cwd string)
 	// Missed counts the calls that passed with no verdict; nil: nobody counts.
 	Missed *Missed
+	// Words hears what is typed in each chat, for the settings that a person changes by word; nil: nobody listens.
+	Words *settings.Words
 	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
 	// programs. nil: an edit has the daemon's.
 	Paths *sync.Map
@@ -185,6 +189,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		Prompt  string `json:"prompt"`
 		Command string `json:"command_name"`
 		Record  string `json:"transcript_path"`
+		Final   string `json:"last_assistant_message"`
 	}
 	if json.Unmarshal(body, &m) != nil {
 		return pass()
@@ -194,6 +199,17 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	}
 	if !Caught(m.Hook) {
 		return pass()
+	}
+	switch m.Hook {
+	case "UserPromptSubmit":
+		b.Words.Hear(m.Session, m.Cwd, m.Record, m.Prompt)
+	case "Stop":
+		b.Words.Final(m.Session, m.Final)
+		return pass()
+	case "PreToolUse": // before the tool runs: afterwards a program of the agent can have written into the record
+		b.Words.Look(m.Session)
+	case "SessionEnd":
+		b.Words.Forget(m.Session)
 	}
 	if b.Seen != nil && m.Cwd != "" {
 		go b.Seen(m.Hook, m.Cwd)

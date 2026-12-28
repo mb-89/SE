@@ -5,6 +5,7 @@ package settings
 import (
 	"fmt"
 	"maps"
+	"path"
 	"slices"
 	"strings"
 
@@ -149,8 +150,48 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 	return messages(out), nil
 }
 
-// set answers cfg/set. Every refusal comes before the one write, so a refused set changes nothing. Only the person
-// changes settings (C39), and a project setting carries the proof that a person asked for it.
+// agentsWhy stands for the reason of an agent's set until the person's words are found. No file gets it.
+const agentsWhy = "the words of the person"
+
+// personOnly is the refusal of an agent's set that no word of the person opens.
+func personOnly(key string, value any, project bool) *msg.Refusal {
+	remedy := fmt.Sprintf(`ask the person to type /se:cfg set %s %v --why "<why>" in this chat, or se cfg set with --project in the shell`, key, value)
+	if project {
+		remedy = "type se cfg set ... --project in the shell"
+	}
+	return msg.Refuse(errid.SettingsPersonOnly, "only the person makes this change, by a command of their own",
+		"a command that the person typed", remedy)
+}
+
+// byWord gives the person's yes to the change, or the question to send to them.
+func (o *Service) byWord(chat string, c Change) (Taken, error) {
+	t := o.Words.Take(chat, c)
+	switch {
+	case t.Words != "":
+		return t, nil
+	case t.Question == "":
+		return t, personOnly(c.Key, c.Value, c.Scope == FromProject)
+	}
+	cause := "nothing is changed yet: SE asks the person first"
+	if t.Doubt != "" {
+		cause += " (" + t.Doubt + ")"
+	}
+	return t, msg.Refuse(errid.SettingsAsk, cause, "the person types "+t.Answer,
+		"send the next line to the person as your whole message, word for word, with nothing before or after it, and end your turn. "+
+			"When they typed "+t.Answer+", call again with the same words.\n"+t.Question)
+}
+
+// before gives the value of a setting that holds now, also where the flow raises it.
+func (o *Service) before(p Param, s *msg.Settings) any {
+	if p.InFlow != "" && s.Source == FromDefault && o.flow() {
+		return p.InFlow
+	}
+	return s.Value
+}
+
+// set answers cfg/set. Every refusal comes before the one write, so a refused set changes nothing. The person changes
+// settings: by a command, where a project setting carries the proof of a person, or by their own typed words, which an
+// agent carries out (words.go).
 func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	key, why := strings.TrimSpace(fmt.Sprint(r.Args["key"])), ""
 	if w, ok := r.Args["why"].(string); ok {
@@ -158,14 +199,20 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	}
 	batch, _ := r.Args["batch"].(bool)
 	project, file := r.Args["scope"] == FromProject, ChatFile(r.Session)
+	byWord := r.Actor != "person"
+	if byWord {
+		why = agentsWhy // for the checks below; the person's words take its place
+	}
+	if v, isText := r.Args["value"].(string); byWord && !NeverByWord(key) && file != "" && !batch && isText && !sayable(v) {
+		return nil, personOnly(key, v, project)
+	}
 	switch {
-	case project && (r.Actor != "person" || r.Proof == ""):
+	case byWord && (r.Actor != "agent" || file == "" || batch || strings.Contains(key, "*") || NeverByWord(key)):
+		return nil, personOnly(key, r.Args["value"], project)
+	case project && !byWord && r.Proof == "":
 		return nil, msg.Refuse(errid.SettingsPersonOnly, "a project setting is set in the shell",
 			"the person sets a project setting",
 			"type se cfg set ... --project in the shell")
-	case r.Actor != "person":
-		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "a set that the person typed",
-			fmt.Sprintf(`ask the person to type /se:cfg set %s %v --why "<why>" in this chat, or se cfg set with --project in the shell`, key, r.Args["value"]))
 	case !project && file == "":
 		return nil, msg.Refuse(errid.SettingsNoChat, "the shell has no chat; give --project", "a chat setting comes from a chat",
 			"give --project, or type the command in the chat")
@@ -188,7 +235,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	ss, _ := l.in(r.Session)
+	chat := r.Session // the layer that changes: a project setting has its old value from the project, whatever the chat has
+	if project {
+		chat = ""
+	}
+	ss, _ := l.in(chat)
 	matched, err := Match(ss, key)
 	switch {
 	case err != nil:
@@ -199,13 +250,15 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		return nil, msg.Refuse(errid.SettingsKeyMany, fmt.Sprintf("the key matches %d settings and a batch write needs --batch", len(matched)),
 			"a key that matches more than one setting comes with --batch",
 			"give --batch, or a key that matches one setting")
+	case byWord && matched[0].Key != key: // a filter names no key, and one that names a guard of the lock is no way around it
+		return nil, o.noKey(l.es, ss, key, matched)
 	}
 	values := make([]*yaml.Node, len(matched))
 	params := map[string]Param{}
 	for _, p := range l.params {
 		params[p.Key] = p
 	}
-	guards := false
+	guards, name := false, shown(path.Base(o.Top))
 	for i, s := range matched {
 		p := params[s.Key]
 		guards = guards || p.Guard
@@ -213,7 +266,11 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			return nil, msg.Refuse(errid.SettingsNoReason, "the guard "+s.Key+" needs a reason", "a set of a guard with --why",
 				`type it again with --why "<why>"`)
 		}
-		v, refused := p.take(typed(p, r.Args["value"]), why, "se cfg set")
+		value := typed(p, r.Args["value"])
+		if byWord && fmt.Sprint(value) != fmt.Sprint(r.Args["value"]) { // 010 is no 10: the question must read as what SE sets
+			return nil, personOnly(key, r.Args["value"], project)
+		}
+		v, refused := p.take(value, why, "se cfg set")
 		if refused != nil {
 			return nil, refused
 		}
@@ -221,6 +278,20 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		if err := values[i].Encode(v); err != nil {
 			return nil, err
 		}
+	}
+	if byWord { // last, for it spends the order
+		scope := FromSession
+		if project {
+			scope = FromProject
+		}
+		s := matched[0]
+		t, err := o.byWord(r.Session, Change{o.Top, key, fmt.Sprint(o.before(params[s.Key], s)), fmt.Sprint(r.Args["value"]), scope})
+		if err != nil {
+			return nil, err
+		}
+		why, name = t.Words, t.Project
+	}
+	for i := range values {
 		values[i] = Long(values[i], why)
 	}
 	if project {
@@ -239,8 +310,8 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	if guards || !project {
-		o.log(r, key, guards)
+	if guards || !project || byWord {
+		o.log(r, key, why, guards)
 	}
 	if err := o.Follow(); err != nil {
 		return nil, err
@@ -248,7 +319,7 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	if l, err = o.layers(o.files()); err != nil {
 		return nil, err
 	}
-	ss, _ = l.in(r.Session)
+	ss, _ = l.in(chat)
 	by := map[string]*msg.Settings{}
 	for _, s := range ss {
 		by[s.Key] = s
@@ -256,9 +327,18 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	out := make([]*msg.Settings, len(matched))
 	for i, s := range matched {
 		out[i] = by[s.Key]
-		out[i].Was = s.Value
+		out[i].Was = o.before(params[s.Key], s)
+		if o.Top != "" {
+			out[i].Project = name
+		}
 	}
 	return messages(out), nil
+}
+
+// flow says whether the project has the flow tool, which raises some guards above their default.
+func (o *Service) flow() bool {
+	names, err := o.Files.List(".flow/")
+	return err == nil && slices.Contains(names, "flow.html")
 }
 
 // typed gives the value of the command, a text, in the type of the parameter: 3 is a number for an int, and on stays a
@@ -298,14 +378,16 @@ func scalarNode(s string) *yaml.Node {
 
 // log appends the change to the log of its chat; the shell has no chat. A guard's change is an override. The set stands
 // when the log takes no line: its reason is in the file.
-func (o *Service) log(r *msg.Request, key string, guard bool) {
+func (o *Service) log(r *msg.Request, key, why string, guard bool) {
 	e := &msg.Log{Session: r.Session, Kind: "operation", Text: fmt.Sprintf("cfg set %s %v (%v)", key, r.Args["value"], r.Args["scope"])}
 	if e.Session == "" {
 		e.Session = "shell"
 	}
 	if guard {
 		e.Kind = "override"
-		e.Text += ": " + fmt.Sprint(r.Args["why"])
+	}
+	if guard || r.Actor != "person" {
+		e.Text += ": " + why
 	}
 	_, _ = o.Port.Call("log/append", e)
 }

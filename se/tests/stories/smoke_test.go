@@ -67,7 +67,7 @@ func toolSmoke() map[string]map[string]any {
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
 // documents of this test trace to nothing.
 func refusals() map[string]string {
-	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: "}
+	return map[string]string{"se_release": "no tag: ", "release": "no tag: "}
 }
 
 // dead says that nobody answers.
@@ -127,6 +127,9 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		delete(inputs, name)
 		out, refused := a.mcp.call(t, name, in)
 		want := refusals()[name]
+		if name == "se_cfg_set" && !strings.Contains(out, "nothing is changed yet") {
+			t.Errorf("%s changes a setting and asks nobody: %s", name, out)
+		}
 		if refused != (want != "") || !strings.Contains(out, want) || dead.MatchString(out) {
 			t.Errorf("%s %v: refused %v %s", name, in, refused, out)
 		}
