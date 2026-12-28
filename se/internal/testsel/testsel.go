@@ -159,7 +159,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tr
 	langs, none := split(files)
 	if !slices.Contains(langs, "go") {
 		switch reach, err := goReach(x, files); {
-		case err != nil: // the fault is of git, and of no language: a project with no Go has it too
+		case err != nil: // the fault is of git or of the disk, and of no language: a project with no Go has it too
 			return Outcome{}, unknown{err}
 		case reach:
 			langs = append(langs, "go")
@@ -173,10 +173,15 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tr
 	return o, err
 }
 
-// unknown is the error of git when it does not list the files: nobody knows which tests there are.
+// unknown is the error of git when it does not list the files, or of a go.mod that does not read: nobody knows which tests there are.
 type unknown struct{ error }
 
-func (e unknown) Error() string { return "git cannot list the files: " + e.error.Error() }
+func (e unknown) Error() string {
+	if errors.As(e.error, new(noRead)) {
+		return e.error.Error()
+	}
+	return "git cannot list the files: " + e.error.Error()
+}
 
 func (e unknown) Unwrap() error { return e.error }
 
