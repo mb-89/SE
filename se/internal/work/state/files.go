@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -8,6 +9,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	sio "se/internal/io"
 	"se/internal/keep"
@@ -44,34 +46,134 @@ func inOrder(m map[string]string, prefix string) []string {
 	return out
 }
 
-// below gives the text below the heading of a place "folder/#heading", without code; "" for no such place.
+// misplaced gives the files of items that stand in a folder below p, where nobody finds them.
+func misplaced(f sio.Files, p, prefix string) (out []string, err error) {
+	form := regexp.MustCompile(`(?i)^` + prefix + `[0-9]+\.md$`)
+	var in func(dir string) error
+	in = func(dir string) error {
+		names, err := f.List(dir)
+		if err != nil { // a file, or nothing
+			return nil
+		}
+		for _, n := range names {
+			at := dir + "/" + path.Base(n)
+			if form.MatchString(path.Base(n)) && dir != strings.TrimSuffix(p, "/") {
+				out = append(out, at)
+			}
+			if err := in(at); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	err = in(strings.TrimSuffix(p, "/"))
+	slices.Sort(out)
+	return out, err
+}
+
+// below gives the text below the heading of a place "folder/#heading", of each file on its own and without code; "" for no such place.
 func below(f sio.Files, place string) (string, error) {
 	p, heading := PlaceOf(place)
 	if p == "" {
 		return "", nil
 	}
 	text, err := textOf(f, p)
-	if heading != "" {
-		text, _ = section(text, heading)
-	}
-	fence := keep.Fence{}
 	var out []string
-	for _, l := range strings.Split(text, "\n") {
-		if !fence.In(l) {
-			out = append(out, l)
+	for _, one := range strings.Split(text, fileEnd) {
+		if heading != "" {
+			one, _ = section(one, heading)
+		}
+		fence := keep.Fence{}
+		for _, l := range strings.Split(one, "\n") {
+			if !fence.In(l) {
+				out = append(out, l)
+			}
 		}
 	}
 	return strings.Join(out, "\n"), err
 }
 
-// putAway gives the items in the backlog, each with why: a line "W3: <why>" below the heading of the place.
-func putAway(f sio.Files, place, prefix string) (map[string]string, error) {
-	text, err := below(f, place)
-	out := map[string]string{}
-	for _, m := range regexp.MustCompile(`(?m)^[\s>*+|-]*`+prefix+`0*([0-9]+)\**\s*:(.*)$`).FindAllStringSubmatch(text, -1) {
-		out[prefix+m[1]] = strings.Trim(m[2], " *|\t\r")
+// putAway reads the backlog: the items there, each with why, and the lines that name an item in another form. An item is a line "W3: <why>", as a
+// point of a list or not; the reason goes on to the next item.
+func putAway(text, prefix string) (away map[string]string, odd []string) {
+	away = map[string]string{}
+	right := regexp.MustCompile(`^\s*(?:[-*+]\s+)?\**` + prefix + `0*([0-9]+)\**\s*:\**(.*)$`)
+	begins := regexp.MustCompile(`(?i)^[\s>*+|_` + "`" + `-]*(?:[0-9]+[.)]\s*)?[\s*_|` + "`" + `]*` + prefix + `[0-9]+\b`)
+	more := regexp.MustCompile(`(?i)\b` + prefix + `[0-9]+\**\s*:`)
+	last := ""
+	for _, l := range strings.Split(text, "\n") {
+		m := right.FindStringSubmatch(l)
+		switch {
+		case m != nil && !more.MatchString(m[2]):
+			last = prefix + m[1]
+			away[last] += strings.TrimSpace(m[2])
+		case m != nil, begins.MatchString(l), last == "" && names(l, prefix+anyNumber(l, prefix)):
+			odd = append(odd, strings.TrimSpace(l))
+		case last != "":
+			away[last] = strings.TrimSpace(away[last] + " " + strings.TrimSpace(l))
+		}
 	}
-	return out, err
+	return away, odd
+}
+
+// anyNumber gives the first number of the prefix that the text names, "0" for none.
+func anyNumber(text, prefix string) string {
+	if m := regexp.MustCompile(`(?i)\b` + prefix + `0*([0-9]+)\b`).FindStringSubmatch(text); m != nil {
+		return m[1]
+	}
+	return "0"
+}
+
+// aWord says whether the text has a word with letters: more is for a reader to judge.
+func aWord(text string) bool { return strings.IndexFunc(text, unicode.IsLetter) >= 0 }
+
+// backlogForm says how a line of the backlog is.
+func backlogForm(prefix string) string { return `a line of its own: "` + prefix + `3: <why>"` }
+
+// planned gives what the output of h lacks of the ref n to items with files: each is named below the one heading, or put away below the other.
+func planned(h msg.Hold, n msg.HoldRef, f sio.Files) (out []string, err error) {
+	at, err := fileNames(f, n.From, n.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	in, err := below(f, h.In+map[bool]string{true: "#" + n.Below}[n.Below != ""])
+	if err != nil {
+		return nil, err
+	}
+	away := map[string]string{}
+	if n.Later != "" {
+		text, err := below(f, h.In+"#"+n.Later)
+		if err != nil {
+			return nil, err
+		}
+		var odd []string
+		away, odd = putAway(text, n.Prefix)
+		for _, l := range odd {
+			out = append(out, fmt.Sprintf(`%s cannot read %q below %q: write each one as %s`, h.In, l, n.Later, backlogForm(n.Prefix)))
+		}
+		for _, id := range inOrder(at, n.Prefix) {
+			if why, ok := away[id]; ok && !aWord(why) {
+				out = append(out, fmt.Sprintf(`%s has %s below %q with no word why: write %s`, h.In, id, n.Later, backlogForm(n.Prefix)))
+			}
+		}
+	}
+	var lack []string
+	for _, id := range inOrder(at, n.Prefix) {
+		if _, ok := away[id]; !ok && !names(in, id) {
+			lack = append(lack, id)
+		}
+	}
+	if len(lack) > 0 {
+		t := fmt.Sprintf("%s does not name %s of %s", h.In, strings.Join(lack, ", "), n.From)
+		if n.Below != "" {
+			t += fmt.Sprintf(" below %q", n.Below)
+		}
+		if n.Later != "" {
+			t += fmt.Sprintf(", and puts it into no backlog below %q", n.Later)
+		}
+		out = append(out, t)
+	}
+	return out, nil
 }
 
 // itemsNow is what a hold on items with files asks for now.
@@ -102,23 +204,37 @@ func nowOf(h msg.Hold, f sio.Files) (n itemsNow, err error) {
 	if err != nil {
 		return n, err
 	}
-	away, err := putAway(f, i.Later, i.Prefix)
+	text, err := below(f, i.Later)
 	if err != nil {
 		return n, err
 	}
+	away, _ := putAway(text, i.Prefix)
 	aside, err := below(f, i.Last)
 	if err != nil {
 		return n, err
 	}
+	order, err := below(f, i.Order)
+	if err != nil {
+		return n, err
+	}
 	n.all = inOrder(of, i.Prefix)
+	at := func(id string) int { // where the plan names it first; one that it does not name comes last
+		if k := nameOf(id).FindStringIndex(order); k != nil {
+			return k[0]
+		}
+		return len(order)
+	}
+	slices.SortStableFunc(n.all, func(a, b string) int { return at(a) - at(b) })
 	var open, set []string
 	for _, id := range n.all {
 		why, later := away[id]
 		switch {
-		case later && why == "":
+		case later && !aWord(why):
 			n.noWhy = append(n.noWhy, id)
 		case later:
+			delete(n.files, id) // what stands there half written stops nobody
 		case i.After != "" && after[id] == "":
+			delete(n.files, id)
 			open = append(open, "") // it is under way before this output, so another one is no last one
 		case done[id] != "":
 			n.due = append(n.due, id)
@@ -131,6 +247,10 @@ func nowOf(h msg.Hold, f sio.Files) (n itemsNow, err error) {
 	n.parked = len(n.all) > 0 && len(n.due)+len(open)+len(set)+len(n.noWhy) == 0
 	if len(open) == 0 {
 		n.due = append(n.due, set...)
+	} else {
+		for _, id := range set {
+			delete(n.files, id)
+		}
 	}
 	open = slices.DeleteFunc(open, func(id string) bool { return id == "" })
 	if i.One {
@@ -144,16 +264,25 @@ func nowOf(h msg.Hold, f sio.Files) (n itemsNow, err error) {
 // fileFaults gives what the files of the items lack.
 func fileFaults(h msg.Hold, n itemsNow, f sio.Files) (out []string, err error) {
 	i := h.Files
+	for _, dir := range slices.Compact([]string{h.In, cmp.Or(i.Of, h.In)}) {
+		wrong, err := misplaced(f, dir, i.Prefix)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range wrong {
+			out = append(out, fmt.Sprintf("%s is in a folder of its own, where SE does not count it: move it to %s", p, dir))
+		}
+	}
 	if len(n.all) == 0 {
 		in := h.In
 		if i.Of != "" {
 			in = i.Of
 		}
-		return []string{fmt.Sprintf("%s has no file %s1.md: each item has a file of its own there, named by its number", in, i.Prefix)}, nil
+		return append(out, fmt.Sprintf("%s has no file %s1.md: each item has a file of its own there, named by its number", in, i.Prefix)), nil
 	}
 	for _, id := range n.noWhy {
 		p, heading := PlaceOf(i.Later)
-		out = append(out, fmt.Sprintf(`%s has %s below %q with no word why: write "%s: " and why`, p, id, heading, id))
+		out = append(out, fmt.Sprintf(`%s has %s below %q with no word why: write %s`, p, id, heading, backlogForm(i.Prefix)))
 	}
 	for _, id := range n.due {
 		if n.files[id] == "" {
@@ -235,7 +364,7 @@ func NothingDue(holds []msg.Hold, h msg.Hold, f sio.Files) (bool, error) {
 }
 
 // aCommit is what can be the name of a commit.
-var aCommit = regexp.MustCompile(`\b[0-9a-f]{4,40}\b`)
+var aCommit = regexp.MustCompile(`(?i)\b[0-9a-f]{4,40}\b`)
 
 // Commits gives for each file of an item that has to name a commit the words there that can be one: the caller sees whether Git has any of them.
 func Commits(holds []msg.Hold, f sio.Files) (map[string][]string, error) {
@@ -244,12 +373,12 @@ func Commits(holds []msg.Hold, f sio.Files) (map[string][]string, error) {
 		if h.Files == nil {
 			continue
 		}
-		at, err := fileNames(f, h.In, h.Files.Prefix)
+		n, err := nowOf(h, f)
 		if err != nil {
 			return nil, err
 		}
 		for _, p := range h.Files.Parts {
-			for _, name := range at {
+			for _, name := range n.files {
 				if !p.Commit {
 					continue
 				}
@@ -258,7 +387,9 @@ func Commits(holds []msg.Hold, f sio.Files) (map[string][]string, error) {
 					return nil, err
 				}
 				body, _ := section(text, p.Name)
-				out[name] = append(out[name], aCommit.FindAllString(body, -1)...)
+				for _, id := range aCommit.FindAllString(body, -1) {
+					out[name] = append(out[name], strings.ToLower(id))
+				}
 			}
 		}
 	}

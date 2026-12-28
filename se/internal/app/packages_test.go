@@ -12,11 +12,11 @@ import (
 
 // byPackage is a process that goes through the packages of its plan, as chapter 7 does.
 const byPackage = `package model
-_go: {prefix: "W", of: "ch6/cards/", done: "ch7/merge/", later: "ch6/plan/#Backlog", last: "ch7/stuck/#Parked"}
+_go: {prefix: "W", of: "ch6/cards/", done: "ch7/merge/", later: "ch6/plan/#Backlog", order: "ch6/plan/#Streams", last: "ch7/stuck/#Parked"}
 uses: {
 	"6.4": #Step & {owns: ["ch6/cards/"], holds: [{in: "ch6/cards/", files: {prefix: "W", says: "the package", parts: [{name: "Does", says: "what it does"}]}}]}
 	"6.7": #Step & {inputs: ["6.4"], owns: ["ch6/plan/"], holds: [{in: "ch6/plan/", sections: [{name: "Streams", says: "the order"}, {name: "Backlog", says: "what is not done now", none: true}]
-		names: [{prefix: "W", from: "ch6/cards/", files: true, below: ["Streams", "Backlog"]}]}]}
+		names: [{prefix: "W", from: "ch6/cards/", files: true, below: "Streams", later: "Backlog"}]}]}
 	"7.1": #Step & {name: "Design input", inputs: ["6.7"], owns: ["ch7/design/"], holds: [{in: "ch7/design/", files: _go & {says: "the design input", one: true, parts: [{name: "Change", says: "the change"}]}}]}
 	"7.2": #Step & {name: "Build", inputs: ["7.1"], owns: ["ch7/build/", "src/"], holds: [{in: "ch7/build/"
 		files: _go & {says: "the output", after: "ch7/design/", parts: [{name: "Code", says: "the code"}, {name: "Checks handed on", says: "the checks for later packages", none: true}]}
@@ -84,7 +84,7 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 	}
 	ends(t, x, "", "6.4", "committed")
 	write("ch6/plan/plan.md", "## Streams\n\nFirst W1, then W2.\n\n## Order\n\nW4 comes last.\n\n## Backlog\n\n- W3: nobody asks for it.\n")
-	refuses(t, x, "", "6.7", `ch6/plan/ below "Streams" or "Backlog" does not name W4 of ch6/cards/`)
+	refuses(t, x, "", "6.7", `ch6/plan/ does not name W4 of ch6/cards/ below "Streams", and puts it into no backlog below "Backlog"`)
 	write("ch6/plan/plan.md", "---\nstate: backlogged\n---\n\n## Streams\n\nFirst W1, then W2, and W4 last.\n\n## Backlog\n\n- W3: nobody asks for it.\n")
 	ends(t, x, "", "6.7", "committed")
 	next("the plan stands", "7.1", "")

@@ -418,6 +418,8 @@ type HoldFiles struct {
 
 	Later string `json:"later,omitzero"`
 
+	Order string `json:"order,omitzero"`
+
 	Last string `json:"last,omitzero"`
 }
 
@@ -430,7 +432,9 @@ type HoldRef struct {
 
 	Files bool `json:"files,omitzero"`
 
-	Below []string `json:"below,omitzero"`
+	Below string `json:"below,omitzero"`
+
+	Later string `json:"later,omitzero"`
 }
 
 type Trace struct {

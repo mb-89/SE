@@ -2,7 +2,6 @@
 package outputs
 
 import (
-	"slices"
 	"strings"
 
 	"se/internal/msg"
@@ -44,7 +43,7 @@ func Text(h msg.Hold) string {
 	for i, s := range h.Sections {
 		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n")
 		for _, n := range h.Names {
-			if slices.Contains(n.Below, s.Name) && s.Name == n.Below[0] {
+			if s.Name == n.Below {
 				b.WriteString("This is " + n.Prefix + "1.\n")
 			}
 		}

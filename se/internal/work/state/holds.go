@@ -122,6 +122,14 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, lack...)
 		}
 		for _, n := range h.Names {
+			if n.Files {
+				lack, err := planned(h, n, f)
+				if err != nil {
+					return nil, err
+				}
+				out = append(out, lack...)
+				continue
+			}
 			from, err := textOf(f, n.From)
 			if err != nil {
 				return nil, err
@@ -137,25 +145,10 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				}
 			}
 			ids := itemIDs(from, n.Prefix)
-			if n.Files {
-				at, err := fileNames(f, n.From, n.Prefix)
-				if err != nil {
-					return nil, err
-				}
-				ids, later = inOrder(at, n.Prefix), nil
-			}
-			in := text + also
-			if len(n.Below) > 0 {
-				in = ""
-				for _, heading := range n.Below {
-					body, _ := section(text, heading)
-					in += body + "\n"
-				}
-			}
 			own := h.IfAny && answers(h) // a result of its own: a word about it in another one is none
 			var lack []string
 			for _, id := range ids {
-				there := names(in, id)
+				there := names(text+also, id)
 				if own {
 					there = slices.Contains(idsIn(holds, h, text), id)
 				}
@@ -167,11 +160,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				out = append(out, fmt.Sprintf(`%s has no result of its own for %s of %s; write a line such as "- %s: ..." for each: %s`, h.In,
 					strings.Join(lack, ", "), n.From, lack[0], h.Items.Says))
 			} else if len(lack) > 0 {
-				place := orIn(h.In, n.Also)
-				if len(n.Below) > 0 {
-					place = h.In + ` below "` + strings.Join(n.Below, `" or "`) + `"`
-				}
-				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", place,
+				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", orIn(h.In, n.Also),
 					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))
 			}
 		}
@@ -365,8 +354,11 @@ func AsksEach(h msg.Hold) []string {
 	}
 	for _, n := range h.Names {
 		each := "the name of each " + n.Prefix + "<number> of " + orThere(n.From, n.Also)
-		if len(n.Below) > 0 {
-			each += ` below "` + strings.Join(n.Below, `" or "`) + `"`
+		if n.Below != "" {
+			each += fmt.Sprintf(" below %q", n.Below)
+		}
+		if n.Later != "" {
+			each += fmt.Sprintf(", or below %q, on %s", n.Later, backlogForm(n.Prefix))
 		}
 		parts = append(parts, each)
 	}
@@ -592,8 +584,11 @@ func textOf(f sio.Files, p string) (string, error) {
 		}
 		out = append(out, t)
 	}
-	return strings.Join(out, "\n"), nil
+	return strings.Join(out, "\n"+fileEnd+"\n"), nil
 }
+
+// fileEnd is a line between the texts of two files of a folder: what stands below a heading ends there.
+const fileEnd = "\f"
 
 // fillers gives the words that stand where a text is still to come.
 func fillers() []string {
@@ -651,6 +646,12 @@ func section(text, name string) (string, bool) {
 	level, fence := 0, keep.Fence{}
 	var out []string
 	for _, l := range strings.Split(text, "\n") {
+		if l == fileEnd {
+			if level > 0 {
+				return strings.Join(out, "\n"), true
+			}
+			fence = keep.Fence{}
+		}
 		code := fence.In(l)
 		if m := heading.FindStringSubmatch(l); m != nil && !code {
 			switch {
@@ -940,10 +941,13 @@ func NoExample(h msg.Hold, text string) []Lack {
 }
 
 // names says whether a text names the item id, also inside a name of code: "test_r1_finds", "TestR1Finds".
-func names(text, id string) bool {
+func names(text, id string) bool { return nameOf(id).MatchString(text) }
+
+// nameOf is how a text names the item.
+func nameOf(id string) *regexp.Regexp {
 	prefix := strings.TrimRight(id, "0123456789")
 	n := strings.TrimPrefix(id, prefix)
-	return regexp.MustCompile(`(?:(?:^|[^A-Za-z0-9])(?i:` + prefix + `)|[a-z]` + prefix + `)0*` + n + `(?:[^0-9]|$)`).MatchString(text)
+	return regexp.MustCompile(`(?:(?:^|[^A-Za-z0-9])(?i:` + prefix + `)|[a-z]` + prefix + `)0*` + n + `(?:[^0-9]|$)`)
 }
 
 // Files gives how many files are below the folder p, without the folders that a build makes.

@@ -8,6 +8,7 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -704,7 +705,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			}
 		}
 		p.Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
-		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
+		yes := ""
+		if !s.Gate && slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Person) > 0 }) {
+			yes = "y\n" // the person decides here, in their own terminal
+		}
+		if code, out, errs := run(x, yes, s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
 		if s.Gate {

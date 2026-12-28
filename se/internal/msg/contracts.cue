@@ -246,6 +246,7 @@ package msg
 	done?:  #Text        @go(,type=string)  // the folder with the files of the items that are finished
 	one?:   bool                            // beside the finished items only one more is due
 	later?: #Text        @go(,type=string)  // the items in the backlog: the lines "W3: <why>" below the heading after "#"
+	order?: #Text        @go(,type=string)  // the place whose text names the items in their order, below the heading after "#"
 	last?:  #Text        @go(,type=string)  // the items named below the heading after "#" are set aside: due when no other is left
 }
 
@@ -254,7 +255,8 @@ package msg
 	from:   #Text        @go(,type=string)
 	also?:  #Text        @go(,type=string) // another output that may name it instead
 	files?: bool // each has a file of its own in the folder from, W3.md
-	below?: [...#Text]   @go(,type=[]string) // the headings below which it is named
+	below?: #Text        @go(,type=string) // the heading below which it is named
+	later?: #Text        @go(,type=string) // the heading below which a line "W3: <why>" puts it into the backlog instead
 }
 
 #Trace: {

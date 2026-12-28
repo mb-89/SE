@@ -29,6 +29,11 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		_, rest, _ := strings.Cut(after, "\n## ")
 		return before + "## Backlog\n\n" + text + "\n\n## " + rest
 	}
+	put := func(text string) map[string]string {
+		return map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: backlog(text)}
+	}
+	const form = `write each one as a line of its own: "W3: <why>"`
+	three := map[string]string{cards + "W2.md": good[cards+"W1.md"], cards + "W3.md": good[cards+"W1.md"], plan: strings.Replace(good[plan], "This is W1.", "This is W1. Then W3, and W2 last.", 1)}
 	two := map[string]string{cards + "W2.md": good[cards+"W1.md"]} // a second package that nobody began
 	for name, c := range map[string]struct {
 		step  string
@@ -49,8 +54,8 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		"a card with no Does is a package":         {"7.1", map[string]string{cards + "W2.md": "It shows the page.\n"}, "no file for the next one, W2.md"},
 		"no card at all":                           {"6.4", map[string]string{cards + "W1.md": ""}, "ch6/work-packages/ has no file W1.md"},
 		"small letters":                            {"7.1", map[string]string{cards + "w2.md": good[cards+"W1.md"], design + "w2.md": good[design+"W1.md"], merge + "W1.md": good[merge+"W1.md"]}, ""},
-		"a package that the plan does not place":   {"6.7", two, `ch6/work-plan/ below "Streams" or "Backlog" does not name W2 of ch6/work-packages/`},
-		"a package that another one waits for":     {"6.7", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: good[plan] + "\n## Notes\n\nW1 waits for: W2\n"}, "does not name W2"},
+		"a package that the plan does not place":   {"6.7", two, `ch6/work-plan/ does not name W2 of ch6/work-packages/ below "Streams", and puts it into no backlog below "Backlog"`},
+		"a package that another one waits for":     {"6.7", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: good[plan] + "\n## Notes\n\nW1 waits for: W2\n"}, "does not name W2 of ch6/work-packages/"},
 		"designed and not built":                   {"7.2", map[string]string{cards + "W2.md": good[cards+"W1.md"], design + "W2.md": good[design+"W1.md"], build + "W1.md": good[build+"W1.md"] + "\n- W2: Code: it shows an empty file\n"}, "ch7/build/ has no file W2.md"},
 		"a merge with no commit":                   {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], outputs.Commit, "not merged", 1)}, `W1.md names no commit below "Merge"`},
 		"a short name of a commit":                 {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], outputs.Commit, "ab12", 1)}, ""},
@@ -59,6 +64,31 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		"every package is away, for the merge":     {"7.3", map[string]string{plan: backlog("W1: next year"), merge + "W1.md": "", merge + "out.md": ""}, ""},
 		"an honest none below each that can be so": {"7.3", map[string]string{merge + "out.md": "## Green points\n\nnone\n"}, ""},
 		"an honest none in the plan":               {"6.7", map[string]string{plan: strings.Replace(backlog("none"), "## Hand-offs\n\n", "## Hand-offs\n\nnone\n\n## Old\n\n", 1)}, ""},
+		"away with a sign":                         {"7.1", put("- W2: -"), `has W2 below "Backlog" with no word why`},
+		"away with a full stop, in the plan":       {"6.7", put("W2: ."), `has W2 below "Backlog" with no word why`},
+		"away with a short reason":                 {"6.7", put("W2: next year"), ""},
+		"away with the reason on the next line":    {"7.1", put("- W2:\n  nobody asks for it, and W1 does the same\n"), ""},
+		"away with a sign before the reason":       {"6.7", put("W2 - nobody asks"), form},
+		"away in a numbered list":                  {"6.7", put("1. W2: nobody asks"), form},
+		"away in a table":                          {"6.7", put("| W2 | nobody asks |"), form},
+		"away in small letters":                    {"6.7", put("w2: nobody asks"), form},
+		"two away on one line":                     {"6.7", put("W1: next year; W2: nobody asks"), form},
+		"two away with one reason":                 {"6.7", put("- W1, W2: nobody asks"), form},
+		"away in a sentence":                       {"6.7", put("We leave out W2 for now."), form},
+		"away in bold, with the colon inside":      {"6.7", put("- **W2:** nobody asks"), ""},
+		"away with a star as the point":            {"7.1", put("* W2: nobody asks"), ""},
+		"the backlog ends with its file":           {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: good[plan] + "\n## Backlog\n\nnone\n", "ch6/work-plan/z.md": "W2: nobody asks for it\n"}, "no file for the next one, W2.md"},
+		"a backlog in a second file of the plan":   {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], "ch6/work-plan/z.md": "## Backlog\n\nW2: nobody asks for it\n"}, ""},
+		"a package in a folder of its own":         {"6.4", map[string]string{cards + "core/W9.md": good[cards+"W1.md"]}, "ch6/work-packages/core/W9.md is in a folder of its own, where SE does not count it: move it to ch6/work-packages/"},
+		"a build in a folder of its own":           {"7.2", map[string]string{build + "core/W1.md": good[build+"W1.md"]}, "ch7/build/core/W1.md is in a folder of its own"},
+		"the next one in the order of the plan":    {"7.1", three, "no file for the next one, W3.md: A blessed design input on the work item page; also open: W2"},
+		"half a build of one that is away":         {"7.2", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: backlog("W2: next year"), build + "W2.md": "## Code\n\nhalf\n"}, ""},
+		"half a build of one that waits":           {"7.2", map[string]string{cards + "W2.md": good[cards+"W1.md"], cards + "W3.md": good[cards+"W1.md"], "ch7/when-stuck/out.md": "## Parked packages\n\nW2\n", build + "W2.md": "## Code\n\nhalf\n", design + "W3.md": good[design+"W1.md"], build + "W3.md": good[build+"W1.md"]}, ""},
+		"half a build of one that is under way":    {"7.2", map[string]string{cards + "W2.md": good[cards+"W1.md"], design + "W2.md": good[design+"W1.md"], build + "W2.md": "## Code\n\nhalf\n"}, `ch7/build/W2.md has no heading "Result"`},
+		"a commit in capital letters":              {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], outputs.Commit, "ABC1234", 1)}, ""},
+		"a finding that goes into one package":     {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], "## Goes into\n\n", "## Goes into\n\nW3\n\n## Old\n\n", 1)}, ""},
+		"no learnings":                             {"7.2", map[string]string{build + "W1.md": strings.Replace(good[build+"W1.md"], "## Learnings\n\n", "## Learnings\n\nnone\n\n## Old\n\n", 1)}, ""},
+		"a spike with no contract":                 {"6.4", map[string]string{cards + "W1.md": strings.Replace(good[cards+"W1.md"], "## Contracts\n\n", "## Contracts\n\nnone\n\n## Old\n\n", 1)}, ""},
 	} {
 		f := files.NewFake(files.Rules{})
 		all := maps.Clone(good)

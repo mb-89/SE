@@ -194,6 +194,7 @@ func (m *Model) place(set string) (out []msg.Finding) {
 					return put(p)
 				}
 				i.Of, i.After, i.Done, i.Later, i.Last = at(i.Of), at(i.After), at(i.Done), at(i.Later), at(i.Last)
+				i.Order = at(i.Order)
 				h.Files = &i
 			}
 			h.Titles = slices.Clone(h.Titles)

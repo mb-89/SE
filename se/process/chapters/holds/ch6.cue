@@ -60,10 +60,10 @@ uses: {
 			{name: "Does", says: "the one thing it does, as one process sentence"},
 			{name: "Output", says: "its one output"},
 			{name: "Element", says: "the element it builds", short: true},
-			{name: "Files", says: "the files it owns", short: true},
-			{name: "Serves", says: "what it serves", short: true},
-			{name: "Contracts", says: "the contracts it offers and uses", short: true},
-			{name: "Tests", says: "its tests", short: true},
+			{name: "Files", says: "the files it owns", short: true, none: true},
+			{name: "Serves", says: "what it serves", short: true, none: true},
+			{name: "Contracts", says: "the contracts it offers and uses", short: true, none: true},
+			{name: "Tests", says: "its tests", short: true, none: true},
 			{name: "Reviewer", says: "its reviewer", short: true},
 			{name: "Kind", says: "a package, an enabler, which is also a tool that the iteration needs, or a spike", short: true},
 			{name: "Trivial", says: "yes for boilerplate that meets the person nowhere and uses only fixed contracts, else no", short: true},
@@ -102,14 +102,14 @@ uses: {
 			{name: "Streams", says: "The packages in streams, scheduled"},
 			{name: "Each package", says: "for each package by its number, its reviewer and the packages that it waits for, in the order of the plan"},
 			{name: "Order", says: "why the packages stand in this order: enabler packages and spikes first, then risky packages, then the longest remaining chain"},
-			{name: "Backlog", says: "each package that is not done now, on a line of its own: \"W3: <why>\". Only the person puts one there, so propose it to them", none: true},
+			{name: "Backlog", says: "each package that is not done now, on a line of its own: \"W3: <why>\". Only the person puts one there, so propose it to them", short: true, none: true},
 			{name: "Green points", says: "The green points: the only milestones", none: true},
 			{name: "Each green point", says: "each integration test with the last package that it needs", none: true},
 			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts", none: true},
 			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none", none: true},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]
-		names:  [{prefix: "W", from: "ch6/work-packages/", files: true, below: ["Streams", "Backlog"]}]
+		names:  [{prefix: "W", from: "ch6/work-packages/", files: true, below: "Streams", later: "Backlog"}]
 		lines: [{name: "Deadline", says: "the deadline that the person gave; or that they gave none"}]
 		person: [
 			"the plan: the packages in their streams, their order, their reviewers, the hand-offs between the streams, the green points and the projection against the deadline",

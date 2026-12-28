@@ -6,7 +6,7 @@ package model
 uses: {
 	"7.1": holds: [{
 		in: "ch7/design-input/"
-		files: {prefix: "W", says: "A blessed design input on the work item page", of: "ch6/work-packages/", one: true, done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", last: "ch7/when-stuck/#Parked packages", parts: [
+		files: {prefix: "W", says: "A blessed design input on the work item page", of: "ch6/work-packages/", one: true, done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", order: "ch6/work-plan/#Streams", last: "ch7/when-stuck/#Parked packages", parts: [
 			{name: "Change", says: "the change that the package makes"},
 			{name: "Tests", says: "Its tests, red"},
 			{name: "Plan", says: "its plan"},
@@ -19,12 +19,12 @@ uses: {
 	}]
 	"7.2": holds: [{
 		in: "ch7/build/"
-		files: {prefix: "W", says: "The output on the work item page", of: "ch6/work-packages/", after: "ch7/design-input/", done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", last: "ch7/when-stuck/#Parked packages", parts: [
+		files: {prefix: "W", says: "The output on the work item page", of: "ch6/work-packages/", after: "ch7/design-input/", done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", order: "ch6/work-plan/#Streams", last: "ch7/when-stuck/#Parked packages", parts: [
 			{name: "Code", says: "The package's code with its tests green"},
 			{name: "Result", says: "the result per goal with evidence"},
 			{name: "Deviations", says: "the deviations; or none", none: true},
 			{name: "Checks handed on", says: "the checks handed to later packages; or none", none: true},
-			{name: "Learnings", says: "the learnings"},
+			{name: "Learnings", says: "the learnings", none: true},
 		]}
 		lines: [{name: "Test command", says: "the one command that runs the tests of the packages that are built, from the top folder: SE needs it to run them"}]
 		open: ["Where may SE ask for the command that runs the tests?"]
@@ -35,11 +35,11 @@ uses: {
 	}]
 	"7.3": holds: [{
 		in: "ch7/output-and-merge/"
-		files: {prefix: "W", says: "The package merged into main", of: "ch6/work-packages/", after: "ch7/build/", done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", last: "ch7/when-stuck/#Parked packages", parts: [
+		files: {prefix: "W", says: "The package merged into main", of: "ch6/work-packages/", after: "ch7/build/", done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", order: "ch6/work-plan/#Streams", last: "ch7/when-stuck/#Parked packages", parts: [
 			{name: "Checks", says: "every mechanical check that ran before the review"},
 			{name: "Merge", says: "the commit that brings it to main, as Git names it, with the affected tests that ran on the merged result", commit: true},
 			{name: "Handed forward", says: "The findings handed forward", none: true},
-			{name: "Goes into", says: "for each finding, the later package whose design input takes it, by its number; or none", none: true},
+			{name: "Goes into", says: "for each finding, the later package whose design input takes it, by its number; or none", short: true, none: true},
 		]}
 		sections: [{name: "Green points", says: "The green points reached", none: true}]
 		person: ["the output of each package, but for a trivial one, which goes under the bless of the plan: bless it, or send it back with a note"]
