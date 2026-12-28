@@ -28,8 +28,8 @@ const (
 	TrailerBlessed = "SE-Blessed" // "<login> <time>"
 	// TrailerBlessedBy says who gave the bless: ByPerson, or a session that wrote it down. A line that is not there says nothing.
 	TrailerBlessedBy = "SE-Blessed-By"
-	// TrailerAsItIs stands in a checkpoint of a gate whose review failed and that goes to the person all the same.
-	TrailerAsItIs = "SE-As-It-Is"
+	// TrailerFailed says that the person gave the gate the word failed: "<name> <time>". Who gave it stands in TrailerBlessedBy.
+	TrailerFailed = "SE-Failed"
 )
 
 // The words of TrailerBlessedBy that count for a gate: the person pressed or answered themselves, or SE found the words that they

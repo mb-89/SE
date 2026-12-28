@@ -47,7 +47,7 @@ package model
 	// The step may be left out: a line "Skipped: <why>" stands for the output (the skip row of the step model). A hold whose
 	// items answer those of names may be left out only where there is none to answer; then it needs no line.
 	skip?: bool
-	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
+	// A report of findings, with its listed fixes and its open points. The person gives the verdict on it.
 	verdict?: bool
 	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that
 	// names it, in a line "Test command: ...".

@@ -73,9 +73,6 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 			out = append(out, itemFaults(holds, h, text, later)...)
 		}
-		if h.Verdict {
-			out = append(out, verdictFaults(h, text)...)
-		}
 		for _, n := range h.Names {
 			from, err := textOf(f, n.From)
 			if err != nil {
@@ -275,7 +272,8 @@ func AsksEach(h msg.Hold) []string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines, "a line "+ShortSay)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", FixesHeading, fixesSay), fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay),
+			"a line "+ShortSay, "a line "+FailSay)
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
@@ -798,22 +796,24 @@ func Count(f sio.Files, p, prefix string) int {
 
 // Files gives how many files are below the folder p, without the folders that a build makes.
 func Files(f sio.Files, p string) int {
+	return len(Below(f, p))
+}
+
+// Below gives every file below the folder p, or p itself when it is a file.
+func Below(f sio.Files, p string) []string {
 	p = strings.TrimSuffix(p, "/")
+	if _, err := f.Read(p); err == nil {
+		return []string{p}
+	}
 	names, err := f.List(p)
 	if err != nil {
-		return 0
+		return nil
 	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
-			n++
-		} else {
-			n += Files(f, p+"/"+name)
+	var out []string
+	for _, n := range names {
+		if n = path.Base(n); !slices.Contains(Junk(), n) {
+			out = append(out, Below(f, p+"/"+n)...)
 		}
 	}
-	return n
+	return out
 }

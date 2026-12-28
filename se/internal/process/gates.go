@@ -69,7 +69,7 @@ func gateFindings(uses []Use) []msg.Finding {
 	}
 	for _, u := range uses {
 		if u.Kind == "gate" && len(u.Owns) > 0 && !slices.ContainsFunc(u.Holds, func(h msg.Hold) bool { return h.Verdict && ownsPath(u.Owns, h.In) }) {
-			bad(u, "is a gate and asks for no verdict in its report", "each gate has the word of a reviewer, and then the bless of the person (F61.d)",
+			bad(u, "is a gate and asks for no verdict in its report", "each gate has the report of its reviewers, and then the verdict of the person (F61.d)",
 				fmt.Sprintf("add {in: %q, verdict: true} to the holds of %s", u.Owns[0], u.ID))
 		}
 		if u.Chapter == 0 {
@@ -132,9 +132,10 @@ type Brief struct {
 	Method []Note   // the notes of the gate, in the order of the resolution
 	Report string   // the folder that the gate owns
 	Last   bool     // the report of an earlier review is there
-	Asks   []string // what SE asks of the report at the end of the gate, a line for each thing
-	// Since and Changed are of a late change (F37.e): the commit of the last review, and each thing that
-	// changed since, with its two texts. Paths then holds only the files that changed and the last report.
+	// AsksFirst and Asks are what SE asks of the report at the end of the gate, a line for each thing: of round 1, and of the rest.
+	AsksFirst, Asks []string
+	// Since and Changed are of a late change (F37.e): the commit of the last passed gate, and each thing that
+	// changed since, with its two texts. Paths then holds only the files that changed or that the change touches, and the last report.
 	Since   string
 	Changed []Changed
 	Read    string // the checkpoint of the preparation that hands the text over, for the line "Read:"; "" for none
@@ -145,31 +146,53 @@ type Brief struct {
 // Changed is a thing whose text changed, or its file when the file has no item.
 type Changed struct{ Name, Was, Now string }
 
-// Text gives the brief as the task of the reviewer.
-func (b Brief) Text() string {
-	lines := []string{"Review " + b.Gate + ". Read only these files of the chapter: " + strings.Join(b.Paths, ", ") + "."}
+// FirstPage is the page of the report with round 1; the other rounds have a page of their own.
+const FirstPage = "round-1.md"
+
+// Texts gives the brief as the tasks of the two reviewers: one for round 1, and one for the rounds after it, who rates the findings of both.
+func (b Brief) Texts() []string { return []string{b.text(true), b.text(false)} }
+
+func (b Brief) text(first bool) string {
+	page, rounds, paths := b.Report+FirstPage, "round 1", b.Paths
+	if !first {
+		page, rounds = b.Report+"report.md", "rounds 2 to 7"
+		if !slices.Contains(b.Paths, b.Report) {
+			paths = append(slices.Clone(b.Paths), "for round 7 also "+b.Report+FirstPage)
+		}
+	}
+	method := slices.DeleteFunc(slices.Clone(b.Method), func(n Note) bool {
+		round, ok := strings.CutPrefix(n.Name, "round ")
+		return ok && (round == "1") != first
+	})
+	asks := b.Asks
+	if first {
+		asks = b.AsksFirst
+	}
+	lines := []string{"Review " + b.Gate + ", " + rounds + ". Read only these files: " + strings.Join(paths, ", ") + "."}
 	if b.Since != "" {
-		lines[0] = "Review the change of " + b.Gate + " since the last review, of the commit " + b.Since + ", and nothing else. Read only these files: " + strings.Join(b.Paths, ", ") + "."
+		lines[0] = "Review what changed for " + b.Gate + " since the last passed gate, the commit " + b.Since + ", and what that change touches, " + rounds +
+			". Read only these files: " + strings.Join(paths, ", ") + "."
 		for _, c := range b.Changed {
 			lines = append(lines, "", c.Name+" was:", quoted(c.Was), c.Name+" is now:", quoted(c.Now))
 		}
 	}
-	for _, n := range b.Method {
+	for _, n := range method {
 		if n.Text != "" {
 			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
 		}
 	}
-	if len(b.Asks) > 0 {
-		lines = append(append(lines, "", "SE takes the report only with all of this:"), b.Asks...)
+	if len(asks) > 0 {
+		lines = append(append(lines, "", "SE takes the report only with all of this:"), asks...)
 	}
-	end := "Write the report into " + b.Report + ", as one page such as report.md, and change nothing else."
+	end := "Write your report into " + page + ". The gate changes nothing: it only writes its report."
 	if b.Last {
-		end = "Write the report into " + b.Report + ", in place of the last one, and change nothing else."
+		end = "Write your report into " + page + ", in place of the last one. The gate changes nothing: it only writes its report."
 	}
 	if b.Since != "" {
-		end = "Keep the last report in " + b.Report + ", add the heading \"" + b.Part + "\" with your findings on the change alone, write the line \"Verdict:\" anew, and change nothing else."
+		end = "Keep the last report in " + page + ", bring what the change makes wrong there up to date, and add the heading \"" + b.Part +
+			"\" with your findings on the change. The gate changes nothing: it only writes its report."
 	}
-	if b.Since == "" && b.Read != "" {
+	if !first && b.Since == "" && b.Read != "" {
 		end += " Begin it with the line \"Read: " + b.Read + "\", which says what text you got, and then the line \"In short:\"."
 	}
 	return strings.Join(append(lines, "", end), "\n")
@@ -184,13 +207,13 @@ func quoted(text string) string {
 }
 
 // DeltaNote is the note of the method for the review of a change alone.
-const DeltaNote = "small review of a change" // after the rounds in each list, which has the notes by their names
+const DeltaNote = "the review of a late change" // after the rounds in each list, which has the notes by their names
 
-// ForChange cuts the brief to a change since the commit since: the files paths, and the note of the method for it.
+// ForChange cuts the brief to a change since the commit since: the files paths, with the note of the method for it.
 func (b Brief) ForChange(since, part string, paths []string, changed []Changed) Brief {
 	b.Since, b.Part, b.Changed = since, part, changed
 	b.Paths = append(slices.Clone(paths), b.Report)
-	b.Method = b.delta
+	b.Method = append(b.Method, b.delta...)
 	return b
 }
 

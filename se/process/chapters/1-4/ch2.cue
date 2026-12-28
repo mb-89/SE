@@ -6,7 +6,7 @@ package model
 
 uses: [=~"^2\\."]: tags: "chapter-2": true
 
-// What the gate of the chapter passes on, line by line from the board. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on. The gate preparation and the gate ask for each line.
 passes: "2": [
 	"every step above has its outputs",
 	"the stories, context and use cases describe use, not design",

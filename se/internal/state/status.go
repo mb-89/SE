@@ -36,6 +36,7 @@ type Status struct {
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
 	HandIn    []string            // the gates whose report is ready for the person
+	ToFix     []string            // the gates that passed once their listed fixes are made, each on a line with the fixes that are left
 	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
 	Blessed   map[string]wstate.Bless
 	Gate      map[string]string // the state of each gate
@@ -91,6 +92,17 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
+	}
+	for _, s := range model {
+		if s.Gate && st.Gate[s.ID] == wstate.GatePassed {
+			left, err := FixesLeft(x, model, s)
+			if err != nil {
+				return st, err
+			}
+			if len(left) > 0 {
+				st.ToFix = append(st.ToFix, FixesSay(s, left))
+			}
+		}
 	}
 	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
 	return st, nil
@@ -273,6 +285,7 @@ func (st Status) Lines() []string {
 			lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
 		}
 	}
+	lines = append(lines, st.ToFix...)
 	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for
 		if w := st.Waits[s.ID]; st.Flow && s.Gate && w != "" {
 			lines = append(lines, s.ID+": "+w)

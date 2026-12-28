@@ -1,5 +1,5 @@
 // The gate steps (PS5.1): each chapter ends with a gate preparation and a gate. The preparation is the last step that
-// changes the chapter. The gate is a review by a fresh reviewer: it writes its report and changes nothing.
+// changes the chapter. The gate changes nothing: it only writes its report.
 package model
 
 // #Asked gives the words that ask for the Passes-when list of a chapter, all its lines in one; none, where the process has no
@@ -15,31 +15,68 @@ package model
 	says: [if len(list) > 0 {_upTo["\(len(list)-1)"]}, none][0]
 }
 
-// #GatePrep checks the chapter against its Passes-when list, cleans it and hands it over.
+// #GatePrep is the last step before every gate.
 #GatePrep: #StepDef & {
 	#params: close({chapter: int & >=1})
 	with:    #params
 	name:    "Gate preparation"
 	owns:    ["ch\(with.chapter)/gate-prep/"]
 	tags:    {gates: true, "gate-prep": true, "chapter-\(with.chapter)": true}
+	model: {
+		suppliers: [
+			"The chapter's steps: their outputs",
+			"The kickoff: the chapter's goals",
+			"The gate: its Passes when and its review rounds",
+		]
+		inputs: [
+			"The chapter's outputs",
+			"Passes when",
+			"The review rounds the gate runs",
+		]
+		process: [
+			"1. Check each Passes-when item against the outputs; fill the gaps.",
+			"2. Run the gate's review rounds on the own work, and fix each finding.",
+			"3. Prune: remove what no consumer needs, and each repeated fact. No drafts stay.",
+			"4. Check the handover: a fresh agent can go on from the written outputs alone. Nothing lives only in the context.",
+			"5. List each Passes-when item with a link to its evidence.",
+			"Then the gate starts outside reviewers, each with a fresh context.",
+		]
+		outputs: [
+			"The chapter's outputs, cleaned",
+			"Passes when, each item with a link to its evidence",
+		]
+		customers: [
+			"The gate's reviewers: outside agents with a fresh context",
+			"The next chapter's fresh agent",
+			"The person, for the verdict",
+		]
+		enablers: [
+			"Gate review method",
+			"Validators: form, links, traces",
+			"Prose review rules",
+			"The usefulness test of the step model",
+		]
+		why: [
+			"The gate aims to pass without findings. A finding the author fixes costs less than one an outside reviewer must load the whole chapter to find. Pruning also keeps the next agent's reading short.",
+		]
+		skip: ["No skip. For a small chapter it is a short pass."]
+	}
 	holds: [{
 		in: "ch\(with.chapter)/gate-prep/"
 		sections: [
-			{name: "Passes when", says: (#Asked & {chapter: with.chapter, lead: "each of these, with a link to the output that shows it", none: "each item of the chapter's list, with a link to the output that shows it"}).says},
-			{name: "Pruning", says: "what we lose without each item of the chapter, and what went or was folded for want of an answer"},
-			{name: "Handover", says: "where a fresh reviewer starts to read, and what stays open"},
+			{name: "Passes when", says: (#Asked & {chapter: with.chapter, lead: "each of these, with a link to its evidence", none: "each item of the chapter's list, with a link to its evidence"}).says},
 		]
 	}]
 }
 
-// #Gate reviews the chapter in rounds and gives a verdict.
+// #Gate reviews the chapter in rounds. The verdict is the person's.
 #Gate: #StepDef & {
 	#params: close({
 		chapter: int & >=1
 		// The rounds of the method, with the list of this chapter; a project can set its own.
 		rounds: [...#Named] | *[for r in #Rounds {
 			name: r.name
-			says: [if r.name == "Verify" {(#Asked & {"chapter": chapter, lead: "one line with its verdict for each of these", none: r.says}).says}, r.says][0]
+			says: [if r.name == "Verify: built it right" {(#Asked & {"chapter": chapter, lead: "one line per criterion, with its verdict, for each of these", none: r.says}).says}, r.says][0]
 		}]
 	})
 	with:  #params
@@ -50,15 +87,15 @@ package model
 	holds: [{in: "ch\(with.chapter)/gate/", sections: with.rounds, verdict: true}]
 }
 
-// #Rounds are the review rounds of the method. The verdict is the last round: the line "Verdict:".
+// #Rounds are the rounds of the review, each with what it fills in. The eighth is the verdict of the person.
 #Rounds: [
-	{name: "Understand", says: "the chapter in your own words, and what is not clear from the text alone"},
-	{name: "Verify", says: "one line per item of the Passes-when list, with its verdict"},
-	{name: "Validate", says: "what is missing, wrong or out of scope for this chapter's question"},
-	{name: "Goals and traces", says: "each goal of the kickoff and each value: met by which output, or not met"},
-	{name: "Red team", says: "where the work breaks, one finding per line, and what would kill it"},
-	{name: "Steelman", says: "the best case for the opposite choice"},
-	{name: "Rating", says: "each finding with its impact, its difficulty and a proposed repair"},
+	{name: "Understandable and in form", says: "the explanation, and each finding with where"},
+	{name: "Verify: built it right", says: "one line per criterion, with its verdict"},
+	{name: "Validate: built the right thing", says: "what is missing, wrong or out of scope; assumptions to log"},
+	{name: "Goals and traces", says: "one row per value proposition or goal: met by which step; cross-cutting; or not met, which fails the gate"},
+	{name: "Red team", says: "one finding per line, and the kill criterion"},
+	{name: "Steelman the opposite", says: "the case, in its best form"},
+	{name: "Rate every finding", says: "each finding from 1 to 6 with its impact and difficulty, and a proposed fix with its place"},
 ]
 
 uses: {

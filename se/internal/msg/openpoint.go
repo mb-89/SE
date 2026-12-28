@@ -108,7 +108,7 @@ func Points(section string) (ps []OpenPoint, faults []string) {
 			}
 			continue
 		}
-		cells := cellsOf(l)
+		cells := Cells(l)
 		switch {
 		case !inTable:
 			if inTable = slices.EqualFunc(cells, pointHead(), strings.EqualFold); !inTable {
@@ -140,8 +140,8 @@ func Points(section string) (ps []OpenPoint, faults []string) {
 	return ps, faults
 }
 
-// cellsOf gives the cells of a row; a | written as \| is a part of its cell.
-func cellsOf(row string) []string {
+// Cells gives the cells of a row; a | written as \| is a part of its cell.
+func Cells(row string) []string {
 	const bar = "\x00"
 	row = strings.ReplaceAll(strings.TrimPrefix(row, "|"), `\|`, bar)
 	row = strings.TrimSuffix(strings.TrimSpace(row), "|")

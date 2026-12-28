@@ -13,7 +13,6 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -104,7 +103,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", review("passed", "who pays | when?", "chapter 6"))
+	write("ch5/gate/r.md", review("who pays | when?", "chapter 6"))
 	for _, in := range []string{"", "y\n"} { // no answer in the terminal passes a gate
 		ends(t, x, in, "gate-5", ":work/gate-5, then new step .se/issues/gate-5.md with the flow tool")
 	}
@@ -112,11 +111,10 @@ func TestTheIssueOfAGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
-		`| CH1 | medium, OP1: who pays \| when? To chapter 6 | settle it before this gate |`, "| OP1 | Is the backlog as you want it? It holds 1: F12 Cold start (no customer asks) | What stays there is out of the work. To bring one back, name it | decision | `it stays` or `into the work` | it stays |  |",
-		"\n## Result\n\n**What it is.** The end of chapter 5.\n\n**What changes for you.**\n\n- A second agent read it and found nothing that has to change first.\n\n**What you decide.** Is this right? Your yes passes chapter 5. 1 thing of the backlog stays out; name it to bring it back.\n\n**What stays open.** who pays | when? It goes to chapter 6.\n\nOutcome: chapter 5 is passed.\n",
-		"\n### Report\n\n- Verdict: passed, by the reviewer\n",
-		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
+	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the report of the reviewers is in ch5/gate/; it lists no fix and leaves 1 point open |",
+		`| CH1 | impact M, difficulty L, OP1: who pays \| when? To chapter 6 | settle it before this gate | settle it there |`, "| OP1 | Keep it backlogged, or work on it: F12 Cold start | no customer asks | decision | `keep it backlogged` or `work on it` | keep it backlogged |  |",
+		"\n## Result\n\n**What it is.** The end of chapter 5.\n\n**What changes for you.**\n\n- Fresh reviewers list nothing to repair.\n\n**What you decide.** Is this right? Your yes passes chapter 5. Your no says failed: a new preparation and a second gate. 1 thing of the backlog stays out; name it to bring it back.\n\n**What stays open.** who pays | when? It goes to chapter 6.\n\nOutcome: chapter 5 is passed.\n",
+		"Bottom line: Bless says: passed. Send back says: failed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
@@ -129,7 +127,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over again")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", "Once more. "+review("passed"))
+	write("ch5/gate/r.md", "Once more. "+review())
 	ends(t, x, "", "gate-5", ":work/gate-5.2, then new step .se/issues/gate-5.2.md with the flow tool")
 	if b, err := x.Files.Read(".se/issues/gate-5.2.md"); err != nil || !strings.HasPrefix(string(b), "---\ntemplate: step\nid: gate-5.2\nstep: gate-5\nestimate_min: 15\n---\n# gate-5.2 ") {
 		t.Errorf("%v, the text of the second issue:\n%s", err, b)
@@ -152,8 +150,8 @@ func TestAGateWithoutIssues(t *testing.T) {
 		ends(t, x, "", "5.1", "committed")
 		write("ch5/gate-prep/p.md", "the chapter is handed over "+n)
 		ends(t, x, "", "5.2", "committed")
-		write("ch5/gate/r.md", n+" "+review("passed"))
-		ends(t, x, "", "gate-5", "A second agent read it and found nothing that has to change first.")
+		write("ch5/gate/r.md", n+" "+review())
+		ends(t, x, "", "gate-5", "Fresh reviewers list nothing to repair.")
 	}
 	gate := func(when, want string) {
 		t.Helper()
@@ -163,8 +161,8 @@ func TestAGateWithoutIssues(t *testing.T) {
 	}
 	handOver("one")
 	x.Env["SE_CHAT"] = "c1"
-	if code, out, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "a yes in this chat is not seen: SE cannot read the record of this chat") ||
-		!strings.Contains(out, "To pass chapter 5, open a terminal of your own in the folder of the project, type: se gate-5, and answer y") || strings.Contains(out, "type: yes") {
+	if code, out, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "a verdict in this chat is not seen: SE cannot read the record of this chat") ||
+		!strings.Contains(out, "To pass chapter 5, or to say failed, open a terminal of your own in the folder of the project, type: se gate-5, and answer yes or no") || strings.Contains(out, "type: yes") {
 		t.Errorf("a chat that SE cannot read: %d %q %q", code, out, errs)
 	}
 	x.Harness.(*harness.Fake).Chats["c1"] = []string{}
@@ -192,8 +190,8 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a pipe", "open")
 	p.Headless = false
 	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\n---\nIt starts below zero.\n")
-	ends(t, x, "n\n", "gate-5", "1 thing of the backlog stays out; name it to bring it back.\n\n**What stays open.** Nothing.\n\nAll the rest is in ch5/gate/.\n- in the backlog: F12 Cold start (no reason given)\n\nBless this gate? [y/N] no bless: gate-5 waits")
-	gate("a no", "open")
+	ends(t, x, "\n", "gate-5", "1 thing of the backlog stays out; name it to bring it back.\n\n**What stays open.** Nothing.\n\nAll the rest is in ch5/gate/.\n- in the backlog: F12 Cold start (no reason given)\n\nyes passes it, no says failed, and anything else leaves it open: no verdict: gate-5 waits")
+	gate("no answer", "open")
 	g.NoIdentity()
 	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "Git has no name of you") {
 		t.Errorf("no name: %d %q", code, errs)
@@ -202,25 +200,35 @@ func TestAGateWithoutIssues(t *testing.T) {
 	if err := g.SetIdentity("Kim Lee", "kim@example.com"); err != nil {
 		t.Fatal(err)
 	}
-	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by Kim Lee")
+	ends(t, x, "y\n", "gate-5", "gate-5: passed, by Kim Lee")
 	gate("a yes", "passed")
 	if st, _ := state.ReadStatus(x); st.Blessed["gate-5"].By != "Kim Lee" || x.Clock.Now().Sub(st.Blessed["gate-5"].At).Abs() > time.Minute {
 		t.Errorf("%+v; want who and when", st.Blessed["gate-5"])
 	}
 	handOver("two")
 	gate("a second report", "open")
-	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by Kim Lee")
+	ends(t, x, "y\n", "gate-5", "gate-5: passed, by Kim Lee")
 	gate("a second yes", "passed")
+	handOver("three")
+	ends(t, x, "no\n", "gate-5", "gate-5: failed, by Kim Lee")
+	gate("a no", "not ready")
+	if code, _, errs := run(x, "y\n", "gate-5"); code == 0 || !strings.Contains(errs, "the person says failed: a new preparation") {
+		t.Errorf("a yes after the no: %d %q", code, errs)
+	}
+	gate("a yes after the no, with no new preparation", "not ready")
+	handOver("four")
+	ends(t, x, "yes\n", "gate-5", "gate-5: passed, by Kim Lee")
+	gate("the second gate", "passed")
 }
 
-// overTheGate brings gate-5 of a project to its report that says passed.
+// overTheGate brings gate-5 of a project to its report.
 func overTheGate(t *testing.T, x sio.IO, write func(p, text string)) {
 	t.Helper()
 	write("ch5/a/a.md", "the text of the chapter")
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", review("passed"))
+	write("ch5/gate/r.md", review())
 	ends(t, x, "", "gate-5", "committed")
 }
 
@@ -307,7 +315,7 @@ func TestAMergeWithNoYesAsksAgain(t *testing.T) {
 		ends(t, x, "", "5.1", "committed")
 		write("ch5/gate-prep/p.md", text)
 		ends(t, x, "", "5.2", "committed")
-		write("ch5/gate/r.md", text+" "+review("passed"))
+		write("ch5/gate/r.md", text+" "+review())
 		_, out, _ := run(x, "", "gate-5")
 		_, id, _ := strings.Cut(out, ":work/")
 		id, _, _ = strings.Cut(id, ",")
@@ -316,7 +324,7 @@ func TestAMergeWithNoYesAsksAgain(t *testing.T) {
 		}
 		names[id] = true
 		ends(t, x, "", "gate-5", ":work/"+id+",") // it waits, and asks for the same name
-		write("ch5/gate/r.md", text+", sent back. "+review("passed"))
+		write("ch5/gate/r.md", text+", sent back. "+review())
 		ends(t, x, "", "gate-5", ":work/"+id+",")
 		squash(n, next)
 	}
@@ -334,77 +342,60 @@ func TestAHandInWithTheRemoteOutOfReach(t *testing.T) {
 	}
 }
 
-// serves: F61.d, F53.d
-// A gate whose review failed comes to the person only when it is asked for as it is, and that passes nothing. Its text says that the
-// review failed. With their yes nothing is lost: a point with no place goes to the backlog. After a second failed review SE asks.
-func TestAGateAsItIs(t *testing.T) {
+// serves: F61.d
+// The reviewers say that the gate fails: it goes to the person all the same, whose word it is, and their text says it first. No agent repairs
+// it before, and none says the word.
+func TestAFindingThatFailsTheGateGoesToThePerson(t *testing.T) {
 	for _, flow := range []bool{false, true} {
 		x, write := gates(t, nil, flow)
-		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
-			t.Fatal(err)
-		}
-		gate := func(when, want string) {
-			t.Helper()
-			if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != want {
-				t.Fatalf("flow %v, %s: the gate is %q, %v; want %s", flow, when, st.Gate["gate-5"], err, want)
-			}
-		}
-		refused := func(when string) {
-			t.Helper()
-			if code, _, errs := run(x, "", "gate-5", "--as-it-is"); code != 2 || !strings.Contains(errs, "whose last committed review says failed") {
-				t.Errorf("flow %v, %s: %d %q", flow, when, code, errs)
-			}
-		}
-		refused("before a review")
-		for n, second := range []bool{false, true} {
-			time := []string{"one", "two"}[n]
-			write("ch5/a/a.md", "the text of the chapter "+time)
-			ends(t, x, "", "5.1", "committed")
-			write("ch5/gate-prep/p.md", "handed over "+time)
-			ends(t, x, "", "5.2", "committed")
-			write("ch5/gate/r.md", time+" "+review("failed", "it cannot start in the cold", ""))
-			if code, _, errs := run(x, "", "gate-5"); code != 0 || strings.Contains(errs, "in a row say failed; remedy: stop and ask the person") != second {
-				t.Errorf("flow %v, review %s: %d %q", flow, time, code, errs)
-			}
-		}
+		write("ch5/a/a.md", "the text of the chapter")
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "handed over")
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", "The gate fails: no step serves the goal (ch5/a/a.md)\nThe gate fails: 5.1 lacks its output\n\n"+review("it is late", "chapter 6"))
 		x.Env["SE_CHAT"] = "c1"
-		old, _ := x.Files.Read("ch5/a/a.md") // nobody read the text of today
-		write("ch5/a/a.md", "the text of the chapter, repaired")
-		if code, _, errs := run(x, "", "gate-5", "--as-it-is"); code != 2 || !strings.Contains(errs, "the chapter changed after the review of gate-5") {
-			t.Errorf("flow %v, a chapter that changed: %d %q", flow, code, errs)
-		}
-		write("ch5/a/a.md", string(old))
-		code, out, errs := run(x, "", "gate-5", "--as-it-is")
-		text := out
+		code, out, errs := run(x, "", "gate-5")
 		if flow {
 			b, _ := x.Files.Read(".se/issues/gate-5.md")
-			text = string(b)
+			out = string(b)
 		}
-		for _, w := range []string{"**What it is.** The review failed: it cannot start in the cold.", "SE does not know whether you asked for it", "It goes to the backlog"} {
-			if code != 0 || !strings.Contains(text, w) {
-				t.Errorf("flow %v, as it is: %d %q; no %q in:\n%s", flow, code, errs, w, text)
-			}
+		if code != 0 || !strings.Contains(out, "**What changes for you.**\n\n- The reviewers say that the gate fails: no step serves the goal. The report has 1 more reason.") {
+			t.Errorf("flow %v: %d %q\n%s", flow, code, errs, out)
 		}
-		gate("as it is", "open")
-		delete(x.Env, "SE_CHAT")
-		if flow {
-			blesses(t, x, "gate-5")
-		} else {
-			x.Programs = programs.NewFake()
-			ends(t, x, "y\n", "gate-5", "is blessed by Kim Lee")
-		}
-		gate("after the yes", "passed")
-		refused("after the yes")
-		write("ch6/a/a.md", "the next chapter")
-		ends(t, x, "", "6.1", "committed")
-		write("ch6/gate-prep/p.md", "handed over")
-		ends(t, x, "", "6.2", "committed")
-		write("ch6/gate/r.md", review("passed"))
-		_, out, _ = run(x, "", "gate-6")
-		if b, _ := x.Files.Read(".se/issues/gate-6.md"); !strings.Contains(out+string(b), ": gate-5 OP1 it cannot start in the cold") {
-			t.Errorf("flow %v: the point is lost:\n%s%s", flow, out, b)
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" || !slices.Equal(st.HandIn, []string{"gate-5"}) {
+			t.Errorf("flow %v: the gate is %q, for the person %v, %v", flow, st.Gate["gate-5"], st.HandIn, err)
 		}
 	}
+}
+
+// serves: F61.d
+// The listed fixes are made after the verdict, with no second review: the person sees them before, and SE names each that is left. A fix with
+// no place in the chapter is refused.
+func TestTheListedFixesComeAfterTheYes(t *testing.T) {
+	x, write := gates(t, nil, true)
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "handed over")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", fixing("make it better"))
+	refuses(t, x, "", "gate-5", "SE finds no place in the chapter in these listed fixes: make it better")
+	write("ch5/gate/r.md", fixing("name the unit of the light, ch5/a/a.md"))
+	ends(t, x, "", "gate-5", "as an issue")
+	b, err := x.Files.Read(".se/issues/gate-5.md")
+	for _, w := range []string{"list one fix: name the unit of the light, a.", "Your yes passes chapter 5, once the listed fixes are made, with no second review.",
+		"Outcome: chapter 5 is passed, once the listed fixes are made.", "- Fix: name the unit of the light, ch5/a/a.md", "Bless says: passed, once the listed fixes are made."} {
+		if err != nil || !strings.Contains(string(b), w) {
+			t.Errorf("no %q, %v:\n%s", w, err, b)
+		}
+	}
+	blesses(t, x, "gate-5")
+	ends(t, x, "", "gate-5", "still to be made, with no second review: name the unit of the light, ch5/a/a.md")
+	ends(t, x, "", "state", "gate-5: passed, once the listed fixes are made; still to be made")
+	write("ch5/a/a.md", "the text of the chapter, in lumen")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "handed over with the fix")
+	ends(t, x, "", "5.2", "gate-5: no new review, only the listed fixes changed it")
+	ends(t, x, "", "gate-5", "up to date")
 }
 
 // serves: F61.d
@@ -453,7 +444,7 @@ func TestAYesOfAnAgentPassesNothing(t *testing.T) {
 	if code, _, errs := run(x, "y\n", "gate-5", "--yes", "good"); code == 0 {
 		t.Errorf("a yes as a word of the command: %d %q", code, errs)
 	}
-	gate("a yes in a command", "open", "waits for the bless of the person")
+	gate("a yes in a command", "open", "waits for the verdict of the person")
 	merge("session")
 	gate("a merge by the yes of a session", "open", "does not say that the person gave the yes themselves")
 	merge("")
@@ -518,40 +509,25 @@ func TestWhereNoIssueCarriesTheYes(t *testing.T) {
 }
 
 // serves: F61.d
-// What the reviewer found is repaired in the chapter, and not in the report: SE refuses a new word over a failed review, and over
-// fixes that nobody made, until the chapter has a newer preparation. It refuses the end of a gate whose preparation is not done.
+// A report is on what the preparation handed over: SE refuses the end of a gate whose preparation is not done, and a second report after
+// "failed" with no new preparation.
 func TestANewWordNeedsANewPreparation(t *testing.T) {
-	const fixes = "\nFix: name the unit\n"
-	for what, c := range map[string]struct{ first, over, then string }{
-		"failed":              {review("failed"), review("passed"), review("passed")},
-		"with fixes":          {review("passed with fixes") + fixes, review("passed"), review("passed with fixes") + "\nFix: name the unit. Done: a.md:1\n"},
-		"with fixes, no work": {review("passed with fixes") + fixes, review("passed with fixes") + "\nFix: name the unit. Done: a.md:1\n", review("passed with fixes") + "\nFix: name the unit. Done: a.md:1\n"},
-	} {
-		x, write := gates(t, nil, true)
-		write("ch5/a/a.md", "the text of the chapter")
-		ends(t, x, "", "5.1", "committed")
-		write("ch5/gate-prep/p.md", "the chapter is handed over")
-		ends(t, x, "", "5.2", "committed")
-		write("ch5/gate/r.md", c.first)
-		ends(t, x, "", "gate-5", "committed")
-		refused := func(when, says string) {
-			t.Helper()
-			was, _ := x.VCS.Head("HEAD")
-			code, out, errs := run(x, "", "gate-5")
-			if now, _ := x.VCS.Head("HEAD"); code == 0 || !strings.Contains(errs, says) || now.ID != was.ID {
-				t.Errorf("%s, %s: %d %q %q; want a refusal with %q", what, when, code, out, errs, says)
-			}
-		}
-		write("ch5/gate/r.md", "Another word. "+c.over)
-		refused("the report alone is new", "the reviewer said "+strings.SplitN(c.first[strings.Index(c.first, "Verdict: ")+9:], ",", 2)[0])
-		write("ch5/a/a.md", "the text of the chapter, repaired")
-		ends(t, x, "", "5.1", "committed")
-		refused("the preparation is of the old text", "5.2 is not done")
-		write("ch5/gate-prep/p.md", "the chapter is handed over again")
-		ends(t, x, "", "5.2", "committed")
-		write("ch5/gate/r.md", "The last word. "+c.then)
-		ends(t, x, "", "gate-5", "ready for the person, as an issue")
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+		t.Fatal(err)
 	}
+	overTheGate(t, x, write)
+	ends(t, x, "no\n", "gate-5", "gate-5: failed, by Kim Lee")
+	write("ch5/gate/r.md", "Another word. "+review())
+	refuses(t, x, "", "gate-5", "the person says failed: a new preparation, and then a second gate")
+	write("ch5/a/a.md", "the text of the chapter, repaired")
+	ends(t, x, "", "5.1", "committed")
+	refuses(t, x, "", "gate-5", "the person says failed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over again")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", "The last word. "+review())
+	ends(t, x, "yes\n", "gate-5", "gate-5: passed, by Kim Lee")
 }
 
 // serves: F61.d, F61.g, F44.d
@@ -563,18 +539,18 @@ func TestThePointsOfAGateReachTheirPlace(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
-	write("ch5/gate/r.md", strings.Replace(review("passed", "the colour", "chapter 6", "who pays", "#12", "the name", "o/r#7"), "medium", "low", 1))
+	write("ch5/gate/r.md", strings.Replace(review("the colour", "chapter 6", "who pays", "#12", "the name", "o/r#7"), "| M |", "| L |", 1))
 	ends(t, x, "", "gate-5", "write each point into its issue, which does not know of it: OP2 into #12 (who pays), OP3 into o/r#7 (the name)")
 	b, err := x.Files.Read(".se/issues/gate-5.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"| CH1 | medium, OP2: who pays. To #12 |", "| CH2 | medium, OP3: the name. To o/r#7 |", "| CH3 | low, OP1: the colour. To chapter 6 |"} {
+	for _, w := range []string{"| CH1 | impact M, difficulty L, OP2: who pays. To #12 |", "| CH2 | impact M, difficulty L, OP3: the name. To o/r#7 |", "| CH3 | impact L, difficulty L, OP1: the colour. To chapter 6 |"} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
 	}
-	if code, out, errs := run(x, "", "state"); code != 0 || !strings.Contains(out, "\ngate-5: waits for the bless of the person") {
+	if code, out, errs := run(x, "", "state"); code != 0 || !strings.Contains(out, "\ngate-5: waits for the verdict of the person") {
 		t.Errorf("se state: %d %q %q", code, out, errs)
 	}
 }
@@ -582,7 +558,7 @@ func TestThePointsOfAGateReachTheirPlace(t *testing.T) {
 // serves: F53.d, F61.e
 // Each gate asks for all that is in the backlog: each item wherever its file is, each point that the review of an earlier gate sent
 // there, and each note. What is done stands in one more issue, with the issue or the commit where Git shows one; else the bless of the
-// person takes it off the list.
+// person takes it off the list. There is one question for each: keep it backlogged, or work on it.
 func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
 	x, write := gates(t, map[string]string{"n-1": "the pump is loud"}, true)
 	item := func(id string) string {
@@ -606,7 +582,7 @@ func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
 			write("docs/gates/notes-5.2.md", strings.Replace(string(b), "disposition:", "disposition: backlogged\nreason: after the release", 1))
 		}
 		ends(t, x, "", ch+".2", "committed")
-		write("ch"+ch+"/gate/r.md", ch+" "+review("passed", points...))
+		write("ch"+ch+"/gate/r.md", ch+" "+review(points...))
 		ends(t, x, "", "gate-"+ch, "as an issue")
 		b, err := x.Files.Read(".se/issues/gate-" + ch + ".md")
 		if err != nil {
@@ -626,7 +602,7 @@ func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
 	}
 	const pays, unit, colour = "gate-5 OP1 who pays", "gate-5 OP2 the unit", "gate-5 OP3 the colour"
 	_, five := through("5", "", "who pays", "backlog", "the unit", "backlog", "the colour", "backlog")
-	has("gate-5", five, true, "It holds 3: F13 Title of F13 (later); F12 Title of F12 (later); n-1 (a note) (after the release) |")
+	has("gate-5", five, true, "work on it: F13 Title of F13 | later |", "work on it: F12 Title of F12 | later |", "work on it: n-1 (a note) | after the release |")
 	has("gate-5", five, false, "F14", "who pays", "loud") // the points of its own review stand under Choices
 
 	write("requirements/f12.md", free("F12"))
@@ -643,21 +619,29 @@ func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
 	}
 	choices, six := through("6", "- gate-5 OP1: done, "+fixed+"\n- gate-5 OP2: done, see table 2\n- n-1 is open\n- gate-5 OP3: done, #99")
 	has("gate-6", choices, true, "F12 Title of F12 is out of the backlog | it stays there | done with o/r#12 |", pays+" is out of the backlog | it stays there | done with the commit "+fixed[:7]+" |")
-	const says = " (the preparation says that it is done, and SE sees no proof; your yes takes it out)"
-	has("gate-6", six, true, "It holds 4: F13 ", "n-1 (a note) (after the release)", unit+says, colour+says)
+	const says = " | the preparation says that it is done, and SE sees no proof; your yes takes it out"
+	has("gate-6", six, true, "work on it: F13 ", "work on it: n-1 (a note) | after the release", unit+says, colour+says)
 	has("gate-6", six, false, "F12 ", pays)
 
 	choices, seven := through("7", "")
-	has("gate-7", seven, true, "It holds 2: F13 ", "n-1 (a note) ")
+	has("gate-7", seven, true, "work on it: F13 ", "n-1 (a note) ")
 	has("gate-7", choices+seven, false, "F12 ", pays, unit, colour)
 }
 
-// review gives the report of a gate that proposes the verdict word, with the open points: each a text and where it goes.
-func review(word string, points ...string) string {
-	var ps []msg.OpenPoint
+// review gives the report of a gate that lists no fix, with the open points: each a text and where it goes.
+func review(points ...string) string { return fixing("", points...) }
+
+// fixing is review with a listed fix; "" for none.
+func fixing(fix string, points ...string) string {
+	table := "| ID | Point | Impact | Difficulty | Fix | Where |\n|---|---|---|---|---|---|\n"
 	for i := 0; i < len(points); i += 2 {
-		ps = append(ps, msg.OpenPoint{ID: fmt.Sprintf("OP%d", i/2+1), Point: points[i], Problem: "it is not settled", Needs: "decision",
-			WhyNot: "this or that", Proposal: "this", Criticality: "medium", Disposition: points[i+1]})
+		table += fmt.Sprintf("| OP%d | %s | M | L | settle it there | %s |\n", i/2+1, strings.ReplaceAll(points[i], "|", `\|`), points[i+1])
 	}
-	return "The review.\n\n## Open points\n\n" + msg.PointTable(ps) + "\n## Verdict\n\nVerdict: " + word + ", by the reviewer\n"
+	if len(points) == 0 {
+		table = "none\n"
+	}
+	if fix = "Fix: " + fix; fix == "Fix: " {
+		fix = "none"
+	}
+	return "The review.\n\n## Listed fixes\n\n" + fix + "\n\n## Open points\n\n" + table
 }

@@ -25,8 +25,8 @@ uses: {
 }
 `
 
-// chapter gives a project whose gate-1 is open, with a report that proposes the verdict line.
-func chapter(t *testing.T, line string) (sio.IO, *files.Fake, *vcs.Fake) {
+// chapter gives a project whose gate-1 is open, with a report that lists the fixes.
+func chapter(t *testing.T, fixes string) (sio.IO, *files.Fake, *vcs.Fake) {
 	t.Helper()
 	x, tree, g := project(t, "work")
 	tree.Delete(fivesteps.Path)
@@ -38,7 +38,7 @@ func chapter(t *testing.T, line string) (sio.IO, *files.Fake, *vcs.Fake) {
 	}
 	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter")
 	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "the chapter is handed over")
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The review of the chapter.\n\n## Open points\n\nnone\n\n"+line+"\n")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The review of the chapter.\n\n## Listed fixes\n\n"+fixes+"\n\n## Open points\n\nnone\n")
 	return x, tree, g
 }
 
@@ -84,14 +84,14 @@ func bless(t *testing.T, x sio.IO, step string) {
 }
 
 // serves: F61.d
-// The line in a report passes no gate, whoever wrote it: the bless of its issue does, and not that of another step.
+// A report passes no gate, whoever wrote it: the bless of its issue does, and not that of another step.
 func TestALineInTheReportPassesNoGate(t *testing.T) {
-	x, _, _ := chapter(t, "Verdict: passed, by Kim")
-	stands(t, x, "a report that says passed", wstate.GateOpen, "2.1", "")
+	x, _, _ := chapter(t, "none")
+	stands(t, x, "a report", wstate.GateOpen, "2.1", "")
 	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
 		t.Errorf("to hand in: %v", st.HandIn)
 	}
-	if st, _ := ReadStatus(x); st.Waits["gate-1"] != "waits for the bless of the person" || st.Is("gate-1", "green") {
+	if st, _ := ReadStatus(x); st.Waits["gate-1"] != "waits for the verdict of the person" || st.Is("gate-1", "green") {
 		t.Errorf("the gate waits for %q, green: %v", st.Waits["gate-1"], st.Green)
 	}
 	bless(t, x, "1.1")
@@ -107,9 +107,9 @@ func TestALineInTheReportPassesNoGate(t *testing.T) {
 // The work goes on behind a gate that waits for the person, and carries the mark: the next step, what is done on that gate, and nothing
 // before it. The mark goes with their yes. A new report of the gate puts no later step out of date.
 func TestTheWorkGoesOnBehindAnOpenGate(t *testing.T) {
-	const line, on = "on a provisional gate: gate-1 waits for the yes of the person; se gate-1 says how", "on gate-1 stand: 2.1"
-	x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
-	stands(t, x, "a report that says passed", wstate.GateOpen, "2.1", "")
+	const line, on = "on a provisional gate: gate-1 waits for the verdict of the person; se gate-1 says how", "on gate-1 stand: 2.1"
+	x, tree, _ := chapter(t, "none")
+	stands(t, x, "a report", wstate.GateOpen, "2.1", "")
 	if st, _ := ReadStatus(x); !slices.Contains(st.Lines(), line) || slices.Contains(st.Lines(), on) || len(st.StandsOn("gate-1")) != 0 {
 		t.Errorf("before the next chapter: %q", st.Lines())
 	}
@@ -127,14 +127,14 @@ func TestTheWorkGoesOnBehindAnOpenGate(t *testing.T) {
 		t.Errorf("after the yes: %q, %v", st.Lines(), st.On)
 	}
 
-	x, tree, _ = chapter(t, "Verdict: passed, by the reviewer")
+	x, tree, _ = chapter(t, "none")
 	end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter")
 	end(t, x, tree, "1.1", "ch1/a/a.md", "the person said no, and the chapter changed")
 	if st, _ := ReadStatus(x); !st.Is("2.1", "unknown") {
 		t.Errorf("a gate that is not ready: %q", st.Lines())
 	}
 	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over again")
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
 	if st, _ := ReadStatus(x); !st.Is("2.1", "green") || st.Next == nil || st.Next.ID != "gate-1" {
 		t.Errorf("a new report: %q", st.Lines())
 	}
@@ -145,7 +145,7 @@ func TestTheWorkGoesOnBehindAnOpenGate(t *testing.T) {
 // and a bless on the older report counts no more.
 func TestAChangeOpensTheGateAgain(t *testing.T) {
 	for _, blessed := range []bool{false, true} {
-		x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
+		x, tree, _ := chapter(t, "none")
 		if blessed {
 			bless(t, x, "gate-1")
 		}
@@ -157,7 +157,7 @@ func TestAChangeOpensTheGateAgain(t *testing.T) {
 		stands(t, x, "a change after the report", wstate.GateNotReady, "1.2", "")
 		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
 		stands(t, x, "handed over again", wstate.GateOpen, "gate-1", "older than the gate preparation")
-		end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n")
+		end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
 		stands(t, x, "the second report", wstate.GateOpen, "2.1", "")
 		bless(t, x, "gate-1")
 		stands(t, x, "blessed again", wstate.GatePassed, "2.1", "")
@@ -165,48 +165,85 @@ func TestAChangeOpensTheGateAgain(t *testing.T) {
 }
 
 // serves: F61.d
-// What the reviewer finds is repaired before the person sees the gate, twice in a row too.
-func TestARepairComesBeforeThePerson(t *testing.T) {
-	for line, says := range map[string]string{
-		"Verdict: failed, by the reviewer": "the reviewer says failed: repair the chapter",
-	} {
-		x, tree, _ := chapter(t, line)
-		for _, time := range []string{"once", "twice"} {
-			stands(t, x, line, wstate.GateNotReady, "1.2", says)
-			if st, _ := ReadStatus(x); len(st.HandIn) != 0 {
-				t.Errorf("%s: to hand in: %v", line, st.HandIn)
-			}
-			end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired "+time)
-			end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair, "+time)
-			stands(t, x, "repaired", wstate.GateOpen, "gate-1", "older than the gate preparation")
-			end(t, x, tree, "gate-1", "ch1/gate/r.md", "Another review, "+time+".\n\n## Open points\n\nnone\n\n"+line+"\n")
+// The person says failed: a new preparation comes, and then a second gate, twice in a row too. Their word stands in Git, and it is no yes.
+func TestFailedBringsASecondGate(t *testing.T) {
+	x, tree, _ := chapter(t, "Fix: name the unit in ch1/a/a.md")
+	x.Identity = x.VCS.(*vcs.Fake)
+	for _, time := range []string{"once", "twice"} {
+		if a := FailStep(x, "gate-1", vc.ByPerson); a.Kind != cli.Done || !strings.Contains(a.Result, "gate-1: failed, by ") || strings.Contains(a.Result, "make this fix") {
+			t.Fatalf("%+v", a)
 		}
+		stands(t, x, "failed", wstate.GateNotReady, "1.2", "the person says failed: a new preparation, and then a second gate")
+		if st, _ := ReadStatus(x); len(st.HandIn) != 0 || len(st.Blessed) != 0 {
+			t.Errorf("to hand in: %v, blessed %v", st.HandIn, st.Blessed)
+		}
+		end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired "+time)
+		model, _ := Model(x.Files, x.VCS)
+		if r, ok, err := ReviewOf(x, model, model[2], noItems); ok || err != nil {
+			t.Errorf("the second gate reviews only %q, %v", r.Says(), err)
+		}
+		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair, "+time)
+		stands(t, x, "prepared again", wstate.GateOpen, "gate-1", "older than the gate preparation")
+		end(t, x, tree, "gate-1", "ch1/gate/r.md", "Another review, "+time+".\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
+		stands(t, x, "the second gate", wstate.GateOpen, "2.1", "")
+	}
+}
+
+func noItems(sio.IO) ([]Item, error) { return nil, nil }
+
+// serves: F61.d
+// The person sees the listed fixes before anybody makes them. Their yes says "passed, once the listed fixes are made": SE names each that is
+// still to be made, no second review comes for it, and the yes stands. Another change is reviewed, with what it touches.
+func TestListedFixesComeAfterTheVerdict(t *testing.T) {
+	x, tree, _ := chapter(t, "Fix: name the unit in ch1/a/a.md\n- Fix: spell the title of ch1/a/b.md right")
+	x.Identity = x.VCS.(*vcs.Fake)
+	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
+		t.Fatalf("to hand in: %v", st.HandIn)
+	}
+	a := BlessStep(x, "gate-1", vc.ByPerson)
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "gate-1: passed, once the listed fixes are made, by ") || !strings.Contains(a.Result, "make this fix now, with no second review: name the unit in ch1/a/a.md") {
+		t.Fatalf("%+v", a)
+	}
+	stands(t, x, "passed", wstate.GatePassed, "2.1", "")
+	model, err := Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	left := func(when string, want ...string) {
+		t.Helper()
+		if got, err := FixesLeft(x, model, model[2]); err != nil || !slices.Equal(got, want) {
+			t.Errorf("%s: still to be made: %q, %v; want %q", when, got, err, want)
+		}
+	}
+	left("passed", "name the unit in ch1/a/a.md", "spell the title of ch1/a/b.md right")
+	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, in metres")
+	left("one is made", "spell the title of ch1/a/b.md right")
+	r, ok, err := ReviewOf(x, model, model[2], noItems)
+	if err != nil || !ok || r.Says() != "checks only, only the listed fixes changed it" {
+		t.Errorf("after a fix: %q %v %v", r.Says(), ok, err)
+	}
+	end(t, x, tree, "1.1", "ch1/a/c.yaml", "more: 1")
+	rests := func(sio.IO) ([]Item, error) {
+		return []Item{{ID: "D2", Kind: "decision", Path: "ch2/a/d.md", Traces: []string{"ch1/a/c.yaml"}}, {ID: "D3", Kind: "decision", Path: "ch2/a/e.md"}}, nil
+	}
+	if r, ok, err = ReviewOf(x, model, model[2], rests); err != nil || !ok || r.Says() != "review of the change only, ch1/a/c.yaml changed since the last passed gate" ||
+		!slices.Equal(r.Touched, []string{"ch2/a/d.md"}) {
+		t.Errorf("after another change: %q %v %v, it touches %q", r.Says(), ok, err, r.Touched)
 	}
 }
 
 // serves: F61.d
-// One review, then the person: after "passed with fixes" the author logs each fix in the report, and no second reviewer comes.
-func TestLoggedFixesGoToThePerson(t *testing.T) {
-	const review = "The review.\n\n## Open points\n\nnone\n\nVerdict: passed with fixes, by the reviewer\n"
-	x, tree, _ := chapter(t, "Verdict: passed with fixes, by the reviewer\nFix: name the unit\n- Fix: spell the title right")
-	stands(t, x, "the review", wstate.GateNotReady, "1.2", "passed with fixes; name the unit; spell the title right: repair")
-	end(t, x, tree, "1.1", "ch1/a/a.md", "the text, repaired")
-	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over after the repair")
-	stands(t, x, "repaired and not logged", wstate.GateOpen, "gate-1", "not logged: name the unit; spell the title right")
-
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", review+"Fix: name the unit. Done: a.md:1\n- Fix: spell the title right\n")
-	stands(t, x, "logged in part", wstate.GateOpen, "gate-1", "not logged: spell the title right")
-	if st, _ := ReadStatus(x); len(st.HandIn) != 0 {
-		t.Errorf("one fix has no answer, and the gate goes to the person: %v", st.HandIn)
+// A listed fix names its place in the chapter: a file of a step, or an item.
+func TestAListedFixHasAPlace(t *testing.T) {
+	x, _, _ := chapter(t, "none")
+	model, err := Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
 	}
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", review+"Fix: name the unit. Done: a.md:1\n- Fix: spell the title right. Not done: it is a quotation\n")
-	stands(t, x, "logged", wstate.GateOpen, "2.1", "")
-	bless(t, x, "gate-1")
-	stands(t, x, "blessed", wstate.GatePassed, "2.1", "")
-
-	end(t, x, tree, "1.1", "ch1/a/a.md", "a late change")
-	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
-	stands(t, x, "a late change", wstate.GateOpen, "gate-1", "a reviewer with a fresh context writes a new one")
+	fixes := []string{"name the unit in `ch1/a/a.md:3`", "name the unit of F1", "make it better", "end ch9/z.md"}
+	if got := Unplaced(model, model[2], fixes, []Item{{ID: "F1"}}); !slices.Equal(got, fixes[2:]) {
+		t.Errorf("without a place: %q", got)
+	}
 }
 
 // serves: F61.d
@@ -214,7 +251,7 @@ func TestLoggedFixesGoToThePerson(t *testing.T) {
 // and after its commit.
 func TestNoProcessTakesTheVerdictAway(t *testing.T) {
 	for what, holds := range map[string]string{"the verdict taken out": `, holds: [{in: "ch1/gate/"}]`, "no holds": "", "another file": `, holds: [{in: "ch1/a/", verdict: true}]`} {
-		x, tree, g := chapter(t, "Verdict: failed, by the reviewer")
+		x, tree, g := chapter(t, "none")
 		if err := tree.Seed(fivesteps.Path, []byte(strings.Replace(gated, `, holds: [{in: "ch1/gate/", verdict: true}]`, holds, 1))); err != nil {
 			t.Fatal(err)
 		}
@@ -233,7 +270,7 @@ func TestNoProcessTakesTheVerdictAway(t *testing.T) {
 // A checkpoint that says that SE's checks were enough lets the bless stand; with none it blesses nothing.
 func TestChecksLetTheBlessStand(t *testing.T) {
 	for _, blessed := range []bool{true, false} {
-		x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
+		x, tree, _ := chapter(t, "none")
 		if blessed {
 			bless(t, x, "gate-1")
 		}
@@ -288,7 +325,7 @@ func squash(t *testing.T, x sio.IO, tree *files.Fake, g *vcs.Fake, branch, step 
 // serves: F61.d
 // A squash has no commit of the branch: its message says which steps were done and which evidence was blessed.
 func TestTheBlessOutlivesASquash(t *testing.T) {
-	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+	x, tree, g := chapter(t, "none")
 	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
 	squash(t, x, tree, g, "work", "gate-1", all...)
 	stands(t, x, "squashed", wstate.GatePassed, "2.1", "")
@@ -362,12 +399,12 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 // A squash blesses only what it names: a card that brings a gate in blesses no gate, and a text that changed on the branch after
 // its checkpoint is not the one that the checkpoint was made for.
 func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
-	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+	x, tree, g := chapter(t, "none")
 	squash(t, x, tree, g, "work", "", "ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path)
 	stands(t, x, "a card with no step", wstate.GateOpen, "2.1", "")
 
-	x, tree, g = chapter(t, "Verdict: passed with fixes, by the reviewer\nFix: name the unit")
-	if err := tree.Seed("ch1/gate/r.md", []byte("The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by nobody\n")); err != nil {
+	x, tree, g = chapter(t, "Fix: name the unit in ch1/a/a.md")
+	if err := tree.Seed("ch1/gate/r.md", []byte("The review.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := g.Commit("by hand", nil, []string{"ch1/gate/r.md"}); err != nil {
@@ -381,148 +418,62 @@ func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 }
 
 // serves: F61.f, F61.d
-// Two small reviews, one after the other, keep the yes also when the flow tool squashes their branch. When the commit with the yes is gone,
-// the person is asked, and no new review.
-func TestTheYesAfterSmallReviewsOutlivesASquash(t *testing.T) {
-	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
-	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
-	squash(t, x, tree, g, "work", "gate-1", all...)
-	small := func(n string) Late {
-		t.Helper()
-		model, err := Model(x.Files, x.VCS)
-		if err != nil {
-			t.Fatal(err)
-		}
-		base, ok, err := Base(x.VCS, model[2])
-		if err != nil || !ok {
-			t.Fatal(ok, err)
-		}
-		end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, "+n)
-		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over, "+n)
-		report := "The review " + n + ".\n\n## " + Review{Base: base, To: tipOf(t, x)}.Part() + "\n\nNo finding on this.\n\n## Open points\n\nnone\n\nVerdict: passed, by another reviewer\n"
-		l, ok, err := StandsAfter(x, model, model[2], func(sio.IO) ([]Item, error) { return nil, nil }, report)
-		if err != nil || !ok {
-			t.Fatalf("%s: %+v %v %v", n, l, ok, err)
-		}
-		if err := tree.Seed("ch1/gate/r.md", []byte(report)); err != nil {
-			t.Fatal(err)
-		}
-		if a := CommitStep(x, "gate-1", l); a.Kind != cli.Done {
-			t.Fatalf("%s: %+v", n, a)
-		}
-		stands(t, x, n, wstate.GatePassed, "2.1", "")
-		return l
-	}
-	first, second := small("one"), small("two")
-	if first.Since != second.Since {
-		t.Errorf("the second is measured from the yes too: %q, %q", first.Since, second.Since)
-	}
-	squash(t, x, tree, g, "after-work", "", all[:3]...)
-	stands(t, x, "squashed", wstate.GatePassed, "2.1", "")
-	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" {
-		t.Errorf("whose yes: %+v", st.Blessed["gate-1"])
-	}
-
-	second.Since = strings.Repeat("0", len(second.Since)) // as after a rebase
-	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, three")
-	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over, three")
-	_ = tree.Seed("ch1/gate/r.md", []byte("The review three.\n\n## Open points\n\nnone\n\nVerdict: passed, by another reviewer\n"))
-	if a := CommitStep(x, "gate-1", second); a.Kind != cli.Done {
-		t.Fatalf("%+v", a)
-	}
-	stands(t, x, "the yes is gone", wstate.GateOpen, "2.1", "")
-	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
-		t.Errorf("for the person: %v, waits %v", st.HandIn, st.Waits)
-	}
-}
-
-// tipOf gives the newest commit.
-func tipOf(t *testing.T, x sio.IO) string {
-	t.Helper()
-	c, err := x.VCS.Head("HEAD")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return c.ID
-}
-
-// serves: F61.f, F61.d
 // The checks of SE carry on what was said last, and name it: so a squash of the card, which keeps only the newest checkpoint of the gate, neither
-// loses a yes nor hides a review that the person never answered.
+// loses a yes nor hides a report that the person never answered. A yes counts for what they saw: after a review of a change they are asked again.
 func TestAChecksOnlyCheckpointNamesWhatItCarries(t *testing.T) {
 	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
-	const word = "\n\n## Open points\n\nnone\n\nVerdict: "
-	for name, whole := range map[string]bool{"a small review": false, "a failed review, and a whole one": true, "the same, in the words of the old report": true} {
-		x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
-		second := []byte("The second." + word + "passed, by Rae\n")
-		if strings.HasPrefix(name, "the same") {
-			second, _ = tree.Read("ch1/gate/r.md")
-		}
+	for name, reviewed := range map[string]bool{"a new layout alone": false, "a review of a change, and then a new layout": true} {
+		x, tree, g := chapter(t, "none")
 		squash(t, x, tree, g, "work", "gate-1", all...)
 		model, err := Model(x.Files, x.VCS)
 		if err != nil {
 			t.Fatal(err)
 		}
-		gate, items := model[2], func(sio.IO) ([]Item, error) { return nil, nil }
+		gate := model[2]
 		change := func(text string) {
 			end(t, x, tree, "1.1", "ch1/a/a.md", text)
 			end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over: "+text)
 		}
-		change("one")
-		if whole {
-			end(t, x, tree, "gate-1", "ch1/gate/r.md", "The first."+word+"failed, by Rae\n")
-			change("two")
-			end(t, x, tree, "gate-1", "ch1/gate/r.md", string(second))
-		} else {
-			r, ok, err := ReviewOf(x, model, gate, items)
-			if err != nil || !ok {
-				t.Fatal(ok, err)
-			}
-			report := "The first.\n\n## " + r.Part() + "\n\nNo finding on this." + word + "passed, by Rae\n"
-			l, ok, err := StandsAfter(x, model, gate, items, report)
-			if err != nil || !ok {
-				t.Fatal(ok, err)
-			}
-			_ = tree.Seed("ch1/gate/r.md", []byte(report))
-			if a := CommitStep(x, "gate-1", l); a.Kind != cli.Done {
-				t.Fatal(a)
+		want := wstate.GatePassed
+		if reviewed {
+			change("one")
+			end(t, x, tree, "gate-1", "ch1/gate/r.md", "The change is right.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
+			want = wstate.GateOpen
+			stands(t, x, name+", reviewed", want, "2.1", "")
+			if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
+				t.Errorf("nobody asks the person: %v", st.HandIn)
 			}
 		}
 		change("another layout")
 		if _, no := (Late{Gate: gate, Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil {
 			t.Fatal(no)
 		}
-		want := wstate.GatePassed
-		if whole {
-			want = wstate.GateOpen
-		}
 		stands(t, x, name, want, "2.1", "")
 		squash(t, x, tree, g, "after-work", "", all[:3]...)
-		stands(t, x, name+", squashed", want, "2.1", "")
-		if _, ok, err := ReviewOf(x, model, gate, items); err != nil || ok == whole { // the review that was carried on is gone: the whole chapter
-			t.Errorf("%s: a next change gets a small review: %v, %v", name, ok, err)
+		if reviewed { // the report that was carried on is gone, so the person is asked
+			want = wstate.GateOpen
 		}
+		stands(t, x, name+", squashed", want, "2.1", "")
 	}
 }
 
 // serves: F61.f
 // A squash by hand brings a report that no checkpoint names: nobody knows what it says of the change, so the whole chapter is reviewed.
 func TestAReportThatNoCheckpointNames(t *testing.T) {
-	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+	x, tree, g := chapter(t, "none")
 	bless(t, x, "gate-1")
 	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
-	items := func(sio.IO) ([]Item, error) { return nil, nil }
-	if _, ok, err := ReviewOf(x, model, model[2], items); err != nil || !ok {
+	if _, ok, err := ReviewOf(x, model, model[2], noItems); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	_ = tree.Seed("ch1/gate/r.md", []byte("Another review, squashed by hand.\n\n## Open points\n\nnone\n\nVerdict: passed, by Rae\n"))
+	_ = tree.Seed("ch1/gate/r.md", []byte("Another review, squashed by hand.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n"))
 	if _, err := g.Commit("Squash of a card (#7)", nil, []string{"ch1/gate/r.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if r, ok, err := ReviewOf(x, model, model[2], items); err != nil || ok {
+	if r, ok, err := ReviewOf(x, model, model[2], noItems); err != nil || ok {
 		t.Errorf("a small review from %q, %v", r.Base, err)
 	}
 }

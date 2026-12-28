@@ -9,7 +9,6 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/learn/notes"
-	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -89,18 +88,10 @@ func backlogged(x sio.IO, g state.Step) ([]parked, error) {
 				return nil, err
 			}
 			ps, _ := wstate.Points(report)
-			asItIs := wstate.SaidIn(report).Word == wstate.Failed && st.Gate[s.ID] == wstate.GatePassed // their yes left it as it was
 			for _, p := range ps {
-				if p.Disposition == "backlog" || asItIs && !p.Settled() {
-					sent = append(sent, parked{Name: s.ID + " " + p.ID, What: p.Point, Where: state.Places(s), Reason: p.Problem})
+				if p.Backlogged() {
+					sent = append(sent, parked{Name: s.ID + " " + p.ID, What: p.Point, Where: state.Places(s), Reason: p.Fix})
 				}
-			}
-			if asItIs {
-				more, err := leftBehind(x, s, model, ps)
-				if err != nil {
-					return nil, err
-				}
-				sent = append(sent, more...)
 			}
 		}
 	}
@@ -116,31 +107,6 @@ func backlogged(x sio.IO, g state.Step) ([]parked, error) {
 			}
 		}
 		out = append(out, p)
-	}
-	return out, nil
-}
-
-// leftBehind gives what a gate that passed as it is left open with no row in its report: an open question of the notes, and a point of an
-// earlier gate for its chapter. points are the rows of the report.
-func leftBehind(x sio.IO, g state.Step, model []state.Step, points []msg.OpenPoint) ([]parked, error) {
-	var out []parked
-	old, err := stillOpen(x, g, model, points)
-	if err != nil {
-		return nil, err
-	}
-	for _, name := range old {
-		out = append(out, parked{Name: name, What: "(open since that gate)", Where: state.Places(g)})
-	}
-	for _, in := range g.Inputs {
-		r, _, err := settled(x, in)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range questions(r) {
-			if !slices.ContainsFunc(points, func(p msg.OpenPoint) bool { return hasName(cells(p), id) }) {
-				out = append(out, parked{Name: id, What: "(a question of a note)", Where: notesPath(in)})
-			}
-		}
 	}
 	return out, nil
 }
@@ -238,7 +204,7 @@ func proofIn(x sio.IO, line string) (string, error) {
 }
 
 // became gives what a text says that became of the thing with the name, such as "gate-5 OP2" or "n-12", on one line: done, dropped or
-// open, and the line; "" for nothing. The last line that says it counts.
+// open, or "" for a state in other words, and the line; no line for nothing. The last line with one of the three words counts.
 func became(text, name string) (word, line string) {
 	for _, l := range strings.Split(text, "\n") {
 		rest, ok := l, true
@@ -248,8 +214,13 @@ func became(text, name string) (word, line string) {
 				rest = rest[at:]
 			}
 		}
-		if w := stateWord.FindString(l); ok && w != "" {
+		if !ok {
+			continue
+		}
+		if w := stateWord.FindString(l); w != "" {
 			word, line = strings.ToLower(w), l
+		} else if word == "" && strings.Trim(rest, " \t:;,.|*_-") != "" {
+			line = l
 		}
 	}
 	return word, line

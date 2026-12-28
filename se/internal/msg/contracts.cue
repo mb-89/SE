@@ -149,7 +149,7 @@ package msg
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
-	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: what the author repairs and logs; the note "round 8 verdict" says what follows
+	fixes?:       [...#Text]        @go(,type=[]string)      // a gate that passed once the listed fixes are made: these fixes
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
 }
 
@@ -175,7 +175,7 @@ package msg
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
-	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
+	verdict?:  bool                                 // a report of findings, with its listed fixes and open points: the person gives the verdict on it (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }

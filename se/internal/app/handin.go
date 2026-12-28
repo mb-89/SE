@@ -12,7 +12,6 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
 	"se/internal/vc"
@@ -21,7 +20,7 @@ import (
 
 // This file hands a gate to the person (F61.d). A gate is an issue like every other: SE writes its text from the report, an agent
 // hands it in with the flow tool, and the bless comes back with the merge of the branch (wstate.BlessIn). SE asks GitHub nothing.
-// A project without the flow tool has no issues: there the person answers in the chat, or y in a terminal of their own (blessHere).
+// A project without the flow tool has no issues: there the person answers in the chat, or in a terminal of their own (blessHere).
 
 // ownTerminal says whether a person typed the command in a terminal of their own: no agent, and nothing inside or below a session.
 func ownTerminal(x sio.IO, t cli.Term) bool {
@@ -256,14 +255,14 @@ func handIn(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	}
 	done := cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + issuePath(id) + "\n" +
 		"hand it in: git push origin " + branch + ":work/" + id + ", then new step " + issuePath(id) + " with the flow tool\n" +
-		toIssues(p.points) + "only their own press on Bless on that issue passes " + s.ID + ", and no yes that an agent writes down; it comes back with the merge of the branch; a send back is work on this branch")
+		toIssues(p.points) + "only their own press on Bless on that issue passes " + s.ID + ", and no yes that an agent writes down; it comes back with the merge of the branch; a send back is the word failed: a new preparation on this branch, and then a second gate")
 	if unseen != nil {
 		done = done.Warn("the remote was not reached ("+unseen.Error()+"), so the name "+id+" follows from what this clone knew before", "when the flow tool says that the name is used up, run se "+s.ID+" again with the remote in reach")
 	}
 	return done
 }
 
-// standsOn names the work that is done behind the gate, for the person who says no: nothing of it is undone. "" for none.
+// standsOn names the work that is done behind the gate, for the person who says failed: nothing of it is undone. "" for none.
 func standsOn(x sio.IO, gate string) string {
 	st, err := state.ReadStatus(x)
 	if err != nil {
@@ -277,11 +276,11 @@ func standsOn(x sio.IO, gate string) string {
 
 // toIssues names each point that goes to an issue, a line for the agent: SE asks GitHub nothing, so that issue does not know of it
 // (PS2.12). "" for none.
-func toIssues(points []msg.OpenPoint) string {
+func toIssues(points []wstate.Point) string {
 	var out []string
 	for _, p := range points {
-		if strings.Contains(p.Disposition, "#") {
-			out = append(out, p.ID+" into "+p.Disposition+" ("+p.Point+")")
+		if strings.Contains(p.Where, "#") {
+			out = append(out, p.ID+" into "+p.Where+" ("+p.Point+")")
 		}
 	}
 	if len(out) == 0 {
@@ -291,14 +290,15 @@ func toIssues(points []msg.OpenPoint) string {
 }
 
 // byWeight gives the points in the order of how much they matter, the most first.
-func byWeight(points []msg.OpenPoint) []msg.OpenPoint {
-	weight := map[string]int{"high": 0, "medium": 1, "low": 2}
+func byWeight(points []wstate.Point) []wstate.Point {
+	weight := map[string]int{"H": 0, "M": 1, "L": 2}
+	of := func(p wstate.Point) int { return weight[p.Impact]*3 + weight[p.Difficulty] }
 	out := slices.Clone(points)
-	slices.SortStableFunc(out, func(a, b msg.OpenPoint) int { return weight[a.Criticality] - weight[b.Criticality] })
+	slices.SortStableFunc(out, func(a, b wstate.Point) int { return of(a) - of(b) })
 	return out
 }
 
-// blessHere asks the person for their bless of the gate s, in a terminal of their own or in the chat (chatYes). The yes writes the lines that the merge of
+// blessHere asks the person for their verdict on the gate s, in a terminal of their own or in the chat (chatWord). Their word writes the lines that the merge of
 // a blessed issue has. An agent, and a person who types inside a session, get the text for the chat, and the answer that the gate waits. none says
 // why no issue carries the yes.
 func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answer {
@@ -311,25 +311,42 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 		q := askOf(s, mark)
 		if deaf := unheard(x); deaf != "" { // a number would ask for a yes that nobody sees
 			return cli.Result(s.ID+": ready for the person; "+none+". Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+q.typed()+"\n\n"+
-				p.forAgent()+toIssues(p.points)+"The work goes on behind this gate, and what stands on it is provisional until their yes.").
-				Warn("only the person passes "+s.ID+", and a yes in this chat is not seen: "+deaf, fmt.Sprintf("the person types se %s in a terminal of their own and answers y", s.ID)+state.Caller(x).Below())
+				p.forAgent()+toIssues(p.points)+"The work goes on behind this gate, and what stands on it is provisional until their verdict.").
+				Warn("only the person passes "+s.ID+", and a verdict in this chat is not seen: "+deaf, fmt.Sprintf("the person types se %s in a terminal of their own and answers yes or no", s.ID)+state.Caller(x).Below())
 		}
 		text += "\n\n" + q.line()
-		yes, doubt := chatYes(x, p.is, q)
-		if yes {
+		word, doubt := chatWord(x, p.is, q)
+		switch word {
+		case "yes":
 			return state.BlessStep(x, s.ID, vc.ByWords)
+		case "no":
+			return saysFailed(x, s, vc.ByWords)
 		}
 		if doubt != "" {
 			doubt = ": " + doubt
 		}
 		return cli.Result(s.ID+": ready for the person; "+none+". Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+p.forAgent()+toIssues(p.points)+
-			"After their answer run se "+s.ID+" again: SE looks for it in the chat itself. The work goes on behind this gate, and what stands on it is provisional until their yes.").
-			Warn("only the person passes "+s.ID+doubt, fmt.Sprintf("the person types yes %s in the chat, or se %s in a terminal of their own and answers y", q.number, s.ID)+state.Caller(x).Below())
+			"After their answer run se "+s.ID+" again: SE looks for it in the chat itself. The work goes on behind this gate, and what stands on it is provisional until their verdict.").
+			Warn("only the person passes "+s.ID+doubt, fmt.Sprintf("the person types yes %[1]s or no %[1]s in the chat, or se %[2]s in a terminal of their own and answers yes or no", q.number, s.ID)+state.Caller(x).Below())
 	}
-	if !t.Confirm(text + "\n\nAll the rest is in " + p.where + "." + strings.Join(append([]string{""}, p.behind...), "\n- ") + "\n\nBless this gate?") {
-		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change" + standsOn(x, s.ID))
+	switch strings.ToLower(t.Ask(text + "\n\nAll the rest is in " + p.where + "." + strings.Join(append([]string{""}, p.behind...), "\n- ") +
+		"\n\nyes passes it, no says failed, and anything else leaves it open:")) {
+	case "y", "yes":
+		return state.BlessStep(x, s.ID, vc.ByPerson)
+	case "n", "no":
+		return saysFailed(x, s, vc.ByPerson)
 	}
-	return state.BlessStep(x, s.ID, vc.ByPerson)
+	return cli.Result("no verdict: " + s.ID + " waits")
+}
+
+// saysFailed records that the person says failed, and names what stands on the gate.
+func saysFailed(x sio.IO, s state.Step, by string) cli.Answer {
+	stands := standsOn(x, s.ID)
+	a := state.FailStep(x, s.ID, by)
+	if a.Kind == cli.Done {
+		a.Result += stands
+	}
+	return a
 }
 
 // outputOf gives the text of what the step wrote.

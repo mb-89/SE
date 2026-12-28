@@ -202,9 +202,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
-	if err := st.judge(steps, marks, ids, f, done); err != nil {
-		return st, err
-	}
+	st.judge(steps, marks, ids, done)
 	return st, st.derive(steps, f, done)
 }
 
@@ -214,7 +212,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
 	now := map[string]string{} // step -> the hash of its output
 	others = map[string]bool{}
-	bases := map[string]bool{} // the commits from which the small reviews met so far were measured, each with its step
+	bases := map[string]bool{} // the commits whose word the checkpoints met so far carry on, each with its step
 	for _, c := range marks {
 		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
 		if _, ok := BlessIn(c); ok && said == "" {
@@ -231,7 +229,7 @@ func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f s
 				continue
 			}
 		}
-		for _, on := range StandsOn(c) {
+		if on := StandsOn(c); on != "" {
 			bases[id+" "+on] = true
 		}
 		out = append(out, c)
@@ -349,7 +347,7 @@ func ProvisionalLine(handIn []string, next string) string {
 	if len(ids) > 1 {
 		it = strings.Join(ids, ", ") + " wait"
 	}
-	return "on a provisional gate: " + it + " for the yes of the person; se " + ids[0] + " says how"
+	return "on a provisional gate: " + it + " for the verdict of the person; se " + ids[0] + " says how"
 }
 
 // StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.

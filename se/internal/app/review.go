@@ -10,10 +10,8 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
-	"se/internal/learn"
 	"se/internal/state"
 	"se/internal/testsel"
-	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -46,9 +44,7 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (late []state.Late, re
 	r, ok, err := reviewOf(x, g)
 	switch {
 	case err != nil:
-		return refuse("the change since the last review of "+g.ID+" cannot be read ("+err.Error()+")", "check the files that the cause names")
-	case !ok && !prepares: // the fixes of a review are logged, or it is the first
-		return smallReview(x, s, model), nil
+		return refuse("the change of "+g.ID+" cannot be read ("+err.Error()+")", "check the files that the cause names")
 	case !ok:
 		return nil, nil
 	case prepares && r.Size == state.SizeTools:
@@ -65,67 +61,9 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (late []state.Late, re
 		}
 	}
 	if !prepares {
-		return smallReview(x, s, model), nil
+		return nil, nil
 	}
 	return []state.Late{{Gate: g, Review: r}}, nil
-}
-
-// smallReview gives the review of the change alone that the report of the gate g ends, so that an older yes stands; none for another
-// report. An error is no reason to refuse the report: then the person is asked again.
-func smallReview(x sio.IO, g state.Step, model []state.Step) []state.Late {
-	report, err := outputOf(x, g)
-	if err != nil {
-		return nil
-	}
-	l, ok, err := state.StandsAfter(x, model, g, checks.Items, report)
-	if err != nil || !ok || !hasPart(report, l.Part()) {
-		return nil
-	}
-	return []state.Late{l}
-}
-
-// changedAgain gives a line for each change of a passed chapter that a second agent found right since the last yes of the person to any
-// gate, for the text of the next one.
-func changedAgain(x sio.IO) ([]string, error) {
-	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
-	if err != nil {
-		return nil, err
-	}
-	st, err := state.ReadStatus(x)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	report := func(from []sio.Commit, yes sio.Trailers) bool { // whether the checkpoint of the report that the yes was for is there
-		return slices.ContainsFunc(from, func(c sio.Commit) bool {
-			return c.Trailers.Get(vc.TrailerStep) == yes.Get(vc.TrailerStep) && c.Trailers.Get(vc.TrailerOutput) == yes.Get(vc.TrailerOutput)
-		})
-	}
-	marks := vc.Marks(cs)
-	var yes sio.Trailers // the last yes of the person to a gate, and what it was for
-	for i, c := range marks {
-		t := c.Trailers
-		if b, ok := wstate.BlessIn(c); ok && b.Own() && yes == nil {
-			if yes = t; !report(marks[i+1:], t) { // a squash holds both in one
-				break
-			}
-			continue
-		}
-		if yes != nil && t.Get(vc.TrailerStep) == yes.Get(vc.TrailerStep) && t.Get(vc.TrailerOutput) == yes.Get(vc.TrailerOutput) {
-			break // what came before this report stood in the text that they read
-		}
-		if wstate.ReviewedSince(c) == "" || st.Gate[c.Trailers.Get(vc.TrailerStep)] != wstate.GatePassed {
-			continue
-		}
-		_, what, _ := strings.Cut(c.Trailers.Get(wstate.TrailerReview), ", ")
-		if what, err = learn.Scrubbed(x, what); err != nil {
-			return nil, err
-		}
-		if l := "After your yes to " + c.Trailers.Get(vc.TrailerStep) + ": " + what; !slices.Contains(out, l) {
-			out = append(out, l)
-		}
-	}
-	return out, nil
 }
 
 // hasPart says whether the report has the heading with a text below it.
@@ -162,18 +100,8 @@ func failing(x sio.IO, g state.Step, model []state.Step, r state.Review) (cause,
 	if len(r.Paths) == 0 {
 		return "", ""
 	}
-	res, err := checks.Paths(x, x.Harness.Caller(x.Env).Chat, r.Paths)
-	if err != nil {
-		return "the checks did not run (" + err.Error() + ")", "se check"
-	}
-	var causes, remedies []string
-	for _, f := range res.Found {
-		if f.Severity == "error" || f.Severity == "critical" {
-			causes, remedies = append(causes, fmt.Sprintf("%s in %s: %s", f.Rule, f.Path, f.Cause)), append(remedies, f.Remedy)
-		}
-	}
-	if len(causes) > 0 {
-		return testsel.Brief(causes), testsel.Brief(slices.Compact(remedies))
+	if cause, remedy = wrong(x, r.Paths); cause != "" {
+		return cause, remedy
 	}
 	for _, s := range state.ChapterSteps(model, g) {
 		want, command, err := wstate.TestCommand(s.Holds, x.Files)
@@ -185,6 +113,24 @@ func failing(x sio.IO, g state.Step, model []state.Step, r state.Review) (cause,
 		} else if no != nil {
 			return no.Cause, no.Remedy
 		}
+	}
+	return "", ""
+}
+
+// wrong runs the checks on the files, the trace of what they hold too, and gives the first errors, or "".
+func wrong(x sio.IO, files []string) (cause, remedy string) {
+	res, err := checks.Paths(x, x.Harness.Caller(x.Env).Chat, files)
+	if err != nil {
+		return "the checks did not run (" + err.Error() + ")", "se check"
+	}
+	var causes, remedies []string
+	for _, f := range res.Found {
+		if f.Severity == "error" || f.Severity == "critical" {
+			causes, remedies = append(causes, fmt.Sprintf("%s in %s: %s", f.Rule, f.Path, f.Cause)), append(remedies, f.Remedy)
+		}
+	}
+	if len(causes) > 0 {
+		return testsel.Brief(causes), testsel.Brief(slices.Compact(remedies))
 	}
 	return "", ""
 }

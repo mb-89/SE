@@ -13,12 +13,12 @@ import (
 )
 
 // This file reads the list "Passes when" of a chapter (F61.b): what its gate asks for. The list stands beside the steps in the process
-// files, and each gate has it in what its section "Verify" must say: "...: (first); (second)" (#Asked in se/process/gates/gates.cue).
+// files, and each gate has it in what its section "Verify: built it right" must say: "...: (first); (second)" (#Asked in se/process/gates/gates.cue).
 // passList is the one place that reads this form.
 
 // The sections that answer the list: the reviewer's words in the report, and the place that shows it in the gate preparation.
 const (
-	verifyPart = "Verify"
+	verifyPart = "Verify: built it right"
 	passesPart = "Passes when"
 )
 

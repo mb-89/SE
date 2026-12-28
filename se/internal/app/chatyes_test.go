@@ -54,14 +54,14 @@ func TestTheYesInTheChatPassesAGate(t *testing.T) {
 			return st.Gate["gate-5"], out + errs
 		}
 		_, out := gate()
-		text = out[strings.Index(out, "**What it is.**"):regexp.MustCompile(`type: yes \d+`).FindStringIndex(out)[1]]
+		text = out[strings.Index(out, "**What it is.**"):regexp.MustCompile(`type: no \d+`).FindStringIndex(out)[1]]
 		yes = regexp.MustCompile(`yes 5\d\d`).FindString(text)
 		again = func() (string, string) {
 			write("ch5/a/a.md", "another text")
 			ends(t, x, "", "5.1", "committed")
 			write("ch5/gate-prep/p.md", "handed over again")
 			ends(t, x, "", "5.2", "committed")
-			write("ch5/gate/r.md", "Two. "+review("passed"))
+			write("ch5/gate/r.md", "Two. "+review())
 			ends(t, x, "", "gate-5", "committed")
 			return gate()
 		}
@@ -85,11 +85,23 @@ func TestTheYesInTheChatPassesAGate(t *testing.T) {
 		"a reminder of the agent": {func(text, yes string) []string {
 			return []string{agentRow(text), agentRow("gate-5 waits for your " + yes), personRow(yes, nil), agentRow(text)}
 		}, "passed", ""},
+		"a no": {func(text, yes string) []string {
+			return []string{agentRow(text), personRow("No "+yes[4:], nil)}
+		}, "not ready", "gate-5: failed, by the person in the chat"},
+		"a yes and then a no": {func(text, yes string) []string {
+			return []string{agentRow(text), personRow(yes, nil), personRow("no "+yes[4:], nil)}
+		}, "not ready", "gate-5: failed"},
+		"a no with other words": {func(text, yes string) []string {
+			return []string{agentRow(text), personRow("no "+yes[4:]+" is not good yet", nil)}
+		}, "open", "has more than yes"},
+		"a no of the agent": {func(text, yes string) []string {
+			return []string{agentRow(text), agentRow("no " + yes[4:])}
+		}, "open", "only the person passes gate-5; remedy"},
 		"other words with the number": {func(text, yes string) []string {
 			return []string{agentRow(text), personRow(yes+" once the pump is quiet", nil)}
 		}, "open", "has more than yes"},
 		"a text that lost its first sentence": {func(text, yes string) []string {
-			return []string{agentRow(text[len(text)-140:]), personRow(yes, nil)}
+			return []string{agentRow(text[len(text)-180:]), personRow(yes, nil)}
 		}, "open", "no message of yours in this chat has the text of the gate"},
 		"no answer":          {func(text, _ string) []string { return []string{agentRow(text)} }, "open", "only the person passes gate-5; remedy"},
 		"no question":        {func(_, yes string) []string { return []string{personRow(yes, nil)} }, "open", "no message of yours in this chat has the text of the gate"},

@@ -11,14 +11,13 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/learn"
-	"se/internal/msg"
 	"se/internal/state"
 	wstate "se/internal/work/state"
 )
 
 // This file writes what the person decides on at a gate (F61.d). They read it on a phone. So the chat and a terminal get the short text
 // alone: what it is, what changes for them, what they decide and what stays open, in plain words, and where the rest is. An issue opens with
-// the same words, and has the report in short lines, each point with its place, and one question on the backlog (F53.d).
+// the same words, and has the report in short lines, each point with its place, and a question on each thing in the backlog (F53.d).
 
 // page is that text. It is clean of private data (F54.d), for an issue and a chat leave the machine.
 type page struct {
@@ -34,7 +33,7 @@ type page struct {
 	choices [][3]string // what was chosen, instead of what, and why
 	asks    [][4]string // what the person answers: the question, what it means, the answers and the proposal
 	bottom  string
-	points  []msg.OpenPoint
+	points  []wstate.Point
 }
 
 // The length of a report in the text: so many lines, each of so many signs. The rest stands in its file.
@@ -67,22 +66,8 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if err != nil {
 		return page{}, err
 	}
-	model, err := state.Model(x.Files, x.VCS)
-	if err != nil {
-		return page{}, err
-	}
-	more, err := state.NotInFixes(x, model, s)
-	if err != nil {
-		return page{}, err
-	}
 	points, _ := wstate.Points(report)
 	points = byWeight(points)
-	failed := said.Word == wstate.Failed // the person wants to see it as it is: with their yes nothing is lost
-	for i := range points {
-		if failed && !points[i].Settled() {
-			points[i].Disposition = "backlog"
-		}
-	}
 	seen := func(it parked) bool { return it.Proof != "" } // SE sees in Git that it is done: nothing is asked
 	left := slices.DeleteFunc(slices.Clone(items), func(it parked) bool { return !seen(it) })
 	items = slices.DeleteFunc(items, seen)
@@ -99,31 +84,38 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	}
 
 	name := chapterName(s)
-	p := page{points: points, outcome: name + " is passed.", report: reportLines(said, asked, report, state.Places(s)), where: state.Places(s),
+	p := page{points: points, outcome: name + " is " + said.Word() + ".", report: reportLines(said, asked, report, state.Places(s)), where: state.Places(s),
 		is:     "The end of " + name + ".",
-		result: "the reviewer says " + said.Words() + "; the report is in " + state.Places(s),
-		decide: "Is this right? Your yes passes " + name + ".", bottom: "the reviewer says " + said.Word + ". " + smallFix}
+		result: "the report of the reviewers is in " + state.Places(s) + "; it lists " + none(len(said.Fixes), "fix") + " and leaves " + none(len(points), "point") + " open",
+		bottom: "Bless says: " + said.Word() + ". Send back says: failed. " + smallFix}
 	if said.Short != "" {
 		p.is += " " + upper(cut(wholeOf(forPerson(said.Short), saysMost), saysMost))
 	}
-	switch said.Word {
-	case wstate.Passed:
-		p.changes = append(p.changes, "A second agent read it and found nothing that has to change first.")
-	case wstate.WithFixes:
-		p.changes = append(p.changes, fixesSay(said))
-	case wstate.Failed:
-		p.is = "The review failed: " + failure(points, report) + " This is the end of " + name + " as it is."
-		p.changes = append(p.changes, "An agent hands this in although the review failed. SE does not know whether you asked for it.")
+	if n := len(said.Fails); n > 0 {
+		l := "The reviewers say that the gate fails: " + cut(forPerson(said.Fails[0]), namedMost)
+		if n > 1 {
+			l += " The report has " + count(n-1, "more reason") + "."
+		}
+		p.changes = append(p.changes, l)
 	}
+	again, err := state.ChangeSays(x, s)
+	if err != nil {
+		return page{}, err
+	}
+	if again != "" {
+		p.changes = append(p.changes, "You passed this before. Since then something changed: "+cut(again, namedMost))
+	}
+	p.changes = append(p.changes, fixesSay(said))
+	p.decide = "Is this right? Your yes passes " + name
+	if len(said.Fixes) > 0 {
+		p.decide += ", once the listed fixes are made, with no second review"
+	}
+	p.decide += ". Your no says failed: a new preparation and a second gate."
 	p.open = openSay(points)
-	if n := len(more); n > 0 {
-		p.changes = append(p.changes, count(n, "text")+" changed after the review, and no fix names "+itOr(n)+".")
-		p.behind = append(p.behind, "changed after the review, and named by no fix: "+strings.Join(more, ", "))
-	}
 	if older, err := state.ReadOlder(x, s, report); err != nil {
 		return page{}, err
 	} else if older {
-		p.changes = append([]string{"The chapter changed after the second agent read it. Nobody reviewed that."}, p.changes...)
+		p.changes = append([]string{"The chapter changed after the reviewers read it. Nobody reviewed that."}, p.changes...)
 	}
 	if nothing > 0 {
 		p.changes = append(p.changes, "The review leaves out "+strconv.Itoa(nothing)+" of the "+count(len(asked), "thing")+" that the chapter has to show.")
@@ -133,29 +125,18 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	}
 
 	for _, q := range points {
-		p.choices = append(p.choices, [3]string{q.Criticality + ", " + q.ID + ": " + cut(q.Point, lineMost) + " To " + placeName(q), "settle it before this gate", cmp.Or(q.Problem, q.Proposal)})
+		p.choices = append(p.choices, [3]string{"impact " + q.Impact + ", difficulty " + q.Difficulty + ", " + q.ID + ": " + cut(q.Point, lineMost) + " To " + placeName(q), "settle it before this gate",
+			cmp.Or(q.Fix, "it does not stop the pass")})
 	}
-	for _, id := range more {
-		p.choices = append(p.choices, [3]string{textName(id) + " changed after the review, and no fix names it", "send back: it stays as it was", "nobody reviewed it"})
-	}
-	if len(more) > 0 {
-		p.report = append(p.report, "Changed after the review, and named by no fix: "+strings.Join(more, ", "))
-	}
-	again, err := changedAgain(x)
-	if err != nil {
-		return page{}, err
-	}
-	p.report, p.behind = append(p.report, again...), append(p.behind, again...)
 	for _, it := range left {
 		p.choices = append(p.choices, [3]string{it.says() + " is out of the backlog", "it stays there", it.Became + " with " + it.Proof})
 	}
-	if len(items) > 0 {
-		var in []string
-		for _, it := range items {
-			in = append(in, it.says()+" ("+it.stands()+")")
-		}
-		p.asks = append(p.asks, [4]string{backlogAsk + strconv.Itoa(len(items)) + ": " + strings.Join(in, "; "),
-			"What stays there is out of the work. To bring one back, name it", "`it stays` or `into the work`", "it stays"})
+	var in []string
+	for _, it := range items { // one question for each: keep it backlogged, or work on it
+		in = append(in, it.says()+" ("+it.stands()+")")
+		p.asks = append(p.asks, [4]string{backlogAsk + it.says(), it.stands(), "`keep it backlogged` or `work on it`", "keep it backlogged"})
+	}
+	if len(in) > 0 {
 		p.behind = append(p.behind, "in the backlog: "+strings.Join(in, "; "))
 	}
 	return p.scrubbed(x)
@@ -185,26 +166,29 @@ func (p page) scrubbed(x sio.IO) (page, error) {
 	return p, err
 }
 
-// fixesSay says what became of the fixes that the reviewer asked for, and names the first that nobody made.
+// fixesSay says how many fixes the reviewers list, and names the first.
 func fixesSay(said wstate.Said) string {
-	not := said.Refused()
-	out := "A second agent read it and asked for " + count(len(said.Fixes), "fix") + ". "
-	switch n := len(said.Fixes); {
-	case len(not) == 0 && n == 1:
-		return out + "It is done, says the author."
-	case len(not) == 0:
-		return out + "All are done, says the author."
-	case n == 1:
-		return out + "It is not done: " + cut(forPerson(not[0]), namedMost)
-	case len(not) == 1:
-		return out + "One of them is not done: " + cut(forPerson(not[0]), namedMost)
+	out := "Fresh reviewers list "
+	switch n := len(said.Fixes); n {
+	case 0:
+		return out + "nothing to repair."
+	case 1:
+		return out + "one fix: " + cut(forPerson(said.Fixes[0]), namedMost)
 	default:
-		return out + strconv.Itoa(len(not)) + " of them are not done, such as: " + cut(forPerson(not[0]), namedMost)
+		return out + strconv.Itoa(n) + " fixes, such as: " + cut(forPerson(said.Fixes[0]), namedMost)
 	}
 }
 
+// none is count, and gives "no fix" for 0.
+func none(n int, what string) string {
+	if n == 0 {
+		return "no " + what
+	}
+	return count(n, what)
+}
+
 // openSay says what stays open: how much, and the point that matters most with its place. points are in the order of their weight.
-func openSay(points []msg.OpenPoint) string {
+func openSay(points []wstate.Point) string {
 	if len(points) == 0 {
 		return "Nothing."
 	}
@@ -220,13 +204,6 @@ func staysOut(n int) string {
 		return "stays out; name it to bring it back."
 	}
 	return "stay out; name one to bring it back."
-}
-
-func itOr(n int) string {
-	if n == 1 {
-		return "it"
-	}
-	return "them"
 }
 
 var (
@@ -259,34 +236,12 @@ func forPerson(text string) string {
 	return strings.Join(words, " ")
 }
 
-// failure gives what blocks a gate whose review failed, in one sentence: the point that matters most, else the first finding.
-func failure(points []msg.OpenPoint, report string) string {
-	if len(points) > 0 {
-		return cut(forPerson(points[0].Point), namedMost)
-	}
-	if fs := wstate.RatedFindings(report); len(fs) > 0 {
-		return cut(forPerson(fs[0]), namedMost)
-	}
-	return "the report says why."
-}
-
-// textName names a text that changed, for the person: an item by its ID, and a file by its name with no path.
-func textName(id string) string {
-	if !strings.Contains(id, "/") {
-		return id
-	}
-	return "the page " + strings.TrimSuffix(path.Base(id), path.Ext(id))
-}
-
 // placeName names where a point goes, for the person.
-func placeName(p msg.OpenPoint) string {
-	switch p.Disposition {
-	case "backlog":
+func placeName(p wstate.Point) string {
+	if p.Backlogged() {
 		return "the backlog"
-	case "", "person", "now":
-		return "no place yet"
 	}
-	return p.Disposition
+	return cmp.Or(p.Where, "no place yet")
 }
 
 // wholeOf gives the first sentences of a text that fit into n signs; the text itself when not even one fits.
@@ -313,10 +268,13 @@ func cut(text string, n int) string {
 	return string(r) + "."
 }
 
-// reportLines gives the report in the folder at: the verdict, then one line for each fix, each thing that the
+// reportLines gives the report in the folder at: what fails the gate, then one line for each fix, each thing that the
 // chapter has to show and each finding. A long one is cut, and says where the whole is. The open points stand below, as choices.
 func reportLines(said wstate.Said, asked []passItem, report, at string) []string {
-	out := []string{"Verdict: " + said.Word + ", by " + said.By}
+	var out []string
+	for _, f := range said.Fails {
+		out = append(out, "The gate fails: "+f)
+	}
 	for _, f := range said.Fixes {
 		out = append(out, "Fix: "+f)
 	}
@@ -340,8 +298,8 @@ func reportLines(said wstate.Said, asked []passItem, report, at string) []string
 // stands in the bottom line, which the page shows at the top; a chapter is folded there.
 const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
 
-// backlogAsk begins the one question on the backlog. After it comes how much it holds.
-const backlogAsk = "Is the backlog as you want it? It holds "
+// backlogAsk begins the question on each thing in the backlog.
+const backlogAsk = "Keep it backlogged, or work on it: "
 
 // opening gives the short text, which the person reads first, and in a chat alone.
 func (p page) opening() string {
