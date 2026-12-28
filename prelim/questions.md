@@ -2,7 +2,7 @@
 
 Each line says what holds now. Yes keeps it. No takes what stands after "if no". The heaviest question of each part stands first; numbers 17 to 21 are new and stand last in their part.
 
-All other decisions stand on the cockpit's page, 85 in 46 pieces, and none of them needs an answer for the work to go on.
+The cockpit's page has 85 decisions in 46 pieces, some of them also here. None of them needs an answer for the work to go on.
 
 What agents had added to your canvas, in all chapters and at the gates, is out. That is no question.
 
