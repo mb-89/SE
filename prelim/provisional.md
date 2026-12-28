@@ -12,6 +12,26 @@ Kept by the integrator. Nothing here is in `main`. Dropping a piece means leavin
 | `provisional/2914-repair`, `222c08d` | The rules for the agent (#2914) with the sentence that was lost: ask the person only for what no tool and no record gives | 157 passed, 0 failed, 16 not run; no real agent | The wider wording "what you can do with a tool" stays, named as a deviation | Send back on #2914 with "repair"; then a hand-in. Its text: `prelim/round/2914-repaired.md` there |
 | `provisional/2904-repair`, `5b1722e` | The speed test (#2904) judges what SE loads by itself too | 162 passed, 0 failed, 16 not run; no real agent | Nothing writes that list today, so this part guards nothing yet | Send back on #2904 with "repair"; then a hand-in. Its text: `prelim/round/2904-repaired.md` there |
 
+## The pieces on the tested package
+
+All of these hold the package's commit `33c1ed365`. The first number is the run by impact before that commit went in, the second the rerun of what it touches: chosen, passed, failed, not run. No failure is left: each red one was a clock line of the package, repaired since, or one time limit under load, green alone. Real modules, the real daemon and counts of instructions are not checked on them. The rows further down tell what each piece is; where a commit differs, this table counts.
+
+| Branch | Commit | By impact | Rerun |
+| --- | --- | --- | --- |
+| `provisional/3030-on-package-2` (#3030 with Git LFS) | `5b5113b4a` | 2019, 1794, 1, 224 | 331, 320, 0, 11; real: 266 of 266 |
+| `provisional/2610-on-package` | `a5e013136` | 1527, 1463, 0, 64 | 323, 312, 0, 11 |
+| `provisional/2903-on-package` | `c2129f90f` | 1573, 1512, 0, 61 | 319, 308, 0, 11 |
+| `provisional/2627-on-package` | `204c5e10c` | 1456, 1318, 2, 136 | 318, 307, 0, 11 |
+| `provisional/2618-on-package` | `fa522b2d5` | 84, 82, 0, 2 | 318, 307, 0, 11 |
+| `provisional/settings-on-package` | `ba1ec4fae` | 1746, 1672, 0, 74 | 318, 307, 0, 11 |
+| `provisional/merge-test-on-package` | `bba662e87` | 383, 351, 1, 31 | 15, 15, 0, 0; real: 270 of 270 |
+| `provisional/2862-on-package` | `3c63ceeee` | 1159, 1088, 1, 70 | 318, 307, 0, 11 |
+| `provisional/2916-on-package` | `164b54861` | 1011, 863, 1, 147 | 318, 307, 0, 11 |
+| `provisional/2524-on-package` | `398dc4244` | 1773, 1660, 1, 112 | 318, 307, 0, 11 |
+| `provisional/2907-line` | `a498faf9a` | touches no test | 318, 307, 0, 11 |
+
+Numbers used twice, not changed yet: chk-100 (#2524 keeps it, #2916 101, #2903 102, #2620 103); cfg-053 (#3030 and the settings).
+
 ## Built, not ready for a yes
 
 | Branch, commit | What it is | Tested | What is missing |
