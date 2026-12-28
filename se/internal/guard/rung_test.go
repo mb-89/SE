@@ -6,10 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	sio "se/internal/io"
-	"se/internal/io/files"
-	"se/internal/io/harness"
-	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -82,7 +78,7 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{CloseIssue}
+	var want []string
 	for n, r := range doc.Requests {
 		if r.Reserved {
 			want = append(want, n)
@@ -99,57 +95,26 @@ func TestActsAreTheReservedRequests(t *testing.T) {
 	}
 }
 
-// An agent that closes an issue by hand is refused, until the person switches the rule off. The same line of the person passes, as
-// a call that only reads an issue does.
-func TestAgentClosesNoIssue(t *testing.T) {
-	h := fakehub.New(t, Instance)
-	e, err := New(h.Port(), session)
-	if err != nil {
-		t.Fatal(err)
-	}
-	f := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
-	if err := f.Write("done.json", []byte(`{"state": "closed"}`), "test"); err != nil {
-		t.Fatal(err)
-	}
-	stop, err := e.In(func(*msg.Action) (Place, func()) {
-		return Place{IO: sio.IO{Files: f, VCS: vcs.NewFake(f), Harness: harness.NewFake(nil)}}, func() {}
-	}).Serve()
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(stop)
-	for _, line := range []string{"gh issue close 7", "cd x && gh issue close 7 --reason completed",
-		"gh api -X PATCH repos/o/r/issues/7 --input done.json"} {
-		v := verdict(t, h, action("agent", "hook", "bash", line))
-		if v.Allow || v.Guard != Reserved || !strings.Contains(v.Remedy, "GitHub") {
-			t.Errorf("%s: %+v; want refused, with the place", line, v)
-		}
-	}
-	if v := verdict(t, h, action("agent", "hook", "pwsh", "gh issue close 7")); v.Allow || v.Guard != Reserved {
-		t.Errorf("in pwsh: %+v; want refused", v)
-	}
-	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=closed"), action("agent", "hook", "mcp__gh__update_issue_status", "status=Not planned"),
-		action("agent", "hook", "mcp__gh__close_issue")} {
-		if v := verdict(t, h, a); v.Allow || v.Guard != Reserved {
-			t.Errorf("%s %v: %+v; want refused", a.Tool, a.Args, v)
-		}
-	}
-	for _, a := range []*msg.Action{action("agent", "hook", "mcp__gh__issue_write", "state=open"),
-		// se-flow closes an issue by its own rules, and lets an agent do it
-		action("agent", "hook", "mcp__flow__close"), action("agent", "hook", "bash", "node .flow/flow.html close 7 --json"),
-		action("agent", "hook", "mcp__gh__list_issues", "state=closed"),
-		action("agent", "hook", "mcp__gh__update_issue_status", "status=In progress"), action("person", "shell", "bash", "gh issue close 7"),
-		action("agent", "hook", "bash", "gh issue view 7")} {
+// An agent closes an issue like the person does: in the shell, through GitHub's API and with a tool of an MCP server. The rule of the
+// reserved acts still refuses an act that the call names, until the person switches the rule off.
+func TestAgentClosesAnIssue(t *testing.T) {
+	h := served(t, "")
+	for _, a := range []*msg.Action{action("agent", "hook", "bash", "gh issue close 7"),
+		action("worker", "hook", "bash", "cd x && gh issue close 7 --reason completed"),
+		action("agent", "hook", "bash", "gh api -X PATCH repos/o/r/issues/7 -f state=closed"),
+		action("agent", "hook", "pwsh", "gh issue close 7"), action("agent", "hook", "mcp__gh__issue_write", "state=closed"),
+		action("agent", "hook", "mcp__gh__update_issue_status", "status=Not planned"), action("agent", "hook", "mcp__gh__close_issue"),
+		action("agent", "hook", "mcp__flow__close"), action("person", "shell", "bash", "gh issue close 7")} {
 		if v := verdict(t, h, a); !v.Allow {
-			t.Errorf("%s %v: %+v; want allowed", a.Actor, a.Args, v)
+			t.Errorf("%s %s %v: %+v; want allowed", a.Actor, a.Tool, a.Args, v)
 		}
+	}
+	a := action("agent", "hook", "bash", "ls")
+	a.Act = "work/bless"
+	if v := verdict(t, h, a); v.Allow || v.Guard != Reserved {
+		t.Errorf("a bless by an agent: %+v; want refused", v)
 	}
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard." + Reserved, Value: "off", Source: "project", By: "person", Why: "a try"})
-	a := action("agent", "hook", "bash", "gh issue close 7")
-	if v := verdict(t, h, a); !v.Allow || v.Guard != Reserved {
-		t.Errorf("switched off: %+v; want it to pass", v)
-	}
-	a.Act = "work/bless"
 	if v := verdict(t, h, a); !v.Allow {
 		t.Errorf("switched off, an act that the call names: %+v; want it to pass", v)
 	}

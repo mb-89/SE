@@ -97,7 +97,7 @@ func guarded() map[string][]string {
 		"files.outside":         {"cp a.txt /etc/hosts"},
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},
 		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},
-		"acts.reserved":         {"gh issue close 7", "gh api graphql -F query=@close.graphql"},
+		"acts.reserved":         {`git commit -m "SE-Blessed: kim"`},
 		"shell.nested":          {"bash -c ls"},
 		"shell.inline-code":     {`python3 -c "print(1)"`},
 		"shell.long-text":       {"git commit -m \"a\nb\""},
