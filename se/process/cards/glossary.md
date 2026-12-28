@@ -34,7 +34,7 @@ kind: rule
 - Stream: a group of work packages that runs in parallel with others, with sync points.
 - Named value: a value defined once and used by name.
 - Reference machine: the cloud box; absolute times hold there.
-- Worker: an agent that works one package.
+- Worker: an agent that builds one work package at a time.
 - Hub: the one message bus every SE function talks through.
 - Door: a function that touches the outside (the person, the agent, Git, the installation, colleagues, the benchmark).
 - Fixed block: a part every candidate keeps as given, such as the hub or the RUNME script.

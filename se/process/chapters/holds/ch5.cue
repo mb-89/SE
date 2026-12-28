@@ -6,19 +6,24 @@ uses: {
 	"5.1": holds: [{
 		in: "ch5/pugh-matrix/"
 		sections: [
-			{name: "Facet matrices", says: "every option of every facet marked against the datum's option, with reasons"},
+			{name: "Facet matrices", says: "every option of every facet marked against the datum's option, with reasons: (a facet is a row of the box)"},
 			{name: "The optimal line", says: "the best option per facet that fits, with its close facets, ties and conflicts"},
 			{name: "Decision note", says: "the line-level matrix, verdict, sensitivity, weak spots, checklist answers: (current situation); (the problem); (what others do); (the totals and the Pareto front); (each veto, with the reason); (each criterion on which no option differs); (when the person prefers another option: the weight changes that option needs)"},
 			{name: "Checklist answers", says: "the nine items, each with its answer: (Class or case); (Is the problem real); (Keep what we have); (A named loser); (Fair criteria); (Right before cheap); (What if); (Undo cost); (Consistency)"},
-			{name: "Losing options", says: "Each losing option with its reason", none: true},
+			{name: "Losing options", says: "Each losing option with its reason", none: true, none_if: {prefix: "O", from: "ch4/option-search/"}},
 			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2", none: true},
-			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences"},
+			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences", fresh: "the box, the option descriptions and the criteria"},
 		]
 		names: [{prefix: "CD", from: "ch4/morphological-box/"}]
 		titles: [{by: "Definition", from: "ch4/decision-criteria/"}]
 		person: [
 			"each conflict and each close facet, with its options",
 			"the result of the matrix, or another option that you prefer",
+		]
+		open: [
+			"when the person says their yes: the last line of the step has it after the spikes of 5.2, and 5.2 starts only when this step has ended. Until then this step ends with their yes to the matrix as it stands. A close call then goes through 5.2, and they are asked once more only when that changes the result",
+			"what a module is, for each of which one fresh agent marks. Until then a cluster of 4.1",
+			"which decision skill, matrix engine and facet engine a project has. Until then se doc create pugh makes the matrix and computes its totals; the best option of each facet, the vetoes, the Pareto front and the sensitivity are worked out by hand",
 		]
 	}]
 	"5.2": holds: [{
@@ -52,9 +57,9 @@ uses: {
 		in: "ch5/synergies/"
 		sections: [
 			{name: "The declared winner", says: "its line through the box"},
-			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason", none: true},
+			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason: (where there is none, what was searched)"},
 			{name: "Findings", says: "Findings for chapters 3 and 4: (each flagged to the person); (each recorded in the RAID register, by its ID)", none: true},
-			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line, or that none would"},
+			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line; none, when none would", none: true, fresh: "the box, the option descriptions, the criteria and the combination"},
 		]
 		lines: [{name: "Changed line", says: "the optimal line, where a combination made it another than the one that the person blessed in 5.1; none where it is the same", none: true}]
 		person: ["the winner: its line is another than the one that you blessed in 5.1"]
@@ -84,6 +89,7 @@ uses: {
 		skip: ["When no row of the winner's line had more than one option."]
 		open: [
 			"where the longer fields of a decision stand: the table of the RAID register has no columns for the rejected options, the evidence, the consequences and the back-check. Until then they stand here, below the ID of the entry",
+			"by which tool the records are drafted from the box and the matrix, where the project has none. Until there is one, by hand",
 		]
 	}]
 	"5.5": holds: [{
@@ -103,24 +109,28 @@ uses: {
 		}
 		sections: [
 			{name: "Allocation", says: "The allocation (DMM) and the element DSM, derived"},
-			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses", none: true},
-			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements)"},
+			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses", none: true, none_if: {prefix: "E", from: "ch5/element-structure/"}},
+			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements). With one element, \"None, there is one element.\" is enough"},
 			{name: "Numbers", says: "The numbers per element, with each move and its driver: (the types crossing its edge); (whether each side runs without the other); (its size against one agent's budget)"},
-			{name: "Checked by", says: "the fresh agent that checked the decision DSM"},
+			{name: "Checked by", says: "the fresh agent that checked the decision DSM", fresh: "the decision records of 5.4 and the decision DSM"},
 		]
 		names: [{prefix: "FN", from: "ch4/function-structure/"}]
 		person: ["the choice among the groupings, and each move that trades one number for another"]
-		open: ["who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves.\" Until then the step is done in full"]
+		open: [
+			"who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves.\" Until then the step is done in full",
+			"what stands for the functions and the clusters where 4.1 was left out by its rule. Until then the requirements do: each is a row of the box, and sits on an element",
+			"by which tool the groupings are proposed and scored, where the project has none. Until there is one, by hand",
+		]
 	}]
 	"5.6": holds: [{
 		in: "ch5/allocation-and-fit/"
 		sections: [
 			{name: "The trace", says: "every requirement reached, through functions or design rules", short: true},
-			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement)", none: true},
+			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement); none only where no quality has a number", none: true},
 			{name: "The walk", says: "each scenario with its verdict and its carrying decision: (the worst damage first); (addressed: the path is the evidence, and the decision where one carries it); (at risk: the hinge and the tradeoff, and a RAID risk); (unaddressed: a RAID issue); (the numbers from 5.5 beside it, with the target: no loops, no untyped crossing flow, no decision shared by two elements)"},
 			{name: "Risks and issues", says: "RAID risks and issues", none: true},
 			{name: "Fitness tests", says: "Fitness test candidates", none: true},
-			{name: "Walked by", says: "the fresh agent that walked the scenarios and did not build the structure"},
+			{name: "Walked by", says: "the fresh agent that walked the scenarios and did not build the structure", fresh: "the quality scenarios of 3.3, the elements of 5.5 and the decision records of 5.4"},
 		]
 		names: [
 			{prefix: "F", from:  "ch3/functional-requirements/"},
@@ -140,6 +150,7 @@ uses: {
 		open: [
 			"who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change: only the new requirements, and the qualities whose path changed.\" Until then the step is done in full",
 			"what a failure is, and who sends the work back. Until then an unaddressed scenario of a quality that is rated high is one, and you decide on it",
+			"what a requirement reaches the structure through where 4.1 was left out by its rule, and there are no functions. Until then the trace names the element for each requirement",
 		]
 	}]
 }

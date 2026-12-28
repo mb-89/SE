@@ -240,6 +240,28 @@ func TestHoldOfATable(t *testing.T) {
 	}
 }
 
+// serves: F61.i
+// A row that the line of the hold names as one that never applies may be left out, also when the line goes on as a list. Any other row is asked for.
+func TestARowThatNeverApplies(t *testing.T) {
+	hold := []msg.Hold{{In: "m/", Table: &msg.HoldTable{Says: "the cells that apply", Rows: []string{"Security", "Safety"}, Columns: []string{"1"}, Settled: "Settled"},
+		Lines: []msg.Named{{Name: "Settled", Says: "what never applies", None: true}}}}
+	const table = "| what | 1 |\n|---|---|\n| UC1 | x |\n"
+	for text, want := range map[string]string{
+		table + "\nSettled: security and safety never apply, as nobody is there.\n":      "",
+		table + "\nSettled:\n- Security: nobody is there\n- Safety: it has no motor\n":   "",
+		table + "\nSettled: security never applies, as nobody is there.\n":               "no row for Safety",
+		table + "\nSettled: none\n\nSafety and security are fine.\n":                     "no row for Security, Safety",
+		table + "| Safety | |\n\nSettled: security never applies, as nobody is there.\n": "",
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("m/a.md", []byte(text))
+		got, err := Missing(hold, f)
+		if all := strings.Join(got, "; "); err != nil || (want == "") != (all == "") || !strings.Contains(all, want) {
+			t.Errorf("%q: %q, %v; want %q", text, all, err, want)
+		}
+	}
+}
+
 // A label can ask for each facet of its item, and for entries that the register has. A section can take a short answer.
 func TestLabelsOfFacetsAndOfTheRegister(t *testing.T) {
 	hold := []msg.Hold{{In: "r/", Sections: []msg.Named{{Name: "People", Says: "who", Short: true}}, Items: &msg.HoldItems{Prefix: "F", Says: "one requirement", Labels: []msg.Named{

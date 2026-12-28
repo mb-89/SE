@@ -206,6 +206,9 @@ package msg
 	none?: bool // "none" is an answer
 	commit?: bool // it names a commit that Git has
 	bare?: bool // "none" is an answer for an item with no code (#HoldFiles.bare)
+	two?: bool // it says two things, such as a flow and its type: one word is not enough
+	none_if?: #HoldRef @go(NoneIf,type=*HoldRef) // none is an answer only while from defines less than two items of the prefix
+	fresh?: #Text @go(,type=string) // somebody with a fresh context did it, and got only this: a line "Fresh context: yes, ..." says so
 }
 
 #HoldPart: {
@@ -225,6 +228,7 @@ package msg
 	says:    #Text      @go(,type=string)
 	rows:    [...#Text] @go(,type=[]string)
 	columns: [...#Text] @go(,type=[]string)
+	settled?: #Text     @go(,type=string)   // the line that names the rows that never apply: they may be left out
 }
 
 #HoldNamed: {

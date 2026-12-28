@@ -26,7 +26,7 @@ uses: {
 			{name: "Synergies and conflicts", says: "each new synergy: is it used; each conflict: resolved, or why not", none: true},
 			{name: "Tools", says: "The tools at exit 0"},
 			{name: "Each tool", says: "trace, cases, RAID, reuse and plan, each with its exit code"},
-			{name: "Reader", says: "the fresh reader, who worked with the repository and not from the memory of one session"},
+			{name: "Reader", says: "the fresh reader, who worked with the repository and not from the memory of one session", fresh: "the repository"},
 		]
 		skip: ["Never, once 6.1 changed something."]
 		open: ["what the fresh reader gets beside the repository, so that they see the whole design. Until then the repository is all there is", "where a finding goes beside the design inputs. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md", "which of the tools for the trace, the cases, the RAID register, the reuse and the plan another project has. Until then se check --trace for the trace and se check --all for the rest that SE checks; say of each other one that there is none"]
@@ -104,12 +104,9 @@ uses: {
 	"6.7": holds: [{
 		in: "ch6/work-plan/"
 		sections: [
-			{name: "Streams", says: "The packages in streams, scheduled", short: true},
-			{name: "Each package", says: "for each package by its number, its reviewer and the packages that it waits for, in the order of the plan"},
-			{name: "Order", says: "why the packages stand in this order: enabler packages and spikes first, then risky packages, then the longest remaining chain"},
+			{name: "Streams", says: "The packages in streams, scheduled: (each package by its number, in the order of the plan, with its reviewer and the packages that it waits for); (why they stand in this order, where there are two or more: enabler packages and spikes first, then risky packages, then the longest remaining chain)", short: true},
 			{name: "Backlog", says: "each package that is not done now, on a line of its own: \"W3: <why>\". Only the person puts one there, so propose it to them", short: true, none: true},
-			{name: "Green points", says: "The green points: the only milestones", none: true},
-			{name: "Each green point", says: "each integration test with the last package that it needs", none: true},
+			{name: "Green points", says: "The green points: the only milestones: (each integration test with the last package that it needs)", none: true},
 			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts", none: true},
 			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none", none: true},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
