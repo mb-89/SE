@@ -99,7 +99,7 @@ sentinel:
     remedy: *land
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
   - name: git.flow-merge
-    help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
+    help: In a project that se-flow manages, a card's work goes into the default branch by the merge of the flow, after the person's yes, or by se push --into <branch>, which lands it as provisional when no error is open. The rule is off in any other project.
     level: off
     match:
       - {pattern: "git push {dev}", cause: a push into the default branch past the flow}
@@ -111,8 +111,8 @@ sentinel:
     remedy: se push
     flow:
       level: block
-      expectation: "only the merge of the flow writes the default branch, after the person's yes"
-      remedy: *flow
+      expectation: "the merge of the flow writes the default branch, after the person's yes, or se push --into <branch>, which checks the joined state first"
+      remedy: "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push); or se push --into <branch> lands it as provisional while no error is open"
   - name: git.handover
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file

@@ -170,14 +170,11 @@ func TestUntrackedIgnored(t *testing.T) {
 	}
 }
 
-// Finding 5: an open finding on a file the push to dev does not change does not block it; the findings of a deleted
-// file are gone; a committed file with an error finding blocks.
+// Finding 5: the findings of a deleted file are gone; a committed file with an error finding blocks. An open error on another file
+// blocks too (F26.a: TestLandingStopsAtEachOpenError).
 func TestFindingsOfThePush(t *testing.T) {
 	x, tree, g := world(t)
 	given(t, x, api.Finding{Rule: "chk-029", Path: "b.md", Severity: "error", Cause: "c", Remedy: "r"})
-	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
-		t.Fatalf("a finding on a file the push to dev does not change blocked: %+v", a)
-	}
 	next := func(branch string, change func()) cli.Answer {
 		if err := g.CheckoutNew(branch); err != nil {
 			t.Fatal(err)
@@ -394,7 +391,7 @@ func TestPushTellsEveryErrorAtOnce(t *testing.T) {
 	if code := a.Write("se push", &out, &out); code != 2 {
 		t.Errorf("exit %d", code)
 	}
-	want := []string{"se: refused: chk-048: 3 errors stop the push; remedy: fix each one below, commit, then se push",
+	want := []string{"se: refused: chk-048: 3 errors stop the push into main: 0 critical, 2 error (chk-027, chk-029); remedy: fix each one below, commit, then se push",
 		"  1. the commit adds a handover (docs/handover.md)",
 		"  2. error chk-027 in docs/requirements.md:1: look again at R1: it serves UC1, whose text changed from",
 		"  3. error chk-029 in ch6/contracts.json:1: "}

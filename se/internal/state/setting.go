@@ -59,6 +59,7 @@ func choices(key string) []string {
 type Layers struct {
 	schema Schema
 	agreed map[string]any // the walls with a value that the person agreed to (settings.Agreed)
+	held   map[string]any // values that count in place of those of the layers (With)
 	ls     []layer
 	errs   []error // the layers that were skipped, one error each
 }
@@ -96,6 +97,9 @@ func (s Layers) Get(key string) (Value, error) {
 		return Value{}, s.schema.unknown(key)
 	}
 	errs := slices.Clone(s.errs)
+	if v, ok := s.held[key]; ok {
+		return Value{v, "project"}, errors.Join(errs...)
+	}
 	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
 			v, err := s.schema.value(key, text, l.whys[key])
@@ -112,6 +116,27 @@ func (s Layers) Get(key string) (Value, error) {
 		return Value{settings.AgreedValue(yes), "project"}, errors.Join(errs...)
 	}
 	return Value{def, "default"}, errors.Join(errs...)
+}
+
+// BeforeAgents gives the settings of the checks in these layers that the person did not set last (settings.BeforeAgents).
+func (s Layers) BeforeAgents(x sio.IO, chat string) (map[string]settings.Lowered, error) {
+	var es []map[string]settings.Entry
+	for _, l := range s.ls {
+		es = append(es, l.entries)
+	}
+	return settings.BeforeAgents(x.Files, chat, es)
+}
+
+// With gives the layers with the values that stood before the changes in held.
+func (s Layers) With(held map[string]settings.Lowered) Layers {
+	s.held = map[string]any{}
+	for k, l := range held {
+		s.held[k] = l.Was
+		if l.Was == nil { // nobody knows it: the default counts
+			s.held[k] = s.schema[k]
+		}
+	}
+	return s
 }
 
 // SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's. It gives the findings of the

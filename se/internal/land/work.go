@@ -32,6 +32,9 @@ func PushWork(x sio.IO, schema state.Schema, into string) cli.Answer {
 	if into == work && to.Own(work) { // its own name: a plain push
 		into = ""
 	}
+	if err == nil && !flow && remote != "" && into == "" && !to.Own(work) { // on the branch that work lands in, a push is a landing (F26.a)
+		into = work
+	}
 	first := err == nil && !flow && remote != "" && (into == "" || into == work) && !to.Own(work)
 	if first {
 		there, err := fetched(x.VCS, work, remote)
@@ -70,12 +73,12 @@ func PushWork(x sio.IO, schema state.Schema, into string) cli.Answer {
 	if err := checks.First(x, 0); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the project ("+err.Error()+")", "se check --all, then se push")
 	}
-	r, err := checks.Blocking(x, paths)
+	r, closed, err := checks.Landing(x, paths)
 	if err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
-	if len(r.Blocking) > 0 {
-		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
+	if stop := append(closed, blocking(r.Blocking)...); len(stop) > 0 {
+		return tally(cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop), main, r.Blocking)
 	}
 	if err := x.VCS.Push(remote, main); err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
