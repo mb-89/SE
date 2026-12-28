@@ -12,6 +12,7 @@ import (
 // program has on this system.
 func Build(t testing.TB, dir, name, pkg string) string {
 	t.Helper()
+	note(t, dir) // what a cut-off run leaves goes with the next one
 	p := filepath.Join(dir, programs.Real{}.File(name))
 	if r, err := (programs.Real{}).Run("go", []string{"build", "-o", p, pkg}, ""); err != nil || r.Exit != 0 {
 		t.Fatalf("go build %s: %v\n%s%s", pkg, err, r.Stdout, r.Stderr)
