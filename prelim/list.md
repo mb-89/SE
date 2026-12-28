@@ -133,3 +133,16 @@ H1, H2, M1, M6, M7, M10 to M12, L2 to L5, L7 and L8 were true and are repaired o
 - **Without the flow SE does not see a yes to the packages of 7.1 and 7.3,** and `se step done` asks nobody for them. The packages go on while one waits for its answer, as decided; so SE cannot stop there. 7.5 says that each yes and each missing one is to be named.
 - **A package counts as one with no code when its card says none for its files and its tests.** SE does not see whether that is true. The person blesses the plan with these cards.
 - **SE runs the tests of chapter 6 at the end of 7.5, and not after each package.** It cannot read from the plan which test turns green with which package.
+
+## Four texts that still wait for a look
+
+Something that they rest on changed on 28 December, and nobody could say that they fit:
+
+- **IN1.6** replays changed templates "on yes". Whether an update that the agent takes still needs this yes is not said.
+- **CP1** says that SE closes an issue. Agents may close one now, too.
+- **UC11** gives a gate a full review when a change overturns its decision. A gate that has passed stays passed now, and a change gets a small review.
+- **UC16** says that an agent at the highest level may sign off a gate. Story 12 and requirement F64 say that you do.
+
+## The script that writes the package table does not run
+
+`ch6/i2/cut64.py` reads each entry of `stories/` as a file, and stops at the folder `stories/stakeholders`. So two rows of `ch6/i2/packages.md` were changed by hand on 28 December, the same as in `packages.yaml`.
