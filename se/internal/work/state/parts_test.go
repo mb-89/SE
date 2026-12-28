@@ -36,6 +36,25 @@ func TestARuleLetsAPartGo(t *testing.T) {
 	}
 }
 
+// serves: F61.i
+// The headings that go with a part are not asked for when the rule lets it go. Without the rule each is asked for, and the rest always is.
+func TestHeadingsGoWithTheirPart(t *testing.T) {
+	hold := []msg.Hold{{In: "b/", Sections: []msg.Named{{Name: "The box", Says: "rows"}, {Name: "Excluded pairs", Says: "each pair"}, {Name: "New assumptions", Says: "each one", None: true}}, Lines: []msg.Named{{Name: "Changed", Says: "it", None: true}},
+		SkipPart: []msg.HoldPart{{Part: "the box", Sections: []string{"The box", "Excluded pairs"}, Rule: "No box when only one row has more than one option."}}}}
+	for text, want := range map[string]string{
+		"Skipped: No box when only one row has more than one option. Here: there is one cluster.\n\n## New assumptions\n\nThere is none.\n\nChanged: none\n": "",
+		"Skipped: No box when only one row has more than one option. Here: there is one cluster.\n\nChanged: none\n":                                         `b/ has no heading "New assumptions"`,
+		"Changed: none\n\n## New assumptions\n\nNone.\n": `b/ has no heading "The box": rows; b/ has no heading "Excluded pairs"`,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("b/b.md", []byte(text))
+		got, err := Missing(hold, f)
+		if all := strings.Join(got, "; "); err != nil || want == "" && all != "" || !strings.HasPrefix(all, want) {
+			t.Errorf("%q: %q, %v; want %q", text, all, err, want)
+		}
+	}
+}
+
 // A requirement reaches the structure through its functions, or through a design rule. SE refuses a line that ties it straight to an element.
 func TestNoPathJumpsToAnElement(t *testing.T) {
 	hold := []msg.Hold{{In: "ch5/fit/", Names: []msg.HoldRef{{Prefix: "F", From: "ch3/f/"}, {Prefix: "Q", From: "ch3/q/"}, {Prefix: "E", From: "ch5/e/"}},

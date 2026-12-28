@@ -55,7 +55,8 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if leftOut(h, text) {
 			continue
 		}
-		if beganSkip.MatchString(text) && !partsOut(h, text) {
+		gone, byRules := partsOut(h, text)
+		if !byRules {
 			out = append(out, noRule(h))
 		}
 		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register)+len(h.Titles) == 0 && h.Items == nil && h.Files == nil && h.Named == nil && h.Table == nil && !h.Verdict
@@ -66,9 +67,10 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		for _, s := range h.Sections {
 			body, ok := section(text, s.Name)
 			switch first, twice := seen[squeeze(body)]; {
+			case !ok && slices.Contains(gone, s.Name):
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
-			case s.None && isNone(body):
+			case s.None && isNone(besideLines(body, h.Lines)):
 			case s.Short && !tells(body), !s.Short && !says(body), squeeze(body) == squeeze(s.Says):
 				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
 			case twice:
@@ -1009,10 +1011,18 @@ func FilesBelow(f sio.Files, p string) []string {
 	return out
 }
 
-// isNone says whether the value is "none".
-func isNone(value string) bool {
-	return strings.EqualFold(strings.Trim(value, " \t\r\n.*"), "none")
+// besideLines gives the text below a heading without the lines that the hold asks for by name: each can stand below any heading.
+func besideLines(body string, lines []msg.Named) string {
+	for _, l := range lines {
+		body = regexp.MustCompile(`(?im)^[\s>#*-]*`+regexp.QuoteMeta(l.Name)+`\**[ \t]*:.*$`).ReplaceAllString(body, "")
+	}
+	return body
 }
+
+// isNone says whether the value is "none", or the sentence "There is none."
+func isNone(value string) bool { return saysNone.MatchString(value) }
+
+var saysNone = regexp.MustCompile(`(?i)^[\s.*]*(?:there (?:is|are) )?none[\s.*]*$`)
 
 // oneOf says whether the value has one of the words that the label asks for, or a word that begins so.
 func oneOf(l msg.Named, value string) bool {

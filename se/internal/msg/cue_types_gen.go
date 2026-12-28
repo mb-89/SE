@@ -363,6 +363,8 @@ type Named struct {
 type HoldPart struct {
 	Part string `json:"part"`
 
+	Sections []string `json:"sections,omitzero"`
+
 	Rule string `json:"rule"`
 }
 
