@@ -143,6 +143,8 @@ func TestTheListedFixesAreAnIssue(t *testing.T) {
 			for _, id := range []string{"gate-5", "6.1"} { // no issue holds them, so the gate and the next chapter name them
 				ends(t, x, "", id, "the listed fixes of gate-5 come before the next chapter, with no review of their own: name the unit of the light, ch5/a/a.md")
 			}
+			write("ch6/a/a.md", "written already")
+			ends(t, x, "", "6.1", "the listed fixes of gate-5 come before the next chapter")
 			continue
 		}
 		ends(t, x, "", "gate-5", `after their bless the listed fixes are one ordinary issue, with no review and no bless of its own; it blocks the next chapter too: name the unit`)
