@@ -60,7 +60,7 @@ You see: nothing in the use of SE; the page of the contracts is written from the
 - **Chosen: the errors that stood there before are kept in a list that only gets shorter.** The other way: repairing all of them now. Why: the one source shows errors that the copy hid. With your no, they are repaired first, and this waits for that.
 - **Chosen: a name that the old plan does not know is a warning.** The other way: an error. Why: the plan is older than the names. With your no, the plan is brought up to date first.
 
-To take it out: `git revert -m 1 42a50ec9b`. One file clashes, `se/internal/msg/contracts.cue`: #2903 changed a line in it.
+To take it out: `git revert -m 1 42a50ec9b`. Take #2516 and #2903 out first: they changed the same contracts.
 
 ### #2907: an agent gives a project without SE only files that its people can use
 
@@ -114,7 +114,7 @@ You see: a push stops at a new report of a look back; such a report holds measur
 - **Chosen: a draft that is not in Git stops only the commit that takes it.** The other way: each commit. Why: your own draft in the folder would stop every commit of an agent. With your no, each commit stops.
 - **Chosen: the rule has the number chk-102.** The other way: chk-100. Why: two other issues come before it. With your no, the numbers are given out anew.
 
-To take it out: `git revert -m 1 9c74ed44f`. The number chk-103 moves up by one, and the generated files are made again. One line in the list of folders is shared with #2610. PUSH1 changed the same guard in two files.
+To take it out: `git revert -m 1 9c74ed44f`. The number chk-103 moves up by one, and the generated files are made again. One line in the list of folders is shared with #2610. PUSH1 changed the same guard in two files. #2516 changed two of its lists.
 
 ### #2620: a warning on a system that nobody tested SE on
 
@@ -132,7 +132,7 @@ You see: a folder docs/scripts/ with a folder for each branch, so you find later
 
 - **Chosen: SE runs no test in that folder.** The other way: treating the scripts as code of the project. Why: an old script could stop every push. With your no, the scripts have to stay in order like all other code.
 
-To take it out: `git revert -m 1 68eec4410`. One test file clashes, `se/internal/land/work_test.go`: PUSH1 changed the same test.
+To take it out: `git revert -m 1 68eec4410`. Two files clash, a test that PUSH1 changed and a list of folders that #2516 changed.
 
 ### #2917: a measurement that did not run is a warning, and a release waits for it
 
@@ -173,7 +173,7 @@ You see: an agent knows at the start of a session, and after each step, what com
 - **Chosen: you do not get that long text at the terminal unasked, but with "se 4.1 -h".** The other way: showing it to everybody. Why: it is a page for each step.
 - **Chosen: a step that wants something written says so with its name.** The other way: its number alone. Why: "4.1" says nothing to a reader.
 
-To take it out: `git revert fba055aad`. Take WALK4 and WALK2 out first: they build on it.
+To take it out: `git revert fba055aad`. Take #2516, WALK4 and WALK2 out first: they build on it.
 
 ### WALK2: your test command as you wrote it, and red that means red
 
@@ -185,7 +185,7 @@ You see: a step that runs tests takes your test command as you wrote it, and "th
 - **Chosen: a new test command opens the steps that run it once more.** The other way: leaving them green. Why: the red of the old command says nothing of the new one. A project in chapter 6 or 7 sees these two steps open once after the update.
 - **Chosen: files that a test run leaves behind, such as the caches of Python, belong to no step.** The other way: opening the step again. Why: a project that was there before SE has them in no ignore list.
 
-To take it out: `git revert 428bc8c74`. Take WALK4 out first: both changed the end of a step.
+To take it out: `git revert 428bc8c74`. Take WALK4 and #2516 out first: they changed the end of a step too.
 
 ### WALK3: the release finds your requirements and your main branch
 
@@ -208,7 +208,28 @@ You see: SE tells you when a text names an item that does not exist, and after a
 - **Chosen: a step whose text stands, and where only something before it changed, offers both ways: it still holds, or change it.** The other way: "write it". Why: the text is there already.
 - **Chosen: the list of the work packages is where a package stands.** The other way: the first page that names one. Why: the check of links said that a package serves nothing, though its list names what it serves.
 
-To take it out: `git revert eb6ec872c`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert eb6ec872c`. Take #2516 out first: both changed the text of the next step.
+
+### #2516: you say yes at the end of a chapter
+
+You see: at the end of each chapter you get a short text and say yes in the chat. Until then the work goes on and is marked as provisional.
+
+- **Chosen: the work goes on while a chapter waits for your yes.** The other way: a stop at each chapter. Why: nobody waits for you.
+- **Chosen: you say yes in the chat with the number that stands under the text.** The other way: a yes in any words. Why: the number shows which text you mean, and no agent can say it for you.
+- **Chosen: a yes stands when you write something else after it, unless your words could take it back.** The other way: only your very last message. Why: two chapters can wait at the same time.
+- **Chosen: an agent closes the notes that it knows, and writes down why.** The other way: you reading each one. Why: most notes come from agents.
+- **Chosen: a note that nobody can judge stays open for the next look back at the work.** The other way: a stop of the chapter. Why: a note must not hold up a chapter.
+- **Chosen: a chapter whose review failed comes to you only when you ask for it.** The other way: never. Why: you can decide to live with a fault.
+- **Chosen: after a changed requirement you are asked again, also when a second agent found nothing wrong.** The other way: your old yes that stands. Why: the shorter way is not built yet.
+
+To take it out: `git revert -m 1 7f17872d2`. Git takes it out with no clash. No test ran after that.
+
+## What waits for #3030
+
+#3030, the hooks of Git, is joined but not on this branch: it waits for your word. Until then two things are open:
+
+- **A plain `git push` to the branch that `landing.branch` names.** Only SE's own guard on the line of a command stops it. A line in an odd form can get past that guard.
+- **A command line with tens of thousands of words.** The guard can need too long for it, and then the line passes with no check. #3030 refuses such a line.
 
 ## Tests
 
@@ -218,6 +239,7 @@ All on Linux, with the real agent out of reach. None on Windows.
 - **#2524 to #2917:** 1954 chosen, 1783 passed, none failed, 171 did not run.
 - **#3029 and the limit of #3042:** 20 chosen, 5 passed, none failed, 15 did not run. With the real programs, 3 of these ran and passed.
 - **PUSH1 to WALK4, on the joined state:** 1837 chosen, 1754 passed, none failed, 83 did not run. 29 more had passed before on the same files. A first run had shown 62 failed tests from six causes; all six are repaired.
+- **The gate (#2516), on the joined state:** 2061 chosen, 1909 passed, 3 failed, 149 did not run. Two of the three asked for an old text; they are corrected and pass. The third is the giant command line of the section above; it passes when the computer has nothing else to do.
 - **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
 What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
