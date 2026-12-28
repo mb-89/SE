@@ -51,9 +51,8 @@ technical debt:
 The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.
 Use: chapter 7; RAID debts.
 trace view:
-**Trace view** (quack prototype, 25 Sep)
+**Trace view**
 One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion; call graph for code.
-Where: quackitect `prototype/trace-view/`. Build (the header of `build3.py`): `./RUNME.sh index`, the coverage runs, then `extract2.py`, `build3.py`, `build2.py`.
 Use: 5.5, 5.6, chapter 7.
 traces point to what is consumed:
 **Traces point to what is consumed**
@@ -66,7 +65,7 @@ words and ids:
 **Words and IDs** (the prose scan checks both)
 - Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
 - IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
-- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+- Views such as the heat map and the open list are derived by a tool, never kept by hand.
 $ se 7.1
 7.1 Design input: write ch7/design-input/, then se 7.1 (inputs ch7/kickoff/, ch6/work-plan/, ch6/contracts-between-elements/, ch6/package-verification/)
   ch7/design-input/ must have a file W<number>.md for each one of ch6/work-packages/: A blessed design input on the work item page. The next one is due while no other is under way, and others can stand here while earlier ones are built. One that ch7/when-stuck/ names below "Parked packages" waits, and the others go on. One that is not done now stands in ch6/work-plan/ below "Backlog", as "W3: <why>": only the person puts it there, so propose it to them. Each file has a heading "Change": the change that the package makes; a heading "Tests": Its tests, red; a heading "Plan": its plan; a heading "Open points": the open points and decisions, each with a proposal; or none; a heading "Handed on": the findings of earlier packages that were handed to it; or none; a heading "Checks": every mechanical check that ran before anyone reviews
