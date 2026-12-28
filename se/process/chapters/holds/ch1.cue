@@ -2,41 +2,98 @@
 // let an output go; an output with none is always asked. person holds what the person decides, open what they have still to answer.
 package model
 
+// #Open are the questions that each step of chapters 1 to 3 leaves open.
+#Open: ["how this step is done"]
+
+// #OpenFields is #Open for a step whose fields come from one project.
+#OpenFields: [#Open[0], "whether every project fills each of these fields; until then each is asked of every project"]
+
+// #Meaning stands for a field that has a name, and of which nobody has said what it must hold.
+#Meaning: "what it must say is open"
+
 uses: {
 	"1.1": holds: [{
-		in:       "ch1/vision/"
-		sections: [{name: "Vision", says: "what is different for whom once this exists"}, {name: "Goals", says: "the goals, and which one wins when two conflict"}]
+		in: "ch1/vision/"
+		sections: [
+			{name: "Big idea", says: #Meaning},
+			{name: "To-be world", says: #Meaning},
+			{name: "The bet", says: #Meaning},
+			{name: "Goal system", says: #Meaning},
+		]
+		lines: [
+			{name: "Kill criterion", says: "in The bet; " + #Meaning},
+			{name: "Goals", says: "in Goal system; " + #Meaning},
+			{name: "They conflict", says: "in Goal system; " + #Meaning},
+			{name: "Ruling", says: "in Goal system; " + #Meaning},
+		]
+		open: [#OpenFields[0], #OpenFields[1], "whether the big idea and the to-be world belong to this step", "where the result of the function analysis is written", "what each of these parts must say, beyond what {project} is for and why, not how"]
 	}]
 	"1.2": holds: [{
-		in:       "ch1/as-is/"
-		sections: [{name: "Today", says: "what people do now without it, and what that costs them"}]
+		in: "ch1/as-is/"
+		sections: [
+			{name: "Today", says: "today, without {project}"},
+		]
+		open: [#OpenFields[0], #OpenFields[1], "whether the A3 page of the root cause analysis belongs into the output, or is only a help", "where the problem is written down, named and with its evidence", "where the result of the function analysis is written"]
 	}]
 	"1.3": holds: [{
-		in:       "ch1/delta/"
-		sections: [{name: "Gap", says: "what is missing between today and the vision"}, {name: "Why now", says: "what makes this the time to do it"}]
+		in: "ch1/delta/"
+		sections: [
+			{name: "Gap claim", says: #Meaning},
+			{name: "Why now", says: #Meaning},
+		]
+		open: #OpenFields
 	}]
 	"1.4": holds: [{
-		in:       "ch1/prior-art/"
-		sections: [{name: "Found", says: "what exists already, each with its source"}, {name: "Used", says: "what we take over, and what we do in another way"}]
+		in: "ch1/prior-art/"
+		sections: [
+			{name: "Our own", says: "our old systems, from a live scan of what exists"},
+			{name: "External", says: "what exists outside, from a live scan, to use or learn from"},
+		]
+		lines: [
+			{name: "Worked", says: "in Our own; " + #Meaning},
+			{name: "Unclear", says: "in Our own; " + #Meaning},
+			{name: "Failed", says: "in Our own; " + #Meaning},
+		]
+		open: [#OpenFields[0], #OpenFields[1], "which other steps frame a solution, and so start from a live scan too"]
 	}]
 	"1.5": holds: [{
-		in:    "ch1/value-propositions/"
-		items: {prefix: "V", says: "one value, for whom", labels: [{name: "Need", says: "the need it answers"}, {name: "Measure", says: "how we will see that it works"}]}
+		in: "ch1/value-propositions/"
+		named: {
+			says: "one value proposition"
+			labels: [
+				{name: "Need", says: "the need it answers"},
+				{name: "{project}", says: #Meaning},
+				{name: "Measure", says: "its success measure, without numbers"},
+			]
+		}
+		open: [#OpenFields[0], #OpenFields[1], "where its class is written down: basic, performance or excitement (Kano)"]
 	}]
 	"1.6": holds: [{
-		in:    "ch1/top-risks/"
-		items: {prefix: "K", says: "one risk that can sink the project", labels: [{name: "Sign", says: "what shows that it happens"}, {name: "Answer", says: "what we do about it"}]}
+		in:       "ch1/top-risks/"
+		register: [{prefix: "R", says: "each top risk"}]
+		open: [#OpenFields[0], "where occurrence, severity and detection of a failure are written down (FMEA)", "whether a risk with an impact of 4 or 5 needs a tripwire, the sign that shows that it comes true"]
 	}]
 	"1.7": holds: [{
-		in:       "ch1/scope-and-non-goals/"
-		sections: [{name: "Scope", says: "what the first release has"}, {name: "Non-goals", says: "what it leaves out, and why"}]
+		in: "ch1/scope-and-non-goals/"
+		sections: [
+			{name: "Scope", says: #Meaning},
+			{name: "Non-goals", says: #Meaning},
+			{name: "Later, and must slot in", says: #Meaning},
+			{name: "Business case", says: #Meaning},
+		]
+		open: [#OpenFields[0], #OpenFields[1], "whether the business case belongs to this step, to 1.1 or to 1.5; until then it is asked here", "whether what comes later belongs to this step"]
 	}]
 	"1.8": holds: [{
-		in:       "ch1/pr-faq-pressure-test/"
-		sections: [{name: "Announcement", says: "the release as its users would read it"}, {name: "Hard questions", says: "the questions of a hostile reader, each with its answer"}]
+		in: "ch1/pr-faq-pressure-test/"
+		sections: [
+			{name: "Press release", says: "a draft of the press release"},
+			{name: "Hostile FAQ", says: "the hostile questions, each with its answer"},
+		]
+		open: #OpenFields
 	}]
 	"1.9": holds: [{
-		in:       "ch1/pitch/"
-		sections: [{name: "Pitch", says: "who needs what, why, and why this way, in one paragraph"}]
+		in: "ch1/pitch/"
+		sections: [{name: "Pitch", says: "the pitch; it survives the hostile FAQ"}]
+		open: [#OpenFields[0], #OpenFields[1], "whether the pitch has a form"]
 	}]
 }

@@ -663,6 +663,9 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)
 	}
+	if err := tree.Seed("docs/raid.md", []byte(outputs.Register)); err != nil {
+		t.Fatal(err)
+	}
 	for i, s := range model {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
@@ -681,6 +684,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			}
 			if code != 0 || !ok {
 				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
+			}
+		}
+		if want := map[string]string{"1.1": "The cards for 1.1:", "4.1": "How 4.1 is done:"}[s.ID]; want != "" { // a step with cards and no way of its own says so
+			if _, out, _ := run(x, "", s.ID); !strings.Contains(out, want) {
+				t.Errorf("se %s: %q; want %q", s.ID, out, want)
 			}
 		}
 		exit := 0

@@ -16,7 +16,8 @@ import (
 // ModelDir is the folder of a project's process model: it has the module's name.
 const ModelDir = ModuleName
 
-// Installed loads the process of the installation, embedded in the binary (C42): every project walks all its chapters.
+// Installed loads the process of the installation, embedded in the binary (C42): every project walks all its chapters. Where a text means
+// the project it has processfiles.Project; InstalledFor and ProjectGuidance put the name there.
 func Installed() (*Model, []msg.Finding) {
 	m, fs := Load(processfiles.Full)
 	if !hasError(fs) {
@@ -79,13 +80,16 @@ func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 // installedGuidance resolves the installed process as the project of f and g has it, with the installed guidance.
 func installedGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 	if outputsSet(f) == "" {
-		return InstalledGuidance()
+		r, fs := InstalledGuidance()
+		r.call(nameSet(f))
+		return r, fs
 	}
 	m, fs := InstalledFor(f, g)
 	if hasError(fs) {
 		return &Resolution{}, fs
 	}
 	r, more := Resolve(m, processfiles.Guidance)
+	r.call(nameSet(f))
 	return r, append(fs, more...)
 }
 

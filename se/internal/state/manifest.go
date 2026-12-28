@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -27,40 +28,112 @@ var listed = regexp.MustCompile(`^\s*- \[\[([^\]|#]+)`)
 // bare is a line as SE writes it, now or before, with the title behind the bar: it holds no word of the person.
 var bare = regexp.MustCompile(`^- \[\[[^\]|]*\|[^\]]*\]\]( \(\[[^\]]*\]\(\S*\)\))?$`)
 
-// list writes the manifest anew at the end of the step, when the step has a document in docs/, and gives its path; "" when
+// sewn is the line of a document outside docs/ as SE writes it: with both links.
+var sewn = regexp.MustCompile(`^- \[\[\.\./[^\]|]*\|[^\]]*\]\] \(\[[^\]]*\]\(\S*\)\)$`)
+
+// documents gives the places of the step where its documents stand: a page, or a folder. The code of the project and its README are none.
+func (s Step) documents() (out []string) {
+	if len(s.Owns) > 3 { // the paths of the code
+		return nil
+	}
+	for _, p := range s.Owns {
+		p, _ = wstate.PlaceOf(p)
+		if strings.HasSuffix(p, "/") && p != "src/" && p != "tests/" || strings.HasSuffix(p, ".md") && p != readme {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// pages gives the Markdown files at the place p, a file or a folder, in the order of their names.
+func pages(f sio.Files, p string) ([]string, error) {
+	if !strings.HasSuffix(p, "/") {
+		if _, err := f.Read(p); err != nil {
+			if errors.Is(err, sio.ErrNotFound) {
+				return nil, nil
+			}
+			return nil, err
+		}
+		return []string{p}, nil
+	}
+	names, err := f.List(strings.TrimSuffix(p, "/"))
+	if errors.Is(err, sio.ErrNotFound) {
+		return nil, nil
+	} else if err != nil {
+		return nil, err
+	}
+	slices.Sort(names)
+	var out []string
+	for _, n := range names {
+		full := p + n
+		if wstate.InJunk(full) {
+			continue
+		}
+		if strings.HasSuffix(n, ".md") {
+			out = append(out, full)
+			continue
+		}
+		if _, err := f.List(full); err != nil { // a file of another kind
+			continue
+		}
+		more, err := pages(f, full+"/")
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, more...)
+	}
+	return out, nil
+}
+
+// fromDocs gives the path p of the project as a link from docs/ has it.
+func fromDocs(p string) string {
+	if in, ok := strings.CutPrefix(p, docsDir); ok {
+		return in
+	}
+	return "../" + p
+}
+
+// list writes the manifest anew at the end of the step, when the step has a document, and gives its path; "" when
 // there is nothing to change. A line of the person stays; a document that is not listed comes at the end, those of the
 // steps first; SE's line of a document that is gone goes. later are the changed files that this commit leaves out: the list
 // names none of them yet.
 func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
-	in := func(p string) bool { return strings.HasPrefix(p, docsDir) }
-	if !slices.ContainsFunc(step.Owns, in) {
+	if len(step.documents()) == 0 {
 		return "", nil
 	}
-	names, err := x.Files.List(strings.TrimSuffix(docsDir, "/"))
-	if err != nil {
-		if errors.Is(err, sio.ErrNotFound) {
-			return "", nil
-		}
-		return "", err
-	}
-	names = slices.DeleteFunc(names, func(n string) bool { return slices.Contains(later, docsDir+n) })
 	docs := map[string]string{} // the link of a document -> its title
 	var order []string
-	add := func(name, title string) {
-		link, md := strings.CutSuffix(name, ".md")
-		if _, have := docs[link]; md && !have && docsDir+name != manifestPath && slices.Contains(names, name) {
+	add := func(p, title string) {
+		link, md := strings.CutSuffix(fromDocs(p), ".md")
+		if _, have := docs[link]; md && !have && p != manifestPath && !slices.Contains(later, p) {
 			docs[link], order = title, append(order, link)
 		}
 	}
 	for _, s := range model {
-		for _, p := range s.Owns {
-			if p, _ := wstate.PlaceOf(p); in(p) {
-				add(strings.TrimPrefix(p, docsDir), s.Name)
+		for _, place := range s.documents() {
+			ps, err := pages(x.Files, place)
+			if err != nil {
+				return "", err
+			}
+			ps = slices.DeleteFunc(ps, func(p string) bool { return slices.Contains(later, p) })
+			for _, p := range ps {
+				title := s.Name
+				if len(ps) > 1 {
+					title += ": " + strings.TrimSuffix(path.Base(p), ".md")
+				}
+				add(p, title)
 			}
 		}
 	}
+	names, err := x.Files.List(strings.TrimSuffix(docsDir, "/"))
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return "", err
+	}
 	for _, n := range names {
-		add(n, strings.TrimSuffix(n, ".md"))
+		add(docsDir+n, strings.TrimSuffix(n, ".md"))
+	}
+	if len(order) == 0 {
+		return "", nil
 	}
 	old, err := x.Files.Read(manifestPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
@@ -77,7 +150,7 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 		l := strings.TrimRight(line, "\r\n")
 		code := fence.In(l)
 		if m := listed.FindStringSubmatch(l); m != nil {
-			if _, there := docs[m[1]]; !there && !strings.Contains(m[1], "/") && bare.MatchString(l) && !code {
+			if _, there := docs[m[1]]; !there && (!strings.Contains(m[1], "/") && bare.MatchString(l) || sewn.MatchString(l)) && !code {
 				continue
 			}
 			order = slices.DeleteFunc(order, func(d string) bool { return d == m[1] })
