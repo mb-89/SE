@@ -96,7 +96,7 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 			if v.Word != Failed && !p.Settled() {
 				to := "name an issue, a later chapter or backlog as its Disposition, or ask the person"
 				if p.Disposition == "person" {
-					to = "ask the person, and write what they say as its Disposition: an issue, a later chapter or backlog"
+					to = "write a place of your own choice as its Disposition: an issue, a later chapter or backlog; ask the person first where you can. The gate shows them the place"
 				}
 				out = append(out, p.ID+" of "+h.In+" has no place to go: "+to)
 			}
