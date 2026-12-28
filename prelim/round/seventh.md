@@ -268,3 +268,4 @@ Do not start a worker for these, and claim those of the gates until #2516 has it
 - #2759 (the installer outside the system) is sent back too and was in no batch. It has no new text.
 - #2903 waits for the person with its own text.
 - Until #3029 is in, the texts of part 2 are ahead of their time: #2516, #2526, #2528 and #2593 speak as if it were in already. Do not put them on an issue before.
+- The texts of #3030 and of the settings by word change once the person has said yes to "SE warns, and stops only what goes outside" (`prelim/warn-not-wall/issue.md` on `provisional/warn-not-wall-text`). Changed now: nothing.
