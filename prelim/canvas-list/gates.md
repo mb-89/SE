@@ -227,6 +227,9 @@ Canvas: work.md from line 509. SE: `se/process/chapters/5-8/ch7.cue` from line 1
 
 ## Known gaps after the port
 
-- **A send back on the issue of a gate needs a new version of se-flow.** SE reads it from the branch of the issue, where the flow tool has to leave it. The flow tool of today leaves nothing there, so SE takes no issue for a gate until it does: you answer in the chat or in your own terminal, and no "failed" is lost.
-- **SE sees a listed fix as made when its place changed.** It does not see whether the change is the right one.
-- **The report has a part on the change, or it is refused.** After a late change SE asks for one such part, not for one from each of the two reviewers.
+SE has the simple gate now: a gate is one issue, blocked by the steps of its chapter, and the next chapter waits for it.
+
+- **SE does not look whether a listed fix is made.** The fixes are one issue, and the next chapter waits for it. It goes in by its green checks.
+- **A small review of a late change leaves a note on the issue of the gate.** SE gives the task, and does not see whether somebody did it.
+- **A no in a terminal keeps no reason.** You tell the agent why.
+- **Without the flow tool nobody makes the issues.** You pass a gate in a terminal of your own.

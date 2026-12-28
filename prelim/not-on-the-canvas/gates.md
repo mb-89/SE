@@ -13,5 +13,6 @@ A proposal for the person. Each goes out with the port, but where "stays" says w
 - `--as-it-is` and the question after two failed reviews: it stops an endless round of repairs.
 - The yes that stands after a small review with no finding: it saves you a second yes.
 - The line "In short:" of the reviewer: a fresh reader says in plain words what the chapter says.
-- Stays: the work goes on behind an open gate, and the short text at the gate. The person said both on 28 December, as the integrator passes it on.
-- Stays, as how SE does it and not what the process asks: the yes by a press on the issue, by a number in the chat, or in a terminal; the names of files and headings.
+- Went out on 28 December: work behind an open gate. The person calls a gate a choke point.
+- Stays: the short text at the gate, which the person asked for on 28 December, as the integrator passes it on.
+- Stays, as how SE does it and not what the process asks: the yes by a press on the issue, by a clear yes in the chat that the agent writes there, or in a terminal; the names of files and headings.
