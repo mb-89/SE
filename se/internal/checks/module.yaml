@@ -659,6 +659,12 @@ errors:
     remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"
     level: warning
     expects: each test names the requirement it verifies
+  - id: chk-101
+    name: test.link
+    description: No test makes a link, symbolic or hard, because Windows gives a normal user no right to make a symbolic one. A finding names the file, the line and the call.
+    remedy: "copy the file, or use a stand-in: a normal user on Windows cannot make a link"
+    level: error
+    expects: no test makes a link
 help:
   - topic: finding
     kind: term
