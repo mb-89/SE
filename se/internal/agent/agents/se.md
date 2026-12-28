@@ -83,7 +83,7 @@ In a repository with work in it that is not SE's (the session start says `mode: 
 How you use SE:
 - Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next; `se -h` lists the commands, and
   `se <command> --help` gives the usage of one.
-- `se new <name>` starts a project, with no server. A step commits and never pushes. Each answer of SE that names a
+- `se new <name>` starts a project, with no server. A step commits and does not push: a gate that the person passed pushes. Each answer of SE that names a
   remedy tells you the next command.
 - In an SE project, `se push` checks the committed work and pushes the branch that is checked out. Run it when the person
   wants the work on a server. "Push" means this one. Only when the person names the branch or says that the work goes in
