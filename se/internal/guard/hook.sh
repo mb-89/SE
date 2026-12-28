@@ -7,7 +7,10 @@ name=${0##*/} se=@se@ refs=
 # with no other program and no file: a check that cannot read the lines would let the push go
 [ "$name" != pre-push ] || refs=$(while IFS= read -r l; do printf '%s\n' "$l"; done)
 ( # the check of SE: its exit ends these brackets alone
-agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION # not CLAUDECODE: the terminal of an editor has it too
+agent=$CLAUDE_CODE_SESSION_ID$CLAUDE_CODE_CHILD_SESSION
+if [ -z "$agent$VSCODE_INJECTION$VSCODE_IPC_HOOK_CLI$VSCODE_GIT_IPC_HANDLE" ]; then # the terminal of an editor has CLAUDECODE too
+  case $TERM_PROGRAM/$TERMINAL_EMULATOR in vscode/* | */JetBrains*) ;; *) agent=$CLAUDECODE ;; esac
+fi
 [ -n "$agent" ] || exit 0 # the person's own terminal, and SE's own Git
 ask() { # the sentinel of SE knows the rules and their levels; 1 is its refusal
   [ -x "$se" ] || { echo "se: not checked: SE is not there ($se), so git goes on; remedy: RUNME setup install" >&2; return 0; }

@@ -26,7 +26,7 @@ import (
 // Config is `se config` (C04) for the caller the harness names (C39). An agent changes each setting with it but a wall
 // towards the outside (settings.Walls): that one has its question to the person in se cfg set. The chat is the caller's.
 func Config(x sio.IO, schema Schema, args []string) cli.Answer {
-	c := x.Harness.Caller(x.Env)
+	c := x.Caller()
 	// a shell that names no agent can be one: se cfg set asks there
 	if len(args) > 1 && Changes(args[0]) && slices.ContainsFunc(args[1:], func(a string) bool { return slices.Contains(settings.Walls(), a) }) {
 		cause, remedy := PersonOnly(args)

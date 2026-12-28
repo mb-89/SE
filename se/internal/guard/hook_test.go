@@ -33,7 +33,7 @@ func newSite(t *testing.T) site {
 	}
 	root := t.TempDir()
 	s := site{t: t, dir: filepath.Join(root, "proj"), log: filepath.Join(root, "asked"), exit: filepath.Join(root, "exit")}
-	s.env = append(os.Environ(), "CLAUDECODE=1", "CLAUDE_CODE_CHILD_SESSION=1", "CLAUDE_CODE_SESSION_ID=", "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
+	s.env = append(os.Environ(), "CLAUDECODE=1", "TERM_PROGRAM=vscode", "CLAUDE_CODE_CHILD_SESSION=1", "CLAUDE_CODE_SESSION_ID=", "HOME="+root, "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=T", "GIT_AUTHOR_EMAIL=t@example.invalid",
 		"GIT_COMMITTER_NAME=T", "GIT_COMMITTER_EMAIL=t@example.invalid")
 	bin := filepath.Join(root, "se home", "bin") // a name with a space
 	if err := os.MkdirAll(bin, 0o755); err != nil {
@@ -147,6 +147,9 @@ func TestGitHookStopsOnlyWhatSERefuses(t *testing.T) {
 	}
 	if asked, out, ok := s.run(line, "CLAUDE_CODE_CHILD_SESSION="); !ok || asked[0] != "" { // CLAUDECODE stays: a terminal in an editor has it
 		t.Errorf("the person's terminal: asked %q, %v: %s", asked, ok, out)
+	}
+	if asked, out, ok := s.run("git push -q origin HEAD:stable", "CLAUDE_CODE_CHILD_SESSION=", "TERM_PROGRAM="); ok || asked[0] == "" {
+		t.Errorf("a shell of a session with CLAUDECODE alone: asked %q, %v: %s", asked, ok, out)
 	}
 	for _, c := range []struct{ name, code, says string }{{"no answer", "2", "SE gave no answer"}, {"no program", "", "SE is not there"}} {
 		s := newSite(t)

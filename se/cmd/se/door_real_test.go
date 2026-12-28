@@ -33,7 +33,7 @@ func TestRealThePromptOpensToThePersonAlone(t *testing.T) {
 		{"an agent", unmarked + "sh '" + ask + "'", false},
 		// a shell that replaced itself takes its marks along: Claude Code stands above, with none
 		{"an agent whose shell is gone", "cp \"$(command -v sh)\" '" + filepath.Join(r.proj, "..", "claude") + "' && (" + unmarked + "setsid '" + filepath.Join(r.proj, "..", "claude") + "' -c \"sh '" + ask + "'; true\" &)", false},
-		{"the person, a session beside", "sleep 20 & (" + unmarked + "setsid sh '" + ask + "' &)", true}, // its shell is gone, so nothing stands above
+		{"the person, a session beside", "sleep 20 & (" + unmarked + "TERM_PROGRAM=vscode setsid sh '" + ask + "' &)", true}, // its shell is gone, so nothing stands above
 	} {
 		_ = os.Remove(said)
 		cmd := exec.Command("sh", "-c", c.line)

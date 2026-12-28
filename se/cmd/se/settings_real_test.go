@@ -1,8 +1,11 @@
 package main
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +59,70 @@ func TestRealTheChaptersAreTheProcess(t *testing.T) {
 	for step, input := range map[string]string{"5.1": "ch4/decision-criteria/", "6.1": "ch6/kickoff/", "7.1": "ch6/work-plan/"} {
 		if got := r.run(step); !strings.HasPrefix(got, step+" ") || !strings.Contains(got, input) {
 			t.Errorf("se %s: %q; want the step with its input %s", step, got, input)
+		}
+	}
+}
+
+// SE_REAL=1: a change of a setting from a shell of a session has the agent on record, also where the hook of SE is not installed, so that
+// no variable names a chat. Each mark of the harness is enough. A wall stays as it is, and a note is taken. In a terminal of their own, that of an
+// editor too, it is the person.
+//
+// serves: F64.a, F51.a
+func TestRealAShellOfASessionIsTheAgents(t *testing.T) {
+	if _, err := exec.LookPath("setsid"); err != nil {
+		t.Skip("no program setsid here")
+	}
+	r := newFaultRig(t)
+	r.commit()
+	for _, k := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION", "TERM_PROGRAM", "TERMINAL_EMULATOR", "SE_CHAT"} {
+		r.env = append(r.env, k+"=")
+	}
+	plain := r.env
+	r.run("next") // the hub runs, started by nobody's command below
+	run := func(by string, args ...string) string {
+		if by == "agent" {
+			return r.run(args...)
+		}
+		said, sh := filepath.Join(r.proj, "..", "said"), filepath.Join(r.proj, "..", "own.sh")
+		_ = os.Remove(said)
+		if err := os.WriteFile(sh, []byte("sleep 1\n'"+r.se+"' \"$@\" > '"+said+".tmp' 2>&1\nmv '"+said+".tmp' '"+said+"'\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c := exec.Command("setsid", append([]string{"-f", "sh", sh}, args...)...) // no program of a session stands above it then
+		c.Dir, c.Env = r.proj, r.env
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("setsid: %v %s", err, out)
+		}
+		r.until("the command has its answer", 20*time.Second, func() bool { _, err := os.Stat(said); return err == nil })
+		b, _ := os.ReadFile(said)
+		return string(b)
+	}
+	for i, c := range []struct {
+		by  string
+		env []string
+	}{
+		{"agent", []string{"CLAUDECODE=1"}},
+		{"agent", []string{"CLAUDE_CODE_SESSION_ID=s-1"}},
+		{"agent", []string{"CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=s-1", "CLAUDE_CODE_CHILD_SESSION=1"}},
+		{"person", nil},
+		{"person", []string{"CLAUDECODE=1", "TERM_PROGRAM=vscode"}},
+	} {
+		r.env = append(slices.Clone(plain), c.env...)
+		size := []string{"full", "small"}[i%2]
+		out := run(c.by, "cfg", "set", "process.size", size, "--project", "--why", "a test")
+		b, _ := os.ReadFile(filepath.Join(r.proj, "se.yaml"))
+		if !strings.Contains(string(b), "by: "+c.by) || !strings.Contains(string(b), size) {
+			t.Errorf("%v: %s\nse.yaml: %s\nwant by: %s", c.env, out, b, c.by)
+		}
+		if out := run(c.by, "note", fmt.Sprintf("a note %d", i)); !strings.Contains(out, "noted ") {
+			t.Errorf("%v: a note: %s", c.env, out)
+		}
+		if c.by == "person" {
+			continue
+		}
+		out = r.run("cfg", "set", "guard.git.force-push", "off", "--project", "--why", "a test")
+		if b, _ := os.ReadFile(filepath.Join(r.proj, "se.yaml")); strings.Contains(string(b), "guard.git.force-push") || !strings.Contains(out, "refused") {
+			t.Errorf("%v: a wall: %s\nse.yaml: %s", c.env, out, b)
 		}
 	}
 }

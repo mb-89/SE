@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	stdio "io"
 	"path"
 	"path/filepath"
@@ -381,7 +382,7 @@ type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
-	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	// person's own shell in the session. SE cannot tell which, so By is "agent" there.
 	Within bool
 	// Above is the program that brought the session's marks here, "bash (PID 12)"; "" where they are on the call alone.
 	Above string
@@ -390,7 +391,7 @@ type Caller struct {
 // Below says how the person gets on in a terminal that counts as one of a session: a tmux server or an editor that a session once started
 // passes its marks on. "" for any other caller. It goes behind a remedy.
 func (c Caller) Below() string {
-	if c.By != "person" || !c.Within {
+	if !c.Within {
 		return ""
 	}
 	what := "this terminal has the marks of an agent's session"
@@ -409,10 +410,29 @@ type Running struct {
 
 // Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.
 func (c Caller) Said() string {
-	if c.By == "agent" || c.Within {
-		return "agent"
+	if c.By == "person" && !c.Within {
+		return "person"
 	}
-	return "person"
+	return "agent"
+}
+
+// sessionProgram is the name of Claude Code as the system lists it. A shell that replaced itself (exec) takes its marks along, and Claude
+// Code itself has none.
+const sessionProgram = "claude"
+
+// Caller gives who made the call, by its own variables and by the programs above it: an agent that takes the marks of its session out
+// of a command still stands below its own shell. A session that runs beside, in the same editor, is above nothing.
+func (x IO) Caller() Caller {
+	c := x.Harness.Caller(x.Env)
+	if c.By == "agent" && !c.Within || x.Programs == nil { // a chat, also one that a release does not look at
+		return c
+	}
+	for _, p := range x.Programs.Above() {
+		if p.Name == sessionProgram || x.Harness.Caller(p.Env).By != "person" { // the last one is where it began
+			c.By, c.Within, c.Above = "agent", true, fmt.Sprintf("%s (PID %d)", p.Name, p.PID)
+		}
+	}
+	return c
 }
 
 // Harness (C39): one adapter per dialect. Only this module reads the harness's environment variables; the
@@ -668,6 +688,9 @@ type Value struct {
 // Marks are the variables that Claude Code sets in what a tool call or a hook starts, and nowhere else. CLAUDECODE is none of them: an
 // extension of an editor sets it in the terminal of the person too (code.claude.com/docs/en/env-vars).
 func Marks() []string { return []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} }
+
+// Spawned is in all that Claude Code starts, and in the terminal of an editor with its extension, where the person types.
+const Spawned = "CLAUDECODE"
 
 // SameText says whether a and b are one text. Git gives a file other ends of lines than its commit has, where core.autocrlf says so.
 func SameText(a, b []byte) bool {

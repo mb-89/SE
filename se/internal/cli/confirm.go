@@ -23,7 +23,7 @@ func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (stri
 	if !t.ReservedFor(args) {
 		return ProofTyped, nil
 	}
-	if t.Request == "cfg/set" && l.Caller != nil && l.Caller().By == "agent" {
+	if t.Request == "cfg/set" && l.Caller != nil && l.Caller().Chat != "" {
 		return "", nil // no proof: the owner of the settings looks for the words of the person itself (settings.Words)
 	}
 	if l.Stdin == nil || l.Terminal == nil || !l.Terminal(l.Stdin) {
@@ -35,7 +35,7 @@ func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (stri
 	if l.Caller != nil {
 		c = l.Caller()
 	}
-	if c.Within { // an agent can give a program a terminal too (script)
+	if c.Said() == "agent" { // an agent can give a program a terminal too (script)
 		return "", msg.Refuse(errid.CliTerminal, "se "+t.Name+" is a reserved act of a person, and a session of an agent started this command",
 			"a person answers y at the y/N prompt of se in a terminal of their own (F64.b)",
 			"run it yourself in a terminal that no session started, or act on the SE page"+c.Below())

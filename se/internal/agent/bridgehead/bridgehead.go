@@ -152,7 +152,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 }
 
 // chatID gives the input of the agent's shell call ev with the chat ID in each se of its line cmd. A harness that cannot change a call gets no
-// shell: an se with no chat ID would pass as the person's.
+// shell: an se with no chat ID would not know the settings of the chat.
 func chatID(ad harness.Real, ev sio.Event, cmd string, env map[string]string) (input string, no *sio.Answer) {
 	input, err := ad.Door(ev, line.WithChat(cmd, env, ev.Chat))
 	if errors.Is(err, sio.ErrNoRewrite) {

@@ -273,7 +273,8 @@ func noRead(p string) error {
 }
 
 // trusted says whether the request is the person's for sure: typed in the chat, answered at the prompt of a terminal, or a button of
-// a page. A command in a shell with no chat can also come from an agent that SE does not see.
+// a page. A command in a shell with no chat can also come from an agent that took the marks of its session away, where the system
+// does not tell the programs above.
 func trusted(r *msg.Request) bool {
 	return r.Actor == "person" && r.Proof != "" && (r.Proof != cli.ProofTyped || r.Session != "")
 }
