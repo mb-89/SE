@@ -310,7 +310,7 @@ func decode(path string, data []byte) (*Manifest, error) {
 	sum := sha256.Sum256(data)
 	m.path, m.hash = path, hex.EncodeToString(sum[:])[:12]
 	for i := range m.Sentinel {
-		m.Sentinel[i].Level = cmp.Or(m.Sentinel[i].Level, LevelBlock)
+		m.Sentinel[i].Level = cmp.Or(m.Sentinel[i].Level, LevelWarn) // a wall says so itself: level: block
 	}
 	return &m, nil
 }

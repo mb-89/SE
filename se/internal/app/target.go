@@ -107,7 +107,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		from += "; not green: " + strings.Join(waiting, ", ")
 	}
 	first := ""
-	if cause, fix, ok := state.OnDefault(x); ok { // the checkpoint would be refused there (C02 error 4)
+	if cause, fix, ok := state.OnDefault(x); ok { // the checkpoint warns or is refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
 	done := ""                                     // a step done before whose output still holds is marked done, not written again (C42 error 4)

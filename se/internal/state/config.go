@@ -154,7 +154,7 @@ func set(x sio.IO, schema Schema, chat, by, source, op string, args []string) cl
 		return cli.Result("already set; nothing changed")
 	}
 	at := x.Clock.Now().UTC().Format(time.RFC3339)
-	n := settings.Marked(schema.scalar(key, text), strings.TrimSpace(reason), by, was.Value, at)
+	n := settings.Marked(schema.scalar(key, text), strings.TrimSpace(reason), by, settings.WasOf(l.entries[key], key, by, was.Value), at)
 	kept := settings.Kept{At: at, By: by, Session: x.Harness.Caller(x.Env).Chat, In: p, Key: key, Why: strings.TrimSpace(reason), Was: was.Value, Value: v, Before: l.data}
 	if project {
 		kept.Module = keyModules()[key]

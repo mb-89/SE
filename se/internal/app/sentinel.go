@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 	"sync"
 
 	"se/internal/checks"
@@ -80,6 +81,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				cause, remedy, _ = checks.Views(x, o.untracked, o.changed, rd) // Git that does not answer stops the commit itself
 				return cause, remedy
 			},
+			Open:    func() string { return checks.OpenErrors(x, a.Session) },
 			Changed: func(ps []string) { checks.SettingsChanged(x, ps) },
 			Flow:    sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
@@ -123,7 +125,53 @@ func gitHook(x sio.IO, args []string, stderr io.Writer) int {
 	case v.Guard != "" && v.Cause != "":
 		fmt.Fprintln(stderr, "se: warning: "+v.Reason)
 	}
+	if len(args) == 4 && args[0] == "push" && guard.Lands(x, landingBranch(x), args[1]) {
+		if no := lands(x, args[2], args[3]); len(no) > 0 {
+			fmt.Fprintln(stderr, "se: the push into "+strings.TrimPrefix(args[1], "refs/heads/")+" is refused: "+strings.Join(no, "\n  "))
+			return 1
+		}
+	}
 	return 0
+}
+
+// lands says what stops a push of the commit tip into the branch that work lands in, whose commit is was: an open error or critical finding of the
+// state that the branch gets, as with se push (checks.Landing). SE judges the files that are here, so tip has to be here with no change.
+func lands(x sio.IO, tip, was string) (no []string) {
+	const by = "; or se push --into lands the work"
+	if chat := x.Env[harness.SessionVar]; chat != "" { // the settings of the chat hold for its push
+		x.Env = harness.WithChat(x.Env, chat)
+	}
+	head, err := x.VCS.Head("HEAD")
+	if err != nil {
+		return []string{"SE cannot read the commit that is here (" + err.Error() + "); remedy: check out the commit to push" + by}
+	}
+	if head.ID != tip {
+		return []string{"SE judges only the commit that is checked out, and the push sends another one; remedy: git checkout the branch, then push" + by}
+	}
+	_, dirty, err := x.VCS.Uncommitted()
+	if err != nil || len(dirty) > 0 {
+		return []string{"files differ from the commit that the push sends, so SE cannot judge it: " + strings.Join(dirty, ", ") + "; remedy: commit them or put them aside, then push" + by}
+	}
+	onto := ""
+	changed, err := x.VCS.Files("HEAD")
+	if strings.Trim(was, "0") != "" { // the branch is there
+		onto = was
+		changed, err = x.VCS.Changed(was + ".." + tip)
+	}
+	if err != nil {
+		return []string{"SE cannot read what the push changes (" + err.Error() + "); remedy: git fetch, then push" + by}
+	}
+	r, closed, err := checks.Landing(x, changed, onto)
+	if err != nil {
+		return []string{"SE cannot check the work (" + err.Error() + "); remedy: se check --all, then push" + by}
+	}
+	for _, n := range closed {
+		no = append(no, n.Cause+"; remedy: "+n.Remedy)
+	}
+	for _, f := range r.Blocking {
+		no = append(no, f.Severity+" "+f.Rule+" in "+f.Path+": "+f.Cause+"; remedy: "+f.Remedy)
+	}
+	return no
 }
 
 // askSentinel asks the sentinel of x for its verdict on a.

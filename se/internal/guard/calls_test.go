@@ -2,6 +2,7 @@ package guard_test
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -37,7 +38,7 @@ func Guard(t *testing.T, x sio.IO, ev sio.Event) cli.Answer {
 func TestGuardWriteTarget(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Link("/v", "/w")
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
@@ -119,13 +120,29 @@ func TestGuardFollowsFolders(t *testing.T) {
 }
 
 // level gives an se.yaml that sets rules of the module: each rule and its level.
+// Each rule that only warns as SE ships it is at block here, so that the tests see what it finds; TestTheShippedLevels has the levels.
 func level(module string, set ...string) string {
-	out := "components:\n  se:\n    config:\n      " + module + ":\n"
+	at := map[string]string{}
+	of := map[string][]string{"checks": {"files.outside", "files.link-outside", "tests.direct"}, "settings": {"settings.files"}, "sedoc": {"templates.home"}, "learn": {"git.retro"},
+		"process": {"git.handover", "shell.nested", "shell.inline-code", "shell.ps-expanding", "shell.here-string", "shell.long-text", "shell.wrong-shell", "shell.old-shell", "shell.unparsed"}}
 	for i := 0; i < len(set); i += 2 {
-		out += "        guard." + set[i] + ": {value: \"" + set[i+1] + "\", why: a test}\n"
+		at[set[i]] = set[i+1]
+		if !slices.Contains(of[module], set[i]) {
+			of[module] = append(of[module], set[i])
+		}
+	}
+	out := "components:\n  se:\n    config:\n"
+	for _, m := range slices.Sorted(maps.Keys(of)) {
+		out += "      " + m + ":\n"
+		for _, r := range of[m] {
+			out += "        guard." + r + ": {value: \"" + cmp.Or(at[r], "block") + "\", why: a test}\n"
+		}
 	}
 	return out
 }
+
+// strict is an se.yaml with every rule that warns at block.
+func strict() []byte { return []byte(level("process")) }
 
 // nested gives an se.yaml with the rules shell.nested, shell.inline-code and shell.long-text off. They refuse a line of
 // sh -c, and a quoted script of more than one line, by themselves (TestNestedShellIsRefusedFirst); off, the line inside is judged.
@@ -159,7 +176,7 @@ func TestGuardForeign(t *testing.T) {
 			g.Init("main")
 		}
 		if place.marker {
-			_ = tree.Seed("se.yaml", []byte("{}\n"))
+			_ = tree.Seed("se.yaml", strict())
 		}
 		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
@@ -198,7 +215,7 @@ func TestGuardUnread(t *testing.T) {
 	for _, se := range []bool{true, false} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj"})
 		if se {
-			_ = tree.Seed("se.yaml", []byte("{}\n"))
+			_ = tree.Seed("se.yaml", strict())
 		}
 		g := vcs.NewFake(tree)
 		g.Init("main")
@@ -224,7 +241,7 @@ func TestGuardUnread(t *testing.T) {
 // settings is no refusal and logs nothing, so the retro counts no false refusal.
 func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
@@ -244,7 +261,7 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 // with it.
 func TestGuardWritingPrograms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
@@ -591,7 +608,8 @@ func TestGuardPushDev(t *testing.T) {
 }
 
 // F26.e: an agent's raw push to the default branch is refused by git.push-dev, and the refusal names se push. The push of
-// a work branch passes, as the workers of se-flow push theirs. The project may set the rule to warn or off.
+// a work branch passes, as the workers of se-flow push theirs. Where the hooks of SE do not stand, as here, no level of
+// the rule lets it through; where they do, the open errors decide (TestAPushIntoMainIsJudgedByItsState).
 func TestRawPushRefused(t *testing.T) {
 	const push = "git push origin HEAD:main"
 	for _, c := range []struct {
@@ -603,8 +621,8 @@ func TestRawPushRefused(t *testing.T) {
 		{"git push", "main", nil, "refuse"},
 		{"git -C . push origin main", "work", nil, "refuse"},
 		{"git push origin work", "work", nil, "allow"},
-		{push, "work", []string{"git.push-dev", "warn"}, "warn"},
-		{push, "work", []string{"git.push-dev", "off"}, "allow"},
+		{push, "work", []string{"git.push-dev", "warn"}, "refuse"}, // no hook of SE judges it here
+		{push, "work", []string{"git.push-dev", "off"}, "refuse"},
 		{push, "work", []string{"git.dev-branch", "off"}, "refuse"}, // the rule of the other commands is one of its own
 	} {
 		got, a := guardPushDev(t, c.line, c.on, c.set...)
@@ -620,7 +638,7 @@ func TestRawPushRefused(t *testing.T) {
 // The default branch is the one se push finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestGuardPushDevDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("trunk")
 	if _, err := g.CommitAll("first", true); err != nil {
@@ -794,9 +812,7 @@ func TestGuardPushTag(t *testing.T) {
 		{"git push origin --tags", all},
 		{"git push --tag", all}, // git takes the start of an option
 		{"git push --follow-tags", all},
-		{"git push --mirror", all},
 		{"git push origin 'refs/tags/*'", all},
-		{"git push origin 'refs/*:refs/*'", all},
 		{"git tag v0.3.0 && git push origin v0.3.0", "a push of the tag v0.3.0 by hand"},
 		{"git tag -a -m 'the third' v0.3.0; git push origin v0.3.0", "a push of the tag v0.3.0 by hand"},
 		{"git push origin work", ""},
@@ -804,7 +820,6 @@ func TestGuardPushTag(t *testing.T) {
 		{"git push origin HEAD", ""},
 		{"git push origin v0.2.0", ""}, // only a branch
 		{"git push origin HEAD:refs/heads/v0.1.0", ""},
-		{"git push origin 'refs/heads/*'", ""},
 		{"git push origin v0.3.0", ""}, // no tag: git refuses it
 		{"git tag -l v0.3.0; git push origin v0.3.0", ""},
 		{"git push --force-if-includes origin work", ""},
@@ -843,6 +858,14 @@ func TestGuardPushTag(t *testing.T) {
 			}
 		}
 	}
+	// these write the default branch too: with no hook of SE to judge them they are refused, also with each rule at off
+	for _, line := range []string{"git push --mirror", "git push origin 'refs/*:refs/*'", "git push origin 'refs/heads/*'"} {
+		for _, lvl := range []string{"block", "warn", "off"} {
+			if got, a := guardPushDev(t, line, "main", "git.push-release", lvl, "git.push-dev", "off"); got != "refuse" {
+				t.Errorf("%s at %s: %s: %+v", line, lvl, got, a)
+			}
+		}
+	}
 }
 
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
@@ -850,7 +873,7 @@ func TestGuardPushTag(t *testing.T) {
 // .se/, and a commit with no handover in it pass. The same holds for the report of a retro (F57.h).
 func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
 	_ = tree.Seed("ch7/retro.md", []byte("old\n"))
 	g := vcs.NewFake(tree)
@@ -897,7 +920,7 @@ func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 // line does not add stays out of the commit, so it stops none.
 func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	_ = tree.Seed("old.html", []byte("<html><head></head></html>"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -994,8 +1017,8 @@ func TestChatIDAdded(t *testing.T) {
 	}
 	first := x
 	x = door(t, nil) // a level that stands there from the start; one that a hand makes weaker later waits for the person
-	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte(level("process", "git.push-dev", "warn")))
-	if got, a := sent("git push origin HEAD:main; se state"); got != "git push origin HEAD:main; se --chat c1 state" || len(a.Warnings) != 1 {
+	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte(level("process", "git.force-push", "warn")))
+	if got, a := sent("git push --force origin work; se state"); got != "git push --force origin work; se --chat c1 state" || len(a.Warnings) != 1 {
 		t.Errorf("at warn: %q %+v", got, a)
 	}
 	x = first

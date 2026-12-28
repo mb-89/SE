@@ -110,14 +110,18 @@ type Result struct {
 	ID        string
 	Committed []string
 	Left      []Left
+	Warn      string // the checkpoint stands on the default branch: what to do
 }
 
 // Commit commits the checkpoint c through g on the work branch. It takes only the changes in the step's owned paths;
 // every other change stays in the tree and comes back in Left with owner(path) (VC2 D1). A step with no change of
 // its own is refused; a handover-only checkpoint is an empty commit (K7). It runs no git itself: the port does.
 func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) (Result, error) {
-	if r := onDefault(g); r != nil {
-		return Result{}, r
+	var r Result
+	if no := onDefault(g); no != nil && no.ID != errid.VcBranchDefault {
+		return Result{}, no // a commit on no branch gets lost
+	} else if no != nil {
+		r.Warn = no.Cause + "; remedy: " + no.Remedy
 	}
 	changed, err := g.Changed("HEAD")
 	if err != nil {
@@ -127,7 +131,6 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 		return Result{}, msg.Refuse(errid.VcNoRepository, "the changed files cannot be read: "+firstLine(err),
 			"a checkpoint runs in a Git repository", "run it in the project's repository")
 	}
-	var r Result
 	for _, p := range changed {
 		if c.Step != "" && owned(p, c.Owns) {
 			r.Committed = append(r.Committed, p)
@@ -158,7 +161,7 @@ func Commit(g sio.VersionControl, c Checkpoint, owner func(path string) string) 
 	return r, nil
 }
 
-// onDefault refuses a checkpoint off a work branch: on the default branch, or with no branch checked out (C02
+// onDefault gives the objection to a checkpoint off a work branch: on the default branch, or with no branch checked out (C02
 // error 4). A repository with no commit yet takes the first commit of a new project.
 func onDefault(g sio.VersionControl) *msg.Refusal {
 	const remedy = "switch to a work branch (git checkout -b <name>), then checkpoint again"

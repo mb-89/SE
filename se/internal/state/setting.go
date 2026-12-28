@@ -62,6 +62,7 @@ func choices(key string) []string {
 type Layers struct {
 	schema Schema
 	agreed map[string]any // the walls with a value that the person agreed to (settings.Agreed)
+	held   map[string]any // values that count in place of those of the layers (With)
 	ls     []layer
 	errs   []error // the layers that were skipped, one error each
 }
@@ -99,6 +100,11 @@ func (s Layers) Get(key string) (Value, error) {
 		return Value{}, s.schema.unknown(key)
 	}
 	errs := slices.Clone(s.errs)
+	if v, ok := s.held[key]; ok && v == def { // as if nobody had set it
+		return Value{v, "default"}, errors.Join(errs...)
+	} else if ok {
+		return Value{v, "project"}, errors.Join(errs...)
+	}
 	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
 			v, err := s.schema.value(key, text, l.whys[key])
@@ -115,6 +121,41 @@ func (s Layers) Get(key string) (Value, error) {
 		return Value{settings.AgreedValue(yes), "project"}, errors.Join(errs...)
 	}
 	return Value{def, "default"}, errors.Join(errs...)
+}
+
+// BeforeAgents gives the settings of the checks that are weaker in these layers than what the person set or what held before
+// (settings.BeforeAgents). base is se.yaml of the branch that the work goes to; nil: none.
+func (s Layers) BeforeAgents(x sio.IO, chat string, base []byte) (map[string]settings.Lowered, error) {
+	var es []map[string]settings.Entry
+	for _, l := range s.ls {
+		es = append(es, l.entries)
+	}
+	out, err := settings.BeforeAgents(x.Files, chat, es, base, func(key string) any { return s.schema[key] })
+	for k, l := range out {
+		if l.Was == nil {
+			l.Was = s.schema[k]
+			out[k] = l
+		}
+		if k == settings.TestCommand { // no command is stricter than another one
+			if now, err := s.Get(k); err != nil || l.Was == nil || fmt.Sprint(now.Value) == fmt.Sprint(l.Was) {
+				delete(out, k)
+			}
+			continue
+		}
+		if now, err := s.Get(k); s.schema[k] == nil || err == nil && !settings.Stricter(l.Was, now.Value) {
+			delete(out, k) // no rule of now, or it is as strict
+		}
+	}
+	return out, err
+}
+
+// With gives the layers with the values that stood before the changes in held.
+func (s Layers) With(held map[string]settings.Lowered) Layers {
+	s.held = map[string]any{}
+	for k, l := range held {
+		s.held[k] = l.Was
+	}
+	return s
 }
 
 // SettingCall is the call E2.setting: {"key", "release"}; the chat is the caller's. It gives the findings of the

@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 7 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 27 error cases, 728 generated tests (177 responder, 279 caller, 54 writer, 218 reader), and 133 checks that are always on.
+Counts: 118 examples, 27 error cases, 726 generated tests (176 responder, 278 caller, 54 writer, 218 reader), and 133 checks that are always on.
 
 ## Check
 
@@ -87,7 +87,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `doc/get` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/patch` | request | request → answer | sedoc | agent, shell | 1 | 1 |
 | `doc/render` | request | request → answer | sedoc | agent, shell | 1 | 0 |
-| `doc/trust` | request (act) | request → answer | sedoc | shell | 1 | 0 |
+| `doc/trust` | request | request → answer | sedoc | shell | 1 | 0 |
 | `files/changed` | value | state | items | checks, settings | 1 | 0 |
 | `files/since` | request | request → item | items | checks | 1 | 0 |
 | `findings/checks` | value | finding | checks | agent, checks, pages, shell, work | 1 | 0 |
@@ -432,7 +432,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 92 tests
+### shell (Command line): 91 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -495,7 +495,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the person renders the matrix": the fake responder gives it; the caller does not fail
 - `doc/trust`
   - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
   - Takes the answer of example "the person asks for the hash of a company module": the fake responder gives it; the caller does not fail
 - `findings/*`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -986,7 +985,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### sedoc (Documents): 17 tests
+### sedoc (Documents): 16 tests
 
 - `doc/create`
   - Answers example "an agent creates the transport matrix": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1005,7 +1004,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `doc/trust`
   - Answers example "the person asks for the hash of a company module": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "the person asks for the hash of a company module" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se trust`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `vc/read`
   - Sends within assume: the kit checks every ask the instance sends against assume

@@ -29,14 +29,14 @@
  },
  {
   "Key": "guard.files.link-outside",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.files.outside",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -64,7 +64,7 @@
  },
  {
   "Key": "guard.git.handover",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -85,7 +85,7 @@
  },
  {
   "Key": "guard.git.push-dev",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -106,7 +106,7 @@
  },
  {
   "Key": "guard.git.retro",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
@@ -127,77 +127,77 @@
  },
  {
   "Key": "guard.settings.files",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.here-string",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.inline-code",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.long-text",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.nested",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.old-shell",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.ps-expanding",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.unparsed",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.shell.wrong-shell",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.templates.home",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""
  },
  {
   "Key": "guard.tests.direct",
-  "Value": "block",
+  "Value": "warn",
   "Source": "default",
   "By": "se",
   "Why": ""

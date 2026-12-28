@@ -13,6 +13,7 @@ package guard
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -74,6 +75,8 @@ type Place struct {
 	Unhooked bool
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
+	// Open says which errors are open in the project, as SE knows them now, or why it cannot say; "" for none. nil: nobody knows of one.
+	Open func() string
 	// Changed tells the person that these guarded files changed while a call of the agent ran; nil: nobody hears it.
 	Changed func(paths []string)
 }
@@ -132,6 +135,7 @@ const (
 	unparsed = "shell.unparsed"
 	replaced = "tools.replaced"
 	direct   = "tests.direct"
+	edited   = "settings.files"
 )
 
 // plainer is the remedy for a line that the guard cannot read.
@@ -218,7 +222,7 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		for _, x := range e.acts(a, at) {
 			found = append(found, e.refusal(x, at))
 		}
-		return e.answer(a, found, nil, at), nil
+		return e.answer(a, nil, found, nil, at), nil
 	}
 	if a.Act == After {
 		return []msg.Message{e.after(a, at)}, nil
@@ -229,45 +233,54 @@ func (e *Element) Check(ask msg.Message) (out []msg.Message, err error) {
 		return nil, err
 	}
 	found := e.verdicts(a, runs, at)
-	most := map[*msg.Verdict]string{}
 	if words, _ := line.GitHub(a.Tool, a.Args); words != nil && at.owns(line.Repository(a.Args)) { // a tool of GitHub meets the rules of the command that does the same
 		for _, v := range e.standing(a, words, at) {
-			if found = append(found, v); v.Guard == mergeRule { // the person may have said "merge it" in the chat
-				most[v], v.Remedy = resolve.LevelWarn, "leave it to the flow: it merges by itself after the bless of the person; go on only when the person asked for this merge"
-			}
+			found = append(found, v)
 		}
 	}
 	if act != nil {
 		found = append([]*msg.Verdict{e.refusal(*act, at)}, found...)
 	}
-	out = e.answer(a, found, most, at)
+	out = e.answer(a, runs, found, landings(a, found, at), at)
 	if v, ok := out[0].(*msg.Verdict); ok && v.Allow {
 		e.before(a, runs, at)
 	}
 	return out, nil
 }
 
-// answer gives the one verdict of the refusals found, each at the level of its rule, and logs them. most has the highest level of a
-// refusal that has one: at block it only warns then.
-func (e *Element) answer(a *msg.Action, found []*msg.Verdict, most map[*msg.Verdict]string, at Place) []msg.Message {
+// answer gives the one verdict of the refusals found, each at the level of its rule, and logs them. sure says of a
+// refusal that holds at each level why it does.
+func (e *Element) answer(a *msg.Action, runs []shell.Run, found []*msg.Verdict, sure map[*msg.Verdict]string, at Place) []msg.Message {
 	if len(found) == 0 { // no rule to look up
 		return []msg.Message{&msg.Verdict{Allow: true, Reason: "no sentinel rule matches the action"}}
 	}
 	sw, unknown := e.switches(a.Session)
-	return e.answerBy(a, found, most, at, sw, unknown)
+	return e.answerBy(a, runs, found, sure, at, sw, unknown)
 }
 
 // answerBy is answer with the settings sw of the rules; unknown says why they are not known.
-func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, most map[*msg.Verdict]string, at Place, sw map[string]*msg.Settings, unknown error) []msg.Message {
-	var blocks, warns, offs []*msg.Verdict
+func (e *Element) answerBy(a *msg.Action, runs []shell.Run, found []*msg.Verdict, sure map[*msg.Verdict]string, at Place, sw map[string]*msg.Settings, unknown error) []msg.Message {
+	var blocks, dark, warns, offs []*msg.Verdict // dark: what nobody can judge is refused after what a rule knows
 	for _, v := range found {
 		if unknown != nil { // the rule's own level holds, and the verdict says that a setting would not
 			v.Cause += " (the level of the rule is its default; " + unknown.Error() + ")"
 		}
 		name := v.Guard
 		level, s := e.level(name, sw, at)
-		if level == resolve.LevelBlock {
-			level = cmp.Or(most[v], level)
+		if s != nil && !slices.Contains(resolve.Levels(), fmt.Sprint(s.Value)) {
+			v.Cause += fmt.Sprintf(" (guard.%s is set to %v, which is no level: the rule keeps its own, %s)", name, s.Value, level)
+		}
+		if level != resolve.LevelBlock && hides(name, a, runs) { // also where the rule is off: this is no matter of its own
+			v.Cause += "; and it holds a word of what goes to the outside world, such as a push, a merge, a release or a hook, and the rules on that cannot see into it"
+			v.Override = "" // with the rule off it is refused as well
+			dark = append(dark, v)
+			continue
+		}
+		if why := sure[v]; why != "" {
+			v.Cause += "; " + why
+			v.Override = ""
+			blocks = append(blocks, v)
+			continue
 		}
 		switch level {
 		case resolve.LevelOff:
@@ -280,13 +293,14 @@ func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, most map[*msg.Ve
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name, Reason: "sentinel rule " + name + " is off (" + from + ")"})
 		case resolve.LevelWarn:
 			v.Allow = true
-			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
-				name, v.Cause, v.Expectation, v.Remedy)
+			v.Reason = fmt.Sprintf("%ssentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
+				lasting(name, v.Cause), name, v.Cause, v.Expectation, v.Remedy)
 			warns = append(warns, v)
 		default:
 			blocks = append(blocks, v)
 		}
 	}
+	blocks = append(blocks, dark...)
 	for _, v := range blocks { // each refusal of the line has its log line (SH1.3 G3)
 		e.log("finding", v.Guard, "", a)
 	}
@@ -308,20 +322,105 @@ func (e *Element) answerBy(a *msg.Action, found []*msg.Verdict, most map[*msg.Ve
 	return []msg.Message{offs[0]}
 }
 
+// landings says which of the found acts on the branch that work lands in are refused at each level of their rule: a merge at GitHub while SE knows of
+// an open error, as se push refuses it, and a push that nobody judges. Git asks SE's hook about any other push, and that one judges it (app.gitHook).
+func landings(a *msg.Action, found []*msg.Verdict, at Place) map[*msg.Verdict]string {
+	sure := map[*msg.Verdict]string{}
+	pushes := slices.ContainsFunc(found, func(v *msg.Verdict) bool { return v.Guard == pushRule })
+	for _, v := range found {
+		switch {
+		case v.Guard == pushRule && !at.flow(), v.Guard == mergeRule && at.flow() && pushes && shell.Shell(a.Tool):
+			sure[v] = "no hook of SE judges it"
+		case v.Guard == mergeRule && at.flow() && at.Open != nil:
+			if open := at.Open(); open != "" {
+				sure[v], v.Remedy = open, "se check --all, and se status names each error; mend them; and "+v.Remedy
+			}
+		}
+	}
+	return sure
+}
+
+// always is what counts in every hidden part (hides), and sending what makes a call to GitHub a write.
+const (
+	always  = `\bsend-pack\b|--no-verify|hooks?path|\bgh(\.exe)?\b(?s:.)*\b(merge|closed?|edit|create|comment|review|delete|reopen|upload)\b|/merges?\b|mergePullRequest|closeIssue|state=closed`
+	sending = `(post|patch|put|delete|data=|json=)`
+)
+
+// What the rules on the outside world look for, as words of a line that they cannot read: a push, what takes its checks away, a write
+// to GitHub, a release, the flow's tool, and the hook of SE, by which an agent's words count as the person's. In code a list can
+// push, a file can close, and a program can read: there the word of the program stands before, and only what writes counts.
+var (
+	outward = regexp.MustCompile(`(?i)` + always + `|\bpush\b|\b(pr|issue)\s+(merge|close)\b|\bgh(\.exe)?\b(?s:.)*\b(api|release)\b|(api|uploads)\.github\.com|` +
+		`\bse(\.exe)?\b(?s:.)*\b(release|bless)\b|\bflow\.html\b|\bhook\s+(prompt|typed|user|pre|post|session|stop)`)
+	inCode = regexp.MustCompile(`(?i)` + always + `|\bgit\b(?s:.)*\bpush\b|\bse(\.exe)?\b(?s:.)*\bhook\b|\bse\s+release\b|\bflow\.html\b(?s:.)*\b(bless|push|new|park|urgent|send-back)\b|` +
+		`github\.com(?s:.)*` + sending + `|` + sending + `(?s:.)*github\.com`)
+	encoded = regexp.MustCompile(`(?i)\s[-/]e(c|n[a-z]*)?\s+\S`)
+	joined  = regexp.MustCompile("[\\\\`^]\r?\n")
+	marks   = strings.NewReplacer(`\`, "", "`", "", "^", "", `"`, "", "'", "")
+)
+
+// hides says whether the rule name found something that nobody can read, and it holds a word of what goes to the outside world: a
+// line that does not parse, code in an argument, or a shell in a shell that the reader does not open. Of a line with commands that can be
+// read, runs, only the command with the hidden part counts: the rules judge the others.
+func hides(name string, a *msg.Action, runs []shell.Run) bool {
+	has := func(re *regexp.Regexp, text string) bool {
+		return re.MatchString(text) || re.MatchString(marks.Replace(text))
+	}
+	switch name {
+	case unparsed:
+		return has(outward, joined.ReplaceAllString(strings.Join(a.Args, " "), ""))
+	case "shell.nested", "shell.old-shell":
+		for _, r := range runs {
+			i := slices.IndexFunc(r.Words, func(w string) bool { return slices.Contains([]string{"cmd", "powershell", "pwsh"}, shell.Program(w)) })
+			if i < 0 || i > 0 && shell.Program(r.Words[0]) == "echo" {
+				continue
+			}
+			if text := strings.Join(r.Words[i:], " "); has(outward, text) || encoded.MatchString(text) {
+				return true
+			}
+		}
+		if p := shell.Program(a.Tool); p == "cmd" || p == "powershell" {
+			return has(outward, strings.Join(a.Args, " "))
+		}
+	case "shell.inline-code":
+		for _, r := range runs {
+			if len(r.Words) > 1 && !slices.Contains(shellTools(), shell.Program(r.Words[0])) && has(inCode, strings.Join(r.Words[1:], " ")) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// shellTools are the programs whose words the rules read themselves.
+func shellTools() []string { return []string{"git", "gh", "se", "curl", "wget", "echo", "printf"} }
+
+// lasting gives the first words of a warning after which the loss cannot be undone; "" for any other.
+func lasting(rule, cause string) string {
+	switch {
+	case rule == Outside, rule == link:
+		return "No undo for this: Git holds no copy of a file outside the project. "
+	case rule == edited && strings.Contains(cause, ".se/sessions/"):
+		return "No undo for this: Git ignores .se/sessions/ and holds no copy. "
+	}
+	return ""
+}
+
 // level gives the level of the rule name: the setting guard.<name>, else the default of its manifest at the place. A
-// value that is no level is block (fail closed, DEC-7d).
+// value that is no level leaves the default.
 func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
 	s := sw["guard."+name]
 	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
 		return f.Level, nil
 	}
+	own := cmp.Or(e.rules[name].Level, resolve.LevelWarn)
 	if s == nil {
-		return cmp.Or(e.rules[name].Level, resolve.LevelBlock), nil
+		return own, nil
 	}
 	if v, ok := s.Value.(string); ok && slices.Contains(resolve.Levels(), v) {
 		return v, s
 	}
-	return resolve.LevelBlock, s
+	return own, s
 }
 
 // refusal gives the verdict of the entry x that the action meets at the place.

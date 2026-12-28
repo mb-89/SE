@@ -375,9 +375,9 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		guard    string
 		allow    bool
 	}{
-		{"push", "refs/heads/main", false, "git.push-dev", false},
-		{"push", "refs/heads/main", true, "git.flow-merge", false},
-		{"push", "refs/heads/next", false, "git.push-dev", false}, // the branch that work lands in
+		{"push", "refs/heads/main", false, "git.push-dev", true},
+		{"push", "refs/heads/main", true, "git.flow-merge", true},
+		{"push", "refs/heads/next", false, "git.push-dev", true}, // the branch that work lands in
 		{"commit", "refs/heads/next", false, "git.dev-branch", true},
 		{"push", "refs/heads/release", false, "git.push-release", false},
 		{"push", "refs/tags/v1", false, "git.push-release", false},
@@ -389,7 +389,7 @@ func TestTheActsOfGitMeetTheRules(t *testing.T) {
 		{"record", "SE-Fits: R1", false, "git.record", false},
 		{"record", "SE-Decision: retro-3/decision-02", false, "", true}, // written by hand: the decision that a commit builds
 		{"record", "SE-Note: x", false, "", true},
-	} {
+	} { // a push into main by hand gets a word; the state that main gets decides (app.gitHook)
 		x := newTable(t, "work")
 		x.place.Flow, x.place.Landing = func() bool { return c.flow }, func() string { return "next" }
 		v := x.verdict(t, &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: GitTool, Args: []string{c.act, c.ref}, Paths: []string{}})
@@ -538,7 +538,7 @@ func TestTheLookAfterACallTellsTheChange(t *testing.T) {
 			t.Fatalf("%s: %+v", c.line, v)
 		}
 		_ = tree.Seed(c.path, []byte(c.text))
-		if v := call(After, c.line); v.Allow || v.Guard != "settings.files" || !strings.Contains(v.Cause, c.path+" changed") || !strings.Contains(v.Cause, "tell the person") {
+		if v := call(After, c.line); !v.Allow || v.Guard != "settings.files" || !strings.Contains(v.Cause, c.path+" changed") || !strings.Contains(v.Cause, "tell the person") {
 			t.Errorf("%s: %+v", c.line, v)
 		}
 		if b, _ := tree.Read(c.path); string(b) != c.text {
@@ -551,7 +551,7 @@ func TestTheLookAfterACallTellsTheChange(t *testing.T) {
 	call, tree, _ := watched(t)
 	call("", "python3 set.py se.yaml")
 	_ = tree.Remove("se.yaml", "settings")
-	if v := call(After, "python3 set.py se.yaml"); v.Allow || !strings.Contains(v.Cause, "se.yaml changed") {
+	if v := call(After, "python3 set.py se.yaml"); !v.Allow || !strings.Contains(v.Cause, "se.yaml changed") {
 		t.Errorf("a file that the call took away: %+v", v)
 	}
 }

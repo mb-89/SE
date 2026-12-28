@@ -26,33 +26,40 @@ func TestRealOneGuardForEachToolCall(t *testing.T) {
 	bash := func(cwd, line string) string {
 		return r.post(cwd, "PreToolUse", "Bash", map[string]any{"command": line})
 	}
-	for line, denied := range map[string]bool{
-		"git push -f":                 true,
-		"git push --no-verify":        true,
-		"echo x > se.yaml":            true,
-		"cp a.txt .se/sessions/c.txt": true,
-		"se hook prompt":              true,
-		"echo x > '" + target + "'":   true,
-		"ln -s '" + target + "' b":    true,
-		"echo x > docs/se.yaml":       false,
-		"ls":                          false,
-		"se config set tests.quiet 1": false,
-	} {
-		if got := bash(r.proj, line); (got == "deny") != denied {
-			t.Errorf("%s: %q; want denied %v", line, got, denied)
+	const deny, warn, pass = "deny", "warn", "" // F51.a: only what goes to the outside world, or takes its checks away, is refused
+	said := func(got string) string {
+		if got != deny && strings.Contains(got, "warns and lets the action through") {
+			return warn
 		}
-		if !denied && r.hook() != "deny" { // else a silence would look like a pass
+		return map[bool]string{true: deny}[got == deny]
+	}
+	for line, want := range map[string]string{
+		"git push -f":                 deny,
+		"git push --no-verify":        deny,
+		"se hook prompt":              deny,
+		"echo x > se.yaml":            warn,
+		"cp a.txt .se/sessions/c.txt": warn,
+		"echo x > '" + target + "'":   warn,
+		"ln -s '" + target + "' b":    warn,
+		"echo x > docs/se.yaml":       pass,
+		"ls":                          pass,
+		"se config set tests.quiet 1": pass,
+	} {
+		if got := bash(r.proj, line); said(got) != want {
+			t.Errorf("%s: %q; want %q", line, got, want)
+		}
+		if want != deny && r.hook() != "deny" { // else a silence would look like a pass
 			t.Errorf("after %s the daemon judges nothing", line)
 		}
 	}
-	if got := r.post(r.proj, "PreToolUse", "Write", map[string]any{"file_path": filepath.Join(r.proj, "se.yaml"), "content": "x"}); got != "deny" {
-		t.Errorf("a write of se.yaml: %q; want a refusal", got)
+	if got := r.post(r.proj, "PreToolUse", "Write", map[string]any{"file_path": filepath.Join(r.proj, "se.yaml"), "content": "x"}); said(got) != warn {
+		t.Errorf("a write of se.yaml: %q; want a warning", got)
 	}
 	if got := bash(r.proj, "se state"); !strings.Contains(got, `se --chat s-1 state`) {
 		t.Errorf("a call of se: %q; want it with the chat ID", got)
 	}
 	for _, line := range []string{"git push -f", "echo x > se.yaml", "se state"} {
-		if got := bash(foreign, line); got == "deny" || strings.Contains(got, "updatedInput") || r.hook() != "deny" {
+		if got := bash(foreign, line); said(got) != pass || strings.Contains(got, "updatedInput") || r.hook() != "deny" {
 			t.Errorf("in a foreign repository, %s: %q; want it to pass", line, got)
 		}
 	}

@@ -79,11 +79,7 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 	}
 	act, ref := a.Args[0], a.Args[1]
 	branch, isBranch := strings.CutPrefix(ref, "refs/heads/")
-	dev, _, err := at.VCS.DefaultBranch()
-	onDev, what := isBranch && (branch == dev || err != nil && at.flow() && slices.Contains([]string{"main", "master"}, branch)), "the default branch"
-	if isBranch && !onDev && branch == at.landing() {
-		onDev, what = true, "the branch that work lands in"
-	}
+	onDev, what := into(at.IO, at.landing(), at.flow, ref)
 	var out []line.Entry
 	add := func(rule, cause, remedy string) {
 		out = append(out, line.Entry{Rule: rule, Cause: cause, Remedy: remedy})
@@ -118,6 +114,29 @@ func (e *Element) acts(a *msg.Action, at Place) []line.Entry {
 		}
 	}
 	return out
+}
+
+// into says whether ref is a branch that work lands in, the default one or landing, and how to call it.
+func into(x sio.IO, landing string, flow func() bool, ref string) (bool, string) {
+	branch, ok := strings.CutPrefix(ref, "refs/heads/")
+	if !ok {
+		return false, ""
+	}
+	dev, _, err := x.VCS.DefaultBranch()
+	switch {
+	case branch == dev, err != nil && flow() && slices.Contains([]string{"main", "master"}, branch):
+		return true, "the default branch"
+	case branch == landing:
+		return true, "the branch that work lands in"
+	}
+	return false, ""
+}
+
+// Lands says whether a push of ref writes the branch that work lands in: the default one of x, or landing. Where Git does not know the default one,
+// its usual names count.
+func Lands(x sio.IO, landing, ref string) bool {
+	is, _ := into(x, landing, func() bool { return true }, ref)
+	return is
 }
 
 // unhooked gives the entries of the pushes and the commits that the line names, where no hook of SE judges them: the repository has

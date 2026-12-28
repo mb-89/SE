@@ -26,6 +26,8 @@ parameters:
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
 sentinel:
+  # The walls say level: block: what they stop goes into the outside world, or takes a check on the way there away. Any
+  # other rule warns, which is the level of a rule with none.
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
     level: block
@@ -66,13 +68,14 @@ sentinel:
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
   - name: git.push-release
     help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
+    level: block
     match:
       - {pattern: "git push {release}", cause: push to release by hand}
     expectation: the release branch and the tags move only through se release
     remedy: se release
   - name: git.push-dev
-    help: The default branch on the remote, and the branch that landing.branch names, move only through se push --into <branch>, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
-    level: block
+    help: The default branch on the remote, and the branch that landing.branch names, take a push by hand while no error is open in what they get; se push --into <branch> also runs the tests and joins the work first. A push that no hook of SE judges is refused at each level. A push of a work branch passes.
+    level: warn
     match:
       - {pattern: "git push {dev}", cause: push to dev by hand}
     expectation: the branch that work lands in moves only through se push --into <branch>
@@ -88,7 +91,7 @@ sentinel:
     remedy: *land
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
   - name: git.flow-merge
-    help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. A tool of a GitHub connector that does it gets a warning, for you may have asked for it. The rule is off in any other project.
+    help: In a project that se-flow manages, a card's work goes into the default branch by the merge of the flow, after the person's yes, or by se push --into <branch>, which lands it as provisional when no error is open. A push or a merge past the flow gets a warning, by a tool of GitHub as by a command, and is refused while an error is open. The rule is off in any other project.
     level: off
     match:
       - {pattern: "git push {dev}", cause: a push into the default branch past the flow}
@@ -99,15 +102,16 @@ sentinel:
     expectation: a project without se-flow merges as it wants
     remedy: se push
     flow:
-      level: block
-      expectation: "only the merge of the flow writes the default branch, after the person's yes"
-      remedy: *flow
+      level: warn
+      expectation: "the merge of the flow writes the default branch, after the person's yes, or se push --into <branch>, which checks the joined state first"
+      remedy: "leave it to the flow: it merges by itself after the bless of the person; call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push); or se push --into <branch> lands it as provisional while no error is open"
   - name: git.handover
     help: A handover is private. In version control it is a leak (HND1).
     expectation: a commit adds no handover file
     remedy: take it out of the commit (git rm --cached <file>); SE keeps its handover in .se/handover.md, which Git ignores
   - name: git.record
     help: "SE writes its records into a commit as lines such as SE-Step and SE-Fits, and reads them as its own word or as the yes of the person. Written by hand they say what nobody did."
+    level: block
     expectation: only SE writes its records into a commit
     remedy: "leave the line out, and call the command of SE that does the act, such as se fits"
   - name: tools.replaced
@@ -150,10 +154,11 @@ sentinel:
     remedy: the person does it
   - name: card.direct-write
     help: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
+    level: block
     expectation: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
     remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
   - name: shell.unparsed
-    help: "The guard cannot see what the line runs."
+    help: "The guard cannot see what the line runs. It warns, and refuses a line with the words of a push, a merge, a close or a hook, for the rules on the outside world would not see it."
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that

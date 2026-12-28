@@ -177,7 +177,7 @@ func (e *Element) after(a *msg.Action, at Place) *msg.Verdict {
 	if len(found) == 0 {
 		return pass
 	}
-	v := e.answerBy(a, found, nil, at, from.sw, from.unknown)[0].(*msg.Verdict)
+	v := e.answerBy(a, nil, found, nil, at, from.sw, from.unknown)[0].(*msg.Verdict)
 	if v.Cause != "" && at.Changed != nil { // no cause: the person switched the rule off
 		at.Changed(all)
 	}

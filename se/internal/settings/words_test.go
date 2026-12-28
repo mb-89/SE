@@ -640,7 +640,7 @@ func TestAnAgentSwitchesOffTheRulesOfTheShell(t *testing.T) {
 // back leads there.
 func TestTheWayBackOfTheFlowsGuard(t *testing.T) {
 	const key = "guard.git.flow-merge"
-	for tool, was := range map[string]string{".flow/flow.html": "block", "other.html": "off"} {
+	for tool, was := range map[string]string{".flow/flow.html": "warn", "other.html": "off"} {
 		x := owner(t, map[string]string{ProjectFile: "", tool: "the tool"})
 		x.serve(t)
 		ss, err := x.ask("", SetName, toProject(key, "off"))

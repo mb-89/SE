@@ -30,7 +30,7 @@ post-merge) # 1: --squash moved no branch
   [ "$1" != 1 ] && head && ! git merge-base --is-ancestor HEAD "refs/remotes/origin/${at#refs/heads/}" 2>/dev/null && ask merge "$at" ;;
 pre-push)
   [ -z "$refs" ] || printf '%s\n' "$refs" | while read -r _ new ref old; do
-    case $ref in refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" ;; esac
+    case $ref in refs/tags/*) ask push "$ref" ;; *) usual "$ref" && ask push "$ref" "$new" "$old" ;; esac
     case $old$new in *0000000000000000000000000000000000000000*) ;; *)
       git merge-base --is-ancestor "$old" "$new" 2>/dev/null || ask force "$ref" ;;
     esac

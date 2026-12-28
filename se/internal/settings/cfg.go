@@ -334,10 +334,16 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 	}
 	at := o.now()
 	cs := make([]change, len(matched))
+	var mine map[string]Entry // the entries of the file that changes
+	for _, f := range now {
+		if f.path == file {
+			mine, _ = parse(f.path, f.data)
+		}
+	}
 	for i, s := range matched {
 		was := o.before(params[s.Key], s)
 		c := change{record: record{At: at, By: by, Session: r.Session, In: file, Key: s.Key, Was: was, Value: taken[i], Why: why},
-			entry: Long(values[i], mark{why, by, was, at})}
+			entry: Long(values[i], mark{why, by, wasOf(mine[s.Key], s.Key, by, was), at})}
 		if p := params[s.Key]; project && !p.Core {
 			c.Module = p.Module
 		}

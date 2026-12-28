@@ -59,7 +59,6 @@ package msg
 #requests: "doc/trust": {
 	commands: ["trust"]
 	examples: "the person asks for the hash of a company module": {
-		acts: true
 		outside: "se-documents": {"se.yaml": "components: acme at v1.0.0"}
 		ask: {args: module: "acme@v1.0.0", actor: "person", proof: "typed command"}
 		answer: text: =~"^trust acme@v1.0.0 "

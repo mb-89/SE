@@ -244,6 +244,33 @@ func TestSendersListed(t *testing.T) {
 	}
 }
 
+// F51.a: a line that gives no yes of the person and changes no setting goes on with a warning. Everything else that counts as typed
+// is refused, also a command that nobody listed.
+func TestASentLineWarnsOrIsRefused(t *testing.T) {
+	for line, stops := range map[string]bool{"/se:status": false, "/se:help why": false, "/se:cfg get *": false, "/se:note a thought": false,
+		"/se:next": false, "/se:next yes": true, "/se:release": true, "/se:cfg set guard.git.push-release warn": true, "/se:cfg undo 3": true,
+		"/se:cfg renew guard.git.push-release": true, "/se:something-new": true, "/se:nextyes": true} {
+		a, ok := Sender(pre(t, "SendMessage", map[string]any{"message": line}))
+		if !ok || a.Refuse != stops || !stops && !strings.Contains(a.Context, "Remedy: run the command yourself as se ") {
+			t.Errorf("%s: %+v; want a refusal: %v", line, a, stops)
+		}
+	}
+}
+
+// One harmless line hides no other: each line of each string counts.
+func TestAHarmlessLineHidesNoOther(t *testing.T) {
+	for what, in := range map[string]map[string]any{
+		"two lines":    {"message": "/se:help x\n/se:release"},
+		"a setting":    {"message": "/se:cfg get x\n/se:cfg set guard.git.force-push off"},
+		"another name": {"name": "/se:status", "prompt": "/se:release"},
+		"a return":     {"message": "/se:status\r/se:release"},
+	} {
+		if a, ok := Sender(pre(t, "SendMessage", in)); !ok || !a.Refuse {
+			t.Errorf("%s: %+v; want a refusal", what, a)
+		}
+	}
+}
+
 // Y9: /se:cfg set with no key gives the parser's refusal; no call is made.
 func TestBadArgs(t *testing.T) {
 	h := fakehub.New(t, instance)

@@ -45,9 +45,6 @@ func shellSmoke() map[string][]string {
 	}
 }
 
-// person are the commands whose act a person proves at a terminal (F64.b): here, with none, the refusal is their answer.
-func person() []string { return []string{"trust"} }
-
 // toolSmoke gives the same for each tool of the agent. The agent changes a setting and takes it back.
 func toolSmoke() map[string]map[string]any {
 	return map[string]map[string]any{
@@ -71,12 +68,12 @@ func toolSmoke() map[string]map[string]any {
 }
 
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
-// documents of this test trace to nothing.
+// documents of this test trace to nothing. The project has no module acme to trust.
 func refusals() map[string]string {
 	const windows = "call-listener.unsupported-system" // these walks run on Linux alone
 	return map[string]string{"tool call-listener check": windows, "tool call-listener start": windows,
 		"tool call-listener status": windows, "tool call-listener stop": windows,
-		"se_release": "no tag: ", "release": "no tag: "}
+		"se_release": "no tag: ", "release": "no tag: ", "trust": "acme"}
 }
 
 // dead says that nobody answers.
@@ -115,8 +112,7 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		}
 		delete(words, name)
 		out, code := run(append(append([]string{"se"}, strings.Fields(name)...), args...)...)
-		if proof := slices.Contains(person(), name); proof != (code == 2 && strings.Contains(out, "a reserved act of a person")) ||
-			!proof && (code != 0) != (refusals()[name] != "") || !strings.Contains(out, refusals()[name]) || dead.MatchString(out) {
+		if (code != 0) != (refusals()[name] != "") || !strings.Contains(out, refusals()[name]) || dead.MatchString(out) {
 			t.Errorf("se %s %v: %d %s", name, args, code, out)
 		}
 	}

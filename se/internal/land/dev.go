@@ -44,16 +44,13 @@ func Push(x sio.IO, schema state.Schema) cli.Answer {
 // pushed. It merges the work branch into it with no branch checked out, with the push number and one trailer per chat
 // setting in force, and checks the merge as Push does. Then it pushes the merge commit to the remote, and only then the
 // branch here moves to it: a push that is refused, by a check or by the remote, publishes and leaves nothing. With no
-// remote the merge stays local and the answer says so. In a project that se-flow manages there is no such landing.
+// remote the merge stays local and the answer says so. In a project that se-flow manages the commit says that it is provisional:
+// SE cannot see a yes of the person there.
 func Into(x sio.IO, schema state.Schema, branch string) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
 	again := state.IntoMain + branch
-	if state.Flow(x.VCS) { // its merge comes after the yes of the person
-		return cli.Refuse(errid.LandBranchCard, "se-flow manages this project: only the merge of the flow writes "+branch,
-			"se push on the branch of the card, work/<id>; next: "+state.HandIn)
-	}
 	if v, _ := state.Read(x, schema, "").Get(releaseBranch); v.Value == branch {
 		return cli.Refuse(errid.CliUsage, "only se release writes "+branch+", the release branch", "se release")
 	}
@@ -141,6 +138,9 @@ func land(x sio.IO, schema state.Schema, work string, into state.Landing) cli.An
 	}
 	to := target{main: main, remote: remote, far: far, base: base, into: main}
 	onMain, none, no := to.leave(x.VCS, work)
+	if no != nil && none && work != main && remote != "" && far != base {
+		no.Note.Remedy = "git switch " + main + ", then se push: the commits stand on " + main + " here, and " + remote + " lacks them"
+	}
 	// merges of an earlier se push, checked then, that the remote does not have: the remote is new
 	if none && remote != "" && far != base && onMain[0].Trailers.Get("SE-Push-Dev") != "" {
 		if no := to.publish(x, base); no != nil {
@@ -208,7 +208,7 @@ func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) 
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se push again")
 	}
-	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(work), Aside: dirty}); err != nil {
+	if err := mark(x, state.UnderWay{Branch: work, At: base, Making: mergeMessage(x, work), Aside: dirty}); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se push again")
 	}
 	if len(dirty) > 0 {
@@ -230,8 +230,15 @@ func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) 
 // heads gives the branch by its full name: a tag can have the same short one, and Git takes the tag then.
 func heads(branch string) string { return "refs/heads/" + branch }
 
-// mergeMessage is the message of the merge commit of a push.
-func mergeMessage(work string) string { return "push " + work + " to dev" }
+// mergeMessage is the message of the merge commit of a push. In a project of the flow the person says yes to each card, and SE
+// sees no yes there: the commit says so.
+func mergeMessage(x sio.IO, work string) string {
+	s := "push " + work + " to dev"
+	if state.Flow(x.VCS) {
+		s += " (provisional: SE knows of no yes of the person)"
+	}
+	return s
+}
 
 // target is where a push goes: the branch main (the dev branch, or the branch of a card) at base, its remote ("" for none) with main at far there, and the
 // commit from which the work starts.
@@ -324,8 +331,8 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
 // files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
-	main, base := to.main, to.base
-	id, conflicts, err := x.VCS.Merge(heads(work), mergeMessage(work), trailers)
+	main, base := to.main, cmp.Or(to.far, to.base) // what the remote lacks is new, also a commit made on the branch here
+	id, conflicts, err := x.VCS.Merge(heads(work), mergeMessage(x, work), trailers)
 	switch {
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot merge "+work+" ("+vcs.Line(err)+")", "se push again"), ""
@@ -353,7 +360,15 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4: a commit that no guard saw
 		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
 	}
-	r, err := checks.Blocking(asked, changed)
+	landing := to.main == to.into // else the own branch, at the levels of the chat
+	judge := func() (checks.Report, []cli.Note, error) {
+		if landing {
+			return checks.Landing(asked, changed, base)
+		}
+		r, err := checks.Blocking(asked, changed)
+		return r, nil, err
+	}
+	r, closed, err := judge()
 	var nw state.Newer
 	var not sio.NotChecked
 	switch {
@@ -369,6 +384,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
+	stop = append(stop, closed...)
 	if len(r.Blocking) > 0 {
 		stop = append(stop, blocking(r.Blocking)...)
 		details = append(details, fmt.Sprintf("findings=%d", len(r.Blocking)))
@@ -388,7 +404,11 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 		stop = append(stop, cli.Note{Cause: cmp.Or(no.Note.Cause, "the tests of the merged tree did not run"), Remedy: cmp.Or(no.Note.Remedy, "se test")})
 	}
 	if len(stop) > 0 {
-		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
+		a := cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop).Log(details...)
+		if landing {
+			a = tally(a, main, r.Blocking)
+		}
+		return a, ""
 	}
 	a := cli.Result(line(id, main, r, said) + own.line)
 	if said, err := checks.AgentFits(asked); err != nil {
@@ -400,6 +420,21 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 		a = a.Warn(n.Cause, n.Remedy)
 	}
 	return r.Tell(a), id
+}
+
+// tally gives the answer that refuses work of the branch into, where more than one thing stops it, with the count of the errors
+// and the names of their rules (F26.a).
+func tally(a cli.Answer, into string, found []checks.Finding) cli.Answer {
+	var names []string
+	for _, f := range found {
+		if !slices.Contains(names, f.Rule) {
+			names = append(names, f.Rule)
+		}
+	}
+	if len(a.Each) > 1 && len(names) > 0 {
+		a.Note.Cause += fmt.Sprintf(" into %s: %d critical, %d error (%s)", into, checks.Count(found, "critical"), checks.Count(found, "error"), strings.Join(names, ", "))
+	}
+	return a
 }
 
 // compared is Git with its answer to what differs from the commit base: the merge stays as it is while the checks read it.
@@ -444,18 +479,21 @@ type ownTests struct {
 // the push says of them, or why they do not let it through.
 func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
-	command := testsel.Command(x)
+	command, by, err := testsel.CommandBefore(x, base)
+	if err != nil {
+		return stop(cli.Fail(errid.StateRead, "cannot read who changed the test command ("+err.Error()+")", "se push again"))
+	}
 	if command != "" {
 		ran, red, err := testsel.RunCommand(x, command)
 		switch {
 		case err != nil:
 			return stop(cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's tests ("+err.Error()+")", "se push again"))
 		case red != nil:
-			own.stop = []cli.Note{{Cause: red.Cause, Remedy: red.Remedy + ", commit, then se push"}}
+			own.stop = []cli.Note{{Cause: red.Cause + by, Remedy: red.Remedy + ", commit, then se push"}}
 		case ran:
-			own.line = ", the project's tests pass (" + command + ")"
+			own.line = ", the project's tests pass (" + command + by + ")"
 		default:
-			own.line = ", the project's tests passed on this code before (" + command + ")"
+			own.line = ", the project's tests passed on this code before (" + command + by + ")"
 		}
 	}
 	run, err := testsel.Select(x, base, changed, id)

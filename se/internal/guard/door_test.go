@@ -19,7 +19,7 @@ import (
 func door(t *testing.T, _ map[string]*string) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(builtTable().Owners), Local: builtTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("first", true); err != nil {

@@ -256,7 +256,7 @@ func TestAnEditByHandComesOnRecord(t *testing.T) {
 // asked there.
 func TestOneListOfWalls(t *testing.T) {
 	walls := Walls()
-	if len(walls) != 14 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.shell.nested") {
+	if len(walls) != 10 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.shell.nested") {
 		t.Errorf("the walls are %v", walls)
 	}
 	b, err := os.ReadFile("../msg/contracts.cue")

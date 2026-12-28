@@ -20,7 +20,7 @@ const (
 // Handovers are the handover files that a commit would add (HND1, the person's decision of 20 Dec: a handover is
 // private, in version control it is a leak): docs/handover.md, HANDOVER.md or handover.md in any folder
 // (state.IsHandoverFile). changed are the files that differ from the commit base. One that is gone, or that base
-// already holds, is no addition.
+// already holds, is no addition; base "" holds none.
 func Handovers(x sio.IO, changed []string, base string) ([]string, error) {
 	return added(x, changed, base, state.IsHandoverFile)
 }
@@ -37,8 +37,8 @@ func added(x sio.IO, changed []string, base string, is func(p string) bool) ([]s
 			out = append(out, p)
 		}
 	}
-	if len(out) == 0 { // the usual case: what base holds does not count
-		return nil, nil
+	if len(out) == 0 || base == "" { // the usual case, or no commit to compare with: what base holds does not count
+		return out, nil
 	}
 	old, err := x.VCS.Files(base)
 	if err != nil {

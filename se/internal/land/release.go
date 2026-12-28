@@ -184,11 +184,17 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if o, err = checks.Open(x); err != nil {
 		return stopped(err, "read the open findings")
 	}
-	open := slices.DeleteFunc(o.Findings, func(f checks.Finding) bool {
-		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
-		untested := f.Rule == string(errid.SystemUntested)      // the full tests of this release run on this system now
-		return f.Severity == "info" || own || untested
+	asked, closed, err := checks.AsBefore(x, "", last, files, o.Findings, "warning")
+	if err != nil {
+		return stopped(err, "read who changed the checks")
+	}
+	open := slices.DeleteFunc(asked, func(f checks.Finding) bool {
+		untested := f.Rule == string(errid.SystemUntested) // the full tests of this release run on this system now
+		return f.Severity == "info" || untested || checks.OfTheCommand(f)
 	})
+	if len(closed) > 0 {
+		return cli.RefuseAll(errid.LandReleaseFindings, "stop the release", "do what each one below says, then se release", closed)
+	}
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {
 		return stopped(err, "read the RAID register")

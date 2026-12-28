@@ -1,12 +1,14 @@
 package testsel
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/settings"
 	"se/internal/state"
 	wstate "se/internal/work/state"
 )
@@ -15,7 +17,7 @@ import (
 // language. A push runs it on the merged tree. SE's own runners select tests; this command is the word of the project.
 
 // commandKey is the setting with the command, of the project alone.
-const commandKey = "tests.command"
+const commandKey = settings.TestCommand
 
 const (
 	commandGreen  = resultsDir + "command.green.txt"  // the command and the code that it passed on last
@@ -50,6 +52,30 @@ func Command(x sio.IO) string {
 		}
 	}
 	return ""
+}
+
+// CommandBefore is Command for the branch that work lands in: a command that an agent changed counts as it was before, and by says so. A first
+// command of an agent weakens nothing, so it counts. base is the commit of that branch.
+func CommandBefore(x sio.IO, base string) (command, by string, err error) {
+	command = Command(x)
+	in := state.Read(x, state.Schema{commandKey: ""}, "")
+	text, err := x.VCS.Show(base, sio.ProjectFile)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return "", "", err
+	}
+	held, err := in.BeforeAgents(x, "", text)
+	if err != nil {
+		return "", "", err
+	}
+	l, changed := held[commandKey]
+	if !changed {
+		return command, "", nil
+	}
+	was := strings.TrimSpace(fmt.Sprint(l.Was))
+	if was == "" {
+		return command, "; " + l.Said(), nil
+	}
+	return was, "; " + l.Said() + " to " + fmt.Sprintf("%q", command) + ", and the one before counts here until the person sets it", nil
 }
 
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil

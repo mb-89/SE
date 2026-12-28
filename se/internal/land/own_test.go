@@ -108,8 +108,8 @@ func TestPushOfTheOwnBranchChecksTheMerge(t *testing.T) {
 	}
 }
 
-// vc-011: the default branch goes nowhere by a plain push once the remote has it. The first push of a project brings it, for
-// the remote has nothing that could suffer. By its name it goes.
+// F26.a: on the default branch a plain push is a landing, with the checks and the record of any landing. The first push of a
+// project brings the branch as it is.
 func TestPushOnTheDefaultBranch(t *testing.T) {
 	x, tree, g := world(t)
 	_ = g.Checkout("main")
@@ -122,15 +122,9 @@ func TestPushOnTheDefaultBranch(t *testing.T) {
 	}
 	was := b.Refs["main"]
 	put(t, tree, g, "c.md", "c\n")
-	a := PushWork(x, schema(), "")
-	if a.Kind != cli.Refusal || a.Note.ID.String() != "vc-011" || !strings.Contains(a.Note.Cause, "on main: no work branch to push") ||
-		!strings.Contains(a.Note.Remedy, "git switch -c <name>") || !strings.Contains(a.Note.Remedy, "se push --into main") || b.Refs["main"] != was {
-		t.Errorf("a plain push: %+v, remote %v; want vc-011 with both ways on", a, b.Refs)
-	}
-	// By its name it goes, with the checks and the record of any landing.
 	put(t, tree, g, "docs/handover.md", "# Handover\n")
-	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "handover") || b.Refs["main"] != was {
-		t.Errorf("by name, with a handover: %+v; want a refusal", a)
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "handover") || b.Refs["main"] != was {
+		t.Errorf("with a handover: %+v; want a refusal", a)
 	}
 	if err := tree.Remove("docs/handover.md", ""); err != nil {
 		t.Fatal(err)
@@ -138,9 +132,9 @@ func TestPushOnTheDefaultBranch(t *testing.T) {
 	if _, err := g.CommitAll("no handover", false); err != nil {
 		t.Fatal(err)
 	}
-	a = PushWork(x, schema(), "main")
+	a := PushWork(x, schema(), "")
 	if c, _ := g.Head("main"); a.Kind != cli.Done || b.Refs["main"] != c.ID || c.Trailers.Get("SE-Push-Dev") != "1" {
-		t.Errorf("by name: %+v, main %+v", a, c)
+		t.Errorf("a plain push: %+v, main %+v", a, c)
 	}
 	if on, _ := g.Branch(); on != "main" {
 		t.Errorf("on %s; want main", on)
@@ -288,8 +282,8 @@ func TestTheSettingOfTheLanding(t *testing.T) {
 	}
 	_ = g.Checkout("iteration/2")
 	put(t, tree, g, "notes/i.md", "By hand.\n")
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "iteration/2 is the branch that work lands in") {
-		t.Errorf("a plain push on the iteration: %+v; want vc-011", a)
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "to iteration/2: ") || b.Refs["iteration/2"] != tipOf(g, "iteration/2") {
+		t.Errorf("a plain push on the iteration: %+v; want a landing (F26.a)", a)
 	}
 }
 
@@ -327,8 +321,8 @@ func TestPushWithNoRemote(t *testing.T) {
 	}
 }
 
-// In a project of the flow nothing lands by name, and the setting does not count.
-func TestNoLandingBesideTheFlow(t *testing.T) {
+// In a project of the flow the setting does not count, and a card's push moves the card's branch alone.
+func TestTheFlowKnowsNoSettingOfTheLanding(t *testing.T) {
 	x, tree, g := world(t)
 	_ = g.Checkout("main")
 	put(t, tree, g, state.FlowTool, "the tool of the flow\n")
@@ -339,9 +333,6 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, tree, g, "notes/w.md", "The work.\n")
-	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the merge of the flow writes main") || b.Refs["main"] != main {
-		t.Errorf("by name: %+v", a)
-	}
 	if to, err := state.Target(sio.IO(x), ""); err != nil || to.Branch != "main" {
 		t.Errorf("work lands in %+v %v; want main", to, err)
 	}
