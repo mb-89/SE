@@ -38,18 +38,19 @@ pins: {
 		"technical debt": "19004f3cb05d"
 	}
 	"1.10": {
-		"gate preparation": "7df1b4a2f6cf"
+		"gate preparation": "f04b97d03bde"
 	}
 	"gate-1": {
-		"review of a change": "1acada821aec"
-		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "53ea63d6d447"
-		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "716a6ad7e403"
-		"round 5 red team": "2e16d2a6efc8"
-		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "31ae44d1e994"
+		"how the rounds run": "f234c8ee45e2"
+		"round 1": "c5b36818f749"
+		"round 2": "426336227456"
+		"round 3": "57da86b7bf1f"
+		"round 4": "b0fe609eb28c"
+		"round 5": "c8ac314712d4"
+		"round 6": "0b36ab5d72c0"
+		"round 7": "2bef60987d9c"
+		"round 8": "c94a1032d5ce"
+		"the review of a late change": "a668632c83bd"
 	}
 	"2.0": {
 		"a measure needs a case": "aeb6752d0281"
@@ -73,18 +74,19 @@ pins: {
 		"use case shape": "cba4003a9c16"
 	}
 	"2.4": {
-		"gate preparation": "7df1b4a2f6cf"
+		"gate preparation": "f04b97d03bde"
 	}
 	"gate-2": {
-		"review of a change": "1acada821aec"
-		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "53ea63d6d447"
-		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "716a6ad7e403"
-		"round 5 red team": "2e16d2a6efc8"
-		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "31ae44d1e994"
+		"how the rounds run": "f234c8ee45e2"
+		"round 1": "c5b36818f749"
+		"round 2": "426336227456"
+		"round 3": "57da86b7bf1f"
+		"round 4": "b0fe609eb28c"
+		"round 5": "c8ac314712d4"
+		"round 6": "0b36ab5d72c0"
+		"round 7": "2bef60987d9c"
+		"round 8": "c94a1032d5ce"
+		"the review of a late change": "a668632c83bd"
 	}
 	"3.0": {
 		"a measure needs a case": "aeb6752d0281"
@@ -130,19 +132,20 @@ pins: {
 		"technical debt": "19004f3cb05d"
 	}
 	"3.5": {
-		"gate preparation": "7df1b4a2f6cf"
+		"gate preparation": "f04b97d03bde"
 		"ieee 29148 checklist": "2783f115319f"
 	}
 	"gate-3": {
-		"review of a change": "1acada821aec"
-		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "53ea63d6d447"
-		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "716a6ad7e403"
-		"round 5 red team": "2e16d2a6efc8"
-		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "31ae44d1e994"
+		"how the rounds run": "f234c8ee45e2"
+		"round 1": "c5b36818f749"
+		"round 2": "426336227456"
+		"round 3": "57da86b7bf1f"
+		"round 4": "b0fe609eb28c"
+		"round 5": "c8ac314712d4"
+		"round 6": "0b36ab5d72c0"
+		"round 7": "2bef60987d9c"
+		"round 8": "c94a1032d5ce"
+		"the review of a late change": "a668632c83bd"
 	}
 	"4.0": {
 		"a measure needs a case": "aeb6752d0281"
@@ -179,18 +182,20 @@ pins: {
 		"function structure": "1f2d0ab0abca"
 	}
 	"4.5": {
-		"gate preparation": "7df1b4a2f6cf"
+		"gate preparation": "f04b97d03bde"
 	}
 	"gate-4": {
-		"review of a change": "1acada821aec"
-		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "53ea63d6d447"
-		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "716a6ad7e403"
-		"round 5 red team": "2e16d2a6efc8"
-		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "31ae44d1e994"
+		"how the rounds run": "f234c8ee45e2"
+		"round 1": "c5b36818f749"
+		"round 2": "426336227456"
+		"round 3": "57da86b7bf1f"
+		"round 4": "b0fe609eb28c"
+		"round 5": "c8ac314712d4"
+		"round 6": "0b36ab5d72c0"
+		"round 7": "2bef60987d9c"
+		"round 8": "c94a1032d5ce"
+		"the review of a late change": "a668632c83bd"
+		"gate 4": "3c9bbf8648f4"
 	}
 	"5.0": {
 		"a measure needs a case": "aeb6752d0281"
@@ -221,18 +226,19 @@ pins: {
 		"trace view": "103350cd8b53"
 	}
 	"5.7": {
-		"gate preparation": "7df1b4a2f6cf"
+		"gate preparation": "f04b97d03bde"
 	}
 	"gate-5": {
-		"review of a change": "1acada821aec"
-		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "53ea63d6d447"
-		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "716a6ad7e403"
-		"round 5 red team": "2e16d2a6efc8"
-		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "31ae44d1e994"
+		"how the rounds run": "f234c8ee45e2"
+		"round 1": "c5b36818f749"
+		"round 2": "426336227456"
+		"round 3": "57da86b7bf1f"
+		"round 4": "b0fe609eb28c"
+		"round 5": "c8ac314712d4"
+		"round 6": "0b36ab5d72c0"
+		"round 7": "2bef60987d9c"
+		"round 8": "c94a1032d5ce"
+		"the review of a late change": "a668632c83bd"
 	}
 	"6.0": {
 		"a measure needs a case": "aeb6752d0281"
@@ -258,18 +264,19 @@ pins: {
 		"walking skeleton": "6119de340aa6"
 	}
 	"6.9": {
-		"gate preparation": "7df1b4a2f6cf"
+		"gate preparation": "f04b97d03bde"
 	}
 	"gate-6": {
-		"review of a change": "1acada821aec"
-		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "53ea63d6d447"
-		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "716a6ad7e403"
-		"round 5 red team": "2e16d2a6efc8"
-		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "31ae44d1e994"
+		"how the rounds run": "f234c8ee45e2"
+		"round 1": "c5b36818f749"
+		"round 2": "426336227456"
+		"round 3": "57da86b7bf1f"
+		"round 4": "b0fe609eb28c"
+		"round 5": "c8ac314712d4"
+		"round 6": "0b36ab5d72c0"
+		"round 7": "2bef60987d9c"
+		"round 8": "c94a1032d5ce"
+		"the review of a late change": "a668632c83bd"
 	}
 	"7.0": {
 		"a measure needs a case": "aeb6752d0281"
@@ -289,17 +296,18 @@ pins: {
 		"words and ids": "7133d40f74d2"
 	}
 	"7.5": {
-		"gate preparation": "7df1b4a2f6cf"
+		"gate preparation": "f04b97d03bde"
 	}
 	"gate-7": {
-		"review of a change": "1acada821aec"
-		"round 1 understand": "e1347f74eabc"
-		"round 2 verify": "53ea63d6d447"
-		"round 3 validate": "edae1c30544f"
-		"round 4 goals and traces": "716a6ad7e403"
-		"round 5 red team": "2e16d2a6efc8"
-		"round 6 steelman": "3d3d97d1d6fc"
-		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "31ae44d1e994"
+		"how the rounds run": "f234c8ee45e2"
+		"round 1": "c5b36818f749"
+		"round 2": "426336227456"
+		"round 3": "57da86b7bf1f"
+		"round 4": "b0fe609eb28c"
+		"round 5": "c8ac314712d4"
+		"round 6": "0b36ab5d72c0"
+		"round 7": "2bef60987d9c"
+		"round 8": "c94a1032d5ce"
+		"the review of a late change": "a668632c83bd"
 	}
 }

@@ -49,6 +49,12 @@ func Text(h msg.Hold) string {
 			}
 		}
 		b.WriteString("\n")
+		if _, list, ok := strings.Cut(s.Says, ": ("); ok && strings.HasSuffix(list, ")") { // the list of a chapter: each line has its answer
+			for _, l := range strings.Split(strings.TrimSuffix(list, ")"), "); (") {
+				b.WriteString("- " + l + ": yes, in albums.md\n")
+			}
+			b.WriteString("\n")
+		}
 	}
 	if t := h.Table; t != nil {
 		b.WriteString("| what | " + strings.Join(t.Columns, " | ") + " |\n|" + strings.Repeat("---|", len(t.Columns)+1) + "\n")
@@ -70,7 +76,7 @@ func Text(h msg.Hold) string {
 		b.WriteString(l.Name + ": `make test`\n")
 	}
 	if h.Verdict {
-		b.WriteString("\n## Open points\n\nnone\n\nVerdict: passed, by Kim\n")
+		b.WriteString("\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
 	}
 	if h.Items != nil {
 		b.WriteString("\n- " + h.Items.Prefix + "1: It finds equal photos.")

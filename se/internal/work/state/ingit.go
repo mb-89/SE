@@ -28,10 +28,7 @@ func inGitAt(g Tree, f sio.Files, ref string, changed []string) *inGit {
 }
 
 // AtCommit gives the files of the commit ref to read and to list. It has nothing else of sio.Files.
-func AtCommit(g interface {
-	Files(ref string) ([]string, error)
-	Show(ref, p string) ([]byte, error)
-}, ref string) (sio.Files, error) {
+func AtCommit(g Git, ref string) (sio.Files, error) {
 	ps, err := g.Files(ref)
 	return committed{paths: ps, show: func(p string) ([]byte, error) { return g.Show(ref, p) }}, err
 }

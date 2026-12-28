@@ -33,14 +33,13 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
-- In chapters 1 to 4 stop after each step: tell the person what you wrote, and go on when they answer. From chapter 5 on ask only what you
-  cannot answer.
+- In the first four chapters the person reads each step: tell them what you wrote, and go on when they answered. From chapter 5 on ask only
+  what you cannot answer yourself.
 - Some steps need the person: they decide, choose or bless there. `se <step>` says so. With the flow the step has an issue of its own, which
   waits for them, and that issue never says `bless: no`. Without the flow tell them what they decide, and wait. In chapter 7 do not wait:
   go on with the next package that does not need the answer, and stop when none is left. There an issue says `bless: no` only where the
   step gives the bless to an agent or to the plan.
-- A yes that the person types in the chat counts. You write it on the issue, in the way of the flow. Silence is no yes, and neither is a word
-  that is not clear: then ask. Never write a yes that they did not give.
+- A clear yes in the chat counts for a step as for a gate: you write it on its issue in the way of the flow tool, with their words.
 - No agent says a yes for the person. Write no words of the person into a report, a note or a point as theirs.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
@@ -48,15 +47,17 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
-- The code comes last: the tests must be red first.
+- In the first four chapters stop after each step: each step is an issue of its own. After them you may write the outputs of several
+  steps in one go and end them in order: `se 6.2 && se 6.3`. The code comes last: the tests must be red first.
 - A README of the project has the line `The documents: [docs/manifest.md](docs/manifest.md)`. SE keeps that list itself.
 - Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
-- A gate passes only by the person's own yes. The next chapter starts when the gate has passed: no work goes on behind an open gate. A
-  gate that has passed stays passed: a late change gets a small review by another agent and a note, and no second yes.
-  A fresh agent starts each chapter. It reads the guidance for the whole chapter first.
+- A gate passes only by the word of the person: Bless on its issue, or a clear yes in the chat, which you write on the issue in the way of
+  the flow tool, with their words. Without issues they type `se <gate>` in a terminal of their own. Silence and an unclear word are no yes,
+  and you never make one up. Nothing after a gate starts before it has passed. Sent back means: do it again, with a new preparation and
+  then the rounds. A gate that passed stays passed: `se <gate>` gives the task for the small review of a late change.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 

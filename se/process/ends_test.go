@@ -43,7 +43,8 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 				var asked, skips, open []string
 				for _, h := range u.Holds {
 					for _, n := range slices.Concat(h.Sections, h.Lines) {
-						asked = append(asked, n.Name, n.Says)
+						before, _, _ := strings.Cut(n.Says, ": (") // what comes before a list of the chapter
+						asked = append(asked, n.Name, n.Says, before)
 					}
 					if h.Files != nil {
 						asked = append(asked, h.Files.Says)

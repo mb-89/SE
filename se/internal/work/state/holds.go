@@ -101,9 +101,6 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 			out = append(out, lack...)
 		}
-		if h.Verdict {
-			out = append(out, verdictFaults(h, text)...)
-		}
 		if h.Table != nil {
 			out = append(out, tableFaults(h, text)...)
 		}
@@ -328,7 +325,10 @@ func orNone(l msg.Named) string {
 }
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
-func Asks(h msg.Hold) string {
+func Asks(h msg.Hold) string { return strings.Join(AsksEach(h), "; ") }
+
+// AsksEach is Asks as a list, for a reader who has to check one after the other.
+func AsksEach(h msg.Hold) []string {
 	var parts []string
 	for _, s := range h.Sections {
 		parts = append(parts, fmt.Sprintf(`a heading %q: %s`, s.Name, orNone(s)))
@@ -360,7 +360,8 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", FixesHeading, fixesSay), fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay),
+			"a line "+ShortSay, "a line "+FailSay)
 	}
 	for _, n := range h.Names {
 		each := "the name of each " + n.Prefix + "<number> of " + orThere(n.From, n.Also)
@@ -389,12 +390,12 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, "its content")
 	}
 	if h.IfAny && answers(h) {
-		return "for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")
+		return []string{"for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")}
 	}
 	for _, s := range h.Skip {
 		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, strings.TrimSuffix(s, ".")))
 	}
-	return strings.Join(parts, "; ")
+	return parts
 }
 
 // beganSkip finds the line that leaves an output out.
@@ -425,21 +426,6 @@ func leftOut(h msg.Hold, text string) bool {
 		before, after, ok := strings.Cut(said, " "+squeeze(rule)+" ")
 		return ok && says(before+" "+after)
 	})
-}
-
-// ItemText is an item that an output defines, with its text.
-type ItemText struct{ ID, Text string }
-
-// ItemTexts gives the items that the text of the hold's output defines.
-func ItemTexts(h msg.Hold, text string) []ItemText {
-	if h.Items == nil {
-		return nil
-	}
-	var out []ItemText
-	for _, id := range itemIDs(text, h.Items.Prefix) {
-		out = append(out, ItemText{id, strings.TrimSpace(strings.TrimLeft(item(text, h.Items.Prefix, id), ":.* "))})
-	}
-	return out
 }
 
 // itemFaults gives the faults of the items a hold defines, without those of the backlog in later.
@@ -693,15 +679,6 @@ func heads(text, name string) []string {
 		if m := heading.FindStringSubmatch(l); m != nil && !fence && strings.HasPrefix(squeeze(ofChapter.ReplaceAllString(m[2], ""))+" ", squeeze(name)+" ") {
 			out = append(out, m[2])
 		}
-	}
-	return out
-}
-
-// lines gives the value of each line "<name>: <value>" of the text, as line reads the first one.
-func lines(text, name string) []string {
-	var out []string
-	for _, m := range regexp.MustCompile(`(?im)^[\s>#*-]*`+regexp.QuoteMeta(name)+`\**\s*:\**[ \t]*(.*)$`).FindAllStringSubmatch(text, -1) {
-		out = append(out, strings.TrimSpace(m[1]))
 	}
 	return out
 }
@@ -971,24 +948,26 @@ func names(text, id string) bool {
 
 // Files gives how many files are below the folder p, without the folders that a build makes.
 func Files(f sio.Files, p string) int {
+	return len(FilesBelow(f, p))
+}
+
+// FilesBelow gives every file below the folder p, or p itself when it is a file.
+func FilesBelow(f sio.Files, p string) []string {
 	p = strings.TrimSuffix(p, "/")
+	if _, err := f.Read(p); err == nil {
+		return []string{p}
+	}
 	names, err := f.List(p)
 	if err != nil {
-		return 0
+		return nil
 	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
-			n++
-		} else {
-			n += Files(f, p+"/"+name)
+	var out []string
+	for _, n := range names {
+		if n = path.Base(n); !slices.Contains(Junk(), n) {
+			out = append(out, FilesBelow(f, p+"/"+n)...)
 		}
 	}
-	return n
+	return out
 }
 
 // isNone says whether the value is "none".
