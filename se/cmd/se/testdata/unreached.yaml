@@ -7,7 +7,7 @@ test-tools: [internal/checks/boundary, internal/checks/datalang, internal/checks
 
 # The number of functions that no program and no test tool reaches. An entry below adds its more: to it (a minus takes away),
 # so that two branches that move the number do not write the same line.
-most: 416
+most: 423
 
 # A package (internal/items) or a function (internal/vc.Commit), with all that only it reaches.
 waiting:
@@ -37,6 +37,8 @@ waiting:
     parts:
       - internal/vc.Close
       - internal/vc.Decide
+      - internal/vc.GateFinding
+      - internal/vc.PushGate
       - internal/vc.ReadDecision
       - internal/vc.Request
       - internal/work.Module.Raw

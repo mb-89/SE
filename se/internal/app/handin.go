@@ -9,9 +9,9 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/land"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -188,29 +188,34 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 	}
 	switch strings.ToLower(t.Ask(p.text() + "\n\nyes passes it, no says that it is done again, and anything else leaves it open:")) {
 	case "y", "yes":
-		return pushGate(x, s, state.BlessStep(x, s.ID))
+		return pushGate(x, state.BlessStep(x, s.ID))
 	case "n", "no":
 		return cli.Result(s.ID + " has not passed: it is done again, with a new preparation and then the rounds; tell the agent what is wrong")
 	}
 	return cli.Result("no verdict: " + s.ID + " waits")
 }
 
-// pushGate pushes the branch that is checked out, once the person passed the gate s (DEC-U82): a step commits, and only a gate pushes. a is the
-// answer of their yes, which stands whatever becomes of the push. The hooks of Git judge it like each other push, and a refusal is a warning with
-// their words. With the flow tool the merge of the gate's issue is on the remote already, so nothing is left to push there.
-func pushGate(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
+// pushGate sends the work to the remote once the person passed the gate (DEC-U82): a step commits, and only a gate pushes. It is se push itself,
+// with all that it checks and refuses, so nothing goes out by the gate that would not go out by that command. a is the answer of their yes, which
+// stands whatever becomes of the push. With the flow tool the merge of the gate's issue is on the remote already.
+func pushGate(x sio.IO, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done {
 		return a
 	}
 	if branch, err := x.VCS.Branch(); err == nil && branch == releaseBranch(x, schema(), "") {
-		return a.Warn("not pushed: "+branch+" is the release branch, and only se release moves it", "se release when you want to release")
+		return a.Warn("the gate has passed, and it is not pushed: "+branch+" is the release branch, and only se release moves it", "se release, when you want to release")
 	}
-	p := vc.PushGate(x.VCS, s.ID)
-	if p.Finding != nil {
-		return a.Warn("not pushed: "+p.Finding.Cause, p.Finding.Remedy)
+	p := land.PushWork(x, schema(), "")
+	if p.Kind == cli.Done {
+		a.Result += "\n" + p.Result
+		a.Warnings = append(a.Warnings, p.Warnings...)
+		return a
 	}
-	a.Result += "\npushed " + p.Branch + " to " + p.Remote
-	return a
+	why := []string{p.Note.Cause}
+	for _, n := range p.Each {
+		why = append(why, n.Cause)
+	}
+	return a.Warn("the gate has passed, and it is not pushed: "+strings.Join(why, "; "), p.Note.Remedy+"; se push is the way on")
 }
 
 // askHere asks the person for their word on a step that holds something they decide (hold.person), in a project without issues: in a terminal of

@@ -31,8 +31,8 @@ func passing(t *testing.T, branch, remote string) (x sio.IO, write func(p, text 
 }
 
 // serves: F4.b, F61.d
-// Only a gate pushes (DEC-U82): a step commits, and the yes of the person to a gate sends the branch that is checked out to the remote. A push that
-// fails is a warning, and the gate stands.
+// Only a gate pushes (DEC-U82): a step commits, and the yes of the person to a gate sends the work to the remote as se push does. What is not
+// committed stays behind, and the answer names it.
 func TestAGatePushes(t *testing.T) {
 	x, write, bare := passing(t, "work", "/remote.git")
 	if len(bare.Refs) != 0 {
@@ -44,13 +44,11 @@ func TestAGatePushes(t *testing.T) {
 	if len(bare.Refs) != 0 {
 		t.Fatalf("an agent's call pushed: %v", bare.Refs)
 	}
-	ends(t, x, "y\n", "gate-5", "pushed work to origin")
+	write("notes.txt", "a file that nobody committed\n")
+	code, out, errs := run(x, "y\n", "gate-5")
 	head, err := x.VCS.Head("HEAD")
-	if err != nil || bare.Refs["work"] != head.ID {
-		t.Errorf("the remote has %v, and here is %s (%v)", bare.Refs, head.ID, err)
-	}
-	if st, err := state.ReadStatus(x); err != nil || strings.Contains(st.Local, "gate-5") {
-		t.Errorf("a gate that is on the remote: %q %v", st.Local, err)
+	if code != 0 || err != nil || bare.Refs["work"] != head.ID || !strings.Contains(out, "gate-5: passed") || !strings.Contains(out, "not committed, so not pushed: notes.txt") {
+		t.Fatalf("%d %q %q; the remote has %v, and here is %s (%v)", code, out, errs, bare.Refs, head.ID, err)
 	}
 	write("ch6/a/a.md", "the next chapter")
 	ends(t, x, "", "6.1", "committed")
@@ -60,27 +58,37 @@ func TestAGatePushes(t *testing.T) {
 }
 
 // serves: F4.b
-// What keeps the gate from the remote is said at the gate, and se state names the gate where there is a remote.
-func TestAGateThatIsNotOnTheRemote(t *testing.T) {
+// What se push refuses the gate does not push either. The yes stands, and the answer says in one sentence that the work is not on the remote, why,
+// and that se push is the way on.
+func TestAGateThatIsNotPushed(t *testing.T) {
 	for name, c := range map[string]struct {
 		branch, remote string
-		refuse         bool
-		says, state    string
+		before         func(x sio.IO, write func(p, text string), bare *vcs.Bare)
+		says           string
 	}{
-		"no remote":          {"work", "", false, "not pushed: the repository has no remote", ""},
-		"refused":            {"work", "/remote.git", true, "not pushed: the push of work to origin was refused: ", "of gate gate-5; remedy: push work"},
-		"the release branch": {"release", "/remote.git", false, "not pushed: release is the release branch, and only se release moves it", "of gate gate-5"},
-	} {
-		x, _, bare := passing(t, c.branch, c.remote)
-		if c.refuse {
+		"no remote": {"work", "", nil, "remote"},
+		"a file that never goes out": {"work", "/remote.git", func(x sio.IO, write func(p, text string), _ *vcs.Bare) {
+			write("docs/handover.md", "what I was at\n")
+			if _, err := x.VCS.Commit("a note", nil, []string{"docs/handover.md"}); err != nil {
+				t.Fatal(err)
+			}
+		}, "handover"},
+		"a hook of the remote": {"work", "/remote.git", func(_ sio.IO, _ func(p, text string), bare *vcs.Bare) {
 			bare.Refuse("the private check found a name")
+		}, "the private check found a name"},
+		"the release branch": {"release", "/remote.git", nil, "release is the release branch, and only se release moves it"},
+	} {
+		x, write, bare := passing(t, c.branch, c.remote)
+		if c.before != nil {
+			c.before(x, write, bare)
 		}
 		code, out, errs := run(x, "y\n", "gate-5")
 		st, err := state.ReadStatus(x)
-		if code != 0 || !strings.Contains(out, "gate-5: passed") || !strings.Contains(errs, c.says) || c.refuse && !strings.Contains(errs, "the private check found a name") {
+		if code != 0 || !strings.Contains(out, "gate-5: passed") || !strings.Contains(errs, "the gate has passed, and it is not pushed: ") || !strings.Contains(errs, c.says) ||
+			c.branch == "work" && !strings.Contains(errs, "se push is the way on") || strings.Contains(errs, "git push") {
 			t.Errorf("%s: %d %q %q", name, code, out, errs)
 		}
-		if err != nil || st.Gate["gate-5"] != "passed" || c.state == "" && strings.Contains(st.Local, "gate") || !strings.Contains(st.Local, c.state) {
+		if err != nil || st.Gate["gate-5"] != "passed" || strings.Contains(st.Local, "git push") {
 			t.Errorf("%s: the gate is %q, and the state says %q (%v)", name, st.Gate["gate-5"], st.Local, err)
 		}
 		if bare != nil && len(bare.Refs) != 0 {
