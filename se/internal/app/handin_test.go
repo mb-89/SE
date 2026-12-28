@@ -149,7 +149,7 @@ func TestTheListedFixesAreAnIssue(t *testing.T) {
 		}
 		ends(t, x, "", "gate-5", `after their bless the listed fixes are one ordinary issue, with no review and no bless of its own; it blocks the next chapter too: name the unit`)
 		b, err := x.Files.Read(".se/issues/gate-5.md")
-		for _, w := range []string{"list one fix: name the unit of the light, a.", "Your yes passes chapter 5, once the listed fixes are made, with no second review.",
+		for _, w := range []string{"list one fix: name the unit of the light, a.md in a.", "Your yes passes chapter 5, once the listed fixes are made, with no second review.",
 			"Outcome: chapter 5 is passed, once the listed fixes are made.", "- Fix: name the unit of the light, ch5/a/a.md", "Bless says: passed, once the listed fixes are made."} {
 			if err != nil || !strings.Contains(string(b), w) {
 				t.Errorf("no %q, %v:\n%s", w, err, b)
