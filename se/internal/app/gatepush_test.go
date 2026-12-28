@@ -76,7 +76,7 @@ func TestAGateThatIsNotPushed(t *testing.T) {
 		"a hook of the remote": {"work", "/remote.git", func(_ sio.IO, _ func(p, text string), bare *vcs.Bare) {
 			bare.Refuse("the private check found a name")
 		}, "the private check found a name"},
-		"the release branch": {"release", "/remote.git", nil, "release is the release branch, and only se release moves it"},
+		"the release branch": {"release", "/remote.git", nil, "release is the release branch, and only a release moves it"},
 	} {
 		x, write, bare := passing(t, c.branch, c.remote)
 		if c.before != nil {

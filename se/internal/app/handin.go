@@ -203,7 +203,7 @@ func pushGate(x sio.IO, a cli.Answer) cli.Answer {
 		return a
 	}
 	if branch, err := x.VCS.Branch(); err == nil && branch == releaseBranch(x, schema(), "") {
-		return a.Warn("the gate has passed, and it is not pushed: "+branch+" is the release branch, and only se release moves it", "se release, when you want to release")
+		return a.Warn("the gate has passed, and it is not pushed: "+branch+" is the release branch, and only a release moves it", "run se release when you want to release")
 	}
 	p := land.PushWork(x, schema(), "")
 	if p.Kind == cli.Done {
