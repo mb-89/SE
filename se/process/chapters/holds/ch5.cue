@@ -10,18 +10,19 @@ uses: {
 			{name: "The optimal line", says: "the best option per facet that fits, with its close facets, ties and conflicts"},
 			{name: "Decision note", says: "the line-level matrix, verdict, sensitivity, weak spots, checklist answers: (current situation); (the problem); (what others do); (the totals and the Pareto front); (each veto, with the reason); (each criterion on which no option differs); (when the person prefers another option: the weight changes that option needs)"},
 			{name: "Checklist answers", says: "the nine items, each with its answer: (Class or case); (Is the problem real); (Keep what we have); (A named loser); (Fair criteria); (Right before cheap); (What if); (Undo cost); (Consistency)"},
-			{name: "Losing options", says: "Each losing option with its reason", none: true, none_if: {prefix: "O", from: "ch4/option-search/"}},
-			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2", none: true},
+			{name: "Losing options", says: "Each losing option with its reason", none: true, none_if: {prefix: "O", from: "ch4/option-search/", per: "Cluster"}},
+			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2: (a close call that rests only on weights is named as one, for no spike tests it: the yes to this step decides it)", none: true},
 			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences", fresh: "the box, the option descriptions and the criteria"},
 		]
 		names: [{prefix: "CD", from: "ch4/morphological-box/"}]
 		titles: [{by: "Definition", from: "ch4/decision-criteria/"}]
 		person: [
 			"each conflict and each close facet, with its options",
+			"each close call that rests only on weights: a weight is a value, and your yes here decides it",
 			"the result of the matrix, or another option that you prefer",
 		]
 		open: [
-			"when the person says their yes: the last line of the step has it after the spikes of 5.2, and 5.2 starts only when this step has ended. Until then this step ends with their yes to the matrix as it stands. A close call then goes through 5.2, and they are asked once more only when that changes the result",
+			"when the person says their yes: the last line of the step has it after the spikes of 5.2, and 5.2 starts only when this step has ended. Until then this step ends with their yes to the matrix as it stands. A close call that a spike can test then goes through 5.2, and they are asked again at each end of this step whose text has changed since",
 			"what a module is, for each of which one fresh agent marks. Until then a cluster of 4.1",
 			"which decision skill, matrix engine and facet engine a project has. Until then se doc create pugh makes the matrix and computes its totals; the best option of each facet, the vetoes, the Pareto front and the sensitivity are worked out by hand",
 		]
@@ -46,11 +47,12 @@ uses: {
 			{name: "Learned", says: "What the spike taught about the technology"},
 		]
 		person: [
-			"a call that rests on a weight: a weight is a value, and no spike tests it",
+			"a call that rests on a weight and came up only with the spikes, so that your yes to 5.1 did not decide it: a weight is a value, and no spike tests it",
 			"the budget of the spikes",
 			"a choice that is still close with nothing cheap left to test: you decide, with a tripwire",
 		]
-		open: ["what the card for spike and tracer bullet says: the step names it, and nobody has given it. Until then its own lines are all there is"]
+		open: ["what the card for spike and tracer bullet says: the step names it, and nobody has given it. Until then its own lines are all there is",
+			"when the person decides a close call that rests only on weights, where this step is left out for it. Until then in 5.1, which names the call before their yes"]
 		skip: ["Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why."]
 	}]
 	"5.3": holds: [{
@@ -112,7 +114,7 @@ uses: {
 			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses", short: true, none: true, none_if: {prefix: "E", from: "ch5/element-structure/"}},
 			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements). With one element, \"None, there is one element.\" is enough"},
 			{name: "Numbers", says: "The numbers per element, with each move and its driver: (the types crossing its edge); (whether each side runs without the other); (its size against one agent's budget)"},
-			{name: "Checked by", says: "the fresh agent that checked the decision DSM", fresh: "the decision records of 5.4 and the decision DSM"},
+			{name: "Checked by", says: "the fresh agent that checked the decision DSM", none: true, none_if: {prefix: "DEC", from: "ch5/decision-records/", one: true}, fresh: "the decision records of 5.4 and the decision DSM"},
 		]
 		names: [{prefix: "FN", from: "ch4/function-structure/"}]
 		person: ["the choice among the groupings, and each move that trades one number for another"]

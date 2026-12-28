@@ -98,9 +98,11 @@ package model
 // is an answer.
 #Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool,
 	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool, two?: bool, bare?: bool,
-	// none_if: none is an answer only while the output from defines less than two items of the prefix.
-	none_if?: close({prefix!: =~"^[A-Z]+$", from!: string & !=""}),
+	// none_if: none is an answer only while the output from defines less than two items of the prefix; with per, less than two that have the same
+	// value of that label; with one, no item at all.
+	none_if?: close({prefix!: =~"^[A-Z]+$", from!: string & !="", per?: string & !="", one?: bool}),
 	// fresh: somebody with a fresh context did it, and this is all that they get. A line "Fresh context: yes, ..." below the heading says so.
+	// Where nobody could be started, "Fresh context: no, <why>" ends the step, and the gate of its chapter tells the person.
 	fresh?: string & !=""})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.

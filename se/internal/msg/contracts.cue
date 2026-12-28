@@ -206,7 +206,7 @@ package msg
 	none?: bool // "none" is an answer
 	commit?: bool // it names a commit that Git has
 	two?: bool // it says two things, such as a flow and its type: one word is not enough
-	none_if?: #HoldRef @go(NoneIf,type=*HoldRef) // none is an answer only while from defines less than two items of the prefix
+	none_if?: #HoldRef @go(NoneIf,type=*HoldRef) // none is an answer only while from defines less than two items of the prefix: with per for each value of that label, with one none at all
 	fresh?: #Text @go(,type=string) // somebody with a fresh context did it, and got only this: a line "Fresh context: yes, ..." says so
 	bare?: bool // "none" is an answer for an item with no code (#HoldFiles.bare)
 }
@@ -293,6 +293,8 @@ package msg
 	files?: bool // each has a file of its own in the folder from, W3.md
 	below?: #Text        @go(,type=string) // the heading below which it is named
 	later?: #Text        @go(,type=string) // the heading below which a line "W3: <why>" puts it into the backlog instead
+	per?:   #Text        @go(,type=string) // the label of the items that says which of them belong together (none_if)
+	one?:   bool // one item is enough (none_if)
 }
 
 #Trace: {

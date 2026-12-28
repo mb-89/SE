@@ -318,6 +318,35 @@ func TestASkippedStepAsksForNothing(t *testing.T) {
 	ends(t, x, "", "gate-5", "no verdict: gate-5 waits")
 }
 
+// serves: F61.b, F61.i
+// An agent that can start no other one says so with its reason, and goes on: the end of the step warns, and the gate names the part to the person as
+// not met. A part that somebody fresh did is not named, and a no without a reason ends nothing.
+func TestTheGateNamesWhatNobodyFreshDid(t *testing.T) {
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	hold := `holds: [{in: "ch5/a/", sections: [{name: "Walked by", says: "who walked it", fresh: "the scenarios"}, {name: "Checked by", says: "who checked it", fresh: "the decisions"}]}]`
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {`+hold+`, `, 1))
+	x.Env["SE_CHAT"] = "c1"
+	text := func(line string) string {
+		return "## Walked by\n\nThe writer walked all three.\n" + line + "\n\n## Checked by\n\nA subagent checked both.\nFresh context: yes, it got the two decisions.\n"
+	}
+	write("ch5/a/a.md", text("Fresh context: no"))
+	refuses(t, x, "", "5.1", "the line does not say why")
+	write("ch5/a/a.md", text("Fresh context: no, this program can start no other agent."))
+	if code, out, errs := run(x, "", "5.1"); code != 0 || !strings.Contains(out+errs, "nobody with a fresh context did Walked by of 5.1, and the gate of the chapter tells the person so") {
+		t.Errorf("the end of the step does not warn: %d %q %q", code, out, errs)
+	}
+	write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review())
+	delete(x.Env, "SE_CHAT")
+	code, out, errs := run(x, "", "gate-5")
+	if begin := "**Not met.** The process wants somebody with a fresh context here"; code != 0 || !strings.Contains(out, begin) || strings.Index(out, begin) > strings.Index(out, "**What it is.**") ||
+		!strings.Contains(out, `"Walked by". The reason of the agent: this program can start no other agent`) || strings.Contains(out, `"Checked by"`) {
+		t.Errorf("the gate does not name it: %d %q %q", code, out, errs)
+	}
+}
+
 // serves: F61.d, Q9.b, Q20
 // Without the flow tool there is no issue: the person answers in a terminal of their own, and the commit says who and when. A no and no answer
 // pass nothing. A later change leaves the gate passed.

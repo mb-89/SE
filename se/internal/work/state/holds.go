@@ -71,7 +71,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
 			case s.None && isNone(besideLines(body, h.Lines)):
-				if several, err := severalOf(s.NoneIf, f); err != nil {
+				if several, err := severalOf(holds, s.NoneIf, f); err != nil {
 					return nil, err
 				} else if several != "" {
 					out = append(out, fmt.Sprintf("%s says none below %q, and %s: %s", h.In, s.Name, several, s.Says))
@@ -339,12 +339,23 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 	return out, nil
 }
 
-// orNone gives what a part says, with the word none where that is an answer.
-func orNone(l msg.Named) string {
-	if l.None && !strings.Contains(l.Says, "none") {
-		return l.Says + "; or none"
+// orNone gives what a part says, with the word none where that is an answer, and when it is one.
+func orNone(l msg.Named) string { return l.Says + noneSays(l) }
+
+// noneSays is what orNone adds to the words of the part.
+func noneSays(l msg.Named) string {
+	switch r := l.NoneIf; {
+	case !l.None || r == nil && strings.Contains(l.Says, "none"):
+		return ""
+	case r == nil:
+		return "; or none"
+	case r.Per != "":
+		return fmt.Sprintf("; or none, when no two %s<number> of %s have the same %q", r.Prefix, r.From, r.Per)
+	case r.One:
+		return fmt.Sprintf("; or none, when %s has no %s<number>", r.From, r.Prefix)
+	default:
+		return fmt.Sprintf("; or none, when %s has fewer than two %s<number>", r.From, r.Prefix)
 	}
-	return l.Says
 }
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
@@ -354,7 +365,7 @@ func Asks(h msg.Hold) string { return strings.Join(AsksEach(h), "; ") }
 func AsksEach(h msg.Hold) []string {
 	var parts []string
 	for _, s := range h.Sections {
-		parts = append(parts, fmt.Sprintf(`a heading %q: %s%s`, s.Name, orNone(s), freshSays(s)))
+		parts = append(parts, fmt.Sprintf(`a heading %q: %s%s`, s.Name, s.Says+freshSays(s), noneSays(s)))
 	}
 	if h.Files != nil {
 		parts = append(parts, asksFiles(h))
@@ -1169,15 +1180,51 @@ func paragraph(text, name string) string {
 	return out
 }
 
-// severalOf names the items of r where the project has two or more of them; "" for less, and for no r.
-func severalOf(r *msg.HoldRef, f sio.Files) (string, error) {
+// groupEnds is where the value of a label ends, when nobody knows the labels after it.
+var groupEnds = regexp.MustCompile(`[.;|\n]|\s\**[A-Z][\pL -]*\**:`)
+
+// groupOf gives what the value of a label groups by: its number or ID when it begins with one, "C1 Light" as "C1", else its words.
+func groupOf(value string) string {
+	if at := groupEnds.FindStringIndex(value); at != nil {
+		value = value[:at[0]]
+	}
+	parts := strings.Fields(strings.ToLower(strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return ' '
+	}, value)))
+	if len(parts) > 0 && strings.IndexFunc(parts[0], unicode.IsDigit) >= 0 {
+		return parts[0]
+	}
+	return strings.Join(parts, " ")
+}
+
+// severalOf names the items of r where the project has so many of them that none is no answer: two or more, two or more with the same value of the
+// label r.Per, or one; "" for less, and for no r.
+func severalOf(holds []msg.Hold, r *msg.HoldRef, f sio.Files) (string, error) {
 	if r == nil {
 		return "", nil
 	}
 	text, err := textOf(f, r.From)
 	ids := itemIDs(text, r.Prefix)
-	if err != nil || len(ids) < 2 {
+	if err != nil {
 		return "", err
+	}
+	if r.Per != "" {
+		h := msg.Hold{In: r.From, Items: &msg.HoldItems{Prefix: r.Prefix, Labels: []msg.Named{{Name: r.Per}}}}
+		text = fromRows(text, h.Items.Labels)
+		in := map[string][]string{} // the value of the label -> its items
+		for _, id := range ids {
+			v := groupOf(label(itemIn(holds, h, text, id), r.Per, nil))
+			if in[v] = append(in[v], id); v != "" && len(in[v]) == 2 {
+				return r.From + " has " + strings.Join(in[v], " and ") + " with the same " + strconv.Quote(r.Per), nil
+			}
+		}
+		return "", nil
+	}
+	if len(ids) == 0 || len(ids) == 1 && !r.One {
+		return "", nil
 	}
 	return r.From + " has " + strings.Join(ids, ", "), nil
 }

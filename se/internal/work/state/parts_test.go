@@ -76,6 +76,9 @@ func TestTheSameBelowTwoHeadings(t *testing.T) {
 func TestNoPathJumpsToAnElement(t *testing.T) {
 	hold := []msg.Hold{{In: "ch5/fit/", Names: []msg.HoldRef{{Prefix: "F", From: "ch3/f/"}, {Prefix: "Q", From: "ch3/q/"}, {Prefix: "E", From: "ch5/e/"}},
 		Through: &msg.HoldThrough{Section: "The trace", By: []msg.HoldRef{{Prefix: "FN", From: "ch4/fs/"}, {Prefix: "DR", From: "ch4/fs/"}}, Not: msg.HoldRef{Prefix: "E", From: "ch5/e/"}}}}
+	if got, want := Asks(hold[0]), "SE refuses a line that goes straight to E<number> of ch5/e/, but where ch4/fs/ has no FN<number>: there the line names the E<number>"; !strings.Contains(got, want) {
+		t.Errorf("%q lacks %q", got, want)
+	}
 	for name, c := range map[string]struct{ trace, functions, says string }{
 		"through functions and rules": {"- F1: FN2\n- F2, Q1: DR1\nE1 carries FN2.", "- FN2: counts photos\n- DR1: all through the hub\n", ""},
 		"a function and its element":  {"| F1 | FN2 | E1 |\n| F2 | FN2 | E1 |\n| Q1 | DR1 | |", "- FN2: counts photos\n- DR1: all through the hub\n", ""},
@@ -83,6 +86,7 @@ func TestNoPathJumpsToAnElement(t *testing.T) {
 		"reached by nothing":          {"- F1: FN2\n- F2: FN2\nQ1 is hard.\nE1 carries FN2.", "- FN2: counts photos\n", `reaches nothing from Q1 below "The trace"`},
 		"a function that is nowhere":  {"- F1: FN2\n- F2: FN9\n- Q1: FN2, E1", "- FN2: counts photos\n", "reaches nothing from F2"},
 		"no functions, by the rule":   {"F1, F2 and Q1 are rows of the box; E1.", "Skipped: most functions only restate one requirement.\n", ""},
+		"no functions, but one rule":  {"- F1, F2: E1\n- Q1: DR1", "Skipped: most functions only restate one requirement.\n\n- DR1: all through the hub\n", ""},
 	} {
 		f := files.NewFake(files.Rules{})
 		for p, text := range map[string]string{"ch3/f/f.md": "- F1: It counts photos.\n- F2: It opens the exit.\n", "ch3/q/q.md": "- Q1: It starts fast.\n", "ch5/e/e.md": "- E1: the counter\n",

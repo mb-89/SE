@@ -492,6 +492,10 @@ type HoldRef struct {
 	Below string `json:"below,omitzero"`
 
 	Later string `json:"later,omitzero"`
+
+	Per string `json:"per,omitzero"`
+
+	One bool `json:"one,omitzero"`
 }
 
 type Trace struct {

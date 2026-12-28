@@ -78,6 +78,10 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 				a = a.Warn("the report of "+s.ID+" does not say to the person what the chapter says, so their text only says that it ends", "ask the reviewer for the line "+wstate.ShortSay+", then se "+s.ID)
 			}
 		}
+		if parts, _, err := wstate.NotFresh(s.Holds, x.Files); a.Kind == cli.Done && err == nil && len(parts) > 0 {
+			a = a.Warn("nobody with a fresh context did "+strings.Join(parts, ", ")+" of "+s.ID+", and the gate of the chapter tells the person so",
+				"where a subagent can be started after all: let it do that, write what it found, then se "+s.ID)
+		}
 		now, err := state.ReadStatus(x)
 		if a.Kind == cli.Done && err == nil {
 			a = withLate(now, s, a)
