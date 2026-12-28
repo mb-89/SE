@@ -288,7 +288,7 @@ func TestStatusListsTheSpecificationIssues(t *testing.T) {
 		if err != nil || len(tr.Messages) != 1 {
 			t.Fatalf("%s: %v %+v", when, err, tr)
 		}
-		got := slices.Clone(tr.Messages[0].(*msg.Trace).Orphans)
+		got := slices.Concat(tr.Messages[0].(*msg.Trace).Orphans, tr.Messages[0].(*msg.Trace).Bare)
 		slices.Sort(got)
 		if !slices.Equal(got, orphans) {
 			t.Errorf("%s: orphans %v; want %v", when, got, orphans)

@@ -3,6 +3,7 @@ package state
 import (
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strconv"
 	"strings"
@@ -168,6 +169,17 @@ func readChange(f sio.Files, id string) (changeRequest, []byte, cli.Answer, bool
 	c.Enters, c.State, c.Reason = keys["enters"], keys["state"], keys["reason"]
 	c.Changes, c.Idea = List(keys["changes"]), strings.TrimSpace(body)
 	return c, b, cli.Answer{}, true
+}
+
+// ChangedBy gives the items that the file p changes when it is an open change request, else none.
+func ChangedBy(p string, b []byte) []string {
+	if path.Dir(p) != changesDir {
+		return nil
+	}
+	if keys, _ := FrontMatter(b); keys["state"] == "open" {
+		return List(keys["changes"])
+	}
+	return nil
 }
 
 // partOf gives the item and the letter of a part of it: F1 and a for F1.a, "" for any other ID.

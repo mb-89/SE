@@ -27,6 +27,11 @@ func published(t *testing.T, fixture, on string, open ...string) *msg.Trace {
 				n.rests(v.(string), whyServes)
 			}
 		}
+		if l, _ := it.Fields["touches"].([]any); it.Fields["state"] == "open" {
+			for _, v := range l {
+				n.Changes = append(n.Changes, v.(string))
+			}
+		}
 		ns = append(ns, n)
 	}
 	g := newGraph(ns)
@@ -50,6 +55,15 @@ func TestContractWritesExampleF12Has2Suspects(t *testing.T) {
 	got := published(t, "item/f12-with-two-suspects.yaml", "F12", "D4", "T7")
 	if len(got.Suspects["F12"]) != 2 {
 		t.Errorf("then: suspects %v; want F12 with 2", got.Suspects)
+	}
+	kit.Sends(t, got, "trace/f12-has-2-suspects.yaml")
+}
+
+// C2: writes example "the trace after CR-4": the change request has what it changes, and is no suspect.
+func TestContractWritesExampleTheTraceAfterCR4(t *testing.T) {
+	got := published(t, "item/project-with-cr-4-at-chapter-3.yaml", "F3", "F7", "Pump")
+	if len(got.Links["CR-4"]) == 0 {
+		t.Errorf("then: links %v; want CR-4 with at least one", got.Links)
 	}
 	kit.Sends(t, got, "trace/f12-has-2-suspects.yaml")
 }

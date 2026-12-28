@@ -293,7 +293,13 @@ func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.
 				"move the untracked files that "+to.main+" also holds out of the way, then se push"),
 			""
 	}
-	return gate(x, work, to, trailers, untracked)
+	a, id := gate(x, work, to, trailers, untracked)
+	if a.Kind == cli.Done && to.from != "" {
+		if l := checks.RemovedLine(x, to.from, heads(work)); l != "" {
+			a.Result += "\n" + l
+		}
+	}
+	return a, id
 }
 
 // pushDev pushes the checked merge of the work branch to the dev branch.

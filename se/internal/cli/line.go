@@ -627,7 +627,7 @@ func (l Line) status(f string, stdout, stderr io.Writer) int {
 		if err != nil {
 			return refuse(stderr, err)
 		}
-		fmt.Fprint(stdout, counts(s, fs, sel, f, age))
+		fmt.Fprint(stdout, counts(s, fs, sel, f, age, unneeded(p)))
 	}
 	if !v.Provided {
 		fmt.Fprintln(stderr, "se: warning: "+v.Need("").Error()+", so ? marks what is unknown; remedy: se next writes it")
@@ -742,7 +742,7 @@ func shortKind(w string) (string, string, bool) {
 // counts lists the counts the filter selects, one line each: the band's cell (letter and two digits, ?? not known),
 // what it counts, and where to look. Under I, W, E and C come their findings, one line each: the rule, the place, the
 // cause and the remedy (CK3.4). The items of Q, N and S are at the place that the line names.
-func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age string) string {
+func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age string, free []string) string {
 	var b strings.Builder
 	run := filter.NewRunner(sel)
 	for _, k := range kinds() {
@@ -769,7 +769,7 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 				b.WriteString("     not known: no part of SE gave this count\n")
 			case len(list) == 0 && cell == "??":
 				b.WriteString("     not known: no check of the whole tree ran; se check --all runs it\n")
-			case len(list) == 0:
+			case len(list) == 0 && (k.letter != "S" || len(free) == 0):
 				b.WriteString("     no findings\n")
 			}
 			for _, x := range list {
@@ -779,6 +779,9 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 						b.WriteString("       " + part + "\n")
 					}
 				}
+			}
+			if k.letter == "S" && len(free) > 0 {
+				b.WriteString("     no requirement needs any more (se check --trace says why):\n       " + strings.Join(free, "\n       ") + "\n")
 			}
 			continue
 		}
@@ -803,6 +806,21 @@ func noQueue(s *msg.State) string {
 		return "this is a foreign project: SE counts no queue there"
 	}
 	return "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
+}
+
+// unneeded gives what no requirement needs any more, as the trace of the project names it; none where nobody wrote it.
+func unneeded(p sio.HubPort) []string {
+	v, err := p.Read("trace/current")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, m := range v.Messages {
+		if tr, ok := m.(*msg.Trace); ok {
+			out = append(out, tr.Orphans...)
+		}
+	}
+	return out
 }
 
 // specification gives the findings that count under S: those of the rules whose name begins with trace., by ID. The one

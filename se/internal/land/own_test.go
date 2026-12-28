@@ -349,3 +349,21 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 		t.Errorf("the card: %+v, remote %v", a, b.Refs)
 	}
 }
+
+// F37.d: a push says what the work deletes, on the own branch and on the way to the dev branch. It stops nothing.
+func TestPushNamesWhatItDeletes(t *testing.T) {
+	for into, want := range map[string]string{"": "\nthis work deletes 1 thing: a.md; se check --trace says what each was for", "main": "\nthis work deletes 1 thing: a.md; se check --trace says what each was for"} {
+		x, tree, g := world(t)
+		far(t, g)
+		if a := PushWork(x, schema(), ""); a.Kind != cli.Done || strings.Contains(a.Result, "deletes") {
+			t.Fatalf("nothing deleted: %+v", a)
+		}
+		tree.Delete("a.md")
+		if _, err := g.Commit("take a.md out", nil, []string{"a.md"}); err != nil {
+			t.Fatal(err)
+		}
+		if a := PushWork(x, schema(), into); a.Kind != cli.Done || !strings.Contains(a.Result, want) {
+			t.Errorf("into %q: %+v", into, a)
+		}
+	}
+}

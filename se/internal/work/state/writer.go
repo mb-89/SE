@@ -76,7 +76,7 @@ func Counts(v sio.Value) (map[string]any, error) {
 		n := 0
 		for _, m := range v.Messages {
 			if tr, ok := m.(*msg.Trace); ok {
-				n += len(tr.Orphans) + len(tr.Clipped)
+				n += len(tr.Orphans) + len(tr.Bare) + len(tr.Clipped)
 				for _, s := range tr.Suspects {
 					n += len(s)
 				}

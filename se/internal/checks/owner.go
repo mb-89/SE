@@ -432,7 +432,7 @@ func (o *Owner) look() <-chan struct{} {
 		case err != nil:
 		case s.at != looked:
 			err = o.see(g, s)
-		case !slices.Equal(o.lone, o.orphans(g)):
+		case !slices.Equal(o.lone, slices.Concat(traceOf(g, nil, nil).Orphans, o.bare(g))):
 			err = o.publish(g, o.open)
 		}
 		if o.lookErr = err; !all {
@@ -503,38 +503,44 @@ func (o *Owner) see(g *graph, s sight) error {
 	return err
 }
 
-// publish writes the trace g with the open looks, and notes what lacks a link upwards in it. The caller holds o.mu.
+// publish writes the trace g with the open looks, and notes what nothing needs in it and what lacks a link upwards. The caller holds o.mu.
 func (o *Owner) publish(g *graph, open []Look) error {
-	lone := o.orphans(g)
-	err := publishTrace(o.x, g, open, lone)
+	tr := traceOf(g, open, o.bare(g))
+	err := publishTrace(o.x, tr)
 	if err == nil {
-		o.lone = lone
+		o.lone = slices.Concat(tr.Orphans, tr.Bare)
 	}
 	return err
 }
 
-// orphans gives what lacks a link upwards in the files that the owner follows, whose graph is g. The caller holds o.mu.
-func (o *Owner) orphans(g *graph) []string {
+// bare gives what only lacks a link upwards in the files that the owner follows, whose graph is g. The caller holds o.mu.
+func (o *Owner) bare(g *graph) []string {
 	var found []Finding
 	for _, f := range o.files {
 		found = append(found, f.res.Found...)
 	}
 	_, on := level(o.layers(), testRule, "")
-	return orphansOf(g, found, on)
+	return bareOf(g, found, on)
 }
 
-// orphansOf gives what lacks a link upwards, sorted: each file of a finding of trace.nothing in found, and each test of g
-// that names no requirement, while that rule is on. The one finding for all code of a project with no item is advice, and
-// is not in it.
-func orphansOf(g *graph, found []Finding, testsOn bool) []string {
-	out := []string{}
+// bareOf gives what only lacks a link upwards, sorted: each file of a finding of trace.nothing in found, and each test of g
+// that names no requirement, while that rule is on. What nothing needs any more is not in it, nor is a file with such a thing. The one finding
+// for all code of a project with no item is advice, and is not in it.
+func bareOf(g *graph, found []Finding, testsOn bool) []string {
+	out, free := []string{}, map[string]bool{}
+	for _, u := range unneeded(g) {
+		free[u.Node.ID], free[u.Node.Path] = true, true
+	}
 	for _, f := range found {
-		if f.Rule == string(errid.TraceNothing) && f.Remedy != noItem && f.Path != codePath {
+		if !free[f.Path] && f.Rule == string(errid.TraceNothing) && f.Remedy != noItem && f.Path != codePath {
 			out = append(out, f.Path)
 		}
 	}
 	if testsOn {
 		for _, n := range g.bareTests() {
+			if free[n.ID] {
+				continue
+			}
 			out = append(out, n.ID)
 		}
 	}
@@ -542,21 +548,27 @@ func orphansOf(g *graph, found []Finding, testsOn bool) []string {
 	return slices.Compact(out)
 }
 
-// publishTrace writes the trace on the hub (traceOf). The status counts its suspects.
-func publishTrace(x sio.IO, g *graph, open []Look, orphans []string) error {
+// publishTrace writes the trace on the hub (traceOf). The status counts what it names.
+func publishTrace(x sio.IO, tr *msg.Trace) error {
 	p, err := portOf(x)
 	if p == nil || err != nil {
 		return err
 	}
-	return p.Write(TraceName, traceOf(g, open, orphans))
+	return p.Write(TraceName, tr)
 }
 
-// traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, and the files
-// and tests that lack a link upwards.
-func traceOf(g *graph, open []Look, orphans []string) *msg.Trace {
-	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: append([]string{}, orphans...),
+// traceOf gives the trace as it stands on the hub: what each node rests on, the open looks as its suspects, what nothing needs any more as
+// its orphans, and as bare the files and tests that only lack a link upwards. An open change request has the items that it changes as links.
+func traceOf(g *graph, open []Look, bare []string) *msg.Trace {
+	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{}, Bare: bare,
 		Suspects: map[string][]string{}, Clipped: []string{}}
+	for _, u := range unneeded(g) {
+		tr.Orphans = append(tr.Orphans, u.Node.ID)
+	}
 	for i, n := range g.nodes {
+		if len(n.Changes) > 0 {
+			tr.Links[n.ID] = slices.Clone(n.Changes)
+		}
 		for _, e := range g.above[i] {
 			tr.Links[n.ID] = append(tr.Links[n.ID], g.nodes[e.to].ID)
 		}
@@ -789,12 +801,18 @@ func (o *Owner) check(ps []string) error {
 		run = append(run, p)
 	}
 	t.gather(run)
+	of := map[string][]Node{}
+	for p, f := range now {
+		of[p] = f.nodes
+	}
+	t.lookFor(of)
 	for _, p := range run {
 		res, err := t.check("", p, true)
 		if err = errors.Join(err, t.index); err != nil {
 			return err
 		}
 		if f, there := now[p]; there {
+			t.marks(p, t.texts[p], f.nodes)
 			f.res, f.rests = res, t.rests
 			now[p] = f
 		}

@@ -235,6 +235,37 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			t.Fatalf("since the zero time: %d commits %v; want all %d", len(l), err, len(all))
 		}
 	})
+	t.Run("the commits that brought a word into a page or took it out, with these pages alone", func(t *testing.T) {
+		r := make(t)
+		commit := func(name string, files map[string]string) string {
+			var ps []string
+			for p, text := range files {
+				r.write(p, text)
+				ps = append(ps, p)
+			}
+			id, err := r.g.Commit(name, nil, ps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return id
+		}
+		came := commit("came", map[string]string{"docs/r.md": "- R4: the exit opens\n", "exit.py": "# serves: R4\n", "b.md": "b\n"})
+		commit("another line", map[string]string{"docs/r.md": "- R4: the exit opens late\n"})
+		went := commit("went", map[string]string{"docs/r.md": "- R1: a day\n"})
+		l, err := r.g.Naming("HEAD", "R4")
+		if err != nil || len(l) != 2 || l[0].ID != went || l[1].ID != came || !slices.Equal(l[1].Files, []string{"docs/r.md"}) || l[1].Message != "came" {
+			t.Fatalf("%+v %v", l, err)
+		}
+		if l, err = r.g.Naming(came+"..HEAD", "R4"); err != nil || len(l) != 1 || l[0].ID != went {
+			t.Fatalf("a range: %+v %v", l, err)
+		}
+		if l, err = r.g.Naming("HEAD", "R44"); err != nil || len(l) != 0 {
+			t.Fatalf("a word that never was: %+v %v", l, err)
+		}
+		if _, err = r.g.Naming("HEAD", ""); err == nil {
+			t.Fatal("no word: no error")
+		}
+	})
 	t.Run("the newest commits: so many and no more, with their trailers and no files", func(t *testing.T) {
 		r := make(t)
 		for _, n := range []string{"two", "three"} {

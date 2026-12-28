@@ -68,6 +68,7 @@ type project struct {
 	modsRead bool
 	model    []state.Step // the process model; none when it cannot be read
 	read     bool         // model is read
+	ever     *ever        // which IDs the history had
 	some     *bool        // whether the project holds an item; nil while nobody asked
 }
 
@@ -98,7 +99,7 @@ func newRun(x sio.IO) *checkRun {
 }
 
 func newProject() *project {
-	return &project{formats: resolve.BuiltinTable().Formats,
+	return &project{ever: newEver(), formats: resolve.BuiltinTable().Formats,
 		errs: map[string]bool{}, doors: map[string]map[string]map[string]errshape.Door{}}
 }
 

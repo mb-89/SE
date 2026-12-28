@@ -150,6 +150,9 @@ type VersionControl interface {
 	// LogSince is Log for the commits made at since or later: the read stops at the first older one, whatever the
 	// length of the history. The zero time gives them all.
 	LogSince(ref string, since time.Time) ([]Commit, error)
+	// Naming gives the commits of ref and its ancestors, newest first, that changed how often a Markdown file holds the word, each with
+	// these files alone. So the pages that ever had it are found with no read of each.
+	Naming(ref, word string) ([]Commit, error)
 	// Newest gives the newest n commits of ref, newest first, with no files: git reads n commits, whatever the length
 	// of the history. A ref with no commit gives ErrNotFound.
 	Newest(ref string, n int) ([]Commit, error)

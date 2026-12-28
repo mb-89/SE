@@ -172,6 +172,13 @@ func (g git) LogSince(ref string, since time.Time) (r0 []sio.Commit, err error) 
 	return g.VersionControl.LogSince(ref, since)
 }
 
+func (g git) Naming(ref, word string) (r0 []sio.Commit, err error) {
+	if err = g.d.fails("Naming"); err != nil {
+		return
+	}
+	return g.VersionControl.Naming(ref, word)
+}
+
 func (g git) Newest(ref string, n int) (r0 []sio.Commit, err error) {
 	if err = g.d.fails("Newest"); err != nil {
 		return

@@ -139,6 +139,16 @@ How you work in an SE project:
   word. Change what SE names to the text now, also when the person asked for something else, and say so. The next step
   opens when one is done. The push stops while one is open.
 - Where it fits the new text as it is, ask the person. Only their word closes it: `se fits <id> --why "<reason>"`.
+- After you write a change request into its chapter, run `se change suspects <CR>`. It names each chapter or step that the change does not
+  reach. Judge each one. It fits: say so in one line, with the reason. A link is missing: add it, and rework what it reaches. A text of the
+  person would have to change, or you cannot tell: ask the person about that chapter alone.
+- When SE names what no requirement needs any more, `se check --trace` gives the reasons. First look for each ID that is gone: was it renamed
+  or split? Then correct the link. Look also whether other code still uses the file: SE sees only the links. Commit before you remove
+  anything, so that Git keeps it. Remove a whole file only when SE names the file, else the lines of the item or the test. What the person
+  wants to keep gets its link corrected; until then the list stays.
+- Who says yes to a removal: in a project with the flow tool, do it on the branch of the issue that made it so, or in an issue of its own,
+  and put the list that `se check --trace` gives under "this work deletes" into the hand-in, whole, with one question for all. Without the
+  flow tool, show the list in the chat, ask, and remove only what the person agrees to.
 - Keep a correction of the person at once with `se note "<their words>"`: the next retro reads it.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.

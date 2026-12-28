@@ -492,6 +492,40 @@ func (f *Fake) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return slices.DeleteFunc(l, func(c sio.Commit) bool { return c.Date.Before(since) }), err
 }
 
+// Naming: see sio.VersionControl.
+func (f *Fake) Naming(ref, word string) ([]sio.Commit, error) {
+	if word == "" || strings.ContainsAny(word, "\x00\n") {
+		return nil, fmt.Errorf("%q is no word", word)
+	}
+	l, err := f.Log(ref)
+	if err != nil {
+		return nil, err
+	}
+	defer f.lock()()
+	var out []sio.Commit
+	for _, c := range l {
+		from := map[string][]byte{}
+		if ps := f.parents(c.ID); len(ps) > 1 { // git log shows no diff of a merge
+			continue
+		} else if len(ps) == 1 {
+			from = f.graph.commits[ps[0]].tree
+		}
+		to, of := f.graph.commits[c.ID].tree, map[string]bool{}
+		for _, t := range []map[string][]byte{from, to} {
+			for p := range t {
+				if strings.HasSuffix(p, ".md") && bytes.Count(from[p], []byte(word)) != bytes.Count(to[p], []byte(word)) {
+					of[p] = true
+				}
+			}
+		}
+		if len(of) > 0 {
+			c.Files = slices.Sorted(maps.Keys(of))
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
 // Newest gives the newest n commits of Log, with no files.
 func (f *Fake) Newest(ref string, n int) ([]sio.Commit, error) {
 	l, err := f.Log(ref)

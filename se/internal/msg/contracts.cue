@@ -206,6 +206,7 @@ package msg
 	orphans:  [...#Text]             @go(,type=[]string)
 	suspects: {[string]: [...#Text]} @go(,type=map[string][]string)
 	clipped:  [...#Text]             @go(,type=[]string)
+	bare?:    [...#Text]             @go(,type=[]string) // what only lacks a link upwards; orphans has what nothing needs any more
 }
 
 #Result: {

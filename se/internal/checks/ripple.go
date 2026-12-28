@@ -87,13 +87,20 @@ func (t *checkRun) graph() *graph {
 		}
 	}
 	var all []Node
+	of := map[string][]Node{}
 	for _, p := range t.tree() {
 		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
-			all = append(all, nodesOf(p, b, t.needs())...)
+			of[p] = nodesOf(p, b, t.needs())
+			t.texts[p] = b
 		}
+	}
+	t.lookFor(of)
+	for p, ns := range of {
+		t.marks(p, t.texts[p], ns)
+		all = append(all, ns...)
 	}
 	return newGraph(all)
 }
@@ -919,7 +926,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 	}
 	if err == nil {
 		_, on := level(state.Read(x, Settings(), ""), testRule, "")
-		err = publishTrace(x, g, left, orphansOf(g, kept.Findings, on)) // the status counts them: a commit with no file wakes nobody
+		err = publishTrace(x, traceOf(g, left, bareOf(g, kept.Findings, on))) // the status counts them: a commit with no file wakes nobody
 	}
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")

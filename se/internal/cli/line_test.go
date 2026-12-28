@@ -567,6 +567,11 @@ func TestStatusListsTheTraceFindings(t *testing.T) {
 	if out != want {
 		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
+	h.GivenMessages("trace/current", &msg.Trace{Links: map[string][]string{}, Orphans: []string{"D4", "fee.py"}, Suspects: map[string][]string{}, Clipped: []string{}, Bare: []string{"tools/clean.py"}})
+	want += "     no requirement needs any more (se check --trace says why):\n       D4\n       fee.py\n"
+	if _, out, _ = run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "S"); out != want {
+		t.Errorf("with what nothing needs: got\n%s\nwant\n%s", out, want)
+	}
 }
 
 // A count that is not whole says so beside the numbers: work/state gives the words.

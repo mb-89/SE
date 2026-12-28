@@ -369,6 +369,18 @@ func (r *Real) LogSince(ref string, since time.Time) ([]sio.Commit, error) {
 	return r.commits(ref, args...)
 }
 
+// Naming: see sio.VersionControl. One git log -S.
+func (r *Real) Naming(ref, word string) ([]sio.Commit, error) {
+	if word == "" || strings.ContainsAny(word, "\x00\n") {
+		return nil, fmt.Errorf("%q is no word", word)
+	}
+	out, err := r.said(ref, []string{"log", "--format=%x1e" + format, "--name-only", "--no-renames", "-z", "-S" + word}, []string{"--", "*.md"})
+	if err != nil {
+		return nil, err
+	}
+	return commitsIn(out)
+}
+
 // Newest: see sio.VersionControl. One git log -<n>, which reads no tree.
 func (r *Real) Newest(ref string, n int) ([]sio.Commit, error) {
 	if _, err := r.tip(ref); errors.Is(err, errMissing) {
@@ -388,6 +400,11 @@ func (r *Real) commits(ref string, args ...string) ([]sio.Commit, error) {
 	if err != nil {
 		return nil, err
 	}
+	return commitsIn(out)
+}
+
+// commitsIn reads the commits of an answer in the form format, with the names of their files.
+func commitsIn(out string) ([]sio.Commit, error) {
 	var cs []sio.Commit
 	for _, part := range strings.Split(out, "\x1e") {
 		f := strings.Split(part, "\x1f")

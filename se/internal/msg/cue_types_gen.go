@@ -356,6 +356,8 @@ type Trace struct {
 	Suspects map[string][]string `json:"suspects"`
 
 	Clipped []string `json:"clipped"`
+
+	Bare []string `json:"bare,omitzero"`
 }
 
 type Result struct {
