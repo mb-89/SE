@@ -8,6 +8,7 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -705,17 +706,12 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			}
 		}
 		p.Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
-		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
-			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
+		says := ""
+		if slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Person) > 0 }) { // the person decides here, in their own terminal
+			says = "yes\n"
 		}
-		if st, err := state.ReadStatus(x); err == nil && !s.Gate && slices.Contains(st.HandIn, s.ID) { // the person decides here
-			ts, err := outputs.Blessed(x.VCS, s.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := x.VCS.CommitEmpty("the word on "+s.ID, ts); err != nil {
-				t.Fatal(err)
-			}
+		if code, out, errs := run(x, says, s.ID); code != 0 || !strings.Contains(out, "committed") {
+			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
 		if s.Gate {
 			st, err := state.ReadStatus(x)
