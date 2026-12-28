@@ -77,21 +77,30 @@ func TestItemsInTheirForms(t *testing.T) {
 	}
 }
 
-// A line that only speaks of an item defines none: a text can say what becomes of older ones. An output that has a form of its own
-// all through keeps it.
+// A line that only speaks of an item defines none: a text can say what becomes of older ones. Every other line that begins with an
+// ID counts, whatever its form, and one with a result or another label always does.
 func TestWhatDefinesAnItem(t *testing.T) {
 	for text, want := range map[string]string{
 		"- UC10: Ride home.\nUC1 to UC9 stand in SPEC.md.\n":                  "UC10",
 		"UC1 to UC9 stand in SPEC.md.\n\n### UC10 Ride home\n":                "UC10",
 		"- UC10: Ride home.\n- UC3 stays.\n- UC4 stays as it is in SPEC.md\n": "UC10",
 		"- UC10: Ride home.\n\n| UC1, UC2 | stay |\n| UC3-UC5 | go |\n":       "UC10",
-		"- UC10: Ride home.\n- UC1 and UC2 are gone: see the notes.\n":        "UC10",
-		"| UC1 | Ride home |\n| **UC2** | Park |\n":                           "UC1 UC2",
-		"**UC1 Ride home.** At dusk.\n\n- **UC2:** Park.\n":                   "UC1 UC2",
-		"- UC1 (must): Ride home.\n- UC2. Park.\n- UC3 – Charge.\n":           "UC1 UC2 UC3",
-		"- UC1: Ride home.\n- UC2 Park the bike. Main path: stop.\n":          "UC1 UC2",
-		"- UC1 Ride home at dusk\n- UC2 Park the bike\n":                      "UC1 UC2", // a form of its own, all through
-		"> - UC1: Ride home.\n":                                               "UC1",
+		"- UC10: Ride home.\n- UC3–9 stay: see https://example.com\n":         "UC10",
+		"- UC10: Ride home.\n- UC3 stays.\n- Note: ask.\n":                    "UC10",
+		"- UC10: Ride home.\n- UC3 is gone.\n":                                "UC10",
+		"UC1 to UC9 stand in SPEC.md.\n":                                      "UC1", // all that there is: it counted before
+
+		"- UC1: Both.\n- UC2, UC3: Both. Result: fail. Seen: it stops.\n":    "UC1 UC2",
+		"- UC1: Ride home.\n### UC2 and UC3\nResult: fail\n":                 "UC1 UC2",
+		"- UC1: Ride home.\n- UC2 – MP3 files play. Result: fail.\n":         "UC1 UC2",
+		"- UC1: Ride home.\n- UC2 – MP3 files play loud.\n":                  "UC1 UC2",
+		"- UC1: Ride home.\n- UC2 Plays files\n\n  Result: fail.\n":          "UC1 UC2",
+		"- UC1: Ride home.\n- UC2 does not work yet\n":                       "UC1 UC2",
+		"- UC1 The rider goes home\n- UC2 Park\n\n| UC1 | V1 |\n":            "UC1 UC2",
+		"### UC1/V1: Ride home\n### UC2, from V1: Park\n### UC3 to work\n":   "UC1 UC2 UC3",
+		"- UC1: Ride home.\nUC2 -- Park.\nUC3 [V1]: Charge.\n- UC4) Lock.\n": "UC1 UC2 UC3 UC4",
+		"| UC1 | Ride home |\n| **UC2** | Park |\n":                          "UC1 UC2",
+		"**UC1 Ride home.** At dusk.\n\n- **UC2:** Park.\n":                  "UC1 UC2",
 	} {
 		if got := strings.Join(itemIDs(text, "UC"), " "); got != want {
 			t.Errorf("%q: %s; want %s", text, got, want)
@@ -99,6 +108,19 @@ func TestWhatDefinesAnItem(t *testing.T) {
 	}
 	if got := item("- UC1: Ride home.\n- UC3 stays.\n- UC2: Park.\n", "UC", "UC1"); !strings.Contains(got, "UC3 stays") {
 		t.Errorf("the text of UC1: %q", got)
+	}
+}
+
+// A failed result is never passed over, however its line is written.
+func TestAFailedResultIsSeen(t *testing.T) {
+	h := []msg.Hold{{In: "end.md", Items: &msg.HoldItems{Prefix: "R", Says: "the result of its check", Results: true, Labels: []msg.Named{{Name: "Seen", Says: "what you saw"}}}}}
+	for _, l := range []string{"- R2, R3: Both. Result: fail. Seen: it stops at the end.", "### R2 and R3\nResult: fail. Seen: it stops at the end.",
+		"- R2 – MP3 files play. Result: fail. Seen: it stops at the end.", "- R2 Plays files\n\n  Result: fail. Seen: it stops at the end.", "- R2 stays. Result: fail. Seen: it stops at the end."} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("end.md", []byte("- R1: It works. Result: pass. Seen: it ran three times.\n"+l+"\n"))
+		if got, err := Missing(h, f); err != nil || !strings.Contains(strings.Join(got, "\n"), "R2 of end.md failed") {
+			t.Errorf("%q: %v %v", l, got, err)
+		}
 	}
 }
 

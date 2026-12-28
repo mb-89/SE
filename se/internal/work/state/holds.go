@@ -563,56 +563,44 @@ func line(text, name string) string {
 	return ""
 }
 
-// itemStart finds the lines that can define an item of the prefix: those that begin with its ID, whatever marks stand before it.
+// itemStart finds the lines of a text that begin with the ID of an item of the prefix: "- R1: ...", "### R1 ...", "**R1** ...",
+// "| R1 | ...". Each defines the item, but for one that only speaks of it (mention).
 func itemStart(prefix string) *regexp.Regexp {
 	return regexp.MustCompile(`(?m)^[\s>#*|+-]*` + prefix + `([0-9]+)\b`)
 }
 
-// several begins what follows the first ID of a line about more than one item: "UC1 to UC9", "UC1, UC2".
-var several = regexp.MustCompile(`^\**\s*(,|/|&|(to|and|or|bis|und|oder)\b|[-–—]\s*[A-Z]+[0-9])`)
+// becomes begins what a line says of an older item: "- S3 stays." No item is asked to do that.
+var becomes = regexp.MustCompile(`(?i)^\**\s*(stays?|remains?|goes|moves?|moved|unchanged|dropped|removed|((is|are|was|were) (gone|unchanged|dropped|removed|moved|kept|done|out))|stands? in|bleibt|bleiben|entfällt|entfallen|steht in|stehen in)\b`)
 
-// titled begins what follows the ID of an item in a list: a colon, or another sign before its text.
-var titled = regexp.MustCompile(`^\**[ \t]*(\([^)\n]*\))?\**[ \t]*(:|[.–—-][ \t]+\S)`)
+// hasLabel finds a label with its value, "Check: ...", "Result: fail": a line with one is about its own item, whatever else it says.
+var hasLabel = regexp.MustCompile(`(^|[\s.(*|])\p{Lu}\pL+( \pL+)?\**:\**(\s|$)`)
 
-// aLabel is a word before a colon, as "Check: ..." has it: a line that names labels defines an item.
-var aLabel = regexp.MustCompile(`(^|[^\pL])\pL+( \pL+)?\**:`)
-
-// defines says whether a line with these marks before the ID and this text after it defines an item: "- R1: ...", "### R1 ...",
-// "**R1** ..." or "| R1 | ...". A line that only speaks of one does not: "UC1 to UC9 stand in SPEC.md", "- S3 stays.".
-func defines(marks, rest string) bool {
-	marks = strings.TrimSpace(marks[strings.LastIndex(marks, "\n")+1:])
-	line, _, _ := strings.Cut(rest, "\n")
-	switch {
-	case several.MatchString(line):
-		return false
-	case strings.Contains(marks, "#"), strings.Contains(marks, "|"), strings.HasSuffix(marks, "**"):
-		return true
+// mention says whether the line of a text that begins at start, with the number of the item of the prefix at from to to, only
+// speaks of the item: of several ("UC1 to UC9 stand in SPEC.md", "| UC1, UC2 | stay |"), or of what becomes of it ("- S3 stays.").
+func mention(text, prefix string, start, from, to int) bool {
+	marks := text[start : from-len(prefix)]
+	line, below, _ := strings.Cut(text[to:], "\n")
+	own := line
+	heading := strings.Contains(marks[strings.LastIndex(marks, "\n")+1:], "#")
+	for _, l := range strings.Split(below, "\n") { // the lines of its own: those that stand deeper, or all below its heading
+		if t := strings.TrimLeft(l, " \t"); !heading && t == l || heading && strings.HasPrefix(t, "#") {
+			break
+		}
+		own += "\n" + l
 	}
-	return titled.MatchString(line)
+	if hasLabel.MatchString(own) {
+		return false
+	}
+	more := regexp.MustCompile(`^\**\s*((,|/|&|;|、|to|and|or|through|bis|und|oder)\s*\**` + prefix + `[0-9]|[-–—]\s*(` + prefix + `)?[0-9]+\b)`)
+	return more.MatchString(line) || becomes.MatchString(line)
 }
 
 // startsOf gives where the items of the prefix begin in the text, as FindAllStringSubmatchIndex does: the number is the first
-// group. When no line defines one as SE's own outputs do, each line that begins with an ID counts, for an output in a form of its own.
+// group. A text whose every line is a mention keeps them all: it was enough before.
 func startsOf(text, prefix string) [][]int {
 	all := itemStart(prefix).FindAllStringSubmatchIndex(text, -1)
-	var out [][]int
-	sure := false
-	for i, m := range all {
-		marks, rest := text[m[0]:m[2]-len(prefix)], text[m[1]:]
-		if defines(marks, rest) {
-			sure = true
-			out = append(out, m)
-			continue
-		}
-		if i+1 < len(all) {
-			rest = text[m[1]:all[i+1][0]]
-		}
-		rest, _, _ = strings.Cut(rest, "\n\n")
-		if strings.TrimSpace(marks) != "" && !several.MatchString(rest) && aLabel.MatchString(rest) {
-			out = append(out, m)
-		}
-	}
-	if !sure {
+	out := slices.DeleteFunc(slices.Clone(all), func(m []int) bool { return mention(text, prefix, m[0], m[2], m[3]) })
+	if len(out) == 0 {
 		return all
 	}
 	return out
@@ -660,7 +648,8 @@ type begun struct {
 	line, text int
 }
 
-// begins gives the items of the prefixes in the text. Here a line must show that it begins an item (defines), and it must not be a point below an item of another prefix: "Q1 asks
+// begins gives the items of the prefixes in the text. Here a line must show that it begins an item, by a mark (of a list, a
+// heading, a table or bold) or by a colon after the id, and it must not be a point below an item of another prefix: "Q1 asks
 // for." on the second line of the result of F1 begins none, and so does "- Q1 was in the same run." below that result.
 func begins(text string, prefixes []string) []begun {
 	at := regexp.MustCompile(`(?m)^([ \t>]*)([#*|+-][ \t>#*|+-]*)?(` + strings.Join(prefixes, "|") + `)([0-9]+)\b`)
@@ -668,7 +657,8 @@ func begins(text string, prefixes []string) []begun {
 	deep := 0 // how deep the last item stands
 	for _, m := range at.FindAllStringSubmatchIndex(text, -1) {
 		prefix, in := text[m[6]:m[7]], m[3]-m[2]
-		if !defines(text[m[0]:m[6]], text[m[9]:]) || len(out) > 0 && out[len(out)-1].prefix != prefix && in > deep {
+		colon := strings.HasPrefix(strings.TrimLeft(text[m[9]:], "* \t"), ":")
+		if m[4] < 0 && !colon || mention(text, prefix, m[0], m[8], m[9]) || len(out) > 0 && out[len(out)-1].prefix != prefix && in > deep {
 			continue
 		}
 		n, _ := strconv.Atoi(text[m[8]:m[9]])
