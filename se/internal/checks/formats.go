@@ -39,18 +39,24 @@ func noFormat(formats map[string]string, p string, b []byte) []Finding {
 	return []Finding{{Line: 1, Cause: "no format line; " + f + " required", Remedy: "add the format line of " + f + " at the top of " + p}}
 }
 
-// stored gives for each path that chk-104 reads the function that names what is wrong in the file.
-func stored() map[string]func(b []byte) ([]learn.Problem, error) {
-	return map[string]func(b []byte) ([]learn.Problem, error){learn.RaidPath: learn.RaidProblems}
+// stored gives the function that names what is wrong in the file p, for a path that chk-104 reads; nil for any other.
+func stored(p string) func(b []byte) ([]learn.Problem, error) {
+	switch {
+	case p == learn.RaidPath:
+		return learn.RaidProblems
+	case learn.IsEntry(p):
+		return func(b []byte) ([]learn.Problem, error) { return learn.EntryProblems(p, b) }
+	}
+	return nil
 }
 
 // wrongStored is chk-104: each wrong entry of a stored file. A template that SE cannot read is a finding too: the entries of
 // the file are not checked then. A file with no format line is left to chk-038.
 func wrongStored(formats map[string]string, p string, b []byte) []Finding {
-	if len(noFormat(formats, p, b)) > 0 {
+	if !learn.IsEntry(p) && len(noFormat(formats, p, b)) > 0 { // the file of an entry names its template, and no format
 		return nil
 	}
-	ps, err := stored()[p](b)
+	ps, err := stored(p)(b)
 	if err != nil {
 		return []Finding{{Line: 1, Cause: "SE cannot check the entries: " + err.Error(), Remedy: "RUNME setup repair"}}
 	}

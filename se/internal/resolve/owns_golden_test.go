@@ -55,6 +55,7 @@ func TestOwnsKeepsTodaysTable(t *testing.T) {
 		".se/settled/":      "process", // what the settled notes said
 		".se/size.said.txt": "work",    // SE told the project's size
 		".se/scratch/":      "learn",   // the scripts that a session runs once (F54.e)
+		"raid/":             "learn",   // the register of a project that has a file for each entry (PS2.8)
 		"skills/.gitkeep":   "process"} // the folder of a module's skills (PS6.1)
 	for p, l := range old.Owners {
 		want[p] = label[l]

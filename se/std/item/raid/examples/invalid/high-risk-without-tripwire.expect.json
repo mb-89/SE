@@ -1,8 +1,0 @@
-[
-  {
-    "path": "/tripwire",
-    "rule": "doc-103",
-    "observed": "nothing",
-    "allowed": "=~\"\\\\S\""
-  }
-]

@@ -131,8 +131,8 @@ func TestStoredFileAgainstItsTemplate(t *testing.T) {
 		text string
 		want string // "" for no finding
 	}{
-		{head + "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n", "docs/raid.md:7: chk-104 error"},
-		{head + "| R1 | risk | Big | 2 | 5 | a sign |  | person |  |\n", ""},
+		{head + "| R1 | risk | Big | 2 | 9 |  |  | person |  |\n", "docs/raid.md:7: chk-104 error"},
+		{head + "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n", ""},
 		{strings.Replace(head, "format: raid/1", "x: y", 1) + "| R1 | risk |\n", "docs/raid.md:1: chk-038 error"},
 		{strings.Replace(head, "raid/1", "raid/2", 1), "docs/raid.md:1: chk-104 error"},
 		{strings.Replace(head, "raid/1", "\"raid/1\"", 1), "docs/raid.md:1: chk-104 error"},
@@ -147,5 +147,9 @@ func TestStoredFileAgainstItsTemplate(t *testing.T) {
 		if (len(o.Findings) > 0) != (c.want != "") {
 			t.Errorf("open: %+v; want them to follow the file", o.Findings)
 		}
+	}
+	_ = tree.Seed("raid/R3.md", []byte("---\nid: R3\ntype: risk\nprobability: 2\nimpact: 9\n---\n\nBig\n"))
+	if a := Check(x, []string{"raid/R3.md"}); !strings.Contains(a.Result, "raid/R3.md:5: chk-104 error") {
+		t.Errorf("the file of an entry: %+v", a)
 	}
 }

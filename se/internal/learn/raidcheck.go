@@ -70,9 +70,6 @@ func refusedRaid(e entry, errs []sedoc.Error) cli.Answer {
 	switch {
 	case at(true, "/probability", "/impact"):
 		return cli.Refuse(errid.LearnRaidEntry, "a risk needs its probability and impact (--p, --i)", raidUsage)
-	case at(true, "/tripwire"):
-		return cli.Refuse(errid.LearnRaidEntry, fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
-			`add --tripwire "<the sign that it comes true>"`)
 	}
 	return cli.Refuse(errid.LearnRaidEntry, "the entry has a wrong field: "+errs[0].Path+" is "+errs[0].Observed, raidUsage)
 }
@@ -81,10 +78,24 @@ func refusedRaid(e entry, errs []sedoc.Error) cli.Answer {
 var closes = regexp.MustCompile(`^\s*[-*]\s+(\S+) closed\b`)
 
 // closedLine is a line of the closed entries: "- R46 closed 2026-12-09 by person: <why>".
-var closedLine = regexp.MustCompile(`^- (\S+) closed (\d{4}-\d{2}-\d{2}) by (\S.*?):(?:\s+(.*))?$`)
+var closedLine = regexp.MustCompile(`^- (\S+) (?:closed|accepted) (\d{4}-\d{2}-\d{2}) by (\S.*?):(?:\s+(.*))?$`)
 
 // ruleLine is the line between the head of a table and its rows.
 var ruleLine = regexp.MustCompile(`^\|(\s*:?-+:?\s*\|)+$`)
+
+// closing is a line of the closed or of the accepted entries.
+type closing struct {
+	id, why   string
+	line, end int  // its first and its last line
+	accepted  bool // it stays in force
+}
+
+func (c closing) word() string {
+	if c.accepted {
+		return "accepted"
+	}
+	return "closed"
+}
 
 // RaidProblems gives what is wrong in the register b, by line: a row that its template does not allow, and what only the
 // register can say. A file whose format SE does not read gives one problem, for none of its entries counts.
@@ -104,12 +115,9 @@ func RaidProblems(b []byte) ([]Problem, error) {
 		line int
 	}
 	var rows []row
-	type closing struct {
-		id, why   string
-		line, end int // its first and its last line
-	}
 	var closings []closing
-	unread := map[string]bool{}                     // the IDs of the rows with another number of cells
+	unread := map[string]bool{} // the IDs of the rows with another number of cells
+	inAccepted := false
 	inClosed, inTable, other := false, false, false // other: a table that is not the register
 	width := 0                                      // the columns of the head of the register; 0: no head yet
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
@@ -117,6 +125,9 @@ func RaidProblems(b []byte) ([]Problem, error) {
 		n, l := i+1, strings.TrimSpace(raw)
 		if strings.HasPrefix(raw, "## ") {
 			inClosed, inTable = isClosedHead(raw), false
+			if inAccepted = strings.TrimSpace(raw) == acceptedHead; inAccepted {
+				inClosed = true
+			}
 			continue
 		}
 		if inClosed {
@@ -125,11 +136,15 @@ func RaidProblems(b []byte) ([]Problem, error) {
 			case l == "":
 			case m == nil && last >= 0 && closings[last].end == n-1 && strings.HasPrefix(raw, "  "): // the reason goes on
 				closings[last].why, closings[last].end = strings.TrimSpace(closings[last].why+" "+l), n
-			case m == nil || !isDay(m[2]):
-				add(n, "the line of a closed entry is not \"- <id> closed <YYYY-MM-DD> by <who>: <why>\", with a real day: "+short(l),
-					"write it in that form, or take it out and run se raid close <id> --reason \"<why>\"")
+			case m == nil || !isDay(m[2]) || strings.HasPrefix(l, "- "+m[1]+" accepted") != inAccepted:
+				word, act := "closed", "close"
+				if inAccepted {
+					word, act = "accepted", "accept"
+				}
+				add(n, "the line of "+map[bool]string{true: "an accepted", false: "a closed"}[inAccepted]+" entry is not \"- <id> "+word+" <YYYY-MM-DD> by <who>: <why>\", with a real day: "+short(l),
+					"write it in that form, or take it out and run se raid "+act+" <id> --reason \"<why>\"")
 			default:
-				closings = append(closings, closing{m[1], strings.TrimSpace(m[4]), n, n})
+				closings = append(closings, closing{m[1], strings.TrimSpace(m[4]), n, n, inAccepted})
 			}
 			continue
 		}
@@ -176,23 +191,37 @@ func RaidProblems(b []byte) ([]Problem, error) {
 	state := map[string]string{}
 	for _, c := range closings {
 		if !unread[c.id] && !slices.ContainsFunc(rows, func(r row) bool { return r.entry[0] == c.id }) {
-			add(c.line, "the entry "+c.id+" is closed, and the register has no row "+c.id, "correct the ID, or take the line out")
+			add(c.line, "the entry "+c.id+" is "+c.word()+", and the register has no row "+c.id, "correct the ID, or take the line out")
 		}
 		if c.why == "" {
-			add(c.line, "the entry "+c.id+" is closed with no reason", "write the reason after the colon")
+			add(c.line, "the entry "+c.id+" is "+c.word()+" with no reason", "write the reason after the colon")
 		}
-		state[c.id] = "closed: " + cmp.Or(c.why, "?")
+		switch m := livesOn.FindStringSubmatch(c.why); {
+		case c.accepted && state[c.id] != "": // it was closed later
+		case c.accepted:
+			state[c.id] = "accepted"
+		case m != nil:
+			if !slices.ContainsFunc(rows, func(r row) bool { return r.entry[0] == m[2] }) {
+				add(c.line, "the entry "+c.id+" is "+m[1]+" "+m[2]+", and the register has no row "+m[2], "correct the ID")
+			}
+			state[c.id] = m[1] + " " + m[2]
+		default:
+			state[c.id] = "closed: " + cmp.Or(c.why, "?")
+		}
 	}
 	first := map[string]int{}
 	for _, r := range rows {
 		id, kind := r.entry[0], r.entry[1]
 		name := "the entry " + cmp.Or(id, "with no ID")
 		if prefix(kind) == "" {
-			add(r.line, name+" has the type "+strconv.Quote(kind)+", which the register does not have", "use risk, assumption, issue or dependency")
+			add(r.line, name+" has the type "+strconv.Quote(kind)+", which the register does not have", "use "+strings.Join(kinds(), ", "))
 			r.entry[0], r.entry[1] = "", "issue" // the type with no rule of its own: the other cells are read all the same
-		} else if num, ok := strings.CutPrefix(id, prefix(kind)); !ok || !allDigits(num) {
+		} else if _, ok := numberOf(id, kind); !ok {
 			add(r.line, name+" is no "+prefix(kind)+" and a number, as the ID of a "+kind+" is", "give it the next free ID that starts with "+prefix(kind))
 			r.entry[0] = ""
+		}
+		if kind == "debt" && r.entry[2] != "" && !repays(r.entry[2]) {
+			add(r.line, name+" is a debt and does not name its repayment", "write \"Repayment: <how and when>\" into the column entry")
 		}
 		if at := first[id]; id != "" && at > 0 {
 			add(r.line, fmt.Sprintf("the ID %s stands on line %d too", id, at), "give one of the two the next free ID")
@@ -208,8 +237,6 @@ func RaidProblems(b []byte) ([]Problem, error) {
 			switch {
 			case column == "entry":
 				cause, remedy = name+" has no text", "write what it is into the column entry"
-			case e.Rule == sedoc.RuleMissing && column == "tripwire":
-				cause, remedy = fmt.Sprintf("%s is a risk with impact %d or more and has no tripwire", name, highImpact), "write the sign that it comes true into the column tripwire"
 			case e.Rule == sedoc.RuleMissing:
 				cause, remedy = name+" is a risk with no "+column, "write a whole number from 1 to 5 into the column "+column
 			case column == "probability" || column == "impact":

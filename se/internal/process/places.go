@@ -22,13 +22,14 @@ const OutputsKey = "process.outputs"
 
 // records are the places in docs/ where SE keeps what it writes itself: no output of a step.
 func records() []string {
-	return []string{"docs/changes/", "docs/decisions/", "docs/manifest.md", "docs/raid.md", "docs/retros/", "docs/scripts/"}
+	return []string{"docs/changes/", "docs/decisions/", "docs/manifest.md", "docs/raid.md", "docs/retros/", "docs/scripts/", "raid/"}
 }
 
 // InstalledFor gives the installed process as the project of f and g has it, with its places for the outputs. A
 // place that cannot be is a warning at se.yaml, and that step keeps the usual one: the work goes on.
 func InstalledFor(f sio.Files, g wstate.Git) (*Model, []msg.Finding) {
 	m, fs := Installed()
+	m.call(nameSet(f))
 	if hasError(fs) {
 		return m, fs
 	}
@@ -180,7 +181,11 @@ func (m *Model) place(set string) (out []msg.Finding) {
 			h.In, h.Command = put(h.In), put(h.Command)
 			h.Names = slices.Clone(h.Names)
 			for k := range h.Names {
-				h.Names[k].From = put(h.Names[k].From)
+				h.Names[k].From, h.Names[k].Also = put(h.Names[k].From), put(h.Names[k].Also)
+			}
+			h.Titles = slices.Clone(h.Titles)
+			for k := range h.Titles {
+				h.Titles[k].From, h.Titles[k].Also = put(h.Titles[k].From), put(h.Titles[k].Also)
 			}
 		}
 	}

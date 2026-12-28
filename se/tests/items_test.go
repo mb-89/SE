@@ -74,7 +74,7 @@ func TestTheRequirementsAreItems(t *testing.T) { itemsIn(t, "requirements", "ite
 //
 // Serves: F44.c, F44.d, F22.c
 func TestTheRaidEntriesAreItems(t *testing.T) {
-	entries := itemsIn(t, "raid", "item/raid", map[string]string{"R1": "/tripwire", "R2": "/tripwire"}) // the person has given none yet
+	entries := itemsIn(t, "raid", "item/raid", nil)
 	for name, m := range entries {
 		state, _ := m["state"].(string)
 		if into, ok := strings.CutPrefix(state, "merged into "); ok && entries[into] == nil {

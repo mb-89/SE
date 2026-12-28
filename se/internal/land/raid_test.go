@@ -13,7 +13,7 @@ import (
 const (
 	raidHead = "---\nformat: raid/1\n---\n\n# RAID register\n\n| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
 	raidGood = "| I1 | issue | Gap |  |  |  |  | person |  |\n"
-	raidOld  = "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n"
+	raidOld  = "| R1 | risk | Big | 2 | 9 |  |  | person |  |\n"
 	raidNew  = "| R2 | risk | Late | 2 | high |  |  | person |  |\n"
 )
 
@@ -51,20 +51,20 @@ func TestPushAndAWrongRisk(t *testing.T) {
 	}
 }
 
-// PS2.8 (F44.d): a wrong entry stops a release, also an old one that a push let through. With the sign written, the release
+// PS2.8 (F44.d): a wrong entry stops a release, also an old one that a push let through. With a right number, the release
 // goes on.
 func TestReleaseAndAWrongRisk(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	putRaid(t, tree, g, raidOld)
 	a, out := release(x, "y\n")
 	if a.Kind != cli.Refusal || strings.Contains(out, "Push and tag?") || !strings.Contains(a.Note.Cause, "docs/raid.md:9") ||
-		!strings.Contains(a.Note.Cause, "R1 is a risk with impact 4 or more and has no tripwire") {
+		!strings.Contains(a.Note.Cause, "the entry R1: the column impact is 9") {
 		t.Errorf("%+v %q; want a refusal that names R1", a, out)
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 {
 		t.Errorf("tags %v; want none", tags)
 	}
-	putRaid(t, tree, g, strings.Replace(raidOld, "| 5 |  |", "| 5 | the sign |", 1))
+	putRaid(t, tree, g, strings.Replace(raidOld, "| 9 |", "| 5 |", 1))
 	if a, out := release(x, "y\n"); strings.Contains(a.Note.Cause, "docs/raid.md") || !strings.Contains(out, "Push and tag?") {
 		t.Errorf("%+v %q; want no word of the register, and the question", a, out)
 	}
