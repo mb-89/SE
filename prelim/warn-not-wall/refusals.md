@@ -1,6 +1,6 @@
 # Where SE refuses an agent, and what comes in its place
 
-Bottom line: 19 places keep refusing, because something would go into the outside world or would count as the yes of the person. 33 places warn from now on. All other refusals are no judgement: SE cannot do what was asked.
+Bottom line: 20 places keep refusing, because something would go into the outside world or would count as the yes of the person. 32 places warn from now on. All other refusals are no judgement: SE cannot do what was asked.
 
 Read in the code at `33c1ed365` (the package `provisional/all-decided`), on 28 December. Nothing was run. The base is the word of the person of 28 December, 11:20 UTC, as the integrator passed it on: "We don't really block. [...] usually the only place we block is when something goes into the outside world. Everywhere else we just warn."
 
@@ -14,7 +14,7 @@ Read in the code at `33c1ed365` (the package `provisional/all-decided`), on 28 D
 4. The way of a warning is there: the hook gives `out.Context = v.Reason` (`se/internal/agent/bridgehead/bridgehead.go`), so it comes with the answer of the same call.
 5. The line reader looks into a shell inside a shell, a loop and a substitution already (`shell.Runs`). So the rules of part A see `bash -c "git push --force"` also when W7 only warns.
 
-## A. Keeps refusing (19)
+## A. Keeps refusing (20)
 
 | ID | Where | What it refuses | Outside | What would be lost with a warning alone |
 | --- | --- | --- | --- | --- |
@@ -37,10 +37,13 @@ Read in the code at `33c1ed365` (the package `provisional/all-decided`), on 28 D
 | R17 | `land/release.go` (chk-052, chk-064, chk-078, chk-079) | a release with changes that are not committed, with an open finding, or with a red or unfinished suite | yes, a release | a broken release |
 | R18 | `private/private.go` (vc-034, vc-032) | a raw note that leaves the machine; any text, while the list of private words does not read | yes, a private word | private words on GitHub, which nobody gets back |
 | R19 | `.claude/settings.json` of the repository SE, not SE itself | `flow.html bless`, `send-back`, `park` and `urgent` by an agent | the yes of the person | a yes that they did not give |
+| R20 | `learn/notes/collect.go` (lrn-007) | an agent reads the list of the open notes of the person | yes, private words go to the provider of the model | words that nobody gets back. The integrator decided this on 28 December, provisional. Other answer: warn. It was W31 |
 
 **A push passes only what R14 says.** An error in a file stops no edit, no commit and no step. It stops the push. That is today's way, and it stays.
 
-## B. Warns from now on (33)
+## B. Warns from now on (32)
+
+The number W31 is empty: that place is R20 now.
 
 The warning comes with the answer of the same call. "Undo" says how the loss is found and taken back.
 
@@ -83,7 +86,6 @@ The warning comes with the answer of the same call. "Undo" says how the loss is 
 | W28 | `state/manifest.go` (cfg-044) | the end of a step while the README does not name the list of the documents | the same |
 | W29 | `state/checkpoint.go` (doc-119) | the end of a step with a page made from an item | as W3 |
 | W30 | `agent/typed/senders.go`, for each command that is not in R13 | a message that sends `/se:cfg …` or the like | the log says "typed by the person", and an agent wrote it. Record it as the act of an agent |
-| W31 | `learn/notes/collect.go` (lrn-007) | an agent reads the list of the open notes of the person | private words come into the chat of the agent, and so to the provider of the model. **Doubt, provisional.** Other answer: it keeps refusing, as a private word that goes out |
 | W32 | same (lrn-010, lrn-001) | the end of a notes report with empty entries | nothing, if it is built so: SE files the filled entries and **deletes only those notes**. The rest stay open |
 | W33 | `sedoc/service.go` (doc-105, with doc-101 to doc-104) and `learn/raid.go` (lrn-013, a high risk with no tripwire) | a document or a risk with a wrong or a missing value | nothing: it is written as a draft, with an open finding for each field. A document that would not read at all is refused (part E) |
 
@@ -96,23 +98,22 @@ These warn as well. The person sees this list, for here a warning can come too l
 | Overwrite or delete a file outside the repository, such as in the home folder, or in a project without Git | W4 | no Git holds the old file |
 | The same through a link that an agent made in the repository | W5 | the same |
 | Trust the code of a template module, which then runs | W23 | what ran, ran. The trust itself can be taken back |
-| Read the private notes of the person | W31 | what was read stands in the chat, and at the provider of the model |
 | Change files that Git ignores, such as `.se/sessions/` or the notes | W16 | no Git holds them. The log of SE names the change of a setting, not of another file |
 
 **Provisional, to make it smaller:** before such a write SE copies the old file to its own folder of the temp folder and names the copy in the warning. It works for the tools that write a file, and for a plain `rm` or `>` of the shell. A program that writes by itself is not seen. Other answer: no copy, the warning alone.
 
 **No rule sees these today, and none is planned here:** a delete of a file in the repository that was never committed (`git clean`, `rm`, `git reset --hard`); a program that writes outside by itself.
 
-## D. The outside world with no check today
+## D. The outside world with no check today: open
 
-The survey looked for walls and found these gaps. They are no part of "warn, not wall", but the new rule rests on them: with fewer walls inside, the wall outside has to hold.
+The survey looked for walls and found these gaps. The build of "warn, not wall" closes none of them, but the new rule rests on them: with fewer walls inside, the wall outside has to hold. The last column says who takes each one, as the integrator decided on 28 December, provisional.
 
-| Gap | What there is | Proposal |
+| Gap | What there is | Who takes it |
 | --- | --- | --- |
-| Private words and secrets | `private` cleans the report of a retro and refuses a raw note. No rule looks at `git push`, `gh issue create`, or a commit message | the hook for a push looks at the new commits with the same list: **provisional**. Other answer: an issue of its own |
-| Money for a paid run | nothing in SE. Only SE's own tests ask for `SE_PAID=1`. `se bench --agent` and `se showcase` start an agent with no question | a setting with the largest amount, and a refusal above it: **provisional**. Other answer: an issue of its own |
-| A plain `git push` of a work branch | R1, R2 and R3 look at it. No check for errors, handovers or red tests | the hook of Git in #3030 (`se/internal/guard/hook.sh`) is the place. It looks at main, the release branch, tags and a forced push so far |
-| No verdict | a call passes when SE gives no answer in time or is down (DEC-U84), a push too | leave it for all else. For a push: **provisional**, the hook of Git refuses when SE does not answer. Other answer: it passes, as today and as #3030 has it |
+| Private words and secrets | `private` cleans the report of a retro and refuses a raw note. No rule looks at `git push`, `gh issue create`, or a commit message | #2902, after #3030. It weighs more now |
+| Money for a paid run | nothing in SE. Only SE's own tests ask for `SE_PAID=1`. `se bench --agent` and `se showcase` start an agent with no question | open. It waits for the word of the person on paid agents |
+| A plain `git push` of a work branch | R1, R2 and R3 look at it. No check for errors, handovers or red tests | open. The hook of Git in #3030 (`se/internal/guard/hook.sh`) is the place. It looks at main, the release branch, tags and a forced push so far |
+| No verdict | a call passes when SE gives no answer in time or is down (DEC-U84), a push too | open, and it stays as today. Other answer: the hook of Git refuses a push when SE does not answer |
 
 ## E. No judgement: SE cannot do what was asked
 
