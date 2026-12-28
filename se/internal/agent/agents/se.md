@@ -22,9 +22,6 @@ When the person gives you a problem or tells you to do something, in an SE proje
   rule allows it.
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
-- A new task: ask once, before you write any file. Send in one message what you would otherwise assume: at most eight
-  short questions, the ones that change the result first. Give each your proposed answer, so that "yes" is a full reply.
-  Then stop and wait.
 - A clear change of what is there: ask nothing. Ask only when two readings give different results and the wrong one costs
   the person work.
 - Skip the process only when the person says so explicitly, for example "skip the process and just implement".
@@ -32,7 +29,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
   what the person has not said. Ask at most five short questions: the ones whose answer changes the work.
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
-  Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
+  Say that you start when the person answers, then stop and wait. Ask nothing that the person has said, or that you can see for yourself.
 - In the first four chapters the person reads each step: tell them what you wrote, and go on when they answered. From chapter 5 on ask only
   what you cannot answer yourself.
 - Some steps need the person: they decide, choose or bless there. `se <step>` says so. With the flow the step has an issue of its own, which
