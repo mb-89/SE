@@ -1,0 +1,15 @@
+Provisional VC2.9 #3030
+
+What the person sees: Git itself judges a commit, a merge and a push of an agent, where they happen, so a forbidden one does not slip through in another form, and a harmless line is no longer refused for its words.
+
+It brings the repairs that this work was built on too: a text that you wrote outlives each writer of SE; a chat setting stays after a restart; a stuck or crashed part of SE comes back, and no question waits for it; a release stops when its settings do not read, when a check gave no answer, or when it would lack the newest work; in a folder above several projects a command works on the project of its file, or asks which.
+
+Provisional decisions:
+- the hooks of Git judge the act; instead of SE reading each line for it; why: a line can be written in endless ways, and the act is always the same
+- a call waits for its check, and a line that is too long to read is refused; instead of being let through; why: a forbidden command could hide in it
+- a repository with hooks of its own keeps them, and there SE judges the words of the line as before; instead of taking the place of those hooks; why: they are yours
+
+Theme What SE stops and what it warns of: VC2.9
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

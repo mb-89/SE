@@ -1,0 +1,13 @@
+Provisional PLACE1: your stories stand where you like
+
+What the person sees: your stories and your requirements stand where you like. One line in the settings of the project names the folder, the file, or a heading in a file, and each step asks and reads there.
+
+Provisional decisions:
+- a wrong place gives a warning, and the usual place holds; instead of a stop; why: SE warns and does not block
+- a step whose place you change is open until its text stands there; instead of SE moving your files; why: SE does not touch your documents unasked
+- one line in the settings of the project names the places; instead of a mark at the top of each document; why: SE finds them with no search, and you see all in one place
+
+Theme The way through the chapters: PLACE1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

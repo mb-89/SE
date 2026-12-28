@@ -1,0 +1,13 @@
+Provisional PUSH1: a push goes to your own branch, also beside the flow
+
+What the person sees: a push sends only the branch you are on, also in a project where issues steer the work. Work goes into the main branch only when you or your agent name it: "se push --into main".
+
+Provisional decisions:
+- a push into main is asked for with the words "se push --into main"; instead of a question each time; why: a question stops an agent that works alone
+- an open error also stops the push of your own branch; instead of a warning there; why: you learn of it early, and a project of the flow does the same
+- where issues steer the work, the main branch and the release branch stay closed for a push, also with "--into"; instead of opening them with the rest; why: only the merge after your yes writes the main branch there
+
+Theme Pushes and releases: PUSH1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

@@ -1,0 +1,13 @@
+Provisional WALK4
+
+What the person sees: SE tells you when a text names an item that does not exist, and after a change it asks whether the next text still holds, instead of asking for it anew.
+
+Provisional decisions:
+- a name that nothing has gives a warning at the end of the step; instead of stopping the step; why: such a name can also be a word of the project itself
+- a step whose text stands, and where only something before it changed, offers both ways: it still holds, or change it; instead of "write it"; why: the text is there already
+- the names are looked for in the documents alone; instead of in the code too; why: in code the same letters can be the name of anything
+
+Theme The way through the chapters: WALK4
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

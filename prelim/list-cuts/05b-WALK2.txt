@@ -1,0 +1,13 @@
+Provisional WALK2
+
+What the person sees: a step that runs tests takes your test command as you wrote it, and "the tests are red" means that a test failed, not that the command was wrong.
+
+Provisional decisions:
+- where SE cannot see whether a test ran, as with a tool that it does not know, the step ends with a warning that shows the last lines; instead of a refusal; why: SE cannot know every test tool, and the work should go on
+- a command that is called wrongly ends no step; instead of counting as red; why: in the walk a usage text passed for four failed tests
+- a step that you mark as done runs its tests again; instead of taking your word; why: "it holds" was accepted for tests that had never run
+
+Theme The way through the chapters: WALK2
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ
