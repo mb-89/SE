@@ -128,6 +128,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		}
 		formless = err // the step takes a file of any form
 	}
+	if formless != nil || !state.ToForm(x.Files, s) {
+		s.Form = "" // the step goes on with a text, and says what it must hold
+	}
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
 	lines = append(lines, state.Way(x, s)...)
 	if b := brief(x, s, len(waiting) > 0); b != "" { // it goes to the reviewer as it is, so it comes last
@@ -135,7 +138,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	a := cli.Result(strings.Join(slices.Insert(lines, 1, s.Do()[1:]...), "\n"))
 	if formless != nil {
-		return a.Warn("cannot make the file of the step from the form "+s.Form+" ("+formless.Error()+")", "write the file by hand, or run se "+s.ID+" again")
+		return a.Warn("cannot make the file of the step from its form ("+formless.Error()+")", "write the file by hand, or run se "+s.ID+" again")
 	}
 	return a
 }
