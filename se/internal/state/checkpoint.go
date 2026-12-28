@@ -296,9 +296,6 @@ func after(x sio.IO) []string {
 		return out
 	}
 	var out []string
-	if g := Grown(x.Files, st); g != "" {
-		out = append(out, g)
-	}
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
 	}

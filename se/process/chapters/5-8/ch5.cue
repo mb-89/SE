@@ -1,10 +1,10 @@
-// Chapter 5, Architecture: the steps to the gate (the board, PS1.4). Steps 5.1 and on carry the board's
-// step models, row by row. Gate preparation and the gate come with the gate steps (PS5.1).
+// Chapter 5, Architecture: the steps to the gate.
+// Gate preparation and the gate come with the gate steps (PS5.1).
 package model
 
 uses: [=~"^5\\."]: tags: "chapter-5": true
 
-// What the gate of the chapter passes on, line by line from the board. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on, line by line. Gate preparation and the gate ask for each.
 passes: "5": [
 	"every step above has its outputs",
 	"each guessed mark that can flip the winner was spiked, or the skip has a reason. The same holds for each feasibility doubt of a candidate that can win",

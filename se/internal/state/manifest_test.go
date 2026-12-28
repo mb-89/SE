@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/testkit/ownsteps"
 )
 
 // Story 8: each end of a step keeps the list of the documents: those of the steps in their order, then the others. A line
@@ -12,8 +13,8 @@ import (
 func TestTheManifestListsEachDocument(t *testing.T) {
 	x, tree, g := project(t, "work")
 	tree.Delete("se.yaml")
-	_ = tree.Seed("se.yaml", []byte("project: {}\nprocess:\n  size: small\n"))
-	tree.Delete("process/steps.cue")
+	_ = tree.Seed("se.yaml", []byte("project: {}\n"))
+	_ = tree.Seed(ownsteps.Path, []byte(ownsteps.CUE))
 	if _, err := g.CommitAll("small", false); err != nil {
 		t.Fatal(err)
 	}

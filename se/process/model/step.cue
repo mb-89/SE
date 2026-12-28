@@ -26,7 +26,7 @@ package model
 	// What the outputs must say. The step is green only when they say it; else a finding names what is missing.
 	// "{}" and "x" say nothing.
 	holds: [...#Hold]
-	// The step model of the board (PS1.3): how to do the step. Its rows are the use's values, not its definition.
+	// The step model (PS1.3): how to do the step. Its rows are the use's values, not its definition.
 	model?: #StepModel
 }
 
