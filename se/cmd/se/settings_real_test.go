@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"se/internal/testkit/ownsteps"
 )
 
 // SE_REAL=1: se check right after an edit of se.yaml by hand goes by the new setting, each time.
@@ -27,6 +30,7 @@ func TestRealACheckSeesTheSettingOfNow(t *testing.T) {
 	level := func(l string) {
 		put("se.yaml", "project:\n  name: proj\ncomponents: {se: {config: {checks: {rule.chk-001.level: "+l+"}}}}\n")
 	}
+	put(ownsteps.Path, ownsteps.CUE)
 	put("docs/need.md", "# Need\n\n## Checks\n\n- R1: It holds the pressure. Check: look whether the rig holds the pressure.\n")
 	level("warning")
 	r.commit()
@@ -43,22 +47,30 @@ func TestRealACheckSeesTheSettingOfNow(t *testing.T) {
 	}
 }
 
-// PS1.4 (SE_REAL=1): a person sets the full process while the daemon runs. Then se next proposes a step of the
-// chapters, and se <step> tells what the steps of chapters 5 to 7 need, each with its inputs.
+// PS1.4 (SE_REAL=1): a person takes the process of their own out while the daemon runs. Then se next proposes a step of the
+// chapters, se <step> tells what a step of chapter 1 needs, and each step behind gate-1 says that it waits for it.
 func TestRealTheChaptersAreTheProcess(t *testing.T) {
 	r := newFaultRig(t)
+	own := filepath.Join(r.proj, filepath.FromSlash(ownsteps.Path))
+	if err := errors.Join(os.MkdirAll(filepath.Dir(own), 0o700), os.WriteFile(own, []byte(ownsteps.CUE), 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	r.commit()
 	if got := r.run("next"); !strings.Contains(got, "need") {
-		t.Fatalf("se next of a new project: %q; want the step need", got)
+		t.Fatalf("se next of a project with its own process: %q; want the step need", got)
 	}
-	y := "project:\n  name: proj\n"
-	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte(y), 0o600); err != nil {
+	if err := os.Remove(own); err != nil {
 		t.Fatal(err)
 	}
 	r.until("se next proposes the kickoff of chapter 1", 10*time.Second, func() bool { return strings.HasPrefix(r.run("next"), "next: 1.0") })
-	for step, input := range map[string]string{"5.1": "ch4/decision-criteria/", "6.1": "ch6/kickoff/", "7.1": "ch6/work-plan/"} {
+	for step, input := range map[string]string{"1.1": "ch1/kickoff/", "1.10": "ch1/pitch/"} {
 		if got := r.run(step); !strings.HasPrefix(got, step+" ") || !strings.Contains(got, input) {
 			t.Errorf("se %s: %q; want the step with its input %s", step, got, input)
+		}
+	}
+	for _, step := range []string{"2.0", "5.1", "6.1", "7.1"} {
+		if got := r.run(step); !strings.Contains(got, "gate-1 has not passed") || !strings.Contains(got, step+" waits") {
+			t.Errorf("se %s: %q; want that it waits for gate-1", step, got)
 		}
 	}
 }
