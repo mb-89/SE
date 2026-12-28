@@ -102,3 +102,18 @@ By weight:
 7. **Repaired there too: 1.10 called steps "out of date" that `se state` calls "unknown",** and told to end each one. After `se step done 1.5` alone the other four were green.
 
 What went well: each end came after one try but for 1.4; one late change cost one `se step done`; the text for the person at gate 1 was short and clear.
+
+### Chapters 2 to 7 of the same timer, by their ends alone
+
+Each step got a short output, and the check at the end of the step said what it lacks. No gate was passed and no yes was given, so waiting, gates and the part of the person are not tried. The program has real code, and its two tests pass. Chapters 2 and 3 passed at once but for one table. 7.3 rightly refused: nothing was merged.
+
+Repaired on `provisional/newcomer`: "none" and "There is none." were refused where a small project has nothing to say (fifteen headings of chapters 4 and 5, two of chapter 6); a box left out by its rule was still asked for its headings; one word was too little where one word is the answer; a short true sentence was refused below a second heading.
+
+Left, by weight:
+
+1. **No step of chapters 6 and 7 reads 5.6.** 5.6 says that its fitness tests go to chapter 6 and its budgets to the design inputs of chapter 7. Nobody opens it, and a change of it makes nothing out of date.
+2. **SE takes "no fresh agent was there" as an answer.** 4.3, 5.1, 5.5, 5.6, 6.2 ask who marked, checked or walked with a fresh context. The honest sentence "the writer alone" passes, and the reviewers of the gate have to see it.
+3. **The matrix of 3.1 asks twice.** A quality that "Settled" says never applies still needs its empty row.
+4. **6.7 asks three times for one order:** "Streams", "Each package" and "Order", and twice for the green points. With one package each says the same.
+5. **The timer has 28 lines of code, and 55 files with about 5030 words beside it.** Most of chapters 4 and 5 says that there is one part and nothing to choose. The rules of the canvas let only 4.1, the box, 5.2 and 5.4 go.
+6. **Gate 6 asks in its list for "the person blessed the plan"** as evidence with a link. A project without the flow tool has no place that shows it.
