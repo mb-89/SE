@@ -16,7 +16,7 @@ What it does not do:
 - A plain push of a branch tests it together with main, and then sends the branch as it is. Main does not move.
 - Who works on main itself gets no such second try. When somebody else was faster, SE stops and says how to go on.
 
-Theme Push and release: LAND2
+Theme Pushes and releases: LAND2
 ```
 
 ```

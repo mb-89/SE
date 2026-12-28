@@ -17,6 +17,8 @@ Not each of them is a fault: some only build a program or read a file of a neigh
 1. Each of the files gets its line, or loses the path.
 2. A new test refuses a test file that names a path outside its folder and has no such line.
 
+**Closed on `provisional/folder-reads`, not in yet.** SE now sees by itself a folder that a test names with `..`, so neither the lines nor the new test are needed. Once it is in, no join has to run the 67 files by name any more.
+
 **Until then.** Each join runs these files by name on its end state. On the first join, with the repair: 424 tests, 372 passed, none failed, 52 did not run.
 
 - `se/cmd/se/main_test.go`
