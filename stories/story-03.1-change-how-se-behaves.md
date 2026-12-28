@@ -14,10 +14,10 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 | You do | SE does |
 |---|---|
 | Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | Changes it at once, logs it, and keeps it until this chat ends |
-| Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when and why. `cfg get` and the settings view show it as long as it differs from the default |
-| Ask the agent for it in the chat, also on a phone, and answer the one question of SE | Asks one question with the project, the setting, the old value and the new one, and a number. You type yes and the number, and it changes this one setting. Without your typed yes nothing changes |
+| Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when, why and the value before. An agent does it too, with its reason and with no question to you. The answer has a number, and `se cfg undo` with it takes the change back. `cfg get` and the settings view show it as long as it differs from the default |
+| Ask the agent for it in the chat, also on a phone, and answer the one question of SE | For a few settings: those that open a way to the outside, or that guard your own yes. SE asks one question with the project, the setting, the old value and the new one, and a number. You type yes and the number, and it changes this one setting. Without your typed yes it stays. Any other setting the agent changes at once |
 | Ask what is set | Shows each setting that differs from SE's default, and where it comes from |
-| Change any setting, also to override a guard, or every guard at once | Does it. Only your command or your typed yes changes a setting; the agent alone never does. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
+| Change any setting, also to override a guard, or every guard at once | Does it. An agent alone changes each setting but the few that need your yes. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
 | Add a component for the project, or switch one off that it does not use | Loads only the components the project chose. Your own components stay in your own repository |
 
 ## Usage
@@ -35,8 +35,7 @@ the filter language. SE's defaults are not set through `cfg`: they change in SE'
 /se:cfg set rule.*.level warning --batch
 # expect: sets the 12 settings for this chat and lists them
 ```
-Without `--project`, a setting holds for this chat. A chat setting is not a reserved act: the person types it, or
-asks the agent for it (F11.a, F11.d). The next part says how.
+Without `--project`, a setting holds for this chat. You type it, or an agent sets it (F11.a, F11.d).
 
 ### Set it for the project, in the shell or on the cockpit's settings view
 ```shell
@@ -45,7 +44,7 @@ se cfg set rule.chk-001.level warning --project --why "the old requirements have
 se cfg set rule.chk-001.level warning
 # expect: refused: "the shell has no chat; give --project"
 ```
-A project setting is a reserved act: the shell or the cockpit's settings view, never the chat (F11.d, F64, DEC22).
+A project setting needs its reason, `--why`, from you and from an agent (F11.d). It is no reserved act: SE keeps the value before, and takes the change back.
 ```session
 /se:cfg set rule.chk-001.level warning --project
 # expect: refused: "a project setting needs its reason"
@@ -68,6 +67,10 @@ yes 47
 back to block
 # expect: the guard blocks again at the next call, with no question: an agent may make it stricter
 ```
+This question comes for a short list of settings only. They open a way to the outside, such as a forced push, or they guard
+your own yes. An agent makes them stricter with no question. Any other setting it changes at once, and tells you the number
+that takes the change back.
+
 SE reads one form of an answer: "yes" and the number of the question. Each other sentence, also an exact order, makes the
 agent ask. The number is for this one change and counts once. What you send after your yes takes it back.
 
@@ -78,7 +81,7 @@ The question names the project. Your session can stand in a folder above several
 project there the agent's tool finds it. With more, the agent says which one, and you see it in the question.
 
 Some things never go this way: several settings at once, and a value of more than one word. The settings that hold this
-lock do not either, such as `guard.settings.files`. For all of them you type the command.
+lock do not either, such as `guard.settings.agent-change`. For all of them you type the command.
 
 This stops a mistake of an agent, and no fraud: the record lies where the agent works.
 
@@ -97,13 +100,13 @@ There is no list command: `get *` lists everything.
 ```session
 /se:cfg set guard.* off --batch --why "spike, thrown away tomorrow"
 # expect: with SP7: every guard is off for this chat; the log has who, when, which guards and why
-# expect: when the agent calls it: refused, and the person is told
+# expect: when the agent calls it: the guards go off but those that need your yes, and the answer names what it left
 ```
 ```shell
 se cfg set guard.no-example off --project --why "the old requirements have no examples yet"
 # expect: the guard is off for the project; `se.yaml` and the log have who, when and why
 ```
-A guard is a guarded setting: changing it is a reserved act (F51, F64), and it needs `--why`. The person must be able
+A guard needs `--why` (F51). To make one of the short list weaker is a reserved act (F64). The person must be able
 to switch guards off in a live chat. If SP7 fails, that needs another way, to be found then; a project-only override
 is not enough.
 
