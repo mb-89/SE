@@ -1,0 +1,8 @@
+Provisional WALK7: A new project gets its name from the server
+
+What the person sees: A new project is called as its repository on the server. The name of the folder on your computer does not matter any more. Without a server, the folder still gives the name.
+
+Theme The way through the chapters: WALK7
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

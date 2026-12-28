@@ -1,0 +1,11 @@
+Provisional IN1.4 #2620: SE warns on a system nobody tested
+
+What the person sees: SE warns you when it runs on a system that nobody tested it on. The warning counts in the status bar, and the list of findings names the system. Your work and your releases go on.
+
+Provisional decisions:
+- only Ubuntu 24.04 and 26.04 count as tested, so on Windows you see this warning; instead of counting Windows as tested too; why: not all tests of SE pass on Windows yet; if no: Windows counts as tested, and the warning there goes away
+
+Theme Installing SE and its side tools: IN1.4
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

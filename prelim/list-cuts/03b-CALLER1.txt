@@ -1,0 +1,12 @@
+Provisional CALLER1: Commands from an agent no longer count as yours
+
+What the person sees: What an agent does in a terminal no longer counts as done by you. A setting that it changes there stands as the change of an agent. It cannot answer a question that is meant for you.
+
+Provisional decisions:
+- a terminal inside your editor still counts as yours when only a weak sign points to an agent; instead of counting it as the agent; why: the editor sets the same sign when you type yourself; if no: your own commands in the editor can count as those of an agent
+- an agent does not see the text of your open notes in the terminal; instead of showing it as before; why: your notes are private; if no: agents can read your open notes there
+
+Theme What SE stops and what it warns of: CALLER1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

@@ -1,0 +1,11 @@
+Provisional DRAFT1: Your drafts no longer count as requirements
+
+What the person sees: SE takes nothing on a draft page for a real requirement. You mark the page with "state: draft" at its top. When SE asks about a page that could be a draft, it tells you about this mark.
+
+Provisional decisions:
+- you mark each draft on the page itself; instead of one folder for all drafts; why: you can keep your drafts where you like; if no: drafts count as drafts only in one fixed folder
+
+Theme Tests and checks: DRAFT1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

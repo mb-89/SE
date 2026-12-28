@@ -1,0 +1,11 @@
+Provisional LN1.5 #2610: Small scripts and their results stay in the project
+
+What the person sees: When an agent writes a small script to get a result, both now stay in the project. So you can check later where a number came from. Nothing clears these files yet, and an agent can forget one.
+
+Provisional decisions:
+- SE does not test or check these scripts; instead of treating them like the code of the project; why: an old script could stop every push; if no: they have to stay in order like all other code
+
+Theme What agents leave behind: LN1.5
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

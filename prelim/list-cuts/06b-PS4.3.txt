@@ -1,0 +1,11 @@
+Provisional PS4.3 #2907: Projects without SE get files everybody can read
+
+What the person sees: Nothing changes in how agents work for you. In a project without SE they already hand over only files that its people can read. New is only that a plain Markdown text counts as such a file.
+
+Provisional decisions:
+- a Markdown text counts as readable without SE; instead of only a web page; why: everybody can open and read it; if no: only a web page counts
+
+Theme What agents leave behind: PS4.3
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

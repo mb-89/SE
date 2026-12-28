@@ -1,0 +1,8 @@
+Provisional CK2.2 #2524: SE lists what is not linked yet
+
+What the person sees: You can see each missing link between your wishes, the design, the code and the tests. Type "/se:status S" for the list. A test that names no requirement gets a warning.
+
+Theme Tests and checks: CK2.2
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

@@ -1,0 +1,13 @@
+Provisional VC2.9 #3030: SE checks what agents really do in Git
+
+What the person sees: SE now checks a commit, a merge or a push of an agent at the moment it happens. A forbidden one no longer slips through in other words, and fewer harmless commands are refused.
+
+Provisional decisions:
+- when a repository has its own hooks in Git, SE leaves them and judges only the words of a command; instead of replacing your hooks; why: they are yours; if no: SE replaces them, and its full check works there too
+- when a text changes, SE looks in the background at what depends on it, and says so meanwhile; instead of making you wait for the result; why: in a long history this can take minutes; if no: each question waits until this look is done
+- SE refuses a commit message with a line that only SE itself may write; instead of accepting the line as real; why: it would say something that nobody did; if no: such a line counts as real
+
+Theme What SE stops and what it warns of: VC2.9
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

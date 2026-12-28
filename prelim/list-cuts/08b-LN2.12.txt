@@ -1,0 +1,11 @@
+Provisional LN2.12 #2903: Reports of a look back stay private
+
+What the person sees: SE stops a push that brings a new report of a look back at the work. Such a report holds measured times and stays on your computer. SE also refuses it in the commit of an agent.
+
+Provisional decisions:
+- a report that a project already holds stops only a release; instead of stopping each push too; why: older projects can go on working; if no: each push stops until the old report is taken out
+
+Theme What agents leave behind: LN2.12
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

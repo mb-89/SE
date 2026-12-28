@@ -1,0 +1,12 @@
+Provisional PUSH1: A push sends only your own branch
+
+What the person sees: A push sends only the branch that you are on. In a project without issues that steer the work, it reaches the main branch only when you or an agent asks for that: "se push --into main". A new project's first push sends main.
+
+Provisional decisions:
+- an agent can bring work into the main branch by naming it, without a question to you; instead of a question to you each time; why: an agent that works alone would stop and wait for you; if no: you are asked each time, and the agent waits
+- where issues steer the work, SE pushes nothing directly into the main branch or the release branch; instead of opening both for a push there too; why: work gets there through the merge of its issue; if no: a push can bring work there past the issues
+
+Theme Pushes and releases: PUSH1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

@@ -1,0 +1,12 @@
+Provisional IN1.2 #2618: The install brings PowerShell 7 on Windows
+
+What the person sees: On Windows, the install of SE now also brings PowerShell 7. When yours is too old, it asks before it updates it. Nobody has tried this on a real Windows yet.
+
+Provisional decisions:
+- you install Claude Code yourself, and SE tells you how; instead of SE installing it for you; why: you have to sign in there yourself in any case; if no: SE installs it, and you only sign in
+- when PowerShell 7 cannot be installed, the install of SE goes on and warns you; instead of stopping the install; why: some Windows computers have no way to fetch it by themselves; if no: the install stops until you have PowerShell 7
+
+Theme Installing SE and its side tools: IN1.2
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

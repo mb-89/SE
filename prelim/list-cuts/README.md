@@ -1,6 +1,6 @@
 # The rows of "Done without you" before the person looks
 
-Each file is the message of one empty commit on `provisional/all`. They go in as the last thing, in the order of their names: a take out, then the same piece with its three heaviest choices. The older choices stay in the history.
+Each file is the message of one empty commit on `provisional/all`. All 28 older pieces that stay are said anew, in plain words, with at most three decisions. They go in as the last thing, in the order of their names: a take out, then the same piece. The page shows the newest first, so the last ones stand on top. The older words stay in the history.
 
 `Take out <ID>: <why>` with no issue number touches the list alone (se-flow 0b28cda). `Take out <ID> #<n>` would also tell the flow that the work of the issue is gone, so it is used only where that is true.
 

@@ -1,0 +1,11 @@
+Provisional WALK8: The status shows the right next step
+
+What the person sees: The status bar now names the step that really comes next. It is the same step that "se next" names. Before, a project with older code could show a much later step.
+
+Provisional decisions:
+- the earliest open step counts as the next one; instead of the first step with changed files; why: code from before SE made a late step look like the current one; if no: the status can again name a step far ahead
+
+Theme The way through the chapters: WALK8
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

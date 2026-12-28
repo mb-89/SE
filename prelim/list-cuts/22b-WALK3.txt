@@ -1,0 +1,12 @@
+Provisional WALK3: A release accepts requirements written in the chapters
+
+What the person sees: A release now finds the requirements that stand in your chapters. Before, it said that the project had none, and stopped. At the end it still asks for your yes.
+
+Provisional decisions:
+- a release stops when a code file says nowhere which requirement it serves, and names each such file; instead of letting it pass; why: you could not see what this code is for; if no: a release goes through with such code in it
+- a release takes the main branch from the server when that one is newer; instead of the main branch on your computer; why: the newest work would be missing in the release; if no: work that is only on the server can be left out
+
+Theme Pushes and releases: WALK3
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

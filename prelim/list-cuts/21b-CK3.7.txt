@@ -1,0 +1,12 @@
+Provisional CK3.7 #3042: SE runs only the tests a change needs
+
+What the person sees: SE runs only the tests that your change touches. Tests that cost money never start by themselves. GitHub runs no tests at a normal push, only the full set for a release.
+
+Provisional decisions:
+- when SE cannot read which files belong to the project, it runs no tests and tells you; instead of testing only what it finds; why: tests would be left out, and nobody would know; if no: SE tests what it finds, and some tests can be missing
+- after an edit, SE takes at most three seconds to choose tests precisely, then it chooses more roughly; instead of waiting until the precise choice is ready; why: a slow computer would hold up each edit; if no: each edit waits as long as the choice takes
+
+Theme Tests and checks: CK3.7
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

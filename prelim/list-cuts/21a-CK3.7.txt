@@ -1,4 +1,4 @@
-Take out WALK4: its row comes back shorter, with its three heaviest choices
+Take out CK3.7: its row comes back in plain words
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

@@ -1,0 +1,11 @@
+Provisional CP1.14 #2917: SE warns when a speed measurement is missing
+
+What the person sees: A warning stays in the status bar while a measurement of the speed of SE could not run. It says which tool is missing. A release tries the measurement again and waits for it.
+
+Provisional decisions:
+- a run of all tests does not repeat a missing measurement, only a release does; instead of repeating it at both; why: such a run also repeats no other test that is still valid; if no: a run of all tests takes about a minute longer
+
+Theme Tests and checks: CP1.14
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

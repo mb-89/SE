@@ -1,0 +1,8 @@
+Provisional MSG2 #2862: The parts of SE share one written agreement
+
+What the person sees: Nothing changes for you. How the parts of SE talk to each other now stands in one place, so the text and the code cannot differ. Some older errors came to light there. They stand on a list for later repair.
+
+Theme Inside SE: MSG2
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

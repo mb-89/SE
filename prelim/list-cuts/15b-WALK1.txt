@@ -1,0 +1,12 @@
+Provisional WALK1: The agent always knows the next step
+
+What the person sees: The agent now learns by itself what comes next, at the start and after each step. It gets what to write, where, how, and how to finish. "se next" tells you the same in short.
+
+Provisional decisions:
+- the agent gets the full method for the next step as soon as one step ends; instead of only at the start and at your next message; why: an agent that does several steps in one go had to guess; if no: the agent has the method only for the first of several steps
+- in the terminal you see the long method only when you ask for it; instead of showing it at each step; why: it is a page of text for each step; if no: the long text appears at each step
+
+Theme The way through the chapters: WALK1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

@@ -1,0 +1,12 @@
+Provisional WALK5: Passed tests count for their requirements at once
+
+What the person sees: When a step has run your tests and they passed, each requirement with a test counts as shown. This holds until the code changes. Before, SE still said that these tests had not run.
+
+Provisional decisions:
+- one good run of your test command counts for all your tests; instead of running each test file once more; why: that command is meant to run them all; if no: each test file runs once more before it counts
+- a run in which SE saw no test counts for nothing; instead of trusting that the command ended well; why: a command can end well and test nothing; if no: a run without any test can count as passed
+
+Theme The way through the chapters: WALK5
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

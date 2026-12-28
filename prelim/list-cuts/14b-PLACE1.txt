@@ -1,0 +1,13 @@
+Provisional PLACE1: Your stories can stand where you like
+
+What the person sees: You choose where your stories and your requirements stand. One line in the settings of the project names the folder, the file, or a heading in a file. Each step then reads and asks there.
+
+Provisional decisions:
+- after you change a place, the step stays open until its text stands there; instead of SE moving your files for you; why: SE does not touch your documents unasked; if no: SE moves the files itself
+- the settings of the project say where each text stands; instead of a mark at the top of each document; why: you see all places at once; if no: you mark each document, and SE has to search for the marks
+- two steps can stand in one file, each below its own heading; instead of one file for each step; why: some projects keep everything in one document; if no: each step needs a file of its own
+
+Theme The way through the chapters: PLACE1
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

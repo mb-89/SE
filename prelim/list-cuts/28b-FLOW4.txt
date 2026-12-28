@@ -1,0 +1,11 @@
+Provisional FLOW4 #3029: You can take back a yes in the cockpit
+
+What the person sees: A new button in the cockpit, "Take back the yes", opens a design again. And your yes stands when a check fails once by chance. No real agent has worked with this version yet.
+
+Provisional decisions:
+- the new version stands only on the trial branch, and daily work keeps the old one; instead of using the new version for daily work now; why: nobody has tried it with a real agent or on the real GitHub; if no: the new version goes out of the trial branch again
+
+Theme Inside SE: FLOW4
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

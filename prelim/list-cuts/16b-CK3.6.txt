@@ -1,0 +1,11 @@
+Provisional CK3.6 #2916: Tests that create file links count as errors
+
+What the person sees: A test that creates a link to a file is now an error. Windows does not allow such links to a normal user, so the test would fail there.
+
+Provisional decisions:
+- tests that did this before only give a warning; instead of an error that stops the push; why: a project with old tests of this kind can go on; if no: each of these old tests stops the push until somebody repairs it
+
+Theme Tests and checks: CK3.6
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

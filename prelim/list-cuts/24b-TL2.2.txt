@@ -1,0 +1,13 @@
+Provisional TL2.2 #2627: Your dictation app hears everybody in a call
+
+What the person sees: A new Windows tool lets your dictation app hear everybody in a call, not only you. You start it with "se tool call-listener start". It has never run on a Windows computer with sound, so only you can try that.
+
+Provisional decisions:
+- the tool is new code that agents wrote; instead of the file call-listener.zip that you have yourself; why: the new code is ready and needs nothing from you; if no: you attach your file, and it takes the place of the new code
+- the part that finds your sound devices (#2626) comes along, though it has no yes yet; instead of waiting for a yes to that part first; why: the tool does not work without it; if no: both parts go out again
+- the tool stops by itself after five seconds of loud echo; instead of running on until you stop it; why: such an echo does not end by itself; if no: you stop it by hand
+
+Theme Installing SE and its side tools: TL2.2
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

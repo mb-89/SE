@@ -1,0 +1,11 @@
+Provisional WALK4: SE warns about names that do not exist
+
+What the person sees: SE warns you when a text names a requirement or story that does not exist. When something changes before a finished text, SE asks whether the text still fits. Before, it asked for the text anew.
+
+Provisional decisions:
+- SE looks for such names only in your documents; instead of looking in the code too; why: in code the same letters can mean anything; if no: the code is searched too, with more false warnings
+
+Theme The way through the chapters: WALK4
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ

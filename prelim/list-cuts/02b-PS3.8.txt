@@ -1,0 +1,8 @@
+Provisional PS3.8 #2730: Hidden forbidden commands are found again
+
+What the person sees: SE again finds a forbidden command that hides behind odd brackets or in a loop. The price: SE also refuses a few harmless commands, for example some that it cannot read to the end.
+
+Theme What SE stops and what it warns of: PS3.8
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01HPuFoGNY8dWZn8xqaRNkUJ
