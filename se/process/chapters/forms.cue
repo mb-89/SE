@@ -15,5 +15,6 @@ forms: {
 	"2.0": "form/kickoff"
 	"2.1": "form/user-story"
 	"2.2": "form/context"
+	"2.3": "form/use-case"
 	"3.0": "form/kickoff"
 }

@@ -1,0 +1,11 @@
+[
+  {"fault": "nothing about the failures",
+   "patch": [{"op": "remove", "path": "/failures"}],
+   "errors": [{"path": "/failures", "rule": "doc-103", "says": ""}]},
+  {"fault": "nobody looked for variations",
+   "patch": [{"op": "remove", "path": "/variations"}],
+   "errors": [{"path": "/variations", "rule": "doc-103", "says": ""}]},
+  {"fault": "a use case from no story",
+   "patch": [{"op": "replace", "path": "/from", "value": []}],
+   "errors": [{"path": "/from", "rule": "doc-101", "says": "at least one entry"}]}
+]
