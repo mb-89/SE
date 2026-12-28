@@ -89,7 +89,8 @@ type States struct {
 	Early     []Early
 	Waits     map[string]string   // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]Bless    // the bless that counts for each gate
-	Since     map[string][]string // the files that differ now from those of the commit of its bless, for each gate that passed
+	Looked    map[string]string   // the commit that the reviewers of each passed gate looked at last
+	Since     map[string][]string // the files that differ now from those of that commit
 	Gate      map[string]string   // the state of each gate: GateNotReady, GateOpen or GatePassed
 	Next      string              // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
 	Strange   []string            // SE-Step trailers that name no step of the model, in the order of the log
@@ -101,7 +102,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Since: map[string][]string{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Since: map[string][]string{}, Looked: map[string]string{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -443,7 +444,8 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 			lines = append(lines, "test command "+commandIn(line(text, "Test command")))
 		}
 	}
-	if s.DefHash != "" && !s.Judged() { // the bless of a gate is on its report and its preparation, and a new version of its rounds changes neither
+	atGate := s.Judged() || slices.ContainsFunc(steps, func(g Step) bool { return g.Judged() && slices.Contains(g.Inputs, s.ID) })
+	if s.DefHash != "" && !atGate { // a bless is on the report and its preparation, and a new version of the rounds changes neither
 		lines = append([]string{"definition " + s.DefHash}, lines...)
 	}
 	return paths, sum([]byte(strings.Join(lines, "\n"))), err
