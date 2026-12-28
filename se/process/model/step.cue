@@ -57,6 +57,11 @@ package model
 	// The rules that let the output go, each as the condition that must hold. A line "Skipped: ..." stands for the output only
 	// when it holds the words of one of them, and why it holds here. No rule: the output cannot be left out.
 	skip?: [string & !="", ...string & !=""]
+	// The rules that let a part of the output go: a line "Skipped: ..." in that part, in the same form. The rest is asked for.
+	skip_part?: [...close({part!: string & !="", rule!: string & !=""})]
+	// Each item of names stands on a line of the section with an item of by. A line that has an item of not instead jumps over them, and
+	// is refused.
+	through?: close({section!: string & !="", by!: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})], not!: close({prefix!: =~"^[A-Z]+$", from!: string & !=""})})
 	// The items answer those of names: where there is none to answer, nothing is asked.
 	if_any?: bool
 	// What the person decides in this step.

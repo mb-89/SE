@@ -21,7 +21,6 @@ uses: {
 		name:   "Function structure"
 		inputs: ["4.0", "2.2", "2.3", "3.2", "3.3", "3.4"]
 		owns:   ["ch4/function-structure/"]
-		tags:   {"function-structure": true}
 		model: {
 			suppliers: [
 				"Chapter 3: requirements",
@@ -35,7 +34,7 @@ uses: {
 				"Use cases: the order of the flows",
 			]
 			process: [
-				"1. Black box: SE's overall function with its boundary flows.",
+				"1. Black box: {project}'s overall function with its boundary flows.",
 				"2. Open the box: each function turns an input flow into an output flow (verb plus noun). Each flow has a type: an artifact or a signal, with its format. State sits in stores.",
 				"3. Join the functions where an output's type matches an input's type.",
 				"4. Derive the function DSM from the joins, by tool, and cluster it. Confirm or move each function. One or two levels.",
@@ -61,7 +60,7 @@ uses: {
 				"The person, for the clusters",
 			]
 			why: [
-				"Requirements say what a person gets, not what passes inside SE. Only the typed flows give the interfaces (5.5) and the clusters (4.4). The step also finds functions no requirement names, and gaps in the requirements.",
+				"Requirements say what a person gets, not what passes inside {project}. Only the typed flows give the interfaces (5.5) and the clusters (4.4). The step also finds functions no requirement names, and gaps in the requirements.",
 			]
 			skip: [
 				"Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements.",
@@ -72,7 +71,6 @@ uses: {
 		name:   "Decision criteria"
 		inputs: ["4.0", "1.1", "1.5", "1.6", "3.2", "3.3", "3.4"]
 		owns:   ["ch4/decision-criteria/"]
-		tags:   {"decision-model": true, prioritization: true}
 		model: {
 			suppliers: [
 				"Chapter 1: goal system, value propositions",
@@ -118,7 +116,6 @@ uses: {
 		name:   "Option search"
 		inputs: ["4.1", "4.2"]
 		owns:   ["ch4/option-search/"]
-		tags:   {"option-finders": true}
 		model: {
 			suppliers: [
 				"4.1: clusters and typed flows",
@@ -177,7 +174,6 @@ uses: {
 		name:   "Morphological box"
 		inputs: ["4.1", "4.3", "3.2", "3.3"]
 		owns:   ["ch4/morphological-box/"]
-		tags:   {"morphological-box": true}
 		model: {
 			suppliers: [
 				"4.1: clusters, flows, function DSM",

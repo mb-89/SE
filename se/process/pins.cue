@@ -175,8 +175,6 @@ pins: {
 	}
 	"4.2": {
 		"decision criterion": "dc6d0fff3c51"
-		"decision model": "8536b9843c07"
-		"prioritization": "dca632d4a616"
 	}
 	"4.4": {
 		"function structure": "1f2d0ab0abca"

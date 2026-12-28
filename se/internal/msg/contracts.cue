@@ -181,6 +181,8 @@ package msg
 	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
 	// words of one of them and why it holds here. No rule: it cannot be left out.
 	skip?:     [...#Text]    @go(,type=[]string)
+	skip_part?: [...#HoldPart] @go(SkipPart,type=[]HoldPart) // the rules that let a part of the output go, in the same form
+	through?:  #HoldThrough  @go(,type=*HoldThrough) // the items of names reach something only through other items
 	if_any?:   bool          @go(IfAny,type=bool)   // its items answer those of names: with none there to answer, nothing is asked
 	person?:   [...#Text]    @go(,type=[]string)    // what the person decides here
 	open?:     [...#Text]    @go(,type=[]string)    // a question on the process itself that the person has not answered: SE shows it and asks for nothing
@@ -199,6 +201,18 @@ package msg
 	table?: bool // in an item known by its name, a table with two columns stands for it
 	one_of?: [...#Text] @go(OneOf,type=[]string) // it has one of these words, or one that begins so
 	none?: bool // "none" is an answer
+}
+
+#HoldPart: {
+	part: #Text @go(,type=string) // the part that the rule lets go
+	rule: #Text @go(,type=string)
+}
+
+// Each item of names stands on a line of the section with one of by. A line that has one of not instead jumps over them.
+#HoldThrough: {
+	section: #Text         @go(,type=string)
+	by:      [...#HoldRef] @go(,type=[]HoldRef)
+	not:     #HoldRef      @go(,type=HoldRef)
 }
 
 #HoldTable: {

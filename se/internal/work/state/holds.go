@@ -44,7 +44,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if leftOut(h, text) {
 			continue
 		}
-		if beganSkip.MatchString(text) {
+		if beganSkip.MatchString(text) && !partsOut(h, text) {
 			out = append(out, noRule(h))
 		}
 		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register)+len(h.Titles) == 0 && h.Items == nil && h.Named == nil && h.Table == nil && !h.Verdict
@@ -86,6 +86,13 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 		if h.Table != nil {
 			out = append(out, tableFaults(h, text)...)
+		}
+		if h.Through != nil {
+			lack, err := throughFaults(h, text, f)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, lack...)
 		}
 		if h.Named != nil {
 			out = append(out, namedFaults(h, text)...)
@@ -340,6 +347,12 @@ func AsksEach(h msg.Hold) []string {
 	if h.IfAny && answers(h) {
 		return []string{"for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")}
 	}
+	if h.Through != nil {
+		parts = append(parts, throughSay(h))
+	}
+	for _, p := range h.SkipPart {
+		parts = append(parts, fmt.Sprintf(`%s can go with a line "Skipped: %s. Here: ...", which says why that is so here`, p.Part, p.Rule))
+	}
 	for _, s := range h.Skip {
 		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, s))
 	}
@@ -351,12 +364,15 @@ var beganSkip = regexp.MustCompile(`(?im)^[\s>#*-]*Skipped\**\s*:`)
 
 // noRule says why the line "Skipped: ..." in the output of h lets nothing go.
 func noRule(h msg.Hold) string {
-	if len(h.Skip) == 0 {
+	if len(h.Skip)+len(h.SkipPart) == 0 {
 		return h.In + ` says "Skipped", and no rule of the process lets this output go`
 	}
 	var rules []string
 	for _, q := range h.Skip {
 		rules = append(rules, strconv.Quote(q))
+	}
+	for _, p := range h.SkipPart {
+		rules = append(rules, strconv.Quote(p.Rule)+" for "+p.Part)
 	}
 	return h.In + ` says "Skipped" with no rule of the process that lets it go, or without why the rule holds here; the rules: ` + strings.Join(rules, " or ")
 }
@@ -369,11 +385,7 @@ func leftOut(h msg.Hold, text string) bool {
 		return false
 	}
 	para, _, _ := strings.Cut(strings.TrimSpace(text[at[1]:]), "\n\n")
-	said := " " + squeeze(para) + " "
-	return slices.ContainsFunc(h.Skip, func(rule string) bool {
-		before, after, ok := strings.Cut(said, " "+squeeze(rule)+" ")
-		return ok && says(before+" "+after)
-	})
+	return byRule(h.Skip, para)
 }
 
 // itemFaults gives the faults of the items a hold defines, without those of the backlog in later.
