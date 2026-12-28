@@ -407,9 +407,20 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 	if i.Results && !h.IfAny && len(openIn(holds, h, text)) == len(ids) {
 		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
 	}
-	for _, id := range ids {
-		if !later[id] {
-			out = append(out, faultsOf(h, id, itemIn(holds, h, text, id))...)
+	for _, l := range eachFault(holds, h, text, later) {
+		out = append(out, l.Says)
+	}
+	return out
+}
+
+// eachFault gives what each item of the hold h lacks, without those of the backlog in later. text is the whole output.
+func eachFault(holds []msg.Hold, h msg.Hold, text string, later map[string]bool) (out []Lack) {
+	for _, id := range idsIn(holds, h, text) {
+		if later[id] {
+			continue
+		}
+		for _, says := range faultsOf(h, id, itemIn(holds, h, text, id)) {
+			out = append(out, Lack{ID: id, Says: says})
 		}
 	}
 	return out
@@ -452,26 +463,35 @@ func faultsOf(h msg.Hold, id, body string) (out []string) {
 	return out
 }
 
-// SavedFaults gives the items of a file p in the output of h which lack what the end of the step asks of each (faultsOf), with the
-// line of the item. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for
-// it, and an output that is left out, have none.
-func SavedFaults(holds []msg.Hold, h msg.Hold, p, text string) []Lack {
-	if h.Items == nil || !h.Items.Saved || leftOut(h, text) {
-		return nil
+// SavedFaults gives what the items of the output of h lack, in the words of the end of the step, by the file that defines the item. It
+// reads the output as the step does: all of it, where the first definition of an item counts and any later line with its ID is a
+// mention. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for it, and an output
+// that is left out, have none. A line counts from the start of the part of the file that is the output.
+func SavedFaults(holds []msg.Hold, h msg.Hold, f sio.Files) (map[string][]Lack, error) {
+	if h.Items == nil || !h.Items.Saved {
+		return nil, nil
 	}
-	whole, here := asItem(text), h
-	here.In = p
-	var out []Lack
-	for _, id := range idsIn(holds, h, whole) {
-		line := 1 // a file that is one item
-		if whole == text {
-			line = lineOf(text, h.Items.Prefix, id)
-		}
-		for _, says := range faultsOf(here, id, itemIn(holds, h, whole, id)) {
-			out = append(out, Lack{ID: id, Line: line, Says: says})
-		}
+	parts, err := partsOf(f, h.In)
+	if err != nil {
+		return nil, err
 	}
-	return out
+	text := joined(parts)
+	if leftOut(h, text) {
+		return nil, nil
+	}
+	out := map[string][]Lack{}
+	for _, l := range eachFault(holds, h, text, nil) {
+		at := slices.IndexFunc(parts, func(p part) bool { return slices.Contains(itemIDs(p.text, h.Items.Prefix), l.ID) })
+		if at < 0 {
+			continue // no file defines it alone: the end of the step still says it
+		}
+		l.Line = 1 // a file that is one item
+		if !parts[at].item {
+			l.Line = lineOf(parts[at].text, h.Items.Prefix, l.ID)
+		}
+		out[parts[at].path] = append(out[parts[at].path], l)
+	}
+	return out, nil
 }
 
 // lineOf gives the line on which the item id begins, from 1; 0 for none.
@@ -559,35 +579,63 @@ func InJunk(p string) bool {
 // textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. Of a
 // part of a file ("SPEC.md#1. Stories") it gives that part.
 func textOf(f sio.Files, p string) (string, error) {
-	if file, heading := PlaceOf(p); heading != "" {
-		return partText(f, file, heading)
+	parts, err := partsOf(f, p)
+	return joined(parts), err
+}
+
+// part is the text of one file of an output. item says that the file is one item, whose text asItem made.
+type part struct {
+	path, text string
+	item       bool
+}
+
+func joined(parts []part) string {
+	texts := make([]string, len(parts))
+	for i, p := range parts {
+		texts[i] = p.text
 	}
-	b, err := f.Read(strings.TrimSuffix(p, "/"))
+	return strings.Join(texts, "\n")
+}
+
+// partsOf gives the files of an output with their texts, in the order in which the step reads them.
+func partsOf(f sio.Files, p string) ([]part, error) {
+	if file, heading := PlaceOf(p); heading != "" {
+		text, err := textOf(f, file)
+		body, _, _ := Below(text, heading)
+		return []part{{path: file, text: body}}, err
+	}
+	p = strings.TrimSuffix(p, "/")
+	b, err := f.Read(p)
 	if err == nil {
 		if slices.Contains(b, 0) {
-			return "", nil // no text
+			return []part{{path: p}}, nil // no text
 		}
-		return asItem(strings.ReplaceAll(string(b), "\r\n", "\n")), nil
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		one := asItem(text)
+		return []part{{path: p, text: one, item: one != text}}, nil
 	}
-	names, lerr := f.List(strings.TrimSuffix(p, "/"))
+	names, lerr := f.List(p)
 	if lerr != nil {
 		if errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound) {
-			return "", nil
+			return nil, nil
 		}
-		return "", err
+		return nil, err
 	}
-	var out []string
+	var out []part
 	for _, n := range names {
 		if slices.Contains(Junk(), path.Base(n)) {
 			continue
 		}
-		t, err := textOf(f, strings.TrimSuffix(p, "/")+"/"+path.Base(n))
+		more, err := partsOf(f, p+"/"+path.Base(n))
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		out = append(out, t)
+		if len(more) == 0 {
+			more = []part{{path: p + "/" + path.Base(n)}} // an empty folder is an empty text
+		}
+		out = append(out, more...)
 	}
-	return strings.Join(out, "\n"), nil
+	return out, nil
 }
 
 // fillers gives the words that stand where a text is still to come.

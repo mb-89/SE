@@ -41,11 +41,12 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed             // the rules that could not do their work on the file in work
-	broken  error                // an input that is there and cannot be read: the run gives no answer
-	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
-	headID  string               // the head commit, once past asked for it
-	listed  []string             // the files of the project (tree)
+	missed  []Missed                            // the rules that could not do their work on the file in work
+	broken  error                               // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun                // the project at a commit of its past, by the commit (past)
+	headID  string                              // the head commit, once past asked for it
+	listed  []string                            // the files of the project (tree)
+	saved   map[string]map[string][]wstate.Lack // what the items of an output lack, by the file, read once (savedFaults)
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -77,10 +78,12 @@ type rests struct {
 	kinds []string // the letters of the IDs that no item has
 	twice string   // its own ID, in the normal form
 	links []string // the paths that it links to
-	suite string   // the I/O module that holds it
-	none  bool     // whether the project holds any item
-	uses  bool     // the contract uses that the code serves
-	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
+	// output are the files and the folders of the outputs that it is read together with
+	output []string
+	suite  string // the I/O module that holds it
+	none   bool   // whether the project holds any item
+	uses   bool   // the contract uses that the code serves
+	git    bool   // the history: the first commit of a file, or whether a file differs from HEAD
 	// doors is the folder of the package whose doors its errors use; "" for none
 	doors string
 }
@@ -94,7 +97,7 @@ type Missed struct {
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
 	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
-		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
+		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, saved: map[string]map[string][]wstate.Lack{}, project: newProject()}
 }
 
 func newProject() *project {

@@ -2,6 +2,8 @@ package app
 
 import (
 	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -820,44 +822,75 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 	}
 }
 
-// A requirement in a line of chapter 3 is held to its form as soon as it is saved: an error for each thing that it lacks, which
-// is what the end of the step refuses. What the output as a whole lacks is no finding yet, and a whole requirement has none.
+// A requirement in a line of chapter 3 is held to its form as soon as it is saved: an error for each thing that it lacks, in the file
+// that defines it. It is what the end of the step refuses, word for word, in every case: both read the whole output. What the output
+// as a whole lacks is no finding yet.
 func TestASavedRequirementOffItsForm(t *testing.T) {
-	x, _, write, _, _ := installed(t)
-	const p = "ch3/functional-requirements/a.md"
-	found := func(text string) []string {
-		t.Helper()
-		write(p, text)
-		run(x, "", "check", p)
+	const (
+		dir   = "ch3/functional-requirements/"
+		whole = "# Requirements\n\n- F1: The rig shall hold the pressure. Kind: functional. Phase: 5a. Verification: test. Why: a leak hurts people. From: UC1. Adds: for one minute.\n"
+		off   = "- F2: The rig shall show the pressure. Kind: functional. Phase: 12. Verification: test. From: UC1. Adds: in bar.\n"
+	)
+	for name, c := range map[string]struct {
+		places string
+		files  map[string]string
+		want   []string // file:line and the item, and a word of the fault
+	}{
+		"a whole one":              {files: map[string]string{"a.md": whole}},
+		"none yet":                 {files: map[string]string{"a.md": "Ideas for later, and nothing yet.\n"}},
+		"no reason, and a phase":   {files: map[string]string{"a.md": whole + off}, want: []string{`a.md:4 F2 "Phase:" has none of`, `a.md:4 F2 no "Why: ..."`}},
+		"the line ends of Windows": {files: map[string]string{"a.md": strings.ReplaceAll(whole+off, "\n", "\r\n")}, want: []string{`a.md:4 F2 "Phase:" has none of`, `a.md:4 F2 no "Why: ..."`}},
+		"a table beside it":        {files: map[string]string{"a.md": whole, "z.md": "| F1 | UC1 |\n|---|---|\n"}},
+		"a mention in a list":      {files: map[string]string{"a.md": whole, "z.md": "- F1: see a.md\n"}},
+		"a wrapped line":           {files: map[string]string{"a.md": whole, "z.md": "Of all that the rig does,\nF1 comes before the rest.\n"}},
+		"an example in code":       {files: map[string]string{"a.md": whole, "z.md": "```\nF1: example\n```\n"}},
+		"the second file is off":   {files: map[string]string{"a.md": whole, "z.md": "More.\n\n" + off}, want: []string{`z.md:3 F2 "Phase:" has none of`, `z.md:3 F2 no "Why: ..."`}},
+		"a file of its own": {files: map[string]string{"a.md": "---\nid: F2\ntype: functional\nphases: [5a]\nfrom: [UC1]\n---\n\nThe rig shall show the pressure.\n\nVerification: test\n\nWhy: nobody guesses whether the rig is safe to open.\n"},
+			want: []string{`a.md:1 F2 no "Adds: ..."`}},
+		"a part of a file": {places: "3.2 = SPEC.md#Requirements", files: map[string]string{"SPEC.md": "# Spec\n\nWords.\n\n## Requirements\n\n" + off + "\n## After\n\n- F3: no part of it\n"},
+			want: []string{`SPEC.md:7 F2 "Phase:" has none of`, `SPEC.md:7 F2 no "Why: ..."`}},
+	} {
+		x, set, write, _, _ := installed(t)
+		at := func(p string) string { return dir + p }
+		if c.places != "" {
+			set(c.places)
+			at = func(p string) string { return p }
+		}
+		names := slices.Sorted(maps.Keys(c.files))
+		for _, p := range names {
+			write(at(p), c.files[p])
+		}
+		for _, p := range names {
+			run(x, "", "check", at(p))
+		}
 		o, err := checks.Open(x)
 		if err != nil {
 			t.Fatal(err)
 		}
-		var out []string
+		_, _, step := run(x, "", "3.2")
+		got := 0
 		for _, f := range o.Findings {
-			if f.Rule == "chk-105" {
-				out = append(out, fmt.Sprintf("%s:%d %s %s", f.Path, f.Line, f.Severity, f.Cause))
+			if f.Rule != "chk-105" {
+				continue
+			}
+			got++
+			if f.Severity != "error" || !strings.Contains(step, f.Cause) {
+				t.Errorf("%s: the finding %s %q, and the end of the step says %q", name, f.Severity, f.Cause, step)
+			}
+			if !slices.ContainsFunc(c.want, func(w string) bool {
+				place, rest, _ := strings.Cut(w, " ")
+				id, fault, _ := strings.Cut(rest, " ")
+				return fmt.Sprintf("%s:%d", f.Path, f.Line) == at(place) && strings.HasPrefix(f.Cause, id+" of ") && strings.Contains(f.Cause, fault)
+			}) {
+				t.Errorf("%s: %s:%d %s; want one of %q", name, f.Path, f.Line, f.Cause, c.want)
 			}
 		}
-		return out
-	}
-	const whole = "# Requirements\n\n- F1: The rig shall hold the pressure. Kind: functional. Phase: 5a. Verification: test. Why: a leak hurts people. From: UC1. Adds: for one minute.\n"
-	if got := found(whole); len(got) != 0 {
-		t.Errorf("a whole one: %q", got)
-	}
-	got := found(whole + "- F2: The rig shall show the pressure. Kind: functional. Phase: 12. Verification: test. From: UC1. Adds: in bar.\n")
-	if len(got) != 2 || !strings.HasPrefix(got[0], p+":4 error F2 of "+p) || !strings.Contains(strings.Join(got, "\n"), `has no "Why: ..."`) || !strings.Contains(strings.Join(got, "\n"), `"Phase:" has none of`) {
-		t.Errorf("no reason and a phase that is none: %q", got)
-	}
-	if _, _, errs := run(x, "", "3.2"); !strings.Contains(errs, `F2 of ch3/functional-requirements/ has no "Why: ..."`) {
-		t.Errorf("the end of the step says otherwise: %q", errs)
-	}
-	if got := found("---\nid: F2\ntype: functional\nphases: [5a]\nfrom: [UC1]\n---\n\nThe rig shall show the pressure.\n\nVerification: test\n\nWhy: nobody guesses whether the rig is safe to open.\n"); len(got) != 1 ||
-		!strings.HasPrefix(got[0], p+":1 error F2 of "+p+` has no "Adds: ..."`) {
-		t.Errorf("a file of its own: %q", got)
-	}
-	if got := found("Ideas for later, and nothing yet.\n"); len(got) != 0 {
-		t.Errorf("no requirement yet: %q", got)
+		if got != len(c.want) {
+			t.Errorf("%s: %d findings; want %q", name, got, c.want)
+		}
+		if n := len(regexp.MustCompile(`F[0-9]+ of (ch3/|SPEC)`).FindAllString(step, -1)); n != len(c.want) {
+			t.Errorf("%s: the end of the step names %d faults of requirements, and the check %d: %q", name, n, len(c.want), step)
+		}
 	}
 }
 

@@ -25,15 +25,35 @@ func noExample(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	})
 }
 
-// offForm gives a finding for each thing that an item of the file p lacks, where the process model asks for it on saving. The end of
-// the step refuses the same.
+// offForm gives a finding for each thing that an item of the file p lacks, where the process model asks for it on saving. It says what
+// the end of the step says, for it reads the whole output as the step does, and only names the file.
 func offForm(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
-	return inHolds(t, p, b, func(holds []msg.Hold, h msg.Hold, text string) (out []Finding) {
-		for _, l := range wstate.SavedFaults(holds, h, p, text) {
+	return inHolds(t, p, b, func(holds []msg.Hold, h msg.Hold, _ string) (out []Finding) {
+		for _, l := range t.savedFaults(holds, h)[p] {
 			out = append(out, Finding{Line: l.Line, Cause: l.Says, Remedy: "write it there; the step does not end before"})
 		}
 		return out
 	})
+}
+
+// savedFaults gives what the items of the output of h lack, by file (wstate.SavedFaults), read once in a run. The findings of a file
+// then rest on every file of the output.
+func (t *checkRun) savedFaults(holds []msg.Hold, h msg.Hold) map[string][]wstate.Lack {
+	if h.Items == nil || !h.Items.Saved {
+		return nil
+	}
+	file, _ := wstate.PlaceOf(h.In)
+	t.rests.output = append(t.rests.output, strings.TrimSuffix(file, "/"))
+	key := h.In + " " + h.Items.Prefix
+	if found, ok := t.saved[key]; ok {
+		return found
+	}
+	found, err := wstate.SavedFaults(holds, h, t.x.Files)
+	if err != nil {
+		t.miss(string(errid.RequirementForm), err)
+	}
+	t.saved[key] = found
+	return found
 }
 
 // inHolds runs find on the text of the file p for each hold of the process model whose output the file is, or is a part of. The lines

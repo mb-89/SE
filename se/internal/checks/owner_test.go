@@ -340,6 +340,38 @@ func TestOwnerChecksWhatAChangeAlters(t *testing.T) {
 	}
 }
 
+// The items of an output are judged over all its files, as the end of the step does: a change of one file, also of one that no rule
+// reads, checks the files beside it. The same bytes check nothing.
+func TestOwnerReadsAnOutputTogether(t *testing.T) {
+	const whole = "- R1: It holds it. Why: a leak hurts people.\n"
+	w := newOwned(t, map[string]string{
+		"process/steps.cue": "package model\n\nuses: x: #Step & {name: \"X\", owns: [\"reqs/\"], holds: [{in: \"reqs/\", items: {prefix: \"R\", says: \"one\", labels: [{name: \"Why\", says: \"the reason\"}], saved: true}}]}\n",
+		"reqs/b.md":         "- R1: It holds it.\n",
+		"docs/other.md":     "Other.\n",
+	})
+	const off = "chk-105 reqs/b.md"
+	if got := w.open(); !slices.Contains(got, off) {
+		t.Fatalf("the open findings are %v; want %q", got, off)
+	}
+	for _, c := range []struct {
+		name, path, text string
+		beside, off      bool
+	}{
+		{"a file before it takes the item", "reqs/a.md", whole, true, false},
+		{"and gives it back", "reqs/a.md", "", true, true},
+		{"one that no rule reads takes it", "reqs/a.txt", whole, true, false},
+		{"and goes", "reqs/a.txt", "", true, true},
+		{"a file elsewhere", "docs/other.md", "More.\n", false, true},
+	} {
+		if got := w.edit(c.path, c.text); slices.Contains(got, "reqs/b.md") != c.beside {
+			t.Errorf("%s: checked %q; want reqs/b.md in it: %v", c.name, got, c.beside)
+		}
+		if got := w.open(); slices.Contains(got, off) != c.off || !slices.Equal(got, w.tree()) {
+			t.Errorf("%s: the open findings are %v; want %q in them: %v, as in a check of the tree: %v", c.name, got, off, c.off, w.tree())
+		}
+	}
+}
+
 // tree gives the findings of a run of its own over the whole tree, as "rule path", sorted.
 func (w *owned) tree() []string {
 	w.t.Helper()
