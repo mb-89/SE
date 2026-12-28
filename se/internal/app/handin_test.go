@@ -138,7 +138,11 @@ func TestTheListedFixesAreAnIssue(t *testing.T) {
 		ends(t, x, "", "5.2", "committed")
 		write("ch5/gate/r.md", fixing("name the unit of the light, ch5/a/a.md"))
 		if !flow {
+			write(fivesteps.Path, strings.Replace(twoGates, `"6.1": #Step & {inputs: ["5.1"]`, `"6.1": #Step & {inputs: ["gate-5"]`, 1))
 			ends(t, x, "yes\n", "gate-5", "make the listed fixes before the next chapter, with no review of their own: name the unit of the light, ch5/a/a.md")
+			for _, id := range []string{"gate-5", "6.1"} { // no issue holds them, so the gate and the next chapter name them
+				ends(t, x, "", id, "the listed fixes of gate-5 come before the next chapter, with no review of their own: name the unit of the light, ch5/a/a.md")
+			}
 			continue
 		}
 		ends(t, x, "", "gate-5", `after their bless the listed fixes are one ordinary issue, with no review and no bless of its own; it blocks the next chapter too: name the unit`)
@@ -320,6 +324,12 @@ func TestNothingStartsBehindAGate(t *testing.T) {
 	overTheGate(t, x, write)
 	if st, err := state.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != "gate-5" {
 		t.Errorf("the next step is %+v, %v", st.Next, err)
+	}
+	for _, id := range []string{"6.1", "6.2", "7.1"} { // before anything is written, SE says it first, and nothing on what to write
+		code, out, errs := run(x, "", id)
+		if code != 2 || out != "" || !strings.Contains(errs, "gate-5 has not passed, and nothing after a gate starts before it: "+id+" waits; remedy: se gate-5 says what it waits for") {
+			t.Errorf("se %s behind an open gate: %d %q %q", id, code, out, errs)
+		}
 	}
 	write("ch6/a/a.md", "the next chapter")
 	write("ch7/a/a.md", "and the one after it")

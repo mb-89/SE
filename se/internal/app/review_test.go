@@ -67,16 +67,20 @@ func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep stri
 // bless, and what that touches. Its answer is a note on the issue of the gate, and nothing comes back to the person.
 func TestALateChangeGetsASmallReview(t *testing.T) {
 	x, write := threePassed(t)
-	const small = "its chapter changed since it passed"
+	const small, changedLater = "its chapter changed since it passed", "gate-3 has passed and stays so, and its chapter changed since (ch3/reqs/r.md): se gate-3 gives the task for the small review; a listed fix needs none"
+	if _, out, _ := run(x, "", "state"); strings.Contains(out, "changed since") {
+		t.Errorf("se state with no change:\n%s", out)
+	}
 	if _, out, _ := run(x, "", "gate-3"); strings.Contains(out, small) {
 		t.Errorf("with no change:\n%s", out)
 	}
-	yes, err := state.LastPassed(x, state.Step{ID: "gate-3"})
+	was, err := state.ReadStatus(x)
+	yes := was.Blessed["gate-3"].Commit
 	if err != nil || yes == "" {
 		t.Fatal(yes, err)
 	}
 	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n")
-	ends(t, x, "", "3.2", "gate-3 has passed and stays so: se gate-3 gives the task for the small review of this change; a listed fix needs none")
+	ends(t, x, "", "3.2", changedLater)
 	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-3"] != "passed" || !st.Is("3.5", "green") {
 		t.Errorf("the gate after a change of its chapter: %q %v", st.Gate["gate-3"], err)
 	}
@@ -88,6 +92,16 @@ func TestALateChangeGetsASmallReview(t *testing.T) {
 	}
 	write("ch5/fit/f.md", "It starts in 3 seconds.\n")
 	ends(t, x, "", "5.6", "committed")
+	// A change committed by hand says the same, at se step done and in se state.
+	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the slides.\n- F2: It opens the exit.\n")
+	if _, err := x.VCS.Commit("by hand", nil, []string{"ch3/reqs/r.md"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, words := range [][]string{{"step", "done", "3.2", "--reason", "it holds"}, {"state"}} {
+		if code, out, errs := run(x, "", words...); code != 0 || !strings.Contains(out, changedLater) {
+			t.Errorf("se %v: %d %q %q", words, code, out, errs)
+		}
+	}
 }
 
 // se step done gives a lost checkpoint back, and no word of the person: a gate stays with them, and nothing behind it ends so.

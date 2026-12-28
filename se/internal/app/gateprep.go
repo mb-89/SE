@@ -255,7 +255,7 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 		model, err := state.Model(x.Files, x.VCS) // one that does not load is refused below
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[1] }); err == nil && i >= 0 {
 			if st, err := state.ReadStatus(x); err == nil && !model[i].Gate { // the end of a gate is refused below
-				if a := tooEarly(x, st, model[i], model); a != nil {
+				if a := behind(st, model[i], model); a != nil {
 					return *a
 				}
 			}
@@ -263,7 +263,11 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 			if done, refused = prepared(x, model[i], model, t); refused != nil {
 				return *refused
 			}
-			return done(passed(x, model[i], state.StepCmd(x, args)))
+			a := done(passed(x, model[i], state.StepCmd(x, args)))
+			if st, err := state.ReadStatus(x); err == nil {
+				a = withLate(st, model[i], a)
+			}
+			return a
 		}
 	}
 	return done(state.StepCmd(x, args))
