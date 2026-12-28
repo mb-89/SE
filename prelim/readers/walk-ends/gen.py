@@ -42,8 +42,8 @@ The timer turns typed minutes into one sound. The flow L1 "minutes" is a signal,
 
 ## Function DSM
 
-- FN1: feeds FN2 with seconds
-- FN2: feeds FN3 with the end
+- FN1: FN2
+- FN2: FN3
 
 ## Clusters
 
@@ -68,11 +68,11 @@ none
   Out: seconds, a whole number
   Serves: F3, IF1, C1
 - FN2: count the seconds down
-  In: seconds
+  In: seconds, a whole number
   Out: end, a signal
   Serves: F1, Q1
 - FN3: make the sound
-  In: end
+  In: end, a signal
   Out: the sound
   Serves: F2
 ''')
@@ -95,7 +95,7 @@ none
 - How judged: the marker measures the seconds between zero and the sound.
 - Source: V1
 - Requirement ids: F1, F2, Q1
-- Ratings: none, for it is a value proposition
+- Ratings: none
 - Weight: 3
 
 ### Simple to start
@@ -123,6 +123,8 @@ none
 ## Miss check
 
 A second searcher with a fresh context found the alarm of the phone; the first search had missed it, and it is the clock of today.
+
+Fresh context: yes, the clusters, the criteria and the first list
 '''
 skipc='Skipped: Skip the search for a cluster with one obvious option that meets every requirement, when nobody proposes a second. It enters every candidate as a fixed block. Here: a loop, a bell sign and a check are what every such program has.\n\n' if A else ''
 find='\n'.join(f'{f}: '+('one for each cluster' if f=='Prior art' else 'skipped for each cluster, as prior art gave enough') for f in ["Prior art","TRIZ","Analogy","Trimming","Heuristics","SCAMPER","Probe"])
@@ -192,7 +194,9 @@ The phone loses because its cook has to unlock it.{'' if A else ' CD3 loses beca
 
 ## Marked by
 
-A fresh agent for each facet, with the options and the criteria alone.
+A subagent for each facet.
+
+Fresh context: yes, the box, the option descriptions and the criteria
 ''')
 if A:
     w('ch5/spikes/s.md','Skipped: Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why. Here: the program wins on each weight, and each of its three options is shipped.\n')
@@ -235,7 +239,7 @@ O3, O1 and O2: check, loop, bell sign.
 
 ## Combinations found
 
-none
+There is none: each pair of options was looked at.
 
 ## Findings
 
@@ -243,7 +247,9 @@ none
 
 ## Marked by
 
-A fresh agent looked for a combination and found that none would change the line.
+A subagent found that no combination would change the line.
+
+Fresh context: yes, the box, the options, the criteria and the combinations
 
 Changed line: none
 ''')
@@ -253,7 +259,7 @@ if A:
     els=el('E1','the timer','it reads the minutes, waits, and rings','the typed word goes in, and the sound goes out','all of them','the cook hears nothing')
     nums='E1 has two types at its edge and about 30 lines, far below the budget of one agent.'
 else:
-    alloc='- E1: FN1\n- E2: FN2\n- E3: FN3\n\nThe DSM: E1 feeds E2, and E2 feeds E3.'
+    alloc='- E1: FN1\n- E2: FN2\n- E3: FN3'
     inter='- E1 to E2: seconds\n- E2 to E3: end'
     els=el('E1','the reader','it turns the typed word into seconds','the word in, seconds out','F3','a wrong time starts the clock')+el('E2','the clock','it waits until the seconds are over','seconds in, end out','F1','it rings at once')+el('E3','the bell','it makes the sound','end in, the sound out','F2','the cook hears nothing')
     nums='| Element | Types at its edge | Lines |\n|---|---|---|\n| E1 | 2 | 10 |\n| E2 | 2 | 10 |\n| E3 | 2 | 5 |\n'
@@ -275,7 +281,9 @@ w('ch5/element-structure/e.md',f'''## Allocation
 
 ## Checked by
 
-A fresh agent checked the DSM against the flows.
+A subagent checked the DSM against the flows.
+
+Fresh context: yes, the decision DSM and the decision records
 
 ## Elements
 
@@ -304,7 +312,9 @@ A test that measures how late the bell is.
 
 ## Walked by
 
-A fresh agent that did not build the structure.
+A subagent walked both scenarios.
+
+Fresh context: yes, the scenarios, the elements and the decision records
 
 Failures: none
 ''')
@@ -320,7 +330,7 @@ Story 1, Set and hear: the cook types `timer 5` and hears the bell after five mi
 
 ## Where it runs
 
-Both blocks run in the shell.
+shell
 
 ## Places
 
@@ -356,7 +366,9 @@ se check --trace: 0. se check --all: 0. There is no tool for the cases, the reus
 
 ## Reader
 
-A fresh agent read the repository alone.
+A subagent read all outputs and named one word.
+
+Fresh context: yes, the repository
 ''')
 ct=lambda i,n,m,o,fields,err,ex,sch:f'- {i}: {n}\n  Message: {m}\n  Owner: {o}\n  Version: 1\n  Fields: {fields}\n  Errors: {err}\n  Examples: {ex}\n  Schema: {sch}\n'
 if A:
@@ -427,6 +439,10 @@ def pack(i,does,out,el_,files,serves,con,tests,kind,triv='no'):
 
 another agent
 
+## Waits for
+
+{'none' if i=='W1' else 'W'+str(int(i[1])-1)}
+
 ## Kind
 
 {kind}
@@ -466,7 +482,7 @@ none
 
 {'E1 is built by W1.' if A else 'E1 is built by W2, E2 by W3 and E3 by W4.'}
 ''')
-per='- W1: all sentences, F1, F2, F3, IF1, C1 and Q1' if A else '- W1: no sentence, it is a spike\n- W2: F3, IF1, C1, and CT1\n- W3: F1, Q1, and CT2\n- W4: F2'
+per='- W1: F1, F2, F3, IF1, C1, Q1' if A else '- W1: none\n- W2: F3, IF1, C1, and CT1\n- W3: F1, Q1, and CT2\n- W4: F2'
 w('ch6/package-verification/v.md',f'''## Per package
 
 {per}
@@ -474,6 +490,10 @@ w('ch6/package-verification/v.md',f'''## Per package
 ## Across packages
 
 {'none' if A else 'F1 with F2: the bell rings when the time is over; W3 and W4.'}
+
+## Fitness tests
+
+The test of how late the bell is: {'W1' if A else 'W3'} runs it.
 
 ## In a story
 
@@ -493,6 +513,10 @@ else:
 none
 
 ## Read
+
+none
+
+## Each change request
 
 none
 
@@ -519,7 +543,7 @@ none
 
 ## Green points
 
-{'none' if A else 'One, after W4 is merged.'}
+{'none' if A else '- IT1: W4'}
 
 ## Each green point
 

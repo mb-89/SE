@@ -7,7 +7,21 @@ The kitchen timer twice, on `provisional/night-base` 445bcebdb with `provisional
 
 Each output was short. A small tool asked what the end of each step lacks, as `se <step>` does. No gate was passed and no yes was given, so waiting, the commits of SE and the person's part are not tried. The code is real: its tests pass, and the acceptance tests of 6.8 were red before the build and green after it.
 
-## What breaks, by weight
+## Again on the joined state, 28 December, late
+
+Both projects once more on `provisional/night-join` ed970ae95. Both go through to the end of 7.5, and nothing breaks. Faults 1 to 5 below are gone; 6 is left.
+
+- **The spike first:** 7.2 ends with "Code: none" and "Test command: none", when the card of the spike says none for its files and its tests. A spike whose card names files is still asked for code.
+- **The end of 7.5:** SE takes the tests of chapter 6. They were red before the build, and in B after each package but the last. They are green at the end.
+- **The backlog:** with W4 put there, 7.1 to 7.5 end without it, and 7.5 takes a command that leaves out its tests. With all four there, nothing is asked.
+- **Short answers** such as "shell" and "- FN1: FN2" pass now.
+- **New to an agent:** where a fresh context is asked for, SE wants the line "Fresh context: yes, <what it got>", and says how to come to it. Each such step refused the old outputs once.
+
+One text to better, light: when packages with code are built and 7.2 still has the line "Test command: none", SE says that no test command is written down. That is read in the code, not seen. Better: "the line says none, and W2 has code". Place: `runTests` in `state/checkpoint.go`.
+
+The files in `walk-ends/` are those of this second walk.
+
+## What broke in the first walk, by weight
 
 1. **A spike as the first package cannot end 7.2.** The plan wants spikes first, and a spike leaves no code. 7.2 then says "src/ says nothing", and its test command must pass where there is no test. An agent has to invent code to go on.
    Place: `holds/ch7.cue`, 7.2, the second hold (`src/`), and `NothingDue` in `work/state/files.go`.
