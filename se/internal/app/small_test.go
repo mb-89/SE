@@ -531,6 +531,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	p := programs.NewFake()
 	x.Programs = p
+	localNotes(t, x, nil)
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)
@@ -539,6 +540,20 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
+		}
+		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
+			code, out, _ := run(x, "", s.ID)
+			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context, and give it only this:")
+			n := strings.TrimPrefix(s.ID, "gate-")
+			for _, w := range []string{"Review " + s.ID, "ch" + n + "/gate-prep/", "round 1 understand", "round 8 verdict", "Write the report into ch" + n + "/gate/"} {
+				ok = ok && strings.Contains(brief, w)
+			}
+			for m := '1'; m <= '7'; m++ {
+				ok = ok && (string(m) == n || !strings.Contains(brief, "ch"+string(m)+"/"))
+			}
+			if code != 0 || !ok {
+				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
+			}
 		}
 		exit := 0
 		for _, h := range s.Holds {
@@ -557,37 +572,61 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
+		if s.Gate {
+			st, err := state.ReadStatus(x)
+			if err != nil || st.Gate[s.ID] != "open" || !slices.Equal(st.HandIn, []string{s.ID}) {
+				t.Fatalf("%s passed with no bless of the person: %q, for the person %v, %v", s.ID, st.Gate[s.ID], st.HandIn, err)
+			}
+			if after := model[min(i+1, len(model)-1)].ID; st.Next == nil || st.Next.ID != after { // the work goes on meanwhile
+				t.Fatalf("while %s waits for the person the next step is %+v; want %s", s.ID, st.Next, after)
+			}
+			blesses(t, x, s.ID)
+		}
 	}
 	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
 		t.Errorf("at the end: %d %q", code, out)
 	}
-	// a gate whose review failed is not passed
-	if err := tree.Seed("ch1/gate/out.md", []byte("Verdict: failed, by Kim\n")); err != nil {
-		t.Fatal(err)
-	}
-	if code, _, errs := run(x, "", "gate-1"); code != 2 || !strings.Contains(errs, "verdict \"failed\"") {
-		t.Errorf("a failed gate: %d %q", code, errs)
-	}
 }
 
-// The verdict of a gate is the person's (F61.d): the checkpoint of an agent says that its verdict is a proposal.
-func TestAgentsVerdictIsAProposal(t *testing.T) {
-	for _, by := range []string{"agent", "person"} {
-		x, tree := worldWith(t, true, false)
-		_ = tree.Seed(fivesteps.Path, []byte(`package model
-uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
-`))
-		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+// serves: F61.a, F61.b
+// The brief alone is enough: it says what SE asks of the report, it names each file that the chapter has, also the program at the
+// top of the project, and it puts the report in place of the last one.
+func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
+	x, tree := worldWith(t, false, false)
+	for p, text := range map[string]string{"se.yaml": "project: {}\nprocess:\n  size: full\n", "main.py": "print(1)\n", "go.mod": "module x\n", "notes.txt": "mine\n"} {
+		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
-		if by == "agent" {
-			x.Env["SE_CHAT"] = "c1"
+	}
+	if _, err := x.VCS.Commit("start", nil, []string{"se.yaml", "main.py", "go.mod", "notes.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := func(id string) string {
+		return brief(x, model[slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })], false)
+	}
+	text := of("gate-7")
+	for _, w := range []string{"ch7/kickoff/", "src/", "main.py", "go.mod", `a heading "Understand"`, `a heading "Rating"`, `"Verdict: passed, by <who>"`} {
+		if !strings.Contains(text, w) {
+			t.Errorf("the brief of gate-7 has no %s:\n%s", w, text)
 		}
-		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
-		code, _, errs := run(x, "", "g")
-		if code != 0 || strings.Contains(errs, "a proposal until the person") != (by == "agent") {
-			t.Errorf("%s: %d %q", by, code, errs)
+	}
+	for _, w := range []string{"notes.txt", "*.py", "Cargo.toml", "in place of the last one"} {
+		if strings.Contains(text, w) {
+			t.Errorf("the brief of gate-7 has %s:\n%s", w, text)
 		}
+	}
+	if text := of("gate-6"); strings.Contains(text, "main.py") {
+		t.Errorf("the brief of gate-6 has the program:\n%s", text)
+	}
+	if err := tree.Seed("ch7/gate/r.md", []byte("Verdict: failed, by Kim\n")); err != nil {
+		t.Fatal(err)
+	}
+	if text := of("gate-7"); !strings.Contains(text, "Write the report into ch7/gate/, in place of the last one") {
+		t.Errorf("the brief says nothing of the last report:\n%s", text)
 	}
 }
 

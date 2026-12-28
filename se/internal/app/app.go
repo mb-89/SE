@@ -58,7 +58,7 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
@@ -300,7 +300,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 		run = commands()[args[0]]
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[0] }); i >= 0 && !slices.Contains(all, args[0]) {
 			s := model[i] // a step target (C42)
-			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
+			run = func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
 		}
 	}
 	if slices.ContainsFunc(args[1:], cli.HelpWord) {

@@ -25,7 +25,7 @@ package msg
 }
 
 #requests: "items/get": {
-	actions: ["read the design input", "open the review", "in the queue, open"]
+	actions: ["read the design input", "open the issue of gate", "in the queue, open"]
 	examples: "open WP-12": {
 		from: {story: "story-10-bless-a-work-item", line: "cockpit: in the queue, open WP-12"}
 		outside: "project-files": "docs/packages/WP-12.md"
@@ -44,8 +44,8 @@ package msg
 		ask: {args: path: "docs/packages/WP-14.md", actor: "person", proof: "page button"}
 		answer: path: "docs/packages/WP-14.md"
 	}
-	examples: "the review of gate 6": {
-		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on gate 6, open the review"}
+	examples: "the issue of gate 6": {
+		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: open the issue of gate 6"}
 		outside: "project-files": "docs/review/gate-6.md"
 		ask: {args: path: "docs/review/gate-6.md", actor: "person", proof: "page button"}
 		answer: path: "docs/review/gate-6.md"

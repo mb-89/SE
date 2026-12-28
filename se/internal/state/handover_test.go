@@ -9,6 +9,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/keep"
+	"se/internal/msg"
+	"se/internal/testkit/outputs"
 )
 
 // E2 behaviour 13 (F5), HND1 (the person's decision of 20 Dec): a clear writes the handover note (handover/1) to the
@@ -127,7 +129,7 @@ func TestGates(t *testing.T) {
 // se state then says "not pushed". se step done of a gate pushes nothing either.
 func TestStepsNeverPush(t *testing.T) {
 	x, tree, g := project(t, "work")
-	_ = tree.Seed(stepsFile, []byte("package model\n\nuses: {\n\tS1: #Step & {owns: [\"s/\"]}\n\tG1: #Step & {kind: \"gate\", owns: [\"g/\"]}\n}\n"))
+	_ = tree.Seed(stepsFile, []byte("package model\n\nuses: {\n\tS1: #Step & {owns: [\"s/\"]}\n\tG1: #Step & {kind: \"gate\", owns: [\"g/\"], holds: [{in: \"g/\", verdict: true}]}\n}\n"))
 	if _, err := g.CommitAll("model", false); err != nil {
 		t.Fatal(err)
 	}
@@ -136,13 +138,15 @@ func TestStepsNeverPush(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range []struct{ id, path string }{{"S1", "s/a.md"}, {"G1", "g/a.md"}} {
-		_ = tree.Seed(s.path, []byte("a\n"))
+		_ = tree.Seed(s.path, []byte(outputs.Text(msg.Hold{Verdict: s.id == "G1"})))
 		if a := CommitStep(x, s.id); a.Kind != cli.Done || strings.Contains(a.Result, "pushed") || len(a.Warnings) != 0 || len(bare.Refs) != 0 {
 			t.Fatalf("%s: %+v %v", s.id, a, bare.Refs)
 		}
 	}
-	if a := StepCmd(x, []string{"done", "G1", "--reason", "squashed"}); a.Kind != cli.Done || len(bare.Refs) != 0 {
-		t.Fatalf("step done G1: %+v %v", a, bare.Refs)
+	for _, id := range []string{"S1", "G1"} { // of the gate it is a word of nobody: #2518 refuses it
+		if a := StepCmd(x, []string{"done", id, "--reason", "squashed"}); id == "S1" && a.Kind != cli.Done || len(bare.Refs) != 0 {
+			t.Fatalf("step done %s: %+v %v", id, a, bare.Refs)
+		}
 	}
 	if st, _ := ReadStatus(x); !strings.HasPrefix(st.Local, "not pushed") {
 		t.Fatalf("not pushed, yet %q", st.Local)

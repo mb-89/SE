@@ -102,6 +102,14 @@ func (p Place) owns(repo string) bool {
 	return len(parts) < 2 || strings.EqualFold(repo, strings.Join(parts[len(parts)-2:], "/"))
 }
 
+// file reads the file that a command names.
+func (p Place) file(name string) ([]byte, error) {
+	if p.Files == nil {
+		return nil, sio.ErrNotFound
+	}
+	return p.Files.Read(p.Path(name))
+}
+
 // In gives the element the place of each call, with its close. Without it, the element judges the command alone.
 func (e *Element) In(place func(a *msg.Action) (Place, func())) *Element {
 	e.place = place
@@ -414,6 +422,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	for _, x := range e.read(a, at) {
 		add(x)
+	}
+	if n := written(a, runs, at); n != "" {
+		add(line.Entry{Rule: record, Cause: "the call writes " + n + " by hand into a commit, or into a pull request, whose text goes into the merge"})
 	}
 	return out
 }

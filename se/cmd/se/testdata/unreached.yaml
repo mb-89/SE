@@ -69,6 +69,9 @@ waiting:
       - internal/hub.Claims.Watch
   - {card: "CK2.2 #2524", more: -14}
   - {card: "CK6.1 #2542", more: -1}
+  - {card: "PS5.1 #2515", more: -1}
+  # The preparation of a gate writes the report on the notes and reads it.
+  - {card: "PS5.3 #2517", more: -12}
   - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
   - card: "IT1.6 #2655"
     parts:
@@ -92,7 +95,9 @@ waiting:
       - internal/items/filter.String
   - {card: "LN1.7 #2905", parts: [internal/agent.LogLines, internal/agent.PerStep, internal/agent.Read, internal/learn/retro.MostTime]}
   - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
-  - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
+  # The field report of a worker goes into its issue through se-flow. This one still holds the tests of F54.c.
+  - {card: "none: the owner decides whether SE keeps a field report of its own", more: -9, parts: [internal/learn/notes.Draft, internal/learn/notes.Reporter.File]}
+  - {card: "LN1.5 #2610", parts: [internal/learn/notes.ListLocal]}
   - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
   - card: "none: the owner decides what happens to the door to GitHub"
@@ -160,7 +165,6 @@ waiting:
       - internal/log.Notes.Serve
       - internal/msg.Wiring.NamesOf
       - internal/msg.Wiring.Port
-      - internal/process.BriefOf
       - internal/resolve.CompileSchema
       - internal/resolve.Schema.Source
       - internal/sedoc.Registry.Code
@@ -175,7 +179,7 @@ names:
   - {card: "BM1.3 #2632", names: [benchmark/advice, benchmark/history, benchmark/run]}
   - {card: "CK5.2 #2537", names: [programs/run]}
   - {card: "CK5.4 #2539", names: [release/confirm]}
-  - {card: "LN1.5 #2610", names: [notes/collect, notes/list]}
+  - {card: "LN1.5 #2610", names: [notes/list]}
   - {card: "LN1.6 #2662", names: [notes/artifact]}
   - {card: "LN2.4 #2614", names: [retro/accept]}
   - {card: "MOD1 #2678", names: [install/record, registry/manifests]}
@@ -184,8 +188,6 @@ names:
   - {card: "PG6 #2566", names: [plan/bless]}
   - {card: "PL1.2 #2443", names: [plan/schedule]}
   - {card: "PS3.3 #2510", names: [checks/verdict, vc/write]}
-  - {card: "PS5.1 #2515", names: [steps/gates]}
-  - {card: "PS5.2 #2516", names: [gate/verdict]}
   - {card: "WQ5.2 #2593", names: [work/bless]}
   - {card: "WQ5.4 #2595", names: [work/send-back]}
   - {card: "WQ7.4 #2603", names: [work/backlog, work/unbacklog]}

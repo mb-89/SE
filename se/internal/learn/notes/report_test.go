@@ -309,3 +309,66 @@ func TestReportWithWindowsLineEnds(t *testing.T) {
 		t.Errorf("the text for the issue is %q; want %q", b, a)
 	}
 }
+
+// pointFields are the fields of an entry that is a right open point.
+func pointFields() map[string]string {
+	return map[string]string{"point": "Do the examples come first?", "problem": "Two orders are in use.", "needs": "decision",
+		"why_not": "examples first or requirement first", "proposal": "examples first", "criticality": "medium"}
+}
+
+// T3 of PS2.12 (F61.g, F44.d, Q5): a note that stays open is an open point in the one shape. One with a fault is refused with
+// the note, what is wrong and what to do; so is the old word for it. The table at the end is made from the entries.
+func TestANoteThatStaysOpenIsAnOpenPoint(t *testing.T) {
+	notes := []*msg.Note{{ID: "n-1", Session: "s-41"}}
+	for what, c := range map[string]struct {
+		disposition, key, value string
+		says                    string // "" for a right entry
+	}{
+		"right":           {OpenPoint, "", "", ""},
+		"with a place":    {OpenPoint, "goes_to", "chapter 6", ""},
+		"no criticality":  {OpenPoint, "criticality", "", "has no criticality"},
+		"a wrong level":   {OpenPoint, "criticality", "huge", `criticality "huge"`},
+		"a wrong need":    {OpenPoint, "needs", "help", `needs "help"`},
+		"to nowhere":      {OpenPoint, "goes_to", "later", `goes to "later"`},
+		"a field of none": {OpenPoint, "state", "open", "the field state"},
+		"the old word":    {"decision", "", "", `write "open point"`},
+	} {
+		fields := pointFields()
+		if c.key != "" {
+			fields[c.key] = c.value
+		}
+		r := Report{At: "5.2", Entries: []Entry{{Note: "n-1", Disposition: c.disposition, Fields: fields}}}
+		fs := Check(r, notes)
+		if c.says == "" {
+			back, err := Parse(r.Render())
+			if len(fs) != 0 || err != nil || len(back.Entries) != 1 || !reflect.DeepEqual(back.Points(), r.Points()) {
+				t.Errorf("%s: %v %v %+v", what, fs, err, back)
+			}
+			continue
+		}
+		if len(fs) != 1 || fs[0].ID != "n-1" || !strings.Contains(fs[0].Cause, c.says) || fs[0].Expectation == "" || fs[0].Remedy == "" {
+			t.Errorf("%s: %+v; want one finding of n-1 that says %q", what, fs, c.says)
+		}
+	}
+	if text := (Report{At: "5.2", Entries: []Entry{{Note: "n-1", Disposition: "dropped", Fields: map[string]string{"reason": "r"}}}}).Render(); strings.Contains(text, "## "+msg.PointsHeading) {
+		t.Errorf("a report with no open point has the table: %s", text)
+	}
+}
+
+// The dispositions are one table. A disposition not in it is refused; a row added is taken.
+func TestDispositionsAreOneTable(t *testing.T) {
+	notes := []*msg.Note{{ID: "n-1", Session: "s-41"}}
+	r := Report{At: "3.2", Entries: []Entry{{Note: "n-1", Disposition: "escalated",
+		Fields: map[string]string{"to": "the person"}}}}
+	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "escalated") {
+		t.Errorf("an unknown disposition gives %v; want one naming it", rules(fs))
+	}
+	table := append(Dispositions(), Disposition{Name: "escalated", Says: "the person decides", Needs: []string{"to"}})
+	if fs := CheckWith(r, notes, table); len(fs) != 0 {
+		t.Errorf("with the row added: %v; want none", rules(fs))
+	}
+	back, err := Parse(r.Render())
+	if err != nil || back.Entries[0].Fields["to"] != "the person" {
+		t.Errorf("a row's own field does not read back: %+v, %v", back, err)
+	}
+}

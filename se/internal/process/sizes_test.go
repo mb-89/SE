@@ -142,19 +142,21 @@ func TestEveryStepCanBeDone(t *testing.T) {
 }
 
 // F61.a and F61.c: the checks at load refuse a step that its gate preparation does not reach, a gate with another
-// input, a gate that owns more than its report, and a step that reads the preparation.
+// input, a gate that owns more than its report, and a step that reads the preparation. F61.d: they refuse a gate that asks for no verdict.
 func TestGateChecks(t *testing.T) {
 	const defs = `package model
 #Prep: #StepDef & {tags: {"gate-prep": true}}
 uses: [string]: tags: "chapter-1": true
 `
 	for name, c := range map[string]struct{ uses, want string }{
-		"good":             {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"]}`, ""},
-		"a step left out":  {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"]}`, "does not reach the gate preparation"},
-		"no preparation":   {`g: #Step & {kind: "gate", owns: ["ch1/gate/"]}`, "no gate preparation"},
-		"another input":    {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.1"], owns: ["ch1/gate/"]}`, "the one input"},
-		"owns too much":    {`"1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/"]}`, "owns only its report"},
+		"good":             {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, ""},
+		"a step left out":  {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "does not reach the gate preparation"},
+		"no preparation":   {`g: #Step & {kind: "gate", owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "no gate preparation"},
+		"another input":    {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.1"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "the one input"},
+		"owns too much":    {`"1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/"], holds: [{in: "ch1/", verdict: true}]}`, "owns only its report"},
 		"reads the handed": {`"1.1": #Step & {inputs: ["1.2"], owns: ["ch1/a/"]}, "1.2": #Prep & {}`, "only the gate takes"},
+		"no verdict":       {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/"}]}`, "asks for no verdict in its report"},
+		"another file":     {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/a/", verdict: true}]}`, "asks for no verdict in its report"},
 	} {
 		_, fs := Load(fstest.MapFS{"p.cue": {Data: []byte(defs + "uses: {" + c.uses + "}\n")}})
 		var all string
@@ -164,6 +166,16 @@ uses: [string]: tags: "chapter-1": true
 		if c.want == "" && all != "" || !strings.Contains(all, c.want) {
 			t.Errorf("%s: findings %q, want %q", name, all, c.want)
 		}
+	}
+}
+
+// serves: F61.h
+// An agent folds or removes nothing of a chapter by itself: the note of the gate preparation tells it to ask the person first.
+func TestThePreparationAsksBeforeItRemoves(t *testing.T) {
+	r, _ := InstalledGuidance(Full)
+	u, ok := r.Use("3.5")
+	if !ok || len(u.Notes) != 1 || !strings.Contains(u.Notes[0].Text, "Ask the person before you fold or remove something, and wait for their yes.") {
+		t.Errorf("the notes of 3.5: %+v", u.Notes)
 	}
 }
 
@@ -187,8 +199,31 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 				t.Errorf("%s: the brief leaks %s", gate, p)
 			}
 		}
+		if gate == "gate-7" && (!slices.Contains(b.Paths, "go.mod") || !slices.Contains(b.Paths, "*.py")) {
+			t.Errorf("%s: the brief leaves out the files at the top: %v", gate, b.Paths)
+		}
 		if len(b.Method) != 8 || !strings.HasPrefix(b.Method[0].Name, "round 1") || !strings.HasPrefix(b.Method[7].Name, "round 8") {
 			t.Errorf("%s: the method is %d notes, want the eight rounds in order", gate, len(b.Method))
+		}
+	}
+	text := func(use, note string) string {
+		u, _ := r.Use(use)
+		for _, n := range u.Notes {
+			if n.Name == note {
+				return n.Text
+			}
+		}
+		return ""
+	}
+	prep := text("6.9", "gate preparation") // what the reviewer needs from another chapter stands in the preparation
+	for _, w := range []string{"section Handover", "goals", "value\n   propositions", "earlier chapters ask", "open point of the last review"} {
+		if !strings.Contains(prep, w) {
+			t.Errorf("the note of the gate preparation does not ask for %q", w)
+		}
+	}
+	for _, n := range []string{"round 2 verify", "round 4 goals and traces"} {
+		if !strings.Contains(text("gate-6", n), "The section Handover of the gate preparation lists") {
+			t.Errorf("%s does not say where the reviewer reads what is not in the chapter", n)
 		}
 	}
 	if _, err := BriefOf(r, "1.1"); err == nil {

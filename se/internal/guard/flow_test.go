@@ -76,9 +76,18 @@ func TestGuardFlow(t *testing.T) {
 	if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__github__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Refusal {
 		t.Errorf("the merge tool of GitHub: %+v", a)
 	}
+	// Each harness names the server of GitHub as it likes: a cloud session of claude.ai gives it a UUID. There the merge gets a
+	// warning, for the person may have asked for it (TestGuardToolsOfGitHub).
+	for _, server := range servers {
+		if a := Guard(t, tree, sio.Event{Kind: "pre-tool", Name: "mcp__" + server + "__merge_pull_request", Cwd: "/w/proj", Args: `{"pullNumber": 12}`}); a.Kind != cli.Done || !strings.Contains(fmt.Sprint(a.Warnings), "git.flow-merge warns") {
+			t.Errorf("the merge tool of the server %s: %+v; want a warning", server, a)
+		}
+	}
 	// A setting of the person for the project holds, as for every rule (DEC-U6).
 	check("work", "git push origin HEAD:main", "warn", level("process", "git.flow-merge", "warn"))
 }
+
+var servers = []string{"b6be2f0a-1533-41f3-8991-00692028c4db", "plugin_github_github", "claude_ai_GitHub"}
 
 // A clone that holds the card's branch only does not know the default branch. The flow's rule then takes both names of it.
 func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
@@ -134,6 +143,11 @@ func TestGuardToolsOfGitHub(t *testing.T) {
 			{"push_files", `{"branch": "work/12", "files": []}`, "allow", "allow"},
 			{"get_file_contents", `{"ref": "main", "path": "a.md"}`, "allow", "allow"},
 			{"pull_request_read", `{"pullNumber": 12}`, "allow", "allow"},
+			{"merge_pull_request", `{"pullNumber": 12, "commit_message": "x\n\nSE-Blessed: kim"}`, "refuse", "refuse"},
+			{"create_pull_request", `{"title": "x", "body": "SE-Fits: R1 UC1"}`, "refuse", "refuse"},
+			{"push_files", `{"branch": "work/12", "message": "x\n\nSE-Step: 5.2", "files": []}`, "refuse", "refuse"},
+			{"issue_read", `{"title": "SE-Fits: R1 UC1"}`, "allow", "allow"},
+			{"add_issue_comment", `{"issue_number": 7, "body": "SE-Fits: R1 UC1"}`, "allow", "allow"},
 			{"add_issue_comment", `{"issue_number": 7, "body": "merge_pull_request into main"}`, "allow", "allow"},
 		} {
 			for managed, want := range map[bool]string{true: c.flow, false: c.plain} {

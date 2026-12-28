@@ -2,14 +2,15 @@
 // store on this machine (Listed, notes/local), writes notes/open from what the store holds, without a text, and answers
 // "noted" at once. se retro reads the open notes (Read) and closes them (Taken).
 //
-// Not connected, on purpose: the notes artifact (Shared, LN1.2, with se/internal/agent/notes) and the collectors with
-// their reports (Collector, Reporter, LN1.3, LN1.4).
+// Not connected, on purpose: the notes artifact (Shared, LN1.2, with se/internal/agent/notes) and the writer of a worker's
+// field report (Reporter, LN1.3). The gate and the retro settle the notes themselves.
 package notes
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -210,6 +211,21 @@ func (l *Learn) Serve() (stop func(), err error) {
 func ID(session, text string) string {
 	sum := sha256.Sum256([]byte(session + "\n" + text))
 	return "n-" + hex.EncodeToString(sum[:])[:12]
+}
+
+// request checks that ask is a request of name in a version this se reads.
+func request(name string, ask msg.Message) (*msg.Request, error) {
+	r, ok := ask.(*msg.Request)
+	if !ok {
+		return nil, msg.Refuse(errid.MsgType, fmt.Sprintf("%s got a %s message", name, msg.NameOf(ask)),
+			"a request message", "send a request on "+name)
+	}
+	if want := msg.Version("request"); r.V != 0 && r.V != want {
+		return nil, msg.Refuse(errid.MsgVersion, fmt.Sprintf("request v%d is not the version this se reads (v%d)", r.V, want),
+			fmt.Sprintf("request with v %d", want),
+			"update se on this machine, so that every process on the hub reads the same versions").See(msg.Contracts)
+	}
+	return r, nil
 }
 
 // Add answers one ask of notes/add (N2 to N8).

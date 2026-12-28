@@ -164,7 +164,7 @@ func TestCheckFindsEachFault(t *testing.T) {
 		"a page action reaches no name":            {then: story("```page\nPage: dance\n```\n"), want: []string{`story-01.md: the page action "Page: dance" reaches no name`}},
 		"a story line has no example":              {then: story("```shell\nse status --all\n```\n"), want: []string{`item/changed: the story line "se status --all" (story-01) has no example or error case`}},
 		"a command is in no story":                 {then: func(s *Source) { s.Stories["story-01"] = strings.Replace(s.Stories["story-01"], "se bless\n", "", 1) }, want: []string{`the command "bless" (work/bless) is in no story`, `work/bless example "a bless": from "se bless" (story-01) is no story line that reaches work/bless`}},
-		"an act is not reserved":                   {cue: swap("reserved: true", "reserved: false"), want: []string{"reserved act bless: work/bless is not marked reserved"}},
+		"an act is not reserved":                   {cue: swap("reserved: true", "reserved: false"), want: []string{"reserved act bless: work/bless is not marked reserved", "reserved act gate verdict: work/bless is not marked reserved"}},
 		"nobody but the agent sends proof":         {yaml: swap("proof: [click]\n", ""), want: []string{"work/bless: a reserved act, but no caller other than the agent sends proof", `work/bless example "a bless": no caller other than the agent sends the proof "click"`}},
 		"no caller sends the proof of an example":  {yaml: swap("proof: [click]", "proof: [word]"), want: []string{`work/bless example "a bless": no caller other than the agent sends the proof "click"`}},
 		"no example meets act":                     {cue: swap("acts: true, ", ""), want: []string{"work/bless: a reserved act, but no example meets act"}},
