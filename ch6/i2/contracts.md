@@ -4,7 +4,7 @@ Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and 
 
 Check: 0 errors, 16 known errors, 7 warnings. 25 values, 49 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 118 examples, 26 error cases, 729 generated tests (183 responder, 274 caller, 54 writer, 218 reader), and 134 checks that are always on.
+Counts: 118 examples, 26 error cases, 735 generated tests (183 responder, 280 caller, 54 writer, 218 reader), and 137 checks that are always on.
 
 ## Check
 
@@ -82,9 +82,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `checks/verdict` | request | request → verdict | checks | process, work | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
-| `doc/create` | request | request → answer | sedoc | agent, shell | 1 | 1 |
-| `doc/get` | request | request → answer | sedoc | agent, shell | 1 | 1 |
-| `doc/patch` | request | request → answer | sedoc | agent, shell | 1 | 1 |
+| `doc/create` | request | request → answer | sedoc | agent, settings, shell | 1 | 1 |
+| `doc/get` | request | request → answer | sedoc | agent, settings, shell | 1 | 1 |
+| `doc/patch` | request | request → answer | sedoc | agent, settings, shell | 1 | 1 |
 | `doc/render` | request | request → answer | sedoc | agent, shell | 1 | 0 |
 | `doc/trust` | request (act) | request → answer | sedoc | shell | 1 | 0 |
 | `files/changed` | value | state | items | checks, settings | 1 | 0 |
@@ -1019,7 +1019,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 39 tests
+### settings (Settings): 45 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1046,6 +1046,18 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "the deadline" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `doc/create`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an agent creates the transport matrix": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a mark the template does not allow": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/get`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the agent reads the matrix": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a home a person broke": its cause, expectation and remedy reach the output unchanged (Q5)
+- `doc/patch`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "an agent fixes a mark on its base": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a stale base": its cause, expectation and remedy reach the output unchanged (Q5)
 - `files/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
   - Reads example "an edit of a.go" (MSG1 `Expects`)
@@ -1396,6 +1408,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Work queue | next/get, push/package |
 | Documents | Agent binding | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer) |
 | Documents | Command line | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer), doc/trust (answer) |
+| Documents | Settings | doc/create (answer), doc/get (answer), doc/patch (answer) |
 | Documents | Version control | vc/read |
 | Help | Agent binding | help/ask (answer) |
 | Help | Command line | help/ask (answer) |
@@ -1471,6 +1484,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Settings | Agent binding | cfg/get (answer), cfg/set (answer), findings/settings, settings/effective |
 | Settings | Checks | findings/settings, settings/effective |
 | Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/set (answer), findings/settings |
+| Settings | Documents | doc/create, doc/get, doc/patch |
 | Settings | Help | settings/effective |
 | Settings | Hub | settings/effective |
 | Settings | Items | settings/effective |
@@ -1499,14 +1513,14 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Work queue | Process steps | guard/check |
 | Work queue | Version control | host/issues, vc/read, vc/write |
 
-New against 5.5 (61), from each element to the elements listed:
+New against 5.5 (63), from each element to the elements listed:
 
 - Agent binding to Documents
 - Benchmark to Command line, Items
 - Checks to Benchmark, Command line, Log, Programs
 - Clock to Checks, Work queue
 - Command line to Benchmark, Checks, Documents, Help, Learn, Pages, Process steps, Settings, Version control, Work queue
-- Documents to Agent binding, Command line, Version control
+- Documents to Agent binding, Command line, Settings, Version control
 - Help to Command line, Items
 - Hub to Agent binding, Checks, Command line, Pages, Work queue
 - Installation to Command line, Settings, Version control
@@ -1516,7 +1530,7 @@ New against 5.5 (61), from each element to the elements listed:
 - Pages to Command line
 - Process steps to Command line, Help, Items, Version control
 - Programs to Checks, Learn, Log
-- Settings to Command line, Hub, Learn, Log
+- Settings to Command line, Documents, Hub, Learn, Log
 - Version control to Agent binding, Command line, Documents, Installation, Learn, Log
 - Work queue to Command line
 

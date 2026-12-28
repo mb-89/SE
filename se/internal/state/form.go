@@ -158,7 +158,7 @@ func formFaults(x sio.IO, step Step) *cli.Answer {
 // askDocs sends a request to the documents' part, the one writer of documents, and gives its answers.
 func askDocs(x sio.IO, name string, args map[string]any) ([]msg.Message, error) {
 	if x.Hub == nil {
-		return nil, errors.New("SE's hub does not run")
+		return nil, msg.Refuse(errid.HubNone, "the hub of SE does not run", "the hub makes and checks the forms", "run the command again")
 	}
 	p, err := x.Hub.Port(settings.ModuleName)
 	if err != nil {
