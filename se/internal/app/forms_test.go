@@ -63,7 +63,7 @@ func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 		if strings.HasSuffix(p, "/") {
 			p += "out.md"
 		}
-		seed(p, outputs.Text(h)+"\nThe modules of the example are E2, E3 and E4 too.\n")
+		seed(p, outputs.Text(h)+"\nIt rests on V2, V3, S2 and UC2 of the examples too.\n")
 		if h.Tests == "fail" {
 			exit = 1
 		}
@@ -147,7 +147,7 @@ func TestTheStepsUseTheirForms(t *testing.T) {
 }
 
 // formed123 is how many steps of chapters 1 to 3 have a form.
-const formed123 = 7
+const formed123 = 8
 
 // before does the steps before the step id by hand.
 func before(t *testing.T, x sio.IO, seed func(p, text string), id string) {
