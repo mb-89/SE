@@ -1,6 +1,6 @@
 # A result for each quality requirement
 
-`provisional/q-results`, from `provisional/all` (`832830bad`). It stands for itself. It is stop 23 of the walk.
+`provisional/q-results`, joined with `provisional/all` (`d28c5e679`). It stands for itself. It is stop 23 of the walk.
 
 **What a person sees.** The last look at the finished product (step 7.3) needs a result for each quality requirement, such as "starts in 1 second", as it does for each function. Before, the speed was never measured, and all was green.
 
@@ -14,7 +14,7 @@
 
 ## Tests
 
-`se test` by impact against `832830bad`, on `7de59cb0f`, `claude` off the PATH: chosen 617, passed 611, failed 0, not run 6 (real Git or real modules, and cases that wait for a build, a walk or a paid agent).
+`se test` by impact against `provisional/all` `d28c5e679`, on `4c29fe869`, `claude` off the PATH: chosen 744, passed 736, failed 1, not run 7. The failed one is `TestNoStartHidesARule`, which looks at the clock and passed alone right after; it has failed under load before. Not run: real Git or real modules, and cases that wait for a build, a walk or a paid agent.
 
 ## The second reader
 
