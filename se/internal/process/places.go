@@ -6,12 +6,14 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"unicode"
 
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/settings"
 	wstate "se/internal/work/state"
+	processfiles "se/process"
 )
 
 // OutputsKey is the setting in se.yaml that names where the outputs of steps stand in this project: "2.1 = stories/, 3.2 =
@@ -19,7 +21,7 @@ import (
 const OutputsKey = "process.outputs"
 
 // records are the places in docs/ where SE keeps what it writes itself: no output of a step.
-var records = []string{"docs/changes/", "docs/decisions/", "docs/raid.md", "docs/retros/", "docs/scripts/"}
+var records = []string{"docs/changes/", "docs/decisions/", "docs/manifest.md", "docs/raid.md", "docs/retros/", "docs/scripts/"}
 
 // InstalledFor gives the installed process as the project of f and g has it: of its size, with its places for the outputs. A
 // place that cannot be is a finding at se.yaml, and the process does not load: else a step would look for its output where the
@@ -46,18 +48,30 @@ func OwnPlaces(f sio.Files) []msg.Finding {
 		"write the place in owns of the step in "+ModelDir+"/, and take "+OutputsKey+" out of "+settings.ProjectFile)}
 }
 
-// outputsSet gives the text of the setting in the se.yaml of f, "" for none.
+// outputsSet gives the text of the setting in the se.yaml of f, "" for none. A map or a list gives its keys and values as YAML has
+// them: place refuses it, for it names no step with a place.
 func outputsSet(f sio.Files) string {
 	b, err := f.Read(settings.ProjectFile)
 	if err != nil {
 		return ""
 	}
 	es, _ := settings.ParseProject(b)
+	for _, k := range slices.Sorted(maps.Keys(es)) {
+		if strings.HasPrefix(k, OutputsKey+".") {
+			return strings.TrimPrefix(k, OutputsKey+".") + ": " + fmt.Sprint(es[k].Value)
+		}
+	}
 	v := es[OutputsKey].Value
 	if v == nil {
 		return ""
 	}
 	return strings.TrimSpace(fmt.Sprint(v)) // YAML reads "2.1" alone as a number: no place, and SE says so
+}
+
+// full gives the full process as it is installed.
+func full() *Model {
+	m, _ := Load(processfiles.Full)
+	return m
 }
 
 // place puts the outputs of the steps of m where the setting says. Each place of the process that names the old one follows:
@@ -71,16 +85,19 @@ func (m *Model) place(set string) []msg.Finding {
 		return nil
 	}
 	moved := map[string]string{} // the old place -> the new one
-	for _, part := range strings.Split(set, ",") {
+	for _, part := range strings.FieldsFunc(set, func(r rune) bool { return r == ',' || r == '\n' }) {
 		if strings.TrimSpace(part) == "" {
 			continue
 		}
 		id, to, ok := strings.Cut(part, "=")
 		id, to = strings.TrimSpace(id), strings.TrimSpace(to)
 		if !ok || id == "" || to == "" {
-			return bad(fmt.Sprintf("%q names no step with a place", strings.TrimSpace(part)), `write it as "2.1 = stories/"`)
+			return bad(fmt.Sprintf("%q names no step with a place", strings.TrimSpace(part)), `write one text: "2.1 = stories/, 3.2 = docs/requirements.md"`)
 		}
 		i := slices.IndexFunc(m.uses, func(u Use) bool { return u.ID == id })
+		if i < 0 && slices.ContainsFunc(full().uses, func(u Use) bool { return u.ID == id }) {
+			return bad("this project has the small process, and only the full one has a step "+id, "take "+id+" out, or set "+SizeKey+" to "+Full)
+		}
 		if i < 0 {
 			var ids []string
 			for _, u := range m.uses {
@@ -143,13 +160,17 @@ func (m *Model) place(set string) []msg.Finding {
 func placeOf(p string) (place, why string) {
 	folder := strings.HasSuffix(p, "/") || path.Ext(p) == ""
 	clean := path.Clean(p)
-	switch top, _, _ := strings.Cut(clean, "/"); {
-	case strings.ContainsAny(p, `\*?`) || path.IsAbs(clean) || sio.Drive(p):
+	low := strings.ToLower(clean) // .GIT is .git on Windows and macOS
+	parts := strings.Split(low, "/")
+	top := parts[0]
+	switch {
+	case strings.ContainsAny(p, `\*?:"<>|`) || strings.HasPrefix(p, "~") || strings.ContainsFunc(p, unicode.IsControl) || path.IsAbs(clean) || sio.Drive(p):
 		return "", p + " is no path in the project, with / between its parts"
 	case clean == "." || top == "..":
 		return "", p + " is not below the folder of the project"
-	case top == ".se" || top == ".git" || top == ModelDir || clean == settings.ProjectFile:
-		return "", p + " belongs to SE or to Git"
+	case top == ModelDir || low == settings.ProjectFile || low == "agents.md" || low == "claude.md" ||
+		slices.ContainsFunc(parts, func(d string) bool { return strings.HasPrefix(d, ".") || slices.Contains(wstate.Junk(), d) }):
+		return "", p + " belongs to SE, to Git or to another tool"
 	}
 	if folder {
 		clean += "/"

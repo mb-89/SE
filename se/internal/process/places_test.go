@@ -70,6 +70,20 @@ func TestAPlaceThatCannotBe(t *testing.T) {
 		"2.1 =":                           "names no step with a place",
 		"9.9 = a/":                        "no step 9.9",
 		"need = a/":                       "no step need",
+		"{2.1: a/}":                       "names no step with a place",
+		"{\"2\": {\"1\": a/}}":            "names no step with a place",
+		"{need: a/}":                      "names no step with a place",
+		"[2.1 = a/]":                      "no step [2.1",
+		"\"2.1 = a\\tb/\"":                "no path in the project",
+		"2.1 = ~/a/":                      "no path in the project",
+		"2.1 = .GIT/a/":                   "belongs to SE",
+		"2.1 = a/.git/b/":                 "belongs to SE",
+		"2.1 = Process/a/":                "belongs to SE",
+		"2.1 = SE.yaml":                   "belongs to SE",
+		"2.1 = AGENTS.md":                 "belongs to SE",
+		"2.1 = .github/a/":                "belongs to SE",
+		"2.1 = node_modules/":             "belongs to SE",
+		"2.1 = docs/manifest.md":          "SE keeps its records",
 		"7.2 = a/":                        "more than one place",
 		"2.1 = a/, 2.1 = b/":              "twice",
 		"2.1 = a/, 2.3 = a/":              "one place",
@@ -100,10 +114,11 @@ func TestAPlaceThatCannotBe(t *testing.T) {
 		}
 	}
 	for set, want := range map[string]string{
-		"2.1 = stories":                  "stories/",
-		"2.1 = docs/stories.md, ":        "docs/stories.md",
-		" 2.1=docs//user stories/ ":      "docs/user stories/",
-		"2.1 = ch2/context/, 2.2 = ctx/": "ch2/context/", // the old place of another step that moved too
+		"2.1 = stories": "stories/",
+		"|\n    2.1 = stories/\n    2.3 = cases/": "stories/", // two lines
+		"2.1 = docs/stories.md, ":                 "docs/stories.md",
+		" 2.1=docs//user stories/ ":               "docs/user stories/",
+		"2.1 = ch2/context/, 2.2 = ctx/":          "ch2/context/", // the old place of another step that moved too
 	} {
 		m, fs := InstalledFor(withPlaces(t, Full, set), nil)
 		for _, u := range m.Uses() {
@@ -114,6 +129,14 @@ func TestAPlaceThatCannotBe(t *testing.T) {
 		if len(fs) > 0 {
 			t.Errorf("%s: %+v", set, fs)
 		}
+	}
+}
+
+// A step of the other size: SE names the size, not a step with a like name.
+func TestAPlaceForAStepOfTheOtherSize(t *testing.T) {
+	_, fs := InstalledFor(withPlaces(t, Small, "2.1 = stories/"), nil)
+	if len(fs) != 1 || !strings.Contains(fs[0].Cause, "the small process") || !strings.Contains(fs[0].Remedy, "process.size to full") {
+		t.Errorf("%+v", fs)
 	}
 }
 
