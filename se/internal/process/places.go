@@ -13,7 +13,6 @@ import (
 	"se/internal/msg"
 	"se/internal/settings"
 	wstate "se/internal/work/state"
-	processfiles "se/process"
 )
 
 // OutputsKey is the setting in se.yaml that names where the outputs of steps stand in this project: "2.1 = stories/, 3.2 =
@@ -26,10 +25,10 @@ func records() []string {
 	return []string{"docs/changes/", "docs/decisions/", "docs/manifest.md", "docs/raid.md", "docs/retros/", "docs/scripts/"}
 }
 
-// InstalledFor gives the installed process as the project of f and g has it: of its size, with its places for the outputs. A
+// InstalledFor gives the installed process as the project of f and g has it, with its places for the outputs. A
 // place that cannot be is a warning at se.yaml, and that step keeps the usual one: the work goes on.
 func InstalledFor(f sio.Files, g wstate.Git) (*Model, []msg.Finding) {
-	m, fs := installed(SizeOf(f, g))
+	m, fs := installed()
 	m.call(nameSet(f))
 	if hasError(fs) {
 		return m, fs
@@ -124,12 +123,6 @@ func (m *Model) together(moved map[string]string) (out []msg.Finding) {
 	return out
 }
 
-// full gives the full process as it is installed.
-func full() *Model {
-	m, _ := Load(processfiles.Full)
-	return m
-}
-
 // place puts the outputs of the steps of m where the setting says. Each place of the process that names the old one follows:
 // what a step owns, takes and must hold, and the outputs that it answers.
 func (m *Model) place(set string) (out []msg.Finding) {
@@ -143,10 +136,6 @@ func (m *Model) place(set string) (out []msg.Finding) {
 			continue
 		}
 		i := slices.IndexFunc(m.uses, func(u Use) bool { return u.ID == id })
-		if i < 0 && slices.ContainsFunc(full().uses, func(u Use) bool { return u.ID == id }) {
-			bad("this project has the small process, and only the full one has a step "+id+": SE passes it over", "take "+id+" out, or set "+SizeKey+" to "+Full)
-			continue
-		}
 		if i < 0 {
 			var ids []string
 			for _, u := range m.uses {

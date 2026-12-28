@@ -133,7 +133,7 @@ func TestOwnsDisjoint(t *testing.T) {
 
 // Nobody has decided how the steps of chapters 1 to 3 are done: each says so, and none has a way of its own.
 func TestChapters1to3SayWhatIsOpen(t *testing.T) {
-	m, fds := process.Installed(process.Full) // with what each output must hold
+	m, fds := process.Installed() // with what each output must hold
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}

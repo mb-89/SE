@@ -45,7 +45,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - A README of the project has the line `The documents: [docs/manifest.md](docs/manifest.md)`. SE keeps that list itself.
 - Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
   has a page per document at most.
-- A change to a project whose steps are all green starts at the first step it touches, mostly the need. Change that
+- A change to a project whose steps are all green starts at the first step it touches. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
 - A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
   message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never

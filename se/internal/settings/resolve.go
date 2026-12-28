@@ -376,6 +376,10 @@ func unknown(keys []string, es []errid.Entry, key, where string) *msg.Refusal {
 		return r
 	}
 	remedy := "remove " + key + " from " + where
+	if key == "process.size" { // a project can have it from before
+		return msg.Refuse(errid.SettingsKeyUnknown, where+" sets "+key+", which means nothing any more: every project walks all chapters of the process",
+			"a key that a manifest declares (se cfg get * lists them)", remedy)
+	}
 	if near := Closest(keys, key); len(near) > 0 {
 		remedy = "use " + strings.Join(near, " or ") + ", or " + remedy
 	}

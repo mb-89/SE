@@ -31,9 +31,9 @@ var nothingLeftOut = regexp.MustCompile(`^(No skip\b|Never\.)`)
 var onceChanged = regexp.MustCompile(`^Never, once (\S+) changed something\.$`)
 
 // What a step says that it gives is asked for at its end, each part of it: the words of its outputs are the words of what it
-// must hold, or a question that the person has still to answer. It is left out only under the words of its own skip row.
+// must hold, or a question that the person has still to answer: a real one of theirs, never a way to a green test. It is left out only under the words of its own skip row.
 func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
-	m, fds := process.Installed(process.Full)
+	m, fds := process.Installed()
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}

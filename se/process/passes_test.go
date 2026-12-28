@@ -28,7 +28,7 @@ func asked(t *testing.T, uses []process.Use, id, name string) string {
 
 // Each gate preparation and each gate names every line of the Passes-when list of its chapter: nobody has to make the list up.
 func TestTheGatesNameTheirLists(t *testing.T) {
-	m, fds := process.Installed(process.Full)
+	m, fds := process.Installed()
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
