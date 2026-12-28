@@ -75,6 +75,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if a := lead(x, step); a != nil {
 		return *a
 	}
+	if a := unknownCommit(x, step); a != nil {
+		return *a
+	}
 	ran, unseen, a := runTests(x, step, false)
 	if a != nil {
 		return *a
@@ -169,6 +172,23 @@ const NoTestSeen = "no test seen"
 
 // testLines is how many lines of a test run's output an answer shows.
 const testLines = 12
+
+// unknownCommit refuses the end of a step whose output names a commit that Git does not have here.
+func unknownCommit(x sio.IO, step Step) *cli.Answer {
+	cs, err := wstate.Commits(step.Holds, x.Files)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		return &a
+	}
+	for _, p := range slices.Sorted(maps.Keys(cs)) {
+		if !slices.ContainsFunc(cs[p], func(id string) bool { _, err := x.VCS.Head(id); return err == nil }) {
+			a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+p+" names no commit that Git knows here ("+strings.Join(cs[p], ", ")+")",
+				"fetch the branch that has it, or name the commit as git log shows it; then se "+step.ID)
+			return &a
+		}
+	}
+	return nil
+}
 
 // runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
 // build must pass. It gives the trailer that records the run, or the refusal. unseen is the end of the output when SE saw no

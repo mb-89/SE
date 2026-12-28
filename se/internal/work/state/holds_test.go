@@ -178,6 +178,28 @@ func TestHoldOfTheRegister(t *testing.T) {
 	}
 }
 
+// serves: F61.i
+// A decision with a high impact, or a middle one that is likely, has a tripwire and a fallback in the register; one with a lower impact needs none.
+func TestAHighEntryHasATripwireAndAFallback(t *testing.T) {
+	const head = "| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
+	for row, want := range map[string]bool{
+		"| DEC1 | decision | a | 2 | 3 |  |  | F1 |  |\n":                         true,
+		"| DEC1 | decision | a | 3 | 3 |  |  | F1 |  |\n":                         false,
+		"| DEC1 | decision | a | 4 | 2 |  |  | F1 |  |\n":                         true,
+		"| DEC1 | decision | a | 2 | 4 |  |  | F1 |  |\n":                         false,
+		"| DEC1 | decision | a | 2 | 5 | it slows down |  | F1 |  |\n":            false,
+		"| DEC1 | decision | a | 2 | 5 | it slows down | the old one | F1 |  |\n": true,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("d/d.md", []byte("DEC1"))
+		_ = f.Seed("docs/raid.md", []byte(head+row))
+		got, err := Missing([]msg.Hold{{In: "d/", Register: []msg.HoldEntry{{Prefix: "DEC", Says: "each decision", High: true}}}}, f)
+		if err != nil || (len(got) == 0) != want || !want && !strings.Contains(got[0], "no tripwire or no fallback: se raid change DEC1") {
+			t.Errorf("%s: %q, %v", row, got, err)
+		}
+	}
+}
+
 // Items that there need not be are held to their fields when they are there; and a requirement says shall or should.
 func TestHoldOfAnItemThatMayLack(t *testing.T) {
 	hold := []msg.Hold{

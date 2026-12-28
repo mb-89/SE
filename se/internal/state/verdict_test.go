@@ -1,6 +1,7 @@
 package state
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -228,6 +229,11 @@ func TestAChangeAfterThePreparationIsLate(t *testing.T) {
 	end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
 	squash(t, x, tree, g, "work", "gate-1", all...)
 	late(x, "a change before the squash", "ch1/a/a.md")
+	// The commit to compare with is one that main has: the squash, and no commit of the branch, which a fresh clone lacks.
+	main, _, err := g.Trailed("main", vc.TrailerStep)
+	if st, _ := ReadStatus(x); err != nil || !slices.ContainsFunc(main, func(c sio.Commit) bool { return c.ID == st.Looked["gate-1"] }) {
+		t.Errorf("the reviewers looked at %q, which main does not have, %v", st.Looked["gate-1"], err)
+	}
 }
 
 // serves: F61.d

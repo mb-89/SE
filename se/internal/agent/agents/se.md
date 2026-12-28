@@ -18,7 +18,8 @@ Start of a session:
 
 When the person gives you a problem or tells you to do something, in an SE project or an empty folder:
 - Walk SE's process. Start at the step that SE names as next (`se state`). Do the steps in their order, top to
-  bottom, then do the work they lead to. Skip no step.
+  bottom, then do the work they lead to. Skip no step but where its own
+  rule allows it.
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
 - A new task: ask once, before you write any file. Send in one message what you would otherwise assume: at most eight
@@ -34,6 +35,11 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
 - In the first four chapters the person reads each step: tell them what you wrote, and go on when they answered. From chapter 5 on ask only
   what you cannot answer yourself.
+- Some steps need the person: they decide, choose or bless there. `se <step>` says so. With the flow the step has an issue of its own, which
+  waits for them, and that issue never says `bless: no`. Without the flow tell them what they decide, and wait. In chapter 7 do not wait:
+  go on with the next package that does not need the answer, and stop when none is left. There an issue says `bless: no` only where the
+  step gives the bless to an agent or to the plan.
+- A clear yes in the chat counts for a step as for a gate: you write it on its issue in the way of the flow tool, with their words.
 - No agent says a yes for the person. Write no words of the person into a report, a note or a point as theirs.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an

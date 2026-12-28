@@ -11,6 +11,7 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -670,6 +671,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if err := tree.Seed("docs/raid.md", []byte(outputs.Register)); err != nil {
 		t.Fatal(err)
 	}
+	var decides []string // the steps that wait for the person
 	for i, s := range model {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
@@ -697,19 +699,28 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		}
 		exit := 0
 		for n, h := range s.Holds { // a folder can hold the answers to several
-			path := h.In
-			if strings.HasSuffix(path, "/") {
-				path += "out" + strings.Repeat("-more", n) + ".md"
-			}
-			if err := tree.Seed(path, []byte(outputs.Text(h))); err != nil {
-				t.Fatal(err)
-			}
+			head, _ := x.VCS.Head("")
+			outputs.Write(h, "out"+strings.Repeat("-more", n)+".md", func(p, text string) {
+				if err := tree.Seed(p, []byte(strings.ReplaceAll(text, outputs.Commit, head.ID))); err != nil {
+					t.Fatal(err)
+				}
+			})
 			if h.Tests == "fail" {
 				exit = 1
 			}
 		}
 		p.Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
-		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
+		says := ""
+		if slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Person) > 0 }) { // the person decides here, in their own terminal
+			says = "yes\n"
+			decides = append(decides, s.ID)
+			if wstate.OneByOne(s.Holds) { // the packages go on while one waits for an answer
+				says = ""
+			} else if _, out, _ := run(x, "", s.ID); strings.Contains(out, "committed") || !strings.Contains(out, s.ID+" waits") {
+				t.Errorf("se %s without the word of the person: %q", s.ID, out)
+			}
+		}
+		if code, out, errs := run(x, says, s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
 		if s.Gate {
@@ -722,6 +733,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
 		t.Errorf("at the end: %d %q", code, out)
+	}
+	for _, id := range []string{"4.1", "4.2", "4.4", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6"} {
+		if !slices.Contains(decides, id) {
+			t.Errorf("%s does not wait for the person: %v", id, decides)
+		}
 	}
 }
 

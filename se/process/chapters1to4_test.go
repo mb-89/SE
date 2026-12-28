@@ -96,7 +96,11 @@ func TestSuppliersAreInputs(t *testing.T) {
 			continue
 		}
 		for _, s := range u.Model.Suppliers {
-			if m := supplierStep.FindStringSubmatch(s); m != nil {
+			m := supplierStep.FindStringSubmatch(s)
+			if s == "What exists today" { // 1.2 says how it is
+				m = []string{"", "1.2"}
+			}
+			if m != nil {
 				n++
 				if !slices.Contains(u.Inputs, m[1]) {
 					t.Errorf("%s: supplier %q is not an input %v", u.ID, s, u.Inputs)
