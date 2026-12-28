@@ -1,6 +1,6 @@
 # Which text is the canvas
 
-**Proposal:** the process is ported from `board-export/` as it stood at `7ed54e215`, on 21 December, just before an agent split the sentences. Its process parts (the seven chapter sheets, the step models, `method.md`) are those of 13 December, when gate 6 passed, but for three lines, where "accepts" became "blesses". The board itself was not opened.
+**Settled with the dispatcher:** the process is ported from `board-export/` as it stood at `7ed54e215`, on 21 December, just before an agent split the sentences. Its process parts (the seven chapter sheets, the step models, `method.md`) are those of 13 December, when gate 6 passed, but for three lines, where "accepts" became "blesses". The board itself was not opened.
 
 | Commit | Date | What it changed in the export | By | Decided by the person |
 | --- | --- | --- | --- | --- |
@@ -20,3 +20,5 @@
 **What the port uses, and what not.** The port needs the process: the sheets, the step models and the method. The table of SE's own requirements (F, Q, C, IF), SE's own values and its register are content of SE and no part of the process; the port does not touch them. So the changes to them stay as they are, listed here for the walk with the person.
 
 Not known: whether an agent changed the board itself before an export. The export says of itself that it lost the lines between the boxes.
+
+**One question from before that state:** in 7.3 "a review accepts the output" became "the person blesses the output" on 17 December (`d1e4b2863`). That is more than a word. Until the person answers, the later text holds.
