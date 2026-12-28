@@ -1178,7 +1178,7 @@
  {
   "id": "CT.agent.help/ask.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent help/ask: Takes the answer of example \"gate has no exact entry\": the fake responder gives it; the caller does not fail",
+  "text": "agent help/ask: Takes the answer of example \"review has no exact entry\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -5594,7 +5594,7 @@
  {
   "id": "CT.shell.help/ask.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell help/ask: Takes the answer of example \"gate has no exact entry\": the fake responder gives it; the caller does not fail",
+  "text": "shell help/ask: Takes the answer of example \"review has no exact entry\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -6602,7 +6602,7 @@
  {
   "id": "CT.help.help/ask.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "help help/ask: Answers example \"gate has no exact entry\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "help help/ask: Answers example \"review has no exact entry\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],

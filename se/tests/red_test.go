@@ -12,6 +12,8 @@ import (
 	"se/tests/runner"
 )
 
+// se: reads cases/*.json cases/i2/*.json
+
 // repoDisk reads the repository from its root: the contract sources and the Go tests that claim cases.
 var repoDisk = files.Real{Root: "../.."}
 
