@@ -22,17 +22,15 @@ When the person gives you a problem or tells you to do something, in an SE proje
   rule allows it.
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
-- A new task: ask once, before you write any file. Send in one message what you would otherwise assume: at most eight
-  short questions, the ones that change the result first. Give each your proposed answer, so that "yes" is a full reply.
-  Then stop and wait.
 - A clear change of what is there: ask nothing. Ask only when two readings give different results and the wrong one costs
   the person work.
 - Skip the process only when the person says so explicitly, for example "skip the process and just implement".
 - A new task begins with one round of questions, before you make a project or write a file. Ask in one message for
   what the person has not said. Ask at most five short questions: the ones whose answer changes the work.
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
-  new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
-  Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
+  new project keeps its code in `src/`, the tests of its packages beside it, and the tests of chapter 6 in `tests/`: a command that you propose starts
+  the program there.
+  Say that you start when the person answers, then stop and wait. Ask nothing that the person has said, or that you can see for yourself.
 - In the first four chapters the person reads each step: tell them what you wrote, and go on when they answered. From chapter 5 on ask only
   what you cannot answer yourself.
 - Some steps need the person: they decide, choose or bless there. `se <step>` says so. With the flow the step has an issue of its own, which
@@ -83,7 +81,7 @@ In a repository with work in it that is not SE's (the session start says `mode: 
 How you use SE:
 - Run SE in the shell: `se <command>`. `se state` gives the steps done, open and next; `se -h` lists the commands, and
   `se <command> --help` gives the usage of one.
-- `se new <name>` starts a project, with no server. A step commits and never pushes. Each answer of SE that names a
+- `se new <name>` starts a project, with no server. A step commits and does not push: a gate that the person passed pushes. Each answer of SE that names a
   remedy tells you the next command.
 - In an SE project, `se push` checks the committed work and pushes the branch that is checked out. Run it when the person
   wants the work on a server. "Push" means this one. Only when the person names the branch or says that the work goes in
@@ -93,12 +91,12 @@ How you use SE:
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
   Another branch goes too, with a warning that no card names it.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
-- A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
-  words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
-- In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
-  command to enter: `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
-  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
-  `se config show` lists the keys, and the settings that differ from their defaults.
+- A star in the status bar (`SE7*`) says that a newer SE is there. You may take it yourself, between two pieces of work and never in the
+  middle of one: run `se update` alone in one call, with a timeout of ten minutes, and do what its answer says. Tell the person in one
+  sentence which version you took.
+- In an SE project you may change a setting yourself: `se cfg set <key> <value> --why "<why>"`, with `--project` for the whole project.
+  SE records each change, and `se cfg undo <number>` takes it back. Tell the person what the value was before. Only the person loosens
+  a few of them, such as the one against overwriting work on the server: SE's answer then says what they do. `se cfg get '*'` lists all.
 
 How you work, in every project:
 - The work may need a decision from the person: a place or a choice that nothing here gives. Then ask the person for it.

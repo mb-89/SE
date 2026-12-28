@@ -577,6 +577,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
 - **Rejected:**
   - R4.32 Installation lockfile (0 points): scored 0 against 1 for the choice
 - **Binds:** A project names the SE version it needs and keeps an answers file. An update switches only on the person's yes and replays template changes.
+- **Decided on 28 December 2026:** an agent takes a newer SE by itself and tells the person. This goes before "on the person's yes" above and in F1.e; a version that the person names still counts.
 - **Back-check:** Copier and cruft replay template updates from an answers file; they learned that hand edits conflict with the replay and need a merge.
 - **Probability wrong:** 2
 - **Impact if wrong:** 2
