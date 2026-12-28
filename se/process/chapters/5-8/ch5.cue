@@ -37,13 +37,13 @@ uses: {
 				"Measured values, where they exist",
 			]
 			process: [
-				"1. Write the decision note (SE decision skill): current situation, the problem, what others do, then the matrix.",
+				"1. Write the decision note (decision skill): current situation, the problem, what others do, then the matrix.",
 				"2. Datum: what exists today, facet by facet: the baseline line's option in each facet of the box. Where nothing exists: the strongest rival.",
 				"3. Facet matrices: a fresh agent per module marks every option of each facet against the datum's option, only on the criteria that facet touches (the rest stay 0), each mark with its reason. It gets the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences. A measured value gives its mark by ratio.",
 				"4. Pick per facet: the engine scores each option (weight times mark) and takes the best of each facet. Where the box excludes a pair or a condition is not met, it takes the combination that fits and loses least. The result is the optimal line, with its close facets (a lead no larger than the smallest weight) and ties.",
 				"5. Conflicts and close facets are the only judgments left: each is named with its options and brought to the person.",
 				"6. Check what adding up misses: a line-level matrix of the optimal line, the datum and the lines of 4.4, marked as wholes by a fresh agent. The engine computes totals, vetoes, the Pareto front, weak spots and sensitivity. If the optimal line does not lead, an interaction between options hides there: find it and correct the facet marks.",
-				"7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool (C10) and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.",
+				"7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.",
 				"8. Answer the nine checklist items. Note each criterion on which no option differs.",
 				"9. A close call that rests on a guessed mark goes to 5.2, then back here.",
 				"10. The person blesses, or prefers another option. Then the engine names the weight changes that option needs: small changes support the preference; strange ones say it is wrong.",
@@ -62,9 +62,9 @@ uses: {
 				"Gate 5 and the person",
 			]
 			enablers: [
-				"SE decision skill: note form, checklist, rules dec-001 to dec-010",
-				"obs `pugh` fence and engine: marks, gates, vetoes, sensitivity, weak spots. Seeded: the same note gives the same verdict",
-				"The facet engine (`ch5/i2/facets.py`): best option per facet, fit check, close facets",
+				"Decision skill: note form, checklist, rules",
+				"The matrix engine: marks, gates, vetoes, sensitivity, weak spots. Seeded: the same note gives the same verdict",
+				"The facet engine: best option per facet, fit check, close facets",
 				"Fresh scoring agents, one per module, in parallel",
 				"The person, to bless",
 			]
@@ -78,7 +78,7 @@ uses: {
 	}
 	"5.2": #Step & {
 		name:   "Spikes (optional)"
-		inputs: ["5.0", "5.1", "4.4"]
+		inputs: ["5.0", "5.1", "4.4", "3.4"]
 		owns:   ["ch5/spikes/"]
 		model: {
 			suppliers: [
@@ -99,7 +99,7 @@ uses: {
 				"3. Before the run, write the experiment: the claim (a mark, or \"this can be built and does X\"), the prediction, the result that refutes it, the budget.",
 				"4. Build the cheapest run that could refute the claim. The code is thrown away after.",
 				"5. Record the result: survived, refuted, or no answer within the budget.",
-				"6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire (dec-007).",
+				"6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire.",
 			]
 			outputs: [
 				"One record per spike: claim, prediction, refutation, budget, result, the mark or veto it changed",
@@ -115,7 +115,7 @@ uses: {
 			]
 			enablers: [
 				"Method card: Experiment (Methods page)",
-				"Spike and tracer bullet (quack v3 has a card)",
+				"Spike and tracer bullet",
 				"The engine's sensitivity report; a tool for the marks that flip the winner",
 				"Workers: as many in parallel as allowed",
 				"The person, for the value calls",
@@ -199,7 +199,7 @@ uses: {
 				"1. One record per row of the winner's line that had more than one option: each is an architectural decision. Fixed blocks need no record.",
 				"2. A tool fills each record from the box and the matrix: the choice in one line, the rejected options with their reasons, the requirement or criterion that forced it, the evidence.",
 				"3. The agent adds what the tool cannot know: the consequences (what the choice binds from now on) and, where the chosen option has a published ancestor, the back-check: what the original does better, what cost it paid that we have not, what it learned.",
-				"4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback (dec-007).",
+				"4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback.",
 			]
 			outputs: [
 				"Decision entries in the RAID register: choice, rejected options, source requirement, evidence, consequences, back-check, probability and impact, tripwire",
@@ -214,7 +214,7 @@ uses: {
 			enablers: [
 				"RAID register: the decision type and its scales",
 				"A tool that drafts the records from the box and the matrix",
-				"SE decision skill: the record; quack v3 record-adrs: the back-check",
+				"Decision skill: the record, the back-check",
 				"The person, for the ratings",
 			]
 			why: [
@@ -227,7 +227,7 @@ uses: {
 	}
 	"5.5": #Step & {
 		name:   "Element structure"
-		inputs: ["5.0", "5.3", "4.1", "5.4"]
+		inputs: ["5.0", "5.3", "4.1", "5.4", "1.2"]
 		owns:   ["ch5/element-structure/"]
 		model: {
 			suppliers: [
@@ -245,7 +245,7 @@ uses: {
 			]
 			process: [
 				"1. Seed (tool): one element per option of the winner's line. Existing elements join as they are. The allocation, functions to elements (a DMM), follows from the clusters.",
-				"2. Compute (tool): the decision DSM: the decisions of 5.4 and the design rules (the hub, the message types, outside formats and services); x depends on y when a change to y may force a change to x, and on a shared record, never on its producer. A fresh agent checks it. Also the element DSM of flows (interface load) and, where code exists, a co-change DSM.",
+				"2. Compute (tool): the decision DSM: the decisions of 5.4 and the design rules (the message types, outside formats and services); x depends on y when a change to y may force a change to x, and on a shared record, never on its producer. A fresh agent checks it. Also the element DSM of flows (interface load) and, where code exists, a co-change DSM.",
 				"3. Propose (tool): candidate groupings: flow clusters, the person's axes, and the agent's variants. What the person placed by hand stays.",
 				"4. Score (tool), per candidate (Methods: Scoring a structure): M-score, evenness of element sizes, their signal (square root of the product), propagation cost, every cycle between elements; per element: the types crossing its edge, and whether each side runs without the other; size against one agent's budget.",
 				"5. Choose (agent, then the person): among the candidates where neither score rises without the other falling, by drivers. Each move names its driver; a move that trades one number for another goes to the person.",
@@ -266,7 +266,7 @@ uses: {
 			enablers: [
 				"Drivers (no split without one): tested alone, change rate, hides one decision (Parnas), exchangeable, fits one agent",
 				"Heuristics: deep elements (Ousterhout), low external complexity (Maier & Rechtin), no loops, depend on the slower element (Martin); the four axes that change on their own: actors (agent or person), process, work, infrastructure",
-				"Tools: decision DSM scoring (`ch5/i2/elements/dl55.py`); flow clustering to propose groups; quack's trace view",
+				"Tools: decision DSM scoring; flow clustering to propose groups; the trace view",
 				"Method cards: Scoring a structure, DSM and DMM, Function structure, Clustering a structure, Trace view",
 				"A fresh agent, for the dependencies",
 			]
@@ -280,7 +280,7 @@ uses: {
 	}
 	"5.6": #Step & {
 		name:   "Allocation and fit"
-		inputs: ["5.0", "5.5", "5.4", "3.2", "3.3"]
+		inputs: ["5.0", "5.5", "5.4", "3.2", "3.3", "3.4", "4.1"]
 		owns:   ["ch5/allocation-and-fit/"]
 		model: {
 			suppliers: [
@@ -320,8 +320,8 @@ uses: {
 				"RAID review and the person",
 			]
 			enablers: [
-				"ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks; quack v3 evaluate-architecture",
-				"Quack v3 decompose-structure: the two trace paths (functions, design rules)",
+				"ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks",
+				"The two trace paths (functions, design rules)",
 				"Budgets: technical performance measures (NASA SE handbook)",
 				"Tools: trace count; the trace view's V shows how much of each level reaches the next",
 				"A fresh agent for the walk",

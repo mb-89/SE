@@ -729,7 +729,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
 		t.Errorf("at the end: %d %q", code, out)
 	}
-	for _, id := range []string{"4.1", "4.2", "4.4", "5.1", "5.2", "5.4", "5.5"} {
+	for _, id := range []string{"4.1", "4.2", "4.4", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6"} {
 		if !slices.Contains(decides, id) {
 			t.Errorf("%s does not wait for the person: %v", id, decides)
 		}

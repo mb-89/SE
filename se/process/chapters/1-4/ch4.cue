@@ -156,7 +156,7 @@ uses: {
 				"Gate 4: coverage shows the search was wide",
 			]
 			enablers: [
-				"Method cards for the seven finders (quack v3 has them)",
+				"Method cards for the seven finders",
 				"Web search and researcher workers: as many in parallel as the configuration allows",
 				"Validators: each option has a source and flow types; each coverage cell has a count or a reason",
 				"The person, for options they know",

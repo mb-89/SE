@@ -185,6 +185,7 @@ package msg
 	through?:  #HoldThrough  @go(,type=*HoldThrough) // the items of names reach something only through other items
 	if_any?:   bool          @go(IfAny,type=bool)   // its items answer those of names: with none there to answer, nothing is asked
 	person?:   [...#Text]    @go(,type=[]string)    // what the person decides here
+	person_if?: #Text        @go(PersonIf,type=string) // the line of the output that says whether they are asked: a line "none" asks nobody
 	open?:     [...#Text]    @go(,type=[]string)    // a question on the process itself that the person has not answered: SE shows it and asks for nothing
 	verdict?:  bool                                 // a report of findings, with its listed fixes and open points: the person gives the verdict on it (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
@@ -246,7 +247,7 @@ package msg
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	says:   #Text        @go(,type=string)
 	optional?: bool // the output may name none
-	high?: bool // one with an impact of 4 or 5 has a tripwire and a fallback
+	high?: bool // one with an impact of 4 or more, or probability times impact of 9 or more, has a tripwire and a fallback
 	none?: bool // a line "none" says that there is none
 }
 

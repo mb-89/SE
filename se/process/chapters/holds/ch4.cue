@@ -54,7 +54,7 @@ uses: {
 			]
 		}
 		sections: [
-			{name: "Order", says: "The order, each place with its reason"},
+			{name: "Order", says: "The order, each place with its reason: (at most 11 criteria)"},
 			{name: "Left out", says: "Groups left out, with their ratings"},
 			{name: "Findings", says: "Findings: cycles, unjudged pairs, a criterion that lost every pair"},
 		]
@@ -65,6 +65,7 @@ uses: {
 		open: [
 			"whether this step can ever be left out: it has no rule for it. Until then it is always done",
 			"who draws the two lines through the order that give the three bands. Until then the agent draws them, and you may move them",
+			"how the function works that rates the groups. Until then the scale of this step: H, M or L for importance and for difficulty",
 		]
 	}]
 	"4.3": holds: [{
@@ -82,7 +83,7 @@ uses: {
 		}
 		sections: [
 			{name: "Pruned options", says: "each with its reason"},
-			{name: "Coverage", says: "cluster × finder, with the count or the skip reason"},
+			{name: "Coverage", says: "cluster × finder, with the count or the skip reason: (gate 4 asks that each cluster has options from prior art, and that trimming was tried, so a skip of these two does not pass there)"},
 			{name: "Miss check", says: "what a second searcher with a fresh context, no example list and the first list in hand found: what is new, and what the first search missed"},
 		]
 		lines: [for f in ["Prior art", "TRIZ", "Analogy", "Trimming", "Heuristics", "SCAMPER", "Probe"] {{name: f, says: "for each cluster the count, or the reason why this finder was skipped"}}]
@@ -90,13 +91,14 @@ uses: {
 		open: [
 			"whether the result of the miss check is written down. Until then it is",
 			"what the cards for the seven finders say: the step names them, and nobody has given them. Until then its own lines are all there is",
+			"what the knock-outs of 4.2 are, which the step names among its suppliers: 4.2 gives none. Until then a requirement prunes an option",
 		]
 	}]
 	"4.4": holds: [{
 		in: "ch4/morphological-box/"
 		sections: [
 			{name: "The box", says: "rows, options, fixed blocks: (the clusters of 4.1 as rows); (the options of 4.3 as cells); (a cluster with one option is a fixed block, not a row)"},
-			{name: "Excluded pairs", says: "each with its reason (tool or person): (each condition under which a pair fits)"},
+			{name: "Excluded pairs", says: "each with its reason (tool or person): (the cross-consistency check: each pair of rows that exchange a flow); (each condition under which a pair fits)"},
 			{name: "Unused options", says: "Options no line uses"},
 			{name: "New RAID assumptions", says: "each by its ID in the RAID register, or that there is none"},
 		]

@@ -41,7 +41,7 @@ pins: {
 		"gate preparation": "f04b97d03bde"
 	}
 	"gate-1": {
-		"how the rounds run": "f234c8ee45e2"
+		"how the rounds run": "3f4bb9462249"
 		"round 1": "c5b36818f749"
 		"round 2": "426336227456"
 		"round 3": "57da86b7bf1f"
@@ -77,7 +77,7 @@ pins: {
 		"gate preparation": "f04b97d03bde"
 	}
 	"gate-2": {
-		"how the rounds run": "f234c8ee45e2"
+		"how the rounds run": "3f4bb9462249"
 		"round 1": "c5b36818f749"
 		"round 2": "426336227456"
 		"round 3": "57da86b7bf1f"
@@ -123,7 +123,7 @@ pins: {
 		"quality-attribute scenario": "d48d59080fa1"
 		"requirement record": "ece117391d99"
 		"requirement template": "2bbb61371c99"
-		"timing budgets": "f44ae04bf32a"
+		"timing budgets": "e8fff57c90f1"
 		"utility tree": "621777df629d"
 	}
 	"3.4": {
@@ -136,7 +136,7 @@ pins: {
 		"ieee 29148 checklist": "2783f115319f"
 	}
 	"gate-3": {
-		"how the rounds run": "f234c8ee45e2"
+		"how the rounds run": "3f4bb9462249"
 		"round 1": "c5b36818f749"
 		"round 2": "426336227456"
 		"round 3": "57da86b7bf1f"
@@ -157,7 +157,7 @@ pins: {
 		"each chapter answers its own question": "cf261895bae2"
 		"frame": "a3b901370083"
 		"function tree and element tree": "d9747198217c"
-		"governance rules": "29bb20878caf"
+		"governance rules": "831b681264e0"
 		"kickoff": "27b3cd97ddfc"
 		"morphological analysis": "4e61a2baf2f2"
 		"no forward assertions": "8a9b8efb9029"
@@ -168,9 +168,9 @@ pins: {
 		"words and ids": "7133d40f74d2"
 	}
 	"4.1": {
-		"clustering a structure": "3bd54ad61ca6"
+		"clustering a structure": "13622ba17710"
 		"function structure": "1f2d0ab0abca"
-		"scoring a structure": "b537e59583d0"
+		"scoring a structure": "94c2593b10bc"
 		"utility tree": "621777df629d"
 	}
 	"4.2": {
@@ -186,7 +186,7 @@ pins: {
 		"gate preparation": "f04b97d03bde"
 	}
 	"gate-4": {
-		"how the rounds run": "f234c8ee45e2"
+		"how the rounds run": "3f4bb9462249"
 		"round 1": "c5b36818f749"
 		"round 2": "426336227456"
 		"round 3": "57da86b7bf1f"
@@ -219,20 +219,20 @@ pins: {
 		"experiment": "48f184fe2b60"
 	}
 	"5.5": {
-		"clustering a structure": "3bd54ad61ca6"
+		"clustering a structure": "13622ba17710"
 		"dsm and dmm": "9d9830ac9215"
 		"function structure": "1f2d0ab0abca"
-		"scoring a structure": "b537e59583d0"
-		"trace view": "103350cd8b53"
+		"scoring a structure": "94c2593b10bc"
+		"trace view": "91260594cf47"
 	}
 	"5.6": {
-		"trace view": "103350cd8b53"
+		"trace view": "91260594cf47"
 	}
 	"5.7": {
 		"gate preparation": "f04b97d03bde"
 	}
 	"gate-5": {
-		"how the rounds run": "f234c8ee45e2"
+		"how the rounds run": "3f4bb9462249"
 		"round 1": "c5b36818f749"
 		"round 2": "426336227456"
 		"round 3": "57da86b7bf1f"
@@ -270,7 +270,7 @@ pins: {
 		"gate preparation": "f04b97d03bde"
 	}
 	"gate-6": {
-		"how the rounds run": "f234c8ee45e2"
+		"how the rounds run": "3f4bb9462249"
 		"round 1": "c5b36818f749"
 		"round 2": "426336227456"
 		"round 3": "57da86b7bf1f"
@@ -293,7 +293,7 @@ pins: {
 		"one point of truth": "32bcc842fcfb"
 		"rules pull their weight": "a2924db5c385"
 		"technical debt": "19004f3cb05d"
-		"trace view": "103350cd8b53"
+		"trace view": "91260594cf47"
 		"traces point to what is consumed": "65835ebadf2d"
 		"walking skeleton": "6119de340aa6"
 		"words and ids": "7133d40f74d2"
@@ -302,7 +302,7 @@ pins: {
 		"gate preparation": "f04b97d03bde"
 	}
 	"gate-7": {
-		"how the rounds run": "f234c8ee45e2"
+		"how the rounds run": "3f4bb9462249"
 		"round 1": "c5b36818f749"
 		"round 2": "426336227456"
 		"round 3": "57da86b7bf1f"

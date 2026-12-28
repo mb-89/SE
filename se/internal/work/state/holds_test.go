@@ -179,11 +179,13 @@ func TestHoldOfTheRegister(t *testing.T) {
 }
 
 // serves: F61.i
-// A decision with a high impact has a tripwire and a fallback in the register; one with a lower impact needs none.
+// A decision with a high impact, or a middle one that is likely, has a tripwire and a fallback in the register; one with a lower impact needs none.
 func TestAHighEntryHasATripwireAndAFallback(t *testing.T) {
 	const head = "| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
 	for row, want := range map[string]bool{
 		"| DEC1 | decision | a | 2 | 3 |  |  | F1 |  |\n":                         true,
+		"| DEC1 | decision | a | 3 | 3 |  |  | F1 |  |\n":                         false,
+		"| DEC1 | decision | a | 4 | 2 |  |  | F1 |  |\n":                         true,
 		"| DEC1 | decision | a | 2 | 4 |  |  | F1 |  |\n":                         false,
 		"| DEC1 | decision | a | 2 | 5 | it slows down |  | F1 |  |\n":            false,
 		"| DEC1 | decision | a | 2 | 5 | it slows down | the old one | F1 |  |\n": true,

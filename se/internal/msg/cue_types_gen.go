@@ -325,6 +325,8 @@ type Hold struct {
 
 	Person []string `json:"person,omitzero"`
 
+	PersonIf string `json:"person_if,omitzero"`
+
 	Open []string `json:"open,omitzero"`
 
 	Verdict bool `json:"verdict,omitzero"`

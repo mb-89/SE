@@ -353,7 +353,7 @@ func AsksEach(h msg.Hold) []string {
 	for _, r := range h.Register {
 		t := fmt.Sprintf("the ID of %s in %s, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, registerPath, r.Prefix)
 		if r.High {
-			t += ", and a tripwire and a fallback where its impact is 4 or 5"
+			t += ", and a tripwire and a fallback where its impact is 4 or more, or probability times impact 9 or more"
 		}
 		if r.Optional {
 			t += " (none, when there is none)"

@@ -67,6 +67,8 @@ package model
 	if_any?: bool
 	// What the person decides in this step.
 	person?: [string & !="", ...string & !=""]
+	// The line of the output that says whether the person is asked: "none" there asks nobody.
+	person_if?: string & !=""
 	// A question on the process itself that the person has not answered: SE shows it and asks for nothing.
 	open?: [string & !="", ...string & !=""]
 	// A report of findings, with its listed fixes and its open points. The person gives the verdict on it.
