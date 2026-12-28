@@ -97,6 +97,11 @@ func TestTheListOfAGateFindsItsAnswers(t *testing.T) {
 		"by their words": {[]string{"Three; with  more: yes", "(one): no, it is two", "a line beside them"}, []string{"no, it is two", "", "yes"}},
 		"by their place": {[]string{"yes", "no", "yes, in a.md"}, []string{"yes", "no", "yes, in a.md"}},
 		"too few":        {[]string{"yes", "no"}, []string{"", "", ""}},
+		"own sentences":  {[]string{"OP1 of the last review: closed", "The first holds: yes", "The third: NO"}, []string{"", "", ""}},
+		"no bracket":     {[]string{"one: yes", "**Two**: no", "3. `three`; with more: yes"}, []string{"yes", "no", "yes"}},
+		"below the item": {[]string{"one", "yes, in a.md", "two (tool)", "no", "three; with more"}, []string{"yes, in a.md", "no", ""}},
+		"said before":    {[]string{"OP1 said that one is true in part", "two (tool): yes", "one: no"}, []string{"no", "yes", ""}},
+		"a table":        {[]string{"1, one, yes", "2, two (tool), no", "3, three; with more, yes"}, []string{"yes", "no", "yes"}},
 	} {
 		if got := answersTo(list, c.lines); !slices.Equal(got, c.want) {
 			t.Errorf("%s: %q, want %q", name, got, c.want)

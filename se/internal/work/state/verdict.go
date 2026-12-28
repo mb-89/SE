@@ -39,6 +39,26 @@ func ReviewedSince(c sio.Commit) string {
 	return ""
 }
 
+// carriesForm ends the TrailerReview of a gate for which SE's own checks were enough: the checkpoint whose word it carries on, and the one
+// from which that was measured, when it was a small review itself. A squash keeps only the newest checkpoint of each step, so it has to
+// name both.
+var carriesForm = regexp.MustCompile(`; carries ([0-9a-f]{7,64})(?: ([0-9a-f]{7,64}))?$`)
+
+// CarriesOn gives that end; root is "" for none.
+func CarriesOn(word, root string) string { return strings.TrimRight("; carries "+word+" "+root, " ") }
+
+// StandsOn gives the commits that a checkpoint of a gate with a TrailerReview rests on, the first that is there counts; none for one of an
+// older SE, which names none.
+func StandsOn(c sio.Commit) []string {
+	if since := ReviewedSince(c); since != "" {
+		return []string{since}
+	}
+	if m := carriesForm.FindStringSubmatch(c.Trailers.Get(TrailerReview)); m != nil {
+		return slices.DeleteFunc(m[1:], func(id string) bool { return id == "" })
+	}
+	return nil
+}
+
 // ChecksOnly says whether the checkpoint only carries on what was said of the gate before: SE's own checks were enough.
 func ChecksOnly(c sio.Commit) bool {
 	return c.Trailers.Get(TrailerReview) != "" && ReviewedSince(c) == ""
@@ -226,7 +246,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			continue
 		}
 		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
-		since := ""                             // a small review found the change right: the checkpoints of the gate down to this commit are about that change
+		since := ""                             // what the checkpoints met so far rest on: a small review found the change right: the checkpoints of the gate down to this commit are about that change
 		var b Bless
 		blessed, noted, asItIs := false, false, false // noted: a bless that is not the person's own. asItIs: it goes to the person though its review failed
 		for i, c := range marks {
@@ -251,9 +271,14 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			review = c.Trailers.Get(TrailerReview)
 			if id == s.ID && review != "" {
 				carried = true
-				if since = ReviewedSince(c); since != "" && !slices.ContainsFunc(marks[i+1:], func(o sio.Commit) bool {
-					return strings.HasPrefix(o.ID, since) && ids[o.Trailers.Get(vc.TrailerStep)] == s.ID
-				}) { // what it was measured from is gone, and with it the yes
+				on := StandsOn(c)
+				if i := slices.IndexFunc(on, func(id string) bool {
+					return slices.ContainsFunc(marks[i+1:], func(o sio.Commit) bool {
+						return strings.HasPrefix(o.ID, id) && ids[o.Trailers.Get(vc.TrailerStep)] == s.ID
+					})
+				}); i >= 0 {
+					since = on[i]
+				} else if len(on) > 0 { // what it rests on is gone, and with it the yes
 					newer, review = s.ID, ""
 					break
 				}

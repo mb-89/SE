@@ -154,5 +154,14 @@ func Mark(x sio.IO, id string) (string, error) {
 	return ts.Get(vc.TrailerInputs) + " " + ts.Get(vc.TrailerOutput), err
 }
 
+// OutputAt gives the hash of the output of the step at the commit.
+func OutputAt(g sio.VersionControl, commit string, s Step) (string, error) {
+	f, err := wstate.AtCommit(g, commit)
+	if err != nil {
+		return "", err
+	}
+	return wstate.OutputHash(workStep(s), f)
+}
+
 // NoIssue stands in place of the issue in a bless that the person gave in a terminal or in the chat.
 const NoIssue = "none"

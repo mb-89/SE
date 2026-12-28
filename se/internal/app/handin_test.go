@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -254,6 +255,52 @@ func TestAMergeWithNoYesAsksAgain(t *testing.T) {
 		}
 	}
 	blesses(t, x, "gate-5")
+
+	// A squash by hand loses the checkpoints. Each name is used up all the same, and none comes twice.
+	squash := func(n int, next string) {
+		t.Helper()
+		text := map[string][]byte{}
+		for _, p := range []string{"ch5/a/a.md", "ch5/gate-prep/p.md", "ch5/gate/r.md", fivesteps.Path, ".flow/flow.html"} {
+			text[p], _ = x.Files.Read(p)
+		}
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		for p, b := range text {
+			write(p, string(b))
+		}
+		if _, err := g.Commit(fmt.Sprintf("Squash (#%d)", n), nil, slices.Sorted(maps.Keys(text))); err != nil {
+			t.Fatal(err)
+		}
+		far.Refs["main"] = tip("main")
+		if err := g.CheckoutNew(next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x, write = gates(t, nil, true)
+	g = x.VCS.(*vcs.Fake)
+	far = g.InitBare("https://github.com/o/r.git")
+	far.Refs["main"] = tip("main")
+	names := map[string]bool{}
+	for n, next := range []string{"work/6", "work/7", "work/8"} {
+		text := fmt.Sprintf("version %d", n)
+		write("ch5/a/a.md", text)
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", text)
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", text+" "+review("passed"))
+		_, out, _ := run(x, "", "gate-5")
+		_, id, _ := strings.Cut(out, ":work/")
+		id, _, _ = strings.Cut(id, ",")
+		if id == "" || names[id] {
+			t.Errorf("hand-in %d has the name %q; before: %v", n, id, names)
+		}
+		names[id] = true
+		ends(t, x, "", "gate-5", ":work/"+id+",") // it waits, and asks for the same name
+		write("ch5/gate/r.md", text+", sent back. "+review("passed"))
+		ends(t, x, "", "gate-5", ":work/"+id+",")
+		squash(n, next)
+	}
 }
 
 // serves: F61.d

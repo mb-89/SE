@@ -209,7 +209,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 
 // copies gives marks without two kinds. A bless that names no evidence counts for nothing. A copy of a checkpoint, in the
 // message of a merge, whose output is not the one there now is of an older text: the branch changed it after that checkpoint,
-// or the main branch had a newer one. others names the steps of those. One from which a small review was measured stays: its yes stands.
+// or the main branch had a newer one. others names the steps of those. One that a later checkpoint rests on stays (StandsOn).
 func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
 	now := map[string]string{} // step -> the hash of its output
 	others = map[string]bool{}
@@ -230,8 +230,8 @@ func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f s
 				continue
 			}
 		}
-		if since := ReviewedSince(c); since != "" {
-			bases[id+" "+since] = true
+		for _, on := range StandsOn(c) {
+			bases[id+" "+on] = true
 		}
 		out = append(out, c)
 	}

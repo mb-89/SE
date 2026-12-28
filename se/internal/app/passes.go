@@ -2,6 +2,7 @@ package app
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -68,24 +69,57 @@ func passItems(x sio.IO, s state.Step, report string) ([]passItem, error) {
 	return out, nil
 }
 
-// answersTo gives the line that answers each item: the one that repeats it, without its words, else the one at its place where there are as
-// many lines as items and none repeats an item. "" for an item with no answer.
+// bare is a line that is a verdict alone, or begins with one: it can only be meant for the item at its place.
+var bare = regexp.MustCompile(`(?i)^(?:yes|no|met|not met|partly|n/a|pass|passed|fail|failed|ok|done|open)\b`)
+
+// answersTo gives the line that answers each item: the one that begins with its words, else one that holds them, without these words. An
+// answer on the lines below the item counts too. Where no line repeats an item, the lines count by their place, but only when there are as many
+// as items and each is a verdict: with an own sentence nobody knows which item it is for. "" for an item with no answer.
 func answersTo(list, lines []string) []string {
-	out := make([]string, len(list))
-	found := false
-	for i, item := range list {
-		words := regexp.MustCompile(`(?i)[("]*` + strings.Join(quoted(strings.Fields(item)), `\s+`) + `[)"]*[\s:,.;-]*`)
-		for _, l := range lines {
-			if at := words.FindStringIndex(l); at != nil {
-				out[i], found = strings.Trim(l[:at[0]]+l[at[1]:], " :,;"), true
-				break
+	for i, l := range lines {
+		lines[i] = strings.TrimSpace(marks.ReplaceAllString(number1.ReplaceAllString(marks.ReplaceAllString(l, ""), ""), ""))
+	}
+	at := make([]int, len(lines)) // the item that the line repeats, counted from 1; 0 for none
+	out, found := make([]string, len(list)), false
+	for _, begins := range []bool{true, false} {
+		for i, item := range list {
+			if words := wordsOf(item, begins); !slices.Contains(at, i+1) {
+				if n := slices.IndexFunc(lines, words.MatchString); n >= 0 && at[n] == 0 {
+					w := words.FindStringIndex(lines[n])
+					at[n], out[i], found = i+1, strings.Trim(lines[n][:w[0]]+lines[n][w[1]:], " :,;"), true
+				}
 			}
 		}
 	}
-	if !found && len(lines) == len(list) {
+	for n, i := range at { // the answer stands below its item
+		for m := n + 1; i > 0 && out[i-1] == "" && m < len(lines) && at[m] == 0; m++ {
+			out[i-1] = lines[m]
+		}
+	}
+	if !found && len(lines) == len(list) && !slices.ContainsFunc(lines, func(l string) bool { return !bare.MatchString(l) }) {
 		return lines
 	}
 	return out
+}
+
+var (
+	marks   = regexp.MustCompile("[*_`]+")
+	number1 = regexp.MustCompile(`^\(?[0-9]+[.),:]+\s*`)
+	bracket = regexp.MustCompile(`\s*\([^()]*\)$`)
+)
+
+// wordsOf finds an item in a line, in any case and spacing, with a bracket at its end or without.
+func wordsOf(item string, begins bool) *regexp.Regexp {
+	end, start := bracket.FindString(item), ""
+	item = strings.TrimSuffix(item, end)
+	if begins {
+		start = "^"
+	}
+	last := ""
+	if end != "" {
+		last = `(?:\s*` + strings.Join(quoted(strings.Fields(end)), `\s+`) + `)?`
+	}
+	return regexp.MustCompile(`(?i)` + start + `[("]*` + strings.Join(quoted(strings.Fields(marks.ReplaceAllString(item, ""))), `\s+`) + last + `[)"]*[\s:,.;-]*`)
 }
 
 func quoted(words []string) []string {

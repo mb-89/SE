@@ -96,9 +96,15 @@ func changedAgain(x sio.IO) ([]string, error) {
 		return nil, err
 	}
 	var out []string
+	var yes sio.Trailers // the last yes of the person to a gate, and what it was for
 	for _, c := range vc.Marks(cs) {
-		if b, ok := wstate.BlessIn(c); ok && b.Own() {
-			break
+		t := c.Trailers
+		if b, ok := wstate.BlessIn(c); ok && b.Own() && yes == nil {
+			yes = t
+			continue
+		}
+		if yes != nil && t.Get(vc.TrailerStep) == yes.Get(vc.TrailerStep) && t.Get(vc.TrailerOutput) == yes.Get(vc.TrailerOutput) {
+			break // what came before this report stood in the text that they read
 		}
 		if wstate.ReviewedSince(c) == "" || st.Gate[c.Trailers.Get(vc.TrailerStep)] != wstate.GatePassed {
 			continue

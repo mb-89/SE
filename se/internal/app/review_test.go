@@ -220,14 +220,14 @@ func TestASmallReviewLetsTheBlessStand(t *testing.T) {
 		}
 	}
 	report := change(t, x, write, "gate-3", "3.2", "ch3/reqs/r.md", fmt.Sprintf(reqs, "prints"))
-	write("ch3/gate/r.md", report("passed with fixes", "Fix: name the unit"))
+	write("ch3/gate/r.md", report("passed with fixes", "Fix: name the unit of F1"))
 	ends(t, x, "", "gate-3", "committed")
 	is(t, x, "the fixes are not made", "gate-3", "not ready")
 	write("ch3/reqs/r.md", fmt.Sprintf(reqs, "prints in dozens"))
 	ends(t, x, "", "3.2", "committed")
 	write("ch3/gate-prep/p.md", "Handed over after the fix.\n")
 	ends(t, x, "", "3.5", "committed")
-	write("ch3/gate/r.md", report("passed with fixes", "Fix: name the unit. Done: r.md:3"))
+	write("ch3/gate/r.md", report("passed with fixes", "Fix: name the unit of F1. Done: r.md:3"))
 	ends(t, x, "", "gate-3", "the yes of the person stands")
 	is(t, x, "the fixes are logged", "gate-3", "passed")
 
@@ -244,7 +244,27 @@ func TestASmallReviewLetsTheBlessStand(t *testing.T) {
 	write("ch3/gate/r.md", report("passed", "")) // a new reviewer read the whole chapter, and kept the old part
 	ends(t, x, "", "gate-3", "ready for the person")
 
-	x, write = threePassed(t)
+	x, write = threePassed(t) // the author changes something else along with the fix, refuses a fix, or changes the chapter under the report
+	for name, c := range map[string]struct{ word, fix, log, reqs string }{
+		"something else beside the fix": {"passed with fixes", "Fix: name the unit of F1", ". Done: r.md:3", "# Requirements\n\n- F1: It counts the %s in dozens.\n- F2: It opens no exit.\n"},
+		"a fix that is refused":         {"passed with fixes", "Fix: name the unit of F1", ". Not done: no time", "# Requirements\n\n- F1: It counts the %s, all.\n- F2: It opens the exit.\n"},
+		"a report on an older text":     {"passed", "", "", "# Requirements\n\n- F1: It counts the %s.\n- F2: It opens no exit.\n"},
+	} {
+		x, write := threePassed(t)
+		report := change(t, x, write, "gate-3", "3.2", "ch3/reqs/r.md", fmt.Sprintf(reqs, "films"))
+		write("ch3/gate/r.md", report(c.word, c.fix))
+		if c.fix != "" {
+			ends(t, x, "", "gate-3", "committed")
+		}
+		write("ch3/reqs/r.md", fmt.Sprintf(c.reqs, "films"))
+		ends(t, x, "", "3.2", "committed")
+		write("ch3/gate-prep/p.md", "Handed over: "+name)
+		ends(t, x, "", "3.5", "committed")
+		write("ch3/gate/r.md", report(c.word, c.fix+c.log)+"\n")
+		if code, out, errs := run(x, "", "gate-3"); strings.Contains(out, "the yes of the person stands") || c.fix == "" && (code != 2 || !strings.Contains(errs, "has no part")) || c.fix != "" && !strings.Contains(out, "ready for the person") {
+			t.Errorf("%s: %d %q %q", name, code, out, errs)
+		}
+	}
 	report = change(t, x, write, "gate-5", "5.6", "ch5/fit/f.md", "It starts in 3 seconds.\n")
 	write("ch5/gate/r.md", report("passed with fixes", "Fix: use one hub"))
 	ends(t, x, "", "gate-5", "committed")

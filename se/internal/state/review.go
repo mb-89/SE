@@ -37,6 +37,7 @@ type Edit struct {
 type Review struct {
 	Size, Why string
 	Base      string // the commit that the change is measured from
+	To        string // the checkpoint of the gate preparation that handed it over; "" for none yet
 	Edits     []Edit
 	Paths     []string // the changed files
 }
@@ -50,7 +51,10 @@ func (r Review) Says() string {
 }
 
 // Part is the heading of the part of the report about the change alone.
-func (r Review) Part() string { return "Change since " + r.Base[:min(7, len(r.Base))] }
+// It names both ends, so a report on an older text is seen.
+func (r Review) Part() string { return "Change since " + short(r.Base) + " up to " + short(r.To) }
+
+func short(id string) string { return id[:min(7, len(id))] }
 
 const kindDecision = "decision"
 
@@ -95,7 +99,8 @@ func brief(ids []string) string {
 // Base gives the commit on which the gate was last reviewed: the newest checkpoint of its report, or the merge that brought it in
 // blessed. A checkpoint with a reason (se step done of an older SE) is no review. false for a gate that has none, and for one whose
 // review stands in one commit with a newer checkpoint of its chapter: a squash took the review and the later change together, so the text
-// that was reviewed is nowhere.
+// that was reviewed is nowhere. The same holds where the report that is committed is none that a checkpoint names, and where a checkpoint rests
+// on one that is gone: then nobody knows what the last review said.
 func Base(g sio.VersionControl, gate Step, chapter ...Step) (string, bool, error) {
 	if _, err := g.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return "", false, nil
@@ -104,10 +109,17 @@ func Base(g sio.VersionControl, gate Step, chapter ...Step) (string, bool, error
 	if err != nil {
 		return "", false, err
 	}
+	marks := vc.Marks(cs)
+	if ok, err := explained(g, gate, marks); err != nil || !ok {
+		return "", false, err
+	}
 	later := map[string]bool{} // the commits with a checkpoint of the chapter that is newer than each review met so far
-	for _, c := range vc.Marks(cs) {
+	for i, c := range marks {
 		id := c.Trailers.Get(vc.TrailerStep)
-		if (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && !wstate.ChecksOnly(c) && c.Trailers.Get(trailerReason) == "" {
+		if gate.isOf(c) && adrift(c, gate, marks[i+1:]) {
+			return "", false, nil
+		}
+		if gate.isOf(c) && !wstate.ChecksOnly(c) && c.Trailers.Get(trailerReason) == "" {
 			return c.ID, !later[c.ID], nil
 		}
 		if slices.Contains(gate.Inputs, id) || slices.ContainsFunc(chapter, func(s Step) bool { return s.ID == id }) {
@@ -115,6 +127,44 @@ func Base(g sio.VersionControl, gate Step, chapter ...Step) (string, bool, error
 		}
 	}
 	return "", false, nil
+}
+
+// isOf says whether the checkpoint is one of the step.
+func (s Step) isOf(c sio.Commit) bool {
+	id := c.Trailers.Get(vc.TrailerStep)
+	return id == s.ID || slices.Contains(s.RenamedFrom, id)
+}
+
+// adrift says whether the checkpoint c of the gate rests on commits (wstate.StandsOn) of which none is among the older ones.
+func adrift(c sio.Commit, gate Step, older []sio.Commit) bool {
+	on := wstate.StandsOn(c)
+	return len(on) > 0 && !slices.ContainsFunc(older, func(o sio.Commit) bool {
+		return gate.isOf(o) && slices.ContainsFunc(on, func(id string) bool { return strings.HasPrefix(o.ID, id) })
+	})
+}
+
+// explained says whether the report of the gate that is committed is the one at its newest checkpoint: a squash by hand can bring another
+// one, whose word nobody knows. true for a gate with no checkpoint.
+func explained(g sio.VersionControl, gate Step, marks []sio.Commit) (bool, error) {
+	i := slices.IndexFunc(marks, gate.isOf)
+	if i < 0 {
+		return true, nil
+	}
+	head, err := g.Head("HEAD")
+	if err != nil || head.ID == marks[i].ID {
+		return err == nil, err
+	}
+	var hash [2]string
+	for n, id := range []string{head.ID, marks[i].ID} {
+		f, err := wstate.AtCommit(g, id)
+		if err != nil {
+			return false, err
+		}
+		if hash[n], err = wstate.OutputHash(workStep(gate), f); err != nil {
+			return false, err
+		}
+	}
+	return hash[0] == hash[1], nil
 }
 
 // saidAt gives what the report of the gate says in the commit.
@@ -139,7 +189,19 @@ func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, err
 		return Review{}, false, err
 	}
 	r, err := reviewSince(x, model, gate, trace, base)
+	if err != nil {
+		return Review{}, false, err
+	}
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if i := slices.IndexFunc(vc.Marks(cs), gate.prepares); err == nil && i >= 0 {
+		r.To = vc.Marks(cs)[i].ID
+	}
 	return r, err == nil, err
+}
+
+// prepares says whether the checkpoint is one of the preparation of the gate.
+func (s Step) prepares(c sio.Commit) bool {
+	return slices.Contains(s.Inputs, c.Trailers.Get(vc.TrailerStep))
 }
 
 // reviewSince sizes the review of what changed in the chapter of the gate since the commit base.
@@ -184,38 +246,89 @@ func reviewSince(x sio.IO, model []Step, gate Step, trace Items, base string) (r
 	return r, nil
 }
 
-var partForm = regexp.MustCompile(`(?m)^#+[ \t]*Change since ([0-9a-f]{7})\b`)
+var partForm = regexp.MustCompile(`(?m)^#+[ \t]*Change since ([0-9a-f]{7}) up to ([0-9a-f]{7})\b`)
 
 // StandsAfter gives the small review that the new report of the gate ends, when an older yes stands after it (F61.f): the reviewer read the
-// change alone and says passed, or its fixes are logged. false when the report says something else, and when a decision of the gate
-// changed or a review failed meanwhile.
+// change alone and says passed, or each of its fixes is done. In doubt it gives false, and the person is asked. So it does when
+//   - a decision of the gate changed, or a review failed since the yes, also on another branch that came in since;
+//   - a fix is refused, or something else that needs a review changed along with the fixes;
+//   - the report is on an older text than that of the newest preparation, or a review that counts is gone from the history.
 func StandsAfter(x sio.IO, model []Step, gate Step, trace Items, report string) (late Late, ok bool, err error) {
-	said := wstate.SaidIn(report)
-	part := partForm.FindStringSubmatch(report)
-	if part == nil || said.Word != wstate.Passed && said.Word != wstate.WithFixes || len(said.Unanswered()) > 0 {
-		return Late{}, false, nil
+	said, no := wstate.SaidIn(report), Late{}
+	parts := partForm.FindAllStringSubmatch(report, -1) // an older report can stand below
+	if len(parts) == 0 || said.Word != wstate.Passed && said.Word != wstate.WithFixes || len(said.Unanswered()) > 0 || slices.ContainsFunc(said.Fixes, refused) {
+		return no, false, nil
 	}
 	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
 	if err != nil {
-		return Late{}, false, err
+		return no, false, err
 	}
-	for _, c := range vc.Marks(cs) {
-		id := c.Trailers.Get(vc.TrailerStep)
-		if slices.Contains(gate.Inputs, id) && strings.HasPrefix(c.Trailers.Get(wstate.TrailerReview), whole) {
-			return Late{}, false, nil
-		}
-		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || wstate.ChecksOnly(c) {
+	marks := vc.Marks(cs)
+	if ok, err := explained(x.VCS, gate, marks); err != nil || !ok {
+		return no, false, err
+	}
+	read := "" // the preparation that the reviewer read
+	for i, c := range marks {
+		switch {
+		case gate.prepares(c):
+			if strings.HasPrefix(c.Trailers.Get(wstate.TrailerReview), whole) {
+				return no, false, nil
+			}
+			read = cmp.Or(read, c.ID)
+			continue
+		case !gate.isOf(c):
+			continue
+		case adrift(c, gate, marks[i+1:]):
+			return no, false, nil
+		case wstate.ChecksOnly(c):
 			continue
 		}
-		if p, err := saidAt(x.VCS, gate, c.ID); err != nil || p.Word == wstate.Failed {
-			return Late{}, false, err
+		p, err := saidAt(x.VCS, gate, c.ID)
+		if err != nil || p.Word == wstate.Failed {
+			return no, false, err
 		}
-		if strings.HasPrefix(c.ID, part[1]) {
-			r, err := reviewSince(x, model, gate, trace, c.ID)
-			return Late{Gate: gate, Review: r, Since: cmp.Or(wstate.ReviewedSince(c), c.ID), By: cmp.Or(said.By, "the reviewer")}, err == nil && r.Size != SizeFull, err
+		if late.Since != "" { // on the way down from the last review to the yes
+			if strings.HasPrefix(c.ID, late.Since) {
+				return late, true, nil
+			}
+			continue
+		}
+		if len(p.Unanswered()) > 0 { // the reviewer's own report: the fixes came after it
+			alone, err := onlyFixes(x, model, gate, trace, c.ID, said.Fixes)
+			if err != nil || !alone {
+				return no, false, err
+			}
+			read = ""
+			continue
+		}
+		n := slices.IndexFunc(parts, func(m []string) bool { return strings.HasPrefix(c.ID, m[1]) })
+		if n < 0 || !strings.HasPrefix(read, parts[n][2]) {
+			return no, false, nil
+		}
+		r, err := reviewSince(x, model, gate, trace, c.ID)
+		if err != nil || r.Size == SizeFull {
+			return no, false, err
+		}
+		r.To = read
+		late = Late{Gate: gate, Review: r, Since: cmp.Or(wstate.ReviewedSince(c), c.ID), By: cmp.Or(said.By, "the reviewer")}
+		if late.Since == c.ID {
+			return late, true, nil
 		}
 	}
-	return Late{}, false, nil // that commit is gone
+	return no, false, nil // that commit is gone
+}
+
+// refused says whether the author did not make the fix.
+func refused(fix string) bool { return notDone.MatchString(fix) }
+
+var notDone = regexp.MustCompile(`(?i)\bnot done\s*:`)
+
+// onlyFixes says whether nothing that needs a review changed since the commit of the report but what its fixes name.
+func onlyFixes(x sio.IO, model []Step, gate Step, trace Items, commit string, fixes []string) (bool, error) {
+	r, err := reviewSince(x, model, gate, trace, commit)
+	return !slices.ContainsFunc(r.Edits, func(e Edit) bool {
+		return reviewed(e.Kind) && !slices.ContainsFunc(fixes, func(f string) bool { return wordIn(f, e.ID) })
+	}), err
 }
 
 // changedSince gives the files of the chapter of the gate that differ from the commit base, and each thing in them that does.
@@ -407,6 +520,32 @@ func without(a, b []string) []string {
 	return slices.DeleteFunc(slices.Clone(a), func(l string) bool { return slices.Contains(b, l) })
 }
 
+// carries names the checkpoint whose word a checkpoint of the gate carries on, the newest with a word of its own.
+func carries(g sio.VersionControl, gate Step) (string, error) {
+	cs, _, err := g.Trailed("HEAD", vc.TrailerStep)
+	var word *sio.Commit
+	for _, c := range vc.Marks(cs) {
+		if !gate.isOf(c) || wstate.ChecksOnly(c) {
+			continue
+		}
+		same := func(key string) bool { return c.Trailers.Get(key) == word.Trailers.Get(key) }
+		if word != nil && !(same(vc.TrailerInputs) && same(vc.TrailerOutput)) {
+			break
+		}
+		b, ok := wstate.BlessIn(c)
+		if ok = ok && b.Own(); word == nil || ok {
+			word = &c
+		}
+		if ok { // the yes itself, and no copy of its evidence that another branch brought again
+			break
+		}
+	}
+	if word == nil {
+		return "", err
+	}
+	return wstate.CarriesOn(word.ID, wstate.ReviewedSince(*word)), err
+}
+
 // Late is the review of a gate after a late change.
 type Late struct {
 	Gate Step
@@ -429,7 +568,10 @@ func (l Late) Says() string {
 func (l Late) Carry(x sio.IO, model []Step) (string, *cli.Answer) {
 	ts, err := trailers(x, model, l.Gate)
 	if err == nil {
-		_, err = x.VCS.CommitEmpty(l.Gate.ID+": "+l.Says(), append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()}))
+		var on string
+		if on, err = carries(x.VCS, l.Gate); err == nil {
+			_, err = x.VCS.CommitEmpty(l.Gate.ID+": "+l.Says(), append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says() + on}))
+		}
 	}
 	if err != nil {
 		a := cli.Fail(errid.VcGit, "cannot write that the checks were enough for "+l.Gate.ID+" ("+err.Error()+")", "se "+l.Gate.ID)
