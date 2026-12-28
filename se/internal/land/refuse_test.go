@@ -269,9 +269,9 @@ func TestReleaseStopsWhenTheWorkIsNotOnMain(t *testing.T) {
 	if err := g.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
-	_ = tree.Seed("docs/need.md", []byte("# Need\n"))
+	_ = tree.Seed("ch1/kickoff/goals.md", []byte("# Kickoff\n"))
 	if a, out = release(x, "y\n"); !strings.HasPrefix(a.Result, "tagged v0.1.0") ||
-		!strings.Contains(out, "not in it, for no step has ended with it: docs/need.md\nPush and tag?") {
+		!strings.Contains(out, "not in it, for no step has ended with it: ch1/kickoff/goals.md\nPush and tag?") {
 		t.Errorf("from main, with a step that nobody ended: %+v, said %q", a, out)
 	}
 }
@@ -299,7 +299,7 @@ func TestPushRunsTheTestCommandOfTheProcess(t *testing.T) {
 		return Into(x, schema(), "main") // the landing: with no remote, a push of the own branch has nowhere to go
 	}
 	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
-	if a := push("docs/shape.md", "# Shape\n\nTest command: make check\n"); a.Kind != cli.Done || runs != 0 {
+	if a := push("ch6/package-verification/tests.md", "# Tests\n\nTest command: make check\n"); a.Kind != cli.Done || runs != 0 {
 		t.Fatalf("with no code yet: %+v, %d runs", a, runs)
 	}
 	if err := g.CheckoutNew("work2"); err != nil {

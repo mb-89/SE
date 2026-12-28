@@ -7,11 +7,33 @@ import (
 	"se/internal/msg"
 )
 
+// Register is a RAID register with the entries that a Text names.
+const Register = "---\nformat: raid/1\n---\n\n# RAID register\n\n" +
+	"| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n" +
+	"| R1 | risk | Two photos look alike and are not equal | 2 | 3 |  |  | step 1.5 |  |\n" +
+	"| A1 | assumption | Each photo is a file | 1 | 3 |  |  | story 1 |  |\n"
+
 // Text gives a text that says what a hold asks for.
 func Text(h msg.Hold) string {
 	var b strings.Builder
 	for i, s := range h.Sections {
 		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n\n")
+	}
+	if t := h.Table; t != nil {
+		b.WriteString("| what | " + strings.Join(t.Columns, " | ") + " |\n|" + strings.Repeat("---|", len(t.Columns)+1) + "\n")
+		for _, r := range t.Rows {
+			b.WriteString("| " + r + strings.Repeat(" | x", len(t.Columns)) + " |\n")
+		}
+		b.WriteString("\n")
+	}
+	if h.Named != nil {
+		b.WriteString("## Dry photos\n\n")
+		for _, l := range h.Named.Labels {
+			b.WriteString(l.Name + ": run it on three photos and see one pair.\n\n")
+		}
+	}
+	for range h.Titles {
+		b.WriteString("This answers dry photos with a small part.\n\n")
 	}
 	for _, l := range h.Lines {
 		b.WriteString(l.Name + ": `make test`\n")
@@ -21,16 +43,28 @@ func Text(h msg.Hold) string {
 	}
 	if h.Items != nil {
 		b.WriteString("\n- " + h.Items.Prefix + "1: It finds equal photos.")
+		if len(h.Items.OneOf) > 0 {
+			b.WriteString(" It " + h.Items.OneOf[0] + " do so.")
+		}
 		if h.Items.Results {
 			b.WriteString(" Result: pass.")
 		}
 		for _, l := range h.Items.Labels {
 			b.WriteString(" " + l.Name + ": run it on three photos and see one pair.")
+			if len(l.OneOf) > 0 {
+				b.WriteString(" By " + l.OneOf[0] + ".")
+			}
 		}
 		b.WriteString("\n")
 	}
 	for _, n := range h.Names {
 		b.WriteString("\nThis answers " + n.Prefix + "1 with a small part.\n")
+	}
+	for _, r := range h.Register {
+		if r.Optional {
+			continue
+		}
+		b.WriteString("\nThe register has " + r.Prefix + "1.\n")
 	}
 	if len(h.Sections) == 0 && h.Items == nil {
 		b.WriteString("print the pairs of equal photos\n")
