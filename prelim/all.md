@@ -35,9 +35,12 @@ What a whole project meets on its way through the chapters stands in [walk.md](w
 
 ### #3042: the first edit of a Go file may start three programs, where one was allowed
 
-You see: nothing; the first edit of a Go file in a session can take a moment longer.
+You see: SE runs the tests that a change touches, tests that cost money never start by themselves, and GitHub runs no tests of its own.
 
-- **Chosen: three programs at the first edit.** The other way: one, as the test asked until now. Why: the new choice of tests asks go for the packages, their tests and their types. With your no, the limit goes back to one, and the choice of tests has to get by with one question to go.
+- **Chosen: the first edit of a program file may start three programs.** The other way: one, as the test asked until now. Why: the new choice of tests asks for the parts, their tests and their types.
+- **Chosen: when the choice of tests breaks, SE says so.** The other way: going on in silence. Why: else you would think that all was tested.
+- **Chosen: an edit waits 3 seconds at most for that choice.** The other way: waiting until it is done. Why: a slow computer would hold up each edit.
+- **Chosen: when SE cannot read which files a project has, it stops, in a project of any language.** The other way: testing what it finds. Why: it would leave out tests and not know it.
 
 To take it out: `git revert 11973cd09`. Git takes it out with no clash. No test ran after that.
 
@@ -147,8 +150,41 @@ You see: "se push" puts your work on your own branch at the remote. It goes into
 - **Chosen: a push goes to the branch you are on.** The other way: straight into the main branch. Why: the work of a trial landed there and nobody had asked for it.
 - **Chosen: the checks look at the work as it would be after a merge.** The other way: at the branch alone. Why: a fault that only the merge makes shows early.
 - **Chosen: a setting can name another branch where work lands.** The other way: always the main one. Why: a longer piece of work can have a branch that several people share.
+- **Chosen: the very first push of a new project still goes to the main branch.** The other way: being refused there. Why: the remote has no main branch yet, so nothing can suffer.
 
-To take it out: `git revert -m 1 2fbbd14eb`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 8e56d27da`. Git takes it out with no clash. No test ran after that.
+
+### #2730: no hidden command gets past the guard
+
+You see: a command that hides a forbidden one behind odd brackets or in a loop is refused again.
+
+- **Chosen: a line that SE cannot read to its end is refused.** The other way: being let through. Why: a forbidden command could hide in it.
+- **Chosen: the name in a loop stands for each value that it can have.** The other way: only the last one. Why: one of them may be the forbidden place. A few harmless lines are refused with it.
+- **Chosen: the reading of PowerShell lines stays out.** The other way: coming along. Why: this piece only brings back what the old guard could do.
+
+To take it out: `git revert -m 1 da0c8617d`. Git takes it out with no clash. No test ran after that.
+
+### WALK1: an agent knows what comes next, and how it is done
+
+You see: an agent knows at the start of a session, and after each step, what comes next: what to write, where, how it is done, and the command that ends it. "se next" tells you the same in short.
+
+- **Chosen: an agent gets the "how" of the next step with the answer that ends the one before.** The other way: only at the start of a session and at your next message. Why: an agent that does several steps in one go had to guess the method.
+- **Chosen: you do not get that long text at the terminal unasked, but with "se 4.1 -h".** The other way: showing it to everybody. Why: it is a page for each step.
+- **Chosen: a step that wants something written says so with its name.** The other way: its number alone. Why: "4.1" says nothing to a reader.
+
+To take it out: `git revert 1c091d5dc`. Git takes it out with no clash. No test ran after that.
+
+### WALK2: your test command as you wrote it, and red that means red
+
+You see: a step that runs tests takes your test command as you wrote it, and "the tests are red" means that a test failed, not that the command was wrong.
+
+- **Chosen: a command that is called wrongly ends no step.** The other way: counting as red. Why: in the walk a usage text passed for four failed tests.
+- **Chosen: where SE cannot see whether a test ran, as with a tool that it does not know, the step ends with a warning that shows the last lines.** The other way: a refusal. Why: SE cannot know every test tool, and the work should go on.
+- **Chosen: a step that you mark as done runs its tests again.** The other way: taking your word. Why: "it holds" was accepted for tests that had never run.
+- **Chosen: a new test command opens the steps that run it once more.** The other way: leaving them green. Why: the red of the old command says nothing of the new one. A project in chapter 6 or 7 sees these two steps open once after the update.
+- **Chosen: files that a test run leaves behind, such as __pycache__, belong to no step.** The other way: opening the step again. Why: a project that was there before SE has them in no ignore list.
+
+To take it out: `git revert 035f9777c`. Git takes it out with no clash. No test ran after that.
 
 ## Tests
 
