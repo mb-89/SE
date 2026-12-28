@@ -160,6 +160,11 @@ sentinel:
     level: block
     expectation: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
     remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
+  - name: private.send
+    level: block
+    help: "Everybody can read what stands at a public host, so SE reads each text before it goes there: a push, a pull request, an issue or a comment."
+    expectation: "nothing private leaves this computer for a host that everybody can read (F54.d)"
+    remedy: "take it out, or write a neutral example such as user or example.org, then send it again"
   - name: shell.unparsed
     help: "The guard cannot see what the line runs. It warns, and refuses a line with the words of a push, a merge, a close or a hook, for the rules on the outside world would not see it."
     expectation: "a command line the guard can read (DEC-U28 rule 5)"

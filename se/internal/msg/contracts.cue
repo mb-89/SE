@@ -623,6 +623,7 @@ package msg
 	"guard.steps.decided" |
 	"guard.shell.own-terminal" |
 	"release.branch" |
+	"guard.private.send" |
 	"private.list"
 
 #requests: "cfg/undo": {

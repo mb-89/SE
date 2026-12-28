@@ -20,6 +20,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/private"
 	"se/internal/process"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
@@ -71,6 +72,10 @@ type Place struct {
 	Home func(rd line.Reading) (cause, remedy string)
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
+	// Private gives the list of the private check, and Repo the Git door of the repository at an absolute folder; nil: what
+	// a call sends is not read (send.go).
+	Private func() (*private.List, error)
+	Repo    func(dir string) sio.VersionControl
 }
 
 func (p Place) landing() string {
@@ -291,7 +296,7 @@ func (e *Element) refusal(x line.Entry, at Place) *msg.Verdict {
 // line that cannot be read has none: the rule shell.unparsed refuses it.
 func simple(a *msg.Action, env map[string]string) []shell.Run {
 	if !shell.Shell(a.Tool) {
-		return []shell.Run{{Words: append([]string{a.Tool}, a.Args...)}}
+		return []shell.Run{{Words: append([]string{a.Tool}, quietly(a.Args)...)}}
 	}
 	runs, _ := shell.Runs(strings.Join(a.Args, " "), shell.Program(a.Tool) == "pwsh", env)
 	return runs
@@ -350,6 +355,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	for _, x := range e.read(a, at) {
 		add(x)
 	}
+	if x := e.sends(a, at); x != nil {
+		add(*x)
+	}
 	return out
 }
 
@@ -401,7 +409,7 @@ func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
 // (" (warn)" or none), the tool and its arguments. The verdict does not wait on the log: a line the log refuses is
 // lost, and log/append marks the gap.
 func (e *Element) log(kind, rule, mark string, a *msg.Action) {
-	text := strings.Join(append([]string{rule + mark, a.Tool}, a.Args...), " ")
+	text := strings.Join(append([]string{rule + mark, a.Tool}, quietly(a.Args)...), " ")
 	_, _ = e.port.Call(LogName, &msg.Log{Session: e.session, Kind: kind, Text: text})
 }
 

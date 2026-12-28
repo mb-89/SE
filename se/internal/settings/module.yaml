@@ -65,6 +65,7 @@ commands:
       - key: guard.steps.decided
       - key: guard.shell.own-terminal
       - key: release.branch
+      - key: guard.private.send
       - key: private.list
       - batch: "true"
   - name: cfg undo

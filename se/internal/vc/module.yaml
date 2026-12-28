@@ -210,6 +210,18 @@ errors:
     remedy: write what matters in the report of the session, and send that
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: vc-035
+    name: private.send
+    description: A text was about to go to a place that everybody can read, and it holds something private, such as a password or a word of your private list. SE stopped it.
+    remedy: take it out, or write a neutral example, then send it again
+    level: error
+    fixed: only the person decides this
+  - id: vc-036
+    name: private.unread
+    description: SE could not read what was about to go to a place that everybody can read, so it did not send it.
+    remedy: do what the line says, then send it again
+    level: error
+    fixed: the command stopped here, and nothing after it ran
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
 title: "Version control"

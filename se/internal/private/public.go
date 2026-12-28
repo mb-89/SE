@@ -14,7 +14,7 @@ func placeholderStarts() []string { return []string{"{", "%", "$", "*", "..."} }
 
 // genericUsers and genericMachines are the generic names a profile path or a UNC path may hold.
 func genericUsers() []string {
-	return []string{"all", "default", "example", "me", "name", "public", "shared", "user", "username", "you",
+	return []string{"all", "default", "example", "me", "name", "public", "runner", "shared", "user", "username", "you",
 		"yourname"}
 }
 
@@ -94,24 +94,24 @@ func withDigit(g int) func([]string) bool {
 // publicPatterns gives the patterns of the public list, in its order.
 func publicPatterns() []pattern {
 	return []pattern{
-		{label: "user-profile-path", re: winProfile, accept: notPlaceholder(1, genericUsers())},
-		{label: "user-profile-path", re: unixProfile, before: "_.~-" + letters(), accept: notPlaceholder(1, genericUsers())},
-		{label: "user-profile-path", re: projectName, group: 1, accept: notPlaceholder(2, genericUsers())},
-		{label: "email-address", re: email, before: "_.%+-" + letters(), accept: personalEmail},
-		{label: "enterprise-github-host", re: gheHost, before: "_.-" + letters()},
-		{label: LabelSecret, re: tokenForm},
-		{label: LabelSecret, re: keyBlock},
-		{label: LabelSecret, re: skToken, accept: withDigit(0)},
-		{label: LabelSecret, re: authHeader, group: 1, accept: notPlaceholder(1, []string{"bearer", "basic", "digest"})},
-		{label: LabelSecret, re: bearer, group: 1, accept: withDigit(1)},
-		{label: LabelSecret, re: keyHeader, group: 1, accept: withDigit(1)},
-		{label: LabelSecret, re: assigned, group: 1, accept: notPlaceholder(1, nil)},
-		{label: LabelSecret, re: flagged, group: 1, accept: notPlaceholder(1, nil)},
-		{label: LabelSecret, re: urlLogin, group: 1, accept: notPlaceholder(1, nil)},
-		{label: LabelSecret, re: userLogin, group: 1, accept: func(g []string) bool { // -u 1000:1000 is no login
+		{label: "user-profile-path", re: winProfile, accept: notPlaceholder(1, genericUsers()), user: 1},
+		{label: "user-profile-path", re: unixProfile, before: "_.~-" + letters(), accept: notPlaceholder(1, genericUsers()), user: 1},
+		{label: "user-profile-path", re: projectName, group: 1, accept: notPlaceholder(2, genericUsers()), user: 2},
+		{label: "email-address", re: email, before: "_.%+-" + letters(), accept: personalEmail, real: realEmail},
+		{label: "enterprise-github-host", re: gheHost, before: "_.-" + letters(), real: notInTest},
+		{label: LabelSecret, re: tokenForm, real: realKey},
+		{label: LabelSecret, re: keyBlock, real: realBlock},
+		{label: LabelSecret, re: skToken, accept: withDigit(0), real: realKey},
+		{label: LabelSecret, re: authHeader, group: 1, accept: notPlaceholder(1, []string{"bearer", "basic", "digest"}), real: realValue(1)},
+		{label: LabelSecret, re: bearer, group: 1, accept: withDigit(1), real: realValue(1)},
+		{label: LabelSecret, re: keyHeader, group: 1, accept: withDigit(1), real: realValue(1)},
+		{label: LabelSecret, re: assigned, group: 1, accept: notPlaceholder(1, nil), real: realValue(1)},
+		{label: LabelSecret, re: flagged, before: letters(), group: 1, accept: notPlaceholder(1, nil), real: realValue(1)},
+		{label: LabelSecret, re: urlLogin, group: 1, accept: notPlaceholder(1, nil), real: realValue(1)},
+		{label: LabelSecret, re: userLogin, group: 1, real: realValue(1), accept: func(g []string) bool { // -u 1000:1000 is no login
 			return strings.Trim(g[1], "0123456789") != "" && notPlaceholder(1, nil)(g)
 		}},
-		{label: "unc-machine-name", re: uncMachine, before: `\:/_` + letters(), accept: notPlaceholder(1, genericMachines())},
+		{label: "unc-machine-name", re: uncMachine, before: `\:/_` + letters(), accept: notPlaceholder(1, genericMachines()), real: notInTest},
 	}
 }
 

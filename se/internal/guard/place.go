@@ -126,8 +126,9 @@ func Where(a *msg.Action, env map[string]string) []string {
 }
 
 // Foreign judges the action a from a folder of no SE project, at the place at: the SE project that holds a file the
-// action writes guards it (#2943), so its settings stay the person's. The folder has no rules of its own, so any other
-// call passes and nothing is logged (C13). The rule has the level of its manifest here: no project of the call could set one.
+// action writes guards it (#2943); and nothing private goes to a public host (WQ4.4, #2902). The folder has no rules of its own,
+// so any other call passes and nothing is logged (C13). The rule has the level of its manifest here: no project of the call
+// could set one.
 func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 	var writes []string
 	switch {
@@ -148,6 +149,11 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 				return v
 			}
 		}
+	}
+	if x := e.sends(a, at); x != nil {
+		v := e.refusal(*x, at)
+		v.Override = ""
+		return v
 	}
 	return nil
 }
