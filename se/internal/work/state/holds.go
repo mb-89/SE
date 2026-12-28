@@ -263,19 +263,28 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 	return "", "", nil
 }
 
-// commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value.
+// endOfSentence is the full stop after a word. One after a space, a slash or a dot belongs to the command: it names a folder.
+var endOfSentence = regexp.MustCompile("([^\\s./])\\.$")
+
+// commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value with no
+// marks around it and no full stop.
 func commandIn(v string) string {
 	if _, after, ok := strings.Cut(v, "`"); ok {
 		if in, _, ok := strings.Cut(after, "`"); ok && strings.TrimSpace(in) != "" {
 			return strings.TrimSpace(in)
 		}
 	}
-	return strings.Trim(v, "`*. ")
+	return endOfSentence.ReplaceAllString(strings.Trim(v, "`* "), "$1")
 }
 
 // Junk are the names of the folders that a build or a test run makes. They are no output of a step.
 func Junk() []string {
 	return []string{"__pycache__", ".pytest_cache", "node_modules", ".venv", "target", "dist", "coverage"}
+}
+
+// InJunk says whether the file p is in such a folder.
+func InJunk(p string) bool {
+	return slices.ContainsFunc(strings.Split(path.Dir(p), "/"), func(d string) bool { return slices.Contains(Junk(), d) })
 }
 
 // textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing.

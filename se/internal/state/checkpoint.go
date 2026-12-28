@@ -6,6 +6,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/cli"
@@ -66,7 +67,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if a := lead(x, step); a != nil {
 		return *a
 	}
-	ran, a := runTests(x, step)
+	ran, unseen, a := runTests(x, step, false)
 	if a != nil {
 		return *a
 	}
@@ -90,6 +91,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		n = "1 file"
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
+	done = warnUnseen(done, unseen)
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
@@ -146,16 +148,18 @@ func says(x sio.IO, step Step) *cli.Answer {
 const testLines = 12
 
 // runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
-// build must pass. It gives the trailer that records the run, or the refusal.
-func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
-	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
+// build must pass. It gives the trailer that records the run, or the refusal. unseen is the end of the output when SE saw no
+// sign in it that a test ran, as with a tool that it does not know. held says that the step was done before: tests that pass
+// are then no fault of red, for the code is there.
+func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, a *cli.Answer) {
+	refuse := func(cause, remedy string) (sio.Trailers, string, *cli.Answer) {
 		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
-		return nil, &a
+		return nil, "", &a
 	}
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
 	switch {
 	case want == "" && err == nil:
-		return nil, nil
+		return nil, "", nil
 	case err != nil:
 		return refuse("the test command cannot be read ("+err.Error()+")", "check the file that names it")
 	case command == "":
@@ -167,30 +171,53 @@ func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 	}
 	out := strings.TrimSpace(r.Stdout + "\n" + r.Stderr)
 	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
-	trailer := sio.Trailers{{Key: "SE-Tests", Value: fmt.Sprintf("%s, exit %d: %s", want, r.Exit, strings.Join(strings.Fields(command), " "))}}
 	switch {
 	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
 		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+commandFile(step))
+	case r.Exit != 0 && wrongCall.MatchString(out) && !someTests.MatchString(out):
+		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+commandFile(step))
 	case noTests.MatchString(out) && !someTests.MatchString(out):
 		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
 	case want == "pass" && r.Exit != 0:
 		return refuse("the tests fail: "+command+tail, "repair the code")
-	case want == "fail" && r.Exit == 0:
-		if st, err := ReadStatus(x); err == nil && st.Inputs[step.ID] != "" { // red before: the code is there now
-			return append(trailer, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"}), nil
-		}
-		return refuse("the tests pass before the build, so they show nothing: "+command,
-			"make each test check what the program does, with no code in place of the build")
-	case want == "fail" && brokenTest.MatchString(out):
+	case want == "fail" && r.Exit != 0 && brokenTest.MatchString(out):
 		return refuse("the tests fail for the wrong reason, an error in the test code itself: "+command+tail, "repair the test")
 	}
-	return trailer, nil
+	said := fmt.Sprintf("%s, exit %d", want, r.Exit)
+	if !someTests.MatchString(out) && !missingCode.MatchString(out) {
+		said += ", no test seen"
+		unseen = "exit " + strconv.Itoa(r.Exit) + tail
+	}
+	ran = sio.Trailers{{Key: "SE-Tests", Value: said + ": " + strings.Join(strings.Fields(command), " ")}}
+	if want == "fail" && r.Exit == 0 {
+		if st, err := ReadStatus(x); !held && (err != nil || st.Inputs[step.ID] == "") { // else red before: the code is there now
+			return refuse("the tests pass before the build, so they show nothing: "+command,
+				"make each test check what the program does, with no code in place of the build")
+		}
+		if !held {
+			ran = append(ran, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"})
+		}
+	}
+	return ran, unseen, nil
 }
 
-// What the output of the common test runners says when no test ran, when some did, and when the test code is broken.
+// warnUnseen says to the end of a step that SE saw no test in the output of the test command.
+func warnUnseen(a cli.Answer, unseen string) cli.Answer {
+	if unseen == "" {
+		return a
+	}
+	return a.Warn("SE saw no test in the output of the test command: "+unseen,
+		"read the output yourself: did a test run, and does it say what the step needs? If not, repair the command and end the step again")
+}
+
+// What the output of the common test runners says when no test ran, when some did, when the code that they test is not there,
+// when the command was called wrongly, and when the test code is broken. Another tool gives none of these signs: SE says then
+// that it saw no test, and goes on.
 var (
-	noTests   = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
-	someTests = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]|(?m:^ok\s+\S+\s+(\(cached\)|[0-9.]+s)\s*$)`)
+	noTests     = regexp.MustCompile(`(?i)\bran 0 tests|no tests? (ran|found|were run|to run)|collected 0 items|\[no test files\]|\b0 passing|^1\.\.0|# tests 0\b`)
+	someTests   = regexp.MustCompile(`(?i)\bran [1-9][0-9]* tests?|[1-9][0-9]* (passed|failed|passing|failing)|--- (FAIL|PASS)|# tests [1-9]|(?m:^ok\s+\S+\s+(\(cached\)|[0-9.]+s)\s*$)`)
+	missingCode = regexp.MustCompile(`ModuleNotFoundError|ImportError|Cannot find (module|name|package)|cannot find (symbol|package|crate|module)|undefined: |undefined reference|unresolved import|\[build failed\]|could not compile|[Ee]rrors? during collection`)
+	wrongCall   = regexp.MustCompile(`(?im)^usage: |unrecognized (arguments?|option)|(unknown|invalid|illegal) (option|flag|shorthand)|expected one argument|flag provided but not defined|No rule to make target|missing script`)
 	// the shell could not read the command line itself: that is no red test
 	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
 	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
@@ -279,7 +306,7 @@ func changes(g sio.VersionControl) ([]string, error) {
 		read = g.Untracked
 	}
 	ps, err := read()
-	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") }), err
+	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") || wstate.InJunk(p) }), err
 }
 
 // trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
@@ -379,7 +406,8 @@ func elementOnly(model []Step, p string) bool {
 }
 
 // Step is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
-// removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there.
+// removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there, and the
+// tests that the step asks for run again.
 func StepCmd(x sio.IO, args []string) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
@@ -400,13 +428,17 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
+	ran, unseen, a := runTests(x, step, true)
+	if a != nil {
+		return *a
+	}
 	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(trailers(id, hash), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(append(trailers(id, hash), ran...), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
+	return warnUnseen(cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id)), unseen)
 }
