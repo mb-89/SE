@@ -15,6 +15,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/testkit/ownsteps"
 	"se/internal/testsel"
 )
 
@@ -250,6 +251,7 @@ func TestReleaseStopsAtUncommittedChanges(t *testing.T) {
 func TestReleaseStopsWhenTheWorkIsNotOnMain(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
+	_ = tree.Seed(ownsteps.Path, []byte(ownsteps.CUE))
 	if _, err := g.CommitAll("an SE project", false); err != nil {
 		t.Fatal(err)
 	}
@@ -299,6 +301,7 @@ func TestPushRunsTheTestCommandOfTheProcess(t *testing.T) {
 		return Into(x, schema(), "main") // the landing: with no remote, a push of the own branch has nowhere to go
 	}
 	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
+	_ = tree.Seed(ownsteps.Path, []byte(ownsteps.CUE))
 	if a := push("docs/shape.md", "# Shape\n\nTest command: make check\n"); a.Kind != cli.Done || runs != 0 {
 		t.Fatalf("with no code yet: %+v, %d runs", a, runs)
 	}

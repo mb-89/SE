@@ -26,7 +26,7 @@ package model
 	// What the outputs must say. The step is green only when they say it; else a finding names what is missing.
 	// "{}" and "x" say nothing.
 	holds: [...#Hold]
-	// The step model of the board (PS1.3): how to do the step. Its rows are the use's values, not its definition.
+	// The step model (PS1.3): how to do the step. Its rows are the use's values, not its definition.
 	model?: #StepModel
 }
 
@@ -53,7 +53,7 @@ package model
 	person?: [string & !="", ...string & !=""]
 	// A question on the process itself that the person has not answered: SE shows it and asks for nothing.
 	open?: [string & !="", ...string & !=""]
-	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
+	// A report of findings, with its listed fixes and its open points. The person gives the verdict on it.
 	verdict?: bool
 	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that
 	// names it, in a line "Test command: ...".

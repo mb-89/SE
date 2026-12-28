@@ -1,17 +1,17 @@
-// Chapter 5, Architecture: the steps to the gate (the board, PS1.4). Steps 5.1 and on carry the board's
-// step models, row by row. Gate preparation and the gate come with the gate steps (PS5.1).
+// Chapter 5, Architecture: the steps to the gate.
+// Gate preparation and the gate come with the gate steps (PS5.1).
 package model
 
 uses: [=~"^5\\."]: tags: "chapter-5": true
 
-// What the gate of the chapter passes on, line by line from the board. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on, line by line. Gate preparation and the gate ask for each.
 passes: "5": [
 	"every step above has its outputs",
-	"each guessed mark that can flip the winner was spiked, or the skip has a reason. The same holds for each feasibility doubt of a candidate that can win",
+	"each guessed mark that can flip the winner, and each feasibility doubt of a candidate that can win, was spiked, or the skip has a reason",
 	"the matrix computes the winner against what exists today",
 	"the combination search was done in the box, each combination kept, dropped or flagged with its reason",
 	"each architectural decision has a record with its rejected options and its requirement",
-	"each function sits on an element, each flow between elements has an interface, and each split or merge names its driver. Each element has a case (its value proposition, the requirements only it carries, what breaks without it)",
+	"each function sits on an element, each flow between elements has an interface, and each split or merge names its driver; each element has a case (its value proposition, the requirements only it carries, what breaks without it)",
 	"every requirement reaches the structure, none left; each number budget adds up",
 	"each quality scenario has a verdict from a fresh agent; each one at risk is a RAID risk, each one unaddressed a RAID issue",
 ]

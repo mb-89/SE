@@ -28,9 +28,9 @@ func rest(text string, words []string) (out []string) {
 var nothingLeftOut = regexp.MustCompile(`^(No skip\b|Never\.)`)
 
 // What a step says that it gives is asked for at its end, each part of it: the words of its outputs are the words of what it
-// must hold, or a question that the person has still to answer. It is left out only under the words of its own skip row.
+// must hold, or a question that the person has still to answer: a real one of theirs, never a way to a green test. It is left out only under the words of its own skip row.
 func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
-	m, fds := process.Installed(process.Full)
+	m, fds := process.Installed()
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
@@ -43,7 +43,8 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 				var asked, skips, open []string
 				for _, h := range u.Holds {
 					for _, n := range slices.Concat(h.Sections, h.Lines) {
-						asked = append(asked, n.Name, n.Says)
+						before, _, _ := strings.Cut(n.Says, ": (") // what comes before a list of the chapter
+						asked = append(asked, n.Name, n.Says, before)
 					}
 					if h.Items != nil {
 						asked = append(asked, h.Items.Says)

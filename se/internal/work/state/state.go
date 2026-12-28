@@ -209,9 +209,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
-	if err := st.judge(steps, marks, ids, f, done); err != nil {
-		return st, err
-	}
+	st.judge(steps, marks, ids, done)
 	st.ask(steps, marks, ids, done)
 	return st, st.derive(steps, f, done)
 }
@@ -258,7 +256,7 @@ func fileOf(o string) string {
 func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
 	now := map[string]string{} // step -> the hash of its output
 	others = map[string]bool{}
-	bases := map[string]bool{} // the commits from which the small reviews met so far were measured, each with its step
+	bases := map[string]bool{} // the commits whose word the checkpoints met so far carry on, each with its step
 	for _, c := range marks {
 		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
 		if _, ok := BlessIn(c); ok && said == "" {
@@ -275,7 +273,7 @@ func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f s
 				continue
 			}
 		}
-		for _, on := range StandsOn(c) {
+		if on := StandsOn(c); on != "" {
 			bases[id+" "+on] = true
 		}
 		out = append(out, c)
@@ -322,12 +320,17 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 				}
 			}
 		}
-		if slices.Contains(st.HandIn, s.ID) && !slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }) {
-			on[s.ID] = append(on[s.ID], s.ID)
-		}
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {
 			return err
+		}
+		stands := !slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) })
+		if st.Waits[s.ID] == WaitsForWord && len(s.Inputs) > 0 && (!stands || st.Inputs[s.ID] != hash) { // what it was made from changed: it goes out of date like any step, and nobody is asked
+			st.HandIn = slices.DeleteFunc(st.HandIn, func(id string) bool { return id == s.ID })
+			delete(st.Waits, s.ID)
+		}
+		if slices.Contains(st.HandIn, s.ID) && stands {
+			on[s.ID] = append(on[s.ID], s.ID)
 		}
 		if done[s.ID] && !s.Repeatable {
 			missing, err := Missing(s.Holds, f)
@@ -346,7 +349,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 				st.OutOfDate = append(st.OutOfDate, s.ID)
 				st.Of[s.ID] = OutOfDate
 			}
-		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }):
+		case !stands:
 			if !s.Repeatable {
 				st.Unknown = append(st.Unknown, s.ID)
 				st.Of[s.ID] = Unknown
@@ -394,11 +397,10 @@ func ProvisionalLine(handIn []string, next string) string {
 	if len(ids) > 1 {
 		it = strings.Join(ids, ", ") + " wait"
 	}
-	on := "on a provisional gate: "
 	if slices.ContainsFunc(ids, func(id string) bool { return !strings.HasPrefix(id, "gate") }) {
-		on = "provisional: "
+		return "provisional: " + it + " for the word of the person; se " + ids[0] + " says how"
 	}
-	return on + it + " for the yes of the person; se " + ids[0] + " says how"
+	return "on a provisional gate: " + it + " for the verdict of the person; se " + ids[0] + " says how"
 }
 
 // StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.

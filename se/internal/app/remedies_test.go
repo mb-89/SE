@@ -361,11 +361,11 @@ func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	for _, c := range oldTools() {
 		old = append(old, strings.Fields(c.Name)[0])
 	}
-	small, probs := process.Installed(process.Small)
+	installed, probs := process.Installed()
 	if len(probs) > 0 {
 		t.Fatal(probs)
 	}
-	for _, u := range small.Uses() { // the agent file names the steps of a new project
+	for _, u := range installed.Uses() { // the agent file names the steps of a new project
 		old = append(old, u.ID)
 	}
 	seen := 0

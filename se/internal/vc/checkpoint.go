@@ -28,8 +28,10 @@ const (
 	TrailerBlessed = "SE-Blessed" // "<login> <time>"
 	// TrailerBlessedBy says who gave the bless: ByPerson, or a session that wrote it down. A line that is not there says nothing.
 	TrailerBlessedBy = "SE-Blessed-By"
-	// TrailerAsItIs stands in a checkpoint of a gate whose review failed and that goes to the person all the same.
-	TrailerAsItIs = "SE-As-It-Is"
+	// TrailerQuestion is the hash of what the person was asked in a step in which they decide: their yes is to this and to the text together.
+	TrailerQuestion = "SE-Question"
+	// TrailerFailed says that the person gave the gate the word failed: "<name> <time>". Who gave it stands in TrailerBlessedBy.
+	TrailerFailed = "SE-Failed"
 )
 
 // The words of TrailerBlessedBy that count for a gate: the person pressed or answered themselves, or SE found the words that they
@@ -51,7 +53,7 @@ const byHand = "SE-Decision"
 func RecordIn(text string) string {
 	first := ""
 	for _, m := range recordLine.FindAllStringSubmatch(text, -1) {
-		if m[1] == TrailerBlessed || m[1] == TrailerBlessedBy {
+		if m[1] == TrailerBlessed || m[1] == TrailerBlessedBy || m[1] == TrailerFailed {
 			return m[1]
 		}
 		if m[1] != byHand {

@@ -76,9 +76,6 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 			out = append(out, itemFaults(holds, h, text, later)...)
 		}
-		if h.Verdict {
-			out = append(out, verdictFaults(h, text)...)
-		}
 		for _, n := range h.Names {
 			from, err := textOf(f, n.From)
 			if err != nil {
@@ -249,7 +246,10 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 }
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
-func Asks(h msg.Hold) string {
+func Asks(h msg.Hold) string { return strings.Join(AsksEach(h), "; ") }
+
+// AsksEach is Asks as a list, for a reader who has to check one after the other.
+func AsksEach(h msg.Hold) []string {
 	var parts []string
 	for _, s := range h.Sections {
 		parts = append(parts, fmt.Sprintf(`a heading %q: %s`, s.Name, s.Says))
@@ -275,7 +275,8 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", FixesHeading, fixesSay), fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay),
+			"a line "+ShortSay, "a line "+FailSay)
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
@@ -284,12 +285,12 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, "its content")
 	}
 	if h.IfAny && answers(h) {
-		return "for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")
+		return []string{"for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")}
 	}
 	for _, s := range h.Skip {
 		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, s))
 	}
-	return strings.Join(parts, "; ")
+	return parts
 }
 
 // beganSkip finds the line that leaves an output out.
@@ -832,22 +833,24 @@ func Count(f sio.Files, p, prefix string) int {
 
 // Files gives how many files are below the folder p, without the folders that a build makes.
 func Files(f sio.Files, p string) int {
+	return len(FilesBelow(f, p))
+}
+
+// FilesBelow gives every file below the folder p, or p itself when it is a file.
+func FilesBelow(f sio.Files, p string) []string {
 	p = strings.TrimSuffix(p, "/")
+	if _, err := f.Read(p); err == nil {
+		return []string{p}
+	}
 	names, err := f.List(p)
 	if err != nil {
-		return 0
+		return nil
 	}
-	n := 0
-	for _, name := range names {
-		name = path.Base(name)
-		if slices.Contains(Junk(), name) {
-			continue
-		}
-		if _, err := f.Read(p + "/" + name); err == nil {
-			n++
-		} else {
-			n += Files(f, p+"/"+name)
+	var out []string
+	for _, n := range names {
+		if n = path.Base(n); !slices.Contains(Junk(), n) {
+			out = append(out, FilesBelow(f, p+"/"+n)...)
 		}
 	}
-	return n
+	return out
 }

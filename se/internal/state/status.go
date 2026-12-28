@@ -13,7 +13,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/process"
 	wstate "se/internal/work/state"
 )
 
@@ -36,10 +35,10 @@ type Status struct {
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
 	HandIn    []string            // the gates whose report is ready for the person, and the steps that ask for their word
+	ToFix     []string            // the gates that passed once their listed fixes are made, each on a line with the fixes that are left
 	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
 	Blessed   map[string]wstate.Bless
 	Gate      map[string]string // the state of each gate
-	Size      string            // the size of the installed process: small or full
 	Next      *Step             // the earliest out-of-date step; nil: the work is done
 	Behind    *Step             // the same in a project of the flow, which has the next step: then Next is nil
 	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
@@ -72,7 +71,6 @@ func ReadStatus(x sio.IO) (Status, error) {
 		st.Next = &st.Model[i]
 	}
 	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate, st.On = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate, ws.Provisional
-	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
@@ -91,6 +89,17 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
+	}
+	for _, s := range model {
+		if s.Gate && st.Gate[s.ID] == wstate.GatePassed {
+			left, err := FixesLeft(x, model, s)
+			if err != nil {
+				return st, err
+			}
+			if len(left) > 0 {
+				st.ToFix = append(st.ToFix, FixesSay(s, left))
+			}
+		}
 	}
 	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
 	return st, nil
@@ -203,31 +212,6 @@ func outputFindings(st Status) []api.Finding {
 	return out
 }
 
-// The sizes at which the small process stops to be enough: SE then proposes the full one, and the person decides.
-const (
-	grownItems = 12
-	grownFiles = 40
-)
-
-// Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
-func Grown(f sio.Files, st Status) string {
-	need, ok := findStep(st.Model, "need")
-	if st.Size != process.Small || !ok || len(need.Owns) == 0 {
-		return ""
-	}
-	why := ""
-	if n := wstate.Count(f, need.Owns[0], "R"); n > grownItems {
-		why = fmt.Sprintf("%d requirements", n)
-	} else if n := wstate.Files(f, "src/"); n > grownFiles {
-		why = fmt.Sprintf("%d files of code", n)
-	}
-	if why == "" {
-		return ""
-	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with se cfg set " +
-		process.SizeKey + " " + process.Full + ` --project --why "it grew"`
-}
-
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
 // Designs", then the steps done before an input, then the changed files of each open step (the resume point after
 // a crash). In a project that se-flow manages the lines of the flow come first, and then the step of SE.
@@ -274,6 +258,7 @@ func (st Status) Lines() []string {
 			lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
 		}
 	}
+	lines = append(lines, st.ToFix...)
 	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for
 		if w := st.Waits[s.ID]; st.Flow && s.Gate && w != "" {
 			lines = append(lines, s.ID+": "+w)

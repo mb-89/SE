@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"se/internal/checks"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -103,16 +104,23 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 		return refuse("the reports of the earlier gates cannot be read ("+err.Error()+")", "check their folders")
 	} else if len(lack) > 0 {
 		return refuse(state.Places(s)+" says nothing of these points for chapter "+chapterOf(g)+": "+strings.Join(lack, "; "),
-			`write each into a section "Points from earlier chapters", with done, dropped or open and where one sees it`)
+			`write each into a section "Points from earlier chapters", with its state and where one sees it`)
 	}
-	last, reviewed, err := state.LastSaid(x, g)
+	files, err := filesOf(x, append(state.ChapterSteps(model, g), s))
 	if err != nil {
-		return refuse("the last review of "+g.ID+" cannot be read ("+err.Error()+")", "se state")
+		return refuse("the files of the chapter cannot be read ("+err.Error()+")", "check the folders of its steps")
+	}
+	if cause, remedy := wrong(x, files); cause != "" { // a trace error fails the gate
+		return refuse("SE's checks of the chapter find: "+cause, remedy)
+	}
+	r0, late, err := state.ReviewOf(x, model, g, checks.Items)
+	if err != nil {
+		return refuse("the change of "+g.ID+" cannot be read ("+err.Error()+")", "se state")
 	}
 	var open []notes.Open
 	var bad []string
 	settle := func([]notes.Open) error { return nil }
-	if !reviewed || last.Word == wstate.Failed { // after another word the repair is no new preparation: a note that came since is for the next gate
+	if !late || r0.Size != state.SizeTools { // else no gate opens: a note that came since is for the next one
 		open, bad, settle, err = learn.OpenNotes(x)
 	}
 	if err != nil {
@@ -128,12 +136,6 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if err != nil {
 		return refuse(notesPath(s.ID)+" cannot be read: "+why(err), "write it as SE drafted it")
 	}
-	waits, err := forRetro(x, open, r)
-	if err != nil {
-		return refuse("the notes of an earlier gate in "+state.GateNotes+" cannot be read ("+why(err)+")", "write them as SE drafted them")
-	}
-	left := slices.DeleteFunc(slices.Clone(open), func(n notes.Open) bool { return !waits[n.ID] })
-	open = slices.DeleteFunc(open, func(n notes.Open) bool { return waits[n.ID] })
 	var blank, texts []string
 	var now notes.Report // the entries of the open notes: those of an earlier preparation stand in the file and count no more
 	var list []*msg.Note
@@ -167,9 +169,9 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 			return refuse(count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(texts, "; "), fill)
 		}
 		return refuse(count(len(blank), "note")+" open before "+g.ID+": "+strings.Join(blank, "; "),
-			fill+`; one that you do not know is no "dropped": ask the person, or write "disposition: retro"`)
+			fill+`; one that you do not know is no "dropped": ask the person`)
 	}
-	if fs := notes.Check(now, list); len(fs) > 0 {
+	if fs := notes.CheckWith(now, list, notes.AtGate()); len(fs) > 0 {
 		var causes []string
 		for _, f := range fs {
 			causes = append(causes, f.Cause)
@@ -178,9 +180,9 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	}
 	asks := questions(r)
 	if lack := slices.DeleteFunc(slices.Clone(asks), func(id string) bool { return hasName(text, id) }); len(lack) > 0 {
-		return refuse(state.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each in the section Handover")
+		return refuse(state.Places(s)+" does not hand over the open questions "+strings.Join(lack, ", "), "name each there")
 	}
-	if ids = append(ids, idsOf(left)...); len(file) > 0 && len(ids) > 0 {
+	if len(file) > 0 && len(ids) > 0 {
 		if err := x.Files.Write(notesPath(s.ID), notes.Signed(file, ids, whoAnswers(x, t)), process.ModuleName); err != nil {
 			return refuse("cannot write "+notesPath(s.ID)+" ("+err.Error()+")", "check the folder")
 		}
@@ -188,9 +190,6 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	return func(a cli.Answer) cli.Answer {
 		if a = same(a); a.Kind != cli.Done {
 			return a
-		}
-		if len(left) > 0 {
-			a.Result += "\n" + count(len(left), "note") + " left open for the next retro"
 		}
 		if len(open) == 0 {
 			return a
@@ -210,15 +209,6 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 // settledPath keeps what each settled note said, with its answer, on this machine only: a note is private.
 const settledPath = ".se/settled/notes.md"
 
-// idsOf gives the names of the notes.
-func idsOf(open []notes.Open) []string {
-	var out []string
-	for _, n := range open {
-		out = append(out, n.ID)
-	}
-	return out
-}
-
 // whoAnswers says whose answer to the notes this is: "terminal" for a person in a terminal of their own, else the agent and its session.
 func whoAnswers(x sio.IO, t cli.Term) string {
 	if ownTerminal(x, t) {
@@ -227,41 +217,20 @@ func whoAnswers(x sio.IO, t cli.Term) string {
 	return strings.TrimSpace("agent " + x.Harness.Caller(x.Env).Chat)
 }
 
-// forRetro gives those of the open notes that wait for the next retro, so that no gate asks for them: a note on a gap in a form, and
-// each that the preparation of a gate left to the retro. The report r of the preparation that runs counts before the others.
-func forRetro(x sio.IO, open []notes.Open, r notes.Report) (map[string]bool, error) {
-	names, err := x.Files.List(strings.TrimSuffix(state.GateNotes, "/"))
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
-		return nil, err
-	}
-	said := map[string]string{}
-	for _, name := range names { // unbatched: a small file for each gate
-		prep, ok := strings.CutPrefix(strings.TrimSuffix(name, ".md"), "notes-")
-		if !ok || prep == r.At {
-			continue
-		}
-		old, _, err := settled(x, prep)
+// filesOf gives the files of the steps.
+func filesOf(x sio.IO, steps []state.Step) ([]string, error) {
+	var out []string
+	for _, s := range steps {
+		owns, err := there(x.Files, s.Owns)
 		if err != nil {
 			return nil, err
 		}
-		for _, e := range old.Entries {
-			if e.Disposition == notes.ForRetro {
-				said[e.Note] = notes.ForRetro
-			}
+		for _, p := range owns {
+			out = append(out, wstate.FilesBelow(x.Files, p)...)
 		}
 	}
-	for _, e := range r.Entries {
-		if e.Disposition != "" {
-			said[e.Note] = e.Disposition
-		}
-	}
-	out := map[string]bool{}
-	for _, n := range open {
-		if said[n.ID] == notes.ForRetro || said[n.ID] == "" && notes.OfForm(n.Text) {
-			out[n.ID] = true
-		}
-	}
-	return out, nil
+	slices.Sort(out)
+	return slices.Compact(out), nil
 }
 
 // keepSettled adds the text of each note to settledPath, with its answer, who gave it and when.
@@ -317,6 +286,9 @@ func count(n int, what string) string {
 	if n == 1 {
 		return "1 " + what
 	}
+	if strings.HasSuffix(what, "x") {
+		what += "e"
+	}
 	return fmt.Sprintf("%d %ss", n, what)
 }
 
@@ -343,7 +315,7 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 			if p.Chapter() != chapter {
 				continue
 			}
-			if w, _ := became(text, g.ID+" "+p.ID); w == "" {
+			if _, l := became(text, g.ID+" "+p.ID); l == "" {
 				out = append(out, g.ID+" "+p.ID)
 			}
 		}
@@ -354,7 +326,7 @@ func earlier(x sio.IO, model []state.Step, chapter, text string) ([]string, erro
 // unsettled refuses the end of a gate whose report leaves something behind that nobody would ask for again: an open question of the
 // notes with no row in the table, and a point for a chapter that is no later one or has no gate.
 func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
-	if p, _, _ := wstate.Proposal(g.Holds, x.Files); !g.Gate || p.Word == wstate.Failed {
+	if !g.Gate {
 		return nil
 	}
 	refuse := func(cause, remedy string) *cli.Answer {
@@ -365,11 +337,18 @@ func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 	if err != nil {
 		return refuse("its report cannot be read ("+err.Error()+")", "check "+state.Places(g))
 	}
+	all, err := checks.Items(x)
+	if err != nil {
+		return refuse("the items of the project cannot be read ("+err.Error()+")", "se check --trace")
+	}
+	if fs := state.Unplaced(model, g, wstate.SaidIn(report).Fixes, all); len(fs) > 0 {
+		return refuse("SE finds no place in the chapter in these listed fixes: "+strings.Join(fs, "; "), "let the reviewer name the file, or the ID of the item, in each")
+	}
 	points, _ := wstate.Points(report)
 	for _, p := range points {
 		later := func(o state.Step) bool { return chapterOf(o) == p.Chapter() && chapterNumber(o) > chapterNumber(g) }
 		if p.Chapter() != "" && chapterNumber(g) > 0 && !slices.ContainsFunc(model, later) {
-			return refuse(p.ID+" of "+state.Places(g)+" goes to "+p.Disposition+", which is no later chapter with a gate, so nobody would ask for it again", "name a later chapter that has a gate, an issue or backlog")
+			return refuse(p.ID+" of "+state.Places(g)+" goes to "+p.Where+", which is no later chapter with a gate, so nobody would ask for it again", "name a later chapter that has a gate, an issue or backlog")
 		}
 	}
 	if lack, err := stillOpen(x, g, model, points); err != nil {
@@ -385,8 +364,8 @@ func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 			return refuse(notesPath(in)+" cannot be read: "+why(err), "write it as SE drafted it")
 		}
 		for _, id := range questions(r) {
-			if !slices.ContainsFunc(points, func(p msg.OpenPoint) bool {
-				return hasName(cells(p), id)
+			if !slices.ContainsFunc(points, func(p wstate.Point) bool {
+				return hasName(p.Words(), id)
 			}) {
 				lack = append(lack, id)
 			}
@@ -394,19 +373,14 @@ func unsettled(x sio.IO, g state.Step, model []state.Step) *cli.Answer {
 	}
 	if len(lack) > 0 {
 		return refuse(state.Places(g)+" has no row in its table \"Open points\" for the open questions "+strings.Join(lack, ", "),
-			`write a row for each with the name of its note, and an issue, a later chapter or backlog as its Disposition; a place that you choose is your own choice, and the issue of the gate shows it`)
+			`write a row for each with the name of its note, and where it goes: an issue, a later chapter or backlog`)
 	}
 	return nil
 }
 
-// cells gives the texts of a point on one line.
-func cells(p msg.OpenPoint) string {
-	return strings.Join([]string{p.Point, p.Problem, p.WhyNot, p.Proposal}, " | ")
-}
-
 // stillOpen gives the points of earlier gates for the chapter of g that its preparation leaves open and that have no row among points:
 // their old place is this gate, so they need a new one.
-func stillOpen(x sio.IO, g state.Step, model []state.Step, points []msg.OpenPoint) ([]string, error) {
+func stillOpen(x sio.IO, g state.Step, model []state.Step, points []wstate.Point) ([]string, error) {
 	prep := ""
 	for _, s := range model {
 		if slices.Contains(g.Inputs, s.ID) {
@@ -420,7 +394,7 @@ func stillOpen(x sio.IO, g state.Step, model []state.Step, points []msg.OpenPoin
 	all, err := earlier(x, model, chapterOf(g), "")
 	return slices.DeleteFunc(all, func(name string) bool {
 		w, _ := became(prep, name)
-		return w != "open" || slices.ContainsFunc(points, func(p msg.OpenPoint) bool { return namesAll(cells(p), name) })
+		return w == "done" || w == "dropped" || slices.ContainsFunc(points, func(p wstate.Point) bool { return namesAll(p.Words(), name) })
 	}), err
 }
 

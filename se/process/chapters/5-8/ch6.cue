@@ -1,12 +1,10 @@
-// Chapter 6, Interfaces, integration tests and plan: the steps to the gate (the board, PS1.4). Steps 6.1 and on carry the board's
-// step models, row by row. Gate preparation and the gate come with the gate steps (PS5.1).
+// Chapter 6, Interfaces, integration tests and plan: the steps to the gate.
+// Gate preparation and the gate come with the gate steps (PS5.1).
 package model
 
 uses: [=~"^6\\."]: tags: "chapter-6": true
 
-// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. A line
-// that speaks of SE itself says the same for any project, and what only SE has, such as an ID in
-// brackets, is left out. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on, line by line. Gate preparation and the gate ask for each.
 passes: "6": [
 	"every step above has its inputs and its outputs",
 	"each story row has its usage and expected result, and runs as a test",

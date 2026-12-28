@@ -1,12 +1,11 @@
-// Chapter 3, Requirements: the steps to the third gate (the board, PS1.3).
+// Chapter 3, Requirements: the steps to the third gate.
 // Gate preparation 3.5 and gate 3 come with the gate steps (PS5.1).
-// How to do each step (model) is in the words of the board: its method page and the page of the chapter. A line that the board
-// does not have says so. Suppliers and customers are worked out from the steps that name them.
+// Suppliers and customers are worked out from the steps that name them.
 package model
 
 uses: [=~"^3\\."]: tags: "chapter-3": true
 
-// What the gate of the chapter passes on, line by line from the board. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on, line by line. Gate preparation and the gate ask for each.
 passes: "3": [
 	"every step above has its outputs",
 	"each use case's main path, variations and failures have requirements",
@@ -79,10 +78,10 @@ uses: {
 				"3. Shall binds, should is a wish. Each number has a unit and a source, or is marked as a guess.",
 				"4. Say what, never how. No vague words such as fast or easy, and no way out such as \"if possible\".",
 				"5. Give each its From, the use case or value it comes from, and its Check: the test that shows it.",
-				"6. The Check has an example: the input, and the output you expect. Name each UC and each V at least once: the program looks for them.", // not on the board
+				"6. The Check has an example: the input, and the output you expect. Name each UC and each V at least once: the program looks for them.",
 				"7. Write also why it is there, and in which phase it applies: 3.1 marks the phases.",
 				"8. For each outside box write what crosses, which way, and which fixed standard holds.",
-				"   It is an item F like the others: the program knows no other letter for it.", // not on the board
+				"   It is an item F like the others: the program knows no other letter for it.",
 				"9. Before you add one, try to sharpen one that is there. A requirement that says nothing its source does not say is a tag.",
 				"10. Check both ways: each path, failure and value has a requirement, and each requirement has a source. IDs stay: never use one again.",
 			]
@@ -125,7 +124,7 @@ uses: {
 				"2. Give it a number and a unit. Say where the number comes from, or mark it as a guess.",
 				"3. Write what is counted, how it is measured, and the least that is good enough.",
 				"4. Rate each for importance and risk. Those high on both drive the architecture.",
-				"5. Write the Check of each: how a person measures it on their own machine.", // not on the board
+				"5. Write the Check of each: how a person measures it on their own machine.",
 			]
 			outputs: [
 				"Qualities Q1, Q2 and on: each with a number, and Check: how it is measured",
@@ -160,10 +159,10 @@ uses: {
 				"Things outside that must hold",
 			]
 			process: [
-				"1. Go through the use cases and the requirements. Write down each thing you take as true and did not check.", // not on the board
-				"2. Write If wrong: what breaks, and how one would see it.", // not on the board
+				"1. Go through the use cases and the requirements. Write down each thing you take as true and did not check.",
+				"2. Write If wrong: what breaks, and how one would see it.",
 				"3. Put it into the RAID register, with an impact from 1 to 5 and the probability that it is wrong.",
-				"4. The command is se raid add assumption. Use the ID that the register gives here too.", // not on the board
+				"4. The command is se raid add assumption. Use the ID that the register gives here too.",
 				"5. Test only what can change a decision. Name the cheapest try that could prove it wrong.",
 			]
 			outputs: [
@@ -181,7 +180,7 @@ uses: {
 				"The person: what they know to be true",
 			]
 			why: [
-				"An assumption that stands nowhere is found when it breaks.", // not on the board
+				"An assumption that stands nowhere is found when it breaks.",
 				"Each assumption is in the register, and each use case names those it relies on.",
 			]
 		}

@@ -161,6 +161,7 @@ func TestAgentWritesNoBlessByHand(t *testing.T) {
 	h := served(t, "")
 	for line, allow := range map[string]bool{
 		`git commit --allow-empty -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z"`:               false,
+		`git commit --allow-empty -m x -m "SE-Failed: kim 2026-12-22T21:08:00Z"`:                false,
 		`git commit --allow-empty -m x --trailer "SE-Blessed=kim"`:                              false,
 		"git commit --allow-empty -F - <<'EOF'\nx\n\nSE-Blessed: kim 2026-12-22T21:08:00Z\nEOF": false,
 		`git merge --no-ff -m x -m "SE-Blessed: kim 2026-12-22T21:08:00Z" work/gate-5`:          false,

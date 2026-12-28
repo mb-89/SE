@@ -50,7 +50,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 	}
 	if len(left) > 0 {
 		return refuse("no requirement needs these any more: "+strings.Join(left, "; "),
-			"se check --trace says why; ask the person, and remove them on their yes, or write in the section Pruning why each one stays")
+			"se check --trace says why; ask the person, and remove them on their yes, or write in the gate preparation why each one stays")
 	}
 	return nil, nil
 }

@@ -96,7 +96,7 @@ func TestStateInSomebodyElsesProject(t *testing.T) {
 	empty := files.NewFake(files.Rules{})
 	g := vcs.NewFake(empty)
 	g.Init("main")
-	if a := State(sio.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: need") {
+	if a := State(sio.IO{Files: empty, VCS: g}, nil, nil); a.Kind != cli.Done || !strings.Contains(a.Result, "next: 1.0 ") {
 		t.Errorf("an empty folder: %+v", a)
 	}
 }

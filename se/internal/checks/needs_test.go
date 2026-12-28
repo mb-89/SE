@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/testkit/ownsteps"
 )
 
 const (
@@ -14,15 +15,15 @@ const (
 	smallTest = "# serves: R1\ndef test_max():\n    assert fee(24) == 15\n"
 )
 
-func smallProject(size string) map[string]string {
-	return map[string]string{"se.yaml": "project:\n  name: fees\nprocess:\n  size: " + size + "\n", "docs/need.md": smallNeed, "tests/test_fee.py": smallTest,
+func smallProject() map[string]string {
+	return map[string]string{"se.yaml": "project:\n  name: fees\n", ownsteps.Path: ownsteps.CUE, "docs/need.md": smallNeed, "tests/test_fee.py": smallTest,
 		"docs/acceptance.md": "# Acceptance\n\n- R1: Result: pass. Seen: 15.\n"}
 }
 
-// F8.b, story 3: the requirements of a project are where its process keeps them. The small process has them in the need, and
+// F8.b, story 3: the requirements of a project are where its process keeps them. One of its own can have them in the need, and
 // se check --trace gives each its verdict from there; a changed one names its test.
 func TestTheNeedHoldsTheRequirements(t *testing.T) {
-	x := ruleWorld(t, smallProject("small"))
+	x := ruleWorld(t, smallProject())
 	x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) {
 		return map[string]string{"tests/test_fee.py::test_max": "pass"}, nil
 	}
@@ -41,25 +42,29 @@ func TestTheNeedHoldsTheRequirements(t *testing.T) {
 	want(t, x, "after a change of the need", "R1 suspect, R2 no test")
 }
 
-// The full process keeps them in another place. The answer for a project with none names the place of its process.
+// The installed process keeps them in another place. The answer for a project with none names the place of its process.
 func TestNoRequirementNamesThePlaceOfTheProcess(t *testing.T) {
-	for size, place := range map[string]string{"small": "docs/need.md", "full": "ch3/functional-requirements/"} {
-		x := ruleWorld(t, map[string]string{"se.yaml": "project:\n  name: fees\nprocess:\n  size: " + size + "\n", "docs/notes.md": "- R1: a mark\n"})
+	for own, place := range map[string]string{ownsteps.CUE: "docs/need.md", "": "ch3/functional-requirements/"} {
+		fs := map[string]string{"se.yaml": "project:\n  name: fees\n", "docs/notes.md": "- R1: a mark\n"}
+		if own != "" {
+			fs[ownsteps.Path] = own
+		}
+		x := ruleWorld(t, fs)
 		if got := Check(x, []string{"--trace"}).Result; !strings.HasPrefix(got, "no requirement found: ") || !strings.Contains(got, place) {
-			t.Errorf("%s: %q; want the place %s", size, got, place)
+			t.Errorf("%q; want the place %s", got, place)
 		}
 	}
 }
 
 // The owner of the findings reads the need the same way, and anew when the project takes another process.
 func TestOwnerReadsTheRequirementsOfTheNeed(t *testing.T) {
-	w := newOwned(t, smallProject("small"))
+	w := newOwned(t, smallProject())
 	if g := newRun(w.x).graph(); g.kindOf("R1") != "requirement" {
-		t.Errorf("the small process: R1 is %q; want a requirement", g.kindOf("R1"))
+		t.Errorf("its own process: R1 is %q; want a requirement", g.kindOf("R1"))
 	}
-	w.edit("se.yaml", "project:\n  name: fees\nprocess:\n  size: full\n")
+	w.edit(ownsteps.Path, "package model\n\nuses: a: #Step & {name: \"A\", owns: [\"a.md\"]}\n")
 	if g := newRun(w.x).graph(); g.kindOf("R1") != "" {
-		t.Errorf("the full process: R1 of docs/need.md is %q; want nothing", g.kindOf("R1"))
+		t.Errorf("another process: R1 of docs/need.md is %q; want nothing", g.kindOf("R1"))
 	}
 }
 

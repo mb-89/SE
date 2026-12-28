@@ -17,7 +17,7 @@ func Text(h msg.Hold) string {
 		b.WriteString(l.Name + ": `make test`\n")
 	}
 	if h.Verdict {
-		b.WriteString("\n## Open points\n\nnone\n\nVerdict: passed, by Kim\n")
+		b.WriteString("\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
 	}
 	if h.Items != nil {
 		b.WriteString("\n- " + h.Items.Prefix + "1: It finds equal photos.")

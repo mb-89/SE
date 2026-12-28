@@ -18,7 +18,7 @@ func TestAMissingOutputBlocksTheGate(t *testing.T) {
 	write("ch3/reqs/r.md", "- F1: It counts the photos.\n")
 	refuses(t, x, "", "3.5", "3.2 changed and was not ended")
 	ends(t, x, "", "3.2", "committed")
-	write("ch3/notes/n.md", "Skipped: one person works on it, so nobody needs a rule.\n")
+	write("ch3/notes/n.md", "Skipped: one person works on it. Here: nobody else needs a rule.\n")
 	ends(t, x, "", "3.1", "committed")
 	ends(t, x, "", "3.5", "committed")
 }
@@ -44,7 +44,7 @@ func TestWhatNothingNeedsIsAskedAtTheGate(t *testing.T) {
 	ends(t, x, "", "5.7", "committed") // a look at a changed text is open: the rework can give D4 its link back
 	write("ch5/gate-prep/p.md", "The chapter is handed over with D4 again.\n")
 	traced(t, x, nil, "D4", "F1")
-	refuses(t, x, "", "5.7", "no requirement needs these any more: D4 (ch5/dec/D4.md)", "remove them on their yes", "write in the section Pruning why each one stays")
+	refuses(t, x, "", "5.7", "no requirement needs these any more: D4 (ch5/dec/D4.md)", "remove them on their yes", "write in the gate preparation why each one stays")
 	write("ch5/gate-prep/p.md", "- D4: it stays, the next release needs the exit.\n")
 	ends(t, x, "", "5.7", "committed")
 }

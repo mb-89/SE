@@ -26,13 +26,15 @@ func levels() []string { return []string{"high", "medium", "low"} }
 
 var (
 	pointID    = regexp.MustCompile(`^OP[0-9]+$`)
-	pointGoes  = regexp.MustCompile(`^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$`)
+	pointGoes  = regexp.MustCompile(`^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person|now)$`)
 	pointLevel = regexp.MustCompile(`(?i)\bcriticality:\s*([a-z]+)\b\.?\s*`)
 )
 
 // Settled says whether the point has a place to go: an issue, a chapter or the backlog. A point for the person has none
-// until the person has said where it goes.
-func (p OpenPoint) Settled() bool { return p.Disposition != "" && p.Disposition != "person" }
+// until the person has said where it goes, and neither has one that is to be repaired now.
+func (p OpenPoint) Settled() bool {
+	return p.Disposition != "" && p.Disposition != "person" && p.Disposition != "now"
+}
 
 // Chapter gives the number of the later chapter that the point goes to, or "".
 func (p OpenPoint) Chapter() string {
@@ -64,7 +66,7 @@ func (p OpenPoint) Faults() []string {
 		out = append(out, `has the criticality "`+p.Criticality+`", which is not one of `+strings.Join(levels(), ", "))
 	}
 	if p.Disposition != "" && !pointGoes.MatchString(p.Disposition) {
-		out = append(out, `goes to "`+p.Disposition+`", which is no issue (#12, owner/name#12), no later chapter (chapter 6), not backlog and not person`)
+		out = append(out, `goes to "`+p.Disposition+`", which is no issue (#12, owner/name#12), no later chapter (chapter 6), not backlog, not now and not person`)
 	}
 	return out
 }
@@ -106,7 +108,7 @@ func Points(section string) (ps []OpenPoint, faults []string) {
 			}
 			continue
 		}
-		cells := cellsOf(l)
+		cells := Cells(l)
 		switch {
 		case !inTable:
 			if inTable = slices.EqualFunc(cells, pointHead(), strings.EqualFold); !inTable {
@@ -138,8 +140,8 @@ func Points(section string) (ps []OpenPoint, faults []string) {
 	return ps, faults
 }
 
-// cellsOf gives the cells of a row; a | written as \| is a part of its cell.
-func cellsOf(row string) []string {
+// Cells gives the cells of a row; a | written as \| is a part of its cell.
+func Cells(row string) []string {
 	const bar = "\x00"
 	row = strings.ReplaceAll(strings.TrimPrefix(row, "|"), `\|`, bar)
 	row = strings.TrimSuffix(strings.TrimSpace(row), "|")
