@@ -670,12 +670,8 @@ func summary(s *msg.State, age string, theirs bool) string {
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
 	}
-	if on, ok := s.Values["provisional"]; ok {
-		if strings.Contains(strings.ReplaceAll(fmt.Sprint(on), "gate-", ""), ".") { // a step inside a chapter, such as 6.7
-			out += ", provisional"
-		} else {
-			out += ", on a provisional gate"
-		}
+	if _, ok := s.Values["provisional"]; ok {
+		out += ", on a provisional gate"
 	}
 	var lacks []string
 	if age != "" {

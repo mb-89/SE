@@ -82,7 +82,7 @@ goals: {
 		"Every requirement has a home in the structure, and each decision is recorded once",
 	]
 	"6": [
-		"The outside is written first, as a user would like to use SE; the inside must meet it. The APIs stay simple",
+		"The outside is written first, as a user would like to use {project}; the inside must meet it. The APIs stay simple",
 		"Each interface between elements is decided once, before the cut, because no single package can decide it",
 		"Each check is made once, at the lowest level that can make it",
 		"A plan that workers follow without waiting: ready packages, contracts as hand-offs, green points as the only milestones",

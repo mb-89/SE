@@ -1,7 +1,6 @@
 package state
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -336,7 +335,7 @@ func (s Step) Do() []string { return wstate.Do(s.ID, s.Name, s.Owns, s.Holds) }
 func Way(x sio.IO, s Step) []string {
 	out := msg.WayLines(s.Model)
 	if r, _ := process.ProjectGuidance(x.Files, x.VCS); r != nil {
-		u, _ := r.Use(cmp.Or(s.Of, s.ID))
+		u, _ := r.Use(s.ID)
 		for _, n := range u.Notes {
 			if n.Text != "" {
 				out = append(append(out, n.Name+":"), strings.Split(strings.TrimRight(n.Text, "\n"), "\n")...)

@@ -218,9 +218,6 @@ func different(x sio.IO, ref string) (bool, error) {
 // handIn brings the gate s to the person: as an issue where one can carry their yes, else with the text for the chat and their yes in a
 // terminal of their own.
 func handIn(x sio.IO, s state.Step, t cli.Term) cli.Answer {
-	if !s.Gate {
-		return askStep(x, s, t)
-	}
 	remotes, err := x.VCS.Remotes()
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the remotes ("+err.Error()+")", "se "+s.ID+" again")

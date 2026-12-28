@@ -151,20 +151,6 @@ package msg
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: what the author repairs and logs; the note "round 8 verdict" says what follows
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
-	each?:        #Each             @go(,type=*Each)         // the step is done once for each package of the plan
-}
-
-// A step that is done once for each item of a plan, such as W3: <W> in its paths stands for the item.
-#Each: {
-	prefix: #Text @go(,type=string) // of the items: W
-	plan:   #Text @go(,type=string) // where the items stand in their order, each with the label needs
-	cards:  #Text @go(,type=string) // where each item is defined, with the labels Kind, Trivial and Files
-	needs?: #Text @go(,type=string) // the label with the items that it waits for
-	after?: #Text @go(,type=string) // the step that each of those has ended before this one begins
-	finds?: #Text @go(,type=string) // where the others write what they hand to this item, on lines "for W3: ..."
-	stuck:  #Text @go(,type=string) // the file that parks the item while it has no answer
-	blessed?: bool                  // its inputs have the word of the person first
-	parks?:   bool                  // the step is there only while the file of stuck is
 }
 
 // What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
@@ -251,6 +237,9 @@ package msg
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	from:   #Text        @go(,type=string)
 	also?:  #Text        @go(,type=string) // another output that may name it instead
+	done?:  #Text        @go(,type=string) // the output that names the items that are finished
+	one?:   bool // one after the other: beside the finished ones, only one more is due
+	last?:  #Text        @go(,type=string) // the items that this output names are set aside: they are due when no other is left
 }
 
 #Trace: {

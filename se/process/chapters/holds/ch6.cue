@@ -116,7 +116,7 @@ uses: {
 			{name: "Fixed", says: "The tests that failed for a wrong reason, fixed"},
 		]
 	}, {
-		in:      "tests/chapter-6/"
+		in:      "tests/"
 		tests:   "fail"
 		command: "ch6/package-verification/"
 	}]

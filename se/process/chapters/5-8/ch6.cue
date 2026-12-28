@@ -323,7 +323,7 @@ uses: {
 	"6.8": #Step & {
 		name:   "Red for the right reason"
 		inputs: ["6.0", "6.1", "6.3", "6.6"]
-		owns:   ["ch6/red-for-the-right-reason/", "tests/chapter-6/"]
+		owns:   ["ch6/red-for-the-right-reason/", "tests/"]
 		model: {
 			suppliers: [
 				"6.1: the acceptance tests",

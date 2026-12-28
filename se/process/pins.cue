@@ -234,12 +234,6 @@ pins: {
 		"round 7 rating": "b202f4a46b9a"
 		"round 8 verdict": "31ae44d1e994"
 	}
-	"6.1": {
-		"interface requirements": "e2d7b726be2c"
-	}
-	"6.3": {
-		"interface requirements": "e2d7b726be2c"
-	}
 	"6.0": {
 		"a measure needs a case": "aeb6752d0281"
 		"cynefin": "5d35a3f2c09e"
@@ -253,6 +247,12 @@ pins: {
 		"test design": "87265f93e9f2"
 		"traces point to what is consumed": "65835ebadf2d"
 		"words and ids": "7133d40f74d2"
+	}
+	"6.1": {
+		"interface requirements": "e2d7b726be2c"
+	}
+	"6.3": {
+		"interface requirements": "e2d7b726be2c"
 	}
 	"6.7": {
 		"walking skeleton": "6119de340aa6"

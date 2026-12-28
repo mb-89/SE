@@ -270,29 +270,6 @@ type Step struct {
 	Fixes []string `json:"fixes,omitzero"`
 
 	Holds []Hold `json:"holds,omitzero"`
-
-	Each *Each `json:"each,omitzero"`
-}
-
-// A step that is done once for each item of a plan, such as W3: <W> in its paths stands for the item.
-type Each struct {
-	Prefix string `json:"prefix"`
-
-	Plan string `json:"plan"`
-
-	Cards string `json:"cards"`
-
-	Needs string `json:"needs,omitzero"`
-
-	After string `json:"after,omitzero"`
-
-	Finds string `json:"finds,omitzero"`
-
-	Stuck string `json:"stuck"`
-
-	Blessed bool `json:"blessed,omitzero"`
-
-	Parks bool `json:"parks,omitzero"`
 }
 
 // What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
@@ -423,6 +400,12 @@ type HoldRef struct {
 	From string `json:"from"`
 
 	Also string `json:"also,omitzero"`
+
+	Done string `json:"done,omitzero"`
+
+	One bool `json:"one,omitzero"`
+
+	Last string `json:"last,omitzero"`
 }
 
 type Trace struct {

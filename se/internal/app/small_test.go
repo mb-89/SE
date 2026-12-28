@@ -13,7 +13,6 @@ import (
 	"se/internal/testkit/outputs"
 	"se/internal/testkit/ownsteps"
 	"se/internal/testsel"
-	wstate "se/internal/work/state"
 )
 
 // The outputs of a process of a project's own (testkit/ownsteps) for a small tool, one per step, as a person or an agent writes them.
@@ -667,11 +666,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if err := tree.Seed("docs/raid.md", []byte(outputs.Register)); err != nil {
 		t.Fatal(err)
 	}
-	for i := 0; i < len(model); i++ {
-		if model, err = state.Model(x.Files, x.VCS); err != nil { // the plan of 6.7 makes the steps of its packages
-			t.Fatal(err)
-		}
-		s := model[i]
+	for i, s := range model {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
@@ -707,18 +702,9 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
-		if st, err := state.ReadStatus(x); err == nil && !s.Gate && slices.Contains(st.HandIn, s.ID) { // the person decides here
-			ts, err := outputs.Blessed(x.VCS, s.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if _, err := x.VCS.CommitEmpty("the word on "+s.ID, ts); err != nil {
-				t.Fatal(err)
-			}
-		}
 		if s.Gate {
 			st, err := state.ReadStatus(x)
-			if err != nil || st.Gate[s.ID] != "open" || !slices.Contains(st.HandIn, s.ID) || slices.ContainsFunc(st.HandIn, func(id string) bool { return id != s.ID && st.Waits[id] != wstate.WaitsForWord }) {
+			if err != nil || st.Gate[s.ID] != "open" || !slices.Equal(st.HandIn, []string{s.ID}) {
 				t.Fatalf("%s passed with no bless of the person: %q, for the person %v, %v", s.ID, st.Gate[s.ID], st.HandIn, err)
 			}
 			if after := model[min(i+1, len(model)-1)].ID; st.Next == nil || st.Next.ID != after { // the work goes on meanwhile

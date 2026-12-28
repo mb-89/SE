@@ -122,9 +122,13 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 					return nil, err
 				}
 			}
+			due, one, err := dueOf(n, from, later, f)
+			if err != nil {
+				return nil, err
+			}
 			own := h.IfAny && answers(h) // a result of its own: a word about it in another one is none
 			var lack []string
-			for _, id := range itemIDs(from, n.Prefix) {
+			for _, id := range due {
 				there := names(text+also, id)
 				if own {
 					there = slices.Contains(idsIn(holds, h, text), id)
@@ -132,6 +136,9 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				if !there && !later[id] {
 					lack = append(lack, id)
 				}
+			}
+			if len(one) > 0 && !slices.ContainsFunc(one, func(id string) bool { return names(text+also, id) }) {
+				lack = append(lack, one[0])
 			}
 			if len(lack) > 0 && own {
 				out = append(out, fmt.Sprintf(`%s has no result of its own for %s of %s; write a line such as "- %s: ..." for each: %s`, h.In,
@@ -143,6 +150,46 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// dueOf gives the items of the ref n that the output has to name now, and those of which it has to name one. from is the text that defines them.
+func dueOf(n msg.HoldRef, from string, later map[string]bool, f sio.Files) (due, one []string, err error) {
+	ids := slices.DeleteFunc(itemIDs(from, n.Prefix), func(id string) bool { return later[id] })
+	if n.Done == "" && n.Last == "" {
+		return ids, nil, nil
+	}
+	read := func(p string) (text string) {
+		if p != "" && err == nil {
+			text, err = textOf(f, p)
+		}
+		return text
+	}
+	finished, aside := read(n.Done), read(n.Last)
+	var open, set []string
+	for _, id := range ids {
+		switch {
+		case names(finished, id):
+			due = append(due, id)
+		case names(aside, id):
+			set = append(set, id)
+		default:
+			open = append(open, id)
+		}
+	}
+	switch {
+	case len(open) == 0:
+		return append(due, set...), nil, err
+	case !n.One:
+		return append(due, open...), nil, err
+	}
+	return due, open, err
+}
+
+// OneByOne says whether the output of the step grows item by item: it is not done again, it goes on with the next.
+func OneByOne(holds []msg.Hold) bool {
+	return slices.ContainsFunc(holds, func(h msg.Hold) bool {
+		return slices.ContainsFunc(h.Names, func(n msg.HoldRef) bool { return n.One || n.Last != "" })
+	})
 }
 
 // answers says whether the items of a hold are the answers to items of the same names in another output, as a result is to a
@@ -315,7 +362,14 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
 	}
 	for _, n := range h.Names {
-		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+orThere(n.From, n.Also))
+		each := "the name of each " + n.Prefix + "<number> of " + orThere(n.From, n.Also)
+		if n.One {
+			each += ", one after the other: the next one when the last one is in " + n.Done
+		}
+		if n.Last != "" {
+			each += "; one that " + n.Last + " names waits, and the others go on"
+		}
+		parts = append(parts, each)
 	}
 	if n := h.Named; n != nil {
 		t := "for each, a heading with its name: " + n.Says + "; below it"
@@ -340,7 +394,7 @@ func Asks(h msg.Hold) string {
 		return "for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")
 	}
 	for _, s := range h.Skip {
-		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, s))
+		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, strings.TrimSuffix(s, ".")))
 	}
 	return strings.Join(parts, "; ")
 }

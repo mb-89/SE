@@ -54,6 +54,9 @@ func HoldLines(id string, holds []msg.Hold) []string {
 		for _, q := range h.Person {
 			out = append(out, "  the person decides: "+q)
 		}
+		if len(h.Person) > 0 {
+			out = append(out, "  the issue of "+id+" waits for them and never says bless: no; without the flow tell them what they decide, and wait")
+		}
 		for _, o := range h.Open {
 			out = append(out, "  open, the person decides: "+o)
 		}

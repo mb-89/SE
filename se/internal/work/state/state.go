@@ -37,11 +37,6 @@ type Step struct {
 	Gate        bool // a gate closes a chapter: Gates gives its state
 	RenamedFrom []string
 	Holds       []msg.Hold // what its output must say: a step whose output does not say it is not green
-	Each        *msg.Each  // it is done once for each item of a plan (Packages)
-	Of, Item    string     // of such a step: the step of the process, and the item, as 7.1 and W3
-	Parked      string     // why the item is parked; "" for not
-	Card        string     // the text of the item in the plan and in its card: it reads these, and not those of the others
-	FindsIn     []string   // where the other items hand something to this one
 }
 
 // Owned says whether one of the steps owns p. A step reads only files that a step owns, so another file changes no state.
@@ -93,14 +88,12 @@ type States struct {
 	Early     []Early
 	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]Bless  // the bless that counts for each gate
-	HandIn    []string          // the gates whose report is ready for the person, and the steps that ask for their word
+	HandIn    []string          // the gates whose report is ready for the person
 	// Provisional gives for each step that is done, and for the next one, the gates that it stands on and that wait for the person. It is
 	// derived like all else, so it goes with their yes.
 	Provisional map[string][]string
 	Gate        map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
 	Next        string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
-	Ready       []string          // the other steps of a plan that can begin beside Next
-	Parked      map[string]string // the steps that wait for a parked item, each with the reason
 	Strange     []string          // SE-Step trailers that name no step of the model, in the order of the log
 }
 
@@ -110,7 +103,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Provisional: map[string][]string{}, Parked: map[string]string{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Provisional: map[string][]string{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -219,7 +212,6 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if err := st.judge(steps, marks, ids, f, done); err != nil {
 		return st, err
 	}
-	st.ask(steps, marks, ids, done)
 	return st, st.derive(steps, f, done)
 }
 
@@ -318,7 +310,7 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
 	green := map[string]bool{}
-	// A gate, or another step, that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
+	// A gate that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
 	on := map[string][]string{}
 	holds := func(in string) bool { return green[in] || slices.Contains(on[in], in) || repeatable(steps, in) }
 	for _, s := range steps {
@@ -364,10 +356,9 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 			st.Of[s.ID] = Green
 		}
 	}
-	idle := st.idle(steps, holds, green)
 	st.Gate = st.Gates(steps)
 	for _, s := range steps { // a bless is on what the preparation handed over: with that step not done there is none
-		if i := slices.Index(st.HandIn, s.ID); i >= 0 && s.Gate && st.Gate[s.ID] != GateOpen {
+		if i := slices.Index(st.HandIn, s.ID); i >= 0 && st.Gate[s.ID] != GateOpen {
 			st.HandIn = slices.Delete(st.HandIn, i, i+1)
 			for _, in := range s.Inputs {
 				if !green[in] {
@@ -376,16 +367,8 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 			}
 		}
 	}
-	st.HandIn = slices.DeleteFunc(st.HandIn, func(id string) bool { return len(st.Missing[id]) > 0 && st.Waits[id] == WaitsForWord }) // nobody is asked about half an output
-	if open := slices.DeleteFunc(slices.Clone(st.OutOfDate), func(id string) bool { return slices.Contains(st.HandIn, id) || idle[id] || st.Parked[id] != "" }); len(open) > 0 {
-		st.Next = open[0]
-		for _, s := range steps {
-			if s.Item != "" && s.ID != st.Next && slices.Contains(open, s.ID) {
-				st.Ready = append(st.Ready, s.ID)
-			}
-		}
-	} else if len(st.HandIn) > 0 {
-		st.Next = st.HandIn[0]
+	if i := slices.IndexFunc(st.OutOfDate, func(id string) bool { return !slices.Contains(st.HandIn, id) }); i >= 0 {
+		st.Next = st.OutOfDate[i]
 	} else if len(st.OutOfDate) > 0 {
 		st.Next = st.OutOfDate[0]
 	}
@@ -398,7 +381,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 	return nil
 }
 
-// ProvisionalLine is the mark of work behind the gates, and the other steps, handIn, which wait for the person, on one short line; "" for none. next
+// ProvisionalLine is the mark of work behind the gates handIn, which wait for the person, on one short line; "" for none. next
 // is the step that comes next: a gate there says it itself.
 func ProvisionalLine(handIn []string, next string) string {
 	ids := slices.DeleteFunc(slices.Clone(handIn), func(id string) bool { return id == next })
@@ -409,11 +392,7 @@ func ProvisionalLine(handIn []string, next string) string {
 	if len(ids) > 1 {
 		it = strings.Join(ids, ", ") + " wait"
 	}
-	on := "on a provisional gate: "
-	if slices.ContainsFunc(ids, func(id string) bool { return !strings.HasPrefix(id, "gate") }) {
-		on = "provisional: "
-	}
-	return on + it + " for the yes of the person; se " + ids[0] + " says how"
+	return "on a provisional gate: " + it + " for the yes of the person; se " + ids[0] + " says how"
 }
 
 // StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.
@@ -489,7 +468,7 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range steps {
-			if m.ID == in && !m.Gate && !(s.Item != "" && slices.ContainsFunc(m.Owns, func(o string) bool { return o == s.Each.Plan || o == s.Each.Cards })) {
+			if m.ID == in && !m.Gate {
 				paths = append(paths, m.Owns...)
 			}
 		}
@@ -500,17 +479,6 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 			var text string
 			text, err = textOf(f, h.Command)
 			lines = append(lines, "test command "+commandIn(line(text, "Test command")))
-		}
-	}
-	if err == nil {
-		var finds []string
-		if finds, err = s.Finds(f); err == nil {
-			if s.Card != "" {
-				lines = append(lines, "card "+sum([]byte(s.Card)))
-			}
-			for _, l := range finds {
-				lines = append(lines, "find "+l)
-			}
 		}
 	}
 	if s.DefHash != "" {

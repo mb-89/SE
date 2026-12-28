@@ -205,15 +205,18 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 	}
 }
 
-// The last look at the full process needs a result for each quality requirement, as for each function, where the project has
-// one. The words are those of the installed process.
+// A step of a project's own process can ask for a result for each quality requirement, as for each function, where the project has one.
 func TestTheLastLookAsksForEachQuality(t *testing.T) {
-	var holds []msg.Hold
-	for _, u := range installedUses(t) {
-		if u.ID == "7.3" {
-			holds = u.Holds
-		}
-	}
+	holds := []msg.Hold{{
+		In:    "ch7/output-and-merge/",
+		Items: &msg.HoldItems{Prefix: "F", Says: "the result of its check, on the real program", Labels: []msg.Named{{Name: "Seen", Says: "what came out"}}, Results: true},
+		Names: []msg.HoldRef{{Prefix: "F", From: "ch3/functional-requirements/"}},
+	}, {
+		In:    "ch7/output-and-merge/",
+		Items: &msg.HoldItems{Prefix: "Q", Says: "the result of its check, on the real program", Labels: []msg.Named{{Name: "Seen", Says: "the number you measured"}}, Results: true},
+		Names: []msg.HoldRef{{Prefix: "Q", From: "ch3/quality-requirements/"}},
+		IfAny: true,
+	}}
 	const (
 		f1   = "- F1: It works. Result: pass. Seen: run on three photos, and one pair came out.\n"
 		q1   = "- Q1: The start. Result: pass. Seen: 0.4 seconds in ten starts, and it asks for 1.\n"

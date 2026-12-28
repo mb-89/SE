@@ -23,22 +23,6 @@ package model
 	// The template of the step's outputs: the name of a template of the project ("requirement"). SE checks
 	// that each output item of a finished step has it (PS2.2); "" for no check.
 	template: string | *""
-	// The step is done once for each item of a plan, such as the packages of work: <W> in its paths stands for the item. plan has the
-	// items in their order, each with the label needs; cards defines them, with the labels Kind, Trivial and Files. A step waits until
-	// each item of needs has ended the step after. finds is where the others write what they hand on, on lines "for W3: ...". The file
-	// stuck parks an item while its section Answer says nothing. blessed: the inputs have the word of the person first. parks: the step is
-	// there only while the file stuck is.
-	each?: close({
-		prefix!:  =~"^[A-Z]+$"
-		plan!:    string & !=""
-		cards!:   string & !=""
-		stuck!:   string & !=""
-		needs?:   string & !=""
-		after?:   string & !=""
-		finds?:   string & !=""
-		blessed?: bool
-		parks?:   bool
-	})
 	// What the outputs must say. The step is green only when they say it; else a finding names what is missing.
 	// "{}" and "x" say nothing.
 	holds: [...#Hold]
@@ -59,8 +43,9 @@ package model
 	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
 	// only the person can do. one_of: each item has one of these words. optional: there may be no such item.
 	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
-	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too.
-	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !=""})]
+	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too. done names the finished items;
+	// one: beside those only one more is due; last names items that are due when no other is left.
+	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !="", done?: string & !="", one?: bool, last?: string & !=""})]
 	// Items that are known by their names, not by an ID: each a heading or a list item with a name, and each of the labels below it.
 	named?: close({says!: string & !="", labels!: [#Named, ...#Named]})
 	// The items of another output that are known by their names, each named here at least once; by is the first label of such an item.

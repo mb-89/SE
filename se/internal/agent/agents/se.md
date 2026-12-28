@@ -33,9 +33,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
-- Some steps need the person: they decide, choose or bless there. `se <step>` says so, and gives you a text with a number.
-  Send it word for word as the end of your message, and run `se <step>` again after their answer: SE finds it in the chat itself.
-  Never write that answer for them. The work goes on behind it meanwhile, and SE marks it as provisional.
+- Some steps need the person: they decide, choose or bless there. `se <step>` says so. With the flow the step has an issue of its own, which
+  waits for them, and that issue never says `bless: no`. Without the flow tell them what they decide, and wait. Never write that answer for them.
 - No agent says a yes for the person. Write no words of the person into a report, a note or a point as theirs.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
@@ -49,10 +48,9 @@ When the person gives you a problem or tells you to do something, in an SE proje
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
-- A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
-  message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
-  say that they gave it. A fresh agent starts each chapter, also while the gate waits: SE marks
-  its work "on a provisional gate". It reads the guidance for the whole chapter first.
+- A gate passes only by the person's own yes, on its issue or in a terminal of their own. Never write that yes for them, and never
+  say that they gave it. The next chapter starts when the gate has passed: no work goes on behind an open gate.
+  A fresh agent starts each chapter. It reads the guidance for the whole chapter first.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 
