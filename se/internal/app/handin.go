@@ -215,6 +215,9 @@ func pushGate(x sio.IO, a cli.Answer) cli.Answer {
 	for _, n := range p.Each {
 		why = append(why, n.Cause)
 	}
+	if p.Note.ID == errid.LandRemoteSilent { // nobody knows whether it is there
+		return a.Warn("the gate has passed; whether the work is on the remote is not known: "+strings.Join(why, "; "), p.Note.Remedy)
+	}
 	return a.Warn("the gate has passed, and it is not pushed: "+strings.Join(why, "; "), p.Note.Remedy+"; se push is the way on")
 }
 

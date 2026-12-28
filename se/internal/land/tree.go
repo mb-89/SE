@@ -225,16 +225,16 @@ func publish(g sio.VersionControl, remote, branch, id, far string) (cause string
 			return "", what
 		}
 		return branch + " of " + remote + " moved on meanwhile", errid.LandRemoteMoved
-	case ferr != nil && errors.Is(err, vcs.ErrSilent):
-		return mayHave(remote, err), errid.LandRemoteSilent
+	case errors.Is(err, vcs.ErrSilent): // also when it answers again and has nothing yet: SE ended Git here, and not what the remote does
+		return mayHave(remote, "work", err), errid.LandRemoteSilent
 	}
 	return vcs.Line(err), errid.LandRemoteRefused
 }
 
-// mayHave says of a push that a silent remote did not answer what is known of it.
-func mayHave(remote string, err error) string {
-	return remote + ": " + vcs.Line(err) + "; it may have the work"
+// mayHave says of a push of the work or of a tag that a silent remote did not answer what is known of it.
+func mayHave(remote, what string, err error) string {
+	return remote + ": " + vcs.Line(err) + "; it may have it already, or it may still take the " + what
 }
 
-// answerFirst is what helps with a silent remote: the same command, once it answers, says or does the rest.
-const answerFirst = "look at your network and at the remote, and when it answers run "
+// answerFirst is what helps with a silent remote: the same command, a while later, says or does the rest.
+const answerFirst = "look at your network and at the remote, and when it answers wait a minute and run "

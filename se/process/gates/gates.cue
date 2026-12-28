@@ -137,7 +137,7 @@ uses: {
 	"6.9":    #GatePrep & {with: chapter: 6, inputs: ["6.0", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8"]}
 	"gate-6": #Gate & {with: chapter: 6, inputs: ["6.9"]}
 	"prose-7": #ProseReview & {with: {chapter: 7, reads: ["7.2", "7.3"]}}
-	"7.5":    #GatePrep & {with: chapter: 7, inputs: ["7.0", "7.1", "7.2", "7.3", "7.4", "prose-7"]}
+	"7.5":    #GatePrep & {with: chapter: 7, inputs: ["7.0", "7.1", "7.2", "7.3", "7.4", "prose-7", "6.7", "6.8"]}
 	"gate-7": #Gate & {with: chapter: 7, inputs: ["7.5"]}
 
 	// Each chapter starts from the gate before it: nothing in it ends before that gate has passed.

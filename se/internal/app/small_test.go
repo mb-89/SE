@@ -677,6 +677,19 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
 		}
+		if s.ID == "gate-7" { // the preparation says that the tests of the plan are green: a change of them, or of the plan, asks for that again
+			for _, p := range []string{"tests/out-more.md", "ch6/work-plan/out.md"} {
+				was, err := x.Files.Read(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = tree.Seed(p, append(slices.Clone(was), "\nAnother line.\n"...))
+				if st, err := state.ReadStatus(x); err != nil || st.Is("7.5", "green") {
+					t.Errorf("7.5 stays green after a change of %s (%v)", p, err)
+				}
+				_ = tree.Seed(p, was)
+			}
+		}
 		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
 			code, out, _ := run(x, "", s.ID)
 			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context for round 1, and give it only this:")

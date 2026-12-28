@@ -205,6 +205,9 @@ func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, er
 	if err == nil {
 		late := within(limit, c)
 		if err = c.Wait(); late() {
+			if args[0] == "push" {
+				return "", fmt.Errorf("git push: %w after %s, or a hook of the project takes longer than that", ErrSilent, limit)
+			}
 			if ofRemote(args[0]) {
 				return "", fmt.Errorf("git %s: %w", args[0], ErrSilent)
 			}
