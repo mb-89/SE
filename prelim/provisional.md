@@ -19,7 +19,7 @@ All of these hold the package's commit `33c1ed365`. The first number is the run 
 | Branch | Commit | By impact | Rerun |
 | --- | --- | --- | --- |
 | `provisional/3030-on-package-2` (#3030 with Git LFS) | `5b5113b4a` | 2019, 1794, 1, 224 | 331, 320, 0, 11; real: 266 of 266 |
-| `provisional/2610-on-package` | `a5e013136` | 1527, 1463, 0, 64 | 323, 312, 0, 11 |
+| `provisional/2610-on-package` | `a5e013136` | 1527, 1463, 0, 64 | 323, 312, 0, 11; real: 266 of 266 |
 | `provisional/2903-on-package` | `c2129f90f` | 1573, 1512, 0, 61 | 319, 308, 0, 11 |
 | `provisional/2627-on-package` | `204c5e10c` | 1456, 1318, 2, 136 | 318, 307, 0, 11 |
 | `provisional/2618-on-package` | `fa522b2d5` | 84, 82, 0, 2 | 318, 307, 0, 11 |
