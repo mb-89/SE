@@ -380,6 +380,8 @@ type HoldTable struct {
 type HoldNamed struct {
 	Says string `json:"says"`
 
+	Number string `json:"number,omitzero"`
+
 	Labels []Named `json:"labels"`
 }
 

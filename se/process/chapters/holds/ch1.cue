@@ -31,9 +31,9 @@ uses: {
 	"1.2": holds: [{
 		in: "ch1/as-is/"
 		sections: [
-			{name: "Today", says: "today, without {project}"},
+			{name: "Today", says: "today, without {project}; beside it the problem, named, with evidence"},
 		]
-		open: [#OpenFields[0], #OpenFields[1], "whether the A3 page of the root cause analysis belongs into the output, or is only a help", "where the problem is written down, named and with its evidence", "where the result of the function analysis is written"]
+		open: [#OpenFields[0], #OpenFields[1], "whether the A3 page of the root cause analysis belongs into the output, or is only a help", "where the result of the function analysis is written"]
 	}]
 	"1.3": holds: [{
 		in: "ch1/delta/"

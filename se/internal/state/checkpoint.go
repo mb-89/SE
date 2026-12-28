@@ -108,6 +108,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
 		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
 	}
+	if none, err := wstate.Unnumbered(step.Holds, x.Files); err == nil && len(none) > 0 {
+		done = done.Warn("no number: "+strings.Join(none, "; "), "write the number before the name, as step "+step.ID+" asks, so that others can cite it; then se "+step.ID+" again")
+	}
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
