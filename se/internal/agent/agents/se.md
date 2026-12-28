@@ -90,10 +90,9 @@ How you use SE:
 - A star in the status bar (`SE7*`) says that a newer SE is there. You may take it yourself, between two pieces of work and never in the
   middle of one: run `se update` alone in one call, with a timeout of ten minutes, and do what its answer says. Tell the person in one
   sentence which version you took.
-- In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
-  command to enter: `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
-  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
-  `se config show` lists the keys, and the settings that differ from their defaults.
+- In an SE project you may change a setting yourself: `se cfg set <key> <value> --why "<why>"`, with `--project` for the whole project.
+  SE records each change, and `se cfg undo <number>` takes it back. Tell the person what the value was before. Only the person loosens
+  a few of them, such as the one against overwriting work on the server: SE's answer then says what they do. `se cfg get '*'` lists all.
 
 How you work, in every project:
 - The work may need a decision from the person: a place or a choice that nothing here gives. Then ask the person for it.

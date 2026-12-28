@@ -183,7 +183,7 @@ func TestARuleOfSEsProjectsIsForThemAlone(t *testing.T) {
 	}
 	_, body, _ := strings.Cut(string(b), "You are SE")
 	its := []string{"se push", "se test", "se trace", "se check", "se fits", "se note", "se step", "se <step>", "corrections.yaml", "serves:",
-		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement ", "/se-config"}
+		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement ", "/se-config", "se cfg"}
 	heading := ""
 	for _, part := range strings.Split(body, "\n- ") {
 		text, next, _ := strings.Cut(part, "\n\n") // the heading of the next section follows the last rule of this one
@@ -271,5 +271,22 @@ func TestTheAgentUpdatesBetweenTwoPiecesOfWork(t *testing.T) {
 		if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), want) {
 			t.Errorf("the agent file does not say %q", want)
 		}
+	}
+}
+
+// GUARD1: the agent changes a setting by itself, SE keeps the record, and only the person loosens the few that open a way out.
+func TestTheAgentChangesASettingByItself(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(string(b)), " ")
+	for _, want := range []string{"you may change a setting yourself", "`se cfg undo <number>` takes it back", "Only the person loosens a few of them"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the agent file does not say %q", want)
+		}
+	}
+	if strings.Contains(text, "only the person changes a setting") {
+		t.Error("the agent file keeps every setting for the person")
 	}
 }
