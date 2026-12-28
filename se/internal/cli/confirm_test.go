@@ -168,7 +168,7 @@ func TestTheRequestNamesTheAgentOfAShell(t *testing.T) {
 		starter, session string
 		words            []string
 	}{
-		{"s-1", "", []string{"cfg", "set", "process.size", "full", "--project", "--why", "a test"}},
+		{"s-1", "", []string{"cfg", "set", "process.outputs", "2.1 = a/", "--project", "--why", "a test"}},
 		{"s-1", "s-1", []string{"note", "a text"}},
 		{"", "agent", []string{"note", "a text"}},
 	} {

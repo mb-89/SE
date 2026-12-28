@@ -1,5 +1,7 @@
 # 5.4 Decision records
 
+Read [the owner's decisions of 24 December 2026](decisions-2026-12-24.md) before you work on the content of SE.
+
 One record per facet of the chosen line W that had more than one option. Points are weighted marks against what exists today (`facets/`); the person's reason is from the walk (`walk.json`).
 
 ## Ratings

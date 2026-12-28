@@ -63,7 +63,7 @@ se -h
 # expect: prints the help of se and lists its commands
 se help DSM
 # expect: the glossary entry's line, then its link
-se help gate
+se help review
 # expect: no exact entry: lists the entries that match, one line each
 ```
 

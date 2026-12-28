@@ -130,6 +130,20 @@ func TestNoLinkInCode(t *testing.T) {
 	}
 }
 
+// A link that starts with ./ or ../ counts from the folder of its page, as Obsidian and each viewer of Markdown read it.
+func TestALinkFromTheFolderOfItsPage(t *testing.T) {
+	w := newWorld(t)
+	w.seed("docs/list.md", item("L", "L", "[[../ch1/kickoff/kickoff|Kickoff ../ 1]] [[./b]] [[../b]] [[../../b]]"))
+	w.seed("docs/b.md", item("B2", "B", ""))
+	w.seed("ch1/kickoff/kickoff.md", item("K", "K", ""))
+	w.commit()
+	r := findingRig(t, w)
+	fs, _ := r.findings()
+	if want := []string{"itm-001@docs/list.md#../b"}; !slices.Equal(ids(fs), want) {
+		t.Errorf("findings/items: %v; want %v", ids(fs), want)
+	}
+}
+
 // A tool reads the front matter in its own folder by its own rule: Claude Code takes a description with a colon.
 func TestTheFrontMatterOfATool(t *testing.T) {
 	const head = "---\nname: a\ndescription: The agent: it keeps the loop running.\n---\nBody.\n"

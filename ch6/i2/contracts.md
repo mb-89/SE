@@ -56,7 +56,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 - finding: `id` and `step`; each findings value is a set keyed by `id`.
 - package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).
 - step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open or passed.
-- answer: `lines` holds a list, one line per entry (se help gate).
+- answer: `lines` holds a list, one line per entry (se help review).
 - Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.
 - Request args: as in each `assume`, from the story lines, names.yaml and the command line.
 - Calls: the order in each example is the contract.
@@ -224,7 +224,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "what is DSM, in the chat": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what Claude Code itself stops": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "review has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
 - `ids/take`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -519,7 +519,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "what is DSM, in the chat": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what Claude Code itself stops": the fake responder gives it; the caller does not fail
-  - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "review has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
 - `ids/take`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -590,7 +590,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "what is DSM, in the chat": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "what is DSM, in the shell": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "what Claude Code itself stops": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Answers example "gate has no exact entry": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "review has no exact entry": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "what do we do next": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `items/query`

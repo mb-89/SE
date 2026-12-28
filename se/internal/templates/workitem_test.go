@@ -14,6 +14,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// se: reads ../../../prelim/design-input/*.md
+
 // The work item templates (PS2.6). The tests get them only through Load (W11), and the fixtures are copies in
 // testdata, so no other package's files change the result.
 

@@ -61,12 +61,33 @@ func TestStory2StartAProject(t *testing.T) {
 	for _, f := range naming(t, m, dir) {
 		t.Errorf("%s holds a name of the person, who gave none", f)
 	}
-	// The tool works: that is what the person came for.
 	if Name(a.Log()) == "" {
 		t.Error("the agent made no project")
 	}
-	if out, code := m.Run(t, dir, "", "se", "state"); code != 0 || !strings.Contains(out, "green: shape, red, build, acceptance") && !strings.Contains(out, "need") {
+	if out, code := m.Run(t, dir, "", "se", "state"); code != 0 || !firstSteps.MatchString(out) {
 		t.Errorf("se state: %d %s", code, out)
+	}
+}
+
+// firstSteps is what se state says when the kickoff and the vision are done, and perhaps more steps, or when the person has
+// changed the vision since.
+var firstSteps = regexp.MustCompile(`green: 1\.0-1\.[1-9]|green: 1\.0;[\s\S]*1\.1 changed after its last checkpoint`)
+
+// begin writes pages of testdata into the project in dir, each where the step that owns it wants it.
+func begin(t *testing.T, dir string, pages ...string) {
+	t.Helper()
+	for _, name := range pages {
+		b, err := os.ReadFile("testdata/" + name + ".md")
+		p := filepath.Join(dir, "ch1", name, name+".md")
+		if name == "glossary" {
+			p = filepath.Join(dir, "docs", "glossary.md")
+		}
+		if err == nil {
+			err = errors.Join(os.MkdirAll(filepath.Dir(p), 0o755), os.WriteFile(p, b, 0o644))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -137,10 +158,6 @@ func TestStory3ContinueAProject(t *testing.T) {
 	t.Parallel()
 	m := installed(t)
 	first := folder(t, m, "first")
-	need, err := os.ReadFile("testdata/need.md")
-	if err != nil {
-		t.Fatal(err)
-	}
 	run := func(dir string, args ...string) {
 		t.Helper()
 		if out, code := m.Run(t, dir, "", args...); code != 0 {
@@ -149,10 +166,8 @@ func TestStory3ContinueAProject(t *testing.T) {
 	}
 	remote := filepath.Join(m.Home, "remote.git")
 	run(first, "se", "new", "brake-test-rig")
-	if err := errors.Join(os.Mkdir(filepath.Join(first, "docs"), 0o755), os.WriteFile(filepath.Join(first, "docs", "need.md"), need, 0o644)); err != nil {
-		t.Fatal(err)
-	}
-	run(first, "se", "need")
+	begin(t, first, "kickoff")
+	run(first, "se", "1.0")
 	run(first, "git", "init", "-q", "-b", "main", "--bare", remote)
 	run(first, "git", "remote", "add", "origin", remote)
 	run(first, "se", "push")
@@ -283,24 +298,15 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 		}
 	}
 	run("se", "new", "p")
-	if err := os.Mkdir(filepath.Join(dir, "docs"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, f := range []string{"glossary", "need", "shape"} {
-		b, err := os.ReadFile("testdata/" + f + ".md")
-		if err == nil {
-			err = os.WriteFile(filepath.Join(dir, "docs", f+".md"), b, 0o644)
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
+	begin(t, dir, "glossary", "kickoff", "vision")
 	run("git", "add", "docs/glossary.md")
 	run("git", "commit", "-q", "-m", "our words")
-	run("se", "need")
-	run("se", "shape")
+	run("se", "1.0")
+	run("se", "1.1")
 	Walk(t, m, dir, "story-08-read-the-work-without-se")
 	docs, _ := filepath.Glob(filepath.Join(dir, "docs", "*.md"))
+	of, _ := filepath.Glob(filepath.Join(dir, "ch1", "*", "*.md"))
+	docs = append(docs, of...)
 	links := 0
 	for _, p := range docs {
 		b, err := os.ReadFile(p)
@@ -312,7 +318,9 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 			if l[1] != "" {
 				to = l[1] + ".md"
 			}
-			if _, err := os.Stat(filepath.Join(filepath.Dir(p), filepath.FromSlash(to))); err != nil {
+			// A link of Obsidian may name a document alone, in whichever folder it stands.
+			named := l[1] != "" && slices.ContainsFunc(docs, func(d string) bool { return filepath.Base(d) == to })
+			if _, err := os.Stat(filepath.Join(filepath.Dir(p), filepath.FromSlash(to))); err != nil && !named {
 				t.Errorf("%s: the link %s is broken", filepath.Base(p), l[0])
 			}
 			links++
@@ -343,12 +351,7 @@ func TestHelpAnswersWithNoHub(t *testing.T) {
 func TestStory31ChangeASettingByWord(t *testing.T) {
 	t.Parallel()
 	m := machine(t, false)
-	kit.Setup(t, func() string {
-		if out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com"); code != 0 {
-			t.Fatalf("RUNME setup install: %d\n%s", code, out)
-		}
-		return m.door()
-	})
+	setUp(t, m)
 	dir := folder(t, m, "p")
 	run := func(args ...string) {
 		t.Helper()
@@ -405,12 +408,7 @@ func TestStory31AboveSeveralCheckouts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			m := machine(t, false)
-			kit.Setup(t, func() string {
-				if out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com"); code != 0 {
-					t.Fatalf("RUNME setup install: %d\n%s", code, out)
-				}
-				return m.door()
-			})
+			setUp(t, m)
 			dir := folder(t, m, "user")
 			for _, n := range []string{"SE", "rig", "flow", "site", "notes"} {
 				p := filepath.Join(dir, n)

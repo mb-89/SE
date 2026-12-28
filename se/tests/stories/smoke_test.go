@@ -19,7 +19,7 @@ const pugh = `{"title":"Which pump?"}`
 // fails the test: whoever adds a command says how it answers.
 func shellSmoke() map[string][]string {
 	return map[string][]string{
-		"cfg get":                   {"process.size"},
+		"cfg get":                   {"process.outputs"},
 		"cfg renew":                 {},
 		"cfg set":                   {"tests.quiet", "6", "--project", "--why", "a try"},
 		"cfg undo":                  {"1"}, // what cfg set changed
@@ -51,7 +51,7 @@ func person() []string { return []string{"trust"} }
 // toolSmoke gives the same for each tool of the agent. The agent changes a setting and takes it back.
 func toolSmoke() map[string]map[string]any {
 	return map[string]map[string]any{
-		"se_cfg_get":    {"query": "process.size"},
+		"se_cfg_get":    {"query": "process.outputs"},
 		"se_cfg_set":    {"key": "tests.quiet", "value": "6", "why": "a try"},
 		"se_cfg_undo":   {},
 		"se_cockpit":    {},
@@ -221,7 +221,7 @@ func TestTwoSessionsShareOneAnswer(t *testing.T) {
 		t.Errorf("se status N: %d %s; want the three notes, each once", code, out)
 	}
 	next, _ := one.mcp.call(t, "se_next", nil)
-	if other, _ := two.mcp.call(t, "se_next", nil); next != other || !strings.HasPrefix(next, "next: need") {
+	if other, _ := two.mcp.call(t, "se_next", nil); next != other || !strings.HasPrefix(next, "next: 1.0") {
 		t.Errorf("the sessions get %q and %q", next, other)
 	}
 	if _, err := exec.LookPath("pgrep"); err == nil {

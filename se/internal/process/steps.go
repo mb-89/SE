@@ -9,7 +9,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/settings"
-	"se/internal/vc"
 	wstate "se/internal/work/state"
 	processfiles "se/process"
 )
@@ -17,88 +16,21 @@ import (
 // ModelDir is the folder of a project's process model: it has the module's name.
 const ModelDir = ModuleName
 
-// The sizes of the installed process (process.size in se.yaml).
-const (
-	SizeKey = "process.size"
-	Small   = "small" // the smallest set of steps that keeps the chain from the need to the acceptance
-	Full    = "full"  // the chapters with their gates
-)
-
-// SizeOf gives the size of the installed process: the one that se.yaml sets, else full for a project that GoesOn with it.
-// Any other project starts small.
-func SizeOf(f sio.Files, g wstate.Git) string {
-	if size, _ := sizeSet(f); size == Full || GoesOn(f, g) {
-		return Full
-	}
-	return Small
-}
-
-// sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml.
-func sizeSet(f sio.Files) (size string, project bool) {
-	b, err := f.Read(settings.ProjectFile)
-	if err != nil {
-		return "", false
-	}
-	es, _ := settings.ParseProject(b)
-	size, _ = es[SizeKey].Value.(string)
-	return size, true
-}
-
-// GoesOn says whether the project goes on with the full process though its se.yaml sets no size: a commit of it has a
-// step that only the full process has, with the output of that step: the id alone can be of a process before the sizes.
-// With no Git (g nil) SE knows of no such step.
-func GoesOn(f sio.Files, g wstate.Git) bool {
-	if size, project := sizeSet(f); size != "" || !project || g == nil {
-		return false
-	}
-	marks, _, err := g.Trailed("HEAD", vc.TrailerStep)
-	if err != nil || len(marks) == 0 {
-		return false
-	}
-	full, _ := Load(processfiles.Full) // no id of it is one of the small process
-	placed, _ := Load(processfiles.Full)
-	placed.place(outputsSet(f)) // an output can stand at either place: the setting may be younger than the commit
-	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
-		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
-		if i < 0 {
-			return false
-		}
-		holds, err := wstate.Holds(g, c.ID, wstate.Step{Owns: slices.Concat(full.uses[i].Owns, placed.uses[i].Owns)})
-		return err == nil && holds
-	})
-}
-
-// Installed loads the process of the installation of the size, embedded in the binary (C42).
-func Installed(size string) (*Model, []msg.Finding) {
-	files, other := processfiles.Small, processfiles.Full
-	if size == Full {
-		files, other = other, files
-	}
-	m, fs := Load(files)
-	if o, ofs := Load(other); !hasError(fs) && !hasError(ofs) {
-		knowsStepsOf(m, o)
+// Installed loads the process of the installation, embedded in the binary (C42): every project walks all its chapters. Where a text means
+// the project it has processfiles.Project; InstalledFor and ProjectGuidance put the name there.
+func Installed() (*Model, []msg.Finding) {
+	m, fs := Load(processfiles.Full)
+	if !hasError(fs) {
+		knowsOldSteps(m)
 	}
 	return m, fs
 }
 
-// knowsStepsOf lets the first step of m take the checkpoints of the steps of the other size: a project that grew keeps
-// its history, and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output
-// is not in it.
-func knowsStepsOf(m, other *Model) {
-	known := map[string]bool{}
-	for _, u := range m.uses {
-		known[u.ID] = true
-		for _, r := range u.RenamedFrom {
-			known[r] = true
-		}
-	}
-	add := []string{"kickoff", "6.1", "6.2", "6.3", "notes"} // the process before the sizes
-	for _, u := range other.uses {
-		add = append(add, u.ID)
-	}
-	for _, id := range add {
-		if !known[id] {
-			known[id] = true
+// knowsOldSteps lets the first step of m take the checkpoints of the steps that SE had before: a project keeps its history,
+// and no trailer of it is strange. Such a checkpoint makes no step green, as the first step's own output is not in it.
+func knowsOldSteps(m *Model) {
+	for _, id := range []string{"kickoff", "notes", "need", "shape", "red", "build", "acceptance"} {
+		if !slices.ContainsFunc(m.uses, func(u Use) bool { return u.ID == id || slices.Contains(u.RenamedFrom, id) }) {
 			m.uses[0].RenamedFrom = append(m.uses[0].RenamedFrom, id)
 		}
 	}
@@ -148,13 +80,16 @@ func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 // installedGuidance resolves the installed process as the project of f and g has it, with the installed guidance.
 func installedGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 	if outputsSet(f) == "" {
-		return InstalledGuidance(SizeOf(f, g))
+		r, fs := InstalledGuidance()
+		r.call(nameSet(f))
+		return r, fs
 	}
 	m, fs := InstalledFor(f, g)
 	if hasError(fs) {
 		return &Resolution{}, fs
 	}
 	r, more := Resolve(m, processfiles.Guidance)
+	r.call(nameSet(f))
 	return r, append(fs, more...)
 }
 

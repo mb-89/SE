@@ -10,6 +10,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// se: reads ../../../*.md ../../../stories ../../../use-cases ../../../requirements ../../../board-export ../../../prelim ../../../docs ../../../ch? ../../../*.yaml ../../../.github
+
 // each gives every Markdown file and every YAML file of this repository to f, as it is, with the line ends of Windows, and with a mark of the
 // byte order. name says which.
 func each(t *testing.T, f func(name, text string)) {

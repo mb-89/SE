@@ -62,8 +62,6 @@ commands:
       - key: guard.acts.reserved
       - key: guard.settings.agent-change
       - key: guard.git.record
-      - key: guard.steps.decided
-      - key: guard.shell.own-terminal
       - key: release.branch
       - key: private.list
       - batch: "true"

@@ -254,7 +254,7 @@ type Step struct {
 
 	Tools []string `json:"tools"`
 
-	// model: the step model of the board (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
+	// model: the step model (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
 	Model map[string][]string `json:"model,omitzero"`
 
 	Texts map[string]string `json:"texts,omitzero"`
@@ -305,7 +305,23 @@ type Hold struct {
 
 	Names []HoldRef `json:"names,omitzero"`
 
-	Skip bool `json:"skip,omitzero"`
+	Named *HoldNamed `json:"named,omitzero"`
+
+	Titles []HoldTitle `json:"titles,omitzero"`
+
+	Table *HoldTable `json:"table,omitzero"`
+
+	Register []HoldEntry `json:"register,omitzero"`
+
+	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
+	// words of one of them and why it holds here. No rule: it cannot be left out.
+	Skip []string `json:"skip,omitzero"`
+
+	IfAny bool `json:"if_any,omitzero"`
+
+	Person []string `json:"person,omitzero"`
+
+	Open []string `json:"open,omitzero"`
 
 	Verdict bool `json:"verdict,omitzero"`
 
@@ -322,6 +338,40 @@ type Named struct {
 	Short bool `json:"short,omitzero"`
 
 	Example bool `json:"example,omitzero"`
+
+	Facets bool `json:"facets,omitzero"`
+
+	Register bool `json:"register,omitzero"`
+
+	Table bool `json:"table,omitzero"`
+
+	OneOf []string `json:"one_of,omitzero"`
+
+	None bool `json:"none,omitzero"`
+}
+
+type HoldTable struct {
+	Says string `json:"says"`
+
+	Rows []string `json:"rows"`
+
+	Columns []string `json:"columns"`
+}
+
+type HoldNamed struct {
+	Says string `json:"says"`
+
+	Number string `json:"number,omitzero"`
+
+	Labels []Named `json:"labels"`
+}
+
+type HoldTitle struct {
+	By string `json:"by"`
+
+	From string `json:"from"`
+
+	Also string `json:"also,omitzero"`
 }
 
 type HoldItems struct {
@@ -332,12 +382,28 @@ type HoldItems struct {
 	Labels []Named `json:"labels,omitzero"`
 
 	Results bool `json:"results,omitzero"`
+
+	OneOf []string `json:"one_of,omitzero"`
+
+	Optional bool `json:"optional,omitzero"`
+}
+
+type HoldEntry struct {
+	Prefix string `json:"prefix"`
+
+	Says string `json:"says"`
+
+	Optional bool `json:"optional,omitzero"`
+
+	None bool `json:"none,omitzero"`
 }
 
 type HoldRef struct {
 	Prefix string `json:"prefix"`
 
 	From string `json:"from"`
+
+	Also string `json:"also,omitzero"`
 }
 
 type Trace struct {
