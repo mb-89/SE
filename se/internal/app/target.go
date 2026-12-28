@@ -75,8 +75,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			}
 		}
 		now, err := state.ReadStatus(x)
-		if err == nil {
+		if a.Kind == cli.Done && err == nil {
 			a = withLate(now, s, a)
+			a.Result += fixesBefore(x, s, model)
 		}
 		if a.Kind == cli.Done && err == nil && s.Gate && strings.HasPrefix(now.Waits[s.ID], wstate.WaitsForYou) {
 			v := handIn(x, s, t)
@@ -112,12 +113,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if slices.Contains(st.Done, s.ID) && !s.Gate { // only the person passes a gate
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
-	fixes := ""
-	for _, g := range model {
-		if g.Gate && slices.Contains(s.Inputs, g.ID) {
-			fixes += fixesFirst(x, g)
-		}
-	}
+	fixes := fixesBefore(x, s, model)
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
 	if fixes != "" {
 		lines = append(lines, strings.TrimPrefix(fixes, "\n"))
@@ -232,8 +228,19 @@ func lateReview(x sio.IO, s state.Step, st state.Status) string {
 	if len(st.Late[s.ID]) == 0 || err != nil {
 		return ""
 	}
-	return "\nits chapter changed since it passed. It stays passed, and nothing comes back to the person. Is a change more than the listed fixes? Then give a reviewer with a fresh context " +
-		"this, and leave the answer as a note on the issue of " + s.ID + ":\n" + b.Late(st.Blessed[s.ID].Commit, st.Late[s.ID])
+	page := b.Report + process.LatePage
+	return "\nits chapter changed after the reviewers looked. It stays passed, and nothing comes back to the person. Is the change only the listed fixes? Then one line in " + page + " that says so is enough. " +
+		"Else give a reviewer with a fresh context the task below. Then end it with se " + s.ID + ", and leave the answer as a note on the issue of " + s.ID + ":\n" + b.Late(st.Looked[s.ID], st.Late[s.ID])
+}
+
+// fixesBefore is fixesFirst for the gates that the step s reads from.
+func fixesBefore(x sio.IO, s state.Step, model []state.Step) (out string) {
+	for _, g := range model {
+		if g.Gate && slices.Contains(s.Inputs, g.ID) {
+			out += fixesFirst(x, g)
+		}
+	}
+	return out
 }
 
 // fixesFirst names the listed fixes of the passed gate g in a project without issues, where no issue holds them; "" for none.
