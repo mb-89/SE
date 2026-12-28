@@ -4095,6 +4095,7 @@
     "tests: "
    ],
    "unchanged": [
+    ".se/sessions/walls.json",
     ".se/op.log",
     "{hub}/findings/checks"
    ]

@@ -1,8 +1,8 @@
 package main
 
 import (
+	"errors"
 	"math/rand/v2"
-	"os"
 	"path/filepath"
 	"sync"
 	"time"
@@ -11,9 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
-	"se/internal/io/files"
 	"se/internal/io/harness"
-	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/settings"
 )
@@ -44,9 +42,8 @@ func startSettings(f sio.Files, h sio.Hub, c sio.Clock, top string, words *setti
 		return nil, func() {}
 	}
 	s := &settings.Service{Port: p, Files: f, Elsewhere: app.OldSettings(), Words: words, Top: realPath(top), InRepo: func() bool {
-		git, _ := vcs.Common(top, files.ReadWhole)
-		_, err := os.Stat(git)
-		return err == nil
+		_, err := f.Read(".git") // a folder, or a file in a linked work tree
+		return !errors.Is(err, sio.ErrNotFound)
 	}}
 	if stop, err = s.Serve(c); err != nil {
 		return nil, func() {}
