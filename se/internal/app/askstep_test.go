@@ -98,9 +98,9 @@ func TestTheGateNamesAStepWithNoWord(t *testing.T) {
 	x.VCS.(*vcs.Fake).SetIdentity("kim", "kim@example.com")
 	p := x.Programs.(*programs.Fake)
 	p.Headless = true
-	write("ch5/a/a.md", "# Winner\n\nThe sensor.\n")
+	write("ch5/a/a.md", "# Winner\n\nThe sensor beats the switch.\n")
 	ends(t, x, "", "5.1", "the person decides here")
-	write("ch5/b/b.md", "b")
+	write("ch5/b/b.md", "the next work")
 	ends(t, x, "", "5.2", "committed")
 	write("ch5/gate-prep/p.md", "handed over")
 	ends(t, x, "", "5.3", "committed")
@@ -112,7 +112,7 @@ func TestTheGateNamesAStepWithNoWord(t *testing.T) {
 	if err != nil || !st.Is("5.1", "green") || st.Gate["gate-5"] != "passed" {
 		t.Errorf("after the gate: %+v %v", st, err)
 	}
-	write("ch5/a/a.md", "# Winner\n\nThe switch.\n")
+	write("ch5/a/a.md", "# Winner\n\nThe switch beats the sensor.\n")
 	ends(t, x, "y\n", "5.1", "5.1 is blessed by kim")
 	if st, err = state.ReadStatus(x); err != nil || !st.Is("5.1", "green") {
 		t.Errorf("their y in a terminal: %+v %v", st, err)

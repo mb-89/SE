@@ -50,6 +50,14 @@ var (
 	mayTakeBack = regexp.MustCompile(`(?i)\b(?:no|not|don'?t|never|wait|stop|hold|halt|undo|back|but|nein|nicht|kein\w*|warte|doch|aber|zur\x{fc}ck)\b`)
 )
 
+// what names what the question is on.
+func (q gateAsk) what() string {
+	if q.step {
+		return q.id
+	}
+	return "the gate"
+}
+
 // answers says whether the text is a yes with this number, alone or beside those of other gates.
 func (q gateAsk) answers(text string) bool {
 	return yesForm.MatchString(text) && slices.Contains(digits.FindAllString(text, -1), q.number)
@@ -100,7 +108,7 @@ func chatYes(x sio.IO, opening string, q gateAsk) (ok bool, doubt string) {
 		}
 	}
 	if !asked && unasked {
-		doubt = "they typed yes " + q.number + ", and no message of yours in this chat has the text of " + q.id + ", from its first sentence to the line with the number at its end; send it word for word, and they answer once more"
+		doubt = "they typed yes " + q.number + ", and no message of yours in this chat has the text of " + q.what() + ", from its first sentence to the line with the number at its end; send it word for word, and they answer once more"
 	}
 	return ok, doubt
 }
