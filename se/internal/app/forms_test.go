@@ -125,6 +125,16 @@ func TestTheStepsUseTheirForms(t *testing.T) {
 		if err := ask(sedoc.PatchName, map[string]any{"path": file, "patch": ops}); err != nil {
 			t.Fatal(err)
 		}
+		if from := map[string]string{"2.1": "V3", "2.3": "S2"}[s.ID]; from != "" { // one file for each: the first names not all
+			if code, _, errs := run(x, "", s.ID); code != 2 || !strings.Contains(errs, "does not name "+from) {
+				t.Errorf("se %s with one of two: %d %q", s.ID, code, errs)
+			}
+			second := example(t, s.Form)
+			second["id"], second["from"] = s.Holds[0].Items.Prefix+"2", []any{from}
+			if err := ask(sedoc.CreateName, map[string]any{"template": "se-std/" + s.Form, "path": s.Holds[0].In + "second.md", "instance": second}); err != nil {
+				t.Fatal(err)
+			}
+		}
 		for _, h := range s.Holds[1:] {
 			seed(h.In+"out.md", outputs.Text(h))
 			x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Exit: 1, Stdout: "Ran 2 tests"})
@@ -147,7 +157,7 @@ func TestTheStepsUseTheirForms(t *testing.T) {
 }
 
 // formed123 is how many steps of chapters 1 to 3 have a form.
-const formed123 = 11
+const formed123 = 12
 
 // before does the steps before the step id by hand.
 func before(t *testing.T, x sio.IO, seed func(p, text string), id string) {
