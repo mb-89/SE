@@ -10,6 +10,7 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/state"
 )
 
@@ -37,7 +38,7 @@ func ledger(b []byte) ([]entry, error) {
 	if b == nil {
 		return nil, nil
 	}
-	ls := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	ls := strings.Split(strings.TrimRight(keep.LF(string(b)), "\n"), "\n")
 	format, _ := strings.CutPrefix(ls[0], "# format: ")
 	if err := api.Format(ledgerPath, strings.TrimSpace(format), ledgerFormat); err != nil {
 		return nil, err

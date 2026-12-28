@@ -8,9 +8,13 @@ type NotChecked struct {
 	Input  string // the file or the value that the step reads
 	Err    error  `json:"-"` // why it cannot be read; nil, or ErrNotFound: it is missing
 	Remedy string // what makes the input
+	Later  bool   `json:",omitempty"` // the input is there, and who has it did not answer in time: a gate asks again
 }
 
 func (n NotChecked) Error() string {
+	if n.Later {
+		return "not checked: " + n.Input + " gave no answer in time"
+	}
 	if n.Missing() {
 		return "not checked: " + n.Input + " is missing"
 	}
@@ -35,3 +39,12 @@ func (v Value) Need(remedy string) error {
 	}
 	return NotChecked{Input: v.Name, Remedy: remedy}
 }
+
+// Silent is the error of an ask that a part of SE took and did not answer: its time ended, or the hub ended meanwhile. An ask that
+// nobody takes, or that is refused, has another error.
+type Silent struct{ Err error }
+
+func (s Silent) Error() string { return s.Err.Error() }
+
+// Unwrap gives the refusal that the caller shows.
+func (s Silent) Unwrap() error { return s.Err }

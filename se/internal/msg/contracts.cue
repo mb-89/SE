@@ -120,6 +120,9 @@ package msg
 	by:     #Text @go(,type=string)
 	why?:   #Text @go(,type=string)
 	was?:   _      // the value before this change
+	project?: #Text @go(,type=string) // the project of the change, by its name for the person
+	number?: int & >0 @go(,type=int) // the number of the change in the record; se cfg undo takes it
+	note?:   #Text @go(,type=string) // what else the answer says of it, such as why a batch left it
 	session?: #Text @go(,type=string) // the chat that a session value of settings/effective belongs to
 }
 
@@ -129,9 +132,9 @@ package msg
 	id:   #Text @go(ID,type=string)
 	name?: string // as the person reads it: "Function structure"
 	kind: "step" | "gate"
-	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1. The rule per kind is in #types.
-	state?:       "not ready" | "open" | "passed" | "failed"
+	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
+	// them in work/state. The rule per kind is in #types.
+	state?:       "not ready" | "open" | "passed"
 	inputs?:      [...#Text]        @go(,type=[]string)      // the ids of the steps it reads from
 	owns?:        [...#Text]        @go(,type=[]string)      // its owned paths: files, or folders that end in /
 	def_hash?:    #Text             @go(DefHash,type=string) // the hash of its expanded definition (PS1.1): out of date follows it (F43)
@@ -144,10 +147,25 @@ package msg
 	texts?:       {[string]: #Text}       @go(,type=map[string]string)
 	parameters:   {...}
 	templates:    {[string]: #Text} @go(,type=map[string]string)
-	open_points?: int & >=0         @go(OpenPoints,type=*int)
+	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
-	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: the fixes to make after the gate, with no second review
+	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: what the author repairs and logs; the note "round 8 verdict" says what follows
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
+	form?:        #Text             @go(,type=string)        // the form that it makes its file from, such as form/kickoff (TPL1)
+}
+
+// What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
+// openpoint.go.
+#OpenPoint: {
+	id:          =~"^OP[0-9]+$" @go(ID,type=string)
+	point:       #Text          @go(,type=string) // what it is
+	problem:     #Text          @go(,type=string) // why it is a problem, for one who does not know the work
+	needs:       "decision" | "mechanism" | "access" | "design" // a choice, a part that is not there, a right, or a right design
+	why_not:     #Text                     @go(WhyNot,type=string) // who else must act
+	proposal:    #Text                     @go(,type=string)       // what is done on a yes
+	criticality: "high" | "medium" | "low"
+	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
+	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$" @go(,type=string)
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
@@ -158,7 +176,7 @@ package msg
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
-	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
+	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }
@@ -262,11 +280,14 @@ package msg
 	item:     #Item
 	state:    #State
 	settings: #Settings
-	// A step carries no state; a gate carries its state (WQ1.1).
+	// A step carries no state; a gate may carry its state (WQ1.1).
 	step: #Step & {
 		kind: _
 		if kind == "step" {state?: _|_}
-		if kind == "gate" {state: "not ready" | "open" | "passed" | "failed"}
+		if kind == "gate" {state?: "not ready" | "open" | "passed"}
+		// A gate that passed has no point without a place to go (PS2.12).
+		state?: _
+		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person"}]}
 	}
 	trace:   #Trace
 	result:  #Result
@@ -421,9 +442,9 @@ package msg
 	type:      "step"
 	many:      "set"
 	key:       "id"
-	holds:     "each gate with its state (not ready, open, passed, failed) and its open points"
-	invariant: #Steps & {[string]: {kind: "gate", state: "not ready" | "open" | "passed" | "failed"}}
-	default:   #Fixture & {fixture: "step/every-gate-not-ready.yaml"}
+	holds:     "each gate of steps/resolved as it is defined: what it reads, the folder of its report, and its rounds; its state stands in work/state (PS5.1)"
+	invariant: #Steps & {[string]: {kind: "gate"}}
+	default:   #Empty // no process in work
 }
 
 #Q5Finding: {rule: _, severity: _, cause: _, expectation: _, remedy: _, link: _, ...}
@@ -505,8 +526,9 @@ package msg
 		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
+		provisional?:                              [...#Text]                                      // the gates that wait for the person while the work goes on behind them (F61.d)
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
-		gates?:                                    {[string]: "not ready" | "open" | "passed"}     // each gate's state (PS5.1)
+		gates?:                                    {[string]: "not ready" | "open" | "passed"} // each gate's state (PS5.1, PS5.2)
 	}}
 	default: {type: "state", v: 1, kind: "status", values: {Q: "?", N: "?", S: "?", I: "?", W: "?", E: "?", C: "?"}}
 }
@@ -564,7 +586,8 @@ package msg
 	asks:      "action"
 	answers:   "verdict"
 	does:      "the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts"
-	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
+	wait:      60 // a tool call waits for its check, however long the line is; what takes a minute hangs, and the call is refused
+	stuck:     3
 	assume:    #Action
 	guarantee: #Verdict
 }
@@ -589,10 +612,10 @@ package msg
 #requests: "cfg/set": {
 	asks:     "request"
 	answers:  "settings"
-	does:     "changes a setting for the session, or for the project (a reserved act); a query that matches more than one needs --batch; a guard needs --why"
+	does:     "changes a setting for the session or for the project, and records who, when, why and the value before; a query that matches more than one needs --batch; a guard needs --why"
 	reserved: true
-	// F64.a: a project setting and a guard override are reserved acts.
-	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}])
+	// F64.a: to open a wall towards the outside is a reserved act, and a batch can hold one.
+	act: matchN(>=1, [{args: key: #Walls}, {args: {batch!: true, ...}}])
 	assume: {
 		args: close({
 			key:    #Text
@@ -607,12 +630,35 @@ package msg
 	guarantee: #SettingsSet
 }
 
+// The settings that open a way into the outside world, or to a yes in the name of the person: reserved: of cfg set in the
+// manifest of the settings has the same list.
+#Walls: "guard.git.force-push" |
+	"guard.git.no-verify" |
+	"guard.git.hooks-path" |
+	"guard.git.push-release" |
+	"guard.git.push-dev" |
+	"guard.git.flow-merge" |
+	"guard.card.direct-write" |
+	"guard.acts.reserved" |
+	"guard.settings.agent-change" |
+	"guard.git.record" |
+	"guard.steps.decided" |
+	"guard.shell.own-terminal" |
+	"release.branch" |
+	"private.list"
+
+#requests: "cfg/undo": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "takes a change of a setting back: the one with the number, else the last one of an agent, or with agent all that agents changed since the last retro; an undo has a record of its own"
+	assume: args: close({number?: int & >0, agent?: true})
+	guarantee: #Answer & {text: =~"^took back "}
+}
+
 #requests: "cfg/renew": {
 	asks:     "request"
 	answers:  "answer"
 	does:     "writes each old key of se.yaml as SE names it now, with its value and its reason; a key that SE cannot name stays, and the answer names it"
-	reserved: true
-	act: args: scope: "project" // F64.a
 	assume: args: close({scope: "project"})
 	guarantee: #Answer & {text: =~"^renewed "}
 }
@@ -702,14 +748,6 @@ package msg
 	guarantee: #Note
 }
 
-#requests: "notes/collect": {
-	asks:    "request"
-	answers: "answer"
-	does:    "drafts a report with one entry per open note (for a worker, its field report); asked again, checks the filled report, gives every note its disposition from the Learn element's table and deletes every collected note"
-	assume: args: close({package?: #Text, at?: #Text}) // at: the gate's step or the retro, for the report's name
-	guarantee: #Answer
-}
-
 #requests: "retro/run": {
 	asks:     "request"
 	answers:  "answer"
@@ -738,8 +776,8 @@ package msg
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
-	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
-	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true} | {trace: true})
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet, and is 1 while only the open looks are not known: ask again, with more, which takes in no change that came after the first ask. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings, with all those of every file: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text], kept?: true, all?: bool} | {all: true, more?: true} | {trace: true})
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 
@@ -789,10 +827,10 @@ package msg
 #requests: "work/bless": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "blesses a design input, an output or the architecture, bound to its content hash; the architecture's bless cuts it into packages (F57.a)"
+	does:     "blesses a design input, an output, the architecture or the report of a gate, bound to its content hash; the architecture's bless cuts it into packages (F57.a)"
 	reserved: true
 	act:      {}
-	assume: args: close({part: "input" | "output" | "architecture", hashes: {[string]: #Text}})
+	assume: args: close({part: "input" | "output" | "architecture" | "gate", hashes: {[string]: #Text}})
 	guarantee: #Verdict
 }
 
@@ -831,21 +869,6 @@ package msg
 	reserved: true
 	act:      {}
 	assume: args: close({})
-	guarantee: #Verdict
-}
-
-#requests: "gate/verdict": {
-	asks:     "request"
-	answers:  "verdict"
-	does:     "records the person's verdict on a gate: passed; passed once the listed fixes are made, with no second review; or failed, which brings a new gate preparation and a second gate (method, gate review)"
-	reserved: true
-	act:      {}
-	assume: args: close({
-		gate:    #Text
-		verdict: "passed" | "passed with fixes" | "failed"
-		fixes?:  [...#Text]
-		if verdict == "passed with fixes" {fixes!: [#Text, ...#Text]}
-	})
 	guarantee: #Verdict
 }
 
@@ -1037,7 +1060,7 @@ choices: [
 	"note: `op` (keep, return, delete, list, refresh) on an ask to a note store. list has the id and the session \"*\", refresh has none. notes/open and notes/mirror never carry `text`.",
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
-	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open, passed or failed.",
+	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open or passed.",
 	"answer: `lines` holds a list, one line per entry (se help gate).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",

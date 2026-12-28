@@ -32,10 +32,16 @@ func TestTheAction(t *testing.T) {
 	}{
 		{"Bash", map[string]any{"command": "git status"}, "bash", "git status", ""},
 		{"PowerShell", map[string]any{"command": "Get-Date"}, "pwsh", "Get-Date", ""},
+		{"Monitor", map[string]any{"command": "tail -f a.log"}, "bash", "tail -f a.log", ""},
 		{"Edit", map[string]any{"file_path": "/work/proj/docs/a.md", "old_string": "a"}, "Edit", "", "/work/proj/docs/a.md"},
 		{"Glob", map[string]any{"pattern": "*.go", "path": "/work/proj"}, "Glob", "", "/work/proj"},
 		{"mcp__gh__issue_write", map[string]any{"state": "closed", "status": nil, "body": "a text", "issue_number": 7}, "mcp__gh__issue_write", "state=closed", ""},
 		{"mcp__gh__issue_write", map[string]any{"state": 7}, "mcp__gh__issue_write", "", ""},
+		{"mcp__x__push_files", map[string]any{"branch": "main", "ref": "", "message": "a text"}, "mcp__x__push_files", "branch=main", ""},
+		{"mcp__x__merge_pull_request", map[string]any{"commit_title": "a title", "commit_message": "a text\n\nSE-Step: 5.2\nSE-Blessed: kim"}, "mcp__x__merge_pull_request", "record=SE-Blessed", ""},
+		{"mcp__x__create_pull_request", map[string]any{"title": "a title", "body": "SE-Fits: R1"}, "mcp__x__create_pull_request", "record=SE-Fits", ""},
+		{"mcp__x__create_pull_request", map[string]any{"title": "a title", "body": "what SE-Fits: means"}, "mcp__x__create_pull_request", "", ""},
+		{"mcp__x__create_or_update_file", map[string]any{"message": "a text", "content": "SE-Fits: R1"}, "mcp__x__create_or_update_file", "", ""},
 		{"mcp__se__se_ping", map[string]any{}, "mcp__se__se_ping", "", ""},
 	} {
 		a, ok := Action(pre(t, c.tool, c.in))

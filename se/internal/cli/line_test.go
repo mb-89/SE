@@ -228,6 +228,7 @@ func TestParserIsGenerated(t *testing.T) {
 		{"id RSK --for", "--for"},
 		{"note", "text"},
 		{"cfg set a b --why", "--why"},
+		{"cfg set a b --why we use it", "in quotes"}, // story 3.1, played: "use it" became a part of the value
 	} {
 		w := strings.Fields(c.line)
 		name, _ := l.Find(w)
@@ -447,6 +448,12 @@ func TestStatusReadsWorkState(t *testing.T) {
 	code, out, errs = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status")
 	if code != 0 || errs != "" || out != "brake-test-rig, step 6.3: Q 0 N 2 S 0 I 1 W 1 E 0 C 0\n" {
 		t.Errorf("se status: %d %q %q", code, out, errs)
+	}
+	// F61.d: the work goes on behind a gate that waits for the person: one short mark.
+	h = fakehub.New(t, "shell")
+	h.Given("work/state", "state/se-status-provisional.yaml")
+	if _, out, _ = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status"); out != "brake-test-rig, step 6.3: Q 1 N 2 S 0 I 1 W 1 E 0 C 0, on a provisional gate\n" {
+		t.Errorf("se status on a provisional gate: %q", out)
 	}
 	code, out, errs = run(cli.Line{Tools: reg}, "status")
 	if code != 2 || !strings.Contains(errs, "no hub") {

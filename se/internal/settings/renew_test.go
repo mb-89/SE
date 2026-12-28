@@ -65,8 +65,8 @@ components:
 	if err != nil || again[0].(*msg.Answer).Text != "renewed 0 of 1 old keys in se.yaml" || x.file(ProjectFile) != got {
 		t.Errorf("the second run changes the file: %v %v", again, err)
 	}
-	if _, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "agent"}); err == nil {
-		t.Error("an agent renewed the keys")
+	if _, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "worker"}); err == nil {
+		t.Error("somebody who is no person and no agent renewed the keys")
 	}
 }
 
@@ -81,5 +81,41 @@ func TestRenewKeepsTheSecondOfTwo(t *testing.T) {
 	if a, got := ms[0].(*msg.Answer), x.file(ProjectFile); !strings.Contains(got, "rule.chk-001.level: \"off\"\n") || !strings.Contains(got, "rule.no-example.level: info") ||
 		!strings.Contains(strings.Join(a.Lines, "\n"), "rule.no-example.level stays: rule.chk-001.level is set too") {
 		t.Errorf("%v\n%s", a, got)
+	}
+}
+
+// The comments above an old key and beside its value go with it to its new place, once; those of the other keys keep theirs.
+func TestRenewTakesTheCommentAlong(t *testing.T) {
+	for _, eol := range []string{"\n", "\r\n"} {
+		x := owner(t, map[string]string{ProjectFile: strings.ReplaceAll(
+			"project:\n  name: rig\n# far\n\n# mine too\ny: 2\nfinding:\n  # above\n  # it\n  links.missing: warn   # ours\nx: 1 # mine\n", "\n", eol)})
+		x.serve(t)
+		if _, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "person", Proof: "typed command"}); err != nil {
+			t.Fatal(err)
+		}
+		got := x.file(ProjectFile)
+		if !strings.Contains(got, "# above"+eol+"# it"+eol+"rule.chk-002.level: warning # ours"+eol) || !strings.Contains(got, "  name: rig"+eol+"# far"+eol+eol+"# mine too"+eol+"y: 2"+eol) ||
+			!strings.Contains(got, "x: 1 # mine"+eol) || strings.Count(got, "#") != 6 || strings.Contains(strings.ReplaceAll(got, "\r\n", ""), "\n") && eol != "\n" {
+			t.Errorf("%q", got)
+		}
+	}
+}
+
+// An agent renews the old keys too. A wall that had no effect at its old place stays there: only the person puts it into force.
+func TestAnAgentRenewsNoWall(t *testing.T) {
+	x := owner(t, map[string]string{ProjectFile: "guard.no-example: {value: \"off\", why: a spike}\nguard.git.force-push: {value: \"off\", why: a spike}\n"})
+	x.serve(t)
+	ms, err := x.h.Ask(RenewName, &msg.Request{Kind: RenewName, Args: map[string]any{"scope": "project"}, Actor: "agent", Session: "s-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, got := ms[0].(*msg.Answer), x.file(ProjectFile)
+	if a.Text != "renewed 1 of 2 old keys in se.yaml" || !strings.Contains(strings.Join(a.Lines, "\n"), "guard.git.force-push stays: only the person") ||
+		!strings.HasPrefix(got, "guard.git.force-push:") || !strings.Contains(got, "        guard.no-example:") {
+		t.Errorf("%q %q\n%s", a.Text, a.Lines, got)
+	}
+	in, err := InForce(x.h.Read(Name), "")
+	if err != nil || in["guard.git.force-push"].Value != "block" || in["guard.no-example"].Value != "off" {
+		t.Errorf("in force: %+v %+v %v", in["guard.git.force-push"], in["guard.no-example"], err)
 	}
 }

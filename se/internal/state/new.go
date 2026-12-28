@@ -14,6 +14,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -196,9 +197,9 @@ func marked(old []byte, name string) ([]byte, error) {
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
-		b, err := marked(b, name)
+		now, err := marked(b, name)
 		if err == nil {
-			err = f.Write(projectFile, b, settings.ModuleName)
+			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
 		}
 		if err != nil {
 			return nil, err
@@ -233,7 +234,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 		if len(junk) > 0 {
 			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
 		}
-		if err := f.Write(".gitignore", []byte(text), owner); err != nil {
+		if err := keep.Replace(f, ".gitignore", owner, old, []byte(text)); err != nil {
 			return nil, err
 		}
 		paths = append(paths, ".gitignore")

@@ -16,7 +16,7 @@ func (e Newer) Error() string { _, c, r := e.Refusal(); return c + "; " + r }
 
 // Refusal gives the ID, the cause and the remedy of the refusal (C43).
 func (e Newer) Refusal() (id errid.ID, cause, remedy string) {
-	return errid.StateNewer, e.Format + " is newer than this SE reads", "run RUNME --upgrade"
+	return errid.StateNewer, e.Format + " is newer than this SE reads", "run RUNME update"
 }
 
 // CheckFormat checks the format a reader met (got, "findings/2") against the one it reads (want, "findings/1")

@@ -37,6 +37,7 @@ func TestATestRunInAScriptIsRefused(t *testing.T) {
 		"calls.sh":         "all() { check; }\ncheck() {\n  case x in y) ;; esac\n  { go test ./...; }\n}\nall\n",
 		"doc.ps1":          "<#\nIt doesn't run\n  go test ./...\n#>\nWrite-Host hi\n",
 		"odd.ps1":          "<# It doesn't #>\nWrite-Host `\"a\ngo test ./...\n",
+		"turns.sh":         "for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do\n" + strings.Repeat("  ls $i\n", 140) + "done\ngo test ./...\n",
 		"large.sh":         "go test ./...\n" + strings.Repeat("# x\n", 20000),
 	} {
 		if err := tree.Seed(p, []byte(text)); err != nil {
@@ -50,6 +51,7 @@ func TestATestRunInAScriptIsRefused(t *testing.T) {
 		"nohup ./work.sh > out.txt 2>&1 &": "work.sh",
 		". work.sh":                        "work.sh",
 		"bash outer.sh":                    "work.sh",
+		"bash turns.sh":                    "turns.sh",
 		"(cd sub && bash in.sh)":           "work.sh",
 		"cd sub; bash ../work.sh":          "work.sh",
 		"S=work.sh; bash $S":               "work.sh",

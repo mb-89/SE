@@ -37,6 +37,7 @@ type Step struct {
 	Gate        bool // a gate closes a chapter: Gates gives its state
 	RenamedFrom []string
 	Holds       []msg.Hold // what its output must say: a step whose output does not say it is not green
+	Form        string     // the form that it makes its file from; "" for none
 }
 
 // Owned says whether one of the steps owns p. A step reads only files that a step owns, so another file changes no state.
@@ -85,9 +86,15 @@ type States struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
 	Missing   map[string][]string // what the output of a step with a checkpoint does not say
 	Early     []Early
-	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
-	Next      string            // the earliest out-of-date step; "": the work is done
-	Strange   []string          // SE-Step trailers that name no step of the model, in the order of the log
+	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
+	Blessed   map[string]Bless  // the bless that counts for each gate
+	HandIn    []string          // the gates whose report is ready for the person
+	// Provisional gives for each step that is done, and for the next one, the gates that it stands on and that wait for the person. It is
+	// derived like all else, so it goes with their yes.
+	Provisional map[string][]string
+	Gate        map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
+	Next        string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
+	Strange     []string          // SE-Step trailers that name no step of the model, in the order of the log
 }
 
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
@@ -96,7 +103,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Provisional: map[string][]string{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -120,6 +127,15 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	marks, from, err := g.Trailed(head.ID, vc.TrailerStep)
 	if err != nil {
 		return st, fmt.Errorf("the checkpoints could not be read: %w", err)
+	}
+	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
+	if err != nil {
+		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
+	}
+	f = inGitAt(g, f, head.ID, tree)
+	marks, others, err := copies(vc.Marks(marks), ids, byID, f)
+	if err != nil {
+		return st, err
 	}
 	checkpoint := map[string]string{} // step -> its newest checkpoint commit
 	last := ""                        // the newest checkpoint commit of any step
@@ -148,11 +164,6 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if last == "" && len(from) > 0 {
 		last = from[0]
 	}
-	tree, err := g.Changed(head.ID) // the files that differ from the head commit now
-	if err != nil {
-		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
-	}
-	f = inGitAt(g, f, head.ID, tree)
 	since := map[string][]string{} // commit -> the files changed since it, uncommitted ones included
 	done := map[string]bool{}
 	of := map[string][]Step{} // commit -> the steps that are compared with it
@@ -173,6 +184,9 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 				mine = append(mine, p)
 			}
 		}
+		if len(mine) == 0 && !ok && others[s.ID] {
+			mine = s.Owns
+		}
 		switch {
 		case len(mine) > 0:
 			st.Open = append(st.Open, s.ID)
@@ -189,7 +203,37 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
+	if err := st.judge(steps, marks, ids, f, done); err != nil {
+		return st, err
+	}
 	return st, st.derive(steps, f, done)
+}
+
+// copies gives marks without two kinds. A bless that names no evidence counts for nothing. A copy of a checkpoint, in the
+// message of a merge, whose output is not the one there now is of an older text: the branch changed it after that checkpoint,
+// or the main branch had a newer one. others names the steps of those.
+func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
+	now := map[string]string{} // step -> the hash of its output
+	others = map[string]bool{}
+	for _, c := range marks {
+		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
+		if _, ok := BlessIn(c); ok && said == "" {
+			continue
+		}
+		if id != "" && said != "" && c.Trailers.Get(vc.TrailerVersion) == "" { // SE writes its version, the flow tool does not
+			if now[id] == "" {
+				if now[id], err = OutputHash(byID[id], f); err != nil {
+					return nil, nil, err
+				}
+			}
+			if said != now[id] {
+				others[id] = true
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out, others, nil
 }
 
 // sinceCommit gives the files of the steps that differ from the commit cp now: those that differ between cp and head, and
@@ -213,14 +257,27 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 }
 
 // derive sets the state of each step and the next step (C42, F7). A step is out of date when it is not done, its
-// output does not say what the step must hold, its
+// output does not say what the step must hold, it waits for a bless, a report or a repair, its
 // output changed after its checkpoint, or the hash of its inputs differs from its checkpoint's SE-Inputs (a step
 // with neither inputs nor a definition hash has nothing to compare); else unknown when a step it reads from is not
 // green; else green. A repeatable step never blocks the order: it counts as green for its readers and is never
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
 	green := map[string]bool{}
+	// A gate that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
+	on := map[string][]string{}
+	holds := func(in string) bool { return green[in] || slices.Contains(on[in], in) || repeatable(steps, in) }
 	for _, s := range steps {
+		for _, in := range s.Inputs {
+			for _, g := range on[in] {
+				if !slices.Contains(on[s.ID], g) {
+					on[s.ID] = append(on[s.ID], g)
+				}
+			}
+		}
+		if slices.Contains(st.HandIn, s.ID) && !slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }) {
+			on[s.ID] = append(on[s.ID], s.ID)
+		}
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {
 			return err
@@ -237,15 +294,12 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		// A step with no inputs and a checkpoint with no SE-Inputs (a checkpoint made by hand) has nothing to compare.
 		compare := len(s.Inputs) > 0 || s.DefHash != "" && st.Inputs[s.ID] != ""
 		switch {
-		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || compare && st.Inputs[s.ID] != hash:
+		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || st.Waits[s.ID] != "" || compare && st.Inputs[s.ID] != hash:
 			if !s.Repeatable {
 				st.OutOfDate = append(st.OutOfDate, s.ID)
 				st.Of[s.ID] = OutOfDate
-				if st.Next == "" {
-					st.Next = s.ID
-				}
 			}
-		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(steps, in) }):
+		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }):
 			if !s.Repeatable {
 				st.Unknown = append(st.Unknown, s.ID)
 				st.Of[s.ID] = Unknown
@@ -257,7 +311,53 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		}
 	}
 	st.Gate = st.Gates(steps)
+	for _, s := range steps { // a bless is on what the preparation handed over: with that step not done there is none
+		if i := slices.Index(st.HandIn, s.ID); i >= 0 && st.Gate[s.ID] != GateOpen {
+			st.HandIn = slices.Delete(st.HandIn, i, i+1)
+			for _, in := range s.Inputs {
+				if !green[in] {
+					st.Waits[s.ID] = in + " is not done"
+				}
+			}
+		}
+	}
+	if i := slices.IndexFunc(st.OutOfDate, func(id string) bool { return !slices.Contains(st.HandIn, id) }); i >= 0 {
+		st.Next = st.OutOfDate[i]
+	} else if len(st.OutOfDate) > 0 {
+		st.Next = st.OutOfDate[0]
+	}
+	for id, gates := range on {
+		gates = slices.DeleteFunc(gates, func(g string) bool { return !slices.Contains(st.HandIn, g) || g == id })
+		if len(gates) > 0 && (green[id] || slices.Contains(st.Done, id) || id == st.Next) {
+			st.Provisional[id] = gates
+		}
+	}
 	return nil
+}
+
+// ProvisionalLine is the mark of work behind the gates handIn, which wait for the person, on one short line; "" for none. next
+// is the step that comes next: a gate there says it itself.
+func ProvisionalLine(handIn []string, next string) string {
+	ids := slices.DeleteFunc(slices.Clone(handIn), func(id string) bool { return id == next })
+	if len(ids) == 0 {
+		return ""
+	}
+	it := ids[0] + " waits"
+	if len(ids) > 1 {
+		it = strings.Join(ids, ", ") + " wait"
+	}
+	return "on a provisional gate: " + it + " for the yes of the person; se " + ids[0] + " says how"
+}
+
+// StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.
+func (st States) StandsOn(steps []Step, gate string) []string {
+	var out []string
+	for _, s := range steps {
+		if s.ID != gate && slices.Contains(st.Provisional[s.ID], gate) && slices.Contains(st.Done, s.ID) {
+			out = append(out, s.ID)
+		}
+	}
+	return out
 }
 
 // The states of a gate (PS5.1).
@@ -267,8 +367,8 @@ const (
 	GatePassed   = "passed"
 )
 
-// Gates gives the state of each gate, by its id: passed while the gate is green (its report has the verdict), open
-// while every step it reads from is green, else not ready. The Work queue owns the gate states (PS5.1, DEC W8).
+// Gates gives the state of each gate, by its id: passed while the
+// gate is green, open while every step it reads from is green, else not ready. The Work queue owns the gate states (PS5.1, DEC W8).
 func (st States) Gates(steps []Step) map[string]string {
 	out := map[string]string{}
 	for _, s := range steps {
@@ -313,7 +413,8 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 	return false, nil
 }
 
-// InputHash gives the input paths of step s (the owned paths of its input steps) and the hash of its inputs, the
+// InputHash gives the input paths of step s (the owned paths of its input steps, but for a gate, which gives an order and no content: its
+// next report changes no later chapter) and the hash of its inputs, the
 // value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
 // input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
 // are now, uncommitted edits included. The test command that the step runs is a line too, where no input holds it. A text counts with LF: Git may write its lines with CRLF on one machine only.
@@ -321,26 +422,44 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range steps {
-			if m.ID == in {
+			if m.ID == in && !m.Gate {
 				paths = append(paths, m.Owns...)
 			}
 		}
 	}
-	var lines []string
-	if s.DefHash != "" {
-		lines = append(lines, "definition "+s.DefHash)
+	lines, err := linesOf(paths, f)
+	for _, h := range s.Holds { // the test command stands in the output of an earlier step, which need not be an input
+		if err == nil && h.Tests != "" && OwnerOf(paths, strings.TrimSuffix(h.Command, "/")) == "" && !slices.Contains(paths, h.Command) {
+			var text string
+			text, err = textOf(f, h.Command)
+			lines = append(lines, "test command "+commandIn(line(text, "Test command")))
+		}
 	}
+	if s.DefHash != "" {
+		lines = append([]string{"definition " + s.DefHash}, lines...)
+	}
+	return paths, sum([]byte(strings.Join(lines, "\n"))), err
+}
+
+// OutputHash gives the hash of the output of the step s, the value of SE-Output, over the lines that InputHash has for them.
+func OutputHash(s Step, f sio.Files) (string, error) {
+	lines, err := linesOf(s.Owns, f)
+	return sum([]byte(strings.Join(lines, "\n"))), err
+}
+
+// linesOf gives the lines of the files at paths.
+func linesOf(paths []string, f sio.Files) (lines []string, err error) {
 	for _, p := range paths {
 		if strings.HasPrefix(p, "*") {
 			names, err := f.List(".")
 			if err != nil && !errors.Is(err, sio.ErrNotFound) {
-				return nil, "", err
+				return nil, err
 			}
 			for _, n := range names {
 				if OwnerOf([]string{p}, n) != "" {
 					got, err := walk(f, n)
 					if err != nil {
-						return nil, "", err
+						return nil, err
 					}
 					lines = append(lines, got...)
 				}
@@ -349,20 +468,11 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 		}
 		got, err := walk(f, strings.TrimSuffix(p, "/"))
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
 		lines = append(lines, got...)
 	}
-	for _, h := range s.Holds { // the test command stands in the output of an earlier step, which need not be an input
-		if h.Tests != "" && OwnerOf(paths, strings.TrimSuffix(h.Command, "/")) == "" && !slices.Contains(paths, h.Command) {
-			text, err := textOf(f, h.Command)
-			if err != nil {
-				return nil, "", err
-			}
-			lines = append(lines, "test command "+commandIn(line(text, "Test command")))
-		}
-	}
-	return paths, sum([]byte(strings.Join(lines, "\n"))), nil
+	return lines, nil
 }
 
 // walk gives the lines of the files at p (a folder: each file below it).

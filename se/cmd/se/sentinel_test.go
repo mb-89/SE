@@ -40,20 +40,21 @@ func liveOn(t *testing.T, f sio.Files) (bridgehead.Bridge, *hub.Bus) {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
+	top := t.TempDir()
 	var follow func() error
+	words := newWords()
 	if f != nil {
 		var stop func()
-		follow, stop = startSettings(f, busHub{b}, c)
+		follow, stop = startSettings(f, busHub{b}, c, top, words)
 		t.Cleanup(stop)
 	}
-	top := t.TempDir()
 	if err := os.WriteFile(filepath.Join(top, "se.yaml"), []byte("project:\n  name: proj\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HOME": "/home/of-no-one"} // outside the temp folder
 	t.Cleanup(startSentinel(nil, env, top, busHub{b}, follow, nil))
-	return bridgehead.Bridge{Env: env, At: func(cwd string) (bridgehead.Place, bool) {
-		return bridgehead.Place{Hub: busHub{b}, Files: disk(nil, env, top)}, true
+	return bridgehead.Bridge{Env: env, Words: words, At: func(cwd string) (bridgehead.Place, bool) {
+		return bridgehead.Place{Top: top, Hub: busHub{b}, Files: disk(nil, env, top)}, true
 	}}, b
 }
 
@@ -201,7 +202,7 @@ func TestHookJudgesWrites(t *testing.T) {
 		{toolCall("Write", map[string]any{"file_path": "se.yaml", "content": "x"}), "settings.files"},
 		{toolCall("Edit", map[string]any{"file_path": "/etc/hosts"}), "files.outside"},
 		{bash("echo x > ~/x"), "files.outside"},
-		{bash("se config set a b"), "settings.agent-change"},
+		{bash("se hook prompt"), "settings.agent-change"},
 	} {
 		if d, reason, _ := decision(t, br.Route("claude", c.ev, noHeader)); d != "deny" || !strings.HasPrefix(reason, c.rule+": ") {
 			t.Errorf("%s: decision %q, reason %q; want a deny by %s", c.ev, d, reason, c.rule)

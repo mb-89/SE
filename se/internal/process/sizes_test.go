@@ -77,10 +77,10 @@ func TestSizesKnowEachOther(t *testing.T) {
 
 // write puts one text into each place that the holds of a step name.
 func write(f *files.Fake, holds []msg.Hold, text func(h msg.Hold) string) {
-	for _, h := range holds {
+	for n, h := range holds { // a folder can hold the answers to several
 		p := h.In
 		if strings.HasSuffix(p, "/") {
-			p += "out.md"
+			p += "out" + strings.Repeat("-more", n) + ".md"
 		}
 		_ = f.Seed(p, []byte(text(h)))
 	}
@@ -142,19 +142,21 @@ func TestEveryStepCanBeDone(t *testing.T) {
 }
 
 // F61.a and F61.c: the checks at load refuse a step that its gate preparation does not reach, a gate with another
-// input, a gate that owns more than its report, and a step that reads the preparation.
+// input, a gate that owns more than its report, and a step that reads the preparation. F61.d: they refuse a gate that asks for no verdict.
 func TestGateChecks(t *testing.T) {
 	const defs = `package model
 #Prep: #StepDef & {tags: {"gate-prep": true}}
 uses: [string]: tags: "chapter-1": true
 `
 	for name, c := range map[string]struct{ uses, want string }{
-		"good":             {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"]}`, ""},
-		"a step left out":  {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"]}`, "does not reach the gate preparation"},
-		"no preparation":   {`g: #Step & {kind: "gate", owns: ["ch1/gate/"]}`, "no gate preparation"},
-		"another input":    {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.1"], owns: ["ch1/gate/"]}`, "the one input"},
-		"owns too much":    {`"1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/"]}`, "owns only its report"},
+		"good":             {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, ""},
+		"a step left out":  {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "does not reach the gate preparation"},
+		"no preparation":   {`g: #Step & {kind: "gate", owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "no gate preparation"},
+		"another input":    {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.1"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/", verdict: true}]}`, "the one input"},
+		"owns too much":    {`"1.2": #Prep & {}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/"], holds: [{in: "ch1/", verdict: true}]}`, "owns only its report"},
 		"reads the handed": {`"1.1": #Step & {inputs: ["1.2"], owns: ["ch1/a/"]}, "1.2": #Prep & {}`, "only the gate takes"},
+		"no verdict":       {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/gate/"}]}`, "asks for no verdict in its report"},
+		"another file":     {`"1.1": #Step & {owns: ["ch1/a/"]}, "1.2": #Prep & {inputs: ["1.1"]}, g: #Step & {kind: "gate", inputs: ["1.2"], owns: ["ch1/gate/"], holds: [{in: "ch1/a/", verdict: true}]}`, "asks for no verdict in its report"},
 	} {
 		_, fs := Load(fstest.MapFS{"p.cue": {Data: []byte(defs + "uses: {" + c.uses + "}\n")}})
 		var all string
@@ -164,6 +166,16 @@ uses: [string]: tags: "chapter-1": true
 		if c.want == "" && all != "" || !strings.Contains(all, c.want) {
 			t.Errorf("%s: findings %q, want %q", name, all, c.want)
 		}
+	}
+}
+
+// serves: F61.h
+// An agent folds or removes nothing of a chapter by itself: the note of the gate preparation tells it to ask the person first.
+func TestThePreparationAsksBeforeItRemoves(t *testing.T) {
+	r, _ := InstalledGuidance(Full)
+	u, ok := r.Use("3.5")
+	if !ok || len(u.Notes) != 1 || !strings.Contains(u.Notes[0].Text, "Ask the person before you fold or remove something, and wait for their yes.") {
+		t.Errorf("the notes of 3.5: %+v", u.Notes)
 	}
 }
 
@@ -187,11 +199,93 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 				t.Errorf("%s: the brief leaks %s", gate, p)
 			}
 		}
+		if gate == "gate-7" && (!slices.Contains(b.Paths, "go.mod") || !slices.Contains(b.Paths, "*.py")) {
+			t.Errorf("%s: the brief leaves out the files at the top: %v", gate, b.Paths)
+		}
 		if len(b.Method) != 8 || !strings.HasPrefix(b.Method[0].Name, "round 1") || !strings.HasPrefix(b.Method[7].Name, "round 8") {
 			t.Errorf("%s: the method is %d notes, want the eight rounds in order", gate, len(b.Method))
 		}
 	}
+	text := func(use, note string) string {
+		u, _ := r.Use(use)
+		for _, n := range u.Notes {
+			if n.Name == note {
+				return n.Text
+			}
+		}
+		return ""
+	}
+	prep := text("6.9", "gate preparation") // what the reviewer needs from another chapter stands in the preparation
+	for _, w := range []string{"section Handover", "goals", "value\n   propositions", "earlier chapters ask", "open point of the last review"} {
+		if !strings.Contains(prep, w) {
+			t.Errorf("the note of the gate preparation does not ask for %q", w)
+		}
+	}
+	for _, n := range []string{"round 2 verify", "round 4 goals and traces"} {
+		if !strings.Contains(text("gate-6", n), "The section Handover of the gate preparation lists") {
+			t.Errorf("%s does not say where the reviewer reads what is not in the chapter", n)
+		}
+	}
 	if _, err := BriefOf(r, "1.1"); err == nil {
 		t.Error("a step gets a brief")
+	}
+}
+
+// The last look at the full process needs a result for each quality requirement, as for each function, where the project has
+// one. The words are those of the installed process.
+func TestTheLastLookAsksForEachQuality(t *testing.T) {
+	var holds []msg.Hold
+	for _, u := range usesOfSize(t, Full) {
+		if u.ID == "7.3" {
+			holds = u.Holds
+		}
+	}
+	const (
+		f1   = "- F1: It works. Result: pass. Seen: run on three photos, and one pair came out.\n"
+		q1   = "- Q1: The start. Result: pass. Seen: 0.4 seconds in ten starts, and it asks for 1.\n"
+		open = "- Q1: The start. Result: open. Seen: I timed it here; the person times it on their own phone.\n"
+		need = "- Q1: It starts in 1 second. Check: time it.\n"
+		two  = need + "- Q2: It uses 10 MB. Check: watch it.\n"
+	)
+	for name, c := range map[string]struct{ q, out, want string }{
+		"no quality requirement":            {"", f1, ""},
+		"a step that was left out":          {"Skipped: a small tool, with no numbers yet.\n", f1, ""},
+		"one in the backlog":                {"- Q1: Backlogged: it starts in 1 second. Check: time it.\n", f1, ""},
+		"both in one file":                  {need, f1 + q1, ""},
+		"the quality first":                 {need, q1 + f1, ""},
+		"one that waits for the person":     {need, f1 + open, ""},
+		"no result":                         {need, f1, `has no result of its own for Q1 of ch3/quality-requirements/; write a line such as "- Q1: ..."`},
+		"a line that skips it":              {need, f1 + "\nSkipped: there was no time to measure it.\n", `"- Q1: ..."`},
+		"one of two":                        {two, f1 + q1, "has no result of its own for Q2 of"},
+		"a word about it in another result": {two, f1 + "- Q2: The memory. Result: pass. Seen: 4 MB in ten starts, more than Q1 asks.\n", "has no result of its own for Q1 of"},
+		"the result of F1 stands at Q1":     {need, "- F1: It works.\n" + q1, `F1 of ch7/output-and-merge/ has no "Result: pass"`},
+		"the result of Q1 stands at F1":     {need, "- Q1: The start.\n" + f1, `Q1 of ch7/output-and-merge/ has no "Result: pass"`},
+		"every result is open":              {need, strings.Replace(f1, "pass", "open", 1) + open, "has only open results"},
+		"left out, with ideas for later":    {"Skipped: no numbers yet; ideas for later:\n- Q1: it is quick\n", f1, ""},
+		"a backlogged one is named":         {need + "- Q2: Backlogged: it uses 10 MB.\n", f1 + q1 + "- Q2: Backlogged, not measured in this version.\n", ""},
+		"every function is open":            {need, strings.Replace(f1, "pass", "open", 1) + q1, "has only open results"},
+		"every quality is open":             {need, f1 + open, ""},
+		"a line of F1 begins with Q1":       {need, "- F1: It finds the pairs within the time that\n  Q1 asks for. Result: pass. Seen: run on three photos, and one pair came out.\n" + q1, ""},
+		"a line of F1 begins with a date":   {"", "- F1: It finds the pairs since\n  Q3 2026. Result: pass. Seen: run on three photos, and one pair came out.\n", ""},
+		"a point of F1 names Q1":            {need, "- F1: It works.\n  - Q1 was timed in the same run.\n  - Result: pass\n  - Seen: run on three photos, and one pair came out.\n" + q1, ""},
+		"the result of F1 names Q1":         {need, f1 + "- F1: the speed, as\n  Q1 asks. Result: pass. Seen: run on three photos, fast.\n", "has no result of its own for Q1"},
+		"headings with points":              {need, "### **Q1** The start\n- Result: pass\n- Seen: 0.4 seconds in ten starts, and it asks for 1.\n\n### F1 Pairs\n- Result: pass\n- Seen: run on three photos, and one pair came out.\n", ""},
+		"one point for two":                 {two, f1 + "- Q1, Q2: The start. Result: pass. Seen: 0.4 seconds in ten starts, with 4 MB.\n", "has no result of its own for Q2"},
+		"a result that fails":               {need, f1 + strings.Replace(q1, "pass", "fail", 1), "Q1 of ch7/output-and-merge/ failed"},
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("ch3/functional-requirements/a.md", []byte("- F1: It finds pairs. From: UC1. Check: three photos give one pair.\n"))
+		if c.q != "" {
+			_ = f.Seed("ch3/quality-requirements/a.md", []byte(c.q))
+		}
+		_ = f.Seed("ch7/output-and-merge/a.md", []byte(c.out))
+		got, err := state.Missing(holds, f)
+		all := strings.Join(got, "\n")
+		if err != nil || c.want == "" && all != "" || !strings.Contains(all, c.want) {
+			t.Errorf("%s: %q; want %q (%v)", name, all, c.want, err)
+		}
+	}
+	if a := state.Asks(holds[1]); !strings.HasPrefix(a, `for each Q<number> of ch3/quality-requirements/ that is not in the backlog: items "- Q1: ...`) {
+		t.Errorf("the ask: %q", a)
 	}
 }

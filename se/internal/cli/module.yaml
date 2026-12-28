@@ -123,6 +123,12 @@ errors:
     remedy: check that the temp folder of your machine has room, then run se showcase again
     level: error
     fixed: the command stopped here, and nothing after it ran
+  - id: cli-017
+    name: cli.project.which
+    description: You are in a folder above several projects, and the command is for one of them. SE does not know which.
+    remedy: go into the folder of the project first, as the line shows
+    level: error
+    fixed: the request lacks what SE needs to do it
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -141,6 +147,7 @@ ports:
   next: {port: call request answer, name: next/get}
   cfg-get: {port: call request settings, name: cfg/get}
   cfg-set: {port: call request settings, name: cfg/set}
+  cfg-undo: {port: call request answer, name: cfg/undo}
   push: {port: call request verdict, name: push/package}
   help: {port: call request answer, name: help/ask}
   new: {port: call request answer, name: project/new}

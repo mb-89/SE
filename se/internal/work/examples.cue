@@ -96,7 +96,7 @@ package msg
 }
 
 #requests: "work/bless": {
-	actions:  ["press \"Bless\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\""]
+	actions:  ["press \"Bless\"", "keep each switch at its proposal", "press \"Bless input\"", "on the architecture, press \"Bless\"", "on the issue of gate"]
 	examples: "the design input of WP-12": {
 		from: {story: "story-10-bless-a-work-item", line: "WP-12: keep each switch at its proposal, then press \"Bless\""}
 		given: "steps/resolved": #Fixture & {fixture: "step/plan-with-wp-12-input-waiting.yaml"}
@@ -124,6 +124,12 @@ package msg
 		acts: true
 		answer: allow: true
 		writes: "work/packages": [string]: state: "planned"
+	}
+	examples: "gate 6": {
+		from: {story: "story-12-run-the-build-in-streams", line: "cockpit: on the issue of gate 6, press \"Bless\""}
+		ask:  {args: {part: "gate", hashes: "gate-6": "9a7e"}, actor: "person", proof: "page button"}
+		acts: true
+		answer: allow: true
 	}
 	examples: "the inputs of WP-15 to WP-19": {
 		from: {story: "story-11-build-your-product-on-two-fronts", line: "cockpit: on WP-15 to WP-19, press \"Bless input\""}

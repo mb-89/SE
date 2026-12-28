@@ -54,7 +54,7 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 		if s, ok := m.(*msg.Step); ok && s.ID == step {
 			in["found"] = true
 			in["guidance"], in["tools"] = nonNil(s.Guidance), nonNil(s.Tools)
-			in["do"], in["way"] = wstate.Do(s.ID, s.Name, s.Owns, s.Holds), nonNil(msg.WayLines(s.Model))
+			in["do"], in["way"] = wstate.Do(s.ID, s.Name, s.Owns, s.Holds, s.Form), nonNil(msg.WayLines(s.Model))
 			if s.Texts != nil {
 				in["texts"] = s.Texts
 			}

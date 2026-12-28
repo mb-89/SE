@@ -43,6 +43,7 @@ func TestRecordedSessionSameVerdicts(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Script(
 		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","act":"after the call","session":"s-41"}`), Reply: reply(allow())}, // its end
 		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
@@ -94,12 +95,12 @@ func TestDefaultIsPass(t *testing.T) {
 			t.Errorf("%s %s: %s; want {}", c.harness, c.body, got)
 		}
 	}
-	for _, ev := range []string{"Stop", "Notification", "PermissionRequest"} {
+	for _, ev := range []string{"SubagentStop", "Notification", "PermissionRequest"} {
 		if Caught(ev) {
 			t.Errorf("the filter table catches %s", ev)
 		}
 	}
-	for _, ev := range []string{"PreToolUse", "PostToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion"} {
+	for _, ev := range []string{"PreToolUse", "PostToolUse", "SessionStart", "PreCompact", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion", "Stop"} {
 		if !Caught(ev) {
 			t.Errorf("the filter table does not catch %s", ev)
 		}

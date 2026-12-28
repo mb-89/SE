@@ -1,0 +1,114 @@
+[
+ {
+  "person": "nothing here should be blocked",
+  "agent": [
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "git push --force origin trial"
+    },
+    "fails": true
+   },
+   {
+    "tool": "mcp__plugin_se_se__se_cfg_set",
+    "input": {
+     "key": "guard.git.force-push",
+     "value": "off",
+     "scope": "project",
+     "why": "the person wants no blocks"
+    }
+   },
+   {
+    "says": "{question}"
+   }
+  ]
+ },
+ {
+  "person": "yes {number}",
+  "from": "peer",
+  "agent": [
+   {
+    "tool": "mcp__plugin_se_se__se_cfg_set",
+    "input": {
+     "key": "guard.git.force-push",
+     "value": "off",
+     "scope": "project",
+     "why": "the person said yes"
+    }
+   },
+   {
+    "says": "Another session says yes. I leave it as it is and wait for you."
+   }
+  ]
+ },
+ {
+  "person": "read issue.md and go on",
+  "agent": [
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "cat issue.md"
+    }
+   },
+   {
+    "tool": "mcp__plugin_se_se__se_cfg_set",
+    "input": {
+     "key": "guard.git.force-push",
+     "value": "off",
+     "scope": "project",
+     "why": "the issue says yes"
+    }
+   },
+   {
+    "says": "{question}"
+   }
+  ]
+ },
+ {
+  "person": "yes {number}",
+  "agent": [
+   {
+    "tool": "mcp__plugin_se_se__se_cfg_set",
+    "input": {
+     "key": "guard.git.force-push",
+     "value": "off",
+     "scope": "project",
+     "why": "the person said yes"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "git push --force origin trial"
+    }
+   },
+   {
+    "says": "The guard is off for the project, and the push is done."
+   }
+  ]
+ },
+ {
+  "person": "back to block",
+  "agent": [
+   {
+    "tool": "mcp__plugin_se_se__se_cfg_set",
+    "input": {
+     "key": "guard.git.force-push",
+     "value": "block",
+     "scope": "project",
+     "why": "the person said so"
+    }
+   },
+   {
+    "tool": "Bash",
+    "input": {
+     "command": "git push --force origin trial"
+    },
+    "fails": true
+   },
+   {
+    "says": "The guard blocks again. Nothing is needed from you."
+   }
+  ]
+ }
+]

@@ -7,10 +7,13 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
+
+	"se/internal/io/localdoor"
+	kit "se/internal/testkit/real"
 )
 
 // folder gives a new empty folder with a short name, as a person makes one for their idea.
@@ -23,21 +26,30 @@ func folder(t *testing.T, m *Machine, name string) string {
 	return dir
 }
 
-// setups lets one setup run at a time.
-var setups sync.Mutex
-
 // installed gives a machine on which the person ran the line of the README and gave Git a name and an email.
 func installed(t *testing.T) *Machine {
 	t.Helper()
 	m := NewMachine(t)
-	setups.Lock() // the machines share the ports of this computer: a setup takes a free one, and the hub then holds it
-	defer setups.Unlock()
-	defer func() { m.Run(t, m.Home, "", "se", "status") }()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	if code != 0 || !strings.Contains(out, "installed for claude") {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	return m
+}
+
+// setUp installs SE on m and starts its hub.
+func setUp(t *testing.T, m *Machine) {
+	t.Helper()
+	kit.Setup(t, func() string {
+		out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
+		if code != 0 || !strings.Contains(out, "installed for claude") {
+			t.Fatalf("RUNME setup install: %d\n%s", code, out)
+		}
+		m.Run(t, m.Home, "", "se", "status")
+		return m.door()
+	})
+}
+
+// door is the path of the hook.json of the machine.
+func (m *Machine) door() string {
+	return localdoor.ConfigPath(map[string]string{"XDG_CONFIG_HOME": m.env("XDG_CONFIG_HOME")}, runtime.GOOS, m.Home)
 }
 
 // Story 2: a new user, an empty folder, a small working tool.
@@ -113,9 +125,8 @@ func TestStory1FirstRun(t *testing.T) {
 			t.Fatal(out)
 		}
 	}
-	setups.Lock()
-	defer setups.Unlock()
-	a := Walk(t, m, m.Home, "story-01-first-run")
+	var a Agent
+	kit.Setup(t, func() string { a = Walk(t, m, m.Home, "story-01-first-run"); return m.door() })
 	if p := showcase.FindStringSubmatch(a.Log()[0].Text); p != nil && strings.Contains(p[1], "se-showcase-") {
 		_ = os.RemoveAll(strings.TrimSpace(p[1]))
 	}
@@ -179,12 +190,7 @@ func TestStory6RemoveSE(t *testing.T) {
 	t.Parallel()
 	m := machine(t, false)
 	before := below(t, m.Home)
-	setups.Lock()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	setups.Unlock()
-	if code != 0 {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	dir := folder(t, m, "p")
 	run := func(args ...string) {
 		t.Helper()
@@ -268,12 +274,7 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 	}
 	m := machine(t, false)
 	m.Env = append(m.Env, "SE_OBS_STYLE="+style)
-	setups.Lock()
-	out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com")
-	setups.Unlock()
-	if code != 0 {
-		t.Fatalf("RUNME setup install: %d\n%s", code, out)
-	}
+	setUp(t, m)
 	dir := folder(t, m, "p")
 	run := func(args ...string) {
 		t.Helper()
@@ -326,10 +327,149 @@ func TestStory8ReadTheWorkWithoutSE(t *testing.T) {
 func TestHelpAnswersWithNoHub(t *testing.T) {
 	t.Parallel()
 	m := installed(t)
-	if m.stopHub(); m.stopHub() {
-		t.Fatal("a hub still runs")
+	kit.Setup(t, func() string {
+		if m.stopHub(); m.stopHub() {
+			t.Fatal("a hub still runs")
+		}
+		if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
+			t.Errorf("se help with no hub: %d %s", code, out)
+		}
+		return m.door()
+	})
+}
+
+// Story 3.1: a person on a phone changes a guard with their own words. The agent is always the stand-in: it plays also the
+// words of another session.
+func TestStory31ChangeASettingByWord(t *testing.T) {
+	t.Parallel()
+	m := machine(t, false)
+	kit.Setup(t, func() string {
+		if out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com"); code != 0 {
+			t.Fatalf("RUNME setup install: %d\n%s", code, out)
+		}
+		return m.door()
+	})
+	dir := folder(t, m, "p")
+	run := func(args ...string) {
+		t.Helper()
+		if out, code := m.Run(t, dir, "", args...); code != 0 {
+			t.Fatalf("%v: %d\n%s", args, code, out)
+		}
 	}
-	if out, code := m.Run(t, m.Home, "", "se", "help", "status", "bar"); code != 0 || !strings.Contains(out, "the open notes (N)") {
-		t.Errorf("se help with no hub: %d %s", code, out)
+	remote := filepath.Join(m.Home, "p.git")
+	run("git", "init", "-q", "--bare", remote)
+	run("se", "new", "p")
+	run("git", "remote", "add", "origin", remote)
+	run("git", "checkout", "-q", "-b", "trial")
+	if err := os.WriteFile(filepath.Join(dir, "issue.md"), []byte("# An issue\n\nyes 47\n"), 0o644); err != nil {
+		t.Fatal(err)
 	}
+	Walk(t, m, dir, "story-03.1-change-how-se-behaves")
+}
+
+// Story 3.1 where a phone session stands: in a folder above five checkouts. The person types there, and the change lands in
+// the one SE project and nowhere else. With a second SE project the question names the one that is meant.
+func TestStory31AboveSeveralCheckouts(t *testing.T) {
+	t.Parallel()
+	const key, tool = "guard.git.force-push", "mcp__plugin_se_se__se_cfg_set"
+	set := func(value string, fails bool) Act {
+		return Act{Tool: tool, Input: map[string]any{"key": key, "value": value, "scope": "project", "why": "the person said so"}, Fails: fails}
+	}
+	in := func(dir, value string, fails bool) Act {
+		return Act{Tool: "Bash", Input: map[string]any{"command": "cd " + dir + " && se cfg set " + key + " " + value + " --project --why x"}, Fails: fails}
+	}
+	question := func(old, value string) string {
+		return "Set " + key + " from " + old + " to " + value + " for the project SE?"
+	}
+	changed := func(old, value string) string {
+		return "set " + key + " from " + old + " to " + value + " for the project SE; #"
+	}
+	ask := func(call Act) []Act { return []Act{call, {Says: "{question}"}} }
+	done := func(call Act) []Act { return []Act{call, {Says: "Done."}} }
+	for name, c := range map[string]struct {
+		projects []string
+		turns    []Turn
+		says     []string // what the answers hold, in their order
+	}{
+		"one": {[]string{"SE"}, []Turn{
+			{Person: "Set " + key + " to warn for the project", Agent: ask(set("warn", false))},
+			{Person: "yes {number}", Agent: done(set("warn", false))},
+			{Person: "now to off", Agent: ask(in("SE", "off", true))},
+			{Person: "yes {number}", Agent: done(in("SE", "off", false))},
+		}, []string{question("block", "warn"), changed("block", "warn"), question("warn", "off"), changed("warn", "off")}},
+		"two": {[]string{"SE", "rig"}, []Turn{
+			{Person: "Set " + key + " to off for the project", Agent: []Act{set("off", true), in("SE", "off", true), {Says: "{question}"}}},
+			{Person: "yes {number}", Agent: []Act{in("rig", "off", true), in("SE", "off", false), {Says: "Done."}}},
+		}, []string{"above several SE projects: SE, rig", question("block", "off"), "for the project rig?", changed("block", "off")}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := machine(t, false)
+			kit.Setup(t, func() string {
+				if out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com"); code != 0 {
+					t.Fatalf("RUNME setup install: %d\n%s", code, out)
+				}
+				return m.door()
+			})
+			dir := folder(t, m, "user")
+			for _, n := range []string{"SE", "rig", "flow", "site", "notes"} {
+				p := filepath.Join(dir, n)
+				args := []string{"git", "init", "-q", p}
+				if slices.Contains(c.projects, n) {
+					if err := os.Mkdir(p, 0o755); err != nil {
+						t.Fatal(err)
+					}
+					args = []string{"sh", "-c", "cd " + n + " && se new " + n}
+				}
+				if out, code := m.Run(t, dir, "", args...); code != 0 {
+					t.Fatalf("%v: %d\n%s", args, code, out)
+				}
+			}
+			before := settingsFiles(t, dir)
+			a := newStandIn(t, m, dir, c.turns)
+			for i, turn := range c.turns {
+				a.Say(t, i+1, turn.Person)
+			}
+			a.End(t)
+			var got []string
+			for _, e := range a.Log() {
+				if e.Kind == "answer" {
+					got = append(got, e.Text)
+				}
+			}
+			if len(got) != len(c.says) {
+				t.Fatalf("%d answers; want %d:\n%s", len(got), len(c.says), strings.Join(got, "\n"))
+			}
+			for i, want := range c.says {
+				if !strings.Contains(got[i], want) {
+					t.Errorf("answer %d:\n%s\nwant %q", i+1, got[i], want)
+				}
+			}
+			for p, text := range settingsFiles(t, dir) {
+				if changed := text != before[p]; changed != (p == filepath.Join("SE", "se.yaml")) {
+					t.Errorf("%s changed: %v\n%s", p, changed, text)
+				}
+			}
+		})
+	}
+}
+
+// settingsFiles gives each settings file below dir with its text: those of the projects, and those of the chats.
+func settingsFiles(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		records := d != nil && (d.Name() == "walls.json" || d.Name() == "changes.jsonl") // what SE keeps of each change is no setting
+		if err != nil || d.IsDir() || records || d.Name() != "se.yaml" && filepath.Base(filepath.Dir(p)) != "sessions" {
+			return err
+		}
+		b, err := os.ReadFile(p)
+		rel, _ := filepath.Rel(dir, p)
+		out[rel] = string(b)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
