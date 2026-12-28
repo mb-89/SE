@@ -84,7 +84,8 @@ uses: {
 				"5. Give each its From, the use case or value it comes from, and its Check: the test that shows it.",
 				"6. The Check has an example: the input, and the output you expect. Name each UC and each V at least once: the program looks for them.", // not on the board
 				"7. Write also why it is there, and in which phase it applies: 3.1 marks the phases.",
-				"8. For each outside box write what crosses, which way, and which fixed standard holds. It is an item F too.",
+				"8. For each outside box write what crosses, which way, and which fixed standard holds.",
+				"   It is an item F like the others: the program knows no other letter for it.", // not on the board
 				"9. Before you add one, try to sharpen one that is there. A requirement that says nothing its source does not say is a tag.",
 				"10. Check both ways: each path, failure and value has a requirement, and each requirement has a source. IDs stay: never use one again.",
 			]
