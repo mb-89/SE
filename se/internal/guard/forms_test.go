@@ -93,7 +93,7 @@ func guarded() map[string][]string {
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
-		"settings.agent-change": {"se config set rule.x off"},
+		"settings.agent-change": {"se hook prompt"},
 		"files.outside":         {"cp a.txt /etc/hosts"},
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},
 		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},

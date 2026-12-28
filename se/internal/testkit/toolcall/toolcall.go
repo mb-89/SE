@@ -91,7 +91,7 @@ func (s *SE) Hook(t testing.TB, x sio.IO, event string) (code int, out, errs str
 	if err != nil {
 		t.Fatal(err)
 	}
-	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: s.elsewhere, Builtin: func() ([]*msg.Item, error) { return s.items, nil }}
+	owner := &settings.Service{Port: op, Files: x.Files, Elsewhere: s.elsewhere, Builtin: func() ([]*msg.Item, error) { return s.items, nil }, InRepo: func() bool { return state.InRepo(x.VCS) }}
 	stopOwner, err := owner.Serve(clk)
 	if err != nil {
 		t.Fatal(err)

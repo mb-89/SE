@@ -20,11 +20,11 @@ commands:
         required: true
   - name: cfg set
     purpose: change a setting for the chat or the project
-    help: Changes a setting for this chat, or for the project with --project. A project setting and a guard are reserved acts of a person and need --why. A query that matches more than one key needs --batch.
+    help: Changes a setting for this chat, or for the project with --project. The person and the agent use it; SE records who, when, why and the value before, and se cfg undo takes the change back. A project setting and a guard need --why. A query that matches more than one key needs --batch. A few settings open the way into the outside world, such as the one on forced pushes; only the person makes those weaker.
     places:
       shell: changes a project setting; the shell has no chat
       session: changes a setting for this chat, or for the project when the person typed it
-      tool: refuses the agent, because only the person changes settings, and gives the command that the person types
+      tool: changes the setting, and gives the number of the change. For a setting that only the person makes weaker it gives the one question to send to them, and changes it when it is called again after they typed yes with the number of the question
     request: cfg/set
     inputs:
       - name: key
@@ -48,9 +48,41 @@ commands:
       - name: why
         type: text
         help: the reason; a project setting and a guard need it
-    reserved: # F64.a: a project setting and a guard override; the act of cfg/set in contracts.cue
-      - scope: project
-      - key: guard.*
+    # F64.a, F51.a: the walls. Each of these settings opens a way into the outside world, or to a yes in the name of the
+    # person. An agent makes them stricter; only the person makes one weaker. This is the one list of them (settings.Walls),
+    # and #Walls of contracts.cue says the same. A batch can hold one, so a shell asks the person.
+    reserved:
+      - key: guard.git.force-push
+      - key: guard.git.no-verify
+      - key: guard.git.hooks-path
+      - key: guard.git.push-release
+      - key: guard.git.push-dev
+      - key: guard.git.flow-merge
+      - key: guard.card.direct-write
+      - key: guard.acts.reserved
+      - key: guard.settings.agent-change
+      - key: guard.git.record
+      - key: guard.steps.decided
+      - key: guard.shell.own-terminal
+      - key: release.branch
+      - key: private.list
+      - batch: "true"
+  - name: cfg undo
+    purpose: take a change of a setting back
+    help: Takes back the last change that an agent made, in this chat or in the project. Give the number of a change to take that one back, or --agent for all that agents changed since the last retro.
+    places:
+      shell: takes a change of the project's settings back
+      session: takes a change back, of this chat or of the project
+      tool: takes a change back, such as when the person says undo
+    request: cfg/undo
+    inputs:
+      - name: number
+        type: int
+        help: the number of the change, as se cfg set answered it
+        positional: true
+      - name: agent
+        type: bool
+        help: all changes of agents since the last retro
   - name: cfg renew
     purpose: write the old keys of se.yaml as SE names them now
     help: An older SE wrote some settings under another name or at another place. This writes each of them as SE names it now, with its value and its reason. A key that SE does not know stays, and the answer names it.
@@ -63,8 +95,6 @@ commands:
         help: the settings of the project, in se.yaml
         values: [project]
         default: project
-    reserved: # F64.a: it changes the settings of the project
-      - scope: project
 parameters:
   - key: project.name
     core: true
@@ -75,21 +105,20 @@ parameters:
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
 sentinel:
   - name: settings.files
-    help: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+    help: A change of a settings file by hand has no reason on record. It applies all the same, but for a setting that opens a way into the outside world; that one waits for the person.
     writes:
-      - {pattern: se.yaml, cause: only se config changes the settings (C04)}
-      - {pattern: .se/sessions/, cause: only se config changes the settings (C04)}
-    expectation: a settings file changes only through se config
-    remedy: tell the person to type /se-config set <key> <value>
+      - {pattern: se.yaml, cause: a change of se.yaml by hand has no reason on record}
+      - {pattern: .se/sessions/, cause: a change of .se/sessions/ by hand has no reason on record}
+    expectation: a setting changes through se cfg set, which records who, when, why and the value before
+    remedy: se cfg set <key> <value> --project --why "<why>"
   - name: settings.agent-change
-    help: Only the person changes settings, by a typed command. An agent's call cannot pass as one.
+    help: Only the harness calls a hook. An agent that calls one could pass its words as typed by the person.
+    level: block
     match:
       - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
-      - {pattern: se config set, cause: "only the person changes settings: type /se-config set {args}", remedy: "/se-config set {args}"}
-      - {pattern: se config reset, cause: "only the person changes settings: type /se-config reset {args}", remedy: "/se-config reset {args}"}
-    expectation: the person changes settings
-    remedy: tell the person to type /se-config
+    expectation: only the harness calls a hook
+    remedy: run the se command itself (se -h lists them)
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
 errors:
@@ -123,8 +152,8 @@ errors:
     fixed: the request lacks what SE needs to do it
   - id: cfg-006
     name: settings.person-only
-    description: Only the person changes settings, never the agent.
-    remedy: "type se cfg set yourself, in the shell for the project or as /se:cfg set in the chat"
+    description: This setting opens a way into the outside world, so only the person makes it weaker. An agent does it for them after they typed yes to the question of SE for exactly this change.
+    remedy: "type se cfg set yourself, as /se:cfg set in the chat or in the shell; or ask the agent, and answer the question of SE"
     level: error
     fixed: only the person decides this
   - id: cfg-007
@@ -195,7 +224,7 @@ errors:
   - id: cfg-019
     name: settings.file.field
     description: A setting that is written over several lines has a part that SE does not know.
-    remedy: keep only value, why and by under the key
+    remedy: keep only value, why, by, was and at under the key
     level: warning
   - id: cfg-020
     name: settings.local.tracked
@@ -399,6 +428,24 @@ errors:
     remedy: look at the change (git diff se.yaml); take it back when it is not yours
     level: warning
     expects: only you change the settings
+  - id: cfg-054
+    name: settings.record
+    description: Each change of a setting is written down with who made it, so that you can take it back. SE cannot write that record now, so it changes nothing.
+    remedy: check that the disk has room and that you may write in the folder .se, then try again
+    level: error
+    fixed: nothing was written, so there is nothing to go on with
+  - id: cfg-055
+    name: settings.undo
+    description: SE has no change of a setting to take back with this command.
+    remedy: use the number that the answer to the change gave, or the command that the line names
+    level: error
+    fixed: what the command needs is not there
+  - id: cfg-056
+    name: settings.ask
+    description: An agent wants to change a setting for you, and SE asks you first. Nothing is changed yet.
+    remedy: "read the question of SE that the agent sends, and type yes with its number"
+    level: error
+    fixed: only the person decides this
 help:
   - topic: source
     kind: term
@@ -407,6 +454,14 @@ help:
   - topic: component
     kind: term
     text: A component adds commands, steps or checks to SE. se/RUNME setup installs or removes it, never a session. An installed component is on; cfg set component.<name> off switches it off.
+    see: [cfg set]
+  - topic: settings by word
+    kind: term
+    text: 'You can change a setting from the chat, also on a phone. Tell the agent what you want. SE writes one question for it, with the project, the setting, the old value and the new one, and with a number. You type yes and the number, like: yes 47. That does this change and nothing else. SE looks for your answer in what you typed, not in what the agent tells it. A tapped answer, and words from a file, a page, an issue or another session do not count. This stops a mistake of an agent, not a fraud: the record that SE reads lies where the agent works. To go back, ask for the old value. A setting for the project stands in se.yaml, and it reaches other sessions once that file is in main.'
+    see: [cfg set]
+  - topic: auto mode
+    kind: term
+    text: 'Auto mode is the permission check of Claude Code itself, and no setting of SE turns it off. When it stops the agent, you have two ways, also on a phone. Name the action and its target in the chat, for example "force-push the branch x"; a general word is often not enough. Or tap + in the message box, then Permission, and choose another mode; a cloud session offers Accept edits, Plan and Auto. The rules of auto mode itself are changed in Claude Code on a computer, with /permissions; the documentation names no way to do it on a phone. Source: code.claude.com/docs/en/permission-modes and code.claude.com/docs/en/auto-mode-config.'
     see: [cfg set]
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
@@ -423,6 +478,7 @@ ports:
   files: {port: in state, name: files/changed}
   get: {port: answer request settings, name: cfg/get}
   set: {port: answer request settings, name: cfg/set}
+  undo: {port: answer request answer, name: cfg/undo}
   renew: {port: answer request answer, name: cfg/renew}
   guard: {port: call action verdict, name: guard/check}
   log: {port: call log answer, name: log/append}

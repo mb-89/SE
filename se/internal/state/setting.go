@@ -61,6 +61,7 @@ func choices(key string) []string {
 // Layers are the settings layers in force in one chat, read once for a call (C04; the E2 budget of a hook).
 type Layers struct {
 	schema Schema
+	agreed map[string]any // the walls with a value that the person agreed to (settings.Agreed)
 	ls     []layer
 	errs   []error // the layers that were skipped, one error each
 }
@@ -68,7 +69,7 @@ type Layers struct {
 // Read reads the layers in force in the chat: the chat layer beats the project layer (se.yaml) beats the default.
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing.
 func Read(x sio.IO, schema Schema, chat string) Layers {
-	in := Layers{schema: schema}
+	in := Layers{schema: schema, agreed: settings.Agreed(x.Files, chat)}
 	if p := settings.ChatFile(chat); p != "" {
 		in.add(read(x, "chat", p))
 	}
@@ -101,11 +102,17 @@ func (s Layers) Get(key string) (Value, error) {
 	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
 			v, err := s.schema.value(key, text, l.whys[key])
+			if yes, ok := s.agreed[key]; ok && err == nil && settings.Opens(yes, settings.Entry{Value: v, By: l.entries[key].By, At: l.entries[key].At, Why: l.entries[key].Why}, true) {
+				v = settings.AgreedValue(yes)
+			}
 			if err == nil {
 				return Value{v, l.scope}, errors.Join(errs...)
 			}
 			errs = append(errs, fmt.Errorf("%s: %w", l.path, err))
 		}
+	}
+	if yes, ok := s.agreed[key]; ok && settings.Opens(yes, settings.Entry{Value: def}, false) { // its entry is gone
+		return Value{settings.AgreedValue(yes), "project"}, errors.Join(errs...)
 	}
 	return Value{def, "default"}, errors.Join(errs...)
 }
@@ -211,6 +218,7 @@ func (s Schema) closest(name string) []string {
 type layer struct {
 	scope, path string
 	keys, whys  map[string]string
+	entries     map[string]settings.Entry
 	data        []byte
 }
 
@@ -240,6 +248,7 @@ func read(x sio.IO, scope, p string) (layer, error) {
 			delete(keys, k)
 		}
 	}
+	l.entries = entries
 	l.keys = keys
 	return l, nil
 }
@@ -285,7 +294,7 @@ func restore(x sio.IO, schema Schema, chat string) error {
 		}
 	}
 	for _, k := range slices.Sorted(maps.Keys(l.keys)) { // the file the keys make: one dotted key per line
-		if l.data, err = schema.set(l.data, k, l.keys[k], l.whys[k]); err != nil {
+		if l.data, err = schema.set(l.data, k, schema.node(k, l.keys[k], l.whys[k])); err != nil {
 			return err
 		}
 	}
@@ -441,20 +450,20 @@ func (s Schema) scalar(key, text string) *yaml.Node {
 func (s Schema) node(key, text, why string) *yaml.Node {
 	n := s.scalar(key, text)
 	if settings.IsGuard(key) && why != "" {
-		n = settings.Long(n, why)
+		n = settings.Marked(n, why, "person", nil, "")
 	}
 	return n
 }
 
-// set gives the settings file b with key set to text, at the top of the file.
-func (s Schema) set(b []byte, key, text, why string) ([]byte, error) {
-	return settings.SetKey(b, "", key, s.node(key, text, why))
+// set gives the settings file b with key set to v, at the top of the file.
+func (s Schema) set(b []byte, key string, v *yaml.Node) ([]byte, error) {
+	return settings.SetKey(b, "", key, v)
 }
 
 // setProject is set for se.yaml (MOD1.13): a module's key goes under its module; a key of the core, or one no module
 // declares, stays at the top.
-func (s Schema) setProject(b []byte, key, text, why string) ([]byte, error) {
-	return settings.SetKey(b, keyModules()[key], key, s.node(key, text, why))
+func (s Schema) setProject(b []byte, key string, v *yaml.Node) ([]byte, error) {
+	return settings.SetKey(b, keyModules()[key], key, v)
 }
 
 // keyModules gives the module of each key that a module of SE declares, from the manifests (MOD1.13): its

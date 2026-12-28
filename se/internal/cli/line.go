@@ -142,6 +142,10 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 			Proof: proof, Session: caller.Chat})
 		return err
 	})
+	if text, ok := AskLines(err); ok { // the exit code says that nothing is done, so that no command after it goes on
+		fmt.Fprintln(stdout, text)
+		return Refusal.exit(), true
+	}
 	if err != nil {
 		return refuse(stderr, err), true
 	}
@@ -563,6 +567,16 @@ func refuse(stderr io.Writer, err error) int {
 	return Refusal.exit()
 }
 
+// AskLines gives the text of a question that SE has for the person before it does what an agent asked: it is no refusal.
+// false: err is none.
+func AskLines(err error) (string, bool) {
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID == nil || r.ID.String() != errid.SettingsAsk.String() {
+		return "", false
+	}
+	return r.Cause + ". " + r.Remedy, true
+}
+
 // RefusedLine gives an error as the refusal line (resolve.RefusedLine).
 func RefusedLine(err error) string { return resolve.RefusedLine(err) }
 
@@ -879,14 +893,28 @@ func Show(m msg.Message) string {
 		}
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
-		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
+		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, strings.TrimSpace(a.Source+" "+a.Project))
 		if a.By != "" && a.By != a.Source { // a source as the setter: SE does not know who wrote the file
 			s += ", " + a.By
 		}
 		if a.Why != "" {
 			s += ": " + a.Why
 		}
-		return s + ")"
+		s += ")"
+		if a.Number > 0 { // a set: the change in one line, and how to go back
+			was, place := fmt.Sprint(a.Was), "this chat"
+			if a.Was == nil || was == "" {
+				was = "empty"
+			}
+			if a.Source == "project" {
+				place = strings.TrimSpace("the project " + a.Project)
+			}
+			s = fmt.Sprintf("set %s from %s to %v for %s; #%d; undo: se cfg undo %d", a.Key, was, a.Value, place, a.Number, a.Number)
+		}
+		if a.Note != "" {
+			s += "; " + a.Note
+		}
+		return s
 	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did
 		if a.Allow {
 			return cmp.Or(a.Reason, "done")

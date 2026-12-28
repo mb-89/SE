@@ -2,9 +2,9 @@
 
 Generated from the contracts that SE runs: `se/internal/msg/contracts.cue`, and the `examples.cue` and `module.yaml` of each module. Do not edit it: run `go run ./tests/contracts/write` in `se/`. A value has one writer and any number of readers; a request has any number of callers and one responder. Every message crosses the hub; no element names another. Each contract test runs in the element's own suite with the kit of MSG1, against the CUE contract of its name. No test needs judgement: each line below comes from a fixed rule per port direction (contract-language-research.md section 5).
 
-Check: 0 errors, 16 known errors, 7 warnings. 25 values, 47 requests, 15 types, 18 instances, 17 outside things.
+Check: 0 errors, 16 known errors, 7 warnings. 25 values, 48 requests, 15 types, 18 instances, 17 outside things.
 
-Counts: 115 examples, 25 error cases, 715 generated tests (175 responder, 268 caller, 54 writer, 218 reader), and 131 checks that are always on.
+Counts: 118 examples, 27 error cases, 728 generated tests (177 responder, 279 caller, 54 writer, 218 reader), and 133 checks that are always on.
 
 ## Check
 
@@ -77,8 +77,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `benchmark/history` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `cfg/get` | request | request → settings | settings | agent, pages, shell | 2 | 0 |
-| `cfg/renew` | request (act) | request → answer | settings | shell | 1 | 0 |
-| `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
+| `cfg/renew` | request | request → answer | settings | shell | 1 | 0 |
+| `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 8 | 4 |
+| `cfg/undo` | request | request → answer | settings | agent, shell | 1 | 1 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `checks/verdict` | request | request → verdict | checks | process, work | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
@@ -97,7 +98,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `findings/se` | value | finding | checks | agent, checks, pages, shell, work | 0 | 0 |
 | `findings/settings` | value | finding | settings | agent, checks, pages, shell, work | 0 | 0 |
 | `guard/check` | request | action → verdict | process | agent, checks, settings, shell, work | 2 | 2 |
-| `help/ask` | request | request → answer | help | agent, shell | 6 | 0 |
+| `help/ask` | request | request → answer | help | agent, shell | 7 | 0 |
 | `host/issues` | request | request → item | vc | learn, work | 3 | 1 |
 | `ids/take` | request | request → answer | vc | agent, shell | 1 | 1 |
 | `install/record` | value | item | install | agent, process, settings | 1 | 0 |
@@ -148,7 +149,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 106 tests
+### agent (Agent binding): 111 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -177,9 +178,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a guard off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a component off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the deadline": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Takes the answer of example "a project setting from an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a wall towards the outside, from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Passes on the refusal of error case "a project setting with no reason": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
+- `cfg/undo`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the last change of an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no change to take back": its cause, expectation and remedy reach the output unchanged (Q5)
 - `doc/create`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an agent creates the transport matrix": the fake responder gives it; the caller does not fail
@@ -216,6 +223,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "how does a step work": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what is DSM, in the chat": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "what Claude Code itself stops": the fake responder gives it; the caller does not fail
   - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
 - `ids/take`
@@ -424,7 +432,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Passes on the refusal of error case "the repository name is taken": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "the remote moved": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### shell (Command line): 88 tests
+### shell (Command line): 92 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -446,7 +454,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "every key": the fake responder gives it; the caller does not fail
 - `cfg/renew`
   - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
   - Takes the answer of example "no old key": the fake responder gives it; the caller does not fail
 - `cfg/set`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -458,9 +465,15 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a guard off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a component off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the deadline": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Takes the answer of example "a project setting from an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a wall towards the outside, from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Passes on the refusal of error case "a project setting with no reason": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
+- `cfg/undo`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the last change of an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no change to take back": its cause, expectation and remedy reach the output unchanged (Q5)
 - `checks/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a link to a file that is not there": the fake responder gives it; the caller does not fail
@@ -505,6 +518,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "how does a step work": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what is DSM, in the chat": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what is DSM, in the shell": the fake responder gives it; the caller does not fail
+  - Takes the answer of example "what Claude Code itself stops": the fake responder gives it; the caller does not fail
   - Takes the answer of example "gate has no exact entry": the fake responder gives it; the caller does not fail
   - Takes the answer of example "what do we do next": the fake responder gives it; the caller does not fail
 - `ids/take`
@@ -568,13 +582,14 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### help (Help): 14 tests
+### help (Help): 15 tests
 
 - `help/ask`
   - Answers example "the general help": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "how does a step work": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "what is DSM, in the chat": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "what is DSM, in the shell": the answer meets guarantee and the example; the calls are the scripted ones, in order
+  - Answers example "what Claude Code itself stops": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "gate has no exact entry": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Answers example "what do we do next": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
@@ -747,7 +762,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a session without artifact tools": the answer meets guarantee and the example; the calls are the scripted ones, in order
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 
-### pages (Pages): 101 tests
+### pages (Pages): 103 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -767,7 +782,9 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a guard off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a component off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the deadline": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Takes the answer of example "a project setting from an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a wall towards the outside, from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Passes on the refusal of error case "a project setting with no reason": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
 - `findings/*`
@@ -996,7 +1013,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "the newest commit": the fake responder gives it; the caller does not fail
   - Passes on the refusal of error case "a ref with no commit": its cause, expectation and remedy reach the output unchanged (Q5)
 
-### settings (Settings): 39 tests
+### settings (Settings): 40 tests
 
 - `cfg/get`
   - Answers example "one key": the answer meets guarantee and the example; the calls are the scripted ones, in order
@@ -1004,7 +1021,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `cfg/renew`
   - Answers example "no old key": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "no old key" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg renew`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `cfg/set`
   - Answers example "a chat setting": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
@@ -1014,14 +1030,17 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a guard off for the project": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
   - Answers example "a component off for the project": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
   - Answers example "the deadline": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
-  - Refuses error case "project scope from an agent": a refusal with Q5 that meets the case. Nothing is written
+  - Answers example "a project setting from an agent": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
+  - Refuses error case "a wall towards the outside, from an agent": a refusal with Q5 that meets the case. Nothing is written
+  - Refuses error case "a project setting with no reason": a refusal with Q5 that meets the case. Nothing is written
   - Refuses error case "two matches without --batch": a refusal with Q5 that meets the case. Nothing is written
   - Refuses error case "a chat setting from the shell": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses an agent (F64): example "a project setting from the shell" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
+  - Refuses an agent (F64): example "twelve chat settings in a batch" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "every guard off for the chat" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
-  - Refuses an agent (F64): example "a guard off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
-  - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
-  - Refuses an agent (F64): example "the deadline" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `cfg/undo`
+  - Answers example "the last change of an agent": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
+  - Refuses error case "no change to take back": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `files/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -1339,7 +1358,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Agent binding | Log | log/append |
 | Agent binding | Pages | pages/import, pages/open, pages/snapshot |
 | Agent binding | Process steps | guard/check, project/new |
-| Agent binding | Settings | cfg/get, cfg/set |
+| Agent binding | Settings | cfg/get, cfg/set, cfg/undo |
 | Agent binding | Version control | ids/take |
 | Agent binding | Work queue | next/get, push/package, session/events, session/start (answer) |
 | Benchmark | Agent binding | benchmark/advice, benchmark/history (answer), benchmark/run (answer), session/start |
@@ -1366,7 +1385,7 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Command line | Learn | notes/add, retro/run |
 | Command line | Pages | pages/import, pages/open, pages/snapshot |
 | Command line | Process steps | guard/check, project/new |
-| Command line | Settings | cfg/get, cfg/renew, cfg/set |
+| Command line | Settings | cfg/get, cfg/renew, cfg/set, cfg/undo |
 | Command line | Version control | ids/take |
 | Command line | Work queue | next/get, push/package |
 | Documents | Agent binding | doc/create (answer), doc/get (answer), doc/patch (answer), doc/render (answer) |
@@ -1441,9 +1460,9 @@ A row: a message goes from the first element to the second, as in 5.5. A request
 | Programs | Checks | programs/run (answer) |
 | Programs | Learn | programs/run (answer) |
 | Programs | Log | log/append |
-| Settings | Agent binding | cfg/get (answer), cfg/set (answer), findings/settings, settings/effective |
+| Settings | Agent binding | cfg/get (answer), cfg/set (answer), cfg/undo (answer), findings/settings, settings/effective |
 | Settings | Checks | findings/settings, settings/effective |
-| Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/set (answer), findings/settings |
+| Settings | Command line | cfg/get (answer), cfg/renew (answer), cfg/set (answer), cfg/undo (answer), findings/settings |
 | Settings | Help | settings/effective |
 | Settings | Hub | settings/effective |
 | Settings | Items | settings/effective |

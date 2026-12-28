@@ -212,6 +212,12 @@ type Settings struct {
 
 	Was any/* CUE top */ `json:"was,omitzero"`
 
+	Project string `json:"project,omitzero"`
+
+	Number int `json:"number,omitzero"`
+
+	Note string `json:"note,omitzero"`
+
 	Session string `json:"session,omitzero"`
 }
 
@@ -463,3 +469,7 @@ type Refusal struct {
 }
 
 type DocPath string
+
+// The settings that open a way into the outside world, or to a yes in the name of the person: reserved: of cfg set in the
+// manifest of the settings has the same list.
+type Walls string

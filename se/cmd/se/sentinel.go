@@ -12,16 +12,17 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
+	"se/internal/settings"
 	"se/internal/testsel"
 )
 
 // sentinel is the part of the daemon that starts the owner of the settings and then the sentinel (PS3.1), the
 // responder of guard/check, in each workspace the daemon opens (PS3.7). The program hands it to hub.Serve before the
 // local door; the hub names neither (DEC-U88). When MOD1's resolver starts the process module, that module starts the sentinel and this part goes.
-func sentinel(env map[string]string) hub.Part {
+func sentinel(env map[string]string, words *settings.Words) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		h.Each(func(top string, hb sio.Hub) func() {
-			follow, stopSettings := startSettings(disk(h.Memory, env, top), hb, clock.Real{})
+			follow, stopSettings := startSettings(disk(h.Memory, env, top), hb, clock.Real{}, top, words)
 			x := sync.OnceValue(func() sio.IO { return modules(top, env, new([]*vcs.Real), nil, h.Memory, time.Time{}) })
 			stop := startSentinel(h.Memory, env, top, hb, follow, func(rule, match string) string { return byHand(x, rule, match) })
 			return func() { stop(); stopSettings() }

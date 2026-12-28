@@ -121,6 +121,13 @@ func TestEveryStoryCommandAnswers(t *testing.T) {
 		}
 		t.Run(tool.Name, func(t *testing.T) {
 			x := hubWorld(t)
+			if tool.Name == "cfg undo" { // it needs a change of an agent
+				if err := x.Files.Update("se.yaml", "settings", func(b []byte) ([]byte, error) {
+					return append(b, "\nplan.deadline: {value: 2027-03-01, by: agent, at: \"2026-12-28T11:20:00Z\"}\n"...), nil
+				}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			daemon(t, x)
 			hostedAnswers(t, x, ms)
 			h := &sentHub{Hub: x.Hub}

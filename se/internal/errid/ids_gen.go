@@ -583,6 +583,8 @@ const (
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "cli-001"
+	// SettingsAsk: An agent wants to change a setting for you, and SE asks you first. Nothing is changed yet.
+	SettingsAsk known = "cfg-056"
 	// SettingsChanged: A settings file changed while a command of the agent ran. It can be your own change, so SE leaves it. The finding goes when the change is committed or taken back.
 	SettingsChanged known = "cfg-053"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.
@@ -645,10 +647,14 @@ const (
 	SettingsParamNoDefault known = "cfg-016"
 	// SettingsParamSchema: A module declares a setting whose rule for its values SE cannot read.
 	SettingsParamSchema known = "cfg-015"
-	// SettingsPersonOnly: Only the person changes settings, never the agent.
+	// SettingsPersonOnly: This setting opens a way into the outside world, so only the person makes it weaker. An agent does it for them after they typed yes to the question of SE for exactly this change.
 	SettingsPersonOnly known = "cfg-006"
 	// SettingsQuery: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
 	SettingsQuery known = "cfg-007"
+	// SettingsRecord: Each change of a setting is written down with who made it, so that you can take it back. SE cannot write that record now, so it changes nothing.
+	SettingsRecord known = "cfg-054"
+	// SettingsUndo: SE has no change of a setting to take back with this command.
+	SettingsUndo known = "cfg-055"
 	// SettingsValue: The setting does not take this value, so it has no effect.
 	SettingsValue known = "cfg-014"
 	// SetupBroken: SE's hooks and installed files must be in force, or its checks do not run.
@@ -1021,6 +1027,9 @@ func Errors() []Entry {
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsRecord, Name: "settings.record", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
+		{ID: SettingsUndo, Name: "settings.undo", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: SettingsAsk, Name: "settings.ask", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},

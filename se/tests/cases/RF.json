@@ -1518,7 +1518,7 @@
    "stderr_contains": [
     "se.yaml"
    ],
-   "remedy": "/se-config",
+   "remedy": "se cfg set",
    "unchanged": [
     ".se"
    ]
@@ -4101,6 +4101,7 @@
     "tests: "
    ],
    "unchanged": [
+    ".se/sessions/walls.json",
     ".se/op.log",
     "{hub}/findings/checks"
    ]

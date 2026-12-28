@@ -992,10 +992,13 @@ func TestChatIDAdded(t *testing.T) {
 			t.Errorf("%q: %q, want %q: %+v", line, got, want, a)
 		}
 	}
+	first := x
+	x = door(t, nil) // a level that stands there from the start; one that a hand makes weaker later waits for the person
 	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte(level("process", "git.push-dev", "warn")))
 	if got, a := sent("git push origin HEAD:main; se state"); got != "git push origin HEAD:main; se --chat c1 state" || len(a.Warnings) != 1 {
 		t.Errorf("at warn: %q %+v", got, a)
 	}
+	x = first
 	x.Files.(*files.Fake).Delete("se.yaml")
 	if got, a := sent("se config show"); got != "" {
 		t.Errorf("foreign: %+v", a)

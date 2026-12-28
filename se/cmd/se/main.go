@@ -208,7 +208,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
-				startSettings(disk(mem, env, top), b, clock.Real{})
+				startSettings(disk(mem, env, top), b, clock.Real{}, top, nil)
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range answerers() {
@@ -233,14 +233,15 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
+	words := newWords()
+	parts := []hub.Part{sentinel(env, words), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range answerers() {
 		parts = append(parts, answers(env, a))
 	}
 	x := installed(env)
 	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
-	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
+	parts = append(parts, localDoor(env, socket, above, words), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}

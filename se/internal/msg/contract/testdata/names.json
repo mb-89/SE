@@ -30,6 +30,11 @@
     "Type": "request",
     "Answers": "settings"
   },
+  "cfg/undo": {
+    "Kind": "request",
+    "Type": "request",
+    "Answers": "answer"
+  },
   "checks/run": {
     "Kind": "request",
     "Type": "request",

@@ -155,7 +155,7 @@ func writers(t *testing.T) []writer {
 			"path": "docs/findings/F1.md", "template": "finding", "fields": map[string]any{"state": "done"}}})
 		return err
 	})
-	add("se config set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x:   3   # three\nrule.chk-035.level: warning\n", config1("set", "rule.chk-035.level", "warning", "--project", "--reason", "r"))
+	add("se config set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x:   3   # three\nrule.chk-035.level: {value: warning, why: r, by: person, was: error, at: \"2026-12-23T10:00:00Z\"}\n", config1("set", "rule.chk-035.level", "warning", "--project", "--reason", "r"))
 	add("a setting set", "se.yaml", config, "learn.x:   3   # three\n", "learn.x: 4   # three\n", func(x sio.IO) error {
 		return x.Files.Update("se.yaml", settings.ModuleName, func(b []byte) ([]byte, error) {
 			return settings.SetKey(b, "", "learn.x", &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: "4"})

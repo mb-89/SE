@@ -434,7 +434,7 @@
  {
   "id": "CT.agent.cfg/set.8",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent cfg/set: Passes on the refusal of error case \"project scope from an agent\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "agent cfg/set: Takes the answer of example \"a project setting from an agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -458,7 +458,7 @@
  {
   "id": "CT.agent.cfg/set.9",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent cfg/set: Passes on the refusal of error case \"two matches without --batch\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "agent cfg/set: Passes on the refusal of error case \"a wall towards the outside, from an agent\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -482,7 +482,7 @@
  {
   "id": "CT.agent.cfg/set.10",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent cfg/set: Passes on the refusal of error case \"a chat setting from the shell\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "agent cfg/set: Passes on the refusal of error case \"a project setting with no reason\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -492,6 +492,102 @@
   "run": {
    "args": {
     "case": "CT.agent.cfg/set.10"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.cfg/set.11",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent cfg/set: Passes on the refusal of error case \"two matches without --batch\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.cfg/set.11"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.cfg/set.12",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent cfg/set: Passes on the refusal of error case \"a chat setting from the shell\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.cfg/set.12"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.cfg/undo.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent cfg/undo: Takes the answer of example \"the last change of an agent\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.cfg/undo.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.cfg/undo.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent cfg/undo: Passes on the refusal of error case \"no change to take back\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.cfg/undo.2"
    },
    "call": "pending"
   },
@@ -1058,7 +1154,7 @@
  {
   "id": "CT.agent.help/ask.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent help/ask: Takes the answer of example \"gate has no exact entry\": the fake responder gives it; the caller does not fail",
+  "text": "agent help/ask: Takes the answer of example \"what Claude Code itself stops\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -1082,7 +1178,7 @@
  {
   "id": "CT.agent.help/ask.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "agent help/ask: Takes the answer of example \"what do we do next\": the fake responder gives it; the caller does not fail",
+  "text": "agent help/ask: Takes the answer of example \"gate has no exact entry\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -1092,6 +1188,30 @@
   "run": {
    "args": {
     "case": "CT.agent.help/ask.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.agent.help/ask.7",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "agent help/ask: Takes the answer of example \"what do we do next\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.agent.help/ask.7"
    },
    "call": "pending"
   },
@@ -4418,30 +4538,6 @@
  {
   "id": "CT.shell.cfg/renew.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell cfg/renew: Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.shell.cfg/renew.1"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.shell.cfg/renew.2",
-  "source": "se/internal/msg/contracts.cue",
   "text": "shell cfg/renew: Takes the answer of example \"no old key\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
@@ -4451,7 +4547,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.shell.cfg/renew.2"
+    "case": "CT.shell.cfg/renew.1"
    },
    "call": "pending"
   },
@@ -4658,7 +4754,7 @@
  {
   "id": "CT.shell.cfg/set.9",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell cfg/set: Passes on the refusal of error case \"project scope from an agent\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "shell cfg/set: Takes the answer of example \"a project setting from an agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -4682,7 +4778,7 @@
  {
   "id": "CT.shell.cfg/set.10",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell cfg/set: Passes on the refusal of error case \"two matches without --batch\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "shell cfg/set: Passes on the refusal of error case \"a wall towards the outside, from an agent\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -4706,7 +4802,7 @@
  {
   "id": "CT.shell.cfg/set.11",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell cfg/set: Passes on the refusal of error case \"a chat setting from the shell\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "shell cfg/set: Passes on the refusal of error case \"a project setting with no reason\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -4716,6 +4812,102 @@
   "run": {
    "args": {
     "case": "CT.shell.cfg/set.11"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.cfg/set.12",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell cfg/set: Passes on the refusal of error case \"two matches without --batch\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.cfg/set.12"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.cfg/set.13",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell cfg/set: Passes on the refusal of error case \"a chat setting from the shell\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.cfg/set.13"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.cfg/undo.1",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell cfg/undo: Takes the answer of example \"the last change of an agent\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.cfg/undo.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.cfg/undo.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell cfg/undo: Passes on the refusal of error case \"no change to take back\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.cfg/undo.2"
    },
    "call": "pending"
   },
@@ -5378,7 +5570,7 @@
  {
   "id": "CT.shell.help/ask.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell help/ask: Takes the answer of example \"gate has no exact entry\": the fake responder gives it; the caller does not fail",
+  "text": "shell help/ask: Takes the answer of example \"what Claude Code itself stops\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -5402,7 +5594,7 @@
  {
   "id": "CT.shell.help/ask.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "shell help/ask: Takes the answer of example \"what do we do next\": the fake responder gives it; the caller does not fail",
+  "text": "shell help/ask: Takes the answer of example \"gate has no exact entry\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -5412,6 +5604,30 @@
   "run": {
    "args": {
     "case": "CT.shell.help/ask.6"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.shell.help/ask.7",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "shell help/ask: Takes the answer of example \"what do we do next\": the fake responder gives it; the caller does not fail",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.shell.help/ask.7"
    },
    "call": "pending"
   },
@@ -6362,7 +6578,7 @@
  {
   "id": "CT.help.help/ask.5",
   "source": "se/internal/msg/contracts.cue",
-  "text": "help help/ask: Answers example \"gate has no exact entry\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "help help/ask: Answers example \"what Claude Code itself stops\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -6386,7 +6602,7 @@
  {
   "id": "CT.help.help/ask.6",
   "source": "se/internal/msg/contracts.cue",
-  "text": "help help/ask: Answers example \"what do we do next\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
+  "text": "help help/ask: Answers example \"gate has no exact entry\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -6410,7 +6626,7 @@
  {
   "id": "CT.help.help/ask.7",
   "source": "se/internal/msg/contracts.cue",
-  "text": "help help/ask: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "help help/ask: Answers example \"what do we do next\": the answer meets guarantee and the example; the calls are the scripted ones, in order",
   "serves": [
    "Q11.b"
   ],
@@ -6420,6 +6636,30 @@
   "run": {
    "args": {
     "case": "CT.help.help/ask.7"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.help.help/ask.8",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "help help/ask: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.help.help/ask.8"
    },
    "call": "pending"
   },
@@ -9026,7 +9266,7 @@
  {
   "id": "CT.pages.cfg/set.9",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages cfg/set: Passes on the refusal of error case \"project scope from an agent\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "pages cfg/set: Takes the answer of example \"a project setting from an agent\": the fake responder gives it; the caller does not fail",
   "serves": [
    "Q11.b"
   ],
@@ -9050,7 +9290,7 @@
  {
   "id": "CT.pages.cfg/set.10",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages cfg/set: Passes on the refusal of error case \"two matches without --batch\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "pages cfg/set: Passes on the refusal of error case \"a wall towards the outside, from an agent\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -9074,7 +9314,7 @@
  {
   "id": "CT.pages.cfg/set.11",
   "source": "se/internal/msg/contracts.cue",
-  "text": "pages cfg/set: Passes on the refusal of error case \"a chat setting from the shell\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "text": "pages cfg/set: Passes on the refusal of error case \"a project setting with no reason\": its cause, expectation and remedy reach the output unchanged (Q5)",
   "serves": [
    "Q11.b"
   ],
@@ -9084,6 +9324,54 @@
   "run": {
    "args": {
     "case": "CT.pages.cfg/set.11"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.cfg/set.12",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages cfg/set: Passes on the refusal of error case \"two matches without --batch\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.cfg/set.12"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.pages.cfg/set.13",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "pages cfg/set: Passes on the refusal of error case \"a chat setting from the shell\": its cause, expectation and remedy reach the output unchanged (Q5)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.pages.cfg/set.13"
    },
    "call": "pending"
   },
@@ -12722,30 +13010,6 @@
  {
   "id": "CT.settings.cfg/renew.2",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/renew: Refuses an agent (F64): example \"no old key\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg renew`. Nothing is written",
-  "serves": [
-   "Q11.b"
-  ],
-  "level": "system",
-  "kind": "api",
-  "setup": [],
-  "run": {
-   "args": {
-    "case": "CT.settings.cfg/renew.2"
-   },
-   "call": "pending"
-  },
-  "want": {
-   "result": {
-    "written": true
-   }
-  },
-  "status": "ready",
-  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
- },
- {
-  "id": "CT.settings.cfg/renew.3",
-  "source": "se/internal/msg/contracts.cue",
   "text": "settings cfg/renew: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
   "serves": [
    "Q11.b"
@@ -12755,7 +13019,7 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.settings.cfg/renew.3"
+    "case": "CT.settings.cfg/renew.2"
    },
    "call": "pending"
   },
@@ -12938,7 +13202,7 @@
  {
   "id": "CT.settings.cfg/set.8",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"project scope from an agent\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "settings cfg/set: Answers example \"a project setting from an agent\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective",
   "serves": [
    "Q11.b"
   ],
@@ -12962,7 +13226,7 @@
  {
   "id": "CT.settings.cfg/set.9",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"two matches without --batch\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "settings cfg/set: Refuses error case \"a wall towards the outside, from an agent\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -12986,7 +13250,7 @@
  {
   "id": "CT.settings.cfg/set.10",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses error case \"a chat setting from the shell\": a refusal with Q5 that meets the case. Nothing is written",
+  "text": "settings cfg/set: Refuses error case \"a project setting with no reason\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -13010,7 +13274,7 @@
  {
   "id": "CT.settings.cfg/set.11",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"a project setting from the shell\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
+  "text": "settings cfg/set: Refuses error case \"two matches without --batch\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -13034,7 +13298,7 @@
  {
   "id": "CT.settings.cfg/set.12",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"every guard off for the chat\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
+  "text": "settings cfg/set: Refuses error case \"a chat setting from the shell\": a refusal with Q5 that meets the case. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -13058,7 +13322,7 @@
  {
   "id": "CT.settings.cfg/set.13",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"a guard off for the project\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
+  "text": "settings cfg/set: Refuses an agent (F64): example \"twelve chat settings in a batch\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -13082,7 +13346,7 @@
  {
   "id": "CT.settings.cfg/set.14",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"a component off for the project\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
+  "text": "settings cfg/set: Refuses an agent (F64): example \"every guard off for the chat\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
   "serves": [
    "Q11.b"
   ],
@@ -13106,7 +13370,7 @@
  {
   "id": "CT.settings.cfg/set.15",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses an agent (F64): example \"the deadline\" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written",
+  "text": "settings cfg/set: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
   "serves": [
    "Q11.b"
   ],
@@ -13128,9 +13392,9 @@
   "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
-  "id": "CT.settings.cfg/set.16",
+  "id": "CT.settings.cfg/undo.1",
   "source": "se/internal/msg/contracts.cue",
-  "text": "settings cfg/set: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "text": "settings cfg/undo: Answers example \"the last change of an agent\": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective",
   "serves": [
    "Q11.b"
   ],
@@ -13139,7 +13403,55 @@
   "setup": [],
   "run": {
    "args": {
-    "case": "CT.settings.cfg/set.16"
+    "case": "CT.settings.cfg/undo.1"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.cfg/undo.2",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings cfg/undo: Refuses error case \"no change to take back\": a refusal with Q5 that meets the case. Nothing is written",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.cfg/undo.2"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "CT.settings.cfg/undo.3",
+  "source": "se/internal/msg/contracts.cue",
+  "text": "settings cfg/undo: Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)",
+  "serves": [
+   "Q11.b"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "CT.settings.cfg/undo.3"
    },
    "call": "pending"
   },

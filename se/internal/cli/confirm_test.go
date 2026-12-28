@@ -18,7 +18,7 @@ import (
 func terminal(io.Reader) bool { return true }
 func piped(io.Reader) bool    { return false }
 
-var projectSetting = []string{"cfg", "set", "rule.chk-001.level", "warn", "--project", "--why", "old requirements"}
+var projectSetting = []string{"cfg", "set", "guard.git.force-push", "warn", "--project", "--why", "one person works here"} // a wall
 
 // Y2 (card): a reserved act asks y/N; y sends the proof shell prompt, anything else sends nothing. A session
 // setting asks nothing.
@@ -138,5 +138,23 @@ func TestAnAgentsShellCallIsTheAgents(t *testing.T) {
 	var sent msg.Request
 	if json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Actor != "agent" || sent.Session != "c-1" {
 		t.Errorf("sent %s; want the actor agent and the session c-1", h.Made()[0].Ask)
+	}
+}
+
+// A question of SE for the person is no refusal: the agent gets its text, and the exit code still says that nothing is
+// done. The shell call of an agent meets no y/N prompt, for the owner of the settings asks the person itself.
+func TestAQuestionForThePersonIsNoRefusal(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"id":"cfg-056","cause":"nothing is changed yet","expectation":"a yes",` +
+		`"remedy":"send it.\nSet it?"}}`)})
+	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Stdin: strings.NewReader(""), Terminal: piped,
+		Caller: func() sio.Caller { return sio.Caller{By: "agent", Chat: "c-1"} }}
+	code, out, errs := run(l, projectSetting...)
+	h.Done()
+	if code != 2 || out != "nothing is changed yet. send it.\nSet it?\n" || errs != "" {
+		t.Errorf("%d %q %q; want the question on standard output, and a code that stops the next command", code, out, errs)
+	}
+	if _, ok := cli.AskLines(io.EOF); ok {
+		t.Error("another error is a question")
 	}
 }

@@ -124,6 +124,7 @@ func TestTheHookTable(t *testing.T) {
 		"PostToolUseFailure":  {"Bash|PowerShell|Monitor|http " + url}, // a line that gives an error did its work all the same
 		"PreCompact":          {"|http " + url},
 		"SessionEnd":          {"|http " + url},
+		"Stop":                {"|http " + url}, // the last message of the agent, for settings by word
 	}
 	if !slices.Equal(slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want))) {
 		t.Fatalf("events %v; want %v", slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want)))

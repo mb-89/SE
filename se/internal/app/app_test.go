@@ -768,9 +768,15 @@ func TestChatOption(t *testing.T) {
 		!strings.Contains(out, "rule.chk-035.level = warning (chat") {
 		t.Fatalf("leading: %d %q %q", code, out, errs)
 	}
-	if code, _, errs := run(x, "", "--chat", "c9", "config", "set", "rule.x.on", "false"); code != 2 ||
+	if code, _, errs := run(x, "", "--chat", "c9", "config", "set", "guard.git.force-push", "off", "--reason", "r"); code != 2 ||
 		!strings.Contains(errs, "only the person") {
+		t.Fatalf("the agent opens a wall: %d %q", code, errs)
+	}
+	if code, _, errs := run(x, "", "--chat", "c9", "config", "set", "rule.chk-035.level", "info"); code != 0 {
 		t.Fatalf("the agent's set: %d %q", code, errs)
+	}
+	if b, _ := tree.Read(".se/sessions/c9.yaml"); !strings.Contains(string(b), "value: info, by: agent, was: warning,") {
+		t.Fatalf("the chat has %q", b)
 	}
 	if code, _, errs := run(x, "", "config", "show", "--chat", "c9"); code != 2 || !strings.Contains(errs, "se --chat c9 config") {
 		t.Fatalf("after the command: %d %q", code, errs)

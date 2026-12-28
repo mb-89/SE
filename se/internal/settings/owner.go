@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -61,15 +62,32 @@ func ChatFile(chat string) string {
 	return chats + chat + ".yaml"
 }
 
-// Service is the owner: it writes settings/effective of one workspace and answers cfg/get and cfg/set there.
+// Service is the owner: it writes settings/effective of one workspace and answers cfg/get, cfg/set and cfg/undo there.
 type Service struct {
 	Port  sio.HubPort
 	Files sio.Files
 	// Elsewhere says that a key has a reader of se.yaml of its own, so it is no unknown key. nil: none has.
 	Elsewhere func(key string) bool
+	// Words holds what the person typed in each chat. An agent's set applies only when they ask for exactly it. nil: no
+	// set of an agent applies.
+	Words *Words
+	// InRepo says whether the project lies in a repository; nil: it does. In none SE keeps no record: it writes nothing there (C13).
+	InRepo func() bool
+	// Top is the real top folder of the project, for the words of a person.
+	Top string
 
-	mu   sync.Mutex
-	last string // the files of the last write; "" writes at the next look
+	mu    sync.Mutex
+	last  string                     // the files of the last write; "" writes at the next look
+	seen  map[string]map[string]seen // the values of each settings file at the last look; none yet for one that is missing
+	clock sio.Clock                  // the time of a record
+
+	changing sync.Mutex // one change at a time: what a command looked at holds until it wrote
+
+	wallsOnce sync.Once
+	walls     []string // Walls, once
+
+	yesMu sync.Mutex
+	yes   yeses // the values of the walls with a yes; nil: not read yet
 
 	once   sync.Once // the manifests built into se (builtin)
 	own    []*msg.Item
@@ -85,6 +103,9 @@ type layers struct {
 	project map[string]Entry
 	chats   map[string][]Override
 	probs   []*msg.Refusal
+	held    map[string]map[string]any // the walls that wait, by place ("" the project) and key, with the value that holds (walls.go)
+	wanted  []waiting
+	next    yeses
 }
 
 // Serve writes the value, answers cfg/get and cfg/set, and follows the files until stop: a look after each word of a
@@ -98,12 +119,13 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
+	o.clock = c
 	next := pace(o.Follow())
 	renew := func(r *msg.Request) ([]msg.Message, error) {
 		a, err := o.renew(r)
 		return []msg.Message{a}, err
 	}
-	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, RenewName: renew} {
+	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, UndoName: o.undo, RenewName: renew} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -174,9 +196,18 @@ func (o *Service) Follow() error {
 	if now == o.last {
 		return nil
 	}
+	kept := o.InRepo == nil || o.InRepo()
+	if kept {
+		o.notice(files)
+	}
 	l, err := o.layers(files)
 	if err != nil {
 		return err
+	}
+	if len(files) > 0 && kept {
+		o.yesMu.Lock()
+		o.keep(&l)
+		o.yesMu.Unlock()
 	}
 	ss, probs := l.effective()
 	ms := make([]msg.Message, len(ss))
@@ -288,16 +319,34 @@ func (o *Service) layers(files []file) (layers, error) {
 			if f.chat == "" {
 				l.project[k] = e
 			} else {
-				l.chats[f.chat] = append(l.chats[f.chat], Override{Key: k, Value: e.Value, By: e.By, Why: e.Why})
+				l.chats[f.chat] = append(l.chats[f.chat], Override{Key: k, Value: e.Value, By: e.By, Why: e.Why, At: e.At})
 			}
 		}
+	}
+	if len(files) > 0 {
+		o.hold(&l)
 	}
 	return l, nil
 }
 
 // in gives the settings in force in the chat; "" is the project with no chat.
 func (l layers) in(chat string) ([]*msg.Settings, []*msg.Refusal) {
-	return Resolve(l.params, l.es, l.project, l.chats[chat])
+	ss, probs := Resolve(l.params, l.es, maps.Clone(l.project), l.chats[chat])
+	for _, s := range ss {
+		v, ok := l.held[chat][s.Key]
+		source := FromSession
+		if !ok && s.Source != FromSession {
+			v, ok = l.held[""][s.Key]
+			source = FromProject
+		}
+		if chat == "" {
+			source = FromProject
+		}
+		if ok {
+			s.Value, s.Source, s.By, s.Why = v, source, "se", "a weaker value waits for the person"
+		}
+	}
+	return ss, probs
 }
 
 // effective gives settings/effective and the values that are not in force: the settings of the project, then the values
@@ -305,8 +354,28 @@ func (l layers) in(chat string) ([]*msg.Settings, []*msg.Refusal) {
 func (l layers) effective() ([]*msg.Settings, []*msg.Refusal) {
 	out, probs := l.in("")
 	probs = append(slices.Clone(l.probs), probs...)
+	for _, w := range l.wanted {
+		if w.place == "" || l.chats[w.place] != nil { // a chat whose file is gone may have ended
+			probs = append(probs, w.refusal())
+		}
+	}
+	for _, chat := range places(l.held) {
+		if chat == "" || l.chats[chat] != nil {
+			continue
+		}
+		ss, _ := l.in(chat)
+		for _, s := range ss {
+			if _, ok := l.held[chat][s.Key]; ok {
+				s.Session = chat
+				out = append(out, s)
+			}
+		}
+	}
 	for _, chat := range sorted(l.chats) {
-		ss, more := Resolve(l.params, l.es, nil, l.chats[chat])
+		only := l
+		only.project = nil
+		only.held = map[string]map[string]any{chat: l.held[chat]}
+		ss, more := only.in(chat)
 		for _, p := range more {
 			p.Cause = ChatFile(chat) + ": " + p.Cause
 		}

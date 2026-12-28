@@ -77,7 +77,7 @@ func TestEachKeyIsWrittenWhereItIsRead(t *testing.T) {
 	b := []byte("# mine\n")
 	for _, kv := range [][2]string{{"project.name", "rig"}, {"tests.quiet", "9"}, {"guard.git.force-push", "warn"}} {
 		var err error
-		if b, err = s.setProject(b, kv[0], kv[1], "because"); err != nil {
+		if b, err = s.setProject(b, kv[0], s.node(kv[0], kv[1], "because")); err != nil {
 			t.Fatal(err)
 		}
 	}
