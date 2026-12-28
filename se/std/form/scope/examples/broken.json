@@ -1,0 +1,8 @@
+[
+  {"fault": "a non-goal with no reason",
+   "patch": [{"op": "remove", "path": "/non_goals/0/why"}],
+   "errors": [{"path": "/non_goals/0/why", "rule": "doc-103", "says": ""}]},
+  {"fault": "something later that the first version does not know",
+   "patch": [{"op": "remove", "path": "/later/0/room"}],
+   "errors": [{"path": "/later/0/room", "rule": "doc-103", "says": ""}]}
+]

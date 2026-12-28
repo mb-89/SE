@@ -147,7 +147,7 @@ func TestTheStepsUseTheirForms(t *testing.T) {
 }
 
 // formed123 is how many steps of chapters 1 to 3 have a form.
-const formed123 = 8
+const formed123 = 9
 
 // before does the steps before the step id by hand.
 func before(t *testing.T, x sio.IO, seed func(p, text string), id string) {

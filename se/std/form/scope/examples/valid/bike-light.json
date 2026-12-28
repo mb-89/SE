@@ -1,0 +1,24 @@
+{
+  "title": "Scope of the bike light",
+  "scope": [
+    "A rear light that comes on by itself",
+    "A mount for each round seat post",
+    "A USB plug to charge it"
+  ],
+  "non_goals": [
+    {
+      "what": "An app",
+      "why": "It is one more thing to do."
+    },
+    {
+      "what": "A light for racing",
+      "why": "Racers ride by day."
+    }
+  ],
+  "later": [
+    {
+      "what": "A front light",
+      "room": "The mount and the sensor also work for it."
+    }
+  ]
+}

@@ -9,6 +9,7 @@ forms: {
 	"1.3": "form/delta"
 	"1.4": "form/prior-art"
 	"1.5": "form/value-propositions"
+	"1.7": "form/scope"
 	"2.0": "form/kickoff"
 	"3.0": "form/kickoff"
 }
