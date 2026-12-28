@@ -110,11 +110,13 @@ type past struct {
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
-// the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
+// the remote or, without one, here. The dev branch is the one that work lands in (state.Target): a push of the own branch
+// settles nothing, so what the work brought stays new until it lands. On the dev branch itself with no remote it is the last merge of se push, else the
 // commit that made the repository an SE project. "" with no commit. A remote with no dev branch yet got no push: the dev
 // branch here counts then, and not the merge that se push is about to send. sure is false where Git did not answer on the way:
 // the commit can then be too new.
-func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
+func lastPush(x sio.IO) (id string, sure bool, err error) {
+	g := x.VCS
 	head, err := g.Tip("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
 		return "", true, nil
@@ -123,7 +125,8 @@ func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 		return "", false, err
 	}
 	branch, noBranch := g.Branch()
-	main, remote, noMain := g.DefaultBranch()
+	to, noMain := state.Target(x, "")
+	main, remote := to.Branch, to.Remote
 	sure = noMain == nil
 	var devs []string
 	if noMain == nil && remote != "" {
@@ -131,6 +134,14 @@ func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 	}
 	if noMain == nil && branch != main {
 		devs = append(devs, "refs/heads/"+main)
+	}
+	if noMain == nil && main != to.Default { // the branch of the setting is not there yet: it starts from the default one
+		if remote != "" {
+			devs = append(devs, "refs/remotes/"+remote+"/"+to.Default)
+		}
+		if branch != to.Default {
+			devs = append(devs, "refs/heads/"+to.Default)
+		}
 	}
 	for _, dev := range devs {
 		far, err := g.Tip(dev)
@@ -229,7 +240,7 @@ func settled(x sio.IO) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	base, _, err := lastPush(x.VCS)
+	base, _, err := lastPush(x)
 	if err != nil || base == "" || line == base {
 		return base, err
 	}

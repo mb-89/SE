@@ -24,7 +24,12 @@ import (
 )
 
 // Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
+func Settings() map[string]any {
+	return map[string]any{releaseBranch: "release", state.LandingKey: ""}
+}
+
+// releaseBranch is the setting of the release branch.
+const releaseBranch = "release.branch"
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
@@ -49,7 +54,7 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
 	}
-	v, _ := state.Read(x, schema, "").Get("release.branch")
+	v, _ := state.Read(x, schema, "").Get(releaseBranch)
 	branch, _ := v.Value.(string)
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
 }
@@ -62,7 +67,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
 	case len(dirty) > 0:
 		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
-			"commit them and se push, or stash them, then se release")
+			"commit them and "+state.IntoMain+main+", or stash them, then se release")
 	}
 	start, err := x.VCS.Branch()
 	if err != nil {
@@ -114,7 +119,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
-		fix := "se push, then se release"
+		fix := state.IntoMain + main + ", then se release"
 		if remote != "" { // a release that was ended before its last push
 			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
 		}

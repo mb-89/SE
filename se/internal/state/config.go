@@ -127,7 +127,7 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	scope, p, done := "chat", settings.ChatFile(chat), "set for this chat"
 	write, trailers := schema.set, sio.Trailers(nil)
 	if project {
-		if cause, fix, ok := OnDefault(x.VCS); ok {
+		if cause, fix, ok := OnDefault(x); ok {
 			return cli.Refuse(errid.VcBranchDefault, cause, fix+", then type the command again")
 		}
 		scope, p, done = "project", projectFile, "set for the project; committed"
@@ -358,7 +358,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	lines, own := machinery(x)
 	lines = append(lines, shell...)
-	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
+	if cause, fix, ok := OnDefault(x); ok { // the guard tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status

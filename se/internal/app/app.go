@@ -79,7 +79,10 @@ func here(x sio.IO, source string) map[string]cli.Here {
 		}
 	}
 	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
-	add("push/package", "push", x, func(map[string]any, cli.Term) cli.Answer { return land.PushWork(x, schema()) })
+	add("push/package", "push", x, func(args map[string]any, _ cli.Term) cli.Answer {
+		into, _ := args["into"].(string)
+		return land.PushWork(x, schema(), into)
+	})
 	add("retro/run", "retro", x, func(args map[string]any, t cli.Term) cli.Answer { return retro(x, args, t) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
@@ -154,6 +157,7 @@ func manifestSettings() map[string]any {
 // gives the findings it met; the call reports them, as a command does (C05).
 func calls() sio.Calls {
 	c := sio.Calls{
+		"E2.target": func(x sio.IO, _ json.RawMessage) (any, error) { return state.Target(x, "") },
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			v, found, err := state.SettingCall(x, schema(), args)
 			return v, errors.Join(err, checks.Apply(x, found))

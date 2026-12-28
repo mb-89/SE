@@ -72,9 +72,11 @@ How you use SE:
   `se <command> --help` gives the usage of one.
 - `se new <name>` starts a project, with no server. A step commits and never pushes. Each answer of SE that names a
   remedy tells you the next command.
-- In an SE project, `se push` checks the committed work and pushes it to the remote. Run it when the person
-  wants the work on a server. It is the whole push: it merges, checks, pushes, and says what the remote holds and what is left. Send it alone, as a
-  call of `se push` and nothing else, and tell the person its answer. No `git` or `echo` belongs in that call or after it.
+- In an SE project, `se push` checks the committed work and pushes the branch that is checked out. Run it when the person
+  wants the work on a server. "Push" means this one. Only when the person names the branch or says that the work goes in
+  (land, merge, "push it to main"), run `se push --into <branch>`, which merges the work into that branch.
+  Either is the whole push: it checks, pushes, and says what the remote holds and what is left. Send it alone, and tell the
+  person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
@@ -111,7 +113,7 @@ How you work in an SE project:
   requirement later, with no example. Then write it at once as they said it, with its check still open. Ask for one
   example, with your proposal. Run `se check` on the file: SE then warns until the example stands there. End no step
   and build nothing for it before the answer.
-- Commit on a work branch, never on the default branch: only `se push` writes that one. On it, run
+- Commit on a work branch, never on the default branch: only `se push --into` writes that one. On it, run
   `git switch -c <name>` before your first commit, also for a file outside the steps, such as a glossary. With no remote
   the default branch is the work branch. In a project that se-flow manages, the flow names the branch.
 - A choice of the person goes into the output of the step at once, with the options and the reason they gave.

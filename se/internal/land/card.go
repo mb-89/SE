@@ -12,17 +12,21 @@ import (
 	"se/internal/state"
 )
 
-// pushCard is se push in a project that se-flow manages. It checks the merge of the card's branch with the remote's
-// default branch as a push to dev does, and then pushes the card's branch as it is. No default branch moves, neither here
-// nor on the remote: only the merge of the flow writes it, after the person's yes. No setting changes that.
-func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answer {
+// pushOwn pushes the branch work, as it is, to the same name on the remote, once the merge of it with the branch that work
+// lands in passes the checks of a landing. No other branch moves, neither here nor on the remote. In a project that se-flow
+// manages work is the branch of a card, and no setting changes that.
+func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli.Answer {
+	main, remote, flow := into.Branch, into.Remote, state.Flow(x.VCS)
 	switch {
-	case !state.CardBranch(work):
+	case flow && !state.CardBranch(work):
 		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
 			state.ToCard+", then se push")
-
-	case remote == "":
+	case !flow && !into.Own(work):
+		return cli.Refuse(errid.VcBranchDefault, "on "+work+": no work branch to push; "+into.Said(work), "git switch -c <name> takes the work to a branch of its own, then se push; or "+state.IntoMain+work+" pushes "+work+" itself")
+	case remote == "" && flow:
 		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+	case remote == "":
+		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer+"; "+state.IntoMain+main+" merges it into "+main+" here")
 	}
 	unread := func(branch string, err error) cli.Answer {
 		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se push")
@@ -31,11 +35,14 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	if err != nil {
 		return unread(main, err)
 	}
-	to := target{main: main, base: cmp.Or(onMain, near)}
+	to := target{main: main, base: cmp.Or(onMain, near), into: main}
+	if to.base == "" {
+		return noTarget(x, into, "se push")
+	}
 	if onMain != "" {
 		to.main = remote + "/" + main // main here may be behind it
 	}
-	theirs, _, no := to.leave(x.VCS, work)
+	theirs, _, no := to.leave(x.VCS, work) // no commit of its own: nothing to push
 	if no != nil {
 		return *no
 	}

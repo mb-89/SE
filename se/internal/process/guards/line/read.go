@@ -54,10 +54,10 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 }
 
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
-// command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
-// rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
+// command writes that branch: the default branch, found as se push finds it (C29 use 10), the branch into that work
+// lands in, or the release branch rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
 // stands: se push refuses then. An entry with {tag} stands when the command writes a tag of the remote (writesTag). In a project that se-flow manages (flow) each usual name of one stands for it.
-func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
+func (rd Reading) Standing(g sio.VersionControl, rel string, into func() string, flow func() bool) []Hit {
 	var out []Hit
 	var defs []string
 	cur, read := "", false
@@ -76,6 +76,9 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 		if !read {
 			if d, _, err := g.DefaultBranch(); err == nil {
 				defs = []string{d}
+				if b := into(); b != "" && b != d {
+					defs = append(defs, b)
+				}
 			} else if flow() {
 				defs = []string{"main", "master"}
 			}
@@ -99,7 +102,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
 			})
 			if i >= 0 {
-				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"
+				h.Cause += ": " + cmd + " writes " + defs[i] + []string{", the default branch", ", the branch that work lands in"}[min(i, 1)]
 				out = append(out, h)
 			}
 		}

@@ -169,6 +169,12 @@
   v: 1
   value: warn
 - by: se
+  key: landing.branch
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: plan.deadline
   source: default
   type: settings

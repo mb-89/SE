@@ -38,7 +38,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
 	}
-	for _, h := range rd.Standing(at.VCS, release, at.flow) {
+	for _, h := range rd.Standing(at.VCS, release, at.landing, at.flow) {
 		out = append(out, h.Entry)
 	}
 	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file

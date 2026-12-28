@@ -13,27 +13,36 @@ import (
 	"se/internal/testsel"
 )
 
-// PushWork pushes the committed work of the project (push/package from a session with no package, and se push): on a work
-// branch as Push does, and in a project that se-flow manages on every branch. On the default branch, the work of a project that had no remote until now, it checks the
-// files that the remote lacks and pushes the branch. With no remote it says how to add one.
-func PushWork(x sio.IO, schema state.Schema) cli.Answer {
+// PushWork pushes the committed work of the project (push/package from a session with no package, and se push): the branch
+// that is checked out, as Push does. With into, the word after --into, the work lands in that branch, as Into does. The
+// default branch itself, or the one that work lands in, goes to the remote only when the remote does not have it yet, as in
+// a project that had no remote until now, or by its name: then the files that the remote lacks are checked. With no remote it
+// says how to add one.
+func PushWork(x sio.IO, schema state.Schema, into string) cli.Answer {
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not push here", "push with git")
 	}
-	main, remote, err := x.VCS.DefaultBranch()
+	to, err := state.Target(x, into)
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), "name it with git config init.defaultBranch <branch>, then se push")
 	}
+	remote := to.Remote
 	work, err := x.VCS.Branch()
 	flow := state.Flow(x.VCS)
-	if err != nil || work != main || flow {
+	own, _ := state.Target(x, "") // where work lands when nobody names a branch
+	itself := err == nil && !flow && (into == "" && !to.Own(work) || into == work && !own.Own(work))
+	if !itself {
 		_ = checks.First(x, checks.SmallTree) // Push refuses while the findings are not known, and names the check
+		if into != "" && into != work {
+			return left(x, Into(x, schema, into), remote, into, done)
+		}
 		a := Push(x, schema)
 		if flow {
 			return left(x, a, remote, work, "next: "+state.HandIn)
 		}
-		return left(x, a, remote, main, done)
+		return left(x, a, remote, work, own.Branch+" is as before: "+state.IntoMain+own.Branch+" lands the work there, when the person wants it")
 	}
+	main := work
 	if remote == "" {
 		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	}
@@ -44,6 +53,14 @@ func PushWork(x sio.IO, schema state.Schema) cli.Answer {
 	far, err := x.VCS.Head(remote + "/" + main)
 	if err == nil && far.ID == head.ID {
 		return left(x, cli.Result("nothing to push"), remote, main, done)
+	}
+	if into == "" {
+		switch there, err := fetched(x.VCS, main, remote); {
+		case err != nil:
+			return cli.Refuse(errid.LandRemoteSilent, "cannot read "+main+" of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se push")
+		case there != "":
+			return Push(x, schema) // it names the two ways on
+		}
 	}
 	paths, err := x.VCS.Files("HEAD")
 	if err == nil && far.ID != "" {

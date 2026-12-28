@@ -658,8 +658,8 @@ func TestRawPushRefused(t *testing.T) {
 		if got != c.want {
 			t.Errorf("on %s, %s, %v: %s, want %s (%+v)", c.on, c.line, c.set, got, c.want, a)
 		}
-		if got == "refuse" && (a.Note.Remedy != "se push" || !strings.Contains(a.Note.Cause, "main, the default branch")) {
-			t.Errorf("on %s, %s: %+v; want the branch as the cause, and se push as the remedy", c.on, c.line, a.Note)
+		if got == "refuse" && (a.Note.Remedy != "se push writes your own branch; se push --into <branch> lands the work in that one, when the person asks for it" || !strings.Contains(a.Note.Cause, "main, the default branch")) {
+			t.Errorf("on %s, %s: %+v; want the branch as the cause, and both forms of se push as the remedy", c.on, c.line, a.Note)
 		}
 	}
 }
@@ -686,6 +686,32 @@ func TestGuardPushDevDefault(t *testing.T) {
 	}
 	if a := guard("git push origin HEAD:trunk"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "trunk, the default branch") {
 		t.Errorf("a push to trunk: %+v", a)
+	}
+}
+
+// landing.branch: the branch that work lands in is kept as the default branch is, and the default branch stays kept.
+func TestGuardTheBranchOfTheLanding(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	_ = tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      checks:\n        landing.branch: iteration/2\n"))
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("first", true); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.CheckoutNew("work")
+	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
+		Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
+	for line, want := range map[string]string{
+		"git push origin HEAD:iteration/2": "iteration/2, the branch that work lands in",
+		"git push origin HEAD:main":        "main, the default branch",
+		"git push origin work":             "",
+		"git push origin HEAD:iteration/3": "",
+	} {
+		args, _ := json.Marshal(map[string]string{"command": line})
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})
+		if (a.Kind == cli.Refusal) != (want != "") || !strings.Contains(a.Note.Cause, want) {
+			t.Errorf("%s: %+v; want %q", line, a, want)
+		}
 	}
 }
 
