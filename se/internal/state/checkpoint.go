@@ -487,7 +487,7 @@ const trailerReason = "SE-Reason"
 // StepCmd is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
 // removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there, and the
 // tests that the step asks for run again. It gives no word of the person: it takes no gate.
-func StepCmd(x sio.IO, args []string) cli.Answer {
+func StepCmd(x sio.IO, args []string, ask ...func() *cli.Answer) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}
@@ -510,9 +510,19 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
+	if ps, err := changes(x.VCS); err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+	} else if i := slices.IndexFunc(ps, step.owned); i >= 0 {
+		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has an output that is in no commit: "+ps[i]+"; nothing committed", "se "+id+" commits it and ends the step")
+	}
 	ran, unseen, a := runTests(x, step, true)
 	if a != nil {
 		return *a
+	}
+	for _, q := range ask {
+		if a := q(); a != nil {
+			return *a
+		}
 	}
 	ts, err := trailers(x, model, step)
 	if err != nil {

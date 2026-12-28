@@ -2,6 +2,8 @@ package app
 
 import (
 	"cmp"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -10,8 +12,10 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/land"
+	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
+	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -186,9 +190,26 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 			"Nothing after this gate starts before they passed it.").
 			Warn("only the person passes "+s.ID, "the person types se "+s.ID+" in a terminal of their own and answers yes or no"+state.Caller(x).Below())
 	}
+	shown, a := state.Evidence(x, s.ID)
+	if a != nil {
+		return *a
+	}
+	if now, err := pageOf(x, s); err != nil || now.text() != p.text() { // it changed since the text was made
+		return cli.Refuse(errid.StateStepIncomplete, s.ID+" has not passed: what it decides on changes at this moment", "se "+s.ID+" again")
+	}
 	switch strings.ToLower(t.Ask(p.text() + "\n\nyes passes it, no says that it is done again, and anything else leaves it open:")) {
 	case "y", "yes":
-		return pushGate(x, state.BlessStep(x, s.ID))
+		now, err := pageOf(x, s)
+		if err == nil && now.text() == p.text() {
+			a := state.BlessStep(x, s.ID, shown)
+			if a.Kind != cli.Refusal || a.Note.ID != errid.StateStepIncomplete {
+				return pushGate(x, a)
+			}
+		} else if err == nil {
+			fmt.Fprintln(t.Out, "\n"+now.text())
+		}
+		return cli.Refuse(errid.StateStepIncomplete, s.ID+" has not passed: its report or its text changed while you answered, so your yes does not count for it",
+			"read "+state.Places(s)+" again, then se "+s.ID)
 	case "n", "no":
 		return cli.Result(s.ID + " has not passed: it is done again, with a new preparation and then the rounds; tell the agent what is wrong")
 	}
@@ -222,7 +243,7 @@ func pushGate(x sio.IO, a cli.Answer) cli.Answer {
 // their own, as at a gate. With issues SE only says so, and the issue of the step waits for them. command is what they type. nil: the step
 // goes on to its end.
 func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
-	asks, err := wstate.Decides(s.Holds, x.Files)
+	asks, err := wstate.Decides(s.Holds, x.Files, skipIsNamed(x, s))
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 		return &a
@@ -257,6 +278,33 @@ func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 	}
 	a := cli.Result(s.ID + " waits; tell the agent what you want instead")
 	return &a
+}
+
+// skipIsNamed says whether the person gets to know that the step s is left out, though nobody asks them there: the gate of its chapter has not
+// passed yet, so its text names the skip, and no end of the step went before, which could have their yes. When SE cannot tell, they are asked.
+func skipIsNamed(x sio.IO, s state.Step) bool {
+	if !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Skip) > 0 }) {
+		return false
+	}
+	st, err := state.ReadStatus(x)
+	if err != nil {
+		return false
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return false
+	}
+	marks, err := x.VCS.Log("HEAD")
+	if err != nil && !errors.Is(err, sio.ErrNotFound) || slices.ContainsFunc(marks, func(c sio.Commit) bool {
+		id := c.Trailers.Get(vc.TrailerStep)
+		return id == s.ID || slices.Contains(s.RenamedFrom, id)
+	}) {
+		return false
+	}
+	return slices.ContainsFunc(model, func(g state.Step) bool {
+		return g.Gate && chapterOf(g) != "" && st.Gate[g.ID] != wstate.GatePassed &&
+			slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID })
+	})
 }
 
 // outputOf gives the text of what the step wrote.
