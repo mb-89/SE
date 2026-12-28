@@ -88,7 +88,7 @@ type States struct {
 	Early     []Early
 	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]Bless  // the bless that counts for each gate
-	HandIn    []string          // the gates whose report is ready for the person
+	HandIn    []string          // the gates whose report is ready for the person, and the steps that ask for their word
 	// Provisional gives for each step that is done, and for the next one, the gates that it stands on and that wait for the person. It is
 	// derived like all else, so it goes with their yes.
 	Provisional map[string][]string
@@ -212,6 +212,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if err := st.judge(steps, marks, ids, f, done); err != nil {
 		return st, err
 	}
+	st.ask(steps, marks, ids, done)
 	return st, st.derive(steps, f, done)
 }
 
@@ -310,7 +311,7 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
 	green := map[string]bool{}
-	// A gate that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
+	// A gate, or another step, that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
 	on := map[string][]string{}
 	holds := func(in string) bool { return green[in] || slices.Contains(on[in], in) || repeatable(steps, in) }
 	for _, s := range steps {
@@ -358,7 +359,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 	}
 	st.Gate = st.Gates(steps)
 	for _, s := range steps { // a bless is on what the preparation handed over: with that step not done there is none
-		if i := slices.Index(st.HandIn, s.ID); i >= 0 && st.Gate[s.ID] != GateOpen {
+		if i := slices.Index(st.HandIn, s.ID); i >= 0 && s.Gate && st.Gate[s.ID] != GateOpen {
 			st.HandIn = slices.Delete(st.HandIn, i, i+1)
 			for _, in := range s.Inputs {
 				if !green[in] {
@@ -367,6 +368,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 			}
 		}
 	}
+	st.HandIn = slices.DeleteFunc(st.HandIn, func(id string) bool { return len(st.Missing[id]) > 0 && st.Waits[id] == WaitsForWord }) // nobody is asked about half an output
 	if i := slices.IndexFunc(st.OutOfDate, func(id string) bool { return !slices.Contains(st.HandIn, id) }); i >= 0 {
 		st.Next = st.OutOfDate[i]
 	} else if len(st.OutOfDate) > 0 {
@@ -381,7 +383,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 	return nil
 }
 
-// ProvisionalLine is the mark of work behind the gates handIn, which wait for the person, on one short line; "" for none. next
+// ProvisionalLine is the mark of work behind the gates, and the other steps, handIn, which wait for the person, on one short line; "" for none. next
 // is the step that comes next: a gate there says it itself.
 func ProvisionalLine(handIn []string, next string) string {
 	ids := slices.DeleteFunc(slices.Clone(handIn), func(id string) bool { return id == next })
@@ -392,7 +394,11 @@ func ProvisionalLine(handIn []string, next string) string {
 	if len(ids) > 1 {
 		it = strings.Join(ids, ", ") + " wait"
 	}
-	return "on a provisional gate: " + it + " for the yes of the person; se " + ids[0] + " says how"
+	on := "on a provisional gate: "
+	if slices.ContainsFunc(ids, func(id string) bool { return !strings.HasPrefix(id, "gate") }) {
+		on = "provisional: "
+	}
+	return on + it + " for the yes of the person; se " + ids[0] + " says how"
 }
 
 // StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.

@@ -123,6 +123,13 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if nothing > 0 {
 		p.changes = append(p.changes, "The review says nothing of "+strconv.Itoa(nothing)+" of the "+count(len(asked), "thing")+" that this chapter has to show.")
 	}
+	asks, err := unasked(x, model, s)
+	if err != nil {
+		return page{}, err
+	}
+	if len(asks) > 0 {
+		p.changes = append(p.changes, "You have not said your word yet to: "+strings.Join(asks, ", ")+". Your yes takes them as they stand.")
+	}
 	if len(p.changes) == 0 {
 		p.changes = []string{"Nothing stays open in the review."}
 	}

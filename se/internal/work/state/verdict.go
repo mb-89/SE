@@ -236,6 +236,54 @@ func (s Step) Judged() bool {
 	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Verdict })
 }
 
+// Asked says whether the person decides something in the step, which is no gate (hold.person): it is not done before their own word on its output.
+func (s Step) Asked() bool {
+	return !s.Judged() && slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Person) > 0 })
+}
+
+// ask finds the word of the person for each step that asks for one, and what the others wait for. The word is on the text that they saw, so it
+// stands while the output of the step is the same, also when the step ended once more on other inputs. The yes to the gate of the chapter takes the
+// step as it was then: the text of the gate names each step that has no word yet.
+func (st *States) ask(steps []Step, marks []sio.Commit, ids map[string]string, done map[string]bool) {
+	of := func(c sio.Commit) string { return ids[c.Trailers.Get(vc.TrailerStep)] }
+	for _, s := range steps {
+		if !s.Asked() || !done[s.ID] {
+			continue
+		}
+		last := slices.IndexFunc(marks, func(c sio.Commit) bool { return of(c) == s.ID })
+		if last < 0 {
+			continue
+		}
+		output := marks[last].Trailers.Get(vc.TrailerOutput)
+		if i := slices.IndexFunc(marks, func(c sio.Commit) bool {
+			b, ok := BlessIn(c)
+			return ok && b.Own() && of(c) == s.ID && output != "" && c.Trailers.Get(vc.TrailerOutput) == output
+		}); i >= 0 {
+			st.Blessed[s.ID], _ = BlessIn(marks[i])
+			continue
+		}
+		if g, ok := gateOver(steps, s.ID); ok && st.Blessed[g].Own() &&
+			slices.IndexFunc(marks, func(c sio.Commit) bool { return c.ID == st.Blessed[g].Commit && of(c) == g }) < last {
+			continue
+		}
+		st.HandIn = append(st.HandIn, s.ID)
+		st.Waits[s.ID] = WaitsForWord
+	}
+}
+
+// WaitsForWord is what a step waits for in which the person decides.
+const WaitsForWord = "waits for the word of the person"
+
+// gateOver gives the gate whose preparation reads the step id.
+func gateOver(steps []Step, id string) (string, bool) {
+	for _, g := range steps {
+		if g.Judged() && slices.ContainsFunc(steps, func(p Step) bool { return slices.Contains(g.Inputs, p.ID) && slices.Contains(p.Inputs, id) }) {
+			return g.ID, true
+		}
+	}
+	return "", false
+}
+
 // judge finds the bless that counts for each gate, and what the others wait for. marks are the checkpoints and the merges of
 // blessed steps, newest first, and ids gives the step of a trailer. A bless counts while neither the report nor the gate
 // preparation has a newer checkpoint with other evidence: it is on the text that the person saw. A checkpoint of the gate that says that SE's
