@@ -3,6 +3,7 @@ package land
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/files"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/state"
 	"se/internal/testkit/faults"
@@ -82,6 +84,49 @@ func TestNoFaultLetsAStoppedPushThrough(t *testing.T) {
 			a := Push(d.Wrap(x), schema())
 			if a.Kind == cli.Done || b.Refs["main"] != was {
 				t.Errorf("%s: %s fails, and the push goes through: %+v", name, d.Last, a)
+			}
+		})
+	}
+}
+
+// A push whose change breaks a Go test does not go through, whatever call of a door fails: a choice of tests that a fault ends takes no
+// repository for one with no Go. The change is code, or a file that a test of the module says it reads.
+func TestNoFaultHidesABrokenGoTestFromAPush(t *testing.T) {
+	for changed, each := range map[string]func(*testing.T, func(*faults.Doors)){"se/a/a.go": faults.Each, "se/docs/flow.yaml": faults.All} {
+		each(t, func(d *faults.Doors) {
+			x, tree, g := world(t)
+			tree.Repo = "/r"
+			commit := func(p, text string) {
+				_ = tree.Seed(p, []byte(text))
+				if _, err := g.Commit(p, nil, []string{p}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_ = g.Checkout("main")
+			commit("se/go.mod", "module m\n\ngo 1.24\n")
+			commit("se/a/a.go", "package a\n\nfunc F() int { return 1 }\n")
+			commit("se/a/a_test.go", "package a\n\nimport \"testing\"\n\n// se: reads ../docs/flow.yaml\n\nfunc TestF(t *testing.T) { F() }\n")
+			commit("se/docs/flow.yaml", "a: 1\n")
+			b := far(t, g)
+			_ = g.Checkout("work")
+			if _, _, err := g.Merge("main", "join", nil); err != nil {
+				t.Fatal(err)
+			}
+			commit(changed, map[string]string{"se/a/a.go": "package a\n\nfunc F() int { return 2 }\n", "se/docs/flow.yaml": "a: 2\n"}[changed])
+			p := programs.NewFake()
+			p.TeachProgram("go", func(args []string, _ string) sio.Result {
+				if slices.Contains(args, "test") {
+					return sio.Result{Exit: 1, Stdout: `{"Action":"fail","Package":"m/a","Test":"TestF"}`}
+				}
+				return sio.Result{Stdout: `{"ImportPath": "m/a", "Name": "a", "Dir": "/r/se/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"], "TestImports": ["testing"]}
+{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a"]}`}
+			})
+			x.Programs = p
+			was := b.Refs["main"]
+			a := Push(d.Wrap(x), schema())
+			said := fmt.Sprintf("%+v", a)
+			if a.Kind == cli.Done || b.Refs["main"] != was || !strings.Contains(said, "TestF") && (d.At == 0 || !strings.Contains(said, faults.Err.Error())) {
+				t.Errorf("%s: %s fails: %s", changed, d.Last, said)
 			}
 		})
 	}
