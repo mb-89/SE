@@ -2,6 +2,16 @@
 
 State: commit d84a604b9 (provisional/home-items). 189 places, not 215: the check gives this number at this commit. A 119, B 35, C 30, D 5. Nothing is closed. The branch moved one commit on (4af29575d) while this was written; that commit was not looked at.
 
+**28 December, 17:30 UTC: 73 of the 189 are closed as an agent's word, on provisional/home-looks ba4406124.** Each has its own reason in its own commit, and Git says that an agent said it. Before each word the code or the whole document behind the place was read. 116 are open:
+
+- 21 of group A are read and still fit, and no word can say so yet: the tests of the call listener (166 to 169, 171 to 187). SE counts a word for one test of a requirement for all its tests. It would then hide 170, 188 and 189, which do not fit.
+- The same holds for the tests of F37 (155, 157, 158, 163, 164, 165 beside 156, 159, 160, 161): nobody may say "still fits" for one of them before the four have an answer.
+- 8 of group A stand on an item that has another open place, and a word names the whole item: 74, 118, 120, 121, 123, 124, 131, 151.
+- The other places of group A wait for the simple gate: 11, 20, 21, 22, 27, 46, 63, 72, 125, 126, 144.
+- The 70 of groups B, C and D are in causes.md.
+
+In group A the reason below still says how much was read before; what was read since stands in the commit.
+
 A: only wording. B: only an agent's sentence, or missing. C: a word of the person on record. D: cannot tell. "Later" is the wording of agents, "person" the wording that stands now.
 
 The reason says how much was read. Where it names a cause, causes.md has it for the person.
