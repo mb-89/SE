@@ -141,6 +141,10 @@ help:
     kind: term
     text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
     see: [retro]
+  - topic: scratch
+    kind: term
+    text: The scratch folder .se/scratch/ is the place for a script that nobody needs again. Git ignores it. A script that made a result goes with its small output into docs/scripts/<branch>/, and both are committed with the work, so that you can find later where a result came from. No rule for the code and the prose of the project reads that folder, and se test runs nothing in it. Nothing clears it by itself.
+    see: [push]
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
 sentinel:
@@ -179,6 +183,7 @@ owns:
   - {path: "docs/raid.md", format: raid/1}
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/retros/", items: true} # what the retro says of the notes
+  - {path: ".se/scratch/", local: true}
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
