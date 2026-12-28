@@ -133,6 +133,7 @@ package msg
 	inputs?:      [...#Text]        @go(,type=[]string)      // the ids of the steps it reads from
 	owns?:        [...#Text]        @go(,type=[]string)      // its owned paths: files, or folders that end in /
 	def_hash?:    #Text             @go(DefHash,type=string) // the hash of its expanded definition (PS1.1): out of date follows it (F43)
+	asks?:         bool              // the person has a real choice in it, and says yes to it (F8.c)
 	repeatable?:   bool              // a repeatable step blocks no reader while it is not green (PS1.5)
 	renamed_from?: [...#Text]        @go(RenamedFrom,type=[]string) // the old ids of a renamed step: it keeps their state (PS1.5)
 	guidance:     [...string]
@@ -520,6 +521,7 @@ package msg
 		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
+		choices?:                                  [...#Text]                                      // the steps with a real choice that waits for the person while the work goes on (F8.c)
 		provisional?:                              [...#Text]                                      // the gates that wait for the person while the work goes on behind them (F61.d)
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
 		gates?:                                    {[string]: "not ready" | "open" | "passed"} // each gate's state (PS5.1, PS5.2)

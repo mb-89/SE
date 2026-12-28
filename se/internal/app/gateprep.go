@@ -299,7 +299,10 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 			}
 		}
 	}
-	return done(state.StepCmd(x, args))
+	if len(args) < 2 {
+		return done(state.StepCmd(x, args))
+	}
+	return withAnswers(x, args[1], func() cli.Answer { return done(state.StepCmd(x, args)) })
 }
 
 // why gives the cause of an error in words.

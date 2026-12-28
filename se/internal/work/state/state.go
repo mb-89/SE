@@ -34,6 +34,7 @@ type Step struct {
 	DefHash     string   // the hash of its expanded definition (PS1.1); "" for a step with none
 	Repeatable  bool
 	Gate        bool // a gate closes a chapter: Gates gives its state
+	Asks        bool // the person has a real choice in it: until their yes it is an open choice (Choices)
 	RenamedFrom []string
 	Holds       []msg.Hold // what its output must say: a step whose output does not say it is not green
 }
@@ -87,7 +88,9 @@ type States struct {
 	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]Bless  // the bless that counts for each gate
 	HandIn    []string          // the gates whose report is ready for the person
-	// Provisional gives for each step that is done, and for the next one, the gates that it stands on and that wait for the person. It is
+	Choices   []string          // the steps with a real choice of the person that are done and wait for their yes, in model order
+	ChosenBy  map[string]Bless  // the yes of the person to the choice of a step
+	// Provisional gives for each step that is done, and for the next one, the gates and the choices that it stands on and that wait for the person. It is
 	// derived like all else, so it goes with their yes.
 	Provisional map[string][]string
 	Gate        map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
@@ -131,7 +134,8 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
 	}
 	f = inGitAt(g, f, head.ID, tree)
-	marks, others, err := copies(vc.Marks(marks), ids, byID, f)
+	all := vc.Marks(marks)
+	marks, others, err := copies(all, ids, byID, f)
 	if err != nil {
 		return st, err
 	}
@@ -204,7 +208,57 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	if err := st.judge(steps, marks, ids, f, done); err != nil {
 		return st, err
 	}
+	if err := st.choices(g, steps, all, ids, f); err != nil {
+		return st, err
+	}
 	return st, st.derive(steps, f, done)
+}
+
+// choices finds the open choices: each step that Asks, is done, and has no yes of the person to its text of now. A yes to the gate of its
+// chapter took the text that was there. all holds each checkpoint and each bless of the history, newest first.
+func (st *States) choices(g Git, steps []Step, all []sio.Commit, ids map[string]string, f sio.Files) error {
+	st.ChosenBy = map[string]Bless{}
+	for _, s := range steps {
+		if !s.Asks || !slices.Contains(st.Done, s.ID) {
+			continue
+		}
+		now, err := OutputHash(s, f)
+		if err != nil {
+			return err
+		}
+		gates := map[string]bool{} // the gates whose preparation reads the step
+		for _, gate := range steps {
+			gates[gate.ID] = gate.Gate && slices.ContainsFunc(steps, func(p Step) bool { return slices.Contains(gate.Inputs, p.ID) && slices.Contains(p.Inputs, s.ID) })
+		}
+		taken := false
+		isStep := func(c sio.Commit) bool { return ids[c.Trailers.Get(vc.TrailerStep)] == s.ID }
+		for i, c := range all {
+			b, ok := ChoiceIn(c)
+			if !ok {
+				continue
+			}
+			switch id := ids[c.Trailers.Get(vc.TrailerStep)]; {
+			case id == s.ID && c.Trailers.Get(vc.TrailerOutput) == now:
+				st.ChosenBy[s.ID] = b
+			case gates[id]:
+				since, err := g.Changed(c.ID)
+				if err != nil {
+					return err
+				}
+				if !SameCommit(all, i, isStep) || slices.ContainsFunc(since, func(p string) bool { return OwnerOf(s.Owns, p) != "" }) {
+					continue
+				}
+			default:
+				continue
+			}
+			taken = true
+			break
+		}
+		if !taken {
+			st.Choices = append(st.Choices, s.ID)
+		}
+	}
+	return nil
 }
 
 // copies gives marks without two kinds. A bless that names no evidence counts for nothing. A copy of a checkpoint, in the
@@ -268,7 +322,9 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 	green := map[string]bool{}
 	// A gate that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
 	on := map[string][]string{}
-	holds := func(in string) bool { return green[in] || slices.Contains(on[in], in) || repeatable(steps, in) }
+	holds := func(in string) bool {
+		return green[in] || slices.Contains(on[in], in) && slices.Contains(st.HandIn, in) || repeatable(steps, in)
+	}
 	for _, s := range steps {
 		for _, in := range s.Inputs {
 			for _, g := range on[in] {
@@ -278,6 +334,9 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 			}
 		}
 		if slices.Contains(st.HandIn, s.ID) && !slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }) {
+			on[s.ID] = append(on[s.ID], s.ID)
+		}
+		if slices.Contains(st.Choices, s.ID) {
 			on[s.ID] = append(on[s.ID], s.ID)
 		}
 		_, hash, err := InputHash(steps, s, f)
@@ -328,8 +387,11 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 	} else if len(st.OutOfDate) > 0 {
 		st.Next = st.OutOfDate[0]
 	}
+	st.Choices = slices.DeleteFunc(st.Choices, func(id string) bool { return !green[id] }) // else there is something to do first
 	for id, gates := range on {
-		gates = slices.DeleteFunc(gates, func(g string) bool { return !slices.Contains(st.HandIn, g) || g == id })
+		gates = slices.DeleteFunc(gates, func(g string) bool {
+			return !slices.Contains(st.HandIn, g) && !slices.Contains(st.Choices, g) || g == id
+		})
 		if len(gates) > 0 && (green[id] || slices.Contains(st.Done, id) || id == st.Next) {
 			st.Provisional[id] = gates
 		}
@@ -337,18 +399,22 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 	return nil
 }
 
-// ProvisionalLine is the mark of work behind the gates handIn, which wait for the person, on one short line; "" for none. next
-// is the step that comes next: a gate there says it itself.
-func ProvisionalLine(handIn []string, next string) string {
-	ids := slices.DeleteFunc(slices.Clone(handIn), func(id string) bool { return id == next })
-	if len(ids) == 0 {
-		return ""
+// ProvisionalLine is the mark of work behind the gates handIn and the choices, which wait for the person, on one short line; "" for none.
+// next is the step that comes next: a gate there says it itself.
+func ProvisionalLine(handIn, choices []string, next string) string {
+	var out []string
+	for i, all := range [][]string{handIn, choices} {
+		ids := slices.DeleteFunc(slices.Clone(all), func(id string) bool { return id == next })
+		if len(ids) == 0 {
+			continue
+		}
+		it := ids[0] + " waits"
+		if len(ids) > 1 {
+			it = strings.Join(ids, ", ") + " wait"
+		}
+		out = append(out, []string{"on a provisional gate: ", "on an open choice: "}[i]+it+" for the yes of the person; se "+ids[0]+" says how")
 	}
-	it := ids[0] + " waits"
-	if len(ids) > 1 {
-		it = strings.Join(ids, ", ") + " wait"
-	}
-	return "on a provisional gate: " + it + " for the yes of the person; se " + ids[0] + " says how"
+	return strings.Join(out, "\n")
 }
 
 // StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.

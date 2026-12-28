@@ -87,6 +87,39 @@ func BlessIn(c sio.Commit) (Bless, bool) {
 	return b, true
 }
 
+// choiceForm is the TrailerReview at the yes of the person to a real choice. The flow tool keeps this line in a squash, and those of a bless
+// only for the step of its issue.
+var choiceForm = regexp.MustCompile(`^yes of the person \((` + vc.ByPerson + `|` + vc.ByWords + `)\), (.+) (\S+)$`)
+
+// ChoiceSays gives that line.
+func ChoiceSays(by, who, at string) string {
+	return "yes of the person (" + by + "), " + who + " " + at
+}
+
+// ChoiceIn gives the yes of the person to a real choice at the checkpoint, or false.
+func ChoiceIn(c sio.Commit) (Bless, bool) {
+	if b, ok := BlessIn(c); ok {
+		return b, b.Own()
+	}
+	m := choiceForm.FindStringSubmatch(c.Trailers.Get(TrailerReview))
+	if m == nil {
+		return Bless{}, false
+	}
+	at, err := time.Parse(time.RFC3339, m[3])
+	return Bless{By: m[2], Word: m[1], Commit: c.ID, At: at}, err == nil
+}
+
+// SameCommit says whether the yes at marks[i] was given to the text that the step has at the end of that commit. A squash puts the yes and a
+// later text into one commit, so that no file changed since. isStep finds the checkpoints of the step; the newest mark comes first.
+func SameCommit(marks []sio.Commit, i int, isStep func(sio.Commit) bool) bool {
+	j := slices.IndexFunc(marks[:i], func(c sio.Commit) bool { return c.ID == marks[i].ID && isStep(c) })
+	if j < 0 {
+		return true
+	}
+	k := slices.IndexFunc(marks[i+1:], isStep)
+	return k >= 0 && marks[i+1+k].Trailers.Get(vc.TrailerOutput) == marks[j].Trailers.Get(vc.TrailerOutput)
+}
+
 // Own says whether the person gave the bless themselves. One that an agent wrote down for them passes no gate, and one of an older
 // flow tool, which does not say it, passes none by mistake.
 func (b Bless) Own() bool { return b.Word == vc.ByPerson || b.Word == vc.ByWords }

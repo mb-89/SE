@@ -33,6 +33,49 @@ func SizeOf(f sio.Files, g wstate.Git) string {
 	return Small
 }
 
+// WithKey is the setting of the last chapter whose every step is shown to the person as it ends: 0 is none, 7 is all.
+const WithKey = "process.with-person"
+
+// withPerson is the value of WithKey that no project set.
+const withPerson = 4
+
+// WithPerson gives the last chapter whose every step is shown to the person, as se.yaml sets it.
+func WithPerson(f sio.Files) int {
+	b, err := f.Read(settings.ProjectFile)
+	if err != nil {
+		return withPerson
+	}
+	es, _ := settings.ParseProject(b)
+	if n, ok := es[WithKey].Value.(int); ok && n >= 0 && n <= 7 { // any other value is none, as for every setting
+		return n
+	}
+	return withPerson
+}
+
+// What the person has to do with the end of a step (F8.c). No end waits: the work goes on, and what they did not say yes to is provisional.
+const (
+	EndGreen  = "green"  // nothing: its checks end it
+	EndShown  = "shown"  // they see a short text of it in the chat, and the yes to the gate takes it
+	EndChoice = "choice" // they have a real choice, and say yes to it with a number
+	EndGate   = "gate"   // their yes ends the chapter
+)
+
+// End says what the person has to do with the end of the step. with is the last chapter whose every step is shown to them; each step
+// with the tag asks is a choice in any chapter. The gate preparation is shown by its gate. No other code decides it.
+func (u Use) End(with int) string {
+	switch {
+	case u.Chapter == 0:
+		return EndGreen
+	case u.Kind == "gate":
+		return EndGate
+	case slices.Contains(u.Tags, "asks"):
+		return EndChoice
+	case u.Chapter <= with && !slices.Contains(u.Tags, "gate-prep"):
+		return EndShown
+	}
+	return EndGreen
+}
+
 // sizeSet gives the size that se.yaml sets, "" for none, and whether there is a se.yaml.
 func sizeSet(f sio.Files) (size string, project bool) {
 	b, err := f.Read(settings.ProjectFile)

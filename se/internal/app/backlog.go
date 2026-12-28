@@ -152,7 +152,10 @@ func takenOut(x sio.IO) ([]parked, error) {
 		return nil, err
 	}
 	marks := vc.Marks(cs)
-	i := slices.IndexFunc(marks, func(c sio.Commit) bool { _, ok := wstate.BlessIn(c); return ok })
+	i := slices.IndexFunc(marks, func(c sio.Commit) bool {
+		_, ok := wstate.BlessIn(c)
+		return ok && gateID.MatchString(c.Trailers.Get(vc.TrailerStep)) // a yes to a choice shows no backlog
+	})
 	if i < 0 {
 		return nil, nil
 	}

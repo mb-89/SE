@@ -105,7 +105,7 @@ func changedAgain(x sio.IO) ([]string, error) {
 	var yes sio.Trailers // the last yes of the person to a gate, and what it was for
 	for i, c := range marks {
 		t := c.Trailers
-		if b, ok := wstate.BlessIn(c); ok && b.Own() && yes == nil {
+		if b, ok := wstate.BlessIn(c); ok && b.Own() && yes == nil && gateID.MatchString(t.Get(vc.TrailerStep)) {
 			if yes = t; !report(marks[i+1:], t) { // a squash holds both in one
 				break
 			}

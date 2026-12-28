@@ -13,3 +13,4 @@ values:
   E: 0
   C: 0
   provisional: ["gate-6"]
+  choices: ["5.1"]

@@ -36,7 +36,10 @@ type Status struct {
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
 	HandIn    []string            // the gates whose report is ready for the person
-	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
+	Choices   []string            // the steps with an open choice of the person
+	ChosenBy  map[string]wstate.Bless
+	Unseen    []string            // the steps that are done and that the person did not see in the chat yet
+	On        map[string][]string // the gates and choices that a step stands on and that wait for the person (wstate.Provisional)
 	Blessed   map[string]wstate.Bless
 	Gate      map[string]string // the state of each gate
 	Size      string            // the size of the installed process: small or full
@@ -72,6 +75,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		st.Next = &st.Model[i]
 	}
 	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate, st.On = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate, ws.Provisional
+	st.Choices, st.ChosenBy = ws.Choices, ws.ChosenBy
 	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
@@ -86,6 +90,9 @@ func ReadStatus(x sio.IO) (Status, error) {
 				st.Open, st.Changed[s.ID] = append(st.Open, s.ID), mine
 			}
 		}
+	}
+	if st.Unseen, err = unseen(x, st); err != nil {
+		return st, err
 	}
 	st.Local = unpushed(x.VCS)
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
@@ -107,7 +114,7 @@ func workSteps(model []Step) []wstate.Step {
 
 func workStep(s Step) wstate.Step {
 	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
-		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate}
+		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate, Asks: s.End == process.EndChoice}
 }
 
 // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
@@ -249,10 +256,13 @@ func (st Status) Lines() []string {
 	if st.Local != "" {
 		lines = append(lines, st.Local)
 	}
-	if p := wstate.ProvisionalLine(st.HandIn, nextID(st)); p != "" {
+	if p := wstate.ProvisionalLine(st.HandIn, st.Choices, nextID(st)); p != "" {
 		lines = append(lines, p)
 	}
-	for _, g := range st.HandIn { // also when only the gate itself is left
+	if len(st.Unseen) > 0 {
+		lines = append(lines, "not seen by the person yet: "+st.ranges(st.Unseen))
+	}
+	for _, g := range slices.Concat(st.HandIn, st.Choices) { // also when only the gate itself is left
 		if ids := st.StandsOn(g); len(ids) > 0 {
 			lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
 		}

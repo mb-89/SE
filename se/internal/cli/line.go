@@ -642,6 +642,9 @@ func summary(s *msg.State, age string, theirs bool) string {
 	if _, ok := s.Values["provisional"]; ok {
 		out += ", on a provisional gate"
 	}
+	if _, ok := s.Values["choices"]; ok {
+		out += ", on an open choice"
+	}
 	var lacks []string
 	if age != "" {
 		lacks = append(lacks, age)

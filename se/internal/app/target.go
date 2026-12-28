@@ -23,6 +23,11 @@ import (
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
+	return withAnswers(x, s.ID, func() cli.Answer { return ended(x, s, model, args, t) })
+}
+
+// ended is target without the answers of the person to other steps.
+func ended(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
 	asItIs := s.Gate && slices.Equal(args, []string{state.AsItIsFlag})
 	if len(args) > 0 && !asItIs {
 		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no arguments", "se "+s.ID)
@@ -47,6 +52,10 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	switch {
 	case slices.Contains(st.HandIn, s.ID): // before all else: a step with no change is refused below
 		return handIn(x, s, t)
+	case slices.Contains(st.Choices, s.ID) && len(st.Changed[s.ID]) == 0:
+		return choose(x, s, t)
+	case slices.Contains(st.Unseen, s.ID) && st.Is(s.ID, "green"):
+		return show(x, s, cli.Result(s.Label()+": up to date, and the person did not see it in the chat yet"))
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
@@ -87,6 +96,19 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
 			return v
+		}
+		if a.Kind == cli.Done && err == nil && slices.Contains(now.Choices, s.ID) && byIssue(x) {
+			a.Result += "\n" + s.ID + " is a real choice of the person: the issue of the gate asks for it, and the work goes on"
+			return a
+		}
+		if a.Kind == cli.Done && err == nil && slices.Contains(now.Choices, s.ID) {
+			v := choose(x, s, t)
+			v.Warnings = append(a.Warnings, v.Warnings...)
+			v.Result = a.Result + "\n" + v.Result
+			return v
+		}
+		if a.Kind == cli.Done && s.End == process.EndShown {
+			return show(x, s, a)
 		}
 		if err == nil && now.Gate[s.ID] == wstate.GatePassed && a.Kind == cli.Done && len(late) > 0 {
 			a.Result += "\n" + s.ID + ": the yes of the person stands: a second agent read the change alone and says " + said(x, s)

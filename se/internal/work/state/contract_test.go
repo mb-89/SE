@@ -88,6 +88,10 @@ func TestContractWritesSeStatus(t *testing.T) {
 	if got = values(t, write(t, h, Writer{States: func() (States, error) { return states, nil }})); !reflect.DeepEqual(got["provisional"], []any{"gate-2"}) {
 		t.Errorf("behind an open gate: %v", got["provisional"])
 	}
+	states.Choices = []string{"3.1"}
+	if got = values(t, write(t, h, Writer{States: func() (States, error) { return states, nil }})); !reflect.DeepEqual(got["choices"], []any{"3.1"}) || !reflect.DeepEqual(got["provisional"], []any{"gate-2"}) {
+		t.Errorf("an open choice beside the gate: %v, %v", got["choices"], got["provisional"])
+	}
 	states.Next = "gate-2" // only the gate itself is left
 	if got = values(t, write(t, h, Writer{States: func() (States, error) { return states, nil }})); got["provisional"] != nil {
 		t.Errorf("at the gate itself: %v", got["provisional"])

@@ -73,7 +73,7 @@ func Next(st state.States, steps []state.Step) Answer {
 	if st.Next == "" {
 		return Answer{Done: true}
 	}
-	a.Next, a.Reason, a.Marks = st.Next, reason(st, st.Next), state.ProvisionalLine(st.HandIn, st.Next)
+	a.Next, a.Reason, a.Marks = st.Next, reason(st, st.Next), state.ProvisionalLine(st.HandIn, st.Choices, st.Next)
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {

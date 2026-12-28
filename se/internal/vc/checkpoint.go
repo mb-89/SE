@@ -30,6 +30,8 @@ const (
 	TrailerBlessedBy = "SE-Blessed-By"
 	// TrailerAsItIs stands in a checkpoint of a gate whose review failed and that goes to the person all the same.
 	TrailerAsItIs = "SE-As-It-Is"
+	// TrailerSeen names a step whose text the person saw in the chat, with the mark of that text: "2.1 3f2a91bc".
+	TrailerSeen = "SE-Seen"
 )
 
 // The words of TrailerBlessedBy that count for a gate: the person pressed or answered themselves, or SE found the words that they

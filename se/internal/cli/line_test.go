@@ -451,7 +451,7 @@ func TestStatusReadsWorkState(t *testing.T) {
 	// F61.d: the work goes on behind a gate that waits for the person: one short mark.
 	h = fakehub.New(t, "shell")
 	h.Given("work/state", "state/se-status-provisional.yaml")
-	if _, out, _ = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status"); out != "brake-test-rig, step 6.3: Q 1 N 2 S 0 I 1 W 1 E 0 C 0, on a provisional gate\n" {
+	if _, out, _ = run(cli.Line{Tools: reg, Hub: h.Hub()}, "status"); out != "brake-test-rig, step 6.3: Q 1 N 2 S 0 I 1 W 1 E 0 C 0, on a provisional gate, on an open choice\n" {
 		t.Errorf("se status on a provisional gate: %q", out)
 	}
 	code, out, errs = run(cli.Line{Tools: reg}, "status")

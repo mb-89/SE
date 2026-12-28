@@ -32,6 +32,7 @@ type page struct {
 	asks    [][4]string // what the person answers: the question, what it means, the answers and the proposal
 	bottom  string
 	points  []msg.OpenPoint
+	needs   []string // what the person has to have read before a yes in the chat counts
 }
 
 // The length of a report in the text: so many lines, each of so many signs. The rest stands in its file.
@@ -126,6 +127,30 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if len(p.changes) == 0 {
 		p.changes = []string{"Nothing stays open in the review."}
 	}
+	st, err := state.ReadStatus(x)
+	if err != nil {
+		return page{}, err
+	}
+	unseen, open, choices := stepsFor(x, st, s)
+	p.report = append(p.report, choices...)
+	p.needs = []string{p.is, p.decide}
+	if len(open) > 0 {
+		var names []string
+		for _, c := range open {
+			short, err := shortOf(x, c)
+			if err != nil {
+				return page{}, err
+			}
+			names = append(names, c.Label())
+			p.choices = append(p.choices, [3]string{c.Label() + ": " + cut(strings.Join(short, " "), lineMost), "another one: say which", "an agent chose it, and you did not say yes to it yet"})
+		}
+		p.decide += " It also takes what an agent chose for you: " + strings.Join(names, ", ") + "."
+		p.needs = append(p.needs, names...)
+	}
+	if len(unseen) > 0 {
+		p.needs = append(p.needs, "You have not seen ")
+		p.decide += " You have not seen " + count(len(unseen), "step") + " of it yet: " + brief5(unseen) + "."
+	}
 	if len(items) > 0 {
 		p.decide += " One question on the backlog is below."
 	} else {
@@ -190,6 +215,14 @@ func failure(points []msg.OpenPoint, report string) string {
 		return cut(fs[0], namedMost)
 	}
 	return "the report says why."
+}
+
+// brief5 names the first five and counts the others.
+func brief5(names []string) string {
+	if len(names) > 5 {
+		return strings.Join(names[:5], ", ") + " and " + strconv.Itoa(len(names)-5) + " more"
+	}
+	return strings.Join(names, ", ")
 }
 
 // textName names a text that changed, for the person: an item by its ID, and a file by its name with no path.

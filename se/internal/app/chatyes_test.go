@@ -89,7 +89,7 @@ func TestTheYesInTheChatPassesAGate(t *testing.T) {
 		}, "open", "has more than yes"},
 		"a text that lost its first sentence": {func(text, yes string) []string {
 			return []string{agentRow(text[len(text)-140:]), personRow(yes, nil)}
-		}, "open", "no message of yours in this chat has the text of the gate"},
+		}, "open", "your message left out a part of what their yes takes"},
 		"no answer":          {func(text, _ string) []string { return []string{agentRow(text)} }, "open", "only the person passes gate-5; remedy"},
 		"no question":        {func(_, yes string) []string { return []string{personRow(yes, nil)} }, "open", "no message of yours in this chat has the text of the gate"},
 		"a part of the text": {func(text, yes string) []string { return []string{agentRow(text[len(text)-90:]), personRow(yes, nil)} }, "open", "no message of yours in this chat has the text of the gate"},

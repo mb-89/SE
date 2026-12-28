@@ -310,7 +310,7 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 		}
 		q := askOf(s, mark)
 		text += "\n\n" + q.line()
-		yes, doubt := chatYes(x, p.is, q)
+		yes, doubt := chatYes(x, p.needs, q)
 		if yes {
 			return state.BlessStep(x, s.ID, vc.ByWords)
 		}

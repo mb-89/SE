@@ -81,6 +81,9 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	ts = append(ts, ran...)
+	for _, s := range newlySeen(x) { // what the person saw since the last checkpoint
+		ts = append(ts, sio.Trailer{Key: vc.TrailerSeen, Value: s})
+	}
 	for _, l := range late {
 		if l.Size != SizeTools || l.By != "" {
 			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
@@ -254,7 +257,7 @@ func after(x sio.IO) []string {
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
 	}
-	if p := wstate.ProvisionalLine(st.HandIn, st.Next.ID); p != "" {
+	if p := wstate.ProvisionalLine(st.HandIn, st.Choices, st.Next.ID); p != "" {
 		out = append(out, p)
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {

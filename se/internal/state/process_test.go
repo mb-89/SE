@@ -44,7 +44,10 @@ func TestProjectProcessCUE(t *testing.T) {
 		if got[i].DefHash == "" {
 			t.Errorf("step %s has no definition hash", got[i].ID)
 		}
-		got[i].DefHash = ""
+		if got[i].End != "green" { // a process without chapters asks nothing of the person
+			t.Errorf("step %s ends with %q", got[i].ID, got[i].End)
+		}
+		got[i].DefHash, got[i].End = "", ""
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("steps\n got %+v\nwant %+v", got, want)
@@ -70,7 +73,7 @@ func TestProjectProcessCUE(t *testing.T) {
 	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
 	got, err = Model(old, nil)
-	inst, _ := installedModel(process.Small)
+	inst, _ := installedModel(old, process.Small)
 	if err != nil || !reflect.DeepEqual(got, inst) {
 		t.Errorf("model.toml alone: %+v %v", got, err)
 	}

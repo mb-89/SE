@@ -57,7 +57,7 @@ func Unrepaired(x sio.IO, gate Step) (string, error) {
 	return "", err
 }
 
-// BlessStep records the bless of the person on the step id in a project without issues: a commit with the lines that the merge
+// BlessStep records the yes of the person to the step id, a gate in a project without issues or a real choice: a commit with the lines that the merge
 // of a blessed issue has, so that the state of a gate reads one form (wstate.BlessIn). by says how the caller knows that the yes is the person's: vc.ByPerson in a terminal
 // of their own, vc.ByWords in the chat. Who is the name that Git commits with, and when is SE's clock.
 func BlessStep(x sio.IO, id, by string) cli.Answer {
@@ -82,16 +82,23 @@ func BlessStep(x sio.IO, id, by string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se "+id+" again")
 	}
+	done := "blessed"
+	if !step.Gate {
+		done = "taken"
+	}
 	lines := sio.Trailers{{Key: vc.TrailerIssue, Value: NoIssue}, {Key: vc.TrailerBlessed, Value: name + " " + x.Clock.Now().UTC().Format(time.RFC3339)},
 		{Key: vc.TrailerBlessedBy, Value: by}}
 	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
-	c, err := x.VCS.CommitEmpty(id+" is blessed", lines)
+	if !step.Gate {
+		lines = append(lines, sio.Trailer{Key: wstate.TrailerReview, Value: wstate.ChoiceSays(by, name, x.Clock.Now().UTC().Format(time.RFC3339))})
+	}
+	c, err := x.VCS.CommitEmpty(id+" is "+done, lines)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "the commit of the bless failed ("+err.Error()+")", "run se "+id+" again")
 	}
-	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: %s is blessed by %s", c, id, name)}, after(x)...), "\n"))
+	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: %s is %s by %s", c, id, done, name)}, after(x)...), "\n"))
 }
 
 // AsItIs hands the gate id, whose last review failed, to the person as it is: a checkpoint of the gate with the same evidence, so that a

@@ -51,6 +51,10 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
   message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
   say that they gave it. Go on with the next chapter meanwhile: SE marks that work "on a provisional gate".
+- When the answer of a step gives you a short text for the chat, put it into your next message word for word, and go on. Ask nothing with
+  it, and do not wait: the person may say something at any time, and their one yes at the end of the chapter takes it.
+- A text with a number is a real choice of the person. Send it as the end of your message, go on with your proposal, and run the step
+  again after their answer. When they want something else, change the step, and what stands on it.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 

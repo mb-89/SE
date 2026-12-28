@@ -215,6 +215,9 @@ func (w Writer) Write() (*msg.State, error) {
 		if on := slices.DeleteFunc(slices.Clone(st.HandIn), func(id string) bool { return id == st.Next }); len(on) > 0 {
 			v["provisional"] = on
 		}
+		if len(st.Choices) > 0 {
+			v["choices"] = st.Choices
+		}
 		if len(st.Of) > 0 {
 			v["steps"] = st.Of
 		}

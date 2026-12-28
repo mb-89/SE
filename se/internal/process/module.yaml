@@ -25,6 +25,9 @@ parameters:
   - key: process.size
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+  - key: process.with-person
+    schema: "*4 | (int & >=0 & <=7)"
+    help: the last chapter whose every step you see in the chat as it ends, 0 to 7; nothing waits for you there, and your one yes at the end of the chapter takes them all
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.

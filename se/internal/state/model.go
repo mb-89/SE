@@ -36,6 +36,7 @@ type Step struct {
 	Template    string     `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
 	Holds       []msg.Hold `json:"holds,omitempty"`    // what its output must say
 	DefHash     string     `json:"-"`                  // the hash of its CUE definition (PS1.1)
+	End         string     `json:"-"`                  // what the person has to do with its end (process.EndShown, and so on)
 }
 
 // Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
@@ -73,7 +74,7 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		return nil, err
 	}
 	if len(project) == 0 {
-		return installedModel(process.SizeOf(f, g))
+		return installedModel(f, process.SizeOf(f, g))
 	}
 	folder, err := fs.Sub(project, processDir) // the remedy of a fault names the file by its name in the folder
 	if err != nil {
@@ -87,17 +88,17 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		}
 		return nil, ProcessFault{Path: at, Cause: findingCause(faults[0]), Remedy: faults[0].Remedy}
 	}
-	return steps(m), nil
+	return steps(f, m), nil
 }
 
 // installedModel gives the process of the installation of the size (C42, C01): SE's own process in CUE, embedded in the se
 // program (PS1.1).
-func installedModel(size string) ([]Step, error) {
+func installedModel(f sio.Files, size string) ([]Step, error) {
 	m, fs := process.Installed(size)
 	if len(fs) > 0 {
 		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
 	}
-	return steps(m), nil
+	return steps(f, m), nil
 }
 
 // ProcessFault is a project's process that does not load (ST1.9): the first finding of the loader, with its file,
@@ -120,11 +121,12 @@ func findingCause(f msg.Finding) string {
 }
 
 // steps gives the uses of a loaded process as steps.
-func steps(m *process.Model) []Step {
+func steps(f sio.Files, m *process.Model) []Step {
 	var out []Step
+	with := process.WithPerson(f)
 	for _, u := range m.Uses() {
 		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash})
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash, End: u.End(with)})
 	}
 	return out
 }

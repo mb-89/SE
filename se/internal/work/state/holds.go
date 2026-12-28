@@ -317,6 +317,9 @@ func squeeze(s string) string { return strings.Join(words(s), " ") }
 
 var heading = regexp.MustCompile(`^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$`)
 
+// Section gives the text below the heading; false for none.
+func Section(text, name string) (string, bool) { return section(text, name) }
+
 // section gives the text below the heading name, up to the next heading of its level or above, without the headings
 // in it. A heading that starts with the name counts ("Parts of the tool"), as does a numbered one ("2. Parts").
 func section(text, name string) (string, bool) {
