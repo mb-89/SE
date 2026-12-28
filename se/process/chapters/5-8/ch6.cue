@@ -5,7 +5,7 @@ package model
 uses: [=~"^6\\."]: tags: "chapter-6": true
 
 // What an agent reads of the chapter before its first step: where the steps come from, the steps in short, and what is not here.
-intros: "6": "Steps after CR-19, the flow direction and the Last Planner System (Ballard and Howell). Draft. From the outside in: usage first, then the contracts between elements, then the work packages, then their tests; the inside must meet the outside. Each check sits at the lowest level that can make it, so nothing is tested twice. Element design is not here: each package gets its design input just before its work (chapter 7). 6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result. These are the acceptance tests, and they define the outside interfaces. 6.2 Consistency check: once, before the contracts and the packages. Tools first, then a fresh reader checks what the walk changed against the rest. Each finding is fed forward. 6.3 Contracts between elements: the 5.5 interfaces, brought up to date. They come before the cut, because a contract can change the shape of a package. 6.4 Work packages: the work cut into packages, drafted locally and published when done. Enabler packages and spikes are packages too. 6.5 Package verification: each verification sentence one package can check goes to that package, with its contract tests. The tests are written in its design input (chapter 7). 6.6 Integration tests: only what no single package and no story acceptance test covers. 6.7 Work plan: streams; a tool schedules the packages, enablers and spikes first, then risky ones. Each integration test is attached to the last package it needs: a green point, the only milestones. No waves. 6.8 Red for the right reason: every test of this chapter fails for the right reason, and each want can fail. 6.9 Gate preparation, then Gate 6. Then the parallel work starts (chapter 7). No stand-ins: the contracts replace them. The goals and the list of what the gate passes on are drafts"
+intros: "6": "Steps after the Last Planner System (Ballard and Howell). Draft. From the outside in: usage first, then the contracts between elements, then the work packages, then their tests; the inside must meet the outside. Each check sits at the lowest level that can make it, so nothing is tested twice. Element design is not here: each package gets its design input just before its work (chapter 7). 6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result. These are the acceptance tests, and they define the outside interfaces. 6.2 Consistency check: once, before the contracts and the packages. Tools first, then a fresh reader checks what the walk changed against the rest. Each finding is fed forward. 6.3 Contracts between elements: the 5.5 interfaces, brought up to date. They come before the cut, because a contract can change the shape of a package. 6.4 Work packages: the work cut into packages, drafted locally and published when done. Enabler packages and spikes are packages too. 6.5 Package verification: each verification sentence one package can check goes to that package, with its contract tests. The tests are named in its design input and written in its build (chapter 7). 6.6 Integration tests: only what no single package and no story acceptance test covers. 6.7 Work plan: streams; a tool schedules the packages, enablers and spikes first, then risky ones. Each integration test is attached to the last package it needs: a green point, the only milestones. No waves. 6.8 Red for the right reason: every test of this chapter fails for the right reason, and each want can fail. 6.9 Gate preparation, then Gate 6. Then the parallel work starts (chapter 7). No stand-ins: the contracts replace them. The goals and the list of what the gate passes on are drafts"
 
 // What the gate of the chapter passes on. Gate preparation and the gate ask for each. "(tool)" says that a tool checks it.
 passes: "6": [
@@ -31,20 +31,20 @@ uses: {
 				"Chapter 2: the stories and use cases (`stories/`, `use-cases/`)",
 				"Chapter 3: the requirements",
 				"5.5: the elements and the outside interfaces",
-				"quackitect: the example format (`spec/design_output/examples.md`)",
+				"The example format",
 				"The person",
 			]
 			inputs: [
 				"Each story row (\"You do, {project} does\")",
 				"The learning path and the conventions (`stories/README.md`)",
-				"The frame of the pages: obs, obs-html, obs-html-style-generic",
+				"The frame of the pages",
 			]
 			process: [
 				"1. Walk (agent with the person): story by story, row by row. For each row, the usage as a user would like to use it (the command, agent tool or page action) and the expected result.",
 				"2. Fence: each block names where it runs: shell, session, cloud or page.",
 				"3. Earn its keep: a command only where it has a mechanical part; each command declares its places; no interface for hyper-specific needs.",
 				"4. Lean: a warning or another small reaction is not a row.",
-				"5. Record: each design change with its reason (`ch5/i2/records.md`); each requirement change.",
+				"5. Record: each design change with its reason; each requirement change.",
 			]
 			outputs: [
 				"Each story with its usage: the acceptance tests",
@@ -60,7 +60,7 @@ uses: {
 			enablers: [
 				"Specification by example (Adzic)",
 				"Design-first APIs",
-				"quackitect's examples and their runner; its filter language",
+				"Examples that run, with their runner; a filter language",
 			]
 			why: [
 				"An interface written after the inside carries the inside's knowledge; a user does not have it. Written first, from the user's side, the inside must meet it, and the APIs stay simple.",
@@ -80,7 +80,7 @@ uses: {
 				"The repository: records, design inputs, plan",
 			]
 			inputs: [
-				"The design changes (`ch5/i2/records.md`, \"Changes after 5.4\")",
+				"The design changes of 6.1",
 				"The requirements, the RAID register, the design inputs and the plan as they stand",
 			]
 			process: [
@@ -116,10 +116,10 @@ uses: {
 		owns:   ["ch6/contracts-between-elements/"]
 		model: {
 			suppliers: [
-				"5.5: the interfaces (`ch5/i2/elements/interfaces.md`), the elements, the element DSM",
+				"5.5: the interfaces, the elements, the element DSM",
 				"6.1: the outside interfaces",
 				"6.2: the findings",
-				"quackitect: the wiring (`spec/rationales/modules-stay-local.md`)",
+				"The wiring: modules stay local",
 			]
 			inputs: [
 				"The 5.5 interfaces: each flow that crosses an element edge, and each shared store",
@@ -127,7 +127,7 @@ uses: {
 			]
 			process: [
 				"1. Update (tool, agent): each 5.5 interface against the usage of 6.1; each crossing flow and each shared store.",
-				"2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE (DEC-8a).",
+				"2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE.",
 				"3. Ports (agent): each element names the types it sends and reads, locally; a wiring file binds each port to a hub subject with one writer.",
 				"4. Derive (tool): pool all contracts; per element, every test it must meet goes to its package.",
 				"5. Check (tool): both sides agree; no contract runs between two elements past the hub; each outside thing has one I/O module.",
@@ -159,22 +159,25 @@ uses: {
 	}
 	"6.4": #Step & {
 		name:   "Work packages"
-		inputs: ["6.0", "5.5", "6.3"]
+		inputs: ["6.0", "5.5", "5.6", "6.1", "6.2", "6.3"]
 		owns:   ["ch6/work-packages/"]
 		model: {
 			suppliers: [
 				"5.5: the elements",
+				"5.6: the trace, from each requirement to its elements",
+				"6.1: the new spikes",
+				"6.2: the findings",
 				"6.3: the contracts",
-				"`prelim/`: the preliminary packages, their design inputs and the reuse index",
+				"The preliminary packages, their design inputs and the reuse index, where there are some",
 			]
 			inputs: [
 				"The elements and their contracts",
 				"What each requirement needs (the trace)",
 			]
 			process: [
-				"1. Cut (agent): the work into packages, each doing one thing (DEC-U26): one process sentence, one output, the files it owns, what it serves, the contracts it offers and uses, its tests, its reviewer. No estimate.",
-				"2. Mark trivial: boilerplate packages that meet the person nowhere and use only fixed contracts (F56.g). They go from the plan to the merge under the plan bless, with no review of their own.",
-				"3. Prepare: each card gives its worker what it needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop (F56), so the build starts early.",
+				"1. Cut (agent): the work into packages, each doing one thing: one process sentence, one output, the files it owns, what it serves, the contracts it offers and uses, its tests, its reviewer. No estimate.",
+				"2. Mark trivial: boilerplate packages that meet the person nowhere and use only fixed contracts. They go from the plan to the merge under the plan bless, with no review of their own.",
+				"3. Prepare: each card gives its worker what it needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop, so the build starts early.",
 				"4. Enablers: the modules most other packages use, the tools the iteration needs, and a spike for each assumption a design rests on, each as a package.",
 				"5. Draft locally; publish the packages when the cut is done.",
 			]
@@ -188,7 +191,7 @@ uses: {
 			]
 			enablers: [
 				"Work breakdown structure (NASA SE Handbook)",
-				"`prelim/plan.yaml`",
+				"A preliminary plan",
 			]
 			why: [
 				"A package that one worker can build alone, on one side of its contracts, needs no waiting and no meeting. A prepared card lets the loop start at once: the design inputs are written while earlier packages build. Trivial packages keep the build going while the person works on the pages.",
@@ -200,12 +203,13 @@ uses: {
 	}
 	"6.5": #Step & {
 		name:   "Package verification"
-		inputs: ["6.0", "6.4", "6.3", "3.2", "3.3"]
+		inputs: ["6.0", "6.4", "6.3", "5.6", "3.2", "3.3"]
 		owns:   ["ch6/package-verification/"]
 		model: {
 			suppliers: [
 				"6.4: the packages and what each serves",
 				"6.3: the contracts each package offers",
+				"5.6: the fitness tests",
 				"Chapter 3: the verification sentences",
 				"The trace",
 			]
@@ -216,7 +220,7 @@ uses: {
 				"1. Split (tool): a sentence served by one package goes to that package. A sentence served by packages on one chain goes to the last of them; its test runs against the real earlier packages. A sentence served by unordered packages goes on to 6.6.",
 				"2. Contracts (tool): each package gets the contract tests of the contracts it offers, generated from the 6.3 schemas.",
 				"3. Check (agent): each allocation against the sentence's words; a sentence a story acceptance test already checks is not tested again.",
-				"No package test is written here: a worker writes them in the design input, in the loop (DEC-U30).",
+				"No package test is written here: a worker names them in the design input and writes them in the build, in the loop.",
 			]
 			outputs: [
 				"Per package: the sentences and contract tests it must pass, on its card",
@@ -228,7 +232,7 @@ uses: {
 			]
 			enablers: [
 				"Test at the lowest level that can check it (test pyramid; NASA verification)",
-				"Tools: the trace (`ch5/i2/fit/trace56.py`)",
+				"Tools: the trace",
 			]
 			why: [
 				"A test is written where all it needs is known. A test across packages needs only the contracts, so it is written now. A test inside a package needs its design, so its worker writes it. Each check is made once, at the lowest level that can check it.",
@@ -289,7 +293,7 @@ uses: {
 				"The person: the deadline (`plan.deadline`)",
 			]
 			inputs: [
-				"The packages and their dependencies (no estimates, DEC-U26)",
+				"The packages and their dependencies (no estimates)",
 				"The integration tests and the packages each needs",
 				"The number of workers",
 			]
@@ -310,7 +314,7 @@ uses: {
 			]
 			enablers: [
 				"Last Planner System (Ballard and Howell)",
-				"Tools: `ch6/i2/plan67.py`",
+				"Tools: the scheduler of the plan",
 			]
 			why: [
 				"Each side of a hand-off promises to meet its contract, and the other side tests against that promise. So the streams run in parallel without waiting, and progress counts what works.",
@@ -337,6 +341,7 @@ uses: {
 				"1. Run (tool): every test, in the acceptance runner's red mode. Before the runner is built, the tool checks the plan: each test turns green only after its case exists.",
 				"2. Each fails for the right reason: an element that is not built does not answer on the hub, so a test across it fails with \"no responder\".",
 				"3. Each want can fail: a test that passes before the build, or that holds if {project} does nothing, tests nothing.",
+				"The tests of this chapter stand in tests/. Those of a package come in chapter 7, beside its code in src/.",
 			]
 			outputs: [
 				"Every test red, each with its reason",

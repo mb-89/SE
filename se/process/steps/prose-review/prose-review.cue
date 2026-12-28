@@ -22,7 +22,7 @@ package model
 	model: {
 		suppliers: [
 			"The steps whose outputs it reads.",
-			"The prose rules (F32).",
+			"The prose rules.",
 		]
 		inputs: [
 			"Every Markdown output of those steps",

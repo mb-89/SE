@@ -17,10 +17,10 @@ package model
 			says: [if titles["\(with.chapter)"] != _|_ {"chapter \(with.chapter), \(titles["\(with.chapter)"]): "}, ""][0] + "the goals of the chapter, written down; its gate judges against them" + [if intros["\(with.chapter)"] != _|_ {". The chapter: \(intros["\(with.chapter)"])"}, ""][0] + [if len(list) > 0 {". The goals of this chapter: " + _upTo["\(len(list)-1)"]}, ""][0] + [if reads["\(with.chapter)"] != _|_ {". Read the guidance for the whole chapter first, each card with se help <its name>: " + reads["\(with.chapter)"] + ". For every chapter: step model; bootstrapping; glossary"}, ""][0]
 		}]
 		open: [
-			"whether a project takes the goals of the chapter as they stand here, or writes its own",
-			"where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)",
-			"which steps of the chapter run side by side: SE has them one after the other",
-			"whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter",
+			"whether a project takes the goals of the chapter as they stand here, or writes its own. Until then it takes them",
+			"where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin). Until then nobody asks for it",
+			"which steps of the chapter run side by side: until then SE has them one after the other",
+			"whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter. Until then it stops nobody",
 		]
 	}]
 }

@@ -28,7 +28,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - A new task begins with one round of questions, before you make a project or write a file. Ask in one message for
   what the person has not said. Ask at most five short questions: the ones whose answer changes the work.
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
-  new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
+  new project keeps its code in `src/`, the tests of its packages beside it, and the tests of chapter 6 in `tests/`: a command that you propose starts
+  the program there.
   Say that you start when the person answers, then stop and wait. Ask nothing that the person has said, or that you can see for yourself.
 - In the first four chapters the person reads each step: tell them what you wrote, and go on when they answered. From chapter 5 on ask only
   what you cannot answer yourself.
