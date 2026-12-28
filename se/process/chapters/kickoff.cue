@@ -6,6 +6,7 @@ package model
 	with:    #params
 	name:    "Kickoff"
 	owns:    ["ch\(with.chapter)/kickoff/"]
+	tags: {"methods": true, "kickoff": true} // the cards of the method page: every chapter starts with a kickoff; Cynefin
 	holds: [{
 		in: "ch\(with.chapter)/kickoff/"
 		sections: [{name: "Goals", says: "what this chapter must reach, so that its gate can judge it"}]

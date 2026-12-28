@@ -66,7 +66,7 @@ uses: {
 	"gate-1": #Gate & {with: chapter: 1, inputs: ["1.10"]}
 	"2.4":    #GatePrep & {with: chapter: 2, inputs: ["2.0", "2.1", "2.2", "2.3"]}
 	"gate-2": #Gate & {with: chapter: 2, inputs: ["2.4"]}
-	"3.5":    #GatePrep & {with: chapter: 3, inputs: ["3.0", "3.1", "3.2", "3.3", "3.4"]}
+	"3.5":    #GatePrep & {with: chapter: 3, inputs: ["3.0", "3.1", "3.2", "3.3", "3.4"]} & {tags: {"methods": true, "ieee-29148": true}} // the checklist of the method page: "Use: 3.2, 3.5."
 	"gate-3": #Gate & {with: chapter: 3, inputs: ["3.5"]}
 	"4.5":    #GatePrep & {with: chapter: 4, inputs: ["4.0", "4.1", "4.2", "4.3", "4.4"]}
 	"gate-4": #Gate & {with: chapter: 4, inputs: ["4.5"]}

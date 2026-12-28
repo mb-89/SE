@@ -174,7 +174,10 @@ uses: [string]: tags: "chapter-1": true
 func TestThePreparationAsksBeforeItRemoves(t *testing.T) {
 	r, _ := InstalledGuidance(Full)
 	u, ok := r.Use("3.5")
-	if !ok || len(u.Notes) != 1 || !strings.Contains(u.Notes[0].Text, "Ask the person before you fold or remove something, and wait for their yes.") {
+	asks := slices.ContainsFunc(u.Notes, func(n Note) bool {
+		return n.Name == "gate preparation" && strings.Contains(n.Text, "Ask the person before you fold or remove something, and wait for their yes.")
+	})
+	if !ok || !asks || len(u.Notes) != 2 { // the other one is the checklist IEEE 29148: "Use: 3.2, 3.5."
 		t.Errorf("the notes of 3.5: %+v", u.Notes)
 	}
 }

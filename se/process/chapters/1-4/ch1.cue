@@ -20,6 +20,7 @@ uses: {
 		name:   "Vision"
 		inputs: ["1.0"]
 		owns:   ["ch1/vision/"]
+		tags: {"methods": true, "ideality": true}
 		model: {
 			suppliers: [
 				"1.0: the goals of the chapter",
@@ -59,6 +60,7 @@ uses: {
 		name:   "As-is"
 		inputs: ["1.1"]
 		owns:   ["ch1/as-is/"]
+		tags: {"methods": true, "rca": true, "ideality": true}
 		model: {
 			suppliers: [
 				"1.1: the vision, and the people it names",
@@ -177,6 +179,7 @@ uses: {
 		name:   "Value propositions"
 		inputs: ["1.4"]
 		owns:   ["ch1/value-propositions/"]
+		tags: {"methods": true, "kano": true}
 		model: {
 			suppliers: [
 				"1.4: what exists, and what we take over",
@@ -217,6 +220,7 @@ uses: {
 		name:   "Top risks"
 		inputs: ["1.5"]
 		owns:   ["ch1/top-risks/"]
+		tags: {"methods": true, "fmea": true, "raid": true}
 		model: {
 			suppliers: [
 				"1.5: the values and their measures",

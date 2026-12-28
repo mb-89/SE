@@ -22,6 +22,7 @@ uses: {
 		name:   "User stories"
 		inputs: ["2.0"]
 		owns:   ["ch2/user-stories/"]
+		tags: {"methods": true, "story-shape": true}
 		model: {
 			suppliers: [
 				"2.0: the goals of the chapter",
@@ -99,6 +100,7 @@ uses: {
 		name:   "Use cases"
 		inputs: ["2.2"]
 		owns:   ["ch2/use-cases/"]
+		tags: {"methods": true, "use-case-shape": true}
 		model: {
 			suppliers: [
 				"2.2: the context",

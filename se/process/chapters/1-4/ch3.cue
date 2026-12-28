@@ -22,6 +22,7 @@ uses: {
 		name:   "Applicability matrix"
 		inputs: ["3.0"]
 		owns:   ["ch3/applicability-matrix/"]
+		tags: {"methods": true, "matrix": true, "qualities": true, "fmea": true}
 		model: {
 			suppliers: [
 				"3.0: the goals of the chapter",
@@ -65,6 +66,7 @@ uses: {
 		name:   "Functional requirements"
 		inputs: ["3.1"]
 		owns:   ["ch3/functional-requirements/"]
+		tags: {"methods": true, "requirement": true, "interface-requirement": true, "pyramid": true, "ieee-29148": true, "prioritization": true}
 		model: {
 			suppliers: [
 				"3.1: the marked cells",
@@ -113,6 +115,7 @@ uses: {
 		name:   "Quality requirements"
 		inputs: ["3.2"]
 		owns:   ["ch3/quality-requirements/"]
+		tags: {"methods": true, "requirement": true, "qualities": true, "scenario": true, "utility-tree": true, "planguage": true, "timing": true}
 		model: {
 			suppliers: [
 				"3.2: the functions",
@@ -155,6 +158,7 @@ uses: {
 		name:   "Assumptions into RAID"
 		inputs: ["3.3"]
 		owns:   ["ch3/assumptions-into-raid/"]
+		tags: {"methods": true, "raid": true}
 		model: {
 			suppliers: [
 				"3.3: the numbers that are guesses",
