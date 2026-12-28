@@ -16,6 +16,12 @@ func Do(id, name string, owns []string, holds []msg.Hold) []string {
 	return append([]string{Label(id, name) + ": " + write + "se " + id}, HoldLines(id, holds)...)
 }
 
+// Again is Do for a step that was done, and whose output still stands as it was: only what it rests on changed.
+func Again(id, name string, owns []string, holds []msg.Hold) []string {
+	return append([]string{Label(id, name) + ": what it rests on changed, so read " + Places(owns) + " again. Does it still hold? Then se step done " + id +
+		` --reason "<why>"; else change it, then se ` + id}, HoldLines(id, holds)...)
+}
+
 // Label is the step as the user reads it: "6.1 Interfaces", or "kickoff" when the name is the same word.
 func Label(id, name string) string {
 	if strings.EqualFold(name, id) {

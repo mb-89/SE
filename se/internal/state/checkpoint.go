@@ -92,6 +92,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
 	done = warnUnseen(done, unseen)
+	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
+		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
+	}
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
@@ -256,6 +259,9 @@ func after(x sio.IO) []string {
 		return append(out, "every step is green: the work is done"+changeLine(st))
 	}
 	do := st.Next.Do()
+	if s := st.Next; len(s.Owns) > 0 && !s.Gate && slices.Contains(st.Done, s.ID) && len(st.Changed[s.ID]) == 0 && len(st.Missing[s.ID]) == 0 {
+		do = wstate.Again(s.ID, s.Name, s.Owns, s.Holds)
+	}
 	do[0] = "next: " + do[0]
 	out = append(out, do...)
 	if c := x.Harness.Caller(x.Env); c.By == "agent" || c.Within { // it can go on in the same turn, and no hook tells it the way then

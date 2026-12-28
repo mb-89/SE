@@ -77,7 +77,11 @@ func Next(st state.States, steps []state.Step) Answer {
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
 		if s.ID == st.Next {
-			a.Do = state.Do(s.ID, s.Name, s.Owns, s.Holds)
+			do := state.Do
+			if a.Reason == rested && len(s.Owns) > 0 && !s.Gate {
+				do = state.Again
+			}
+			a.Do = do(s.ID, s.Name, s.Owns, s.Holds)
 		}
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
 			a.Then = append(a.Then, s.ID)
@@ -98,8 +102,11 @@ func reason(st state.States, id string) string {
 	case !slices.Contains(st.Done, id):
 		return "no checkpoint yet"
 	}
-	return "its inputs or its definition changed"
+	return rested
 }
+
+// rested is the reason of a step that was done and whose output is as it was.
+const rested = "its inputs or its definition changed"
 
 // readersOf gives the steps that read from id, directly or through other steps.
 func readersOf(steps []state.Step, id string) map[string]bool {

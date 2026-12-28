@@ -302,7 +302,7 @@ func TestANewHeadReadsTheCommitsAfterTheLast(t *testing.T) {
 	r.checkpoint("3.1", "# 3.1 again\n")
 	now := x.head()
 	next(old + ".." + now)
-	if got := x.ask(); got != "next: 3.2: out of date (its inputs or its definition changed)\n3.2: write 3.2.md, then se 3.2\nthen: 3.3 wait until 3.2 is green" {
+	if got := x.ask(); got != "next: 3.2: out of date (its inputs or its definition changed)\n3.2: what it rests on changed, so read 3.2.md again. Does it still hold? Then se step done 3.2 --reason \"<why>\"; else change it, then se 3.2\nthen: 3.3 wait until 3.2 is green" {
 		t.Errorf("after a commit: %q", got)
 	}
 	if err := x.g.Checkout(old); err != nil {

@@ -18,6 +18,40 @@ uses: {
 }
 `
 
+// A step that was done, and whose input alone changed, is not asked for anew: the answer says to read its output again, and
+// gives both ways on. A name that nothing has is told at the end of the step, and stops nothing.
+func TestAStepWhoseInputChanged(t *testing.T) {
+	const process = `package model
+uses: {
+	a: #Step & {name: "Look", owns: ["a/"], holds: [{in: "a/", items: {prefix: "V", says: "a value"}}]}
+	b: #Step & {name: "Think", inputs: ["a"], owns: ["b/"], holds: [{in: "b/", names: [{prefix: "V", from: "a/"}]}]}
+}
+`
+	x, tree := worldWith(t, true, false)
+	_ = tree.Seed(fivesteps.Path, []byte(process))
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	end := func(step, text string) (string, string) {
+		t.Helper()
+		_ = tree.Seed(step+"/x.md", []byte(text))
+		code, out, errs := run(x, "", step)
+		if code != 0 {
+			t.Fatalf("se %s: %d %q %q", step, code, out, errs)
+		}
+		return out, errs
+	}
+	if out, _ := end("a", "- V1: It is fast enough.\n"); !strings.Contains(out, "next: b Think: write b/, then se b") {
+		t.Errorf("b was never done: %q", out)
+	}
+	if _, errs := end("b", "It answers V1, and V9 as well.\n"); !strings.Contains(errs, "b/ names V9, and a/ has V1") {
+		t.Errorf("a name that nothing has: %q", errs)
+	}
+	if out, _ := end("a", "- V1: It is fast enough for you.\n"); !strings.Contains(out, `next: b Think: what it rests on changed, so read b/ again. Does it still hold? Then se step done b --reason "<why>"; else change it, then se b`) {
+		t.Errorf("only the input of b changed: %q", out)
+	}
+}
+
 // An agent that goes through several steps in one turn gets the way of each: the answer that ends a step names the next
 // one with its output and its command, and says how it is done. A person at the terminal gets no such page unasked, and
 // se <step>, also with -h, gives it to both.
