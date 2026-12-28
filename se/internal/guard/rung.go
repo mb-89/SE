@@ -39,13 +39,10 @@ func Defaults() map[string]Rung {
 // Act is a reserved act (F64.a): its name, and the place where the person does it.
 type Act struct{ Name, Place string }
 
-// CloseIssue is the act of closing an issue on GitHub by hand. It is no request of SE: the guard reads it in the line.
-const CloseIssue = "issue/close"
-
 // cockpit is where the person decides on the items of the project.
 const cockpit = "in the cockpit (" + api.Cockpit + "), "
 
-// Acts gives the reserved acts: each reserved request of contracts.cue by its name, and the close of an issue.
+// Acts gives the reserved acts: each reserved request of contracts.cue by its name. An agent may close an issue: that is no reserved act.
 func Acts() []Act {
 	return []Act{
 		{"cfg/set", "se cfg set in a terminal"},
@@ -55,7 +52,6 @@ func Acts() []Act {
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{"plan/bless", cockpit + `press "Bless" on the plan`},
 		{"release/confirm", "se release in a terminal, with the answer y"},
-		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},
 	}
 }
 
@@ -104,8 +100,8 @@ func place(act string) string {
 	return ""
 }
 
-// reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by the close of an issue
-// or a bless that it writes into a commit or a pull request. nil: it has none, or the act applies. A person's act without a proof is a refusal
+// reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by a bless that it
+// writes into a commit or a pull request. nil: it has none, or the act applies. A person's act without a proof is a refusal
 // of the ask.
 func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	var r *msg.Refusal
@@ -114,8 +110,6 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		if r = Permit(a.Actor, a.Proof, a.Act); r != nil && a.Proof == "" && below(a.Actor, a.Act) == nil {
 			return nil, r
 		}
-	case closes(runs, at):
-		r = below(a.Actor, CloseIssue)
 	case written(a, runs, at) == vc.TrailerBlessed: // only the flow tool writes a bless (F61.d)
 		r = below(a.Actor, "work/bless")
 	}
@@ -131,18 +125,4 @@ func written(a *msg.Action, runs []shell.Run, at Place) string {
 		return line.Record(runs, strings.Join(a.Args, "\n"), at.file)
 	}
 	return line.Posted(a.Tool, a.Args)
-}
-
-// closes says whether one of the commands runs closes an issue by hand.
-func closes(runs []shell.Run, at Place) bool {
-	rules := shell.Rules{}
-	if at.Files != nil {
-		rules.Read = at.Files.Read
-	}
-	for _, r := range runs {
-		if rules.Closes(r.Words, r.Line) {
-			return true
-		}
-	}
-	return false
 }

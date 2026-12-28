@@ -117,14 +117,14 @@
   "want": {
    "stdout_contains": [
     "new SE project {name} in this folder",
-    "it starts with se need"
+    "it starts with se 1.0"
    ],
    "stdout_not_contains": [
-    "docs/acceptance.md"
+    "ch1/as-is/"
    ]
   },
   "status": "ready",
-  "note": "SE names versions, no iterations (WQ1.8), and a new project starts with the small process, whose first step is need."
+  "note": "SE names versions, no iterations (WQ1.8), and a new project starts with the kickoff of chapter 1, step 1.0."
  },
  {
   "id": "S2.u3.e1",
@@ -140,7 +140,7 @@
    "story": "story-02-start-a-project",
    "look": [
     {
-     "files": "docs"
+     "files": "ch1"
     }
    ]
   },
@@ -152,7 +152,7 @@
    ]
   },
   "status": "ready",
-  "note": "The small process keeps a decision with its options and its reason in its own documents, not in docs/decisions/."
+  "note": "The decision stands with its options and its reason in the vision, not in docs/decisions/."
  },
  {
   "id": "S2.u3.e2",
@@ -168,7 +168,7 @@
    "story": "story-02-start-a-project",
    "look": [
     {
-     "cmd": "se check docs/need.md"
+     "cmd": "se check ch1/vision/vision.md"
     },
     {
      "cmd": "se status"
@@ -217,7 +217,7 @@
     "See also: "
    ],
    "stdout_not_contains": [
-    "se need",
+    "se 1.",
     "se step"
    ]
   },
@@ -241,13 +241,13 @@
      "cmd": "git status --porcelain"
     },
     {
-     "files": "docs/need.md"
+     "files": "ch1/vision/vision.md"
     }
    ]
   },
   "want": {
    "stdout_contains": [
-    "docs/need.md",
+    "ch1/vision/vision.md",
     "housing"
    ]
   },
@@ -274,8 +274,8 @@
   },
   "want": {
    "stdout_contains": [
-    "step acceptance",
-    "SE-Step: acceptance"
+    "step 1.1",
+    "SE-Step: 1.1"
    ]
   },
   "status": "ready"

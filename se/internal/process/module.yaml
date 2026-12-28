@@ -144,7 +144,7 @@ sentinel:
     expectation: "PowerShell 7.3 or later, or bash; never Windows PowerShell 5.1 or cmd.exe (DEC-U28 rule 3)"
     remedy: "run the call in pwsh 7.3 or later (install it with the setup), or write the script to a file in the scratch folder .se/scratch/ and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
   - name: acts.reserved
-    help: Some acts are the person's alone, such as a bless, a release, the backlog or the close of an issue.
+    help: Some acts are the person's alone, such as a bless, a release or the backlog.
     level: block
     expectation: only a person does a reserved act (F64)
     remedy: the person does it
@@ -273,7 +273,7 @@ help:
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do. Examples are a bless, the backlog, a release or the close of an issue. Only you make a setting weaker that opens a way to the outside or guards your own yes. An agent that tries one is refused, and the refusal names the place where you do it.
+    text: A reserved act is one that only you do. Examples are a bless, the backlog or a release. Only you make a setting weaker that opens a way to the outside or guards your own yes. An agent that tries one is refused, and the refusal names the place where you do it.
     see: [cockpit]
   - topic: DSM
     kind: term
