@@ -646,8 +646,6 @@ package msg
 	"guard.acts.reserved" |
 	"guard.settings.agent-change" |
 	"guard.git.record" |
-	"guard.steps.decided" |
-	"guard.shell.own-terminal" |
 	"release.branch" |
 	"private.list"
 
