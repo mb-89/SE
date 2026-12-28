@@ -53,8 +53,8 @@ func TestChapters1to4Resolve(t *testing.T) {
 	var got []string
 	for _, u := range chapters1to4(t) {
 		got = append(got, u.ID+" "+u.Name)
-		if want := strings.HasSuffix(u.ID, ".0"); (u.Model == nil) != want {
-			t.Errorf("%s: a step model %v; every step but a kickoff has one", u.ID, u.Model != nil)
+		if want := u.ID[0] == '4' && u.ID != "4.0"; (u.Model != nil) != want {
+			t.Errorf("%s: a step model %v; every step of chapter 4 but its kickoff has one", u.ID, u.Model != nil)
 		}
 	}
 	slices.Sort(got)
@@ -131,76 +131,28 @@ func TestOwnsDisjoint(t *testing.T) {
 	}
 }
 
-// named is a step that a line of a step model names, by its number and its name: "1.3 Delta: the distance".
-var named = regexp.MustCompile(`^(?:Step )?(\d+\.\d+)(?: ([^:]+))?(?:$|: )`)
-
-// Each step of chapters 1 to 3 says how it is done, as those of chapters 4 to 7 do; the kickoff has its goals alone. A step
-// that a line names is there, under that name.
-func TestChapters1to3SayHow(t *testing.T) {
+// Nobody has decided how the steps of chapters 1 to 3 are done: each says so, and none has a way of its own.
+func TestChapters1to3SayWhatIsOpen(t *testing.T) {
 	m, fds := process.Installed() // with what each output must hold
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
-	names := map[string]string{}
-	for _, u := range m.Uses() {
-		names[u.ID] = u.Name
-	}
-	seen := 0
-	order := map[string]int{}
-	for i, u := range m.Uses() {
-		order[u.ID] = i
-	}
 	checked := 0
 	for _, u := range m.Uses() {
-		if u.ID[0] > '3' || u.Model == nil && (u.Kind == "gate" || strings.HasSuffix(u.ID, ".0") || slices.Contains(u.Tags, "gate-prep")) {
+		if u.ID[0] > '3' || u.Kind == "gate" || slices.Contains(u.Tags, "gate-prep") {
 			continue
 		}
-		if u.Model == nil {
-			t.Errorf("%s says nothing of how it is done", u.ID)
-			continue
-		}
-		// the program refuses an output that lacks one of these, so the guidance names each
-		outputs, skip := strings.Join(u.Model.Outputs, "\n"), false
+		var open []string
 		for _, h := range u.Holds {
-			var want []string
-			for _, x := range h.Sections {
-				want = append(want, x.Name)
-			}
-			if h.Items != nil {
-				want = append(want, h.Items.Prefix+"1")
-				for _, x := range h.Items.Labels {
-					want = append(want, x.Name)
-				}
-			}
-			checked += len(want)
-			for _, w := range want {
-				if !strings.Contains(outputs, w) {
-					t.Errorf("%s: its outputs do not name %q, which the program asks for", u.ID, w)
-				}
-			}
-			skip = skip || len(h.Skip) > 0
+			open = append(open, h.Open...)
 		}
-		if may := len(u.Model.Skip) > 0 && !nothingLeftOut.MatchString(u.Model.Skip[0]); skip != may {
-			t.Errorf("%s: a line for a skip %v, and the program allows one %v", u.ID, may, skip)
-		}
-		for i, l := range slices.Concat(u.Model.Suppliers, u.Model.Customers) {
-			at := named.FindStringSubmatch(l)
-			if at == nil {
-				continue
-			}
-			seen++
-			if name, ok := names[at[1]]; !ok || at[2] != "" && at[2] != name {
-				t.Errorf("%s names %q; step %s is %q", u.ID, l, at[1], name)
-			}
-			if supplier := i < len(u.Model.Suppliers); supplier != (order[at[1]] < order[u.ID]) {
-				t.Errorf("%s: %q is on the wrong side: a supplier comes before the step, a customer after it", u.ID, l)
-			}
+		checked++
+		kickoff := strings.HasSuffix(u.ID, ".0") // it has its way
+		if len(open) == 0 || u.Model != nil || slices.Contains(open, "how this step is done") == kickoff {
+			t.Errorf("%s: open %q, a way %v", u.ID, open, u.Model != nil)
 		}
 	}
-	if checked < 32 {
-		t.Errorf("only %d parts of the outputs were compared", checked)
-	}
-	if seen < 60 {
-		t.Errorf("only %d lines name a step", seen)
+	if checked != 19 {
+		t.Errorf("%d steps were checked", checked)
 	}
 }

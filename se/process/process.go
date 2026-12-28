@@ -1,7 +1,21 @@
 // Package processfiles holds SE's own process in CUE, embedded in the binary (PS1.1).
 package processfiles
 
-import "embed"
+import (
+	"embed"
+	"strings"
+)
+
+// Project stands for the name of the project in the texts of the process.
+const Project = "{project}"
+
+// Called gives the text with the name of the project in it; "this project" for one with no name.
+func Called(text, name string) string {
+	if name == "" {
+		name = "this project"
+	}
+	return strings.ReplaceAll(text, Project, name)
+}
 
 // Schema holds model/step.cue: the shape of every step.
 //
@@ -24,3 +38,8 @@ var Full embed.FS
 //
 //go:embed guidance pins.cue
 var Guidance embed.FS
+
+// Cards holds the method cards that no step names: se help finds them.
+//
+//go:embed cards/*.md
+var Cards embed.FS

@@ -96,6 +96,7 @@ func TestNoStepPassesOnNothing(t *testing.T) {
 // Every step can be done: an output that says what the step asks for has no finding.
 func TestEveryStepCanBeDone(t *testing.T) {
 	f := files.NewFake(files.Rules{})
+	_ = f.Seed("docs/raid.md", []byte(outputs.Register))
 	for _, u := range installedUses(t) {
 		write(f, u.Holds, outputs.Text)
 		missing, err := state.Missing(u.Holds, f)
@@ -145,12 +146,13 @@ uses: [string]: tags: "chapter-1": true
 func TestThePreparationPrunes(t *testing.T) {
 	r, _ := InstalledGuidance()
 	u, ok := r.Use("3.5")
-	if !ok || len(u.Notes) != 1 {
+	at := slices.IndexFunc(u.Notes, func(n Note) bool { return n.Name == "gate preparation" })
+	if !ok || at < 0 || len(u.Notes) != 2 { // the other one is the checklist IEEE 29148
 		t.Fatalf("the notes of 3.5: %+v", u.Notes)
 	}
 	for _, w := range []string{"what do we lose without it?", "The person alone changes or removes a requirement", "applied, dropped, backlogged, or open point for a later chapter", "Run the trace tool"} {
-		if !strings.Contains(u.Notes[0].Text, w) {
-			t.Errorf("the note does not say %q: %s", w, u.Notes[0].Text)
+		if !strings.Contains(u.Notes[at].Text, w) {
+			t.Errorf("the note does not say %q: %s", w, u.Notes[at].Text)
 		}
 	}
 }

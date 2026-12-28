@@ -2,7 +2,7 @@
 // project, and in a file of its own also a decision or a debt. An instance is one entry: a row of docs/raid.md, which se raid
 // writes, or a file. It does not build on se-std/item, for an entry has no title: its text says what it is.
 
-template: {name: "item/raid", version: "1.0.0", ancestry: [], home: "front-matter"}
+template: {name: "item/raid", version: "1.1.0", ancestry: [], home: "front-matter"}
 
 #Text: string & =~"\\S"
 // How likely or how bad it is, from 1 (least) to 5 (most).
@@ -33,12 +33,9 @@ template: {name: "item/raid", version: "1.0.0", ancestry: [], home: "front-matte
 	// Where it stands; with none it is open.
 	state?: "open" | "accepted" | =~"^closed: \\S" | =~"^merged into [A-Z]+-?[0-9]+$" | =~"^superseded by \\S"
 
-	// A risk has both numbers, and one that can still come true with an impact of 4 or 5 has its sign.
+	// A risk has both numbers.
 	if type != _|_ if type == "risk" {
 		probability!: _
 		impact!:      _
-		if impact != _|_ if impact >= 4 if [if state != _|_ {state}, "open"][0] =~ "^(open|accepted)$" {
-			tripwire!: _
-		}
 	}
 })

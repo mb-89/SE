@@ -44,11 +44,11 @@ func TestCheckpointLeavesLocalFiles(t *testing.T) {
 	}
 	seed("ch6/goals.md", "# Goals\n")
 	a := CommitStep(x, "kickoff")
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "(1 file)") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
 		t.Fatalf("got %+v", a)
 	}
 	l, _ := g.Log("HEAD")
-	if !slices.Equal(l[0].Files, []string{"ch6/goals.md"}) {
+	if !slices.Equal(l[0].Files, []string{"ch6/goals.md", manifestPath}) {
 		t.Fatalf("committed %v", l[0].Files)
 	}
 	if b, err := tree.Read(".se/op.log"); err != nil || string(b) != "x\n" {
@@ -111,17 +111,17 @@ func TestCheckpointTakesElementFiles(t *testing.T) {
 	_ = tree.Seed("AGENTS.md", []byte("# Agents\n"))
 	_ = tree.Seed("se.yaml", []byte("rule.chk-029.on: false\n"))
 	a := CommitStep(x, "kickoff")
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files); left as they are: git commits se.yaml") {
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(3 files); left as they are: git commits se.yaml") {
 		t.Fatalf("got %+v", a)
 	}
 	l, _ := g.Log("HEAD")
-	if !slices.Equal(l[0].Files, []string{"AGENTS.md", "ch6/goals.md"}) {
+	if !slices.Equal(l[0].Files, []string{"AGENTS.md", "ch6/goals.md", manifestPath}) {
 		t.Fatalf("committed %v", l[0].Files)
 	}
 }
 
 // C02 error 3, CR-7 G8: outside the step's owned paths a checkpoint takes only AGENTS.md, .se/corrections.yaml,
-// .se/frozen/ and docs/decisions/. A changed file of another step, of a person (cli/) or of an element (process/) does not stop the step:
+// .se/frozen/, docs/decisions/ and the RAID register. A changed file of another step, of a person (cli/) or of an element (process/) does not stop the step:
 // an existing project always has some. It stays as it is, a removed one too, and the answer says what commits it.
 func TestCheckpointLeavesOtherFiles(t *testing.T) {
 	x, tree, g := project(t, "work")
@@ -131,11 +131,11 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 	}
 	tree.Delete("ch6/designs/a.md")
 	others := []string{"cli/main.go", "process/notes.txt", "docs/my notes.md", "ch6/designs/b.md"}
-	for _, p := range append(others, "ch6/goals.md", ".gitignore", ".se/corrections.yaml", "docs/decisions/0001.md", ".se/frozen/1a/versions.yaml") {
+	for _, p := range append(others, "ch6/goals.md", ".gitignore", ".se/corrections.yaml", "docs/decisions/0001.md", ".se/frozen/1a/versions.yaml", RaidPath) {
 		_ = tree.Seed(p, []byte("x\n"))
 	}
 	a := CommitStep(x, "kickoff")
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "(5 files); left as they are: git commits cli/main.go, docs/my notes.md, process/notes.txt; "+
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(7 files); left as they are: git commits cli/main.go, docs/my notes.md, process/notes.txt; "+
 		"se 6.2 commits ch6/designs/a.md, ch6/designs/b.md") {
 		t.Fatalf("got %+v", a)
 	}
@@ -176,7 +176,7 @@ func TestCheckpointLeavesARepositoryInside(t *testing.T) {
 		t.Errorf("only a repository inside: %+v", a)
 	}
 	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
-	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done || !strings.Contains(a.Result, "(1 file)") {
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done || !strings.Contains(a.Result, "(2 files)") {
 		t.Errorf("%+v", a)
 	}
 }

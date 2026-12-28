@@ -1,3 +1,9 @@
+---
+name: glossary
+description: "Glossary (all chapters)"
+kind: rule
+---
+
 # Glossary (all chapters)
 
 - Monitor: a background check that reports findings.

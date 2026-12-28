@@ -108,6 +108,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
 		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
 	}
+	if none, err := wstate.Unnumbered(step.Holds, x.Files); err == nil && len(none) > 0 {
+		done = done.Warn("no number: "+strings.Join(none, "; "), "write the number before the name, as step "+step.ID+" asks, so that others can cite it; then se "+step.ID+" again")
+	}
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
@@ -305,7 +308,8 @@ func Places(s Step) string { return wstate.Places(s.Owns) }
 // Do gives what to do for the step: its output, its command and what the output must hold.
 func (s Step) Do() []string { return wstate.Do(s.ID, s.Name, s.Owns, s.Holds) }
 
-// Way gives how the step is done: its step model, then the notes that the step loads. None: the process says no way.
+// Way gives how the step is done: its step model, then the notes that the step loads; for a step with no step model, the notes
+// alone. None: the process says no way.
 func Way(x sio.IO, s Step) []string {
 	out := msg.WayLines(s.Model)
 	if r, _ := process.ProjectGuidance(x.Files, x.VCS); r != nil {
@@ -318,6 +322,9 @@ func Way(x sio.IO, s Step) []string {
 	}
 	if len(out) == 0 {
 		return nil
+	}
+	if len(s.Model) == 0 { // it has cards of methods, and no way of its own
+		return append([]string{"The cards for " + s.ID + ":"}, out...)
 	}
 	return append([]string{"How " + s.ID + " is done:"}, out...)
 }
@@ -426,15 +433,18 @@ func OnDefault(x sio.IO) (cause, fix string, ok bool) {
 	return "", "", false
 }
 
+// RaidPath is the RAID register: the steps ask for entries in it, so the step in which it changed commits it.
+const RaidPath = "docs/raid.md"
+
 // GateNotes is the folder of the notes that the preparation of a gate settles (PS5.3), one file per preparation.
 const GateNotes = "docs/gates/"
 
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
-// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/ and docs/decisions/. Any other
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/, docs/decisions/ and the RAID register. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
+	if p != "AGENTS.md" && p != RaidPath && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes that the preparation of a gate settles (PS5.3)
 		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
