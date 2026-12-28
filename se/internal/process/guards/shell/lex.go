@@ -111,6 +111,8 @@ func lex(s string, ps bool) (line, error) {
 		}
 		r := rs[i]
 		switch {
+		case continued(rs, i, ps): // the shell takes it away
+			i++
 		case !ps && r == '\\' || ps && r == '`':
 			if i+1 < len(rs) {
 				i++
@@ -166,8 +168,14 @@ func lex(s string, ps bool) (line, error) {
 			b.WriteString(string(rs[i : j+1]))
 			i = j
 		case !ps && r == '(' && !inWord && arithmetic(rs, i):
-			i, _ = closing(rs, i, ps)
-		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur): // [[ a < b && (c || d) ]]
+			j, _ := closing(rs, i, ps)
+			if text := string(rs[i : j+1]); len(Substitutions(text)) > 0 { // it runs them, and nothing else: as the command : does
+				cur = append(cur, word{text: ":"}, word{text: text, subs: Substitutions(text)})
+				raw.Words, raw.Ends = append(raw.Words, ":", text), append(raw.Ends, i, j+1)
+			}
+			i = j
+			flush() // for ((...)) do x, for ((...)) { x; }: a command can follow with no sign between
+		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur) && (!inWord || b.String() != "]]"): // [[ a < b && (c || d) ]]
 			b.WriteRune(r)
 			inWord = true
 		case ps && r == '<' && i+1 < len(rs) && rs[i+1] == '#': // a comment of PowerShell: <# ... #>
@@ -459,7 +467,10 @@ func double(rs []rune, i int, ps bool, b *strings.Builder, w *word) (int, bool) 
 				b.WriteRune(rs[j])
 				continue
 			}
-		case !ps && r == '\\' && j+1 < len(rs) && strings.ContainsRune("\"\\$`\n", rs[j+1]):
+		case continued(rs, j, ps):
+			j++
+			continue
+		case !ps && r == '\\' && j+1 < len(rs) && strings.ContainsRune("\"\\$`", rs[j+1]):
 			j++
 			b.WriteRune(rs[j])
 			continue
@@ -510,10 +521,19 @@ func End(rs []rune, i int, ps bool) (int, bool) {
 	return closing(rs, i+1, ps)
 }
 
+// continued says whether a line of bash goes on after the line break: a backslash stands before it at i.
+func continued(rs []rune, i int, ps bool) bool {
+	return !ps && rs[i] == '\\' && i+1 < len(rs) && rs[i+1] == '\n'
+}
+
 // closing gives the index of the parenthesis that closes the one at i. It reads past what the shell reads past: quotes,
 // escapes, comments, substitutions inside it and the bodies of here-documents.
 func closing(rs []rune, i int, ps bool) (int, bool) {
-	arithmetic := i+1 < len(rs) && rs[i+1] == '('
+	return closes(rs, i, ps, i+1 < len(rs) && rs[i+1] == '(')
+}
+
+// closes is closing for a parenthesis that may stand in a calculation, which has no comment and no here-document.
+func closes(rs []rune, i int, ps, arithmetic bool) (int, bool) {
 	depth := 0
 	var pending []delimiter
 	for j := i; j < len(rs); j++ {
@@ -649,13 +669,14 @@ func skipBodies(rs []rune, i int, ds []delimiter) ([][2]int, int) {
 	return bodies, i
 }
 
-// arithmetic says whether the (( )) of a calculation or of a for loop starts at i: it runs no command.
+// arithmetic says whether the (( )) of a calculation or of a for loop starts at i: it runs only its substitutions. The two last
+// parentheses close the two first ones; else they are subshells: ((a); (b)).
 func arithmetic(rs []rune, i int) bool {
 	if i+1 >= len(rs) || rs[i+1] != '(' {
 		return false
 	}
-	j, ok := closing(rs, i, false)
-	return ok && rs[j-1] == ')'
+	j, ok := closes(rs, i+1, false, true)
+	return ok && j+1 < len(rs) && rs[j+1] == ')'
 }
 
 // inTest says whether the command is a test that is still open: [[ a.
@@ -665,10 +686,10 @@ func inTest(c command) bool {
 	return n < len(ws) && ws[n] == "[[" && !slices.Contains(ws, "]]")
 }
 
-// substitution gives the index of the end of the substitution at i, and the line that the shell runs for it: "" for an
-// arithmetic one.
+// substitution gives the index of the end of the substitution at i, and the line that the shell runs for it: of an
+// arithmetic one the lines of the substitutions in it, or "".
 func substitution(rs []rune, i int, ps bool) (end int, line string, ok bool) {
-	if !Substituted(rs, i, true) {
+	if !Substituted(rs, i, false) {
 		return 0, "", false
 	}
 	end, ok = End(rs, i, ps)
@@ -676,7 +697,9 @@ func substitution(rs []rune, i int, ps bool) (end int, line string, ok bool) {
 	case !ok:
 	case rs[i] == '`':
 		line = strings.NewReplacer("\\`", "`", `\\`, `\`, `\$`, "$").Replace(string(rs[i+1 : end]))
-	case rs[i+2] != '(':
+	case rs[i] == '$' && arithmetic(rs, i+1):
+		line = strings.Join(Substitutions(string(rs[i+3:end-1])), "\n")
+	default:
 		line = string(rs[i+2 : end])
 	}
 	return end, line, ok

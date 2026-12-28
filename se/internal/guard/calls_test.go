@@ -261,6 +261,7 @@ func TestGuardWritingPrograms(t *testing.T) {
 		{"find . -name '*.tmp' -delete", "allow"},
 		{"tar xf a.tar -C build", "allow"},
 		{"unzip -o a.zip -d /etc", "refuse Q16"},
+		{"tar -xzf a.tgz -C /etc", "refuse Q16"},
 		{"ln -s /etc/passwd p2", "refuse Q16"},
 		{"ln -s ../../x l", "refuse Q16"},
 		{"ln /etc/passwd p2", "refuse Q16"},

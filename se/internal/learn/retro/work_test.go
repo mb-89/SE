@@ -116,7 +116,7 @@ func TestRepeats(t *testing.T) {
 	}
 }
 
-// F22.b: the overrides and the unread calls come from the operation log. A refusal of the agent's call stands in the
+// F22.b: the overrides come from the operation log. A refusal of the agent's call stands in the
 // session log, too: it counts once.
 func TestGuards(t *testing.T) {
 	at := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
@@ -125,18 +125,17 @@ func TestGuards(t *testing.T) {
 		"2026-01-01T09:00:00Z\tcli\tse push\trefused",
 		"2026-01-01T09:00:01Z\thook\tBash: rm x\trefused\tmodule=git\tentry=rm",
 		"2026-01-01T09:00:02Z\thook\tBash: git push -f\tallowed\tguard.force-push off: a forced push",
-		"2026-01-01T09:00:03Z\thook\tBash: awk\tallowed\tunguarded: awk, the guard cannot see what it writes",
 	}, at)
 	var c chatLines
 	c.run(0, 1, "rm x", "!PreToolUse:Bash hook error: git.rm: no")
-	refusals, overrides, unseen := Guards([]Chat{readChat("c", c.lines, asIs)}, op)
+	refusals, overrides := Guards([]Chat{readChat("c", c.lines, asIs)}, op)
 	if len(refusals) != 2 || total(refusals) != 2 || refusals[0].Name != "git.rm" || refusals[1].Name != "se push" {
 		t.Errorf("refusals %+v", refusals)
 	}
-	if len(overrides) != 1 || overrides[0].Name != "guard.force-push" || len(unseen) != 1 || unseen[0].Name != "awk" {
-		t.Errorf("overrides %+v, unseen %+v", overrides, unseen)
+	if len(overrides) != 1 || overrides[0].Name != "guard.force-push" {
+		t.Errorf("overrides %+v", overrides)
 	}
-	if refusals, _, _ = Guards(nil, op); total(refusals) != 2 {
+	if refusals, _ = Guards(nil, op); total(refusals) != 2 {
 		t.Errorf("with no session log, the operation log shows the hook's refusals: %+v", refusals)
 	}
 }

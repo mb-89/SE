@@ -164,11 +164,11 @@ type Guard struct {
 	Count        int
 }
 
-// Guards gives the refusals, the overrides and the calls that no guard could read, each by guard, most first. The
+// Guards gives the refusals and the overrides, each by guard, most first. The
 // chats show the refusals of the agent's calls. The operation log shows those of the person's commands, and those of
 // the agent's calls only when no chat can be read.
-func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
-	r, o, u := tally{}, tally{}, tally{}
+func Guards(chats []Chat, op []OpLine) (refusals, overrides []Guard) {
+	r, o := tally{}, tally{}
 	for _, c := range chats {
 		for _, k := range c.Calls {
 			if k.Refused != "" {
@@ -188,16 +188,9 @@ func Guards(chats []Chat, op []OpLine) (refusals, overrides, unseen []Guard) {
 			if g, _, ok := strings.Cut(l.Details[0], " off: "); ok && strings.HasPrefix(g, "guard.") {
 				o.add(g, l.Op)
 			}
-			if w, ok := strings.CutPrefix(l.Details[0], "unguarded: "); ok {
-				name, _, _ := strings.Cut(w, ",")
-				if strings.HasPrefix(name, "an unknown variable") {
-					name = "an unknown variable or substitution"
-				}
-				u.add(short(name, 60), l.Op)
-			}
 		}
 	}
-	return r.sorted(), o.sorted(), u.sorted()
+	return r.sorted(), o.sorted()
 }
 
 type tally map[string]*Guard
