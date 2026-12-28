@@ -561,7 +561,7 @@
    "stderr_contains": [
     "se.yaml"
    ],
-   "remedy": "/se-config",
+   "remedy": "se cfg set",
    "unchanged": [
     ".se/op.log",
     "{hub}/findings/checks"
