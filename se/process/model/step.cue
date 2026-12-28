@@ -42,7 +42,8 @@ package model
 	// The items the output defines, such as R1 and R2: each starts a line and has each label ("Check: ...") with
 	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
 	// only the person can do. one_of: each item has one of these words. optional: there may be no such item.
-	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
+	// saved: an item that lacks one of these is an error as soon as it is saved, and not only at the end of the step.
+	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool, saved?: bool})
 	// The items that have a file each in this folder, such as W3.md. An item is there when its file is, whatever a text says. parts: the headings of
 	// each file. of: the folder whose files say which items there are. after: only those with a file there are due. done: those with a file there are
 	// finished; one: beside them only one more is due. later: the items in the backlog, on lines "W3: <why>" below the heading after "#". order: the text

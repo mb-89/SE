@@ -474,45 +474,101 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 	if i.Results && !h.IfAny && len(openIn(holds, h, text)) == len(ids) {
 		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
 	}
-	for _, id := range ids {
+	for _, l := range eachFault(holds, h, text, later) {
+		out = append(out, l.Says)
+	}
+	return out
+}
+
+// eachFault gives what each item of the hold h lacks, without those of the backlog in later. text is the whole output.
+func eachFault(holds []msg.Hold, h msg.Hold, text string, later map[string]bool) (out []Lack) {
+	for _, id := range idsIn(holds, h, text) {
 		if later[id] {
 			continue
 		}
-		body := itemIn(holds, h, text, id)
-		lead := body
-		for _, l := range i.Labels {
-			if at := labelAt(lead, l.Name); at >= 0 {
-				lead = lead[:at]
-			}
-			switch value := label(body, l.Name, i.Labels); {
-			case labelAt(body, l.Name) < 0:
-				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
-			case l.None && isNone(value):
-			case l.Short && !tells(value), !l.Short && !says(value):
-				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
-			case !oneOf(l, value):
-				out = append(out, fmt.Sprintf(`%s of %s: "%s:" has none of %s: %s`, id, h.In, l.Name, strings.Join(l.OneOf, ", "), l.Says))
-			case l.Facets:
-				if lack := unnamedFacets(lead, value); len(lack) > 0 {
-					out = append(out, fmt.Sprintf(`%s of %s: "%s:" does not name the facet %s; write "%s: ..." for it: %s`, id, h.In, l.Name, strings.Join(lack, ", "), lack[0], l.Says))
-				}
-			}
-		}
-		if i.Results {
-			switch r := words(label(body, "Result", i.Labels)); {
-			case len(r) > 0 && strings.HasPrefix(r[0], "fail"):
-				out = append(out, id+" of "+h.In+" failed: repair the build and look again, or change what "+id+" asks for")
-			case len(r) == 0 || !strings.HasPrefix(r[0], "pass") && r[0] != resultOpen:
-				out = append(out, id+` of `+h.In+` has no "Result: pass", "Result: fail" or "Result: open"`)
-			}
-		} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
-			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
-		}
-		if len(i.OneOf) > 0 && !slices.ContainsFunc(words(lead), func(w string) bool { return slices.Contains(i.OneOf, w) }) {
-			out = append(out, fmt.Sprintf("%s of %s has none of the words %s: %s", id, h.In, strings.Join(i.OneOf, ", "), i.Says))
+		for _, says := range faultsOf(h, id, itemIn(holds, h, text, id)) {
+			out = append(out, Lack{ID: id, Says: says})
 		}
 	}
 	return out
+}
+
+// faultsOf gives what the item id of the hold h lacks: its text, a label, a word that it must have, a result.
+func faultsOf(h msg.Hold, id, body string) (out []string) {
+	i, lead := h.Items, body
+	for _, l := range i.Labels {
+		if at := labelAt(lead, l.Name); at >= 0 {
+			lead = lead[:at]
+		}
+		switch value := label(body, l.Name, i.Labels); {
+		case labelAt(body, l.Name) < 0:
+			out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
+		case l.None && isNone(value):
+		case l.Short && !tells(value), !l.Short && !says(value):
+			out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
+		case !oneOf(l, value):
+			out = append(out, fmt.Sprintf(`%s of %s: "%s:" has none of %s: %s`, id, h.In, l.Name, strings.Join(l.OneOf, ", "), l.Says))
+		case l.Facets:
+			if lack := unnamedFacets(lead, value); len(lack) > 0 {
+				out = append(out, fmt.Sprintf(`%s of %s: "%s:" does not name the facet %s; write "%s: ..." for it: %s`, id, h.In, l.Name, strings.Join(lack, ", "), lack[0], l.Says))
+			}
+		}
+	}
+	if i.Results {
+		switch r := words(label(body, "Result", i.Labels)); {
+		case len(r) > 0 && strings.HasPrefix(r[0], "fail"):
+			out = append(out, id+" of "+h.In+" failed: repair the build and look again, or change what "+id+" asks for")
+		case len(r) == 0 || !strings.HasPrefix(r[0], "pass") && r[0] != resultOpen:
+			out = append(out, id+` of `+h.In+` has no "Result: pass", "Result: fail" or "Result: open"`)
+		}
+	} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
+		out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
+	}
+	if len(i.OneOf) > 0 && !slices.ContainsFunc(words(lead), func(w string) bool { return slices.Contains(i.OneOf, w) }) {
+		out = append(out, fmt.Sprintf("%s of %s has none of the words %s: %s", id, h.In, strings.Join(i.OneOf, ", "), i.Says))
+	}
+	return out
+}
+
+// SavedFaults gives what the items of the output of h lack, in the words of the end of the step, by the file that defines the item. It
+// reads the output as the step does: all of it, where the first definition of an item counts and any later line with its ID is a
+// mention. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for it, and an output
+// that is left out, have none. A line counts from the start of the part of the file that is the output.
+func SavedFaults(holds []msg.Hold, h msg.Hold, f sio.Files) (map[string][]Lack, error) {
+	if h.Items == nil || !h.Items.Saved {
+		return nil, nil
+	}
+	parts, err := partsOf(f, h.In)
+	if err != nil {
+		return nil, err
+	}
+	text := joined(parts)
+	if leftOut(h, text) {
+		return nil, nil
+	}
+	out := map[string][]Lack{}
+	for _, l := range eachFault(holds, h, text, nil) {
+		at := slices.IndexFunc(parts, func(p part) bool { return slices.Contains(itemIDs(p.text, h.Items.Prefix), l.ID) })
+		if at < 0 {
+			continue // no file defines it alone: the end of the step still says it
+		}
+		l.Line = 1 // a file that is one item
+		if !parts[at].item {
+			l.Line = lineOf(parts[at].text, h.Items.Prefix, l.ID)
+		}
+		out[parts[at].path] = append(out[parts[at].path], l)
+	}
+	return out, nil
+}
+
+// lineOf gives the line on which the item id begins, from 1; 0 for none.
+func lineOf(text, prefix, id string) int {
+	for _, m := range itemStart(prefix).FindAllStringSubmatchIndex(text, -1) {
+		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) == id {
+			return 1 + strings.Count(text[:m[2]], "\n")
+		}
+	}
+	return 0
 }
 
 // resultOpen is the result of a check that only the person can do.
@@ -593,35 +649,63 @@ func InJunk(p string) bool {
 // textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. Of a
 // part of a file ("SPEC.md#1. Stories") it gives that part.
 func textOf(f sio.Files, p string) (string, error) {
-	if file, heading := PlaceOf(p); heading != "" {
-		return partText(f, file, heading)
+	parts, err := partsOf(f, p)
+	return joined(parts), err
+}
+
+// part is the text of one file of an output. item says that the file is one item, whose text asItem made.
+type part struct {
+	path, text string
+	item       bool
+}
+
+func joined(parts []part) string {
+	texts := make([]string, len(parts))
+	for i, p := range parts {
+		texts[i] = p.text
 	}
-	b, err := f.Read(strings.TrimSuffix(p, "/"))
+	return strings.Join(texts, "\n"+fileEnd+"\n")
+}
+
+// partsOf gives the files of an output with their texts, in the order in which the step reads them.
+func partsOf(f sio.Files, p string) ([]part, error) {
+	if file, heading := PlaceOf(p); heading != "" {
+		text, err := textOf(f, file)
+		body, _, _ := Below(text, heading)
+		return []part{{path: file, text: body}}, err
+	}
+	p = strings.TrimSuffix(p, "/")
+	b, err := f.Read(p)
 	if err == nil {
 		if slices.Contains(b, 0) {
-			return "", nil // no text
+			return []part{{path: p}}, nil // no text
 		}
-		return asItem(strings.ReplaceAll(string(b), "\r\n", "\n")), nil
+		text := strings.ReplaceAll(string(b), "\r\n", "\n")
+		one := asItem(text)
+		return []part{{path: p, text: one, item: one != text}}, nil
 	}
-	names, lerr := f.List(strings.TrimSuffix(p, "/"))
+	names, lerr := f.List(p)
 	if lerr != nil {
 		if errors.Is(lerr, sio.ErrNotFound) && errors.Is(err, sio.ErrNotFound) {
-			return "", nil
+			return nil, nil
 		}
-		return "", err
+		return nil, err
 	}
-	var out []string
+	var out []part
 	for _, n := range names {
 		if slices.Contains(Junk(), path.Base(n)) {
 			continue
 		}
-		t, err := textOf(f, strings.TrimSuffix(p, "/")+"/"+path.Base(n))
+		more, err := partsOf(f, p+"/"+path.Base(n))
 		if err != nil {
-			return "", err
+			return nil, err
 		}
-		out = append(out, t)
+		if len(more) == 0 {
+			more = []part{{path: p + "/" + path.Base(n)}} // an empty folder is an empty text
+		}
+		out = append(out, more...)
 	}
-	return strings.Join(out, "\n"+fileEnd+"\n"), nil
+	return out, nil
 }
 
 // fileEnd is a line between the texts of two files of a folder: what stands below a heading ends there.
@@ -938,10 +1022,11 @@ func Traced(holds []msg.Hold, p, own string, read func(p string) string) (doc st
 	return doc, false
 }
 
-// Lack is an item with no example, and the line of the text where it starts.
+// Lack is an item that lacks something, and the line of the text where it starts. Says is what it lacks, "" for an example.
 type Lack struct {
 	ID   string
 	Line int
+	Says string
 }
 
 // concrete is what an example has and words about it have not: a number, a name in code or in quotes, a file.
@@ -965,13 +1050,7 @@ func NoExample(h msg.Hold, text string) []Lack {
 			if concrete.MatchString(anID.ReplaceAllString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels), "$1")) {
 				continue
 			}
-			line := 0
-			for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
-				if n, _ := strconv.Atoi(text[m[2]:m[3]]); line == 0 && h.Items.Prefix+strconv.Itoa(n) == id {
-					line = 1 + strings.Count(text[:m[2]], "\n")
-				}
-			}
-			out = append(out, Lack{id, line})
+			out = append(out, Lack{ID: id, Line: lineOf(text, h.Items.Prefix, id)})
 		}
 	}
 	return out
