@@ -305,7 +305,15 @@ type Hold struct {
 
 	Names []HoldRef `json:"names,omitzero"`
 
-	Skip bool `json:"skip,omitzero"`
+	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
+	// words of one of them and why it holds here. No rule: it cannot be left out.
+	Skip []string `json:"skip,omitzero"`
+
+	IfAny bool `json:"if_any,omitzero"`
+
+	Person []string `json:"person,omitzero"`
+
+	Open []string `json:"open,omitzero"`
 
 	Verdict bool `json:"verdict,omitzero"`
 

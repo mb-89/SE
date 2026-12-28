@@ -195,7 +195,7 @@ type VersionControl interface {
 	Tips() (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
-	// is the branch's upstream remote, else the only remote, else "".
+	// is the branch's upstream remote, else that of the branch that is checked out, else the only remote, else origin, else "".
 	DefaultBranch() (branch, remote string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)

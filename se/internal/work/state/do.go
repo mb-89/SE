@@ -1,6 +1,8 @@
 package state
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 
 	"se/internal/msg"
@@ -32,6 +34,12 @@ func Label(id, name string) string {
 
 // Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
 func Places(owns []string) string {
+	owns = slices.Clone(owns)
+	for i, o := range owns {
+		if file, heading := PlaceOf(o); heading != "" {
+			owns[i] = fmt.Sprintf("%s below the heading %q", file, heading)
+		}
+	}
 	if len(owns) <= 3 {
 		return strings.Join(owns, ", ")
 	}
@@ -43,6 +51,12 @@ func HoldLines(id string, holds []msg.Hold) []string {
 	var out []string
 	for _, h := range holds {
 		out = append(out, "  "+h.In+" must have "+Asks(h))
+		for _, q := range h.Person {
+			out = append(out, "  the person decides: "+q)
+		}
+		for _, o := range h.Open {
+			out = append(out, "  open, the person decides: "+o)
+		}
 		switch h.Tests {
 		case "fail":
 			out = append(out, "  se "+id+" runs the test command; the tests must fail now, as the code is not there")

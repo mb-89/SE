@@ -3,14 +3,52 @@ package land
 import (
 	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/settings"
 	"se/internal/state"
 )
+
+// closedBranches gives the branches that nobody pushes by hand in a project that se-flow manages, beside the default branch:
+// the release branch, as this branch has the setting and as the default branch has it, here and on the remote, for a branch
+// can be older than the setting; and main and master, for Git may only guess the default branch.
+func closedBranches(x sio.IO, schema state.Schema, into state.Landing) ([]string, error) {
+	out := []string{"main", "master"}
+	v, err := state.Read(x, schema, "").Get(releaseBranch)
+	if _, known := schema[releaseBranch]; known && err != nil {
+		return nil, err
+	}
+	add := func(v any) {
+		if name, _ := v.(string); name != "" {
+			out = append(out, name)
+		}
+	}
+	add(v.Value)
+	for _, ref := range []string{"refs/heads/" + into.Default, "refs/remotes/" + into.Remote + "/" + into.Default} {
+		b, err := x.VCS.Show(ref, settings.ProjectFile)
+		if err != nil {
+			continue // no such branch, or a project without settings
+		}
+		set, _ := settings.ParseProject(b)
+		add(set[releaseBranch].Value)
+	}
+	return out, nil
+}
+
+// several gives the names of the remotes of the project, "" for none.
+func several(x sio.IO) string {
+	rs, _ := x.VCS.Remotes()
+	var out []string
+	for _, r := range rs {
+		out = append(out, r.Name)
+	}
+	return strings.Join(out, ", ")
+}
 
 // withoutRemote is what a person can do with work that has no remote to go to.
 func withoutRemote(work string, into state.Landing) string {
@@ -22,15 +60,26 @@ func withoutRemote(work string, into state.Landing) string {
 
 // pushOwn pushes the branch work, as it is, to the same name on the remote, once the merge of it with the branch that work
 // lands in passes the checks of a landing. No other branch moves, neither here nor on the remote. In a project that se-flow
-// manages work is the branch of a card, and no setting changes that.
+// manages the merge of the flow alone writes the default branch, and se release the release branch. Any other branch goes, as
+// provisional work and an iteration have branches of their own; the answer says when no card names it.
 func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli.Answer {
 	main, remote, flow := into.Branch, into.Remote, state.Flow(x.VCS)
+	card := flow && state.CardBranch(work)
+	var closed []string
+	if flow {
+		var err error
+		if closed, err = closedBranches(x, schema, into); err != nil {
+			return cli.Refuse(errid.SettingsFileUnreadable, "cannot tell which branch is the release branch ("+err.Error()+")", "repair what the cause names, then se push")
+		}
+	}
 	switch {
-	case flow && !state.CardBranch(work):
-		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
-			state.ToCard+", then se push")
-	case !flow && remote != "" && !into.Own(work):
+	case flow && (!into.Own(work) || slices.Contains(closed, work)):
+		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project; only the merge of the flow writes "+main+", and the release branch moves only by se release",
+			state.ToCard+" or on another branch of its own, then se push")
+	case remote != "" && !into.Own(work):
 		return cli.Refuse(errid.VcBranchDefault, "on "+work+": no work branch to push; "+into.Said(work), "git switch -c <name> takes the work to a branch of its own, then se push; or "+state.IntoMain+work+" pushes "+work+" itself")
+	case remote == "" && several(x) != "":
+		return cli.Refuse(errid.LandRemoteNone, "the project has the remotes "+several(x)+", and neither "+work+" nor "+into.Default+" follows one", "git config branch."+into.Default+".remote <name> names the one that counts, then se push")
 	case remote == "" && flow:
 		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	case remote == "":
@@ -51,7 +100,7 @@ func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli
 		to.main = remote + "/" + main // main here may be behind it
 	}
 	theirs, none, no := to.leave(x.VCS, work)
-	if no != nil && !(none && !flow) {
+	if no != nil && !(none && !card) {
 		return *no
 	}
 	head, err := x.VCS.Head("refs/heads/" + work)

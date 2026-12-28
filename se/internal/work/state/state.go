@@ -51,6 +51,7 @@ func (s Step) ownerOf(p string) string { return OwnerOf(s.Owns, p) }
 // file with that ending at the top of the project.
 func OwnerOf(owns []string, p string) string {
 	for _, o := range owns {
+		o, _ := PlaceOf(o)
 		ext, atTop := strings.CutPrefix(o, "*")
 		switch {
 		case p == o, strings.HasSuffix(o, "/") && strings.HasPrefix(p, o),
@@ -137,6 +138,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		return st, err
 	}
 	checkpoint := map[string]string{} // step -> its newest checkpoint commit
+	output := map[string]string{}     // step -> the hash of its output in that commit
 	last := ""                        // the newest checkpoint commit of any step
 	for _, c := range marks {
 		t := c.Trailers.Get(vc.TrailerStep)
@@ -153,7 +155,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 				return st, fmt.Errorf("the checkpoint of step %s could not be read: %w", id, err)
 			}
 			if holds {
-				checkpoint[id], st.Inputs[id] = c.ID, c.Trailers.Get(vc.TrailerInputs)
+				checkpoint[id], st.Inputs[id], output[id] = c.ID, c.Trailers.Get(vc.TrailerInputs), c.Trailers.Get(vc.TrailerOutput)
 			}
 		}
 		if last == "" {
@@ -183,6 +185,11 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 				mine = append(mine, p)
 			}
 		}
+		if s.Parted() {
+			if mine, err = partChanged(s, f, mine, ok, output[s.ID]); err != nil {
+				return st, fmt.Errorf("the output of step %s could not be read: %w", s.ID, err)
+			}
+		}
 		if len(mine) == 0 && !ok && others[s.ID] {
 			mine = s.Owns
 		}
@@ -208,12 +215,49 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	return st, st.derive(steps, f, done)
 }
 
+// partChanged gives mine, the changed files of a step whose output is a part of a file, as that part has it. The file changes with
+// each part, and the checkpoint of another step can take it along: so the hash of the output counts, and for a step with no
+// checkpoint whether the part says anything.
+func partChanged(s Step, f sio.Files, mine []string, done bool, was string) ([]string, error) {
+	if done && was == "" { // a checkpoint of another tool: the files are all there is
+		return mine, nil
+	}
+	changed := false
+	if done {
+		now, err := OutputHash(s, f)
+		if err != nil {
+			return nil, err
+		}
+		changed = now != was
+	} else {
+		says, err := s.written(f)
+		if err != nil {
+			return nil, err
+		}
+		changed = says
+	}
+	if !changed {
+		return nil, nil
+	}
+	if len(mine) == 0 {
+		mine = s.Owns
+	}
+	return mine, nil
+}
+
+// fileOf gives the file or folder of an owned path, without the "/" at its end.
+func fileOf(o string) string {
+	file, _ := PlaceOf(o)
+	return strings.TrimSuffix(file, "/")
+}
+
 // copies gives marks without two kinds. A bless that names no evidence counts for nothing. A copy of a checkpoint, in the
 // message of a merge, whose output is not the one there now is of an older text: the branch changed it after that checkpoint,
-// or the main branch had a newer one. others names the steps of those.
+// or the main branch had a newer one. others names the steps of those. One that a later checkpoint rests on stays (StandsOn).
 func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
 	now := map[string]string{} // step -> the hash of its output
 	others = map[string]bool{}
+	bases := map[string]bool{} // the commits from which the small reviews met so far were measured, each with its step
 	for _, c := range marks {
 		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
 		if _, ok := BlessIn(c); ok && said == "" {
@@ -225,10 +269,13 @@ func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f s
 					return nil, nil, err
 				}
 			}
-			if said != now[id] {
+			if said != now[id] && !bases[id+" "+c.ID] {
 				others[id] = true
 				continue
 			}
+		}
+		for _, on := range StandsOn(c) {
+			bases[id+" "+on] = true
 		}
 		out = append(out, c)
 	}
@@ -404,7 +451,7 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 			}
 			continue
 		}
-		_, err := g.Files(commit + ":" + strings.TrimSuffix(o, "/"))
+		_, err := g.Files(commit + ":" + fileOf(o))
 		if !errors.Is(err, sio.ErrNotFound) {
 			return err == nil, err
 		}
@@ -463,6 +510,14 @@ func linesOf(paths []string, f sio.Files) (lines []string, err error) {
 					lines = append(lines, got...)
 				}
 			}
+			continue
+		}
+		if file, heading := PlaceOf(p); heading != "" {
+			text, err := partText(f, file, heading)
+			if err != nil {
+				return nil, err
+			}
+			lines = append(lines, p+" sha256="+sum([]byte(strings.TrimSpace(text))))
 			continue
 		}
 		got, err := walk(f, strings.TrimSuffix(p, "/"))

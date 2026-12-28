@@ -11,6 +11,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	wstate "se/internal/work/state"
 )
 
 // manifestPath is the page that lists the documents of a project, each as an Obsidian link, which obs makes a chapter
@@ -53,7 +54,7 @@ func list(x sio.IO, model []Step, step Step, later []string) (string, error) {
 	}
 	for _, s := range model {
 		for _, p := range s.Owns {
-			if in(p) {
+			if p, _ := wstate.PlaceOf(p); in(p) {
 				add(strings.TrimPrefix(p, docsDir), s.Name)
 			}
 		}

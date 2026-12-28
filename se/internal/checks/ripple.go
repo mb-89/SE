@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // The ripple of a change (stories 3 and 3.2). When the text of a node changed, each node that rests on it is open: look
@@ -43,6 +44,8 @@ type Look struct {
 	Was string `json:"was"`
 	Why string `json:"why"`
 	Via string `json:"via,omitempty"` // what At rests on, when that still fits On
+	// Beside says that At is a requirement on a page where no step of the process keeps them: it can be a draft.
+	Beside bool `json:"beside,omitempty"`
 }
 
 // Seen is what one kept run of se test saw (E7.seen): the text of each requirement that a test serves, and the hash of
@@ -409,7 +412,7 @@ func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit
 		if err != nil {
 			return nil, nil, err
 		}
-		l := Look{At: at, On: to, Was: was, Why: e.why}
+		l := Look{At: at, On: to, Was: was, Why: e.why, Beside: h.beside(at)}
 		if from != on {
 			l.Via = g.nodes[from].ID
 		}
@@ -610,6 +613,15 @@ func (h *past) born(n Node, log []sio.Commit) (int, error) {
 	return max(born, 0), nil
 }
 
+// beside says whether n is a requirement on a page where no step of the process keeps them, and whose name does not tell of them.
+func (h *past) beside(n Node) bool {
+	if n.Kind != items.KindRequirement || items.PageKind(n.Path) != "" {
+		return false
+	}
+	at := h.needs()
+	return len(at) > 0 && wstate.OwnerOf(at, n.Path) == ""
+}
+
 // tested gives the text of on that the kept runs of se test saw first with the test in its present form, when it is not
 // the text now. They tell the order of two changes that are not committed.
 func (h *past) tested(at, on Node) string {
@@ -676,9 +688,13 @@ func (l Look) finding() Finding {
 	if l.Via != "" {
 		on = l.Via + ", which rests on " + on
 	}
+	draft := ""
+	if l.Beside {
+		draft = "; if " + l.At.Path + " is a draft, begin it with a front matter that says state: draft"
+	}
 	return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: levels()[lookRule],
 		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
-		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, quoted(l.At.ID))}
+		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"%s`, name, quoted(l.At.ID), draft)}
 }
 
 // Trace is `se trace <id>`: what the item, the code file or the test rests on, and what hangs on it, over every step of

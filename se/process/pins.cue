@@ -25,7 +25,7 @@ pins: {
 		"gate preparation": "7df1b4a2f6cf"
 	}
 	"gate-1": {
-		"review of a change": "6aaaa0f0200e"
+		"review of a change": "1acada821aec"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
@@ -33,7 +33,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "214407328c21"
+		"round 8 verdict": "31ae44d1e994"
 	}
 	"2.0": {
 		"cynefin": "5d35a3f2c09e"
@@ -49,7 +49,7 @@ pins: {
 		"gate preparation": "7df1b4a2f6cf"
 	}
 	"gate-2": {
-		"review of a change": "6aaaa0f0200e"
+		"review of a change": "1acada821aec"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
@@ -57,7 +57,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "214407328c21"
+		"round 8 verdict": "31ae44d1e994"
 	}
 	"3.0": {
 		"cynefin": "5d35a3f2c09e"
@@ -97,7 +97,7 @@ pins: {
 		"ieee 29148 checklist": "2783f115319f"
 	}
 	"gate-3": {
-		"review of a change": "6aaaa0f0200e"
+		"review of a change": "1acada821aec"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
@@ -105,7 +105,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "214407328c21"
+		"round 8 verdict": "31ae44d1e994"
 	}
 	"4.0": {
 		"cynefin": "5d35a3f2c09e"
@@ -115,7 +115,7 @@ pins: {
 		"gate preparation": "7df1b4a2f6cf"
 	}
 	"gate-4": {
-		"review of a change": "6aaaa0f0200e"
+		"review of a change": "1acada821aec"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
@@ -123,7 +123,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "214407328c21"
+		"round 8 verdict": "31ae44d1e994"
 	}
 	"5.0": {
 		"cynefin": "5d35a3f2c09e"
@@ -133,7 +133,7 @@ pins: {
 		"gate preparation": "7df1b4a2f6cf"
 	}
 	"gate-5": {
-		"review of a change": "6aaaa0f0200e"
+		"review of a change": "1acada821aec"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
@@ -141,7 +141,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "214407328c21"
+		"round 8 verdict": "31ae44d1e994"
 	}
 	"6.0": {
 		"cynefin": "5d35a3f2c09e"
@@ -157,7 +157,7 @@ pins: {
 		"gate preparation": "7df1b4a2f6cf"
 	}
 	"gate-6": {
-		"review of a change": "6aaaa0f0200e"
+		"review of a change": "1acada821aec"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
@@ -165,7 +165,7 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "214407328c21"
+		"round 8 verdict": "31ae44d1e994"
 	}
 	"7.0": {
 		"cynefin": "5d35a3f2c09e"
@@ -175,7 +175,7 @@ pins: {
 		"gate preparation": "7df1b4a2f6cf"
 	}
 	"gate-7": {
-		"review of a change": "6aaaa0f0200e"
+		"review of a change": "1acada821aec"
 		"round 1 understand": "e1347f74eabc"
 		"round 2 verify": "53ea63d6d447"
 		"round 3 validate": "edae1c30544f"
@@ -183,6 +183,6 @@ pins: {
 		"round 5 red team": "2e16d2a6efc8"
 		"round 6 steelman": "3d3d97d1d6fc"
 		"round 7 rating": "b202f4a46b9a"
-		"round 8 verdict": "214407328c21"
+		"round 8 verdict": "31ae44d1e994"
 	}
 }

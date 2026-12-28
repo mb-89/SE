@@ -83,8 +83,19 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	left := slices.DeleteFunc(slices.Clone(items), func(it parked) bool { return !seen(it) })
 	items = slices.DeleteFunc(items, seen)
 
+	asked, err := passItems(x, s, report)
+	if err != nil {
+		return page{}, err
+	}
+	nothing := 0 // the items of the list that the review does not answer
+	for _, a := range asked {
+		if a.verdict == "" {
+			nothing++
+		}
+	}
+
 	name := chapterName(s)
-	p := page{points: points, outcome: name + " is passed.", report: reportLines(said, report, state.Places(s)), where: state.Places(s),
+	p := page{points: points, outcome: name + " is passed.", report: reportLines(said, asked, report, state.Places(s)), where: state.Places(s),
 		is:     "The end of " + name + ". A second agent read the chapter and says: " + said.Word + ".",
 		result: "the reviewer says " + said.Words() + "; the report is in " + state.Places(s),
 		decide: "Your yes passes " + name + ".", bottom: "the reviewer says " + said.Word + ". " + smallFix}
@@ -99,10 +110,18 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		p.changes = append(p.changes, "What stays open and matters most ("+points[0].Criticality+"): "+cut(points[0].Point, namedMost)+" It goes to "+placeName(points[0])+".")
 	}
 	if n := len(points) - 1; n > 0 {
-		p.changes = append(p.changes, count(n, "more point")+" below.")
+		p.changes[len(p.changes)-1] += " " + count(n, "more point") + " below."
 	}
 	if n := len(more); n > 0 {
 		p.changes = append(p.changes, count(n, "text")+" changed after the review, and no fix names it. Nobody reviewed that.")
+	}
+	if older, err := state.ReadOlder(x, s, report); err != nil {
+		return page{}, err
+	} else if older {
+		p.changes = append([]string{"The chapter changed after the second agent read it. Nobody reviewed that."}, p.changes...)
+	}
+	if nothing > 0 {
+		p.changes = append(p.changes, "The review says nothing of "+strconv.Itoa(nothing)+" of the "+count(len(asked), "thing")+" that this chapter has to show.")
 	}
 	if len(p.changes) == 0 {
 		p.changes = []string{"Nothing stays open in the review."}
@@ -122,6 +141,11 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if len(more) > 0 {
 		p.report = append(p.report, "Changed after the review, and named by no fix: "+strings.Join(more, ", "))
 	}
+	again, err := changedAgain(x)
+	if err != nil {
+		return page{}, err
+	}
+	p.report = append(p.report, again...)
 	for _, it := range left {
 		p.choices = append(p.choices, [3]string{it.says() + " is out of the backlog", "it stays there", it.Became + " with " + it.Proof})
 	}
@@ -199,12 +223,15 @@ func cut(text string, n int) string {
 	return string(r) + "."
 }
 
-// reportLines gives the report in the folder at: the verdict, then one line for each fix, each finding
-// and each open point. A long one is cut, and says where the whole is.
-func reportLines(said wstate.Said, report, at string) []string {
+// reportLines gives the report in the folder at: the verdict, then one line for each fix, each thing that the
+// chapter has to show, each finding and each open point. A long one is cut, and says where the whole is.
+func reportLines(said wstate.Said, asked []passItem, report, at string) []string {
 	out := []string{"Verdict: " + said.Word + ", by " + said.By}
 	for _, f := range said.Fixes {
 		out = append(out, "Fix: "+f)
+	}
+	for _, a := range asked {
+		out = append(out, a.says())
 	}
 	out = append(out, wstate.RatedFindings(report)...)
 	points, _ := wstate.Points(report)

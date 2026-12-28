@@ -3,6 +3,7 @@ package app
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -215,6 +216,116 @@ func overTheGate(t *testing.T, x sio.IO, write func(p, text string)) {
 	ends(t, x, "", "5.2", "committed")
 	write("ch5/gate/r.md", review("passed"))
 	ends(t, x, "", "gate-5", "committed")
+}
+
+// serves: F61.d
+// A merge with GitHub's own button leaves no yes and no difference. SE says so and names no hand-in that the flow tool would refuse. After a
+// new preparation, for which its own checks are enough, the hand-in has a new name.
+func TestAMergeWithNoYesAsksAgain(t *testing.T) {
+	x, write := gates(t, nil, true)
+	g := x.VCS.(*vcs.Fake)
+	far := g.InitBare("https://github.com/o/r.git")
+	tip := func(ref string) string {
+		t.Helper()
+		id, err := g.Tip(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	far.Refs["main"] = tip("main")
+	overTheGate(t, x, write)
+	ends(t, x, "", "gate-5", ":work/gate-5, then new step .se/issues/gate-5.md")
+	byHand := func(branch, next string) {
+		t.Helper()
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, conflicts, err := g.Merge(branch, "Merge pull request #7", nil); err != nil || len(conflicts) > 0 {
+			t.Fatal(conflicts, err)
+		}
+		far.Refs["main"] = tip("main")
+		if err := g.CheckoutNew(next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n, branch := range []string{"work/5", "work/6"} {
+		byHand(branch, fmt.Sprintf("work/%d", 6+n))
+		code, out, errs := run(x, "", "gate-5")
+		if code != 0 || strings.Contains(out, "hand it in") || !strings.Contains(out, "origin/main has all of it already, with no yes on record") || !strings.Contains(errs, "end it with se 5.2") {
+			t.Errorf("after merge %d by hand: %d %q %q", n+1, code, out, errs)
+		}
+		write("ch5/gate-prep/p.md", fmt.Sprintf("handed over again: merge %d by hand gave no yes", n+1))
+		ends(t, x, "", "5.2", "no new review")
+		ends(t, x, "", "gate-5", fmt.Sprintf(":work/gate-5.%d, then new step", n+2))
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" {
+			t.Errorf("the gate is %q, %v", st.Gate["gate-5"], err)
+		}
+	}
+	far.Refs["work/gate-5.3"] = tip("HEAD") // a new clone keeps no list of names: the branch of the open issue says it
+	if err := x.Files.Write(namesPath, nil, "process"); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "", "gate-5", ":work/gate-5.3, then")
+	blesses(t, x, "gate-5")
+
+	// A squash by hand loses the checkpoints. Each name is used up all the same, and none comes twice.
+	squash := func(n int, next string) {
+		t.Helper()
+		text := map[string][]byte{}
+		for _, p := range []string{"ch5/a/a.md", "ch5/gate-prep/p.md", "ch5/gate/r.md", fivesteps.Path, ".flow/flow.html"} {
+			text[p], _ = x.Files.Read(p)
+		}
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		for p, b := range text {
+			write(p, string(b))
+		}
+		if _, err := g.Commit(fmt.Sprintf("Squash (#%d)", n), nil, slices.Sorted(maps.Keys(text))); err != nil {
+			t.Fatal(err)
+		}
+		far.Refs["main"] = tip("main")
+		if err := g.CheckoutNew(next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x, write = gates(t, nil, true)
+	g = x.VCS.(*vcs.Fake)
+	far = g.InitBare("https://github.com/o/r.git")
+	far.Refs["main"] = tip("main")
+	names := map[string]bool{}
+	for n, next := range []string{"work/6", "work/7", "work/8"} {
+		text := fmt.Sprintf("version %d", n)
+		write("ch5/a/a.md", text)
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", text)
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", text+" "+review("passed"))
+		_, out, _ := run(x, "", "gate-5")
+		_, id, _ := strings.Cut(out, ":work/")
+		id, _, _ = strings.Cut(id, ",")
+		if id == "" || names[id] {
+			t.Errorf("hand-in %d has the name %q; before: %v", n, id, names)
+		}
+		names[id] = true
+		ends(t, x, "", "gate-5", ":work/"+id+",") // it waits, and asks for the same name
+		write("ch5/gate/r.md", text+", sent back. "+review("passed"))
+		ends(t, x, "", "gate-5", ":work/"+id+",")
+		squash(n, next)
+	}
+}
+
+// serves: F61.d
+// With the remote out of reach the hand-in stands, and SE says that the name is a guess.
+func TestAHandInWithTheRemoteOutOfReach(t *testing.T) {
+	x, write := gates(t, nil, true)
+	g := x.VCS.(*vcs.Fake)
+	g.SetConfig("branch.main.remote", "origin")
+	overTheGate(t, x, write)
+	if code, out, errs := run(x, "", "gate-5"); code != 0 || !strings.Contains(out, "hand it in") || !strings.Contains(errs, "the remote was not reached") {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
 }
 
 // serves: F61.d, F53.d

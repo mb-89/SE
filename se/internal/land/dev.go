@@ -51,8 +51,8 @@ func Into(x sio.IO, schema state.Schema, branch string) cli.Answer {
 	}
 	again := state.IntoMain + branch
 	if state.Flow(x.VCS) { // its merge comes after the yes of the person
-		return cli.Refuse(errid.LandBranchCard, "se-flow manages this project: only the merge of the flow writes "+branch,
-			"se push on the branch of the card, work/<id>; next: "+state.HandIn)
+		return cli.Refuse(errid.LandBranchCard, "se-flow manages this project: work lands in another branch only by the merge of the flow, not by "+again,
+			"the branch that you are on goes with se push; of a card, work/<id>, next: "+state.HandIn)
 	}
 	if v, _ := state.Read(x, schema, "").Get(releaseBranch); v.Value == branch {
 		return cli.Refuse(errid.CliUsage, "only se release writes "+branch+", the release branch", "se release")
@@ -114,6 +114,9 @@ func branches(x sio.IO, asked, again string) (work string, to state.Landing, no 
 // land merges the work branch into to.Branch and pushes that.
 func land(x sio.IO, schema state.Schema, work string, into state.Landing) cli.Answer {
 	main, remote := into.Branch, into.Remote
+	if names := several(x); remote == "" && names != "" {
+		return cli.Refuse(errid.LandRemoteNone, "the project has the remotes "+names+", and neither "+work+" nor "+into.Default+" follows one", "git config branch."+into.Default+".remote <name> names the one that counts, then se push")
+	}
 	base, far, apart, err := level(x.VCS, main, remote)
 	if work == main { // its own commits land as those of any branch do, on what the remote has
 		if remote == "" {
