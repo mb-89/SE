@@ -241,7 +241,11 @@ func after(x sio.IO) []string {
 		return nil
 	}
 	if st.Flow {
-		return []string{wstate.FlowNext, wstate.FlowRole}
+		out := []string{wstate.FlowNext, wstate.FlowRole}
+		if st.Behind != nil {
+			out = append(out, wstate.FlowStep(st.Behind.Label(), st.Waits[st.Behind.ID]))
+		}
+		return out
 	}
 	var out []string
 	if g := Grown(x.Files, st); g != "" {

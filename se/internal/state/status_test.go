@@ -104,7 +104,7 @@ func TestDoneNeedsTheOutputInTheCommit(t *testing.T) {
 	}
 }
 
-// In a project that se-flow manages the flow has the next step. The state says it first and proposes no step of SE; what it
+// In a project that se-flow manages the flow has the next step. The state says it first and names the step of SE after it; what it
 // knows of the steps stays. The answer of a checkpoint, the state after a compaction and the handover say the same.
 func TestTheFlowHasTheNextStep(t *testing.T) {
 	x, tree, g := project(t, "work")
@@ -133,6 +133,9 @@ func TestTheFlowHasTheNextStep(t *testing.T) {
 		if what != "the handover" && strings.Count(text, wstate.FlowNext) != 1 {
 			t.Errorf("%s does not say once that the flow has the next step: %q", what, text)
 		}
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "for the card of the flow that does it: kickoff") || !strings.Contains(step.Result, "for the card of the flow that does it: 6.1 Interfaces") {
+		t.Errorf("the step of SE behind the flow: %q, after its end %q", lines, step.Result)
 	}
 	if a := State(x, []string{"--json"}, nil); !strings.Contains(a.Result, `"next":""`) || !strings.Contains(a.Result, `"flow":true`) {
 		t.Errorf("se state --json: %s", a.Result)

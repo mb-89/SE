@@ -14,12 +14,21 @@ import (
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the project's MCP server flow runs it.
 const FlowTool = ".flow/flow.html"
 
-// The words of SE where se-flow manages the project: the flow has the next step, and SE proposes none of its own.
+// The words of SE where se-flow manages the project: the flow has the next step, and SE names its own after it (FlowStep).
 const (
 	FlowNext = "flow: se-flow has the next step of this project: to go on with it, call the tool how of the server flow " +
 		"(mcp__flow__how) with role dispatcher"
 	FlowRole = "in a shell: node " + FlowTool + " how dispatcher; a worker or an integrator of the flow goes on with its own role"
 )
+
+// FlowStep names the step of SE that comes next in a project of the flow, for the agent that works a card of it; why says why it is not
+// green, "" for not known.
+func FlowStep(label, why string) string {
+	if why != "" {
+		label += " (" + why + ")"
+	}
+	return "the step of SE that comes next, for the card of the flow that does it: " + label
+}
 
 // lister lists the names in a folder.
 type lister interface {
