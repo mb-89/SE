@@ -4,18 +4,19 @@ package model
 
 uses: [=~"^6\\."]: tags: "chapter-6": true
 
-// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. The IDs of items of SE in brackets are left
-// out, for they say nothing in another project. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. A line
+// that speaks of SE itself says the same for any project, and what only SE has, such as an ID in
+// brackets, is left out. Gate preparation and the gate ask for each.
 passes: "6": [
 	"every step above has its inputs and its outputs",
-	"each story row has its usage and expected result, and runs through the runner (tool)",
+	"each story row has its usage and expected result, and runs as a test",
 	"the consistency check ran, tools first; each finding is fed forward or has its reason",
-	"each message type has one owner, a version and examples; both sides agree, and no contract runs past the hub (tool)",
+	"each kind of message between the parts has one owner, a version and examples; both sides agree, and no part reaches another past the ways they agreed on",
 	"each package names its element, its files, what it serves and its contracts",
-	"each verification sentence sits at one level: a package, a story acceptance test or an integration test; none at two (tool)",
+	"each verification sentence sits at one level: a package, a story acceptance test or an integration test; none at two",
 	"each package is in the plan with its stream and reviewer (no estimate). Each integration test has a green point. The person blessed the plan",
-	"every test is red for the right reason (tool)",
-	"every note has a disposition; trace, cases, RAID, reuse and plan exit 0 (tools)",
+	"every test is red for the right reason",
+	"every note has a disposition; the checks of the trace, the test cases, the risks, the reuse and the plan find nothing open",
 ]
 
 uses: {

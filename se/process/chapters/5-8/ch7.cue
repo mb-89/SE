@@ -4,19 +4,20 @@ package model
 
 uses: [=~"^7\\."]: tags: "chapter-7": true
 
-// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. The IDs of items of SE in brackets are left
-// out, for they say nothing in another project. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. A line
+// that speaks of SE itself says the same for any project, and what only SE has, such as an ID in
+// brackets, is left out. Gate preparation and the gate ask for each.
 passes: "7": [
 	"every step above has its inputs and its outputs",
 	"every package of the plan is merged into main, or backlogged with its reason",
 	"each spike held or failed; a failed one is a change request",
-	"every green point is green: its integration test passes on main (tool)",
-	"every test passes on main (tool)",
-	"no block-list use outside its module; no code region that traces to nothing (tools)",
-	"no open error or critical finding (tool); every note has a disposition",
-	"every parked item and question is answered by the person, or carried to chapter 8 as a named gap",
+	"every green point is green: its integration test passes on main",
+	"every test passes on main",
+	"what the design allows in one part only is used in no other part; no code that traces to nothing",
+	"no open error or critical finding; every note has a disposition",
+	"every parked item and question is answered by the person, or carried on as a named gap",
 	"the prose review read all prose outputs together; each break is a finding at its rule's severity",
-	"no test or contract changed during the work except through a change request (tool: diff against the gate 6 tag)",
+	"no test or contract changed since gate 6 except through a change request",
 ]
 
 uses: {
