@@ -28,9 +28,8 @@ const Version = releases.This
 // the step's owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
-// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). late is the review of the
-// gates that the step prepares, for a late change: the checkpoint says it, or what was said of the gate stands.
-func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
+// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3).
+func CommitStep(x sio.IO, stepID string) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
@@ -92,11 +91,6 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	ts = append(ts, ran...)
-	for _, l := range late {
-		if l.Size != SizeTools || l.By != "" {
-			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
-		}
-	}
 	commit := func() (string, error) { return x.VCS.Commit("step "+step.ID, ts, changed) }
 	if len(changed) == 0 {
 		commit = func() (string, error) { return x.VCS.CommitEmpty("step "+step.ID, ts) }
@@ -105,28 +99,11 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
-	var stands []string
-	for _, l := range late {
-		if l.By != "" { // the caller says whether a yes stands
-			continue
-		}
-		if l.Size != SizeTools {
-			if wstate.HasFlow(x.Files) { // after names no step of SE there
-				stands = append(stands, l.Gate.ID+": "+l.Says())
-			}
-			continue
-		}
-		line, a := l.Carry(x, model)
-		if a != nil {
-			return *a
-		}
-		stands = append(stands, line)
-	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
 	done = warnUnseen(done, unseen)
 	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
 		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
@@ -171,7 +148,7 @@ func says(x sio.IO, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
 	if err == nil {
 		var points []string
-		points, err = wstate.PointFaults(step.Holds, x.Files)
+		points, err = wstate.ReportFaults(step.Holds, x.Files)
 		missing = append(missing, points...)
 	}
 	if err != nil {
@@ -301,9 +278,6 @@ func after(x sio.IO) []string {
 	var out []string
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
-	}
-	if p := wstate.ProvisionalLine(st.HandIn, st.Next.ID); p != "" {
-		out = append(out, p)
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {
 		return append(out, "next: "+st.Next.Label()+": "+w)

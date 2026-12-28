@@ -1,23 +1,13 @@
 ---
 name: gate preparation
-description: How to prepare a gate, the last step that changes the chapter.
+description: The last step before every gate.
 kind: rule
 tags: [gate-prep]
 ---
 
-1. Check each item of the Passes-when list against the outputs, and fill the gaps.
-2. Run the review rounds on your own work, and repair each finding.
-3. Ask of every item in the chapter: what do we lose without it? An item with no answer goes, and so does a fact that stands twice.
-   Ask the person before you fold or remove something, and wait for their yes. Write into the section Pruning what stays, what went
-   and why. No draft stays.
-4. Check that a fresh agent can go on from the written outputs alone.
-5. End the preparation with `se`: SE names each open note. Give each one that you know its answer in the file that SE names, and write
-   what became of it. A note that you do not know is no `dropped`: ask the person, or give it the answer `retro`, and it stays open for the
-   next retro. A note on a gap in a form (`form <name>: ...`) has that answer by itself. An open question goes to the reviewer: name its
-   note in the section Handover. Write no words of the person into a report, a note or a point as theirs: write what you did, as yours.
-6. List each point of an earlier gate for this chapter in a section "Points from earlier chapters": done, dropped or open.
-   List there too what is done of the backlog, each with its name and its issue or commit: `gate-5 OP1: done, #12`, or `n-12: done, 3f2a91c`.
-   SE shows it at this gate once more, and then no more.
-7. A reviewer opens no other chapter. So write into the section Handover what they need from there: the goals and the value
-   propositions that the chapter serves, what earlier chapters ask of it, and each open point of the last review with its state.
-8. List each item with a link to the output that shows it. Then the gate starts a reviewer with a fresh context.
+The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. Run the trace tool: every requirement reaches the chapter's level, checked both ways, with no error. A trace error fails the gate. It is the last step that changes the work before the gate. The gate should find nothing.
+
+Remove what no consumer needs, and each repeated fact. No drafts stay. Of every item in the gated work ask "what do we lose without it?", and fold or remove each item without an answer.
+Before the gate opens, every open note has one disposition: applied, dropped, backlogged, or open point for a later chapter. Only open points enter the gate, and they do not block it.
+
+How SE takes it: the review rounds stand in the answer of the gate, se gate- with the number of the chapter. The person alone changes or removes a requirement, so ask them before you prune one. The end of this step names each open note, and the file that takes its disposition. A point of an earlier gate stands in a line with its name and its state, such as `gate-5 OP1: done, table 2`.

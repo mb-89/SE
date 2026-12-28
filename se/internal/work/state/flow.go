@@ -1,14 +1,12 @@
 package state
 
 import (
-	"bytes"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
 
 	sio "se/internal/io"
-	"se/internal/vc"
 )
 
 // FlowTool is the tool of se-flow in a project: its setup commits the file, and the project's MCP server flow runs it.
@@ -56,7 +54,7 @@ func FlowBelow(f lister) string {
 }
 
 // NoIssue says why no issue can carry the yes of the person here, and "" when one can (F61.d): the flow tool merges by a yes on GitHub,
-// and its merge has to say whose yes it was (vc.TrailerBlessedBy). remotes are those of the repository.
+// and its merge records it. remotes are those of the repository.
 func NoIssue(f sio.Files, remotes []sio.Remote) string {
 	if !HasFlow(f) {
 		return "this project has no flow tool, so its chapters are no issues"
@@ -64,9 +62,6 @@ func NoIssue(f sio.Files, remotes []sio.Remote) string {
 	hub := slices.ContainsFunc(remotes, func(r sio.Remote) bool { return r.Name == "origin" && onGitHub.MatchString(r.URL) })
 	if !hub {
 		return "the remote origin of this project is not on GitHub, so its chapters are no issues"
-	}
-	if b, err := f.Read(FlowTool); err != nil || !bytes.Contains(b, []byte(vc.TrailerBlessedBy)) {
-		return "the flow tool of this project is too old: its merge does not say whether the yes is the person's own; a newer " + FlowTool + " says it"
 	}
 	return ""
 }

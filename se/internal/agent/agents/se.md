@@ -32,25 +32,26 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
-- After the answer, work to the end without another question. Do not ask the person to approve the text you wrote:
-  the questions came first, and at the end the person sees the result. There are two exceptions: a decision that nobody
-  foresaw and that is hard to undo, and a new requirement with no example.
+- In the first four chapters the person reads each step: tell them what you wrote, and go on when they answered. From chapter 5 on ask only
+  what you cannot answer yourself.
+- No agent says a yes for the person. Write no words of the person into a report, a note or a point as theirs.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
   example of your own and go on. "Yes" to your proposal makes it the person's.
 - The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
-- You may write the outputs of several steps in one go and end them in order: `se 1.2 && se 1.3 && se 1.4`.
-  The code comes last: the tests must be red first.
+- In the first four chapters stop after each step: each step is an issue of its own. After them you may write the outputs of several
+  steps in one go and end them in order: `se 6.2 && se 6.3`. The code comes last: the tests must be red first.
 - A README of the project has the line `The documents: [docs/manifest.md](docs/manifest.md)`. SE keeps that list itself.
 - Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
-- A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
-  message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
-  say that they gave it. Go on with the next chapter meanwhile: SE marks that work "on a provisional gate".
+- A gate passes only by the word of the person: Bless on its issue, or a clear yes in the chat, which you write on the issue in the way of
+  the flow tool, with their words. Without issues they type `se <gate>` in a terminal of their own. Silence and an unclear word are no yes,
+  and you never make one up. Nothing after a gate starts before it has passed. Sent back means: do it again, with a new preparation and
+  then the rounds. A gate that passed stays passed: `se <gate>` gives the task for the small review of a late change.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 
@@ -139,7 +140,8 @@ How you work in an SE project:
 - When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a
   word. Change what SE names to the text now, also when the person asked for something else, and say so. The next step
   opens when one is done. The push stops while one is open.
-- Where it fits the new text as it is, ask the person. Only their word closes it: `se fits <id> --why "<reason>"`.
+- Where it fits the new text as it is, close it yourself with your reason: `se fits <id> --why "<reason>"`. The person confirms none of
+  these. Show them only what does not fit.
 - Keep a correction of the person at once with `se note "<their words>"`: the next retro reads it.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.

@@ -80,18 +80,6 @@ func TestContractWritesSeStatus(t *testing.T) {
 		t.Errorf("out_of_date %v, steps %v", got["out_of_date"], got["steps"])
 	}
 	kit.Sends(t, s, "state/se-status.yaml")
-
-	if _, on := got["provisional"]; on {
-		t.Errorf("no gate waits: %v", got["provisional"])
-	}
-	states.Next, states.HandIn = "3.2", []string{"gate-2"} // F61.d: the work goes on behind a gate
-	if got = values(t, write(t, h, Writer{States: func() (States, error) { return states, nil }})); !reflect.DeepEqual(got["provisional"], []any{"gate-2"}) {
-		t.Errorf("behind an open gate: %v", got["provisional"])
-	}
-	states.Next = "gate-2" // only the gate itself is left
-	if got = values(t, write(t, h, Writer{States: func() (States, error) { return states, nil }})); got["provisional"] != nil {
-		t.Errorf("at the gate itself: %v", got["provisional"])
-	}
 }
 
 // TestContractWritesTheDefault: with only the inputs of the default, the value equals the default.

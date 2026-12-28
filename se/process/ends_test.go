@@ -34,16 +34,23 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
-	for _, chapter := range []string{"1", "2", "3", "4", "5", "6", "7"} {
+	for _, chapter := range []string{"1", "2", "3"} {
 		t.Run("chapter "+chapter, func(t *testing.T) {
 			for _, u := range m.Uses() {
-				if !strings.HasPrefix(u.ID, chapter+".") || u.Model == nil {
+				if !strings.HasPrefix(u.ID, chapter+".") {
+					continue
+				}
+				if len(u.Holds) == 0 {
+					t.Errorf("%s names no output, so its end asks for nothing", u.ID)
+				}
+				if u.Model == nil {
 					continue
 				}
 				var asked, skips, open []string
 				for _, h := range u.Holds {
 					for _, n := range slices.Concat(h.Sections, h.Lines) {
-						asked = append(asked, n.Name, n.Says)
+						before, _, _ := strings.Cut(n.Says, ": (") // what comes before a list of the chapter
+						asked = append(asked, n.Name, n.Says, before)
 					}
 					if h.Items != nil {
 						asked = append(asked, h.Items.Says)

@@ -19,15 +19,15 @@
      "cmd": "cat docs/manifest.md"
     },
     {
-     "cmd": "obs-html --print-chapter ../out.html need --chapter-format text"
+     "cmd": "obs-html --print-chapter ../out.html vision --chapter-format text"
     }
    ]
   },
   "want": {
    "stdout_contains": [
     "removed every SE component",
-    "- [[need|Need and checks]] ([need.md](need.md))",
-    "- [[shape|Shape and parts]] ([shape.md](shape.md))",
+    "- [[../ch1/kickoff/kickoff|Kickoff]] ([../ch1/kickoff/kickoff.md](../ch1/kickoff/kickoff.md))",
+    "- [[../ch1/vision/vision|Vision]] ([../ch1/vision/vision.md](../ch1/vision/vision.md))",
     "clamp force"
    ]
   },
@@ -48,16 +48,16 @@
    "story": "story-08-read-the-work-without-se",
    "look": [
     {
-     "cmd": "cat docs/manifest.md docs/need.md docs/shape.md docs/glossary.md"
+     "cmd": "cat docs/manifest.md ch1/kickoff/kickoff.md ch1/vision/vision.md docs/glossary.md"
     }
    ]
   },
   "want": {
    "stdout_contains": [
-    "[[need|",
-    "[[shape|",
+    "[[../ch1/kickoff/kickoff|",
+    "[[../ch1/vision/vision|",
     "[[glossary|",
-    "](need.md)"
+    "](../kickoff/kickoff.md)"
    ]
   },
   "status": "ready",

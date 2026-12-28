@@ -65,7 +65,7 @@ package model
 	person?: [string & !="", ...string & !=""]
 	// A question on the process itself that the person has not answered: SE shows it and asks for nothing.
 	open?: [string & !="", ...string & !=""]
-	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
+	// A report of findings, with its listed fixes and its open points. The person gives the verdict on it.
 	verdict?: bool
 	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that
 	// names it, in a line "Test command: ...".

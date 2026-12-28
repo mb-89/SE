@@ -45,17 +45,17 @@ func TestEveryNoteAccountedFor(t *testing.T) {
 	notes := workerNotes()
 	r := fullReport(notes)
 	r.Entries = r.Entries[:2]
-	fs := Check(r, notes)
+	fs := check(r, notes)
 	if len(fs) != 1 || fs[0].Rule != RuleIncomplete || !strings.Contains(fs[0].Cause, "n-5") ||
 		fs[0].Severity != "error" {
 		t.Fatalf("the findings %v; want one %s naming n-5", rules(fs), RuleIncomplete)
 	}
-	if fs := Check(fullReport(notes), notes); len(fs) != 0 {
+	if fs := check(fullReport(notes), notes); len(fs) != 0 {
 		t.Errorf("a full report gives %v; want none", rules(fs))
 	}
 	r = fullReport(notes)
 	r.Entries = append(r.Entries, Entry{Note: "n-9", Disposition: "applied", Fields: map[string]string{"reason": "done"}})
-	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "n-9") {
+	if fs := check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "n-9") {
 		t.Errorf("an entry for no note gives %v; want one naming n-9", rules(fs))
 	}
 }
@@ -65,17 +65,17 @@ func TestLearningsInFormat(t *testing.T) {
 	notes := workerNotes()[:1]
 	r := fullReport(notes)
 	r.Entries[0].Fields["owner"] = ""
-	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "owner") {
+	if fs := check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "owner") {
 		t.Errorf("a learning with no owner gives %v; want one naming owner", rules(fs))
 	}
 	r = fullReport(notes)
 	r.Entries[0].Fields["state"] = "maybe"
-	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "state") {
+	if fs := check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "state") {
 		t.Errorf("a learning in state maybe gives %v; want one naming state", rules(fs))
 	}
 	r = fullReport(notes)
 	r.Entries[0] = Entry{Note: "n-3", Disposition: "forgotten", Fields: map[string]string{"reason": "x"}}
-	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "disposition") {
+	if fs := check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "disposition") {
 		t.Errorf("a closed note with disposition forgotten gives %v; want one naming disposition", rules(fs))
 	}
 	// The file the agent fills reads back to the same report.
@@ -84,7 +84,7 @@ func TestLearningsInFormat(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Parse: %v", err)
 	}
-	if fs := Check(back, workerNotes()); len(fs) != 0 || back.Package != "WP-12" {
+	if fs := check(back, workerNotes()); len(fs) != 0 || back.Package != "WP-12" {
 		t.Errorf("the parsed report gives %v, package %q; want none, WP-12", rules(fs), back.Package)
 	}
 }
@@ -98,7 +98,7 @@ func TestNoReportForEmptySession(t *testing.T) {
 	if !ok || len(d.Entries) != 3 || d.Entries[2].Note != "n-5" {
 		t.Errorf("the draft %+v; want one entry per note, in note order", d)
 	}
-	if fs := Check(d, workerNotes()); len(fs) == 0 {
+	if fs := check(d, workerNotes()); len(fs) == 0 {
 		t.Errorf("a draft with empty entries passes the check; want findings")
 	}
 	h := fakehub.New(t, instance)
@@ -338,7 +338,7 @@ func TestANoteThatStaysOpenIsAnOpenPoint(t *testing.T) {
 			fields[c.key] = c.value
 		}
 		r := Report{At: "5.2", Entries: []Entry{{Note: "n-1", Disposition: c.disposition, Fields: fields}}}
-		fs := Check(r, notes)
+		fs := check(r, notes)
 		if c.says == "" {
 			back, err := Parse(r.Render())
 			if len(fs) != 0 || err != nil || len(back.Entries) != 1 || !reflect.DeepEqual(back.Points(), r.Points()) {
@@ -360,7 +360,7 @@ func TestDispositionsAreOneTable(t *testing.T) {
 	notes := []*msg.Note{{ID: "n-1", Session: "s-41"}}
 	r := Report{At: "3.2", Entries: []Entry{{Note: "n-1", Disposition: "escalated",
 		Fields: map[string]string{"to": "the person"}}}}
-	if fs := Check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "escalated") {
+	if fs := check(r, notes); len(fs) != 1 || !strings.Contains(fs[0].Cause, "escalated") {
 		t.Errorf("an unknown disposition gives %v; want one naming it", rules(fs))
 	}
 	table := append(Dispositions(), Disposition{Name: "escalated", Says: "the person decides", Needs: []string{"to"}})
@@ -372,3 +372,6 @@ func TestDispositionsAreOneTable(t *testing.T) {
 		t.Errorf("a row's own field does not read back: %+v, %v", back, err)
 	}
 }
+
+// check is CheckWith on the dispositions table.
+func check(r Report, notes []*msg.Note) []msg.Finding { return CheckWith(r, notes, Dispositions()) }

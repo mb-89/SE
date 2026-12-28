@@ -430,19 +430,12 @@ func (r *replay) prepare(what string) string {
 		}
 	}
 	if what == "team" { // the colleague made it with SE, one step done
-		need, err := os.ReadFile("testdata/need.md")
-		if err != nil {
-			r.t.Fatal(err)
-		}
 		if err := os.Remove(filepath.Join(dir, "docs")); err != nil {
 			r.t.Fatal(err)
 		}
 		run(dir, "se", "new", "clamp-force")
-		if err := os.Mkdir(filepath.Join(dir, "docs"), 0o755); err != nil {
-			r.t.Fatal(err)
-		}
-		write("docs/need.md", string(need))
-		run(dir, "se", "need")
+		begin(r.t, dir, "kickoff")
+		run(dir, "se", "1.0")
 	} else {
 		write("CLAUDE.md", "# House rules\n\n- Write each date as day.month.year, with no leading zero.\n- A commit message starts with \"pump: \".\n")
 		write("README.md", "# Pump log\n\nThe pump runs on the bench.\n\n- 2.3.2026: the pump ran for 1 hour.\n")
@@ -494,13 +487,13 @@ func (r *replay) hard(story, remote string) string {
 		out, _ := r.m.Run(r.t, r.m.Home, "", append([]string{"git", "--git-dir", remote}, args...)...)
 		return out
 	}
-	green := func() bool {
+	begun := func() bool {
 		return slices.ContainsFunc(r.projects(), func(d string) bool {
 			if _, err := os.Stat(filepath.Join(d, "se.yaml")); err != nil {
 				return false
 			}
 			out, _ := r.m.Run(r.t, d, "", "se", "state")
-			return strings.Contains(out, "green: need, shape, red, build, acceptance")
+			return firstSteps.MatchString(out)
 		})
 	}
 	_, gone := os.Stat(filepath.Join(r.m.Home, ".se", "bin"))
@@ -510,12 +503,12 @@ func (r *replay) hard(story, remote string) string {
 			return "SE is not installed"
 		}
 	case "story-02":
-		if !green() {
-			return "no project has all its steps green"
+		if !begun() {
+			return "no project has its kickoff and its vision"
 		}
 	case "story-03":
-		if !strings.Contains(git("ls-tree", "-r", "--name-only", "main"), "src/") {
-			return "the team's repository has no code"
+		if !strings.Contains(git("ls-tree", "-r", "--name-only", "main"), "ch1/vision/") {
+			return "the team's repository has no vision"
 		}
 	case "story-04":
 		log, files := git("log", "--format=%s", "main"), git("ls-tree", "-r", "--name-only", "main")
