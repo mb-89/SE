@@ -169,12 +169,12 @@ func lex(s string, ps bool) (line, error) {
 			i = j
 		case !ps && r == '(' && !inWord && arithmetic(rs, i):
 			j, _ := closing(rs, i, ps)
-			if text := string(rs[i : j+1]); len(Substitutions(text)) > 0 { // a word that runs them, and nothing else
-				w.subs = append(w.subs, Substitutions(text)...)
-				b.WriteString(text)
-				inWord = true
+			if text := string(rs[i : j+1]); len(Substitutions(text)) > 0 { // it runs them, and nothing else: as the command : does
+				cur = append(cur, word{text: ":"}, word{text: text, subs: Substitutions(text)})
+				raw.Words, raw.Ends = append(raw.Words, ":", text), append(raw.Ends, i, j+1)
 			}
 			i = j
+			flush() // for ((...)) do x, for ((...)) { x; }: a command can follow with no sign between
 		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur) && (!inWord || b.String() != "]]"): // [[ a < b && (c || d) ]]
 			b.WriteRune(r)
 			inWord = true
