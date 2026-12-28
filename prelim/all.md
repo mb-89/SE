@@ -208,7 +208,7 @@ You see: SE tells you when a text names an item that does not exist, and after a
 - **Chosen: a step whose text stands, and where only something before it changed, offers both ways: it still holds, or change it.** The other way: "write it". Why: the text is there already.
 - **Chosen: the list of the work packages is where a package stands.** The other way: the first page that names one. Why: the check of links said that a package serves nothing, though its list names what it serves.
 
-To take it out: `git revert eb6ec872c`. Git finds 2 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert eb6ec872c`. Git finds 4 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #3030: Git itself judges what an agent commits, merges and pushes
 
@@ -224,7 +224,7 @@ You see: Git itself judges a commit, a merge and a push of an agent, where they 
 - **Chosen: the y at a prompt of SE is yours: a release and a setting for the whole project do not take it from an agent.** The other way: any y. Why: it was built before you said that agents may change every setting, and the piece on settings changes that part next.
 - **Chosen: no test starts a paid session of an agent unless SE_PAID=1 asks for it.** The other way: each real test. Why: paid agents run in a release and in an overhaul alone.
 
-To take it out: `git revert -m 1 11a666ec3`. Git finds 22 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 11a666ec3`. Git finds 24 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2516: you say yes at the end of a chapter
 
@@ -239,7 +239,7 @@ You see: at the end of each chapter you get a short text and say yes in the chat
 - **Chosen: after a changed requirement you are asked again, also when a second agent found nothing wrong.** The other way: your old yes that stands. Why: the shorter way is not built yet.
 - **Chosen: when the review that counts is gone from the history, you are asked.** The other way: an older yes of yours that still counts. Why: it was for another text.
 
-To take it out: `git revert -m 1 ef6e73d61`. Git finds 7 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 ef6e73d61`. Git finds 11 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK5: a passed test run counts for your requirements
 
@@ -281,7 +281,7 @@ To take it out: `git revert -m 1 8bfc06788`. Git takes it out with no clash. No 
 
 ### GUARD1: the agent sets what the work needs, and you can take it back
 
-You see: an agent changes a setting without asking, says what it was before, and "se cfg undo" with the number brings it back.
+You see: an agent changes a setting without asking. It says what it was before, and "se cfg undo" with the number brings it back.
 
 - **Chosen: an agent changes every setting except a short list that opens a way to the outside or could forge your yes.** The other way: asking you each time. Why: you want no settings stopped for agents.
 - **Chosen: an agent must give a reason for a project setting and for a guard.** The other way: no reason. Why: you can judge it later.
@@ -292,8 +292,9 @@ You see: an agent changes a setting without asking, says what it was before, and
 - **Chosen: a project setting that you type in a terminal is set with no extra question.** The other way: asking y or n. Why: you can undo it.
 - **Chosen: a message that an agent sends into the chat to change a setting is refused.** The other way: a warning. Why: it would count as your own word.
 - **Chosen: the short list has 14 entries: seven that open a way to the outside, five that guard your own yes, and two about pushes to main that leave it with the next piece.** The other way: the two leaving it now. Why: the hooks of Git do not yet judge a push to main by its open errors.
+- **Chosen: what you decided about settings and guards stands beside the new words.** The other way: the new words taking their place. Why: only you change a requirement.
 
-To take it out: `git revert -m 1 0764149d2`. Git finds 1 file that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 0764149d2`. Git finds 3 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK6: a setting in the wrong place is named
 
@@ -303,6 +304,40 @@ You see: a setting that stands in the wrong place of the file no longer fails in
 - **Chosen: texts of SE name the newer command for settings.** The other way: the older one, which still works. Why: only the newer one says how a change is taken back.
 
 To take it out: `git revert 3d258674a`. Git takes it out with no clash. No test ran after that.
+
+### QRESULT1: each number that you asked for is measured
+
+You see: each number that you asked for is measured. Before a project is done, a wish such as "it starts in one second" needs its measured value beside it.
+
+- **Chosen: a finished project with a number that nobody measured is not done any more.** The other way: leaving it as it is. Why: nobody knows whether it holds.
+- **Chosen: a number that you put off (in the backlog) needs no result.** The other way: a result for each. Why: you said later.
+
+To take it out: `git revert -m 1 09d692bfb`. Git takes it out with no clash. No test ran after that.
+
+### WALK7: a new project has the name of its repository
+
+You see: a new project has the name of its repository. When you set up SE in a copy that stands in a folder with another name, the project is still called as on the server.
+
+- **Chosen: the name comes from the server, where there is one.** The other way: from the folder. Why: a copy can stand in a folder of any name.
+- **Chosen: with several servers the one called "origin" counts.** The other way: asking you. Why: Git gives that name to the one that you copied from.
+
+To take it out: `git revert 7de783237`. Git takes it out with no clash. No test ran after that.
+
+### WALK8: the status names the step that comes next
+
+You see: the status names the step that comes next. It is the same one as in "se next", also in a project that had code before SE came.
+
+- **Chosen: the earliest open step counts.** The other way: the first one with changed files. Why: code from before made a late step look like the one in work.
+
+To take it out: `git revert 731461a42`. Git takes it out with no clash. No test ran after that.
+
+### WALK9: a use case that you change counts as changed
+
+You see: a use case that you change counts as changed. Before, SE asked for ever whether it still fits, when its title repeats its own number.
+
+- **Chosen: the title of a page and its item are one thing.** The other way: two with the same number. Why: the empty one hid the text of the other.
+
+To take it out: `git revert 0a876549c`. Git takes it out with no clash. No test ran after that.
 
 ## Tests
 
@@ -315,6 +350,7 @@ All on Linux, with the real agent out of reach. None on Windows.
 - **The gate (#2516), on the joined state:** 2061 chosen, 1909 passed, 3 failed, 149 did not run. Two of the three asked for an old text; they are corrected and pass. The third is a giant command line that the guard was too slow for; #3030 mends it.
 - **#3030, by the session that joined it:** 2091 chosen, 1868 passed, 1 failed, 222 did not run. The one is repaired.
 - **The gate to WALK6 on top of #3030:** 2168 chosen, 2034 passed, 3 failed, 131 did not run. The three asked for the state before the settings; they are corrected and pass. The last commit of the gate has a run of its own: 84 chosen, 83 passed, 1 did not run.
+- **QRESULT1, WALK7, WALK8 and WALK9, on the joined state:** 852 chosen, 842 passed, none failed, 10 did not run. The new words beside the old requirements have a run of their own: 3 chosen, 3 passed.
 - **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
 What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
