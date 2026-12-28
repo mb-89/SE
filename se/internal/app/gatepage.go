@@ -267,7 +267,7 @@ func (p page) opening() string {
 }
 
 // issue gives the page as the issue id of the step, in the form "step" of the flow tool.
-func (p page) issue(id, step, name string, day time.Time) string {
+func (p page) issue(id, after, step, name string, day time.Time) string {
 	row := func(cells ...string) string {
 		for i, c := range cells {
 			cells[i] = strings.ReplaceAll(strings.Join(strings.Fields(c), " "), "|", `\|`)
@@ -275,7 +275,7 @@ func (p page) issue(id, step, name string, day time.Time) string {
 		return "| " + strings.Join(cells, " | ") + " |\n"
 	}
 	var b strings.Builder
-	b.WriteString("---\ntemplate: step\nid: " + id + "\nstep: " + step + "\nestimate_min: 15\n---\n# " + id + " " + name + "\n\n## Versions\n\n")
+	b.WriteString("---\ntemplate: step\nid: " + id + "\nstep: " + step + "\nafter: " + after + "\nestimate_min: 15\n---\n# " + id + " " + name + "\n\n## Versions\n\n")
 	b.WriteString("| Version | Date | Event | By | What changed |\n| --- | --- | --- | --- | --- |\n" + row("v1", day.Format("2006-01-02"), "Card", "", "the report of the reviewer"))
 	b.WriteString("\n## Result\n\n" + p.opening() + "\n\nOutcome: " + p.outcome + "\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
 	b.WriteString(row("S1", "What is the result?", "yes", "", p.result))

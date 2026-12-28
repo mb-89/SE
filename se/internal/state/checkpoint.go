@@ -28,8 +28,7 @@ const Version = releases.This
 // the step's owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
-// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). late is the review of the
-// gates that the step prepares, for a late change: the checkpoint says it, or what was said of the gate stands.
+// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3).
 func CommitStep(x sio.IO, stepID string) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {

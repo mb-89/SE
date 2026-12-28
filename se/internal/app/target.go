@@ -29,8 +29,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
+	gate := behind(st, s, model)
 	switch {
-	case s.Gate && st.Waits[s.ID] == wstate.WaitsForYou && len(st.Changed[s.ID]) == 0: // before all else: a step with no change is refused below
+	case gate != nil && !st.Is(s.ID, "green"): // before all else, and with nothing on what to write
+		return *gate
+	case s.Gate && strings.HasPrefix(st.Waits[s.ID], wstate.WaitsForYou) && len(st.Changed[s.ID]) == 0: // before all else: a step with no change is refused below
 		return handIn(x, s, t)
 	case st.Is(s.ID, "green"):
 		next, err := nextIssues(x, s, model)
@@ -38,7 +41,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			return cli.Fail(errid.StateRead, "cannot say which issues come after "+s.ID+" ("+why(err)+")", "se "+s.ID+" again")
 		}
 		if s.Gate {
-			next += lateReview(x, s, model)
+			next += lateReview(x, s, st)
 		}
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID + next)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
@@ -66,18 +69,16 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
 			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
 		}
-		for _, g := range model {
-			if a.Kind == cli.Done && g.Gate && st.Gate[g.ID] == wstate.GatePassed && slices.ContainsFunc(state.ChapterSteps(model, g), func(m state.Step) bool { return m.ID == s.ID }) {
-				a.Result += "\n" + g.ID + " has passed and stays so: se " + g.ID + " gives the task for the small review of this change; a listed fix needs none"
-			}
-		}
 		if s.Gate && a.Kind == cli.Done {
 			if text, err := outputOf(x, s); err == nil && wstate.SaidIn(text).Short == "" {
 				a = a.Warn("the report of "+s.ID+" does not say to the person what the chapter says, so their text only says that it ends", "ask the reviewer for the line "+wstate.ShortSay+", then se "+s.ID)
 			}
 		}
 		now, err := state.ReadStatus(x)
-		if a.Kind == cli.Done && err == nil && s.Gate && now.Waits[s.ID] == wstate.WaitsForYou {
+		if err == nil {
+			a = withLate(now, s, a)
+		}
+		if a.Kind == cli.Done && err == nil && s.Gate && strings.HasPrefix(now.Waits[s.ID], wstate.WaitsForYou) {
 			v := handIn(x, s, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
@@ -111,8 +112,24 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if slices.Contains(st.Done, s.ID) && !s.Gate { // only the person passes a gate
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
+	fixes := ""
+	for _, g := range model {
+		if g.Gate && slices.Contains(s.Inputs, g.ID) {
+			fixes += fixesFirst(x, g)
+		}
+	}
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
+	if fixes != "" {
+		lines = append(lines, strings.TrimPrefix(fixes, "\n"))
+	}
 	lines = append(lines, state.Way(x, s)...)
+	if s.ID == model[0].ID {
+		if remotes, err := x.VCS.Remotes(); err == nil && wstate.NoIssue(x.Files, remotes) == "" {
+			if rows := issuesTo(model, nil); len(rows) > 0 {
+				lines = append(lines, strings.TrimPrefix(makeThese, "\n")+strings.Join(rows, "\n- "))
+			}
+		}
+	}
 	if b := brief(x, s, len(waiting) > 0); b != "" { // it goes to the reviewer as it is, so it comes last
 		return cli.Result(strings.Join(lines, "\n") + b)
 	}
@@ -126,8 +143,7 @@ func notDone(st state.Status, s state.Step, model []state.Step) []string {
 	})
 }
 
-// tooEarly refuses the end of a step behind a gate that has not passed: nothing after a gate starts before it. It refuses the end of a gate
-// too whose preparation is not done, for the report is on what that hands over.
+// tooEarly refuses the end of a gate whose preparation is not done, for the report is on what that hands over.
 func tooEarly(x sio.IO, st state.Status, s state.Step, model []state.Step) *cli.Answer {
 	refuse := func(cause, remedy string) *cli.Answer {
 		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy)
@@ -136,9 +152,15 @@ func tooEarly(x sio.IO, st state.Status, s state.Step, model []state.Step) *cli.
 	if early := notDone(st, s, model); s.Gate && len(early) > 0 {
 		return refuse(strings.Join(early, ", ")+" is not done, and the report is on what it hands over", "end "+early[0]+" with se "+early[0]+", then se "+s.ID)
 	}
+	return nil
+}
+
+// behind refuses a step behind a gate that has not passed: nothing after a gate starts before it.
+func behind(st state.Status, s state.Step, model []state.Step) *cli.Answer {
 	for _, g := range model {
 		if g.Gate && g.ID != s.ID && st.Gate[g.ID] != wstate.GatePassed && readsFrom(model, s, g.ID, map[string]bool{}) {
-			return refuse(g.ID+" has not passed, and nothing after a gate starts before it", "se "+g.ID+" says what it waits for")
+			a := cli.Refuse(errid.StateStepIncomplete, g.ID+" has not passed, and nothing after a gate starts before it: "+s.ID+" waits", "se "+g.ID+" says what it waits for")
+			return &a
 		}
 	}
 	return nil
@@ -193,31 +215,35 @@ func brief(x sio.IO, s state.Step, early bool) string {
 		"\n\nafter its report start a second reviewer with a fresh context for the other rounds, and give it only this:\n" + tasks[1]
 }
 
-// lateReview gives the task for the small review of what changed in the chapter since its gate passed (F37.e); "" for no change.
-func lateReview(x sio.IO, s state.Step, model []state.Step) string {
-	since, err := state.LastPassed(x, s)
-	if err != nil || since == "" {
-		return ""
-	}
-	paths, err := x.VCS.Changed(since)
-	if err != nil {
-		return "\nwhat changed since it passed cannot be read (" + err.Error() + "); se " + s.ID + " again"
-	}
-	var changed []string
-	for _, m := range state.ChapterSteps(model, s) {
-		for _, p := range paths {
-			if wstate.OwnerOf(m.Owns, p) != "" && !slices.Contains(changed, p) {
-				changed = append(changed, p)
-			}
+// withLate adds to the end a of the step s that the gate of its chapter has passed and stays so.
+func withLate(st state.Status, s state.Step, a cli.Answer) cli.Answer {
+	for _, g := range st.Model {
+		if a.Kind == cli.Done && g.Gate && slices.ContainsFunc(state.ChapterSteps(st.Model, g), func(m state.Step) bool { return m.ID == s.ID }) {
+			a.Result = strings.Join(append([]string{a.Result}, st.LateLine(g.ID)...), "\n")
 		}
 	}
+	return a
+}
+
+// lateReview gives the task for the small review of what changed in the chapter since its gate passed (F37.e); "" for no change.
+func lateReview(x sio.IO, s state.Step, st state.Status) string {
 	r, _ := process.ProjectGuidance(x.Files, x.VCS)
 	b, err := process.BriefOf(r, s.ID)
-	if len(changed) == 0 || err != nil {
+	if len(st.Late[s.ID]) == 0 || err != nil {
 		return ""
 	}
 	return "\nits chapter changed since it passed. It stays passed, and nothing comes back to the person. Is a change more than the listed fixes? Then give a reviewer with a fresh context " +
-		"this, and leave the answer as a note on the issue of " + s.ID + ":\n" + b.Late(since, changed)
+		"this, and leave the answer as a note on the issue of " + s.ID + ":\n" + b.Late(st.Blessed[s.ID].Commit, st.Late[s.ID])
+}
+
+// fixesFirst names the listed fixes of the passed gate g in a project without issues, where no issue holds them; "" for none.
+func fixesFirst(x sio.IO, g state.Step) string {
+	remotes, err := x.VCS.Remotes()
+	said, _ := wstate.SaidOf(g.Holds, x.Files)
+	if err != nil || len(said.Fixes) == 0 || wstate.NoIssue(x.Files, remotes) == "" {
+		return ""
+	}
+	return "\nthe listed fixes of " + g.ID + " come before the next chapter, with no review of their own: " + strings.Join(said.Fixes, "; ")
 }
 
 // there gives the paths of a brief as they are in the project: a folder stays, and a file or a pattern of the top (*.py) becomes

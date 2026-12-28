@@ -35,12 +35,13 @@ type Status struct {
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]wstate.Bless
-	Gate      map[string]string // the state of each gate
-	Next      *Step             // the earliest out-of-date step; nil: the work is done
-	Behind    *Step             // the same in a project of the flow, which has the next step: then Next is nil
-	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
-	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
-	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
+	Late      map[string][]string // the files of its chapter that changed since the gate passed
+	Gate      map[string]string   // the state of each gate
+	Next      *Step               // the earliest out-of-date step; nil: the work is done
+	Behind    *Step               // the same in a project of the flow, which has the next step: then Next is nil
+	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Flow      bool                // se-flow manages the project: it has the next step (wstate.HasFlow)
+	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
@@ -68,6 +69,16 @@ func ReadStatus(x sio.IO) (Status, error) {
 		st.Next = &st.Model[i]
 	}
 	st.Missing, st.Waits, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.Blessed, ws.Gate
+	st.Late = map[string][]string{}
+	for _, gate := range model {
+		for _, s := range ChapterSteps(model, gate) {
+			for _, p := range ws.Since[gate.ID] {
+				if s.owned(p) && !slices.Contains(st.Late[gate.ID], p) {
+					st.Late[gate.ID] = append(st.Late[gate.ID], p)
+				}
+			}
+		}
+	}
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
@@ -89,6 +100,15 @@ func ReadStatus(x sio.IO) (Status, error) {
 	}
 	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
 	return st, nil
+}
+
+// LateLine says that the chapter of the gate changed since it passed, and how the change gets its small review; none for no change.
+func (st Status) LateLine(gate string) []string {
+	if len(st.Late[gate]) == 0 {
+		return nil
+	}
+	return []string{gate + " has passed and stays so, and its chapter changed since (" + strings.Join(st.Late[gate], ", ") + "): se " + gate +
+		" gives the task for the small review; a listed fix needs none"}
 }
 
 // workSteps gives the steps as the Work queue's derivation takes them.
@@ -343,7 +363,11 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 		b, _ := json.Marshal(v)
 		a = cli.Result(string(b))
 	} else {
-		a = cli.Result(strings.Join(st.Lines(), "\n"))
+		lines := st.Lines()
+		for _, s := range st.Model {
+			lines = append(lines, st.LateLine(s.ID)...)
+		}
+		a = cli.Result(strings.Join(lines, "\n"))
 	}
 	for _, n := range failures {
 		a = a.Warn(n.Cause, n.Remedy)
