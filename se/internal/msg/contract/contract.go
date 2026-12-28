@@ -228,7 +228,9 @@ func (c *Checker) describe(typ, f string, eff cue.Value, val json.RawMessage, pr
 		if isNull {
 			return fail(errid.MsgRuleGiven, "is null or missing", "a list or a map, which may be empty")
 		}
-		if c.refuses(eff.LookupPath(cue.MakePath(cue.AnyIndex)), `""`) {
+		if e := eff.LookupPath(cue.MakePath(cue.AnyIndex)); e.IncompleteKind() == cue.StructKind {
+			return fail(errid.MsgRuleEntry, "has an entry of another form", "a list of entries with the fields that the type of its entries has")
+		} else if c.refuses(e, `""`) {
 			return fail(errid.MsgRuleEntry, "has an empty entry", "a list of texts that are not empty")
 		}
 	case k == cue.StructKind:

@@ -7,6 +7,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/process/guards/line"
 )
 
 // The pre-tool door (AB4.1, DEC-U84): the action that the hook route asks the hub about before each tool call.
@@ -29,6 +30,14 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 		Notebook string `json:"notebook_path"`
 		State    any    `json:"state"`
 		Status   any    `json:"status"`
+		Method   any    `json:"method"`
+		Branch   any    `json:"branch"`
+		Ref      any    `json:"ref"`
+		Message  any    `json:"message"`
+		Commit   any    `json:"commit_message"`
+		Heading  any    `json:"commit_title"`
+		Title    any    `json:"title"`
+		Body     any    `json:"body"`
 	}
 	_ = json.Unmarshal([]byte(ev.Args), &in)
 	a := &msg.Action{Type: "action", V: 1, Actor: "agent", Via: "hook", Tool: ev.Name,
@@ -37,10 +46,19 @@ func Action(ev sio.Event) (*msg.Action, bool) {
 		a.Tool, a.Args = sh, []string{in.Command}
 	}
 	if strings.HasPrefix(ev.Name, "mcp__") { // what the call makes of an item; its texts stay out of the action, which the log holds
-		for n, v := range map[string]any{"state": in.State, "status": in.Status} {
+		for n, v := range map[string]any{"state": in.State, "status": in.Status, "method": in.Method, "branch": in.Branch, "ref": in.Ref} {
 			if s, ok := v.(string); ok && s != "" {
 				a.Args = append(a.Args, n+"="+s)
 			}
+		}
+		var texts []string
+		for _, v := range []any{in.Message, in.Commit, in.Heading, in.Title, in.Body} {
+			if s, ok := v.(string); ok {
+				texts = append(texts, s)
+			}
+		}
+		if r := line.RecordOf(texts...); r != "" {
+			a.Args = append(a.Args, r)
 		}
 		slices.Sort(a.Args)
 	}

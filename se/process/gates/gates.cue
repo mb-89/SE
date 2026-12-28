@@ -13,6 +13,7 @@ package model
 		in: "ch\(with.chapter)/gate-prep/"
 		sections: [
 			{name: "Passes when", says: "each item of the chapter's list, with a link to the output that shows it"},
+			{name: "Pruning", says: "what we lose without each item of the chapter, and what went or was folded for want of an answer"},
 			{name: "Handover", says: "where a fresh reviewer starts to read, and what stays open"},
 		]
 	}]

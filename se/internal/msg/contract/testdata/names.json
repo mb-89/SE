@@ -90,11 +90,6 @@
       "unknown": true
     }
   },
-  "gate/verdict": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "verdict"
-  },
   "guard/check": {
     "Kind": "request",
     "Type": "action",
@@ -173,11 +168,6 @@
     "Kind": "request",
     "Type": "note",
     "Answers": "note"
-  },
-  "notes/collect": {
-    "Kind": "request",
-    "Type": "request",
-    "Answers": "answer"
   },
   "notes/list": {
     "Kind": "request",
@@ -319,9 +309,7 @@
     "Kind": "value",
     "Type": "step",
     "Answers": "",
-    "Default": {
-      "fixture": "step/every-gate-not-ready.yaml"
-    }
+    "Default": {}
   },
   "steps/resolved": {
     "Kind": "value",
