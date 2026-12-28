@@ -16,6 +16,7 @@ import (
 	"se/internal/testkit/outputs"
 	"se/internal/testkit/ownsteps"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // The outputs of a process of a project's own (testkit/ownsteps) for a small tool, one per step, as a person or an agent writes them.
@@ -869,7 +870,23 @@ func TestASavedRequirementOffItsForm(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, _, step := run(x, "", "3.2")
+		step := "" // what the end of 3.2 refuses with; it is asked here, for se 3.2 itself waits for two gates
+		model, err := state.Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range model {
+			if s.ID == "3.2" {
+				lacks, err := wstate.Missing(s.Holds, x.Files)
+				if err != nil {
+					t.Fatal(err)
+				}
+				step = strings.Join(lacks, "; ")
+			}
+		}
+		if step == "" {
+			t.Fatalf("%s: the end of 3.2 has nothing to say, and each case lacks something as a whole", name)
+		}
 		got := 0
 		for _, f := range o.Findings {
 			if f.Rule != "chk-105" {
