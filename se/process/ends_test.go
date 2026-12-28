@@ -34,7 +34,7 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
-	for _, chapter := range []string{"1", "2", "3"} {
+	for _, chapter := range []string{"1", "2", "3", "4", "5"} {
 		t.Run("chapter "+chapter, func(t *testing.T) {
 			for _, u := range m.Uses() {
 				if !strings.HasPrefix(u.ID, chapter+".") {
