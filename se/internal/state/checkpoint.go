@@ -51,7 +51,15 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
-	if !slices.ContainsFunc(changed, step.owned) {
+	taken := false // its part of a file is in Git already: the checkpoint of another step took the file along
+	if workStep(step).Parted() && !slices.ContainsFunc(changed, step.owned) {
+		text, err := wstate.Text(x.Files, step.Owns[0])
+		if err != nil {
+			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		}
+		taken = strings.TrimSpace(text) != ""
+	}
+	if !taken && !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
 		switch {
 		case err != nil:
@@ -89,7 +97,11 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
 		}
 	}
-	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
+	commit := func() (string, error) { return x.VCS.Commit("step "+step.ID, ts, changed) }
+	if len(changed) == 0 {
+		commit = func() (string, error) { return x.VCS.CommitEmpty("step "+step.ID, ts) }
+	}
+	id, err := commit()
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}

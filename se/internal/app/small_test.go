@@ -134,6 +134,117 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 	}
 }
 
+// A project may name the place of a step's output: the step asks for it there, commits it there, and the steps after it read
+// it there. A place that is set later leaves the step open until the output stands at it.
+func TestOutputsStandWhereTheProjectSays(t *testing.T) {
+	x, write, tests := small(t)
+	set := func(places string) {
+		write("se.yaml", "project: {}\nprocess:\n  size: small\n  outputs: "+places+"\n")
+	}
+	set("need = requirements/, shape = design.md")
+	if code, out, errs := run(x, "", "need"); code != 0 || !strings.Contains(out, "requirements/") || strings.Contains(out, "docs/need.md") {
+		t.Fatalf("se need: %d %q %q", code, out, errs)
+	}
+	write("docs/need.md", goodNeed) // the old place counts for nothing
+	if got := green(t, x); len(got) != 0 {
+		t.Fatalf("green with the output at the old place: %v", got)
+	}
+	for _, s := range []struct{ id, path, text, next string }{
+		{"need", "requirements/all.md", goodNeed, "next: shape"},
+		{"shape", "design.md", goodShape, "next: red"},
+		{"red", "tests/test_dupes.py", goodTest, "next: build"},
+		{"build", "src/dupes.py", goodCode, "next: acceptance"},
+		{"acceptance", "docs/acceptance.md", goodAcceptance, "the work is done"},
+	} {
+		switch s.id {
+		case "red":
+			tests(1, "ModuleNotFoundError: No module named 'dupes'\nRan 1 test in 0.000s\nFAILED (errors=1)")
+		case "build":
+			tests(0, "Ran 2 tests in 0.001s\nOK")
+		}
+		write(s.path, s.text)
+		if code, out, errs := run(x, "", s.id); code != 0 || !strings.Contains(out, s.next) {
+			t.Fatalf("se %s: %d %q %q", s.id, code, out, errs)
+		}
+	}
+	if got := green(t, x); len(got) != 5 {
+		t.Errorf("green: %v", got)
+	}
+
+	set("need = requirements/, shape = plans/design.md")
+	if got := green(t, x); slices.Contains(got, "shape") || !slices.Contains(got, "need") {
+		t.Errorf("green after the shape got another place: %v", got)
+	}
+	write("plans/design.md", goodShape)
+	if code, out, errs := run(x, "", "shape"); code != 0 || !strings.Contains(out, "committed") {
+		t.Errorf("se shape at its new place: %d %q %q", code, out, errs)
+	}
+
+	set("need = ../elsewhere/, shape = plans/design.md")
+	code, _, errs := run(x, "", "build")
+	if code != 0 || !strings.Contains(errs, "se.yaml") || !strings.Contains(errs, "not below the folder of the project; SE takes docs/need.md for need") {
+		t.Errorf("a place outside: %d %q", code, errs)
+	}
+	if _, _, errs := run(x, "", "state"); !strings.Contains(errs, "SE takes docs/need.md for need") {
+		t.Errorf("se state: %q", errs)
+	}
+}
+
+// Several steps may write in one file, each below its heading. A step rests on its part alone: the text of another part opens
+// it not, and one that another step's commit took along ends all the same.
+func TestStepsInPartsOfOneFile(t *testing.T) {
+	x, write, tests := small(t)
+	write("se.yaml", "project: {}\nprocess:\n  size: small\n  outputs: need = SPEC.md#1. Need, shape = SPEC.md#2. Shape, acceptance = SPEC.md#3. Acceptance\n")
+	down := func(text string) string {
+		return strings.NewReplacer("\n# ", "\n### ", "\n## ", "\n#### ").Replace("\n" + text)
+	}
+	spec := func(need, shape, acceptance string) {
+		write("SPEC.md", "# Spec\n\n## 1. Need\n"+down(need)+"\n## 2. Shape\n"+down(shape)+"\n## 3. Acceptance\n"+down(acceptance))
+	}
+	is := func(when string, want ...string) {
+		t.Helper()
+		if got := green(t, x); !slices.Equal(got, want) {
+			t.Errorf("%s: green %v, want %v", when, got, want)
+		}
+	}
+	ends := func(id string) {
+		t.Helper()
+		if code, out, errs := run(x, "", id); code != 0 || !strings.Contains(out, "committed") {
+			t.Fatalf("se %s: %d %q %q", id, code, out, errs)
+		}
+	}
+	if _, out, _ := run(x, "", "need"); !strings.Contains(out, `SPEC.md below the heading "1. Need"`) {
+		t.Errorf("se need: %q", out)
+	}
+	spec(goodNeed, "", "")
+	ends("need")
+	is("after the need", "need")
+	if _, out, _ := run(x, "", "shape"); strings.Contains(out, "committed") {
+		t.Errorf("se shape with nothing written: %q", out)
+	}
+	spec(goodNeed, goodShape, "")
+	is("the shape is written", "need")
+	if _, err := x.VCS.Commit("by hand", nil, []string{"SPEC.md"}); err != nil { // the file is in Git, and the step did not end yet
+		t.Fatal(err)
+	}
+	ends("shape")
+	is("after the shape", "need", "shape")
+	tests(1, "ModuleNotFoundError: No module named 'dupes'\nRan 1 test in 0.000s\nFAILED (errors=1)")
+	write("tests/test_dupes.py", goodTest)
+	ends("red")
+	tests(0, "Ran 2 tests in 0.001s\nOK")
+	write("src/dupes.py", goodCode)
+	ends("build")
+	spec(goodNeed, goodShape, goodAcceptance)
+	is("the acceptance is written", "need", "shape", "red", "build")
+	ends("acceptance")
+	is("at the end", "need", "shape", "red", "build", "acceptance")
+	spec(goodNeed, goodShape+"\nOne word more.\n", goodAcceptance)
+	if got := green(t, x); !slices.Contains(got, "need") || slices.Contains(got, "shape") {
+		t.Errorf("after a change in the shape: green %v", got)
+	}
+}
+
 // No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.
 func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
 	x, write, tests := small(t)
@@ -653,6 +764,8 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 		{"a step with no output in its commit", "6.4", "notes/a.txt", "project: {}\n", process.Small},
 		{"a step of the process before the sizes, with the id of another one now", "6.1", "ch6/contracts.json", "project: {}\n", process.Small},
 		{"a step of the small process", "need", "docs/need.md", "project: {}\n", process.Small},
+		{"an output that the project moved", "6.4", "packages/a.md", "project: {}\nprocess:\n  outputs: 6.4 = packages/\n", process.Full},
+		{"an output that the project moves later", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  outputs: 6.4 = packages/\n", process.Full},
 		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  size: small\n", process.Small},
 	} {
 		t.Run(c.name, func(t *testing.T) {

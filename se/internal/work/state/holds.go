@@ -421,8 +421,12 @@ func InJunk(p string) bool {
 	return slices.ContainsFunc(strings.Split(path.Dir(p), "/"), func(d string) bool { return slices.Contains(Junk(), d) })
 }
 
-// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing.
+// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. Of a
+// part of a file ("SPEC.md#1. Stories") it gives that part.
 func textOf(f sio.Files, p string) (string, error) {
+	if file, heading := PlaceOf(p); heading != "" {
+		return partText(f, file, heading)
+	}
 	b, err := f.Read(strings.TrimSuffix(p, "/"))
 	if err == nil {
 		if slices.Contains(b, 0) {
@@ -706,8 +710,8 @@ func Needs(holds []msg.Hold) []string {
 			continue
 		}
 		for _, n := range h.Names {
-			if !slices.Contains(out, n.From) {
-				out = append(out, n.From)
+			if file, _ := PlaceOf(n.From); !slices.Contains(out, file) {
+				out = append(out, file)
 			}
 		}
 	}
@@ -730,7 +734,7 @@ func Traced(holds []msg.Hold, p, own string, read func(p string) string) (doc st
 			case len(h.Lines) > 0: // the document of the parts: it also names the test command
 				text := read(h.In)
 				if text != "" {
-					doc = h.In
+					doc, _ = PlaceOf(h.In)
 				}
 				if strings.Contains(text, p) || strings.Count(dir, "/") > 1 && strings.Contains(text, dir) {
 					return doc, true

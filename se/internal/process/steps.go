@@ -56,12 +56,14 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 		return false
 	}
 	full, _ := Load(processfiles.Full) // no id of it is one of the small process
+	placed, _ := Load(processfiles.Full)
+	placed.place(outputsSet(f)) // an output can stand at either place: the setting may be younger than the commit
 	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
 		}
-		holds, err := wstate.Holds(g, c.ID, wstate.Step{Owns: full.uses[i].Owns})
+		holds, err := wstate.Holds(g, c.ID, wstate.Step{Owns: slices.Concat(full.uses[i].Owns, placed.uses[i].Owns)})
 		return err == nil && holds
 	})
 }
@@ -112,18 +114,23 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 			"the process model is readable", "check the folder "+ModelDir)}
 	}
 	if len(project) == 0 {
-		r, fs := InstalledGuidance(SizeOf(f, g))
+		r, fs := installedGuidance(f, g)
 		if hasError(fs) {
 			return nil, fs
 		}
-		return r.Steps(), nil
+		return r.Steps(), ofPlaces(fs)
 	}
 	m, fs := Load(project)
 	if hasError(fs) {
 		return nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return r.Steps(), nil
+	return r.Steps(), OwnPlaces(f)
+}
+
+// ofPlaces gives the findings on the places of the outputs among fs.
+func ofPlaces(fs []msg.Finding) []msg.Finding {
+	return slices.DeleteFunc(slices.Clone(fs), func(x msg.Finding) bool { return x.Path != settings.ProjectFile })
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its
@@ -131,11 +138,24 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 	project, err := ModelFiles(f)
 	if err != nil || len(project) == 0 {
-		return InstalledGuidance(SizeOf(f, g))
+		return installedGuidance(f, g)
 	}
 	m, fs := Load(project)
 	r, _ := Resolve(m, processfiles.Guidance) // a note that this process does not use is no fault of the project
-	return r, fs
+	return r, append(fs, OwnPlaces(f)...)
+}
+
+// installedGuidance resolves the installed process as the project of f and g has it, with the installed guidance.
+func installedGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
+	if outputsSet(f) == "" {
+		return InstalledGuidance(SizeOf(f, g))
+	}
+	m, fs := InstalledFor(f, g)
+	if hasError(fs) {
+		return &Resolution{}, fs
+	}
+	r, more := Resolve(m, processfiles.Guidance)
+	return r, append(fs, more...)
 }
 
 // ModelFile says whether the path p of the project is a file of its process model.
