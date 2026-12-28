@@ -18,10 +18,12 @@ import (
 // This file brings the end of a step to the person (F8.c). Each step of the first chapters is shown to them as a short text in the chat, and
 // nothing waits. At a real choice they say yes with a number, as at a gate, and the work goes on behind it.
 
-// The length of the short text of a step.
+// The length of the short text of a step: so many lines, and so many signs in all of them. A few lines share the signs, and each has up to
+// shortLine.
 const (
-	shortMost = 4
-	shortLine = 110
+	shortMost  = 4
+	shortSigns = 440
+	shortLine  = 220
 )
 
 // shortOf gives what the step says, in a few lines: the first lines below each heading that it must have, and its items. Each part
@@ -39,7 +41,7 @@ func shortOf(x sio.IO, s state.Step) ([]string, error) {
 	}
 	var out []string
 	add := func(l string) {
-		if l = cut(strings.ReplaceAll(forPerson(l), "<", "&lt;"), shortLine); !slices.Contains(out, l) {
+		if l = strings.ReplaceAll(forPerson(l), "<", "&lt;"); !slices.Contains(out, l) {
 			out = append(out, l)
 		}
 	}
@@ -69,7 +71,12 @@ func shortOf(x sio.IO, s state.Step) ([]string, error) {
 			add(ls[0])
 		}
 	}
-	return out[:min(len(out), shortMost)], nil
+	out = out[:min(len(out), shortMost)]
+	for i, l := range out {
+		n := min(shortLine, shortSigns/len(out))
+		out[i] = cut(wholeOf(l, n), n)
+	}
+	return out, nil
 }
 
 var (
