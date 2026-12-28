@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	sio "se/internal/io"
 	"se/internal/msg"
 )
 
@@ -46,6 +47,23 @@ func Places(owns []string) string {
 	return owns[0] + " (and " + owns[1] + " and the programs and project files of your language at the top)"
 }
 
+// Decides gives what the person decides at the end of a step, by its output in f: what hangs on a line there is left out when that says none.
+func Decides(holds []msg.Hold, f sio.Files) (out []string, err error) {
+	for _, h := range holds {
+		if h.PersonIf != "" {
+			text, err := textOf(f, h.In)
+			if err != nil {
+				return nil, err
+			}
+			if isNone(line(text, h.PersonIf)) {
+				continue
+			}
+		}
+		out = append(out, h.Person...)
+	}
+	return out, nil
+}
+
 // HoldLines gives what the output of the step must hold, a line for each thing.
 func HoldLines(id string, holds []msg.Hold) []string {
 	var out []string
@@ -56,7 +74,11 @@ func HoldLines(id string, holds []msg.Hold) []string {
 			out = append(out, "  "+h.In+" must have "+Asks(h))
 		}
 		for _, q := range h.Person {
-			out = append(out, "  the person decides: "+q)
+			unless := ""
+			if h.PersonIf != "" {
+				unless = fmt.Sprintf(", unless the line %q says none", h.PersonIf)
+			}
+			out = append(out, "  the person decides"+unless+": "+q)
 		}
 		if len(h.Person) > 0 {
 			if OneByOne(holds) {

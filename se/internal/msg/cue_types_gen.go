@@ -319,9 +319,15 @@ type Hold struct {
 	// words of one of them and why it holds here. No rule: it cannot be left out.
 	Skip []string `json:"skip,omitzero"`
 
+	SkipPart []HoldPart `json:"skip_part,omitzero"`
+
+	Through *HoldThrough `json:"through,omitzero"`
+
 	IfAny bool `json:"if_any,omitzero"`
 
 	Person []string `json:"person,omitzero"`
+
+	PersonIf string `json:"person_if,omitzero"`
 
 	Open []string `json:"open,omitzero"`
 
@@ -352,6 +358,21 @@ type Named struct {
 	None bool `json:"none,omitzero"`
 
 	Commit bool `json:"commit,omitzero"`
+}
+
+type HoldPart struct {
+	Part string `json:"part"`
+
+	Rule string `json:"rule"`
+}
+
+// Each item of names stands on a line of the section with one of by. A line that has one of not instead jumps over them.
+type HoldThrough struct {
+	Section string `json:"section"`
+
+	By []HoldRef `json:"by"`
+
+	Not HoldRef `json:"not"`
 }
 
 type HoldTable struct {
@@ -398,6 +419,8 @@ type HoldEntry struct {
 	Says string `json:"says"`
 
 	Optional bool `json:"optional,omitzero"`
+
+	High bool `json:"high,omitzero"`
 
 	None bool `json:"none,omitzero"`
 }

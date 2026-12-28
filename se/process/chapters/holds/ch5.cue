@@ -4,31 +4,142 @@ package model
 
 uses: {
 	"5.1": holds: [{
-		in:       "ch5/pugh-matrix/"
-		sections: [{name: "Matrix", says: "each candidate against what exists today, per criterion, with reasons"}, {name: "Winner", says: "which candidate wins, and what could change that"}]
+		in: "ch5/pugh-matrix/"
+		sections: [
+			{name: "Facet matrices", says: "every option of every facet marked against the datum's option, with reasons"},
+			{name: "The optimal line", says: "the best option per facet that fits, with its close facets, ties and conflicts"},
+			{name: "Decision note", says: "the line-level matrix, verdict, sensitivity, weak spots, checklist answers: (current situation); (the problem); (what others do); (the totals and the Pareto front); (each veto, with the reason); (each criterion on which no option differs); (when the person prefers another option: the weight changes that option needs)"},
+			{name: "Checklist answers", says: "the nine items, each with its answer: (Class or case); (Is the problem real); (Keep what we have); (A named loser); (Fair criteria); (Right before cheap); (What if); (Undo cost); (Consistency)"},
+			{name: "Losing options", says: "Each losing option with its reason"},
+			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2"},
+			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences"},
+		]
+		names: [{prefix: "CD", from: "ch4/morphological-box/"}]
+		titles: [{by: "Definition", from: "ch4/decision-criteria/"}]
+		person: [
+			"each conflict and each close facet, with its options",
+			"the result of the matrix, or another option that you prefer",
+		]
 	}]
 	"5.2": holds: [{
-		in:    "ch5/spikes/"
-		items: {prefix: "SP", says: "one claim that was tested", labels: [{name: "Prediction", says: "what we expected to see"}, {name: "Result", says: "what we saw, and what it changed"}]}
-		skip:  ["the choice holds and no candidate that can win is in doubt", "the close call rests only on weights"]
+		in: "ch5/spikes/"
+		items: {
+			prefix: "SP"
+			says:   "One record per spike: claim, prediction, refutation, budget, result, the mark or veto it changed"
+			labels: [
+				{name: "Claim", says: "a mark, or \"this can be built and does X\""},
+				{name: "Prediction", says: "what we observe if it is true, with a number where possible"},
+				{name: "Refutation", says: "the result that refutes the claim"},
+				{name: "Budget", says: "the most tokens and time it may cost", short: true},
+				{name: "Result", says: "survived, refuted, or no answer within the budget", short: true, one_of: ["survived", "refuted", "no answer"]},
+				{name: "Changed", says: "the mark or veto it changed", short: true, none: true},
+			]
+		}
+		sections: [
+			{name: "Matrix", says: "Changed marks and vetoes in the 5.1 matrix"},
+			{name: "Assumptions", says: "RAID assumptions confirmed or refuted"},
+			{name: "Learned", says: "What the spike taught about the technology"},
+		]
+		person: [
+			"a call that rests on a weight: a weight is a value, and no spike tests it",
+			"the budget of the spikes",
+			"a choice that is still close with nothing cheap left to test: you decide, with a tripwire",
+		]
+		open: ["what the card for spike and tracer bullet says: the step names it, and nobody has given it. Until then its own lines are all there is"]
+		skip: ["Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why."]
 	}]
 	"5.3": holds: [{
-		in:       "ch5/synergies/"
-		sections: [{name: "Combinations", says: "each combination that was tried, kept or dropped, with its reason"}]
+		in: "ch5/synergies/"
+		sections: [
+			{name: "The declared winner", says: "its line through the box"},
+			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason"},
+			{name: "Findings", says: "Findings for chapters 3 and 4: (each flagged to the person); (each recorded in the RAID register, by its ID), or that there is none"},
+			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line, or that none would"},
+		]
+		lines: [{name: "Changed line", says: "the optimal line, where a combination made it another than the one that the person blessed in 5.1; none where it is the same", none: true}]
+		person: ["the winner: its line is another than the one that you blessed in 5.1"]
+		person_if: "Changed line"
+		register: [{prefix: "I", says: "each finding for chapters 3 and 4", optional: true}]
+		open: [
+			"of which type a finding for chapters 3 and 4 is in the RAID register. Until then an issue",
+			"who declares the winner. Until then you, where its line is another than the one that you blessed in 5.1; else nobody is asked",
+		]
 	}]
 	"5.4": holds: [{
-		in:    "ch5/decision-records/"
-		items: {prefix: "D", says: "one decision", labels: [{name: "Why", says: "the reason and the requirement behind it"}, {name: "Not", says: "the option that lost, and why"}]}
-		skip:  ["no row of the winner's line had more than one option"]
+		in: "ch5/decision-records/"
+		items: {
+			prefix: "DEC"
+			says:   "Decision entries in the RAID register: choice, rejected options, source requirement, evidence, consequences, back-check, probability and impact, tripwire"
+			labels: [
+				{name: "Rejected", says: "the rejected options with their reasons"},
+				{name: "Source", says: "the requirement or criterion that forced it", short: true},
+				{name: "Evidence", says: "the evidence: spikes, prior art"},
+				{name: "Consequences", says: "what the choice binds from now on"},
+				{name: "Back-check", says: "where the chosen option has a published ancestor: what the original does better, what cost it paid that we have not, what it learned", none: true},
+				{name: "Tripwire", says: "for a high one (impact 4 or more, or probability times impact 9 or more), the tripwire and the fallback; none for any other", none: true},
+			]
+		}
+		register: [{prefix: "DEC", says: "each decision", high: true}]
+		person: ["the rating of each decision: impact if it proves wrong, and how likely that is"]
+		skip: ["When no row of the winner's line had more than one option."]
+		open: [
+			"where the longer fields of a decision stand: the table of the RAID register has no columns for the rejected options, the evidence, the consequences and the back-check. Until then they stand here, below the ID of the entry",
+		]
 	}]
 	"5.5": holds: [{
-		in:    "ch5/element-structure/"
-		items: {prefix: "E", says: "one element: what it does and what it hides", labels: [{name: "Files", says: "where its code is", short: true}]}
-		names: [{prefix: "F", from: "ch3/functional-requirements/"}]
+		in: "ch5/element-structure/"
+		items: {
+			prefix: "E"
+			says:   "Elements with their black boxes and their cases"
+			labels: [
+				{name: "Does", says: "what it does"},
+				{name: "Crossing flows", says: "its crossing flows (the interfaces)"},
+				{name: "Make", says: "make, reuse, buy or integrate", short: true, one_of: ["make", "reuse", "buy", "integrate"]},
+				{name: "Drivers", says: "its drivers: tested alone, change rate, hides one decision, exchangeable, fits one agent"},
+				{name: "Value", says: "its value proposition", short: true},
+				{name: "Only it carries", says: "the requirements only it carries", short: true, none: true},
+				{name: "Breaks", says: "what breaks without it"},
+			]
+		}
+		sections: [
+			{name: "Allocation", says: "The allocation (DMM) and the element DSM, derived"},
+			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses"},
+			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements)"},
+			{name: "Numbers", says: "The numbers per element, with each move and its driver: (the types crossing its edge); (whether each side runs without the other); (its size against one agent's budget)"},
+			{name: "Checked by", says: "the fresh agent that checked the decision DSM"},
+		]
+		names: [{prefix: "FN", from: "ch4/function-structure/"}]
+		person: ["the choice among the groupings, and each move that trades one number for another"]
+		open: ["who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves.\" Until then the step is done in full"]
 	}]
 	"5.6": holds: [{
-		in:       "ch5/allocation-and-fit/"
-		sections: [{name: "Allocation", says: "each element with the requirements it carries"}, {name: "Walk", says: "each quality or failure walked through the elements, with its verdict"}]
-		names:    [{prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}, {prefix: "E", from: "ch5/element-structure/"}]
+		in: "ch5/allocation-and-fit/"
+		sections: [
+			{name: "The trace", says: "every requirement reached, through functions or design rules", short: true},
+			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement)"},
+			{name: "The walk", says: "each scenario with its verdict and its carrying decision: (the worst damage first); (addressed: the path is the evidence, and the decision where one carries it); (at risk: the hinge and the tradeoff, and a RAID risk); (unaddressed: a RAID issue); (the numbers from 5.5 beside it, with the target: no loops, no untyped crossing flow, no decision shared by two elements)"},
+			{name: "Risks and issues", says: "RAID risks and issues"},
+			{name: "Fitness tests", says: "Fitness test candidates"},
+			{name: "Walked by", says: "the fresh agent that walked the scenarios and did not build the structure"},
+		]
+		names: [
+			{prefix: "F", from:  "ch3/functional-requirements/"},
+			{prefix: "IF", from: "ch3/functional-requirements/"},
+			{prefix: "C", from:  "ch3/functional-requirements/"},
+			{prefix: "Q", from:  "ch3/quality-requirements/"},
+		]
+		through: {
+			section: "The trace"
+			by: [{prefix: "FN", from: "ch4/function-structure/"}, {prefix: "DR", from: "ch4/function-structure/"}]
+			not: {prefix: "E", from: "ch5/element-structure/"}
+		}
+		register: [{prefix: "R", says: "each scenario at risk", optional: true}, {prefix: "I", says: "each scenario that nothing addresses", optional: true}]
+		lines: [{name: "Failures", says: "each unaddressed scenario of a quality that is rated high, and where it sends the work back to; none where there is none", none: true}]
+		person: ["what becomes of each failure"]
+		person_if: "Failures"
+		open: [
+			"who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change: only the new requirements, and the qualities whose path changed.\" Until then the step is done in full",
+			"what a failure is, and who sends the work back. Until then an unaddressed scenario of a quality that is rated high is one, and you decide on it",
+		]
 	}]
 }

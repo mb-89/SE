@@ -62,14 +62,21 @@ package model
 	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""]})
 	// The entries of the RAID register, docs/raid.md, that the output names by their IDs: at least one for each prefix that is not optional. Each entry
 	// that it names stands there with a probability, an impact and where it comes from.
-	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !="", optional?: bool, none?: bool})]
+	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !="", optional?: bool, high?: bool, none?: bool})]
 	// The rules that let the output go, each as the condition that must hold. A line "Skipped: ..." stands for the output only
 	// when it holds the words of one of them, and why it holds here. No rule: the output cannot be left out.
 	skip?: [string & !="", ...string & !=""]
+	// The rules that let a part of the output go: a line "Skipped: ..." in that part, in the same form. The rest is asked for.
+	skip_part?: [...close({part!: string & !="", rule!: string & !=""})]
+	// Each item of names stands on a line of the section with an item of by. A line that has an item of not instead jumps over them, and
+	// is refused.
+	through?: close({section!: string & !="", by!: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})], not!: close({prefix!: =~"^[A-Z]+$", from!: string & !=""})})
 	// The items answer those of names: where there is none to answer, nothing is asked.
 	if_any?: bool
 	// What the person decides in this step.
 	person?: [string & !="", ...string & !=""]
+	// The line of the output that says whether the person is asked: "none" there asks nobody.
+	person_if?: string & !=""
 	// A question on the process itself that the person has not answered: SE shows it and asks for nothing.
 	open?: [string & !="", ...string & !=""]
 	// A report of findings, with its listed fixes and its open points. The person gives the verdict on it.

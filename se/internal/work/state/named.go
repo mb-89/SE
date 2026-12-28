@@ -180,7 +180,7 @@ func untitled(h msg.Hold, n msg.HoldTitle, text string, f sio.Files) ([]string, 
 	}
 	in := " " + squeeze(text) + " "
 	var lack []string
-	for _, it := range namedItems(withLabels(from, []msg.Named{{Name: n.By}}), n.By) {
+	for _, it := range namedItems(withLabels(fromRows(from, []msg.Named{{Name: n.By}}), []msg.Named{{Name: n.By}}), n.By) {
 		if it.id != "" && namesID(text, it.id) || it.name != "" && strings.Contains(in, " "+squeeze(it.name)+" ") {
 			continue
 		}

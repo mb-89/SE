@@ -64,7 +64,13 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 							asked = append(asked, n.Name, n.Says)
 						}
 					}
-					skips, open, asked = append(skips, h.Skip...), append(open, h.Open...), append(asked, h.Person...)
+					if h.Named != nil {
+						asked = append(asked, h.Named.Says)
+					}
+					for _, p := range h.SkipPart {
+						skips = append(skips, p.Rule)
+					}
+					skips, open = append(skips, h.Skip...), append(open, h.Open...)
 				}
 				for _, l := range u.Model.Outputs {
 					for _, r := range rest(l, asked) {
