@@ -2,7 +2,7 @@
 
 **Bottom line: SE does something else than your text of 21 December in 20 ways. You decide on these 20, not on 189 places.** There were 23; the simple gate settled 2, 3 and 14. At 119 of the 189 places only the wording changed, and 63 places are left below, by cause. The numbers are those of [list.md](list.md).
 
-The answers q5 to q38 are yours of 24 December, as a summary (prelim/decisions-2026-12-24.md at ce8de001c).
+The answers q1 to q38 are yours of 24 December, as a summary (prelim/decisions-2026-12-24.md at ce8de001c).
 
 For each one the question is the same: does your text hold, or does what SE does today hold?
 
