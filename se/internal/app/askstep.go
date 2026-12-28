@@ -100,7 +100,7 @@ func shortOf(out string) (lines []string, left int) {
 	return lines, left
 }
 
-// unasked names the steps of the chapter of the gate s that wait for the word of the person: their yes to the gate takes them.
+// unasked names the steps of the chapter of the gate s that wait for the word of the person: their yes to the gate is no word on them.
 func unasked(x sio.IO, model []state.Step, s state.Step) ([]string, error) {
 	st, err := state.ReadStatus(x)
 	if err != nil {
@@ -113,4 +113,10 @@ func unasked(x sio.IO, model []state.Step, s state.Step) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// unaskedHow says how the person answers the steps.
+func unaskedHow(asks []string) string {
+	id, _, _ := strings.Cut(asks[0], " ")
+	return "ask the agent for the question of each, which se " + id + " gives."
 }
