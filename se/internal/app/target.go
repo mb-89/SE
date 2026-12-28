@@ -125,7 +125,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if cause, fix, ok := state.OnDefault(x); ok { // the checkpoint would be refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
-	done := ""                                     // a step done before whose output still holds is marked done, not written again (C42 error 4)
+	done := ""                                                                   // a step done before whose output still holds is marked done, not written again (C42 error 4)
 	if slices.Contains(st.Done, s.ID) && !s.Gate && len(st.Missing[s.ID]) == 0 { // only the person passes a gate
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
