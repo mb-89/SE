@@ -142,31 +142,7 @@ These lines of `se.md` go out, for the canvas says the opposite: "After the answ
 
 ## 2. How the state of a package is kept
 
-**A package is an item of 6.4** (W1, W2 ...), and the plan of 6.7 gives the order and what each waits for.
-
-**The way.** The process says once that 7.1, 7.2 and 7.3 are done "for each package". When SE reads the process it makes three steps for each package of the plan: `7.1.W3`, `7.2.W3`, `7.3.W3`. From there on they are steps like all others.
-
-| Matter | How |
-| --- | --- |
-| Where a package writes | `ch7/W3/design-input.md`, `ch7/W3/output.md`, and the files that its card in 6.4 names. A file of another package is a finding |
-| The state | the state of its three steps, read from the commits as today: the line `SE-Step: 7.1.W3` with the hash of what it read and wrote. Nothing new is stored, and it works after a clone |
-| What 7.1.W3 reads | its card, the contracts that it offers and uses, its sentences of 6.5, and the output of each package that it waits for |
-| The next step | the first package of the plan that is ready: all that it waits for is merged. It goes to its end before the next one's design input starts, so that one is written "as late as possible". With more workers the second front takes the next ready one |
-| A finding for a later package | a line in the output, "for W7: ...". It is an input of 7.1.W7. Was that written already, then it is out of date by itself, and the next run of `se state` says so |
-| The bless of the input, and of the output | the same question with a number as at a gate. The commit has `SE-Blessed` with the step, so the bless counts for exactly this text: another text needs another yes |
-| Not blessed yet | the work goes on behind it, marked "on a provisional input", as behind a gate |
-| Merged | the commit of 7.3.W3 is on the branch that work lands in. `se push --into` does the merge by the rules that stand: only an open error or critical finding stops it, and it says "provisional" while the bless is missing |
-| Parked | a line in `ch7/W3/parked.md` with the question, the change request or the finding. The next step then leaves out W3 and each package that waits for it. When the answer stands there, it is back in |
-| Backlogged with its reason | as for a requirement today: `state: backlogged` and `reason:` |
-| The chapter is done | each package of the plan is merged, or backlogged with its reason. That is the first line of the gate's list, and SE can then check it by itself |
-
-**In a project with the flow a card is the package.** 6.4 says "publish the packages when the cut is done": each package gets the number of its card. SE proposes no step there, as today; the flow gives the work out, asks for both blesses and merges. SE reads from the merge what it needs: the commit names the card (`SE-Issue`) and the bless (`SE-Blessed`). So "merged" and "blessed" come from Git in both cases, and SE asks GitHub nothing. What is parked or under way in the flow, the flow tells.
-
-**Why not another way.** One file with the state of all packages is a second truth beside the commits, and two workers would write it at the same time. A step for each package, written by hand into the process, does not follow when the plan changes.
-
-**What it touches, largest first:** the reading of the process (three steps for each package), the next step (ready, parked), the end of a step (what a package may write; its own tests), the bless inside a step, the gate's list, the pages that show the steps. The old steps 7.1 to 7.3 of a project that is under way: their commits name no package; they count for no package, and SE says so once.
-
-**In which order I build it:** the fields of chapter 6; then the three steps for each package with the next step; then parked; then the blesses; then the text for the agent.
+It has its own page: [chapter-7-shape.md](chapter-7-shape.md). It is seen before anything of it is built. Chapter 6 comes first.
 
 ## 3. The person inside a step
 
@@ -180,7 +156,7 @@ All places of chapters 6 and 7 where the canvas names them:
 | 7.3 | "Bless the output, or send it back with a note, on the work item page." |
 | 7.4 | "a choice for the person -> a question, with the options and a recommendation"; the answer unparks the package |
 
-**The mechanism** is the question with a number that a gate has; I make it usable for a step and build no second one. The branch `provisional/2985-shown`, whose five choices I shall use, is not on GitHub under this name: I need its name or its commit.
+**The mechanism** is the question with a number that a gate has; I make it usable for a step and build no second one. The five choices of the writer come from `provisional/2985-shown`.
 
 ## 4. Where the canvas is silent, or can be read in two ways
 
