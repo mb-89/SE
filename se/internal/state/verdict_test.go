@@ -379,3 +379,38 @@ func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 		t.Errorf("to hand in %v, changed %v", st.HandIn, st.Changed)
 	}
 }
+
+// serves: F61.d
+// The checks of SE carry on what was said last, and name it. A squash of the card keeps only the newest checkpoint of the gate: then an older
+// yes does not count for a chapter that failed and was repaired since, also when the new report has the words of the old one.
+func TestAChecksOnlyCheckpointNamesWhatItCarries(t *testing.T) {
+	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
+	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+	first, err := tree.Read("ch1/gate/r.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	squash(t, x, tree, g, "work", "gate-1", all...)
+	change := func(text string) {
+		end(t, x, tree, "1.1", "ch1/a/a.md", text)
+		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over: "+text)
+	}
+	change("one")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second.\n\n## Open points\n\nnone\n\nVerdict: failed, by Rae\n")
+	change("two")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", string(first))
+	change("another layout")
+	model, err := Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, no := (Late{Gate: model[2], Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil {
+		t.Fatal(no)
+	}
+	stands(t, x, "on the card", wstate.GateOpen, "2.1", "")
+	squash(t, x, tree, g, "after-work", "", all[:3]...)
+	stands(t, x, "squashed", wstate.GateOpen, "2.1", "")
+	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
+		t.Errorf("for the person: %v, waits %v", st.HandIn, st.Waits)
+	}
+}

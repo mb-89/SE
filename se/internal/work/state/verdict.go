@@ -27,6 +27,21 @@ const (
 // gate it says that SE's checks were enough, so what was said of the gate before counts on.
 const TrailerReview = "SE-Review"
 
+// carriesForm ends the TrailerReview of a gate for which SE's own checks were enough: the checkpoint whose word it carries on. A squash
+// keeps only the newest checkpoint of each step, so it has to name it.
+var carriesForm = regexp.MustCompile(`; carries ([0-9a-f]{7,64})$`)
+
+// CarriesOn gives that end.
+func CarriesOn(word string) string { return "; carries " + word }
+
+// StandsOn gives the commit whose word a checkpoint of a gate carries on; "" for one of an older SE, which names none.
+func StandsOn(c sio.Commit) string {
+	if m := carriesForm.FindStringSubmatch(c.Trailers.Get(TrailerReview)); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
 // Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
 type Bless struct {
 	By, Issue string
@@ -229,6 +244,10 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			review = c.Trailers.Get(TrailerReview)
 			if id == s.ID && review != "" {
 				carried = true
+				if on := StandsOn(c); on != "" && !slices.ContainsFunc(marks[i+1:], func(o sio.Commit) bool { return o.ID == on && ids[o.Trailers.Get(vc.TrailerStep)] == s.ID }) {
+					newer, review = s.ID, "" // what it carries on is gone, and an older yes is for something else: the person is asked
+					break
+				}
 				continue
 			}
 			newer, b, blessed = id, said, ok

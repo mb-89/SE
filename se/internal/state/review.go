@@ -364,6 +364,32 @@ func without(a, b []string) []string {
 	return slices.DeleteFunc(slices.Clone(a), func(l string) bool { return slices.Contains(b, l) })
 }
 
+// carries names the checkpoint whose word a checkpoint of the gate carries on: the newest with a word of its own, or the yes to it.
+func carries(g sio.VersionControl, gate Step) (string, error) {
+	cs, _, err := g.Trailed("HEAD", vc.TrailerStep)
+	var word *sio.Commit
+	for _, c := range vc.Marks(cs) {
+		if id := c.Trailers.Get(vc.TrailerStep); id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || c.Trailers.Get(wstate.TrailerReview) != "" {
+			continue
+		}
+		same := func(key string) bool { return c.Trailers.Get(key) == word.Trailers.Get(key) }
+		if word != nil && !(same(vc.TrailerInputs) && same(vc.TrailerOutput)) {
+			break
+		}
+		b, ok := wstate.BlessIn(c)
+		if ok = ok && b.Own(); word == nil || ok {
+			word = &c
+		}
+		if ok { // the yes itself, and no copy of its evidence that another branch brought again
+			break
+		}
+	}
+	if word == nil {
+		return "", err
+	}
+	return wstate.CarriesOn(word.ID), err
+}
+
 // Late is the review of a gate after a late change.
 type Late struct {
 	Gate Step
@@ -375,7 +401,10 @@ type Late struct {
 func (l Late) Carry(x sio.IO, model []Step) (string, *cli.Answer) {
 	ts, err := trailers(x, model, l.Gate)
 	if err == nil {
-		_, err = x.VCS.CommitEmpty(l.Gate.ID+": "+l.Says(), append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()}))
+		var on string
+		if on, err = carries(x.VCS, l.Gate); err == nil {
+			_, err = x.VCS.CommitEmpty(l.Gate.ID+": "+l.Says(), append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says() + on}))
+		}
 	}
 	if err != nil {
 		a := cli.Fail(errid.VcGit, "cannot write that the checks were enough for "+l.Gate.ID+" ("+err.Error()+")", "se "+l.Gate.ID)
