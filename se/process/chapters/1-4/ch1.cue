@@ -231,11 +231,12 @@ uses: {
 				"1. Ask what would sink the project. Look at each value, at each thing outside that we need, and at what went wrong before.", // not on the board
 				"2. For each failure, rate how often, how bad, and how late one would see it. Act on the highest.",
 				"3. Give each risk its Sign (what shows that it happens) and its Answer (what you do about it).", // not on the board
-				"4. Put each risk into the RAID register, with its probability and its impact from 1 to 5, and where it comes from.",
-				"5. The command is se raid add risk, with --p and --i. With an impact of 4 or 5 it needs --tripwire: the Sign.", // not on the board
+				"4. Put each risk into the RAID register first, with its probability and its impact from 1 to 5, and where it comes from.",
+				"5. The command is: se raid add risk \"<the risk>\" --p 3 --i 4 --tripwire \"<its Sign>\" --fallback \"<its Answer>\". It gives the risk its number, such as R1.", // not on the board
+				"6. Write the risk with that number here too. se raid change R1 --p 2 corrects an entry.", // not on the board
 			]
 			outputs: [
-				"Top risks K1, K2 and on: each with its Sign and its Answer",
+				"Top risks R1, R2 and on, with the numbers of the register: each with its Sign and its Answer",
 				"The entries of the RAID register",
 			]
 			customers: [

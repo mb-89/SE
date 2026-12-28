@@ -77,6 +77,23 @@ func TestItemsInTheirForms(t *testing.T) {
 	}
 }
 
+// A risk has the number of the RAID register, R1. An output from before that, with K1, stays done.
+func TestTheRisksHaveTheNumbersOfTheRegister(t *testing.T) {
+	h := []msg.Hold{{In: "risks.md", Items: &msg.HoldItems{Prefix: "R", Says: "one risk", Labels: []msg.Named{{Name: "Sign", Says: "what shows it"}, {Name: "Answer", Says: "what we do"}}}}}
+	for text, want := range map[string]string{
+		"- R1: Rain gets into the case. Sign: the case is wet inside. Answer: we glue the plug shut.": "",
+		"- K1: Rain gets into the case. Sign: the case is wet inside. Answer: we glue the plug shut.": "",
+		"- K1: Rain gets into the case. Sign: the case is wet inside.":                                `K1 of risks.md has no "Answer: ..."`,
+		"Rain gets into the case.": `write lines such as "- R1: ..."`,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("risks.md", []byte(text))
+		if got, err := Missing(h, f); err != nil || (len(got) == 0) != (want == "") || !strings.Contains(strings.Join(got, "\n"), want) {
+			t.Errorf("%q: %v %v; want %q", text, got, err, want)
+		}
+	}
+}
+
 // F57.a: a step is not done while its output leaves out a requirement due there, and it is done once the requirement is
 // named or in the backlog.
 func TestAStepAsksForWhatIsDue(t *testing.T) {

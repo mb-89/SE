@@ -72,6 +72,48 @@ func TestRaid(t *testing.T) {
 	}
 }
 
+// C09: the row of an entry takes new values in its place, and every other line stays.
+func TestRaidChange(t *testing.T) {
+	x, tree := project()
+	raid := func(args ...string) cli.Answer { return Raid(x, args, "") }
+	raid("add", "risk", "Rain gets in", "--p", "3", "--i", "3")
+	raid("add", "assumption", "Riders charge it")
+	was, _ := tree.Read(raidPath)
+	if a := raid("change", "R1", "--p", "2", "--fallback=we glue the plug | twice"); a.Result != "R1 changed" {
+		t.Fatalf("%+v", a)
+	}
+	b, _ := tree.Read(raidPath)
+	if !strings.Contains(string(b), `| R1 | risk | Rain gets in | 2 | 3 |  | we glue the plug \| twice |`) || strings.Count(string(b), "\n") != strings.Count(string(was), "\n") ||
+		!strings.Contains(string(b), "| A1 | assumption | Riders charge it |") {
+		t.Errorf("register:\n%s", b)
+	}
+	if a := raid("change", "A1", "Riders charge it once a month"); a.Result != "A1 changed" {
+		t.Errorf("%+v", a)
+	}
+	raid("close", "A1", "--reason", "asked them")
+	now, _ := tree.Read(raidPath)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"R1", "--i", "5"}, "tripwire"}, // a high risk needs one
+		{[]string{"R1", "--i", "9"}, "not 1 to 5"},
+		{[]string{"R1", "--colour", "red"}, "unknown option"},
+		{[]string{"R1", "--p"}, "needs a value"},
+		{[]string{"R1", "--p", "2"}, "already"},
+		{[]string{"R1"}, "takes an id"},
+		{[]string{"R7", "--p", "2"}, "no entry R7"},
+		{[]string{"A1", "--source", "x"}, "closed already"},
+	} {
+		if a := raid(append([]string{"change"}, c.args...)...); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.want) {
+			t.Errorf("%v: %+v; want %q", c.args, a, c.want)
+		}
+	}
+	if after, _ := tree.Read(raidPath); string(after) != string(now) {
+		t.Errorf("a refusal changed the register:\n%s", after)
+	}
+}
+
 // An entry names who made it: the session when a script of a session made it with no chat, and the person only in a terminal of
 // their own.
 func TestRaidSource(t *testing.T) {

@@ -17,10 +17,11 @@ import (
 )
 
 const (
-	raidPath   = "docs/raid.md" // the RAID register (C09)
-	raidFormat = "raid/1"       // C41
-	raidUsage  = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
-	closeUsage = `se raid close <id> --reason "<why>"`
+	raidPath    = "docs/raid.md" // the RAID register (C09)
+	raidFormat  = "raid/1"       // C41
+	raidUsage   = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
+	changeUsage = `se raid change <id> ["<entry>"] [--p 1-5] [--i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
+	closeUsage  = `se raid close <id> --reason "<why>"`
 	// closedHead heads the list of closed entries below the table: "- R46 closed 2026-12-09 by person: <why>".
 	closedHead = "## Closed"
 	// highImpact: a risk of this impact or more needs a tripwire (C09 error 1) and is a high risk for a release.
@@ -54,8 +55,11 @@ func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 	if len(args) > 0 && args[0] == "close" {
 		return closeRaid(x, args[1:])
 	}
+	if len(args) > 0 && args[0] == "change" {
+		return changeRaid(x, args[1:])
+	}
 	if len(args) == 0 || args[0] != "add" {
-		return cli.Refuse(errid.CliUsage, "se raid knows add and close", raidUsage+"; "+closeUsage)
+		return cli.Refuse(errid.CliUsage, "se raid knows add, change and close", raidUsage+"; "+changeUsage+"; "+closeUsage)
 	}
 	e, a := parseRaid(x, args[1:])
 	if a.Kind != cli.Done {
@@ -100,26 +104,9 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 		return e, cli.Refuse(errid.LearnRaidEntry, "no RAID type "+args[0], "use "+strings.Join(near, " or "))
 	}
 	e[1] = args[0]
-	var words []string
-	for i := 1; i < len(args); i++ {
-		name, value, eq := strings.Cut(args[i], "=")
-		col := map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7, "--check": 8}[name]
-		switch {
-		case col > 0 && eq: // --p=3
-		case col > 0 && i+1 < len(args):
-			i++
-			value = args[i]
-		case col > 0:
-			return refuse(name + " needs a value")
-		case strings.HasPrefix(args[i], "-"):
-			return refuse("unknown option " + name)
-		default:
-			words = append(words, args[i])
-			continue
-		}
-		e[col] = strings.Join(strings.Fields(value), " ")
+	if cause := options(&e, args[1:]); cause != "" {
+		return refuse(cause)
 	}
-	e[2] = strings.Join(strings.Fields(strings.Join(words, " ")), " ")
 	if e[2] == "" {
 		return refuse("the entry has no text")
 	}
@@ -134,6 +121,123 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 		e[7] = source(x)
 	}
 	return e, cli.Result("")
+}
+
+// options puts the text and the options of the command into the entry e, and gives why they cannot be read, or "". What the
+// command does not name stays as it is.
+func options(e *entry, args []string) (cause string) {
+	var words []string
+	for i := 0; i < len(args); i++ {
+		name, value, eq := strings.Cut(args[i], "=")
+		col := map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7, "--check": 8}[name]
+		switch {
+		case col > 0 && eq: // --p=3
+		case col > 0 && i+1 < len(args):
+			i++
+			value = args[i]
+		case col > 0:
+			return name + " needs a value"
+		case strings.HasPrefix(args[i], "-"):
+			return "unknown option " + name
+		default:
+			words = append(words, args[i])
+			continue
+		}
+		e[col] = strings.Join(strings.Fields(value), " ")
+	}
+	if len(words) > 0 {
+		e[2] = strings.Join(strings.Fields(strings.Join(words, " ")), " ")
+	}
+	return ""
+}
+
+// changeRaid is `se raid change <id> ...`: the row of the entry gets the new values, and what the command does not name stays.
+func changeRaid(x sio.IO, args []string) cli.Answer {
+	if len(args) < 2 {
+		return cli.Refuse(errid.CliUsage, "se raid change takes an id and what changes", changeUsage)
+	}
+	id := args[0]
+	form, err := raidForm()
+	if err != nil {
+		return cli.Fail(errid.DocTemplate, "cannot read the template of a RAID entry ("+err.Error()+")", "RUNME setup repair")
+	}
+	var refusal cli.Answer
+	err = x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
+		refusal = cli.Answer{}
+		e, no := openEntry(old, id)
+		if no != nil {
+			refusal = *no
+			return nil, nil
+		}
+		was := *e
+		if cause := options(e, args[1:]); cause != "" {
+			refusal = cli.Refuse(errid.LearnRaidEntry, cause, changeUsage)
+			return nil, nil
+		}
+		if wrong := form.Check(e.instance(""), sedoc.Complete); len(wrong) > 0 {
+			refusal = refusedRaid(*e, wrong)
+			refusal.Note.Remedy = changeUsage
+			return nil, nil
+		}
+		if *e == was {
+			refusal = cli.Refuse(errid.LearnRaidEntry, id+" has these values already", "nothing to do")
+			return nil, nil
+		}
+		return replaceRow(old, id, e.row()), nil
+	})
+	if id, cause, remedy, ok := api.AsRefusal(err); ok {
+		return cli.Refuse(id, cause, remedy)
+	}
+	if err != nil {
+		return cli.Fail(errid.StateWrite, "cannot change "+id+" in "+raidPath+" ("+err.Error()+")", "check "+raidPath+", then se raid change again")
+	}
+	if refusal.Kind == cli.Refusal {
+		return refusal
+	}
+	return cli.Result(id + " changed")
+}
+
+// openEntry gives the entry id of the register old, or the refusal: no such entry, or one that is closed.
+func openEntry(old []byte, id string) (*entry, *cli.Answer) {
+	refuse := func(x errid.ID, cause, remedy string) (*entry, *cli.Answer) {
+		a := cli.Refuse(x, cause, remedy)
+		return nil, &a
+	}
+	rows, closed, err := readRaid(old)
+	if err != nil {
+		if n, cause, remedy, ok := api.AsRefusal(err); ok {
+			return refuse(n, cause, remedy)
+		}
+		return refuse(errid.LearnRaidUnknown, "cannot read "+raidPath+" ("+err.Error()+")", "correct the line that the cause names")
+	}
+	ids := make([]string, len(rows))
+	for i, r := range rows {
+		ids[i] = r[0]
+	}
+	at := slices.Index(ids, id)
+	switch {
+	case at < 0 && len(ids) == 0:
+		return refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "add it with se raid add")
+	case at < 0:
+		return refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "use "+strings.Join(cli.Closest(id, ids), " or "))
+	case closed[id]:
+		return refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
+	}
+	return &rows[at], nil
+}
+
+// replaceRow puts the row in the place of the one of the entry id. Every other byte stays.
+func replaceRow(b []byte, id, row string) []byte {
+	lines := strings.SplitAfter(string(b), "\n")
+	read, _ := uncoded(lines)
+	for i, l := range read {
+		if c := cellsOf(l); len(c) > 0 && c[0] == id {
+			end := lines[i][len(strings.TrimRight(lines[i], "\r\n")):]
+			lines[i] = row + end
+			break
+		}
+	}
+	return []byte(strings.Join(lines, ""))
 }
 
 // source names the caller: its chat, or the session that started it, else the person.
@@ -215,23 +319,8 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
 	var refusal cli.Answer
 	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
-		rows, closed, err := readRaid(old)
-		if err != nil {
-			return nil, err
-		}
-		ids := make([]string, len(rows))
-		for i, r := range rows {
-			ids[i] = r[0]
-		}
-		switch {
-		case !slices.Contains(ids, id) && len(ids) == 0:
-			refusal = cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "add it with se raid add")
-			return nil, nil
-		case !slices.Contains(ids, id):
-			refusal = cli.Refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "use "+strings.Join(cli.Closest(id, ids), " or "))
-			return nil, nil
-		case closed[id]:
-			refusal = cli.Refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
+		if _, no := openEntry(old, id); no != nil {
+			refusal = *no
 			return nil, nil
 		}
 		return insertClosed(old, fmt.Sprintf("- %s closed %s by %s: %s", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil

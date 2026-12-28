@@ -27,7 +27,7 @@ uses: {
 	}]
 	"1.6": holds: [{
 		in:    "ch1/top-risks/"
-		items: {prefix: "K", says: "one risk that can sink the project", labels: [{name: "Sign", says: "what shows that it happens"}, {name: "Answer", says: "what we do about it"}]}
+		items: {prefix: "R", says: "one risk that can sink the project, with the number that se raid add gave it", labels: [{name: "Sign", says: "what shows that it happens"}, {name: "Answer", says: "what we do about it"}]}
 	}]
 	"1.7": holds: [{
 		in:       "ch1/scope-and-non-goals/"
