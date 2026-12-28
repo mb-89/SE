@@ -245,15 +245,19 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 // unparsed is the rule of a line that the guard cannot read.
 const unparsed = "shell.unparsed"
 
+// always is what counts in every hidden part (hides), and sending what makes a call to GitHub a write.
+const (
+	always  = `\bsend-pack\b|--no-verify|hooks?path|\bgh(\.exe)?\b(?s:.)*\b(merge|closed?|edit|create|comment|review|delete|reopen|upload)\b|/merges?\b|mergePullRequest|closeIssue|state=closed`
+	sending = `(post|patch|put|delete|data=|json=)`
+)
+
 // What the rules on the outside world look for, as words of a line that they cannot read: a push, what takes its checks away, a write
 // to GitHub, a release, the flow's tool, and the hook of SE, by which an agent's words count as the person's. In code a list can
 // push, a file can close, and a program can read: there the word of the program stands before, and only what writes counts.
 var (
-	always  = `\bsend-pack\b|--no-verify|hooks?path|\bgh(\.exe)?\b(?s:.)*\b(merge|closed?|edit|create|comment|review|delete|reopen|upload)\b|/merges?\b|mergePullRequest|closeIssue|state=closed`
 	outward = regexp.MustCompile(`(?i)` + always + `|\bpush\b|\b(pr|issue)\s+(merge|close)\b|\bgh(\.exe)?\b(?s:.)*\b(api|release)\b|(api|uploads)\.github\.com|` +
 		`\bse(\.exe)?\b(?s:.)*\b(release|bless)\b|\bflow\.html\b|\bhook\s+(prompt|typed|user|pre|post|session|stop)`)
-	sending = `(post|patch|put|delete|data=|json=)`
-	inCode  = regexp.MustCompile(`(?i)` + always + `|\bgit\b(?s:.)*\bpush\b|\bse(\.exe)?\b(?s:.)*\bhook\b|\bse\s+release\b|\bflow\.html\b(?s:.)*\b(bless|push|new|park|urgent|send-back)\b|` +
+	inCode = regexp.MustCompile(`(?i)` + always + `|\bgit\b(?s:.)*\bpush\b|\bse(\.exe)?\b(?s:.)*\bhook\b|\bse\s+release\b|\bflow\.html\b(?s:.)*\b(bless|push|new|park|urgent|send-back)\b|` +
 		`github\.com(?s:.)*` + sending + `|` + sending + `(?s:.)*github\.com`)
 	encoded = regexp.MustCompile(`(?i)\s[-/]e(c|n[a-z]*)?\s+\S`)
 	joined  = regexp.MustCompile("[\\\\`^]\r?\n")
