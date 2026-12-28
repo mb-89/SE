@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -666,4 +667,35 @@ func fixing(fix string, points ...string) string {
 		fix = "none"
 	}
 	return "The review.\n\n## Listed fixes\n\n" + fix + "\n\n## Open points\n\n" + table
+}
+
+// serves: F61.d, Q20
+// The commit of a step where the person decides stands for their yes where no issue does: so no other command makes it without asking them.
+func TestNoCommandEndsAStepOfThePersonUnasked(t *testing.T) {
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", person: ["Which light is it?"]}], `, 1))
+	write("ch5/a/a.md", "the text of the chapter")
+	if _, err := x.VCS.Commit("by hand", nil, []string{fivesteps.Path, "ch5/a/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	x.Env["SE_CHAT"] = "c1"
+	mark := []string{"step", "done", "5.1", "--reason", "it holds"}
+	if code, _, errs := run(x, "yes\n", mark...); code != 2 || !strings.Contains(errs, "the person decides here: Which light is it?") || !strings.Contains(errs, "they type se step done 5.1") {
+		t.Errorf("an agent marks it done: %d %q", code, errs)
+	}
+	delete(x.Env, "SE_CHAT")
+	if st, err := state.ReadStatus(x); err != nil || slices.Contains(st.Done, "5.1") {
+		t.Errorf("5.1 is done with no yes: %v, %v", st.Done, err)
+	}
+	if code, out, _ := run(x, "no\n", mark...); code != 0 || !strings.Contains(out, "5.1 waits") {
+		t.Errorf("a no: %d %q", code, out)
+	}
+	if code, out, errs := run(x, "yes\n", mark...); code != 0 || !strings.Contains(out, "marked done") {
+		t.Errorf("their yes: %d %q %q", code, out, errs)
+	}
+	x.Env["SE_CHAT"] = "c1" // the text is the one that they said yes to: nobody asks them twice
+	if code, out, errs := run(x, "", mark...); code != 0 || !strings.Contains(out, "marked done") {
+		t.Errorf("once more, with nothing changed: %d %q %q", code, out, errs)
+	}
 }

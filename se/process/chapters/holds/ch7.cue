@@ -6,12 +6,12 @@ package model
 uses: {
 	"7.1": holds: [{
 		in: "ch7/design-input/"
-		files: {prefix: "W", says: "A blessed design input on the work item page", of: "ch6/work-packages/", one: true, done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", order: "ch6/work-plan/#Streams", last: "ch7/when-stuck/#Parked packages", parts: [
+		files: {prefix: "W", says: "A blessed design input on the work item page", of: "ch6/work-packages/", one: true, done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", order: "ch6/work-plan/#Streams", last: "ch7/when-stuck/#Parked packages", bare: ["Files", "Tests"], parts: [
 			{name: "Change", says: "the change that the package makes"},
-			{name: "Tests", says: "Its tests, named"},
+			{name: "Tests", says: "Its tests, named", bare: true},
 			{name: "Plan", says: "its plan"},
 			{name: "Open points", says: "the open points and decisions, each with a proposal; or none", none: true},
-			{name: "Handed on", says: "the findings of earlier packages that were handed to it; or none", none: true},
+			{name: "Handed on", says: "the findings of earlier packages that were handed to it, and each open change request in docs/raid.md that touches it; or none", none: true},
 			{name: "Checks", says: "every mechanical check that ran before anyone reviews"},
 		]}
 		person: ["the design input of each package that touches the product: bless it. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan"]
@@ -19,15 +19,15 @@ uses: {
 	}]
 	"7.2": holds: [{
 		in: "ch7/build/"
-		files: {prefix: "W", says: "The output on the work item page", of: "ch6/work-packages/", after: "ch7/design-input/", done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", order: "ch6/work-plan/#Streams", last: "ch7/when-stuck/#Parked packages", parts: [
-			{name: "Code", says: "The package's code with its tests green"},
-			{name: "Result", says: "the result per goal with evidence"},
+		files: {prefix: "W", says: "The output on the work item page", of: "ch6/work-packages/", after: "ch7/design-input/", done: "ch7/output-and-merge/", later: "ch6/work-plan/#Backlog", order: "ch6/work-plan/#Streams", last: "ch7/when-stuck/#Parked packages", bare: ["Files", "Tests"], parts: [
+			{name: "Code", says: "The package's code with its tests green", bare: true},
+			{name: "Result", says: "the result per goal with evidence; of a spike first whether it held or failed"},
 			{name: "Deviations", says: "the deviations; or none", none: true},
 			{name: "Checks handed on", says: "the checks handed to later packages; or none", none: true},
 			{name: "Learnings", says: "the learnings", none: true},
 		]}
-		lines: [{name: "Test command", says: "the one command that runs the tests of the packages that are built, from the top folder: SE needs it to run them"}]
-		open: ["where SE may ask for the command that runs the tests. Until then here, on the line \"Test command\""]
+		lines: [{name: "Test command", says: "the one command that runs the tests of the packages that are built, from the top folder: SE needs it to run them; or none while no package with code is built", none: true}]
+		open: ["where SE may ask for the command that runs the tests. Until then here, on the line \"Test command\"", "what a package gives whose card says none for its files and its tests, such as a spike. Until then its result: \"Code\" may say none, nothing that it tried stays in src/, and no test is asked for"]
 	}, {
 		in:      "src/"
 		tests:   "pass"
@@ -39,11 +39,11 @@ uses: {
 			{name: "Checks", says: "every mechanical check that ran before the review"},
 			{name: "Merge", says: "the commit that brings it to main, as Git names it, with the affected tests that ran on the merged result", commit: true},
 			{name: "Handed forward", says: "The findings handed forward", none: true},
-			{name: "Goes into", says: "for each finding, the later package whose design input takes it, by its number; or none", short: true, none: true},
+			{name: "Goes into", says: "for each finding, the later package whose design input takes it, by its number; where no later package takes it, its issue or its entry in docs/raid.md; or none", short: true, none: true},
+			{name: "Green points", says: "The green points reached", short: true, none: true},
 		]}
-		sections: [{name: "Green points", says: "The green points reached", short: true, none: true}]
 		person: ["the output of each package, but for a trivial one, which goes under the bless of the plan: bless it, or send it back with a note"]
-		open: ["who blesses the output of an enabler, a spike or a tool. Until then you", "what becomes of a finding when no later package fits, or none is left. Until then it stays here, with the word none, and nobody takes it up"]
+		open: ["who blesses the output of an enabler, a spike or a tool. Until then you", "what becomes of a finding when no later package fits, or none is left. Until then it becomes an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md"]
 	}]
 	"7.4": holds: [{
 		in: "ch7/when-stuck/"
@@ -53,9 +53,9 @@ uses: {
 			{name: "Questions for the person", says: "each choice for the person, with the options and a recommendation; or none", none: true},
 			{name: "Change requests", says: "each gap in an earlier chapter, with its issue or its entry in the RAID register; or none", none: true},
 			{name: "Findings", says: "each test defect, as a finding on the package, with the evidence; or none", none: true},
-			{name: "Parked packages", says: "the package and what waits on it, by their numbers, and no other package"},
+			{name: "Parked packages", says: "the package and what waits on it, by their numbers, and no other package; or none, once the last one is free", none: true},
 		]
 		skip: ["When nothing is stuck."]
-		open: ["at which time, which cost and how many tries the run stops. Until then at the limits that the settings of the flow give one run, and without the flow at none", "where a change request goes. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md"]
+		open: ["at which time, which cost and how many tries the run stops. Until then at the limits that the settings of the flow give one run; without the flow no limit ends it: it goes on until each package is merged, stands in the backlog or is parked here, or main cannot be made green", "where a change request goes. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md"]
 	}]
 }

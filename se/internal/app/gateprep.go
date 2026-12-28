@@ -255,8 +255,14 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 		model, err := state.Model(x.Files, x.VCS) // one that does not load is refused below
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[1] }); err == nil && i >= 0 {
 			if st, err := state.ReadStatus(x); err == nil && !model[i].Gate { // the end of a gate is refused below
-				if a := behind(st, model[i], model); a != nil {
+				s := model[i]
+				if a := behind(st, s, model); a != nil {
 					return *a
+				}
+				if len(st.Missing[s.ID]) == 0 && !slices.Contains(st.Done, s.ID) { // a done step has their yes to this text already
+					if a := askHere(x, s, t, "se step done "+s.ID+` --reason "`+args[3]+`"`); a != nil {
+						return *a
+					}
 				}
 			}
 			var refused *cli.Answer

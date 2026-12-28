@@ -95,3 +95,49 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 		})
 	}
 }
+
+// What the person decided in a step is a line of some gates: the preparation says where their yes is seen, with the flow and without it. In chapter 7
+// SE does not see it without the flow, and the preparation says that too. Each step where they decide has one of the two.
+func TestThePreparationSaysWhereAYesIsSeen(t *testing.T) {
+	m, fds := process.Installed()
+	if len(fds) > 0 {
+		t.Fatal(fds)
+	}
+	n := 0
+	for _, u := range m.Uses() {
+		if u.Name != "Gate preparation" {
+			continue
+		}
+		n++
+		way := strings.Join(u.Model.Process, "\n")
+		want := []string{"with the flow its issue", "without it the commit of that step", "only after they typed yes in a terminal of their own"}
+		if strings.HasPrefix(u.ID, "7.") {
+			want = append(want, "For the packages of 7.1 and 7.3 there is no such commit")
+		}
+		for _, w := range want {
+			if !strings.Contains(way, w) {
+				t.Errorf("%s does not say %q", u.ID, w)
+			}
+		}
+	}
+	if n != 7 {
+		t.Errorf("%d preparations, want 7", n)
+	}
+}
+
+// Without the flow no limit ends the work of chapter 7: the step says what does.
+func TestTheStepSaysWhatEndsTheRun(t *testing.T) {
+	m, _ := process.Installed()
+	for _, u := range m.Uses() {
+		if u.ID != "7.4" {
+			continue
+		}
+		open := ""
+		for _, h := range u.Holds {
+			open += strings.Join(h.Open, "\n")
+		}
+		if !strings.Contains(open, "without the flow no limit ends it: it goes on until each package is merged, stands in the backlog or is parked here, or main cannot be made green") {
+			t.Errorf("7.4 says of the end of the run: %s", open)
+		}
+	}
+}

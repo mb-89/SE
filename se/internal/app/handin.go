@@ -219,8 +219,9 @@ func pushGate(x sio.IO, a cli.Answer) cli.Answer {
 }
 
 // askHere asks the person for their word on a step that holds something they decide (hold.person), in a project without issues: in a terminal of
-// their own, as at a gate. With issues SE only says so, and the issue of the step waits for them. nil: the step goes on to its end.
-func askHere(x sio.IO, s state.Step, t cli.Term) *cli.Answer {
+// their own, as at a gate. With issues SE only says so, and the issue of the step waits for them. command is what they type. nil: the step
+// goes on to its end.
+func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 	asks, err := wstate.Decides(s.Holds, x.Files)
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
@@ -237,7 +238,7 @@ func askHere(x sio.IO, s state.Step, t cli.Term) *cli.Answer {
 	}
 	if !ownTerminal(x, t) {
 		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: the person decides here: "+strings.Join(asks, "; "),
-			"send them what "+state.Places(s)+" says; then they type se "+s.ID+" in a terminal of their own and answer yes"+state.Caller(x).Below())
+			"send them what "+state.Places(s)+" says; then they type "+command+" in a terminal of their own and answer yes"+state.Caller(x).Below())
 		return &a
 	}
 	read, err := outputOf(x, s)

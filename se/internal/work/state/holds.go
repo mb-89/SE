@@ -629,6 +629,15 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 		if none, err := NothingDue(holds, h, f); err != nil || none {
 			return "", "", err
 		}
+		if h.But != nil {
+			away, all, err := putOff(h.But, f)
+			if err != nil || all {
+				return "", "", err
+			}
+			if other, err := otherCommand(h, away, f); other != "" || err != nil {
+				return h.Tests, other, err
+			}
+		}
 		text, err := textOf(f, h.Command)
 		if err != nil {
 			return "", "", err
@@ -642,8 +651,11 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 var endOfSentence = regexp.MustCompile("([^\\s./])\\.$")
 
 // commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value with no
-// marks around it and no full stop.
+// marks around it and no full stop; "" for none.
 func commandIn(v string) string {
+	if isNone(v) {
+		return ""
+	}
 	if _, after, ok := strings.Cut(v, "`"); ok {
 		if in, _, ok := strings.Cut(after, "`"); ok && strings.TrimSpace(in) != "" {
 			return strings.TrimSpace(in)

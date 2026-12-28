@@ -117,10 +117,6 @@ func CommitAsked(x sio.IO, stepID string, ask func() *cli.Answer) cli.Answer {
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
 	done = warnUnseen(done, unseen)
-	if ps, of, beside := amongOthers(model, step, left); len(ps) > 0 {
-		done = done.Warn(strings.Join(ps, ", ")+" is in the place of step "+of+": this step does not commit it, and step "+of+" counts as changed",
-			"a test of a package stands beside its code, in "+beside+": move it there, then se "+step.ID+" again; a test of step "+of+" changes only by a change request")
-	}
 	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
 		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
 	}
@@ -132,22 +128,6 @@ func CommitAsked(x sio.IO, stepID string, ask func() *cli.Answer) cli.Answer {
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
 	}
 	return done
-}
-
-// amongOthers gives the files of left that lie among the tests of an earlier step, which must fail there, at the end of a step that goes package by
-// package and whose own tests must pass; of is that step, and beside the place of the code.
-func amongOthers(model []Step, step Step, left []string) (ps []string, of, beside string) {
-	i := slices.IndexFunc(step.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
-	if i < 0 || !wstate.OneByOne(step.Holds) {
-		return nil, "", ""
-	}
-	for _, p := range left {
-		s, ok := Owner(model, p)
-		if ok && slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "fail" && wstate.OwnerOf([]string{h.In}, p) != "" }) {
-			ps, of = append(ps, p), s.ID
-		}
-	}
-	return ps, of, step.Holds[i].In
 }
 
 // notMine names the changed files that a checkpoint left, with what commits them: their own step, or git.

@@ -184,15 +184,20 @@ func (m *Model) place(set string) (out []msg.Finding) {
 				n := &h.Names[k]
 				n.From, n.Also = put(n.From), put(n.Also)
 			}
+			at := func(p string) string { // a place below a heading moves with its file
+				file, heading, ok := strings.Cut(p, "#")
+				if ok {
+					return put(file) + "#" + heading
+				}
+				return put(p)
+			}
+			if h.But != nil {
+				b := *h.But
+				b.Of, b.Later, b.Command = put(b.Of), at(b.Later), put(b.Command)
+				h.But = &b
+			}
 			if h.Files != nil {
 				i := *h.Files
-				at := func(p string) string { // a place below a heading moves with its file
-					file, heading, ok := strings.Cut(p, "#")
-					if ok {
-						return put(file) + "#" + heading
-					}
-					return put(p)
-				}
 				i.Of, i.After, i.Done, i.Later, i.Last = at(i.Of), at(i.After), at(i.Done), at(i.Later), at(i.Last)
 				i.Order = at(i.Order)
 				h.Files = &i

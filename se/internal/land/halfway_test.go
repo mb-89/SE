@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
@@ -577,4 +578,54 @@ func TestPushNamesWhatDoesNotComeBack(t *testing.T) {
 	if a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.HasPrefix(a.Warnings[len(a.Warnings)-1].Cause, "a.md ") {
 		t.Errorf("%+v", a)
 	}
+}
+
+// The remote takes the call and says nothing until SE ends it, and it does not say afterwards what it has. The push does not claim that the
+// remote refused anything: it says that it is silent, that the push may have arrived, and that the same command tells.
+func TestPushWithARemoteThatFallsSilent(t *testing.T) {
+	for name, push := range map[string]func(x sio.IO) cli.Answer{
+		"into main":      func(x sio.IO) cli.Answer { return Into(x, schema(), "main") },
+		"the own branch": func(x sio.IO) cli.Answer { return Push(x, schema()) },
+	} {
+		x, _, g := world(t)
+		far(t, g)
+		silent := fmt.Errorf("git push: %w", vcs.ErrSilent)
+		x.VCS = &mute{Fake: g, says: silent}
+		a := push(x)
+		if a.Kind != cli.Refusal || a.Note.ID != errid.LandRemoteSilent || !strings.Contains(a.Note.Cause, "the remote does not answer") ||
+			!strings.Contains(a.Note.Cause, "it may have the work") || strings.Contains(a.Note.Remedy, "fix what the remote names") || !strings.Contains(a.Note.Remedy, "se push") {
+			t.Errorf("%s: %+v", name, a)
+		}
+		x.VCS = g // it answers again, and the remedy works
+		if a := push(x); a.Kind != cli.Done {
+			t.Errorf("%s, once more: %+v", name, a)
+		}
+	}
+	// The first push of the default branch has no fetch after it.
+	x, _, g := world(t)
+	_ = g.Checkout("main")
+	g.InitBare("/far") // with nothing in it
+	if err := g.AddRemote("origin", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	x.VCS = &mute{Fake: g, says: fmt.Errorf("git push: %w", vcs.ErrSilent)}
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || a.Note.ID != errid.LandRemoteSilent || !strings.Contains(a.Note.Cause, "it may have the work") {
+		t.Errorf("the first push: %+v", a)
+	}
+}
+
+// mute is a remote that falls silent with the push.
+type mute struct {
+	*vcs.Fake
+	says   error
+	pushed bool
+}
+
+func (m *mute) Push(string, string) error { m.pushed = true; return m.says }
+
+func (m *mute) Fetch(remote, branch string) error {
+	if m.pushed {
+		return m.says
+	}
+	return m.Fake.Fetch(remote, branch)
 }
