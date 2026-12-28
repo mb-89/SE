@@ -699,6 +699,8 @@ const (
 	StepOutputSays known = "prc-001"
 	// StepOutputTemplate: Each output of a step has the step's template, so that SE can check it.
 	StepOutputTemplate known = "prc-007"
+	// StoredEntry: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+	StoredEntry known = "chk-104"
 	// SystemUntested: The tests of SE ran on certain systems only. On another one, or another version of one, SE says so once in each project, and work goes on. A release does not wait for it.
 	SystemUntested known = "chk-103"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
@@ -911,6 +913,7 @@ func Rules() []Entry {
 		{ID: TestLink, Name: "test.link", Level: "error", Expects: "no test makes a link"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: SystemUntested, Name: "system.untested", Level: "warning", Expects: "the release of SE was tested on this system"},
+		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

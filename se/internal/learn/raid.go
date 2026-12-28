@@ -13,6 +13,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/keep"
+	"se/internal/sedoc"
 )
 
 const (
@@ -122,19 +123,12 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 	if e[2] == "" {
 		return refuse("the entry has no text")
 	}
-	for _, c := range []int{3, 4} {
-		if n, err := strconv.Atoi(e[c]); e[c] != "" && (err != nil || n < 1 || n > 5) {
-			return refuse(columns()[c] + " " + e[c] + " is not 1 to 5")
-		}
+	form, err := raidForm()
+	if err != nil {
+		return e, cli.Fail(errid.DocTemplate, "cannot read the template of a RAID entry ("+err.Error()+")", "RUNME setup repair")
 	}
-	if e[1] == "risk" {
-		switch {
-		case e[3] == "" || e[4] == "":
-			return refuse("a risk needs its probability and impact (--p, --i)")
-		case e.impact() >= highImpact && e[5] == "":
-			return e, cli.Refuse(errid.LearnRaidEntry, fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
-				`add --tripwire "<the sign that it comes true>"`)
-		}
+	if wrong := form.Check(e.instance(""), sedoc.Complete); len(wrong) > 0 {
+		return e, refusedRaid(e, wrong)
 	}
 	if e[7] == "" {
 		e[7] = source(x)
@@ -292,7 +286,7 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	closed, inClosed := map[string]bool{}, false
 	for _, l := range read {
 		if strings.HasPrefix(l, "## ") {
-			inClosed = strings.TrimSpace(l) == closedHead
+			inClosed = isClosedHead(l)
 		}
 		if f := strings.Fields(l); inClosed && len(f) > 2 && f[0] == "-" && f[2] == "closed" {
 			closed[f[1]] = true
@@ -307,6 +301,11 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 		rows = append(rows, entry(cells))
 	}
 	return rows, closed, nil
+}
+
+// isClosedHead says whether the line l heads the list of the closed entries.
+func isClosedHead(l string) bool {
+	return strings.HasPrefix(l, "## ") && strings.TrimSpace(l) == closedHead
 }
 
 // loadRaid reads the register from f; no register: no rows.
