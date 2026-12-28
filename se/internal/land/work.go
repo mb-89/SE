@@ -50,8 +50,13 @@ func PushWork(x sio.IO, schema state.Schema, into string) cli.Answer {
 		}
 		a := Push(x, schema)
 		if flow && !state.CardBranch(work) {
-			a = left(x, a, remote, "", to.Branch+" is as before: only the merge of the flow writes it")
-			if a.Kind == cli.Done {
+			next := to.Branch + " is as before: only the merge of the flow writes it"
+			landed := false
+			if ahead, err := x.VCS.Unpushed("refs/remotes/"+remote+"/"+to.Branch, "HEAD"); err == nil && len(ahead) == 0 {
+				next, landed = to.Branch+" has the work too; "+done, true
+			}
+			a = left(x, a, remote, "", next)
+			if a.Kind == cli.Done && !landed {
 				a = a.Warn("no card names the branch "+work+", so the flow does not take it", "for the work of a card, "+state.ToCard+", then se push")
 			}
 			return a

@@ -817,7 +817,7 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
+	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the branch that is checked out merged with the remote's default branch, pushes it as it is, never the default branch, and names the hand-in of a card's branch work/<id> (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
 	wait:     600 // the affected tests run before the push
 	assume: args: close({})
 	guarantee: #Verdict

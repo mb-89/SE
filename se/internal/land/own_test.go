@@ -339,7 +339,7 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, tree, g, "notes/w.md", "The work.\n")
-	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the merge of the flow writes main") || b.Refs["main"] != main {
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only by the merge of the flow") || b.Refs["main"] != main {
 		t.Errorf("by name: %+v", a)
 	}
 	if to, err := state.Target(sio.IO(x), ""); err != nil || to.Branch != "main" {
@@ -350,6 +350,37 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 	}
 	if len(PushWork(x, schema(), "").Warnings) > 0 {
 		t.Error("the branch of a card needs no warning")
+	}
+}
+
+// The release branch stays closed also when it is older than the setting that names it, and when the setting cannot be read.
+func TestTheReleaseBranchStaysClosedBesideTheFlow(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	put(t, tree, g, state.FlowTool, "the tool of the flow\n")
+	if err := g.CheckoutNew("stable"); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("main")
+	put(t, tree, g, "se.yaml", "project: {}\ncomponents: {se: {config: {checks: {release.branch: stable}}}}\n")
+	b := far(t, g)
+	_ = g.Checkout("stable")
+	put(t, tree, g, "notes/a.md", "The work.\n")
+	refused := func(when, why string) {
+		t.Helper()
+		if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, why) || b.Refs["stable"] == tipOf(g, "stable") {
+			t.Errorf("%s: %+v", when, a)
+		}
+	}
+	refused("older than the setting", "you are on stable")
+	put(t, tree, g, "se.yaml", "project: {}\ncomponents: {se: {config: {checks: {release.branch: [a}}}}\n")
+	refused("settings that cannot be read", "")
+	if err := g.CheckoutNew("master"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, tree, g, "se.yaml", "project: {}\n")
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "you are on master") {
+		t.Errorf("master beside main: %+v", a)
 	}
 }
 

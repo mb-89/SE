@@ -37,8 +37,8 @@ sentinel:
     expectation: an agent pushes through se push, which checks first and never forces
     remedy: call se push
     flow: # in a project that se-flow manages, the same step for each rule here
-      expectation: an agent pushes the branch of its card through se push, which checks first and never forces
-      remedy: &flow "call se push on the branch of the card, work/<id>; then hand the card in with the flow's push (mcp__flow__push)"
+      expectation: an agent pushes its branch through se push, which checks first and never forces
+      remedy: &flow "call se push, which sends the branch that you are on; for a card, work/<id>, then hand the card in with the flow's push (mcp__flow__push)"
   - name: git.no-verify
     help: Git judges a commit and a push of an agent where they happen, through the hooks that SE brings. This word skips them. A project that needs it lowers the level to warn or off.
     level: block

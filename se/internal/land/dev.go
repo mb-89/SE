@@ -51,8 +51,8 @@ func Into(x sio.IO, schema state.Schema, branch string) cli.Answer {
 	}
 	again := state.IntoMain + branch
 	if state.Flow(x.VCS) { // its merge comes after the yes of the person
-		return cli.Refuse(errid.LandBranchCard, "se-flow manages this project: only the merge of the flow writes "+branch,
-			"se push on the branch of the card, work/<id>; next: "+state.HandIn)
+		return cli.Refuse(errid.LandBranchCard, "se-flow manages this project: work lands in another branch only by the merge of the flow, not by "+again,
+			"se push sends the branch that you are on; of a card, work/<id>, next: "+state.HandIn)
 	}
 	if v, _ := state.Read(x, schema, "").Get(releaseBranch); v.Value == branch {
 		return cli.Refuse(errid.CliUsage, "only se release writes "+branch+", the release branch", "se release")
