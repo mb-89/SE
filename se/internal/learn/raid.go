@@ -123,18 +123,25 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 	return e, cli.Result("")
 }
 
+// optionColumn gives the column of an option of the command, 0 for another word.
+func optionColumn(name string) int {
+	return map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7, "--check": 8}[name]
+}
+
 // options puts the text and the options of the command into the entry e, and gives why they cannot be read, or "". What the
 // command does not name stays as it is.
 func options(e *entry, args []string) (cause string) {
 	var words []string
 	for i := 0; i < len(args); i++ {
 		name, value, eq := strings.Cut(args[i], "=")
-		col := map[string]int{"--p": 3, "--i": 4, "--tripwire": 5, "--fallback": 6, "--source": 7, "--check": 8}[name]
+		col := optionColumn(name)
 		switch {
 		case col > 0 && eq: // --p=3
 		case col > 0 && i+1 < len(args):
 			i++
-			value = args[i]
+			if value = args[i]; optionColumn(value) > 0 {
+				return name + " needs a value"
+			}
 		case col > 0:
 			return name + " needs a value"
 		case strings.HasPrefix(args[i], "-"):
@@ -164,13 +171,22 @@ func changeRaid(x sio.IO, args []string) cli.Answer {
 	var refusal cli.Answer
 	err = x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
 		refusal = cli.Answer{}
-		e, no := openEntry(old, id)
-		if no != nil {
-			refusal = *no
-			return nil, nil
+		e, no, err := openEntry(old, id)
+		if err != nil || no != nil {
+			if no != nil {
+				refusal = *no
+			}
+			return nil, err
 		}
 		was := *e
-		if cause := options(e, args[1:]); cause != "" {
+		cause := options(e, args[1:])
+		if text := strings.HasPrefix(args[1], "--"); cause == "" && e[2] != was[2] && (text || e[2] != strings.Join(strings.Fields(args[1]), " ")) {
+			cause = "a word stands beside the options, and it would become the text of " + id + ": " + e[2] + "; put each value in quotes"
+		}
+		if cause == "" && e[2] == "" {
+			cause = "the entry has no text"
+		}
+		if cause != "" {
 			refusal = cli.Refuse(errid.LearnRaidEntry, cause, changeUsage)
 			return nil, nil
 		}
@@ -198,17 +214,14 @@ func changeRaid(x sio.IO, args []string) cli.Answer {
 }
 
 // openEntry gives the entry id of the register old, or the refusal: no such entry, or one that is closed.
-func openEntry(old []byte, id string) (*entry, *cli.Answer) {
-	refuse := func(x errid.ID, cause, remedy string) (*entry, *cli.Answer) {
+func openEntry(old []byte, id string) (e *entry, no *cli.Answer, err error) {
+	refuse := func(x errid.ID, cause, remedy string) (*entry, *cli.Answer, error) {
 		a := cli.Refuse(x, cause, remedy)
-		return nil, &a
+		return nil, &a, nil
 	}
 	rows, closed, err := readRaid(old)
 	if err != nil {
-		if n, cause, remedy, ok := api.AsRefusal(err); ok {
-			return refuse(n, cause, remedy)
-		}
-		return refuse(errid.LearnRaidUnknown, "cannot read "+raidPath+" ("+err.Error()+")", "correct the line that the cause names")
+		return nil, nil, err
 	}
 	ids := make([]string, len(rows))
 	for i, r := range rows {
@@ -223,7 +236,7 @@ func openEntry(old []byte, id string) (*entry, *cli.Answer) {
 	case closed[id]:
 		return refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
 	}
-	return &rows[at], nil
+	return &rows[at], nil, nil
 }
 
 // replaceRow puts the row in the place of the one of the entry id. Every other byte stays.
@@ -231,7 +244,7 @@ func replaceRow(b []byte, id, row string) []byte {
 	lines := strings.SplitAfter(string(b), "\n")
 	read, _ := uncoded(lines)
 	for i, l := range read {
-		if c := cellsOf(l); len(c) > 0 && c[0] == id {
+		if e, ok := rowOf(l); ok && e[0] == id {
 			end := lines[i][len(strings.TrimRight(lines[i], "\r\n")):]
 			lines[i] = row + end
 			break
@@ -319,9 +332,11 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
 	var refusal cli.Answer
 	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
-		if _, no := openEntry(old, id); no != nil {
-			refusal = *no
-			return nil, nil
+		if _, no, err := openEntry(old, id); err != nil || no != nil {
+			if no != nil {
+				refusal = *no
+			}
+			return nil, err
 		}
 		return insertClosed(old, fmt.Sprintf("- %s closed %s by %s: %s", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil
 	})
@@ -380,16 +395,23 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 		if f := strings.Fields(l); inClosed && len(f) > 2 && f[0] == "-" && f[2] == "closed" {
 			closed[f[1]] = true
 		}
-		cells := cellsOf(l)
-		if len(cells) == len(entry{})-1 {
-			cells = append(cells, "")
+		if e, ok := rowOf(l); ok {
+			rows = append(rows, e)
 		}
-		if len(cells) != len(entry{}) || cells[0] == "id" || strings.HasPrefix(cells[0], "-") {
-			continue
-		}
-		rows = append(rows, entry(cells))
 	}
 	return rows, closed, nil
+}
+
+// rowOf gives the entry that the line l holds; false for the head of the table, a row of another table and any other line.
+func rowOf(l string) (entry, bool) {
+	cells := cellsOf(l)
+	if len(cells) == len(entry{})-1 {
+		cells = append(cells, "")
+	}
+	if len(cells) != len(entry{}) || cells[0] == "id" || strings.HasPrefix(cells[0], "-") {
+		return entry{}, false
+	}
+	return entry(cells), true
 }
 
 // isClosedHead says whether the line l heads the list of the closed entries.

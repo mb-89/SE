@@ -27,7 +27,6 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		h = asBefore(h, text)
 		if len(words(text)) == 0 {
 			out = append(out, h.In+" says nothing; it must have "+Asks(h))
 			continue
@@ -59,7 +58,13 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 		}
 		if h.Items != nil {
-			out = append(out, itemFaults(h, text)...)
+			older := asBefore(h, text)
+			if older == nil || len(itemIDs(text, h.Items.Prefix)) > 0 {
+				out = append(out, itemFaults(h, text)...)
+			}
+			if older != nil {
+				out = append(out, itemFaults(*older, text)...)
+			}
 		}
 		if h.Verdict {
 			out = append(out, verdictFaults(h, text)...)
@@ -174,17 +179,16 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 	return out, nil
 }
 
-// asBefore gives the hold with the letter that the risks of step 1.6 had before they took the number of the RAID register, for an
-// output that has risks with that letter alone: a finished step does not open for a new letter.
-func asBefore(h msg.Hold, text string) msg.Hold {
+// asBefore gives the hold for the risks of step 1.6 that have the letter of before they took the number of the RAID register, or nil:
+// a finished step does not open for a new letter, and an older risk beside new ones is held to the same.
+func asBefore(h msg.Hold, text string) *msg.Hold {
 	const now, was = "R", "K"
-	if h.Items == nil || h.Items.Prefix != now || len(h.Items.Labels) == 0 || h.Items.Labels[0].Name != "Sign" ||
-		len(itemIDs(text, now)) > 0 || len(itemIDs(text, was)) == 0 {
-		return h
+	if h.Items == nil || h.Items.Prefix != now || len(h.Items.Labels) == 0 || h.Items.Labels[0].Name != "Sign" || len(itemIDs(text, was)) == 0 {
+		return nil
 	}
 	items := *h.Items
 	items.Prefix, h.Items = was, &items
-	return h
+	return &h
 }
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.

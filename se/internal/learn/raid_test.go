@@ -103,6 +103,10 @@ func TestRaidChange(t *testing.T) {
 		{[]string{"R1", "--p", "2"}, "already"},
 		{[]string{"R1"}, "takes an id"},
 		{[]string{"R7", "--p", "2"}, "no entry R7"},
+		{[]string{"R1", "--tripwire", "smoke", "signal"}, "a word stands beside the options"},
+		{[]string{"R1", "Fire", "in the shed"}, "a word stands beside the options"},
+		{[]string{"R1", "--tripwire", "--p", "1"}, "needs a value"},
+		{[]string{"R1", ""}, "no text"},
 		{[]string{"A1", "--source", "x"}, "closed already"},
 	} {
 		if a := raid(append([]string{"change"}, c.args...)...); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.want) {
@@ -111,6 +115,15 @@ func TestRaidChange(t *testing.T) {
 	}
 	if after, _ := tree.Read(raidPath); string(after) != string(now) {
 		t.Errorf("a refusal changed the register:\n%s", after)
+	}
+	const other = "| id | who asked |\r\n|---|---|\r\n| R1 | the board |\r\n\r\n```\r\n| R1 | risk | in code | 1 | 1 |  |  | x |  |\r\n```\r\n"
+	text := strings.Replace(strings.ReplaceAll(string(now), "\n", "\r\n"), "# RAID register\r\n", "# RAID register\r\n\r\n"+other, 1)
+	_ = tree.Seed(raidPath, []byte(text))
+	if a := raid("change", "R1", "--p", "5"); a.Result != "R1 changed" { // the row of another table, and one in code, stay
+		t.Fatalf("%+v", a)
+	}
+	if b, _ := tree.Read(raidPath); string(b) != strings.Replace(text, "| Rain gets in | 2 |", "| Rain gets in | 5 |", 1) {
+		t.Errorf("beside another table:\n%q", b)
 	}
 }
 

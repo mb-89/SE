@@ -81,9 +81,10 @@ func TestItemsInTheirForms(t *testing.T) {
 func TestTheRisksHaveTheNumbersOfTheRegister(t *testing.T) {
 	h := []msg.Hold{{In: "risks.md", Items: &msg.HoldItems{Prefix: "R", Says: "one risk", Labels: []msg.Named{{Name: "Sign", Says: "what shows it"}, {Name: "Answer", Says: "what we do"}}}}}
 	for text, want := range map[string]string{
-		"- R1: Rain gets into the case. Sign: the case is wet inside. Answer: we glue the plug shut.": "",
-		"- K1: Rain gets into the case. Sign: the case is wet inside. Answer: we glue the plug shut.": "",
-		"- K1: Rain gets into the case. Sign: the case is wet inside.":                                `K1 of risks.md has no "Answer: ..."`,
+		"- R1: Rain gets into the case. Sign: the case is wet inside. Answer: we glue the plug shut.":              "",
+		"- K1: Rain gets into the case. Sign: the case is wet inside. Answer: we glue the plug shut.":              "",
+		"- K1: Rain gets into the case. Sign: the case is wet inside.":                                             `K1 of risks.md has no "Answer: ..."`,
+		"- R3: Rain gets into the case. Sign: the case is wet inside. Answer: we glue the plug shut.\n- K2: Fire.": `K2 of risks.md has no "Sign: ..."`,
 		"Rain gets into the case.": `write lines such as "- R1: ..."`,
 	} {
 		f := files.NewFake(files.Rules{})
