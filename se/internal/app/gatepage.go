@@ -22,6 +22,7 @@ import (
 type page struct {
 	is      string      // what it is
 	changes []string    // what changes for the person
+	unmet   []string    // what the chapter has to show and does not, with the words of the reviewers
 	decide  string      // what they decide
 	open    string      // what stays open, in one sentence
 	outcome string      // what is true after the yes
@@ -94,6 +95,14 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	}
 	p.decide += ". It fails when it very likely misses its goals, or is too incomplete to judge: then send it back, and it is done again. Nothing after it starts before it has passed."
 	p.open = openSay(points)
+	for _, a := range asked {
+		if !a.met() {
+			p.unmet = append(p.unmet, cut(forPerson(upper(a.item)+": "+cmp.Or(a.verdict, "the reviewers say nothing of it")), lineMost))
+		}
+	}
+	if n := len(p.unmet); n > 0 {
+		p.bottom = "Not met: " + strconv.Itoa(n) + " of the " + strconv.Itoa(len(asked)) + " things that " + name + " has to show. " + p.bottom
+	}
 	for _, q := range points {
 		p.choices = append(p.choices, [3]string{"impact " + q.Impact + ", difficulty " + q.Difficulty + ", " + q.ID + ": " + cut(q.Point, lineMost) + " To " + placeName(q), "settle it before this gate",
 			cmp.Or(q.Fix, "it does not stop the pass")})
@@ -123,6 +132,14 @@ func (p page) scrubbed(x sio.IO) (page, error) {
 		}
 	}
 	return p, err
+}
+
+// chapterThings counts what the chapter has to show and does not.
+func chapterThings(n int) string {
+	if n == 1 {
+		return "the chapter has to show this"
+	}
+	return "the chapter has to show these " + strconv.Itoa(n) + " things"
 }
 
 // fixesSay says how many fixes the reviewers list, and names the first.
@@ -167,7 +184,7 @@ var (
 )
 
 // forPerson gives a sentence of an agent as the person can read it: a bracket that holds only IDs and paths is out, and a path is the name of its
-// page. An ID that is a part of the sentence stays, for without it the sentence breaks.
+// file and of its folder. An ID that is a part of the sentence stays, for without it the sentence breaks.
 func forPerson(text string) string {
 	text = linkForm.ReplaceAllString(strings.ReplaceAll(text, "`", ""), "$1")
 	text = inBraces.ReplaceAllStringFunc(text, func(b string) string {
@@ -181,7 +198,10 @@ func forPerson(text string) string {
 	words := strings.Fields(oldName.ReplaceAllString(strings.TrimSpace(text), ""))
 	for i, w := range words {
 		if m := aPath.FindStringSubmatch(w); m != nil {
-			name, _, _ := strings.Cut(path.Base(m[1]), ".")
+			name, _, _ := strings.Cut(path.Base(m[1]), ":")
+			if folder := path.Base(path.Dir(m[1])); folder != "." && !strings.HasSuffix(m[1], "/") {
+				name += " in " + folder
+			}
 			words[i] = strings.Replace(w, m[1], cmp.Or(name, m[2]), 1)
 		}
 	}
@@ -255,7 +275,11 @@ const backlogAsk = "Keep it backlogged, or work on it: "
 
 // opening gives the short text, which the person reads first, and in a chat alone.
 func (p page) opening() string {
-	out := "**What it is.** " + p.is + "\n\n**What changes for you.**\n\n- " + strings.Join(p.changes, "\n- ") + "\n\n**What you decide.** " + p.decide +
+	out := ""
+	if len(p.unmet) > 0 { // before all else: a yes over a thing that they were not told is what the gate is there to stop
+		out = "**Not met.** " + upper(chapterThings(len(p.unmet))) + ", and got no clear yes from the reviewers:\n\n- " + strings.Join(p.unmet, "\n- ") + "\n\n"
+	}
+	out += "**What it is.** " + p.is + "\n\n**What changes for you.**\n\n- " + strings.Join(p.changes, "\n- ") + "\n\n**What you decide.** " + p.decide +
 		"\n\n**What stays open.** " + p.open
 	if len(p.asks) > 0 {
 		out += "\n\n**In the backlog.** Keep each backlogged, or work on it?\n"
