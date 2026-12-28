@@ -50,7 +50,7 @@ func gates(t *testing.T, open map[string]string, flow bool) (x sio.IO, write fun
 	write(fivesteps.Path, twoGates)
 	paths := []string{fivesteps.Path}
 	if flow {
-		write(".flow/flow.html", "the flow tool, whose merge says SE-Blessed-By: person")
+		write(".flow/flow.html", "the flow tool, whose merge says SE-Blessed-By: person, and which leaves SE-Failed on the branch")
 		if err := x.VCS.AddRemote("origin", "https://github.com/o/r.git"); err != nil {
 			t.Fatal(err)
 		}
@@ -514,12 +514,13 @@ func TestNoAgentSaysAWordForThePerson(t *testing.T) {
 // Where no issue can carry the yes, SE says why, gives the text for the chat, and names no hand-in. The person passes the gate in a
 // terminal of their own. Where an issue carries it, that terminal passes nothing.
 func TestWhereNoIssueCarriesTheYes(t *testing.T) {
-	const newTool = "it says SE-Blessed-By"
+	const newTool = "it says SE-Blessed-By and SE-Failed"
 	for name, c := range map[string]struct{ tool, origin, why string }{
 		"no flow tool":       {"", "https://github.com/o/r.git", "no flow tool"},
 		"no remote":          {newTool, "", "origin of this project is not on GitHub"},
 		"another host":       {newTool, "https://git.corp.example/o/r.git", "origin of this project is not on GitHub"},
 		"an old flow tool":   {"it says SE-Blessed", "git@github.com:o/r.git", "too old"},
+		"a no is not seen":   {"it says SE-Blessed-By", "git@github.com:o/r.git", "it does not say when you send a gate back"},
 		"an issue does this": {newTool, "ssh://git@github.com/o/r.git", ""},
 	} {
 		x, write := gates(t, nil, false)

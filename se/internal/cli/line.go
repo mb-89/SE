@@ -32,6 +32,8 @@ type Line struct {
 	Starter func() string
 	// Here gives the requests that this process answers itself, by name.
 	Here map[string]Here
+	// First gives what this process does before the hub gets a request, by name, and the lines that it says. nil: nothing.
+	First map[string]func() []string
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Clock times the progress reports of a hub call (RG1.5), and the age of Q in se status. nil: neither.
@@ -131,6 +133,11 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	proof, err := l.proof(t, in, stderr)
 	if err != nil {
 		return refuse(stderr, err), true
+	}
+	if first := l.First[t.Request]; first != nil {
+		for _, s := range first() {
+			fmt.Fprintln(stderr, "se: "+s)
+		}
 	}
 	var caller sio.Caller
 	if l.Caller != nil {

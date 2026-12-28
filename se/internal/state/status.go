@@ -35,6 +35,7 @@ type Status struct {
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
 	HandIn    []string            // the gates whose report is ready for the person
+	Failed    string              // what stands on the gates to which the person said failed, as a line
 	ToFix     []string            // the gates that passed once their listed fixes are made, each on a line with the fixes that are left
 	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
 	Blessed   map[string]wstate.Bless
@@ -71,6 +72,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		st.Next = &st.Model[i]
 	}
 	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate, st.On = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate, ws.Provisional
+	st.Failed = ws.FailedLine(workSteps(model))
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
@@ -257,6 +259,9 @@ func (st Status) Lines() []string {
 		if ids := st.StandsOn(g); len(ids) > 0 {
 			lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
 		}
+	}
+	if st.Failed != "" {
+		lines = append(lines, st.Failed)
 	}
 	lines = append(lines, st.ToFix...)
 	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for

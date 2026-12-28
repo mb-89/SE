@@ -30,6 +30,8 @@ const (
 	TrailerBlessedBy = "SE-Blessed-By"
 	// TrailerFailed says that the person gave the gate the word failed: "<name> <time>". Who gave it stands in TrailerBlessedBy.
 	TrailerFailed = "SE-Failed"
+	// TrailerSaid is what the person wrote with the word failed, on one line.
+	TrailerSaid = "SE-Said"
 )
 
 // The words of TrailerBlessedBy that count for a gate: the person pressed or answered themselves, or SE found the words that they

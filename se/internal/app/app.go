@@ -62,7 +62,15 @@ func commands() map[string]command {
 		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
-			return placesWarned(x, state.State(x, args, checks.Critical(x)))
+			news, unseen := sentBack(x)
+			a := placesWarned(x, state.State(x, args, checks.Critical(x)))
+			if a.Kind == cli.Done && len(news) > 0 && len(args) == 0 {
+				a.Result = strings.Join(append(news, a.Result), "\n")
+			}
+			if unseen != nil {
+				a = a.Warn(unseen.Cause, unseen.Remedy)
+			}
+			return a
 		},
 		"check":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"config":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
@@ -257,7 +265,7 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	if err != nil {
 		return cli.Line{}, err
 	}
-	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"),
+	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"), First: looks(x),
 		Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
 		l.Caller = x.Caller

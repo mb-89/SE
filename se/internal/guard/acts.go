@@ -213,7 +213,7 @@ func records() map[string]string {
 	const some = "the command of SE that does the act writes it"
 	return map[string]string{"SE-Step": step, "SE-Output": step, "SE-Inputs": step, "SE-Tests": step, "SE-Version": step, "SE-Review": step,
 		"SE-Fits": fits, "SE-Fits-By": fits, "SE-Fits-Issue": fits, "SE-Looks-From": some, "SE-Setting": set, "SE-Chat-Setting": set, "SE-Reason": some,
-		"SE-Blessed": person, "SE-Blessed-By": person, "SE-Failed": person, "SE-Push-Dev": "se push writes it", "SE-Record": some, "SE-Issue": some}
+		"SE-Blessed": person, "SE-Blessed-By": person, "SE-Failed": person, "SE-Said": person, "SE-Push-Dev": "se push writes it", "SE-Record": some, "SE-Issue": some}
 }
 
 const (

@@ -35,6 +35,8 @@ type Server struct {
 	Tools *resolve.Registry
 	// Here gives the requests that this process answers itself, by name: they need the session's folder or chat.
 	Here map[string]cli.Here
+	// First gives what this process does before the hub gets a request, by name, and the lines that it says. nil: nothing.
+	First map[string]func() []string
 	// Hub is the machine's hub. nil: this run has none.
 	Hub sio.Hub
 	// Of gives the hub for a request, or why there is none: in a folder above projects a setting is one of a project there.
@@ -179,6 +181,9 @@ func (s Server) call(t resolve.Tool, given map[string]any, report func(time.Dura
 	p, err := s.Hub.Port(Instance)
 	if err != nil {
 		return result(cli.RefusedLine(err), true)
+	}
+	if first := s.First[t.Request]; first != nil {
+		lines = append(lines, first()...)
 	}
 	var ms []msg.Message
 	err = resolve.Progress(s.Clock, report, func() (err error) {

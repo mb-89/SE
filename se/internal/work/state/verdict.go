@@ -55,8 +55,13 @@ type Bless struct {
 }
 
 // BlessIn gives the bless that the mark c records; false for none.
-func BlessIn(c sio.Commit) (Bless, bool) {
-	by := strings.TrimSpace(c.Trailers.Get(vc.TrailerBlessed))
+func BlessIn(c sio.Commit) (Bless, bool) { return wordIn(c, vc.TrailerBlessed) }
+
+// FailIn gives the word failed that the mark c records, in the form of a bless; false for none.
+func FailIn(c sio.Commit) (Bless, bool) { return wordIn(c, vc.TrailerFailed) }
+
+func wordIn(c sio.Commit, key string) (Bless, bool) {
+	by := strings.TrimSpace(c.Trailers.Get(key))
 	if by == "" {
 		return Bless{}, false
 	}
@@ -73,8 +78,28 @@ func BlessIn(c sio.Commit) (Bless, bool) {
 // flow tool, which does not say it, passes none by mistake.
 func (b Bless) Own() bool { return b.Word == vc.ByPerson || b.Word == vc.ByWords }
 
-// Fails says whether the mark c records that the person said failed.
-func Fails(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerFailed) != "" }
+// Fails says whether the mark c records that the person themselves said failed.
+func Fails(c sio.Commit) bool { b, ok := FailIn(c); return ok && b.Own() }
+
+// overruled says whether an older mark has the other word of the person for the same report, given later than that of c. A merge can bring an
+// older word in after a newer one, and the later one counts.
+func overruled(c sio.Commit, older []sio.Commit, ids map[string]string) (sio.Commit, bool) {
+	of := func(m sio.Commit) (Bless, bool) {
+		if b, ok := FailIn(m); ok {
+			return b, b.Own()
+		}
+		b, ok := BlessIn(m)
+		return b, ok && b.Own()
+	}
+	mine, _ := of(c)
+	for _, m := range older {
+		if w, ok := of(m); ok && Fails(m) != Fails(c) && ids[m.Trailers.Get(vc.TrailerStep)] == ids[c.Trailers.Get(vc.TrailerStep)] &&
+			m.Trailers.Get(vc.TrailerOutput) == c.Trailers.Get(vc.TrailerOutput) && w.At.After(mine.At) {
+			return m, true
+		}
+	}
+	return sio.Commit{}, false
+}
 
 // Point is an open point of a report: it is carried, with where, and does not stop the pass.
 type Point struct{ ID, Point, Impact, Difficulty, Fix, Where string }
@@ -295,6 +320,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
 		since := ""                             // the checkpoint whose word a newer one carries on
 		var b Bless
+		wrote := ""                                   // with the word failed
 		blessed, noted, failed := false, false, false // noted: a bless that is not the person's own
 		for i, c := range marks {
 			id := ids[c.Trailers.Get(vc.TrailerStep)]
@@ -305,12 +331,17 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 				continue
 			}
 			since = ""
+			if b, ok := BlessIn(c); id == s.ID && (Fails(c) || ok && b.Own()) {
+				if later, ok := overruled(c, marks[i+1:], ids); ok {
+					c = later
+				}
+			}
 			said, ok := BlessIn(c)
 			if ok = ok && id == s.ID; ok && !said.Own() {
 				ok, noted = false, newer == "" && !carried
 			}
 			if id == s.ID && Fails(c) {
-				newer, failed = id, true
+				newer, failed, wrote = id, true, c.Trailers.Get(vc.TrailerSaid)
 				break
 			}
 			if !ok && again(c, marks[i+1:], ids) {
@@ -339,9 +370,13 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		case blessed:
 			st.Blessed[s.ID] = b
 		case failed:
+			st.Failed = append(st.Failed, s.ID)
 			st.Waits[s.ID] = SaysFailed
+			if wrote != "" {
+				st.Waits[s.ID] += `; they wrote: "` + wrote + `"`
+			}
 			for _, in := range s.Inputs {
-				st.Waits[in] = s.ID + ": " + SaysFailed
+				st.Waits[in] = s.ID + ": " + st.Waits[s.ID]
 			}
 		case newer != s.ID && review != "": // it was passed before
 			st.Waits[s.ID] = review

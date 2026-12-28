@@ -74,7 +74,7 @@ func Next(st state.States, steps []state.Step) Answer {
 	if st.Next == "" {
 		return Answer{Done: true}
 	}
-	a.Next, a.Reason, a.Marks = st.Next, reason(st, st.Next), state.ProvisionalLine(st.HandIn, st.Next)
+	a.Next, a.Reason, a.Marks = st.Next, reason(st, st.Next), strings.Trim(state.ProvisionalLine(st.HandIn, st.Next)+"\n"+st.FailedLine(steps), "\n")
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
 		if s.ID == st.Next && st.Waits[s.ID] == "" {

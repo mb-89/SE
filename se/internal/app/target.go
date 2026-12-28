@@ -22,6 +22,22 @@ import (
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
+	news, unseen := []string(nil), (*cli.Note)(nil)
+	if _, prepares := gateOf(model, s); len(args) == 0 && (s.Gate || prepares) { // the person may have sent the gate back since
+		news, unseen = sentBack(x)
+	}
+	a := runStep(x, s, model, args, t)
+	if len(news) > 0 && a.Kind == cli.Done {
+		a.Result = strings.Join(append(news, a.Result), "\n")
+	}
+	if unseen != nil {
+		a = a.Warn(unseen.Cause, unseen.Remedy)
+	}
+	return a
+}
+
+// runStep is target after SE looked at the issue of a gate that waits.
+func runStep(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
 	if len(args) > 0 {
 		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no arguments", "se "+s.ID)
 	}

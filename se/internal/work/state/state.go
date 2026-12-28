@@ -89,6 +89,7 @@ type States struct {
 	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]Bless  // the bless that counts for each gate
 	HandIn    []string          // the gates whose report is ready for the person
+	Failed    []string          // the gates to which the person said failed, with no new preparation since
 	// Provisional gives for each step that is done, and for the next one, the gates that it stands on and that wait for the person. It is
 	// derived like all else, so it goes with their yes.
 	Provisional map[string][]string
@@ -391,6 +392,24 @@ func ProvisionalLine(handIn []string, next string) string {
 		it = strings.Join(ids, ", ") + " wait"
 	}
 	return "on a provisional gate: " + it + " for the verdict of the person; se " + ids[0] + " says how"
+}
+
+// FailedLine is the mark of work that is done behind the gates to which the person said failed, on one line; "" for none.
+func (st States) FailedLine(steps []Step) string {
+	var out []string
+	for _, g := range st.Failed {
+		behind := map[string]bool{g: true}
+		var ids []string
+		for _, s := range steps {
+			if behind[s.ID] = behind[s.ID] || slices.ContainsFunc(s.Inputs, func(in string) bool { return behind[in] }); behind[s.ID] && s.ID != g && slices.Contains(st.Done, s.ID) {
+				ids = append(ids, s.ID)
+			}
+		}
+		if len(ids) > 0 {
+			out = append(out, "on the failed "+g+" stand: "+strings.Join(ids, ", "))
+		}
+	}
+	return strings.Join(out, "; ")
 }
 
 // StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.
