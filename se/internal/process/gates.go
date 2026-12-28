@@ -162,7 +162,7 @@ func (b Brief) Text() string {
 	if len(b.Asks) > 0 {
 		lines = append(append(lines, "", "SE takes the report only with all of this:"), b.Asks...)
 	}
-	end := "Write the report into " + b.Report + ", and change nothing else."
+	end := "Write the report into " + b.Report + ", as one page such as report.md, and change nothing else."
 	if b.Last {
 		end = "Write the report into " + b.Report + ", in place of the last one, and change nothing else."
 	}
@@ -170,7 +170,7 @@ func (b Brief) Text() string {
 		end = "Keep the last report in " + b.Report + ", add the heading \"" + b.Part + "\" with your findings on the change alone, write the line \"Verdict:\" anew, and change nothing else."
 	}
 	if b.Since == "" && b.Read != "" {
-		end += " Begin it with the line \"Read: " + b.Read + "\": that is the text you got."
+		end += " Begin it with the line \"Read: " + b.Read + "\", which says what text you got, and then the line \"In short:\"."
 	}
 	return strings.Join(append(lines, "", end), "\n")
 }
@@ -184,7 +184,7 @@ func quoted(text string) string {
 }
 
 // DeltaNote is the note of the method for the review of a change alone.
-const DeltaNote = "review of a change"
+const DeltaNote = "small review of a change" // after the rounds in each list, which has the notes by their names
 
 // ForChange cuts the brief to a change since the commit since: the files paths, and the note of the method for it.
 func (b Brief) ForChange(since, part string, paths []string, changed []Changed) Brief {

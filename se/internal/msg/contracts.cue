@@ -160,7 +160,7 @@ package msg
 	proposal:    #Text                     @go(,type=string)       // what is done on a yes
 	criticality: "high" | "medium" | "low"
 	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
-	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$" @go(,type=string)
+	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person|now)$" @go(,type=string)
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
@@ -282,7 +282,7 @@ package msg
 		if kind == "gate" {state?: "not ready" | "open" | "passed"}
 		// A gate that passed has no point without a place to go (PS2.12).
 		state?: _
-		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person"}]}
+		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person" & !="now"}]}
 	}
 	trace:   #Trace
 	result:  #Result

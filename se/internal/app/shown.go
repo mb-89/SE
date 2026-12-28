@@ -3,7 +3,6 @@ package app
 import (
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 
 	"se/internal/cli"
@@ -21,12 +20,12 @@ import (
 
 // The length of the short text of a step.
 const (
-	shortMost = 8
-	shortLine = 160
+	shortMost = 4
+	shortLine = 110
 )
 
-// shortOf gives what the step says, in a few lines: the first lines below each heading that it must have, and its items. At a real choice it
-// gives more of each part, for the person has to see what there is to choose from.
+// shortOf gives what the step says, in a few lines: the first lines below each heading that it must have, and its items. Each part
+// comes once before one comes a second time. The person reads it on a phone, so the rest stays in the file.
 func shortOf(x sio.IO, s state.Step) ([]string, error) {
 	text, err := outputOf(x, s)
 	if err != nil {
@@ -38,31 +37,29 @@ func shortOf(x sio.IO, s state.Step) ([]string, error) {
 	if l := skippedLine.FindString(text); l != "" {
 		return []string{"The agent wants to leave this step out. " + cut(l, shortLine)}, nil
 	}
-	each, most, long := 1, shortMost, shortLine
-	if s.End == process.EndChoice {
-		each, most, long = 4, 2*shortMost, 2*shortLine
-	}
 	var out []string
 	add := func(l string) {
-		if l = cut(strings.ReplaceAll(l, "<", "&lt;"), long); !slices.Contains(out, l) {
+		if l = cut(strings.ReplaceAll(forPerson(l), "<", "&lt;"), shortLine); !slices.Contains(out, l) {
 			out = append(out, l)
 		}
 	}
-	for _, h := range s.Holds {
-		for _, sec := range h.Sections {
-			if body, ok := wstate.Section(text, sec.Name); ok {
-				for i, l := range sentences(body) {
-					if i < each {
-						add(sec.Name + ": " + l)
+	for n := range shortMost {
+		for _, h := range s.Holds {
+			for _, sec := range h.Sections {
+				if body, ok := wstate.Section(text, sec.Name); ok {
+					if ls := sentences(body); n < len(ls) {
+						add(sec.Name + ": " + itemName.ReplaceAllString(ls[n], ""))
 					}
 				}
 			}
 		}
+	}
+	for _, h := range s.Holds {
 		if h.Items != nil {
 			item := regexp.MustCompile(`^` + regexp.QuoteMeta(h.Items.Prefix) + `[0-9]+\b`)
 			for _, l := range sentences(text) {
 				if item.MatchString(l) {
-					add(l)
+					add(itemName.ReplaceAllString(l, ""))
 				}
 			}
 		}
@@ -72,10 +69,7 @@ func shortOf(x sio.IO, s state.Step) ([]string, error) {
 			add(ls[0])
 		}
 	}
-	if left := len(out) - most; left > 0 {
-		out = append(out[:most], strconv.Itoa(left)+" more in "+state.Places(s)+".")
-	}
-	return out, nil
+	return out[:min(len(out), shortMost)], nil
 }
 
 var (
@@ -146,8 +140,8 @@ func shownText(x sio.IO, s state.Step) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return "**" + s.Label() + "**" + state.Written + "\n\n- " + strings.Join(short, "\n- ") +
-		"\n\n" + state.SeenMark(s, mark), nil
+	return "**" + called(s) + "**" + state.Written + "\n\n- " + strings.Join(short, "\n- ") +
+		"\n\nAll the rest is in " + state.Places(s) + " " + state.SeenMark(s, mark) + ".", nil
 }
 
 // byIssue says whether the gates of the project go to the person as issues. Then a worker of a card has nobody in its chat, and the issue of
@@ -184,9 +178,9 @@ func choose(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 		return fail(err)
 	}
 	opening := choiceOpening(s)
-	text := opening + "\n\n- " + strings.Join(short, "\n- ") + "\n\n**What you decide.** Your yes takes the proposal. Say what you want instead when it is not right. The whole text is in " + state.Places(s) + "."
+	text := opening + "\n\n- " + strings.Join(short, "\n- ") + "\n\n**What you decide.** Your yes takes the proposal. Say what you want instead when it is not right."
 	if ownTerminal(x, t) {
-		if !t.Confirm(text + "\n\nTake it?") {
+		if !t.Confirm(text + "\n\nAll the rest is in " + state.Places(s) + ".\n\nTake it?") {
 			return cli.Result(s.ID + " stays an open choice; tell the agent what you want instead" + standsOn(x, s.ID))
 		}
 		return state.BlessStep(x, s.ID, vc.ByPerson)
@@ -194,6 +188,11 @@ func choose(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	q := askOf(s, mark)
 	if byIssue(x) {
 		text += "\n\nWith nobody in this chat there is nothing to do: the issue of the gate asks for it too."
+	}
+	if deaf := unheard(x); deaf != "" { // a number would ask for a yes that nobody sees
+		return cli.Result(s.ID+": an open choice of the person. Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+q.typed()+
+			"\n\nGo on with the work meanwhile: what stands on it is provisional until their yes.").
+			Warn("only the person says yes to "+s.ID+", and a yes in this chat is not seen: "+deaf, "the person types se "+s.ID+" in a terminal of their own and answers y"+state.Caller(x).Below())
 	}
 	yes, doubt := chatYes(x, append([]string{opening}, short...), q)
 	if yes {
@@ -221,7 +220,7 @@ func stepsFor(x sio.IO, st state.Status, g state.Step) (unseen []string, open []
 	}
 	for _, s := range state.ChapterSteps(st.Model, g) {
 		if slices.Contains(st.Unseen, s.ID) && !now[s.ID] {
-			unseen = append(unseen, s.Label())
+			unseen = append(unseen, called(s))
 		}
 		if s.End != process.EndChoice {
 			continue
@@ -237,7 +236,7 @@ func stepsFor(x sio.IO, st state.Status, g state.Step) (unseen []string, open []
 }
 
 func choiceOpening(s state.Step) string {
-	return "**What it is.** " + s.Label() + ": a real choice of yours. An agent made a proposal, and the work goes on with it."
+	return "**What it is.** " + upper(called(s)) + ": a real choice of yours. An agent made a proposal, and the work goes on with it."
 }
 
 // answers takes each yes that the person typed in this chat while the work went on, to an open choice and to a gate that waits, and gives a

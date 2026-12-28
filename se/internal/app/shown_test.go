@@ -38,6 +38,7 @@ func TestTheStepsOfAChapterAreShown(t *testing.T) {
 	write(fivesteps.Path, shownSteps)
 	x.Env["SE_CHAT"] = "c1"
 	h := harness.NewFake(nil)
+	h.Chats["c1"] = []string{} // the record is there
 	x.Harness = h
 	shown := func(step string, texts ...string) string {
 		t.Helper()
@@ -47,7 +48,7 @@ func TestTheStepsOfAChapterAreShown(t *testing.T) {
 				t.Fatalf("se %s: %d %q; no %q in %q", step, code, errs, w, out)
 			}
 		}
-		return out[strings.Index(out, "**"+step):]
+		return out[strings.Index(out, "word for word, and go on without waiting:")+len("word for word, and go on without waiting:"):]
 	}
 	unseen := func(when string, want ...string) {
 		t.Helper()
@@ -56,7 +57,7 @@ func TestTheStepsOfAChapterAreShown(t *testing.T) {
 		}
 	}
 	write("ch2/a/a.md", "# Stories\n\n- S1: Rae rides at dusk, and the light turns on.\n- S2: Rae parks, and it turns off.\n")
-	one := shown("2.1", "**2.1 User stories** is written. Nothing waits for you", "- S1: Rae rides at dusk, and the light turns on.\n- S2: Rae parks")
+	one := shown("2.1", "**User stories** is written. Nothing waits for you", "- Rae rides at dusk, and the light turns on.\n- Rae parks", "All the rest is in ch2/a/ (step 2.1, text ")
 	unseen("nobody wrote", "2.1")
 	h.Chats["c1"] = []string{agentRow("Done.\n\n" + one), personRow("fine, but call her Kim", nil)}
 	write("ch2/b/b.md", "## Outside\n\nThe rider, and the road.\n")
@@ -66,18 +67,18 @@ func TestTheStepsOfAChapterAreShown(t *testing.T) {
 	write("ch2/gate-prep/p.md", "handed over")
 	ends(t, x, "", "2.3", "committed")
 	write("ch2/gate/r.md", review("passed"))
-	ends(t, x, "", "gate-2", "Your yes passes chapter 2. You have not seen 1 step of it yet: 2.2 Context. Nothing else to decide.")
+	ends(t, x, "", "gate-2", "Your yes passes chapter 2. You have not seen 1 step of it yet: Context.\n")
 	unseen("before the yes", "2.2")
 	if _, err := x.VCS.CommitEmpty("the yes", mustBless(t, x, "gate-2")); err != nil {
 		t.Fatal(err)
 	}
 	unseen("the yes to the gate takes them")
-	h.Chats = map[string][]string{} // a step can be shown again
+	h.Chats = map[string][]string{"c1": {}} // a step can be shown again
 
 	write("ch2/a/a.md", "# Stories\n\n- S1: Kim rides at dusk.\n")
-	shown("2.1", "- S1: Kim rides at dusk.")
+	shown("2.1", "- Kim rides at dusk.")
 	unseen("another text", "2.1")
-	again := shown("2.1", "the person did not see it in the chat yet", "- S1: Kim rides at dusk.")
+	again := shown("2.1", "the person did not see it in the chat yet", "- Kim rides at dusk.")
 	h.Chats["c1"] = []string{agentRow("It is done. " + again[strings.Index(again, "(step 2.1"):]), personRow("what is the weather?", nil)}
 	if got := state.SeenInChat(x); len(got) != 0 {
 		t.Errorf("the mark alone shows nothing: %v", got)
@@ -94,6 +95,7 @@ func TestARealChoiceWaitsForNobody(t *testing.T) {
 	write(fivesteps.Path, shownSteps)
 	x.Env["SE_CHAT"] = "c1"
 	h := harness.NewFake(nil)
+	h.Chats["c1"] = []string{} // the record is there
 	x.Harness = h
 	write("ch2/a/a.md", "- S1: Rae rides.\n")
 	ends(t, x, "", "2.1", "committed")
@@ -102,10 +104,13 @@ func TestARealChoiceWaitsForNobody(t *testing.T) {
 	write("ch5/a/a.md", "## Winner\n\nThe sensor beats the switch.\n")
 	_, out, errs := run(x, "", "5.1")
 	yes := regexp.MustCompile(`yes 51\d\d`).FindString(out)
-	if !strings.Contains(out, "**What it is.** 5.1 Pugh matrix: a real choice of yours.") || !strings.Contains(out, "- Winner: The sensor beats the switch.") || yes == "" || !strings.Contains(errs, "only the person says yes to 5.1") {
+	if !strings.Contains(out, "**What it is.** Pugh matrix: a real choice of yours.") || !strings.Contains(out, "- Winner: The sensor beats the switch.") || yes == "" || !strings.Contains(errs, "only the person says yes to 5.1") {
 		t.Fatalf("the choice: %q %q", out, errs)
 	}
-	text := out[strings.Index(out, "**What it is.**") : strings.Index(out, "nothing else.")+len("nothing else.")]
+	text := out[strings.Index(out, "**What it is.**"):regexp.MustCompile(`type: yes \d+`).FindStringIndex(out)[1]]
+	if n := len(strings.Fields(text)); n > 120 {
+		t.Errorf("%d words: %s", n, text)
+	}
 	is := func(when string, open []string, mark string) {
 		t.Helper()
 		st, err := state.ReadStatus(x)
@@ -115,9 +120,9 @@ func TestARealChoiceWaitsForNobody(t *testing.T) {
 	}
 	is("open", []string{"5.1"}, "on an open choice: 5.1 waits for the yes of the person; se 5.1 says how")
 	write("ch5/b/b.md", "the next, on the proposal")
-	ends(t, x, "", "5.2", "**What it is.** 5.2: a real choice of yours.")
+	ends(t, x, "", "5.2", "**What it is.** Step 5.2: a real choice of yours.")
 	_, two, _ := run(x, "", "5.2")
-	two = two[strings.Index(two, "**What it is.**") : strings.Index(two, "nothing else.")+len("nothing else.")]
+	two = two[strings.Index(two, "**What it is.**"):regexp.MustCompile(`type: yes \d+`).FindStringIndex(two)[1]]
 	yes2 := regexp.MustCompile(`yes 52\d\d`).FindString(two)
 	is("the work went on", []string{"5.1", "5.2"}, "on 5.1 stand: 5.2")
 	h.Chats["c1"] = []string{agentRow(text), agentRow("I take it myself: " + yes)}
@@ -155,7 +160,7 @@ func TestARealChoiceWaitsForNobody(t *testing.T) {
 	ends(t, x, "", "5.7", "committed")
 	write("ch5/gate/r.md", review("passed"))
 	_, out, _ = run(x, "", "gate-5")
-	for _, w := range []string{"It also takes what an agent chose for you: 5.2.", "- 5.2: the next, on the proposal.", "- Choice 5.1 Pugh matrix: yes, by the person in the chat, ", "- Choice 5.2: still open"} {
+	for _, w := range []string{"It also takes what an agent chose for you: step 5.2.", "the open choice 5.2: the next, on the proposal."} {
 		if !strings.Contains(out, w) {
 			t.Errorf("the text of the gate lacks %q:\n%s", w, out)
 		}
@@ -165,7 +170,7 @@ func TestARealChoiceWaitsForNobody(t *testing.T) {
 	}
 	is("the yes to the gate takes the rest", nil, "")
 	write("ch5/a/a.md", "## Winner\n\nThe switch, after all.\n")
-	if _, out, _ = run(x, "", "5.1"); strings.Contains(out, "type: "+yes+".") || !strings.Contains(out, "The switch, after all.") {
+	if _, out, _ = run(x, "", "5.1"); strings.Contains(out, "type: "+yes) || !strings.Contains(out, "The switch, after all.") {
 		t.Errorf("another proposal: %q", out)
 	}
 	is("another proposal", []string{"5.1"}, "on an open choice: 5.1 waits")

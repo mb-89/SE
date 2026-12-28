@@ -40,6 +40,7 @@ func TestTheYesInTheChatPassesAGate(t *testing.T) {
 		overTheGate(t, x, write)
 		x.Env["SE_CHAT"] = "c1"
 		h := harness.NewFake(nil)
+		h.Chats["c1"] = []string{} // the record is there
 		x.Harness = h
 		gate = func() (string, string) {
 			_, out, errs := run(x, "", "gate-5")
@@ -53,7 +54,7 @@ func TestTheYesInTheChatPassesAGate(t *testing.T) {
 			return st.Gate["gate-5"], out + errs
 		}
 		_, out := gate()
-		text = out[strings.Index(out, "**What it is.**") : strings.Index(out, "nothing else.")+len("nothing else.")]
+		text = out[strings.Index(out, "**What it is.**"):regexp.MustCompile(`type: yes \d+`).FindStringIndex(out)[1]]
 		yes = regexp.MustCompile(`yes 5\d\d`).FindString(text)
 		again = func() (string, string) {
 			write("ch5/a/a.md", "another text")
@@ -92,7 +93,7 @@ func TestTheYesInTheChatPassesAGate(t *testing.T) {
 		}, "open", "your message left out a part of what their yes takes"},
 		"no answer":          {func(text, _ string) []string { return []string{agentRow(text)} }, "open", "only the person passes gate-5; remedy"},
 		"no question":        {func(_, yes string) []string { return []string{personRow(yes, nil)} }, "open", "no message of yours in this chat has the text of the gate"},
-		"a part of the text": {func(text, yes string) []string { return []string{agentRow(text[len(text)-90:]), personRow(yes, nil)} }, "open", "no message of yours in this chat has the text of the gate"},
+		"a part of the text": {func(text, yes string) []string { return []string{agentRow(text[len(text)-40:]), personRow(yes, nil)} }, "open", "no message of yours in this chat has the text of the gate"},
 		"a yes alone":        {func(text, _ string) []string { return []string{agentRow(text), personRow("yes", nil)} }, "open", "only the person passes gate-5; remedy"},
 		"another number": {func(text, _ string) []string {
 			return []string{agentRow(text), personRow("yes 9", nil), personRow("yes 09", nil)}
@@ -132,7 +133,7 @@ func TestTheYesInTheChatPassesAGate(t *testing.T) {
 	if got, out := gate(); got != "passed" {
 		t.Fatalf("the first yes: %s", out)
 	}
-	if got, out := again(); got != "open" || strings.Contains(out, "type: "+yes+".") {
+	if got, out := again(); got != "open" || strings.Contains(out, "type: "+yes) {
 		t.Errorf("the old yes and a new text: %s, %s", got, out)
 	}
 }

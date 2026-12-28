@@ -286,7 +286,11 @@ func Places(s Step) string {
 func HoldLines(s Step) []string {
 	var out []string
 	for _, h := range s.Holds {
-		out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
+		if h.Verdict { // a review has much to hold
+			out = append(out, "  "+h.In+" must have:\n  - "+strings.Join(wstate.AsksEach(h), "\n  - "))
+		} else {
+			out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
+		}
 		switch h.Tests {
 		case "fail":
 			out = append(out, "  se "+s.ID+" runs the test command; the tests must fail now, as the code is not there")

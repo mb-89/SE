@@ -309,6 +309,11 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 			return cli.Fail(errid.StateRead, "cannot read what "+s.ID+" stands on ("+err.Error()+")", "se "+s.ID+" again")
 		}
 		q := askOf(s, mark)
+		if deaf := unheard(x); deaf != "" { // a number would ask for a yes that nobody sees
+			return cli.Result(s.ID+": ready for the person; "+none+". Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+q.typed()+"\n\n"+
+				p.forAgent()+toIssues(p.points)+"The work goes on behind this gate, and what stands on it is provisional until their yes.").
+				Warn("only the person passes "+s.ID+", and a yes in this chat is not seen: "+deaf, fmt.Sprintf("the person types se %s in a terminal of their own and answers y", s.ID)+state.Caller(x).Below())
+		}
 		text += "\n\n" + q.line()
 		yes, doubt := chatYes(x, p.needs, q)
 		if yes {
@@ -317,11 +322,11 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 		if doubt != "" {
 			doubt = ": " + doubt
 		}
-		return cli.Result(s.ID+": ready for the person; "+none+". Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+toIssues(p.points)+
+		return cli.Result(s.ID+": ready for the person; "+none+". Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+p.forAgent()+toIssues(p.points)+
 			"After their answer run se "+s.ID+" again: SE looks for it in the chat itself. The work goes on behind this gate, and what stands on it is provisional until their yes.").
 			Warn("only the person passes "+s.ID+doubt, fmt.Sprintf("the person types yes %s in the chat, or se %s in a terminal of their own and answers y", q.number, s.ID)+state.Caller(x).Below())
 	}
-	if !t.Confirm(text + "\n\nBless this gate?") {
+	if !t.Confirm(text + "\n\nAll the rest is in " + p.where + "." + strings.Join(append([]string{""}, p.behind...), "\n- ") + "\n\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change" + standsOn(x, s.ID))
 	}
 	return state.BlessStep(x, s.ID, vc.ByPerson)

@@ -165,6 +165,9 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 			if v.Word != Failed && !p.Settled() {
 				to := "name an issue, a later chapter or backlog as its Disposition, or ask the person"
+				if p.Disposition == "now" {
+					to = "it says now: after the repair take the row out, or let the review say failed"
+				}
 				if p.Disposition == "person" {
 					to = "write a place of your own choice as its Disposition: an issue, a later chapter or backlog; ask the person first where you can. The gate shows them the place"
 				}
@@ -179,12 +182,13 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 }
 
 // pointsSay tells what stands below the heading "Open points" of a review.
-const pointsSay = `what the review leaves open, in the table "| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |" with "Criticality: high", "medium" or "low" in Problem, or the word none`
+const pointsSay = `what the review leaves open, in the table "| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |" with the IDs OP1, OP2 and so on, "Criticality: high", "medium" or "low" in Problem, and where the point goes in Disposition ("now" for a repair, when the review says failed); or the word none`
 
 // Said is what the reviewer says in the line "Verdict:" of a report: the word, who, and the fixes.
 type Said struct {
 	Word, By string
 	Fixes    []string
+	Short    string // what the chapter says, in one or two sentences for the person; "" in a report without the line
 }
 
 // verdictForm is the value of a line "Verdict:".
@@ -216,6 +220,20 @@ func (v Said) Unanswered() []string {
 	return slices.DeleteFunc(slices.Clone(v.Fixes), answered.MatchString)
 }
 
+// notDone begins the reason of a fix that the author did not make.
+const notDone = "Not done:"
+
+// Refused gives the reason of each fix that the author did not make.
+func (v Said) Refused() []string {
+	var out []string
+	for _, f := range v.Fixes {
+		if _, why, ok := strings.Cut(f, notDone); ok {
+			out = append(out, strings.TrimSpace(why))
+		}
+	}
+	return out
+}
+
 // Words gives the verdict for the person, with each fix and what became of it.
 func (v Said) Words() string {
 	return strings.Join(append([]string{v.Word}, v.Fixes...), "; ")
@@ -223,6 +241,12 @@ func (v Said) Words() string {
 
 // LogFixes says how the author logs the fixes of a review. Nobody reviews them again: the person comes next.
 const LogFixes = `write behind each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>"`
+
+// ShortLine begins the line of a report that says to the person what the chapter says.
+const ShortLine = "In short"
+
+// ShortSay says how that line is.
+const ShortSay = `"In short: ..." with one or two sentences for the person: what the chapter says and what they agree to with their yes, in plain words, with no ID and no path`
 
 // SaidIn gives what a report says; no word for one that says nothing.
 func SaidIn(text string) Said { v, _ := proposal(text); return v }
@@ -232,7 +256,7 @@ func proposal(text string) (Said, bool) {
 	if m == nil || len(words(m[2])) == 0 {
 		return Said{}, false
 	}
-	v := Said{Word: strings.ToLower(m[1]), By: m[2]}
+	v := Said{Word: strings.ToLower(m[1]), By: m[2], Short: line(text, ShortLine)}
 	if v.Word == WithFixes {
 		for _, m := range fixLine.FindAllStringSubmatch(text, -1) {
 			v.Fixes = append(v.Fixes, m[1])

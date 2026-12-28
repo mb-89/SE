@@ -20,7 +20,7 @@ import (
 
 // gateAsk is the question of a gate: its number, which begins with the chapter or the step, so that no two of a project share one, and the mark
 // of the evidence.
-type gateAsk struct{ id, chapter, number, mark string }
+type gateAsk struct{ id, chapter, number, mark, where string }
 
 func askOf(s state.Step, evidence string) gateAsk {
 	h := fnv.New32a()
@@ -29,16 +29,37 @@ func askOf(s state.Step, evidence string) gateAsk {
 	if first == "" { // a choice: its number begins with that of the step
 		first = strings.ReplaceAll(s.ID, ".", "")
 	}
-	return gateAsk{s.ID, chapterName(s), first + strconv.Itoa(10+int(h.Sum32()%90)), fmt.Sprintf("%08x", h.Sum32())}
+	return gateAsk{s.ID, called(s), first + strconv.Itoa(10+int(h.Sum32()%90)), fmt.Sprintf("%08x", h.Sum32()), state.Places(s)}
 }
 
-// line is the end of the text for the chat.
+// line is the end of the text for the chat: where the rest is, with the mark of what the yes is for, and the yes.
 func (q gateAsk) line() string {
-	do := "take"
+	return fmt.Sprintf("All the rest is in %s (text %s).\n\n%s, type: yes %s", q.where, q.mark, q.do(), q.number)
+}
+
+// typed is that end for a person whom SE cannot hear in the chat.
+func (q gateAsk) typed() string {
+	return fmt.Sprintf("All the rest is in %s.\n\n%s, open a terminal of your own in the folder of the project, type: se %s, and answer y", q.where, q.do(), q.id)
+}
+
+// do says what the yes does.
+func (q gateAsk) do() string {
 	if gateID.MatchString(q.id) {
-		do = "pass"
+		return "To pass " + q.chapter
 	}
-	return fmt.Sprintf("To %s %s (text %s), type: yes %s. That is your yes to this text and to nothing else.", do, q.chapter, q.mark, q.number)
+	return "To take this proposal"
+}
+
+// unheard says why SE cannot see what the person types in this chat; "" when it can.
+func unheard(x sio.IO) string {
+	chat := x.Harness.Caller(x.Env).Chat
+	if chat == "" {
+		return "SE does not know which chat this is"
+	}
+	if _, err := x.Harness.Transcript(chat); err != nil {
+		return "SE cannot read the record of this chat (" + err.Error() + ")"
+	}
+	return ""
 }
 
 var (
@@ -66,14 +87,14 @@ func chatYes(x sio.IO, needs []string, q gateAsk) (ok bool, doubt string) {
 	}
 	entries, err := x.Harness.Transcript(chat)
 	if err != nil {
-		return false, "SE cannot read the record of this chat (" + err.Error() + "), so a yes in it is not seen"
+		return false, unheard(x)
 	}
 	asked, unasked, other, lacks, next := false, false, false, "", false
 	for _, m := range harness.Messages(entries, chat) {
 		text := plain(m.Text)
 		if m.Who == harness.Agent {
 			before, after, whole := strings.Cut(text, plain(q.line()))
-			if after = strings.TrimSpace(after); whole && (after == "" || strings.HasPrefix(after, "What it is.")) {
+			if after = strings.Trim(after, " ."); whole && (after == "" || strings.HasPrefix(after, "What it is.")) {
 				lacks = ""
 				for _, n := range needs {
 					if !strings.Contains(before, plain(n)) {

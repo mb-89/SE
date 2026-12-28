@@ -115,7 +115,7 @@ func SeenInChat(x sio.IO) []string {
 			from := 0
 			for _, at := range seenForm.FindAllStringSubmatchIndex(m.Text, -1) { // the mark alone shows nothing: its text stands before it
 				id, before := m.Text[at[2]:at[3]], m.Text[from:at[0]]
-				if _, text, ok := strings.Cut(before, Written); ok && strings.Contains(before, id) && len(strings.Fields(text)) > shownLeast {
+				if _, text, ok := strings.Cut(before, Written); ok && len(strings.Fields(text)) > shownLeast {
 					shown = append(shown, id+" "+m.Text[at[4]:at[5]])
 				}
 				from = at[1]
