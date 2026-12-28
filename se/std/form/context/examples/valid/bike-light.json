@@ -1,0 +1,70 @@
+{
+  "title": "Context of the bike light",
+  "system": "Bike light",
+  "outside": [
+    {
+      "name": "Rider",
+      "stories": [
+        "S1",
+        "S2"
+      ]
+    },
+    {
+      "name": "Road users",
+      "stories": [
+        "S1"
+      ]
+    },
+    {
+      "name": "Bike",
+      "stories": [
+        "S1",
+        "S3"
+      ]
+    },
+    {
+      "name": "Daylight",
+      "stories": [
+        "S1"
+      ]
+    },
+    {
+      "name": "USB plug",
+      "stories": [
+        "S2"
+      ]
+    }
+  ],
+  "flows": [
+    {
+      "outside": "Daylight",
+      "way": "in",
+      "what": "brightness"
+    },
+    {
+      "outside": "Bike",
+      "way": "in",
+      "what": "motion"
+    },
+    {
+      "outside": "USB plug",
+      "way": "in",
+      "what": "power"
+    },
+    {
+      "outside": "Road users",
+      "way": "out",
+      "what": "light"
+    },
+    {
+      "outside": "Rider",
+      "way": "out",
+      "what": "low battery"
+    },
+    {
+      "outside": "Rider",
+      "way": "in",
+      "what": "charges it"
+    }
+  ]
+}
