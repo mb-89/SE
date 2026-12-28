@@ -260,3 +260,16 @@ func TestTheAgentKeepsTheScriptOfAResult(t *testing.T) {
 		}
 	}
 }
+
+// The agent takes a newer SE by itself, in one call of its own and between two pieces of work, and the person hears of it.
+func TestTheAgentUpdatesBetweenTwoPiecesOfWork(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"between two pieces of work and never in the middle of one", "run `se update` alone in one call", "Tell the person in one sentence which version you took"} {
+		if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), want) {
+			t.Errorf("the agent file does not say %q", want)
+		}
+	}
+}

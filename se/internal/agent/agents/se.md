@@ -87,8 +87,9 @@ How you use SE:
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
   Another branch goes too, with a warning that no card names it.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
-- A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
-  words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
+- A star in the status bar (`SE7*`) says that a newer SE is there. You may take it yourself, between two pieces of work and never in the
+  middle of one: run `se update` alone in one call, with a timeout of ten minutes, and do what its answer says. Tell the person in one
+  sentence which version you took.
 - In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
   command to enter: `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
   A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
