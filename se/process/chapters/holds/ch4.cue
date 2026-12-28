@@ -7,7 +7,7 @@ uses: {
 		in: "ch4/function-structure/"
 		sections: [
 			{name: "Function structure", says: "functions, typed flows, stores: ({project}'s overall function with its boundary flows); (each flow with its id, name, kind, type and format, unit where it has one, producer and consumers); (each store, for state sits in stores)"},
-			{name: "Function DSM", says: "derived, never drawn by hand"},
+			{name: "Function DSM", says: "derived, never drawn by hand", short: true},
 			{name: "Clusters", says: "each cluster with its functions, one or two levels: (the share of ties inside groups); (modularity Q); (the types crossing groups)"},
 			{name: "Gaps", says: "missing or changed requirements", none: true},
 			{name: "Renames count", says: "functions that only restate one requirement", none: true},
@@ -37,7 +37,7 @@ uses: {
 			labels: [
 				{name: "Owner", says: "who owns it; none for a requirement", short: true, none: true},
 				{name: "Version", says: "its version; none for a requirement", short: true, none: true},
-				{name: "Contract tests", says: "the tests that hold it; none for a requirement, which has its own verification", none: true},
+				{name: "Contract tests", says: "the tests that hold it; none for a requirement, which has its own verification", short: true, none: true},
 			]
 		}
 		skip:  ["Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements."]
@@ -105,7 +105,7 @@ uses: {
 			{name: "The box", says: "rows, options, fixed blocks: (the clusters of 4.1 as rows); (the options of 4.3 as cells); (a cluster with one option is a fixed block, not a row)"},
 			{name: "Excluded pairs", says: "each with its reason (tool or person): (the cross-consistency check: each pair of rows that exchange a flow); (each condition under which a pair fits)", none: true},
 			{name: "Unused options", says: "Options no line uses", none: true},
-			{name: "New RAID assumptions", says: "each by its ID in the RAID register", none: true},
+			{name: "New RAID assumptions", says: "each by its ID in the RAID register", short: true, none: true},
 		]
 		items: {
 			prefix: "CD"
