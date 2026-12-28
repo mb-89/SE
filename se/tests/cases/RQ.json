@@ -198,6 +198,12 @@
    },
    {
     "file": {
+     "path": "process/steps.cue",
+     "text": "// The process of this project: need, shape, the tests red first, the build, the acceptance. It stands here, so the case does not\n// depend on the process that SE brings.\npackage model\n\nuses: {\n\tneed: #Step & {\n\t\tname:         \"Need and checks\"\n\t\towns:         [\"docs/need.md\"]\n\t\trenamed_from: [\"kickoff\"]\n\t\tholds: [{\n\t\t\tin: \"docs/need.md\"\n\t\t\tsections: [\n\t\t\t\t{name: \"Who and why\", says: \"who needs it, what they do today, and what gets better\"},\n\t\t\t\t{name: \"Not in it\", says: \"what the first version leaves out\"},\n\t\t\t]\n\t\t\titems: {\n\t\t\t\tprefix: \"R\"\n\t\t\t\tsays:   \"one thing that it must do\"\n\t\t\t\tlabels: [{name: \"Check\", says: \"what you do and what you must then see, with an example\", example: true}]\n\t\t\t}\n\t\t}]\n\t}\n\tshape: #Step & {\n\t\tname:   \"Shape and parts\"\n\t\tinputs: [\"need\"]\n\t\towns:   [\"docs/shape.md\"]\n\t\tholds: [{\n\t\t\tin: \"docs/shape.md\"\n\t\t\tsections: [\n\t\t\t\t{name: \"Shape\", says: \"how a person uses it (the command, its inputs, its output), the main idea, and why not another way\"},\n\t\t\t\t{name: \"Parts\", says: \"each part with its file (the code in src/, the tests in tests/), what it does, and the R numbers it serves\"},\n\t\t\t]\n\t\t\tlines: [{name: \"Test command\", says: \"the one command that runs all tests from the top folder\"}]\n\t\t\tnames: [{prefix: \"R\", from: \"docs/need.md\"}]\n\t\t}]\n\t}\n\tred: #Step & {\n\t\tname:   \"Tests, red first\"\n\t\tinputs: [\"need\", \"shape\"]\n\t\towns:   [\"tests/\"]\n\t\tholds: [{\n\t\t\tin:      \"tests/\"\n\t\t\tnames:   [{prefix: \"R\", from: \"docs/need.md\"}]\n\t\t\ttests:   \"fail\"\n\t\t\tcommand: \"docs/shape.md\"\n\t\t}]\n\t}\n\tbuild: #Step & {\n\t\tname:   \"Build\"\n\t\tinputs: [\"shape\", \"red\"]\n\t\towns:   #Code\n\t\tholds:  [{in: \"src/\", tests: \"pass\", command: \"docs/shape.md\"}]\n\t}\n\tacceptance: #Step & {\n\t\tname:   \"Acceptance\"\n\t\tinputs: [\"need\", \"build\"]\n\t\towns:   [\"docs/acceptance.md\"]\n\t\tholds: [{\n\t\t\tin: \"docs/acceptance.md\"\n\t\t\titems: {\n\t\t\t\tprefix:  \"R\"\n\t\t\t\tsays:    \"the result of its check, on the real program\"\n\t\t\t\tresults: true\n\t\t\t\tlabels:  [{name: \"Seen\", says: \"the command you ran on real input and what came out\"}]\n\t\t\t}\n\t\t\tnames: [{prefix: \"R\", from: \"docs/need.md\"}]\n\t\t}]\n\t}\n}\n"
+    }
+   },
+   {
+    "file": {
      "path": "go.mod",
      "text": "module demo\n\ngo 1.22\n"
     }
@@ -280,12 +286,13 @@
     "refs/heads/work",
     "HEAD",
     "origin/main",
+    "origin/work",
     ".se",
     "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "note": "Release suite: the real agent on the normal way of work. The steps before the request install SE and fill the cache of Go; they do not count. When the case is slow, the record names the step to repair, and the time never grows (CK5.7).",
+  "note": "Release suite: the real agent on the normal way of work. The sample is past its steps and brings its own process, so only the change is left to do, with each version of SE. The steps before the request install SE and fill the cache of Go; they do not count. When the case is slow, the record names the step to repair, and the time never grows (CK5.7).",
   "suite": true,
   "wave": 3,
   "real_only": true
