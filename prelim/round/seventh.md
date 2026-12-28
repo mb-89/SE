@@ -18,7 +18,7 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 ## RG1.8 Nothing old in the code (2864)
 
-*sent back; built on trial, takes in #2995, 120 words*
+*sent back; built ahead of the yes, takes in #2995, 120 words*
 
 **What it is.** SE has 20 commands that its help does not show. Agents are told that the help shows all.
 
@@ -26,9 +26,9 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 - `se -h` lists 15 of them, such as `se check`. They act as before.
 - `se correct` and `se explain` go; nothing uses them.
-- You said: SE shows a star for a newer version, and updates when you ask. Its requirements now say so. I propose plain words for all that is not reserved for you; there you wanted to think first.
+- You said: SE shows a star for a newer version, and updates when you ask. Its requirements now say so. I propose plain words for all not reserved for you; there you wanted to think first.
 
-**What you decide.** Your yes lets an agent finish it; most is built on trial. It closes "Who updates SE, and what you may simply say". You see the result. Nothing else to decide.
+**What you decide.** It is built on a branch; a no throws that away. Your yes lets an agent finish it and closes "Who updates SE, and what you may simply say". Nothing else to decide.
 
 ## CK3.5 Rules and gates cost less than they save (2915)
 
@@ -46,17 +46,17 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 ## CP1.14 A measurement that did not run is a warning (2917)
 
-*sent back; most built on trial, 119 words*
+*sent back; built ahead of the yes, 120 words*
 
-**What it is.** Some tests of SE measure how much work a command does. Where the tool for it is missing they skip themselves, and nobody hears of it.
+**What it is.** Some tests of SE measure how much work a command does. Without the tool for it they skip themselves, and nobody hears of it.
 
 **What changes for you.**
 
 - SE keeps a warning until the measuring ran. The status bar counts it.
-- A release of SE waits for it, unless you switch the rule off. So the computer that releases needs Linux and one free tool, Valgrind. A push does not wait.
-- The other half of this issue is done: the cockpit shows when a run on the main branch failed.
+- A release of SE waits for it, unless you switch the rule off. So the releasing computer needs Linux and the free tool Valgrind. With it, some changes to SE take a minute more to test.
+- The other half is done: the cockpit shows a failed run on the main branch.
 
-**What you decide.** Most is built on trial. Your yes lets an agent finish it. The result comes to you. Nothing else to decide.
+**What you decide.** It is built on a branch; a no throws that away. Your yes lets an agent finish it. Nothing else to decide.
 
 ## Open questions that no issue asks yet (2986)
 
@@ -149,6 +149,8 @@ The list for the moment when the yes to #3029 is there and its build is in `main
 
 **How it was checked.** Each text beside this page went through the check of both flow tools against the text on GitHub (`check --was`). The new tool (7791d3b) takes all of them. "Needs #3029" means that today's tool refuses the text, because an old point moved to "For the builder".
 
+**The first piece after #3029** is a newer copy of the flow tool in SE: se-flow's `main` at `f0cd592` or later. In `7791d3b`, which #3029 brings, a session can change which commit a yes stands for, also for an ordinary issue, and can write a yes to a result as if the tool had given it. So bring the copy in before a yes to another result is merged. The text of #3029 stays as it is. The copy needs its own issue or update of the tool; none is written yet.
+
 **Three rules for the order:**
 
 1. First take the old links away, then set the new ones. Else two issues wait for each other: #2516 waits for #2515 today, and #2515 is to wait for #2516.
@@ -181,7 +183,7 @@ Hand in from the top to the bottom.
 | #2575 | none | none | none | nothing. Its build needs the tag `se-docs-1` in three repositories (OP6) |
 | #2597 | WQ5.6 Give a fix to a later issue | none | none | nothing |
 | #2601 | WQ7.2 The program stays as you planned it | #2503, #2918 | none | nothing |
-| #2620 | IN1.4 A warning on a system that nobody tested | none | none | nothing |
+| #2620 | IN1.4 A warning on a system that nobody tested | none | none | nothing. Its build goes in after #2524, #2916 and #2903, for the number of its rule |
 | #2819 | HND1 Each agent on SE has your rules from the start | none | none | nothing |
 | #2662 | none | none | none | the new issue from `new-notes-page.md`. Its yes closes #2654 |
 | #2527 | none | none; #2524 stays | none | nothing. No build before the yes to #2985 |
@@ -191,7 +193,7 @@ Hand in from the top to the bottom.
 | #2572 | none | none; #2614 stays | the issue in se-flow that only asks | that issue, written but not built. Its yes covers #2913 |
 | #2593 (backlog) | none | #2512 | none | nothing: its yes only closes it, because the lock is in #3029. Then out of the backlog |
 | #2863 | MOD2 A change in one part of SE stays there | none | #3030 | #3030. Its yes changes an earlier decision of the person (DEC-U46) |
-| #2864 | none | none | none | nothing. Its yes closes #2995 |
+| #2864 | none | none | none | nothing. Its yes closes #2995. The place of its build: below |
 | #2915 | none | none | none | nothing |
 | #2917 | CP1.14 A measurement that did not run is a warning | none | none | nothing |
 | #2986 | none | none | none | nothing. Its yes takes five answers at once |
@@ -215,7 +217,15 @@ These do not need #3029, for today's tool takes them too:
 | #2617 (backlog) | nothing has to be done first: its opening says that at least four other issues do. #2913, one of them, is built with #2572 | set the links to #2614, #2572 and #2913; #2610 stays; the person takes it out of the backlog; hand in. Today's tool takes it |
 | #2568 (backlog) | #2575, and the trial of one chapter in #2985 | take away #2564 and #2516, set #2575; the agent asks in the chat with the page in view; needs #3029 |
 
-**The order of three numbers has to hold:** #2524 goes first and keeps chk-100, then #2916 gets chk-101, then #2903 gets chk-102. The register refuses a gap. #2862 and #2907 may go in at any time.
+**The order of four numbers has to hold:** #2524 goes first and keeps chk-100, then #2916 gets chk-101, then #2903 gets chk-102, then #2620 gets chk-103. Each branch has chk-100 today. The register refuses a gap. If one of the first three gets a no, those behind it move up by one, and their texts too. #2862 and #2907 may go in at any time.
+
+**The place of the build of #2864** (`provisional/2864-now`, `e9e68c053`). It removes files and changes names that six other branches use. So it goes in late, once, and one agent repairs all clashes in that join:
+
+1. First #3030, #2627, the test of a merge (`merge-test-on-package`) and the settings by word (`settings-on-package`, which holds `settings-by-word`).
+2. Then #2864. Its report says for each branch what to take.
+3. Then the build of #2985 (`2985-now`), which takes the new names `OwnSettings`, `WithCalls` and `other`.
+
+#2524 may come before or after it: the one clash is a generated file, `errid/ids_gen.go`, which is made again. A yes to #2985 that comes first turns 2 and 3 around, and costs nothing else. A dry join on 28 December showed the same clashes as the report, and none with #2620, #2903, #2916 and #2917.
 
 ## 4. Not for the person: write the text, do not hand it in
 
@@ -245,7 +255,7 @@ Do not start a worker for these, and claim those of the gates until #2516 has it
 | `prelim/sweep/new-notes-page.md` | notes on a private page (OP4 of #2662) | #2662 closes |
 | `prelim/sweep/new-templates-remote.md` | templates from the repository of a company (OP6 and OP7 of #2744) | #2744 closes |
 | `prelim/sweep/new-BM1.4.md` | the benchmark with the hub off (F55.e) | #2632 closes |
-| `prelim/whose-yes/design.md` in se-flow, `provisional/whose-yes` at `44f7755`, and three rules more | a yes of a session is no press of the person (OP5 of #2516) | the build of #2516; its number goes into the links there |
+| `prelim/whose-yes/design.md` in se-flow, `provisional/whose-yes` at `6c3b6e9` | a yes of a session is no press of the person (OP5 of #2516) | the build of #2516; its number goes into the links there |
 | `prelim/sweep/new-settings-put-back.md` | a safer way to put a changed settings file back (CH6 of #3030) | #3030 closes |
 | none yet, for se-flow | an issue that only asks | #2572 |
 | none yet, for se-flow | a project adds its own text to a role (OP2 of #2819) | nothing waits for it |

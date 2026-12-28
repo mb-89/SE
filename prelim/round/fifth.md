@@ -46,17 +46,17 @@ Only the openings, with the count of words. The whole texts stand beside this pa
 
 ## IN1.4 A warning on a system that nobody tested (2620)
 
-*sent back, 120 words*
+*sent back; built ahead of the yes, 119 words*
 
-**What it is.** SE's tests ran on certain systems only. Today SE knows just the name "linux", so it says nothing on a Linux that nobody tried.
+**What it is.** SE's tests ran on certain systems only. On an untried Linux it says nothing today.
 
 **What changes for you.**
 
-- On a system, or a version of one, that this SE was not tested on, you get one warning in each project. It names the system; your work goes on.
-- At first only Ubuntu 24.04 and 26.04 count as tested. On Windows you get the warning too, until all tests pass there for a release.
-- Whoever prepares a release writes the list by hand. A forgotten line means a warning too many.
+- On a system or version that this SE was not tested on, each project gets one warning: one more in the status bar's count. The start says nothing; the list of findings names the system. Work goes on.
+- At first only Ubuntu 24.04 and 26.04 count as tested. Windows warns too, until all tests pass there.
+- The list is written by hand at each release. A forgotten line means a needless warning.
 
-**What you decide.** Your yes starts the build. The result comes to you. Nothing else to decide.
+**What you decide.** It is built on a branch; a no throws that away. Your yes lets an agent finish it. Nothing else to decide.
 
 ## BM1.3 Fault stop and hub off (2632)
 
