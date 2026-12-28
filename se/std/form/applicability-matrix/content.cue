@@ -2,14 +2,15 @@
 
 import "list"
 
-template: {name: "form/applicability-matrix", version: "1.0.0", ancestry: ["se-std/form"], steps: ["3.1"]}
+template: {name: "form/applicability-matrix", version: "1.1.0", ancestry: ["se-std/form"], steps: ["3.1"]}
 
 ApplicabilityMatrix: {
 	Form
 	matrix!: [_, ...] & [...close({
 		// Which use case or quality?
 		what!: #Text
-		// In which phases does it matter?
+		// In which phases does it matter? 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance,
+		// 7 refurbishment, 8 disposal.
 		phases!: [_, ...] & [...or(_phases)]
 	})]
 	// Which phases does the product not have?
