@@ -56,9 +56,6 @@ uses: {
 			why: [
 				"Each phase and each quality is checked for gaps. A marked cell with no requirement is one.",
 			]
-			skip: [
-				"Skip it for a small tool with one use case, with that as the reason. Then ask the same question in 3.3: which quality matters here?", // not on the board
-			]
 		}
 	}
 	"3.2": #Step & {
@@ -146,9 +143,6 @@ uses: {
 			why: [
 				"A scenario is testable where a bare quality is not.",
 			]
-			skip: [
-				"Skip it when no quality matters beyond \"it works\", with that as the reason.", // not on the board
-			]
 		}
 	}
 	"3.4": #Step & {
@@ -189,9 +183,6 @@ uses: {
 			why: [
 				"An assumption that stands nowhere is found when it breaks.", // not on the board
 				"Each assumption is in the register, and each use case names those it relies on.",
-			]
-			skip: [
-				"Skip it when nothing is taken as true unchecked, with that as the reason. This is rare.", // not on the board
 			]
 		}
 	}

@@ -64,6 +64,9 @@ func partsOf(p, id string, b []byte) []string {
 			out = append(out, r.ID)
 		}
 	}
+	if _, _, state, _, _ := itemHead(b); state == draft {
+		return nil
+	}
 	facets := func(id, text string) {
 		if id == "" {
 			return

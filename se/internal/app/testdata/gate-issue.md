@@ -18,9 +18,9 @@ estimate_min: 15
 
 **What changes for you.**
 
-- What stays open and matters most (medium): The colour of the case. It goes to the backlog.
-- 1 more point below.
+- What stays open and matters most (medium): The colour of the case. It goes to the backlog. 1 more point below.
 - 1 text changed after the review, and no fix names it. Nobody reviewed that.
+- The review says nothing of 1 of the 3 things that this chapter has to show.
 
 **What you decide.** Your yes passes chapter 5. One question on the backlog is below.
 
@@ -35,6 +35,9 @@ Outcome: chapter 5 is passed.
 
 - Verdict: passed with fixes, by the reviewer
 - Fix: name the unit of the light. Done: a.md:1
+- Each risk is in the register (RAID): yes, two risks (shown by: [the register](../a/a.md))
+- The light has a unit: no, it says 5 (shown by: see a.md)
+- Every step has its outputs: the review says nothing of it
 - The light is late at dusk, impact L, difficulty L: say so in the text.
 - The review.
 - OP1, medium: this

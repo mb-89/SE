@@ -50,6 +50,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
+	case len(st.Changed[s.ID]) > 0 && s.Gate && committed(x, s): // a merge brought the report of another branch: a new review is due
 	case len(st.Changed[s.ID]) > 0:
 		if a := tooEarly(x, st, s, model); a != nil {
 			return *a
@@ -69,11 +70,25 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
 			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
 		}
-		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
+		if cause, remedy := unanswered(x, s, model); cause != "" && a.Kind == cli.Done {
+			a = a.Warn(cause, remedy)
+		}
+		if s.Gate && a.Kind == cli.Done {
+			if text, err := outputOf(x, s); err == nil {
+				if older, err := state.ReadOlder(x, s, text); err == nil && older {
+					a = a.Warn("the report of "+s.ID+" is on an older text: the chapter changed after the reviewer read it", "let a fresh reviewer read it: se "+s.ID+" gives the task; or go on, and the text for the person says so")
+				}
+			}
+		}
+		now, err := state.ReadStatus(x)
+		if a.Kind == cli.Done && err == nil && slices.Contains(now.HandIn, s.ID) {
 			v := handIn(x, s, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
 			return v
+		}
+		if err == nil && now.Gate[s.ID] == wstate.GatePassed && a.Kind == cli.Done && len(late) > 0 {
+			a.Result += "\n" + s.ID + ": the yes of the person stands: a second agent read the change alone and says " + said(x, s)
 		}
 		if twice, err := state.FailedTwice(x, s); s.Gate && a.Kind == cli.Done && err == nil && twice {
 			a = a.Warn("two reviews of "+s.ID+" in a row say failed", "stop and ask the person in the chat: repair it once more, or let them see it as it is with se "+s.ID+" "+state.AsItIsFlag)
@@ -122,6 +137,12 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	return cli.Result(strings.Join(slices.Insert(lines, 1, s.Do()[1:]...), "\n"))
 }
 
+// committed says whether the output of the step is in the last commit as it is now.
+func committed(x sio.IO, s state.Step) bool {
+	untracked, changed, err := x.VCS.Uncommitted()
+	return err == nil && !slices.ContainsFunc(append(untracked, changed...), func(p string) bool { return wstate.OwnerOf(s.Owns, p) != "" })
+}
+
 // changedOf gives the steps of the chapter of the gate s, and its preparation, that are not as the gate read them. A failed review holds
 // its preparation open by itself, so its own state says nothing.
 func changedOf(st state.Status, s state.Step, model []state.Step) []string {
@@ -137,6 +158,12 @@ func changedOf(st state.Status, s state.Step, model []state.Step) []string {
 		}
 	}
 	return out
+}
+
+// said gives the word of the report of the gate.
+func said(x sio.IO, s state.Step) string {
+	p, _, _ := wstate.Proposal(s.Holds, x.Files)
+	return p.Word
 }
 
 // notDone gives the steps that s reads from and that are not green. A repeatable one holds nothing back.
@@ -183,6 +210,7 @@ func brief(x sio.IO, s state.Step, early bool) string {
 	if b.Paths, err = there(x.Files, b.Paths); err != nil {
 		return "\nthere is no task for the reviewer: the files of the project cannot be read (" + err.Error() + "); se " + s.ID + " again"
 	}
+	b.Read, _ = state.Handed(x, s) // without it the report lacks one line
 	b.Last, b.Asks = wstate.Files(x.Files, b.Report) > 0, wstate.HoldLines(s.ID, s.Holds)
 	if r, ok, err := reviewOf(x, s); ok && err == nil && r.Size == state.SizeDelta {
 		var changed []process.Changed

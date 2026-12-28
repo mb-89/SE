@@ -51,7 +51,15 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
-	if !slices.ContainsFunc(changed, step.owned) {
+	taken := false // its part of a file is in Git already: the checkpoint of another step took the file along
+	if workStep(step).Parted() && !slices.ContainsFunc(changed, step.owned) {
+		text, err := wstate.Text(x.Files, step.Owns[0])
+		if err != nil {
+			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		}
+		taken = strings.TrimSpace(text) != ""
+	}
+	if !taken && !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
 		switch {
 		case err != nil:
@@ -85,16 +93,23 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	}
 	ts = append(ts, ran...)
 	for _, l := range late {
-		if l.Size != SizeTools {
+		if l.Size != SizeTools || l.By != "" {
 			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
 		}
 	}
-	id, err := x.VCS.Commit("step "+step.ID, ts, changed)
+	commit := func() (string, error) { return x.VCS.Commit("step "+step.ID, ts, changed) }
+	if len(changed) == 0 {
+		commit = func() (string, error) { return x.VCS.CommitEmpty("step "+step.ID, ts) }
+	}
+	id, err := commit()
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
 	var stands []string
 	for _, l := range late {
+		if l.By != "" { // the caller says whether a yes stands
+			continue
+		}
 		if l.Size != SizeTools {
 			if wstate.HasFlow(x.Files) { // after names no step of SE there
 				stands = append(stands, l.Gate.ID+": "+l.Says())
@@ -274,7 +289,11 @@ func after(x sio.IO) []string {
 		return nil
 	}
 	if st.Flow {
-		return []string{wstate.FlowNext, wstate.FlowRole}
+		out := []string{wstate.FlowNext, wstate.FlowRole}
+		if st.Behind != nil {
+			out = append(out, wstate.FlowStep(st.Behind.Label(), st.Waits[st.Behind.ID]))
+		}
+		return out
 	}
 	var out []string
 	if g := Grown(x.Files, st); g != "" {

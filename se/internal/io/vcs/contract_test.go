@@ -523,19 +523,25 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r.remote("origin")
 		want("main", "origin") // the only remote
 		r.remote("backup")
-		want("main", "") // two remotes, no upstream
+		want("main", "origin") // two remotes, and no branch follows one
 		r.config("branch.main.remote", "backup")
 		want("main", "backup") // the upstream remote
 		r.config("init.defaultBranch", "nope")
 		want("main", "backup") // a branch that does not exist is not the default branch
 		r.branch("trunk")
 		r.config("init.defaultBranch", "trunk")
-		want("trunk", "")
+		want("trunk", "origin") // neither trunk nor the branch that is checked out follows one
 		if err := r.g.Push("origin", "main"); err != nil {
 			t.Fatal(err)
 		}
 		r.head("origin", "main")
 		want("main", "backup") // origin/HEAD beats init.defaultBranch
+		r = make(t)
+		r.remote("backup")
+		r.remote("mirror")
+		want("main", "") // several, no origin, and none that a branch follows
+		r.config("branch.main.remote", ".")
+		want("main", "") // a branch here is no remote
 		if _, _, err := make(t).norepo(t).DefaultBranch(); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}

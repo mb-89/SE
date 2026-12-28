@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -13,6 +14,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/settings"
 	wstate "se/internal/work/state"
 )
 
@@ -66,7 +68,7 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		return nil, err
 	}
 	if len(project) == 0 {
-		return installedModel(process.SizeOf(f, g))
+		return installedModel(f, g)
 	}
 	folder, err := fs.Sub(project, processDir) // the remedy of a fault names the file by its name in the folder
 	if err != nil {
@@ -83,10 +85,11 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 	return steps(m), nil
 }
 
-// installedModel gives the process of the installation of the size (C42, C01): SE's own process in CUE, embedded in the se
-// program (PS1.1).
-func installedModel(size string) ([]Step, error) {
-	m, fs := process.Installed(size)
+// installedModel gives the process of the installation (C42, C01) as the project of f and g has it, of its size and with its
+// places for the outputs: SE's own process in CUE, embedded in the se program (PS1.1).
+func installedModel(f sio.Files, g wstate.Git) ([]Step, error) {
+	m, fs := process.InstalledFor(f, g)
+	fs = slices.DeleteFunc(fs, func(x msg.Finding) bool { return x.Path == settings.ProjectFile }) // a place: the answer of each step warns
 	if len(fs) > 0 {
 		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
 	}

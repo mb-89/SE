@@ -373,6 +373,28 @@ func TestTheFindingOfALook(t *testing.T) {
 	}
 }
 
+// A requirement on a page beside the places of the process gets the usual look, and its remedy names the mark of a draft. With
+// the mark the page lists nothing: no look, and no item.
+func TestADraftIsAskedForNoLook(t *testing.T) {
+	const page, text = "prelim/drafts/3.2.md", "# Requirements\n\n- R9: each day stands in one row\n  From: UC1. Check: a test\n"
+	x, write, commit := chain(t)
+	write(page, text)
+	commit("a draft")
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	wantOpen(t, x, "not marked", "R1<UC1 R2<UC1 R9<UC1")
+	ls, err := Looks(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if got := strings.Contains(l.finding().Remedy, page+" is a draft, begin it with a front matter that says state: draft"); got != (l.At.ID == "R9") {
+			t.Errorf("%s: %s", l.At.ID, l.finding().Remedy)
+		}
+	}
+	write(page, "---\nstate: draft\n---\n\n"+text)
+	wantOpen(t, x, "marked", "R1<UC1 R2<UC1")
+}
+
 // se fits keeps a person's word in a commit: the lower end, the upper end and the text it fits. It wants a reason and an open
 // look; a later change of the upper text opens the look again.
 func TestFits(t *testing.T) {

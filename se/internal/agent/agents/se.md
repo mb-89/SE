@@ -55,7 +55,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
   `se new <name>`, which makes it in this folder.
 
 In a project that se-flow manages (`.flow/flow.html` stands at its top):
-- The flow has the next step, not the steps of SE. When the person wants to go on with the project, call the tool `how`
+- The flow has the next step. The step of SE that `se next` names after it is for the worker of its card. When the person wants to go on with the project, call the tool `how`
   of the server `flow` (`mcp__flow__how`) with role `dispatcher`, and follow it. Ask no question before it.
 - Did the session start in a folder above the checkouts? Then it has no server `flow`, and the session start names the
   command that does the same.
@@ -84,6 +84,7 @@ How you use SE:
   Either is the whole push: it checks, pushes, and says what the remote holds and what is left. Send it alone, and tell the
   person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
+  Another branch goes too, with a warning that no card names it.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.

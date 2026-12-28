@@ -168,9 +168,6 @@ uses: {
 			why: [
 				"A step that frames a solution starts from a live scan of what exists, our old systems included.",
 			]
-			skip: [
-				"Skip it only for a throwaway tool that nobody else will use, with that as the reason.", // not on the board
-			]
 		}
 	}
 	"1.5": #Step & {
@@ -324,9 +321,6 @@ uses: {
 			]
 			why: [
 				"Scope and non-goals are clear, and the pitch survives a hostile FAQ.",
-			]
-			skip: [
-				"Skip it when only the person uses the result and nobody has to be convinced, with that as the reason.", // not on the board
 			]
 		}
 	}

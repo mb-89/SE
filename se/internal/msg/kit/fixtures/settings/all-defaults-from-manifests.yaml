@@ -199,6 +199,12 @@
   v: 1
   value: ~/.se/private.local
 - by: se
+  key: process.outputs
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: process.size
   source: default
   type: settings
