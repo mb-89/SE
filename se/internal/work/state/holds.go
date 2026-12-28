@@ -787,13 +787,22 @@ func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
 	return ""
 }
 
-// labelAt gives the place of the label "<name>:" in a text, or -1.
+// facetBefore ends with the mark of a facet at the start of a line: "d. ".
+var facetBefore = regexp.MustCompile(`(?:^|\n)[\s>*-]*[a-z][.):]\s+\**$`)
+
+// marksBefore ends at the start of a line, with the marks of a list, a table or bold.
+var marksBefore = regexp.MustCompile(`(?:^|\n)[\s>#*|_+-]*$`)
+
+// labelAt gives where the label "<name>:" of an item stands, -1 for nowhere: at the start of a line, or inside it with the capital of its
+// name. The name of a facet ("d. Why: a link") is no label, nor is a word of a sentence ("who, when and why: ...").
 func labelAt(text, name string) int {
-	at := regexp.MustCompile(`(?i)(^|[^\pL])` + regexp.QuoteMeta(name) + `\**\s*:`).FindStringIndex(text)
-	if at == nil {
-		return -1
+	for _, at := range regexp.MustCompile(`(?i)(^|[^\pL])(`+regexp.QuoteMeta(name)+`)\**\s*:`).FindAllStringSubmatchIndex(text, -1) {
+		before := text[:at[4]]
+		if marksBefore.MatchString(before) || !facetBefore.MatchString(before) && text[at[4]:at[4]+1] == name[:1] {
+			return at[0]
+		}
 	}
-	return at[0]
+	return -1
 }
 
 // label gives the text after the label "<name>:" up to the next label.
@@ -900,12 +909,6 @@ func names(text, id string) bool {
 	prefix := strings.TrimRight(id, "0123456789")
 	n := strings.TrimPrefix(id, prefix)
 	return regexp.MustCompile(`(?:(?:^|[^A-Za-z0-9])(?i:` + prefix + `)|[a-z]` + prefix + `)0*` + n + `(?:[^0-9]|$)`).MatchString(text)
-}
-
-// Count gives how many items of the prefix the file p defines.
-func Count(f sio.Files, p, prefix string) int {
-	text, _ := textOf(f, p) // a file that cannot be read defines none
-	return len(itemIDs(text, prefix))
 }
 
 // Files gives how many files are below the folder p, without the folders that a build makes.

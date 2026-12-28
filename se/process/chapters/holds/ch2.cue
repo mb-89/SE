@@ -9,12 +9,12 @@ uses: {
 			says: "one story: one sitting, start to end; use, not design"
 			labels: [
 				{name: "Want", says: "one want, as \"As a ___, I want ___, so that ___\""},
-				{name: "Steps", says: "the steps the user takes, each with what {project} does in response; each value proposition has a story step that delivers it, and a mention does not count", table: true},
+				{name: "Steps", says: "the steps the user takes, each with what {project} does in response; each value proposition has a story step that delivers it: here each is named, and the gate judges by which step it is met, for a mention does not count", table: true},
 				{name: "Assumes", says: "what it assumes; each assumption goes into the RAID register", short: true, none: true},
 			]
 		}
 		titles: [{by: "Need", from: "ch1/value-propositions/"}]
-		open: [#Open[0], "where it is written down which step delivers which value proposition (story 7, step 3)"]
+		open: #Open
 	}]
 	"2.2": holds: [{
 		in: "ch2/context/"

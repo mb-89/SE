@@ -40,13 +40,14 @@ func (m *Model) call(name string) {
 	}
 }
 
-// call puts the name of the project into the notes.
+// call puts the name of the project into the holds, the step models and the notes.
 func (r *Resolution) call(name string) {
 	for id, u := range r.uses {
 		u.Notes = slices.Clone(u.Notes)
 		for i := range u.Notes {
 			u.Notes[i].Text = processfiles.Called(u.Notes[i].Text, name)
 		}
+		u.Holds, u.Model = called(u.Holds, name), called(u.Model, name)
 		r.uses[id] = u
 	}
 }

@@ -44,8 +44,10 @@ func columns() entry {
 
 func (e entry) impact() int { n, _ := strconv.Atoi(e[4]); return n }
 
-// kinds are the types of an entry.
-var kinds = []string{"risk", "assumption", "issue", "dependency", "decision", "debt"}
+// kinds gives the types of an entry.
+func kinds() []string {
+	return []string{"risk", "assumption", "issue", "dependency", "decision", "debt"}
+}
 
 // prefix gives the id prefix of a type of entry; "" for no such type.
 func prefix(kind string) string {
@@ -134,7 +136,7 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 		return refuse("se raid add needs a type and an entry")
 	}
 	if prefix(args[0]) == "" {
-		near := cli.Closest(args[0], kinds)
+		near := cli.Closest(args[0], kinds())
 		return e, cli.Refuse(errid.LearnRaidEntry, "no RAID type "+args[0], "use "+strings.Join(near, " or "))
 	}
 	e[1] = args[0]

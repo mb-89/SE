@@ -359,3 +359,43 @@ func TestNamedInEitherOutput(t *testing.T) {
 		t.Errorf("%q %v", got, err)
 	}
 }
+
+// The name of a facet and a word of a sentence are no labels: the item still has to have the real one.
+func TestALabelInTheTextIsNoField(t *testing.T) {
+	hold := []msg.Hold{{In: "r/", Items: &msg.HoldItems{Prefix: "Q", Says: "one quality", Labels: []msg.Named{{Name: "Why", Says: "the reason"}, {Name: "From", Says: "its source", Short: true}}}}}
+	for text, want := range map[string]string{
+		"- Q5: It shall say:\n  c. Remedy: one action.\n  d. Why: a link to the page.\n  Why: a stop with no way out blocks you.\n  From: UC5.\n": "",
+		"- Q5: It shall say:\n  c. Remedy: one action.\n  d. Why: a link to the page.\n  From: UC5.\n":                                            `has no "Why: ..."`,
+		"- Q5: It shall keep who set it, when and why: nobody must guess. From: UC5.\n":                                                           `has no "Why: ..."`,
+		"- Q5: It shall say what is wrong. Why: a stop with no way out blocks you. From: UC5.\n":                                                  "",
+		"- Q5: It shall say what is wrong.\n  - **why:** a stop with no way out blocks you.\n  - from: UC5.\n":                                    "",
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("r/a.md", []byte(text))
+		got, err := Missing(hold, f)
+		if err != nil || (want == "") != (len(got) == 0) || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
+			t.Errorf("%q: %q %v; want %q", text, got, err, want)
+		}
+	}
+}
+
+// "DEC1 to DEC4" names each entry between that the register has; a gap in the numbers is no fault. "none" is an answer where the step says so.
+func TestARangeOfEntries(t *testing.T) {
+	hold := []msg.Hold{{In: "a/", Register: []msg.HoldEntry{{Prefix: "A", Says: "each assumption", None: true}, {Prefix: "DEC", Says: "each decision", Optional: true}}}}
+	const rows = "| DEC1 | decision | a | 1 | 1 |  |  | 5.4 |  |\n| DEC2 | decision | b |  | 1 |  |  | 5.4 |  |\n| DEC4 | decision | c | 1 | 1 |  |  | 5.4 |  |\n"
+	for text, want := range map[string]string{
+		"# Assumptions\n\nnone\n\nDEC1 and DEC4.\n":              "",
+		"# Assumptions\n\nAssumptions: none.\n":                  "",
+		"# Assumptions\n\nnone\n\nDEC1 to DEC4.\n":               "DEC2 in docs/raid.md has no probability",
+		"# Assumptions\n\nnone\n\nDEC4 to DEC6.\n":               "names DEC6, and docs/raid.md has no such entry",
+		"# Assumptions\n\nWe looked, and none of them is new.\n": "names no entry of docs/raid.md",
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("a/a.md", []byte(text))
+		_ = f.Seed("docs/raid.md", []byte(rows))
+		got, err := Missing(hold, f)
+		if err != nil || (want == "") != (len(got) == 0) || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
+			t.Errorf("%q: %q %v; want %q", text, got, err, want)
+		}
+	}
+}

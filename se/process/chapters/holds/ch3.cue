@@ -27,7 +27,7 @@ package model
 	"operational constraint", "risk identification", "fail safe", "hazard warning", "safe integration"]
 
 // #Statement is the form of each requirement.
-#Statement: "in the form \"[Condition,] {project} shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]\": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last"
+#Statement: "in the form \"[Condition,] {project} shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]\": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; every number has a unit and a source, or a * marks it as a guess"
 
 uses: {
 	"3.1": holds: [{
@@ -45,7 +45,7 @@ uses: {
 		in: "ch3/functional-requirements/"
 		items: {
 			prefix: "F"
-			says:   "one functional requirement; each use case's main path, variations and failures have requirements, and each value proposition and goal is delivered by named requirements; " + #Statement
+			says:   "one functional requirement; each use case's main path, variations and failures have requirements, and each value proposition and goal is delivered by named requirements: here each is named, and the gate judges it; " + #Statement
 			labels: (#Record & {kind: "functional", kinds: ["functional"]}).fields
 			one_of: ["shall", "should"]
 		}
@@ -87,7 +87,7 @@ uses: {
 	"3.4": holds: [{
 		in:       "ch3/assumptions-into-raid/"
 		register: [
-			{prefix: "A", says: "each assumption"},
+			{prefix: "A", says: "each assumption (or none, on a line of its own)", none: true},
 			{prefix: "DEP", says: "each dependency", optional: true},
 			{prefix: "I", says: "each issue", optional: true},
 			{prefix: "R", says: "each risk", optional: true},

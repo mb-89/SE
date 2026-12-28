@@ -53,7 +53,7 @@ package model
 	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""]})
 	// The entries of the RAID register, docs/raid.md, that the output names by their IDs: at least one for each prefix that is not optional. Each entry
 	// that it names stands there with a probability, an impact and where it comes from.
-	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !="", optional?: bool})]
+	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !="", optional?: bool, none?: bool})]
 	// The rules that let the output go, each as the condition that must hold. A line "Skipped: ..." stands for the output only
 	// when it holds the words of one of them, and why it holds here. No rule: the output cannot be left out.
 	skip?: [string & !="", ...string & !=""]

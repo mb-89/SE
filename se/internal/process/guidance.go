@@ -63,7 +63,6 @@ type Resolution struct {
 func InstalledGuidance() (*Resolution, []msg.Finding) {
 	m, fs := Installed()
 	r, more := Resolve(m, processfiles.Guidance)
-	r.call("")
 	return r, append(fs, more...)
 }
 
