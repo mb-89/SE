@@ -257,6 +257,16 @@ func TestStepsInPartsOfOneFile(t *testing.T) {
 	is("after the vision", "1.0", "1.1")
 	spec(goals, vision, today)
 	is("the third part is written", "1.0", "1.1")
+	mark := func(step string) (int, string) { // the unfinished third part is no matter of another step
+		code, out, errs := run(x, "", "step", "done", step, "--reason", "it holds")
+		return code, out + errs
+	}
+	if code, said := mark("1.1"); code != 0 || !strings.Contains(said, "marked done") {
+		t.Errorf("1.1 marked beside an open part: %d %q", code, said)
+	}
+	if code, said := mark("1.2"); code != 2 || !strings.Contains(said, "is in no commit") {
+		t.Errorf("1.2 marked with its part in no commit: %d %q", code, said)
+	}
 	ends("1.2")
 	is("at the end", "1.0", "1.1", "1.2")
 	spec(goals, vision+"\nOne word more.\n", today)

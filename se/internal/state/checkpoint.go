@@ -66,11 +66,13 @@ func CommitStep(x sio.IO, stepID string, ask ...func() *cli.Answer) cli.Answer {
 		switch {
 		case err != nil:
 			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		case held && workStep(step).Judged(): // no other command ends a gate, so this end takes the report that Git has already
 		case held:
 			return cli.Refuse(errid.StateStepHeld, "nothing to commit: the output of step "+step.ID+" is committed already",
 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
+		default:
+			return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 		}
-		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 	}
 	if a := says(x, step); a != nil {
 		return *a
@@ -371,6 +373,57 @@ func changes(g sio.VersionControl) ([]string, error) {
 	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") || wstate.InJunk(p) }), err
 }
 
+// uncommitted gives a file of the output of the step that is in no commit as it is now, "" for none. Of a file that several steps share only the
+// part of this step counts.
+func uncommitted(x sio.IO, s Step) (string, error) {
+	ps, err := changes(x.VCS)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(ps, s.owned)
+	if i < 0 {
+		return "", nil
+	}
+	if !workStep(s).Parted() {
+		return ps[i], nil
+	}
+	there, err := wstate.AtCommit(x.VCS, "HEAD")
+	if err != nil {
+		return "", err
+	}
+	had, err := wstate.OutputHash(workStep(s), there)
+	if err != nil {
+		return "", err
+	}
+	if now, err := wstate.OutputHash(workStep(s), wstate.InGit(x.VCS, x.Files)); err != nil || now == had {
+		return "", err
+	}
+	return ps[i], nil
+}
+
+// CanHaveYes says whether an end of the step in the history can have the yes of the person: asks says whether a text of its output asks them. A
+// squash holds the ends of many steps and only its own text, so an end that was of another text counts too, and so does all that cannot be read.
+func CanHaveYes(x sio.IO, s Step, asks func(there sio.Files) (bool, error)) bool {
+	log, err := x.VCS.Log("HEAD")
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet
+		return false
+	}
+	return err != nil || slices.ContainsFunc(vc.Marks(log), func(c sio.Commit) bool {
+		if id := c.Trailers.Get(vc.TrailerStep); id != s.ID && !slices.Contains(s.RenamedFrom, id) {
+			return false
+		}
+		there, err := wstate.AtCommit(x.VCS, c.ID)
+		if err != nil {
+			return true
+		}
+		if text, err := wstate.OutputHash(workStep(s), there); err != nil || text != c.Trailers.Get(vc.TrailerOutput) {
+			return true
+		}
+		asked, err := asks(there)
+		return err != nil || asked
+	})
+}
+
 // trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
 // which a copy of the checkpoint in the message of a squash is known to be of the text there.
 func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
@@ -510,10 +563,10 @@ func StepCmd(x sio.IO, args []string, ask ...func() *cli.Answer) cli.Answer {
 		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
-	if ps, err := changes(x.VCS); err != nil {
+	if p, err := uncommitted(x, step); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
-	} else if i := slices.IndexFunc(ps, step.owned); i >= 0 {
-		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has an output that is in no commit: "+ps[i]+"; nothing committed", "se "+id+" commits it and ends the step")
+	} else if p != "" {
+		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has an output that is in no commit: "+p+"; nothing committed", "se "+id+" commits it and ends the step")
 	}
 	ran, unseen, a := runTests(x, step, true)
 	if a != nil {

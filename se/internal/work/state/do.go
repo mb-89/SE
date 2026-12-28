@@ -50,25 +50,24 @@ func Places(owns []string) string {
 	return owns[0] + " (and " + owns[1] + " and the programs and project files of your language at the top)"
 }
 
-// Decides gives what the person decides at the end of a step, by its output in f: what hangs on a line there is left out when that says none.
-// With skips an output that is left out by its rule asks nothing either. That is no yes of the person: the caller sees that the gate names it to
-// them (Unasked).
-func Decides(holds []msg.Hold, f sio.Files, skips bool) (out []string, err error) {
+// Decides gives what the person decides at the end of a step, by its output in f. With free it leaves out what the output takes from them: all of an
+// output that is left out by its rule, and what hangs on a line that says none. That is no yes of theirs: the caller sees that none is taken back.
+func Decides(holds []msg.Hold, f sio.Files, free bool) (out []string, err error) {
 	for _, h := range holds {
-		if skips {
+		if free && len(h.Person) > 0 {
 			if why, err := onlySkipped(h, f); err != nil {
 				return nil, err
 			} else if why != "" {
 				continue
 			}
-		}
-		if h.PersonIf != "" {
-			text, err := textOf(f, h.In)
-			if err != nil {
-				return nil, err
-			}
-			if isNone(line(text, h.PersonIf)) {
-				continue
+			if h.PersonIf != "" {
+				text, err := textOf(f, h.In)
+				if err != nil {
+					return nil, err
+				}
+				if isNone(line(text, h.PersonIf)) {
+					continue
+				}
 			}
 		}
 		out = append(out, h.Person...)

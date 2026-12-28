@@ -69,12 +69,15 @@ func Evidence(x sio.IO, id string) (sio.Trailers, *cli.Answer) {
 		a := cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se "+id+" again")
 		return nil, &a
 	}
-	changed, err := changes(x.VCS)
-	if err != nil {
-		return fail(err)
-	}
-	for _, p := range changed {
-		if s, ok := Owner(model, p); ok && (s.ID == id || slices.Contains(step.Inputs, s.ID)) {
+	for _, s := range model {
+		if s.ID != id && !slices.Contains(step.Inputs, s.ID) {
+			continue
+		}
+		p, err := uncommitted(x, s)
+		if err != nil {
+			return fail(err)
+		}
+		if p != "" {
 			a := cli.Refuse(errid.StateStepIncomplete, id+" has not passed: "+p+" changed and is in no commit", "se "+s.ID+" commits it, or git where SE says so again; then se "+id)
 			return nil, &a
 		}

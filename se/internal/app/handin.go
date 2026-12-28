@@ -2,7 +2,6 @@ package app
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,10 +11,8 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/land"
-	"se/internal/msg"
 	"se/internal/process"
 	"se/internal/state"
-	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -243,7 +240,11 @@ func pushGate(x sio.IO, a cli.Answer) cli.Answer {
 // their own, as at a gate. With issues SE only says so, and the issue of the step waits for them. command is what they type. nil: the step
 // goes on to its end.
 func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
-	asks, err := wstate.Decides(s.Holds, x.Files, skipIsNamed(x, s))
+	asks, err := wstate.Decides(s.Holds, x.Files, false)
+	left := asks
+	if err == nil {
+		left, err = wstate.Decides(s.Holds, x.Files, true)
+	}
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 		return &a
@@ -257,8 +258,19 @@ func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 		wstate.NoIssue(x.Files, remotes) == "" {
 		return nil
 	}
+	why := ""
+	if len(left) < len(asks) {
+		if noYesBefore(x, s) {
+			asks = left
+		} else {
+			why = " (the output leaves this out now, and they can have answered it before, or the gate of the chapter has passed)"
+		}
+	}
+	if len(asks) == 0 {
+		return nil
+	}
 	if !ownTerminal(x, t) {
-		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: the person decides here: "+strings.Join(asks, "; "),
+		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: the person decides here: "+strings.Join(asks, "; ")+why,
 			"send them what "+state.Places(s)+" says; then they type "+command+" in a terminal of their own and answer yes"+state.Caller(x).Below())
 		return &a
 	}
@@ -267,7 +279,7 @@ func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 		return &a
 	}
-	switch strings.ToLower(t.Ask("**You decide in " + s.Label() + ".** Read " + state.Places(s) + ".\n\n- " + strings.Join(asks, "\n- ") + "\n\nyes ends the step, and anything else leaves it open:")) {
+	switch strings.ToLower(t.Ask("**You decide in " + s.Label() + ".** Read " + state.Places(s) + ".\n\n- " + strings.Join(asks, "\n- ") + strings.ReplaceAll(why, "they", "you") + "\n\nyes ends the step, and anything else leaves it open:")) {
 	case "y", "yes":
 		if now, err := outputOf(x, s); err != nil || now != read { // their yes is for what they read
 			a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+state.Places(s)+" changed while you answered",
@@ -280,12 +292,10 @@ func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 	return &a
 }
 
-// skipIsNamed says whether the person gets to know that the step s is left out, though nobody asks them there: the gate of its chapter has not
-// passed yet, so its text names the skip, and no end of the step went before, which could have their yes. When SE cannot tell, they are asked.
-func skipIsNamed(x sio.IO, s state.Step) bool {
-	if !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Skip) > 0 }) {
-		return false
-	}
+// noYesBefore says whether the output of the step s can take a question from the person, as a skip or a line that says none does: the gate of its
+// chapter has not passed yet, so they still look at the chapter, and no end of the step before asked them. An end that did can have their yes.
+// When SE cannot tell, they are asked.
+func noYesBefore(x sio.IO, s state.Step) bool {
 	st, err := state.ReadStatus(x)
 	if err != nil {
 		return false
@@ -294,16 +304,15 @@ func skipIsNamed(x sio.IO, s state.Step) bool {
 	if err != nil {
 		return false
 	}
-	marks, err := x.VCS.Log("HEAD")
-	if err != nil && !errors.Is(err, sio.ErrNotFound) || slices.ContainsFunc(marks, func(c sio.Commit) bool {
-		id := c.Trailers.Get(vc.TrailerStep)
-		return id == s.ID || slices.Contains(s.RenamedFrom, id)
+	if !slices.ContainsFunc(model, func(g state.Step) bool {
+		return g.Gate && chapterOf(g) != "" && st.Gate[g.ID] != wstate.GatePassed &&
+			slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID })
 	}) {
 		return false
 	}
-	return slices.ContainsFunc(model, func(g state.Step) bool {
-		return g.Gate && chapterOf(g) != "" && st.Gate[g.ID] != wstate.GatePassed &&
-			slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID })
+	return !state.CanHaveYes(x, s, func(there sio.Files) (bool, error) {
+		asked, err := wstate.Decides(s.Holds, there, true)
+		return len(asked) > 0, err
 	})
 }
 
