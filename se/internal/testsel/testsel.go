@@ -151,7 +151,7 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tr
 	if all {
 		committed, err := x.VCS.Files("HEAD")
 		if err != nil {
-			return Outcome{}, err
+			return Outcome{}, unknown{err}
 		}
 		if foldersOnly(x, ask) { // the change says which tools run; go list also says whether a folder has tests
 			committed = slices.DeleteFunc(committed, func(p string) bool { return language(p) != "go" })
@@ -159,8 +159,13 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tr
 		files = slices.Concat(committed, changed)
 	}
 	langs, none := split(files)
-	if !slices.Contains(langs, "go") && goReach(x, files) {
-		langs = append(langs, "go")
+	if !slices.Contains(langs, "go") {
+		switch reach, err := goReach(x, files); {
+		case err != nil: // the fault is of git or of the disk, and of no language: a project with no Go has it too
+			return Outcome{}, unknown{err}
+		case reach:
+			langs = append(langs, "go")
+		}
 	}
 	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, red: red, work: true,
 		fresh: true, rerun: true, progress: progress}, tree)
@@ -169,6 +174,18 @@ func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tr
 	}
 	return o, err
 }
+
+// unknown is the error of git when it does not list the files, or of a go.mod that does not read: nobody knows which tests there are.
+type unknown struct{ error }
+
+func (e unknown) Error() string {
+	if errors.As(e.error, new(noRead)) {
+		return e.error.Error()
+	}
+	return "git cannot list the files: " + e.error.Error()
+}
+
+func (e unknown) Unwrap() error { return e.error }
 
 // noRunnerFor is why the tests of a language with no runner did not run, before the name of the language.
 const noRunnerFor = "SE has no test runner for "
@@ -400,6 +417,8 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
+	case errors.As(err, new(unknown)):
+		return cli.Fail(errid.TestselFailed, "cannot tell which tests there are ("+err.Error()+")", "se test again")
 	case err != nil:
 		return cli.Fail(errid.TestselResultsUnkept, "cannot keep the test results ("+err.Error()+")", "se test")
 	}
