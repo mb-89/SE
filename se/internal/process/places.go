@@ -17,24 +17,57 @@ import (
 )
 
 // OutputsKey is the setting in se.yaml that names where the outputs of steps stand in this project: "2.1 = stories/, 3.2 =
-// docs/requirements.md". A step that it does not name has the place of the installed process.
+// docs/requirements.md". A step that it does not name has the place of the installed process. A place can be a part of a file, by its
+// heading: "2.1 = SPEC.md#1. Stories".
 const OutputsKey = "process.outputs"
 
 // records are the places in docs/ where SE keeps what it writes itself: no output of a step.
 var records = []string{"docs/changes/", "docs/decisions/", "docs/manifest.md", "docs/raid.md", "docs/retros/", "docs/scripts/"}
 
 // InstalledFor gives the installed process as the project of f and g has it: of its size, with its places for the outputs. A
-// place that cannot be is a finding at se.yaml, and the process does not load: else a step would look for its output where the
-// person does not write it.
+// place that cannot be is a warning at se.yaml, and that step keeps the usual one: the work goes on.
 func InstalledFor(f sio.Files, g wstate.Git) (*Model, []msg.Finding) {
 	m, fs := Installed(SizeOf(f, g))
 	if hasError(fs) {
 		return m, fs
 	}
-	if bad := m.place(outputsSet(f)); len(bad) > 0 {
-		return &Model{}, append(fs, bad...)
+	return m, append(fs, m.place(outputsSet(f))...)
+}
+
+// PlaceFaults gives what is wrong with the places that the project sets, for the answer of a step: a place that cannot be, two
+// steps at one place, and a file that has not the heading that the setting names.
+func PlaceFaults(f sio.Files, g wstate.Git) []msg.Finding {
+	if outputsSet(f) == "" {
+		return nil
 	}
-	return m, fs
+	if files, err := ModelFiles(f); err == nil && len(files) > 0 {
+		return OwnPlaces(f)
+	}
+	m, fs := InstalledFor(f, g)
+	seen := map[string]bool{}
+	for _, u := range m.uses {
+		for _, o := range u.Owns {
+			file, heading := wstate.PlaceOf(o)
+			b, err := f.Read(file)
+			if heading == "" || seen[o] || err != nil { // a file that is not there yet is for the step to write
+				continue
+			}
+			seen[o] = true
+			if _, _, ok := wstate.Below(strings.ReplaceAll(string(b), "\r\n", "\n"), heading); !ok {
+				fs = append(fs, placeFault(fmt.Sprintf("%s: %s has no heading %q, so the step finds nothing there", u.ID, file, heading),
+					"write the heading in "+file+", or name the one that is there"))
+			}
+		}
+	}
+	return ofPlaces(fs)
+}
+
+// placeFault is a warning on the setting of the places.
+func placeFault(cause, remedy string) msg.Finding {
+	x := finding(ruleModel, settings.ProjectFile, 0, OutputsKey+": "+cause,
+		"a step and the file, the folder or the part of a file of its output, such as 2.1 = stories/, with a comma between two", remedy)
+	x.Severity = "warning"
+	return x
 }
 
 // OwnPlaces gives the finding of a project that has a process of its own and sets places for the installed one: SE says it,
@@ -43,8 +76,7 @@ func OwnPlaces(f sio.Files) []msg.Finding {
 	if outputsSet(f) == "" {
 		return nil
 	}
-	return []msg.Finding{finding(ruleModel, settings.ProjectFile, 0, OutputsKey+": this project has its own process in "+ModelDir+
-		"/, and this setting moves the outputs of the installed one only", "one place says where an output stands",
+	return []msg.Finding{placeFault("this project has its own process in "+ModelDir+"/, and this setting moves the outputs of the installed one only: SE passes it over",
 		"write the place in owns of the step in "+ModelDir+"/, and take "+OutputsKey+" out of "+settings.ProjectFile)}
 }
 
@@ -68,6 +100,27 @@ func outputsSet(f sio.Files) string {
 	return strings.TrimSpace(fmt.Sprint(v)) // YAML reads "2.1" alone as a number: no place, and SE says so
 }
 
+// together gives a warning for each step that moved to a place of another step. moved has the new places.
+func (m *Model) together(moved map[string]string) (out []msg.Finding) {
+	said := map[string]bool{}
+	for _, u := range m.uses {
+		if len(u.Owns) != 1 || !slices.Contains(slices.Collect(maps.Values(moved)), u.Owns[0]) {
+			continue
+		}
+		var with []string
+		for _, o := range m.uses {
+			if o.ID != u.ID && !said[o.ID] && slices.ContainsFunc(o.Owns, func(p string) bool { return oneIn(p, u.Owns[0]) }) {
+				with = append(with, o.ID)
+			}
+		}
+		if said[u.ID] = true; len(with) > 0 {
+			out = append(out, placeFault(u.ID+" and "+strings.Join(with, ", ")+" have their outputs in one place, "+u.Owns[0]+": a change there opens each of them",
+				`give each step a place of its own, or a part of the file: "`+u.ID+` = SPEC.md#<heading>"`))
+		}
+	}
+	return out
+}
+
 // full gives the full process as it is installed.
 func full() *Model {
 	m, _ := Load(processfiles.Full)
@@ -76,45 +129,42 @@ func full() *Model {
 
 // place puts the outputs of the steps of m where the setting says. Each place of the process that names the old one follows:
 // what a step owns, takes and must hold, and the outputs that it answers.
-func (m *Model) place(set string) []msg.Finding {
-	bad := func(cause, remedy string) []msg.Finding {
-		return []msg.Finding{finding(ruleModel, settings.ProjectFile, 0, OutputsKey+": "+cause,
-			"a step and the file or folder of its output, such as 2.1 = stories/, with a comma between two", remedy)}
-	}
-	if set == "" {
-		return nil
-	}
+func (m *Model) place(set string) (out []msg.Finding) {
 	moved := map[string]string{} // the old place -> the new one
-	for _, part := range strings.FieldsFunc(set, func(r rune) bool { return r == ',' || r == '\n' }) {
-		if strings.TrimSpace(part) == "" {
-			continue
-		}
+	for _, part := range entries(set) {
 		id, to, ok := strings.Cut(part, "=")
 		id, to = strings.TrimSpace(id), strings.TrimSpace(to)
+		bad := func(cause, remedy string) { out = append(out, placeFault(cause, remedy)) }
 		if !ok || id == "" || to == "" {
-			return bad(fmt.Sprintf("%q names no step with a place", strings.TrimSpace(part)), `write one text: "2.1 = stories/, 3.2 = docs/requirements.md"`)
+			bad(fmt.Sprintf("%q names no step with a place: SE passes it over", strings.TrimSpace(part)), `write one text: "2.1 = stories/, 3.2 = docs/requirements.md"`)
+			continue
 		}
 		i := slices.IndexFunc(m.uses, func(u Use) bool { return u.ID == id })
 		if i < 0 && slices.ContainsFunc(full().uses, func(u Use) bool { return u.ID == id }) {
-			return bad("this project has the small process, and only the full one has a step "+id, "take "+id+" out, or set "+SizeKey+" to "+Full)
+			bad("this project has the small process, and only the full one has a step "+id+": SE passes it over", "take "+id+" out, or set "+SizeKey+" to "+Full)
+			continue
 		}
 		if i < 0 {
 			var ids []string
 			for _, u := range m.uses {
 				ids = append(ids, u.ID)
 			}
-			return bad("the process has no step "+id, "name "+strings.Join(cli.Closest(id, ids), " or "))
+			bad("the process has no step "+id+": SE passes it over", "name "+strings.Join(cli.Closest(id, ids), " or "))
+			continue
 		}
 		if len(m.uses[i].Owns) != 1 {
-			return bad(id+" has more than one place for its output: "+strings.Join(m.uses[i].Owns, ", "), "take "+id+" out")
-		}
-		to, why := placeOf(to)
-		if why != "" {
-			return bad(id+": "+why, "name a file or a folder of the project")
+			bad(id+" has more than one place for its output, and keeps them: "+strings.Join(m.uses[i].Owns, ", "), "take "+id+" out")
+			continue
 		}
 		from := m.uses[i].Owns[0]
-		if _, twice := moved[from]; twice {
-			return bad(id+" stands there twice", "keep one of the two")
+		to, why := placeOf(to)
+		if why != "" {
+			bad(id+": "+why+"; SE takes "+from+" for "+id, "name a file or a folder of the project")
+			continue
+		}
+		if first, twice := moved[from]; twice {
+			bad(id+" stands there twice: SE takes "+first, "keep one of the two")
+			continue
 		}
 		moved[from] = to
 	}
@@ -125,18 +175,10 @@ func (m *Model) place(set string) []msg.Finding {
 		return p
 	}
 	uses := m.Uses()
-	owner := map[string]string{} // a place -> the step that owns it
 	for i := range uses {
 		u := &uses[i]
 		for j := range u.Owns {
 			u.Owns[j] = put(u.Owns[j])
-			for _, p := range slices.Sorted(maps.Keys(owner)) {
-				if owner[p] != u.ID && oneIn(p, u.Owns[j]) {
-					return bad(fmt.Sprintf("%s and %s have their outputs in one place: %s and %s", owner[p], u.ID, p, u.Owns[j]),
-						"give each step a file or a folder of its own")
-				}
-			}
-			owner[u.Owns[j]] = u.ID
 		}
 		for j := range u.Inputs {
 			u.Inputs[j] = put(u.Inputs[j])
@@ -152,12 +194,42 @@ func (m *Model) place(set string) []msg.Finding {
 		}
 	}
 	m.uses = uses
-	return nil
+	out = append(out, m.together(moved)...)
+	for i := range out {
+		out[i].ID += fmt.Sprintf(".%d", i+1) // each finding has an ID of its own
+	}
+	return out
+}
+
+// entries gives the entries of the setting: a comma or a new line stands between two. A heading may have commas of its own: what
+// names no step after one belongs to it.
+func entries(set string) (out []string) {
+	for _, l := range strings.Split(set, "\n") {
+		for i, part := range strings.Split(l, ",") {
+			switch {
+			case i > 0 && !strings.Contains(part, "=") && strings.TrimSpace(part) != "" && len(out) > 0 && strings.Contains(out[len(out)-1], "#"):
+				out[len(out)-1] += "," + part
+			case strings.TrimSpace(part) != "":
+				out = append(out, part)
+			}
+		}
+	}
+	return out
 }
 
 // placeOf gives the place p of a person as the process writes it: a folder ends in "/". A name with no ending is a folder.
 // why says why it can be none.
 func placeOf(p string) (place, why string) {
+	if file, heading, ok := strings.Cut(p, "#"); ok {
+		file, heading = strings.TrimSpace(file), strings.TrimSpace(strings.TrimLeft(heading, "# "))
+		if at, why := placeOf(file); why != "" {
+			return "", why
+		} else if heading == "" || path.Ext(at) != ".md" {
+			return "", p + " names no heading of a Markdown file"
+		} else {
+			return at + "#" + heading, ""
+		}
+	}
 	folder := strings.HasSuffix(p, "/") || path.Ext(p) == ""
 	clean := path.Clean(p)
 	low := strings.ToLower(clean) // .GIT is .git on Windows and macOS
@@ -187,5 +259,11 @@ func placeOf(p string) (place, why string) {
 // Windows or macOS.
 func oneIn(p, q string) bool {
 	p, q = strings.ToLower(p), strings.ToLower(q)
+	pf, ph := wstate.PlaceOf(p)
+	if qf, qh := wstate.PlaceOf(q); pf == qf && ph != "" && qh != "" {
+		return ph == qh // two parts of one file
+	} else {
+		p, q = pf, qf
+	}
 	return wstate.OwnerOf([]string{p}, q) != "" || wstate.OwnerOf([]string{q}, p) != ""
 }

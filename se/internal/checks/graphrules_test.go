@@ -141,7 +141,8 @@ func TestTheGraphWritesOnlyWhatChanged(t *testing.T) {
 		writes int
 	}{{"# serves: R1\nx = 2\n", 1}, {"# serves: R2\nx = 2\n", 1}} {
 		was := w.reads.updates.Load()
-		w.edit("a.py", c.text)
+		w.put("a.py", c.text)
+		w.waits(true)
 		if n := int(w.reads.updates.Load() - was); n != c.writes {
 			t.Errorf("%q: %d writes of the open findings; want %d", c.text, n, c.writes)
 		}

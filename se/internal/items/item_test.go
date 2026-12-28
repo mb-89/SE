@@ -123,7 +123,7 @@ func (s *server) file(p string) string {
 
 // G1 to G4: items/get answers each example from the index.
 func TestContractItemsGetAnswersExamples(t *testing.T) {
-	for _, ex := range []string{"open WP-12", "the design input of WP-12", "open WP-14", "the review of gate 6"} {
+	for _, ex := range []string{"open WP-12", "the design input of WP-12", "open WP-14", "the issue of gate 6"} {
 		t.Run(ex, func(t *testing.T) {
 			ask := contract(t, "items/get", "examples", ex)
 			p := ask.Args["path"].(string)

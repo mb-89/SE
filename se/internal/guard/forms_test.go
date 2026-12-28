@@ -89,11 +89,11 @@ func guarded() map[string][]string {
 		"git.hooks-path":        {"git config core.hooksPath x"},
 		"git.push-release":      {"git push origin HEAD:release"},
 		"git.push-dev":          {"git push origin HEAD:main"},
-		"git.dev-branch":        {"git branch -f main HEAD"},
+		"git.dev-branch":        {"git merge w2"},
 		"git.flow-merge":        {"gh pr merge 12 --squash"},
 		"tests.direct":          {"go test ./..."},
 		"settings.files":        {"cp a.txt se.yaml"},
-		"settings.agent-change": {"se config set rule.x off"},
+		"settings.agent-change": {"se hook prompt"},
 		"files.outside":         {"cp a.txt /etc/hosts"},
 		"files.link-outside":    {"ln -s /etc/hosts hosts"},
 		"card.direct-write":     {"gh issue edit 7 --body-file card.md"},
@@ -128,7 +128,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 	}
 	e.In(func(*msg.Action) (Place, func()) {
 		return Place{IO: sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}},
-			Release: func() string { return "release" }, Flow: func() bool { return true }}, func() {}
+			Unhooked: true, Release: func() string { return "release" }, Flow: func() bool { return true }}, func() {}
 	})
 	read := 0
 	for name, cmds := range guarded() {
@@ -158,7 +158,7 @@ func TestEachGuardReadsEachForm(t *testing.T) {
 // the table above, but for those that judge no command of bash.
 func TestEachGuardHasASettingAndEachRuleACase(t *testing.T) {
 	rules, _, _ := Join(manifests(t))
-	other := []string{"no-example", "git.handover", "git.retro", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
+	other := []string{"no-example", "git.handover", "git.retro", "git.record", "templates.home", "tools.replaced", "shell.ps-expanding", "shell.here-string", "shell.unparsed"}
 	for name := range guarded() {
 		if _, ok := rules[name]; !ok {
 			t.Errorf("%s has no setting: no manifest brings the sentinel rule", name)

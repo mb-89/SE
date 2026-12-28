@@ -4,6 +4,17 @@ package model
 
 uses: [=~"^4\\."]: tags: "chapter-4": true
 
+// What the gate of the chapter passes on, line by line from the board. Gate preparation and the gate ask for each.
+passes: "4": [
+	"every step above has its outputs",
+	"each function serves a requirement or enables another function, each F requirement has a function, and no function names a technology",
+	"each flow is typed, has a producer and a consumer, and joins matching types",
+	"each criterion traces to a value proposition or a requirement group, with its weight fixed before the candidates",
+	"each cluster has options from prior art, and trimming was tried",
+	"each excluded pair in the box has a reason, and each candidate is a consistent line through it",
+	"the set has two or more candidates, or says why not",
+]
+
 uses: {
 	"4.0": #Kickoff & {with: chapter: 4}
 	"4.1": #Step & {

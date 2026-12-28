@@ -31,12 +31,12 @@ func TestRealOneGuardForEachToolCall(t *testing.T) {
 		"git push --no-verify":        true,
 		"echo x > se.yaml":            true,
 		"cp a.txt .se/sessions/c.txt": true,
-		"se config set tests.quiet 1": true,
 		"se hook prompt":              true,
 		"echo x > '" + target + "'":   true,
 		"ln -s '" + target + "' b":    true,
 		"echo x > docs/se.yaml":       false,
 		"ls":                          false,
+		"se config set tests.quiet 1": false,
 	} {
 		if got := bash(r.proj, line); (got == "deny") != denied {
 			t.Errorf("%s: %q; want denied %v", line, got, denied)

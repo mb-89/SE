@@ -98,6 +98,13 @@
   "Why": ""
  },
  {
+  "Key": "guard.git.record",
+  "Value": "block",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
   "Key": "guard.git.retro",
   "Value": "block",
   "Source": "default",
@@ -330,6 +337,13 @@
  },
  {
   "Key": "rule.cfg-052.level",
+  "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.cfg-053.level",
   "Value": "warning",
   "Source": "default",
   "By": "se",
@@ -660,6 +674,13 @@
  {
   "Key": "rule.chk-103.level",
   "Value": "warning",
+  "Source": "default",
+  "By": "se",
+  "Why": ""
+ },
+ {
+  "Key": "rule.chk-104.level",
+  "Value": "error",
   "Source": "default",
   "By": "se",
   "Why": ""

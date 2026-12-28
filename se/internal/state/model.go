@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -33,6 +34,7 @@ type Step struct {
 	Gate        bool                `json:"gate"`
 	Repeatable  bool                `json:"repeatable"`
 	RenamedFrom []string            `json:"renamed_from"`
+	Chapter     int                 `json:"chapter,omitempty"`  // the chapter that it belongs to; 0 for none
 	Template    string              `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
 	Holds       []msg.Hold          `json:"holds,omitempty"`    // what its output must say
 	DefHash     string              `json:"-"`                  // the hash of its CUE definition (PS1.1)
@@ -73,11 +75,6 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		return nil, err
 	}
 	m, faults := process.Load(folder)
-	if len(faults) == 0 {
-		if own := process.OwnPlaces(f); len(own) > 0 {
-			return nil, ProcessFault{Path: own[0].Path, Cause: findingCause(own[0]), Remedy: own[0].Remedy}
-		}
-	}
 	if len(faults) > 0 {
 		at := faults[0].Path
 		if at != "." && !strings.HasPrefix(at, processDir+"/") && !strings.HasPrefix(at, "se/process/") {
@@ -92,9 +89,7 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 // places for the outputs: SE's own process in CUE, embedded in the se program (PS1.1).
 func installedModel(f sio.Files, g wstate.Git) ([]Step, error) {
 	m, fs := process.InstalledFor(f, g)
-	if len(fs) > 0 && fs[0].Path == settings.ProjectFile {
-		return nil, ProcessFault{Path: fs[0].Path, Cause: findingCause(fs[0]), Remedy: fs[0].Remedy}
-	}
+	fs = slices.DeleteFunc(fs, func(x msg.Finding) bool { return x.Path == settings.ProjectFile }) // a place: the answer of each step warns
 	if len(fs) > 0 {
 		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
 	}
@@ -125,7 +120,7 @@ func steps(m *process.Model) []Step {
 	var out []Step
 	for _, u := range m.Uses() {
 		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash, Model: u.Model.Rows()})
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash, Model: u.Model.Rows()})
 	}
 	return out
 }

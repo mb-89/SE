@@ -88,6 +88,13 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 			}
 		}
 	}
+	if b, err := x.Files.Read(allGreen); err == nil && string(b) == code+"\n" { // the command names no test, and it runs them all
+		for _, id := range a.Tests {
+			if out[id] == "" {
+				out[id] = "pass"
+			}
+		}
+	}
 	open := slices.DeleteFunc(slices.Clone(a.Tests), func(id string) bool {
 		file, _, _ := strings.Cut(id, "::")
 		return out[id] != "" || language(file) != "go"

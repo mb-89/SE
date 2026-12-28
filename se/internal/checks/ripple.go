@@ -1,9 +1,11 @@
 package checks
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -105,8 +107,9 @@ type past struct {
 	log     []sio.Commit
 	logRead bool
 	seen    []Seen
-	files   map[string][]Node // "<commit>:<file>" -> its nodes then
-	place   map[string]string // an ID -> the page that changed since and held it at the base
+	files   map[string][]Node   // "<commit>:<file>" -> its nodes then
+	place   map[string]string   // an ID -> the page that changed since and held it at the base
+	held    map[string][]string // a node, by its ID and file -> its places
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
@@ -279,7 +282,7 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 	if err != nil || base == "" {
 		return nil, false, err
 	}
-	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}}
+	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}, held: map[string][]string{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
@@ -310,6 +313,38 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 	}
 	open, err = h.open(g, moved)
 	return open, still, err
+}
+
+// since gives those of the looks ls, which were open in g, that are still open in the graph now: neither the text, nor what
+// rests on it, changed since g. A test that changed can stand for the others of its text. same says that no node changed at all.
+// A node that only stands on another line now did not.
+func (g *graph) since(now *graph, ls []Look) (open []Look, same bool) {
+	changed := func(i int) bool {
+		n := now.nodes[i]
+		k, ok := g.at[n.ID]
+		if !ok {
+			return true
+		}
+		was := g.nodes[k]
+		was.Line = n.Line
+		return !reflect.DeepEqual(was, n)
+	}
+	for _, l := range ls {
+		at, there := now.at[l.At.ID]
+		on, stands := now.at[l.On.ID]
+		from, via := now.at[cmp.Or(l.Via, l.On.ID)]
+		if !there || !stands || !via || changed(at) || changed(on) || changed(from) ||
+			slices.ContainsFunc(now.below[from], func(e edge) bool { return changed(e.to) }) {
+			continue
+		}
+		l.At.Line, l.On.Line = now.nodes[at].Line, now.nodes[on].Line
+		open = append(open, l)
+	}
+	same = len(now.nodes) == len(g.nodes)
+	for i := range now.nodes {
+		same = same && !changed(i)
+	}
+	return open, same
 }
 
 // wants says whether the node is a text that others can rest on, and no code or test.
@@ -464,8 +499,13 @@ func (h *past) version(rev, p string) string {
 	return h.base
 }
 
-// places gives the files that can hold the node n at a commit since the base, its file of today first.
+// places gives the files that can hold the node n at a commit since the base, its file of today first. It works them out
+// once: the walk over the commits asks at each one, and there can be hundreds of each.
 func (h *past) places(n Node) []string {
+	k := n.ID + " " + n.Path
+	if ps, ok := h.held[k]; ok {
+		return ps
+	}
 	ps := []string{n.Path}
 	more := []string{h.place[n.ID]}
 	if n.Kind == kindTest || n.Kind == kindCode {
@@ -476,6 +516,7 @@ func (h *past) places(n Node) []string {
 			ps = append(ps, p)
 		}
 	}
+	h.held[k] = ps
 	return ps
 }
 
@@ -907,13 +948,17 @@ func AgentFits(x sio.IO) (string, error) {
 	n := 0
 	var out []string
 	for _, c := range slices.Backward(log) {
-		if c.Trailers.Get(SaidBy) != "agent" {
-			continue
+		if c.Trailers.Get(SaidBy) == "person" {
+			continue // only a record that says so is the person's
 		}
+		was := n
 		for _, t := range c.Trailers {
 			if t.Key == FitsTrailer {
 				n++
 			}
+		}
+		if n == was {
+			continue
 		}
 		what, rest, _ := strings.Cut(c.Message, "\n")
 		why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")

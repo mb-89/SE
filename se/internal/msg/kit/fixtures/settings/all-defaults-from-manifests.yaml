@@ -85,6 +85,12 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.record
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.git.retro
   source: default
   type: settings
@@ -284,6 +290,12 @@
   value: warning
 - by: se
   key: rule.cfg-052.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.cfg-053.level
   source: default
   type: settings
   v: 1
@@ -570,6 +582,12 @@
   type: settings
   v: 1
   value: warning
+- by: se
+  key: rule.chk-104.level
+  source: default
+  type: settings
+  v: 1
+  value: error
 - by: se
   key: rule.doc-101.level
   source: default

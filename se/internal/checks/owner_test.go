@@ -71,12 +71,25 @@ func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 // comparing counts the compares of the files with an older commit: each starts programs.
 type comparing struct {
 	sio.VersionControl
-	n atomic.Int32
+	n    atomic.Int32
+	hold atomic.Pointer[func()] // called at each such compare; nil: nothing
+	read atomic.Pointer[func()] // called once git gave a log; nil: nothing
+}
+
+func (g *comparing) Log(ref string) ([]sio.Commit, error) {
+	cs, err := g.VersionControl.Log(ref)
+	if read := g.read.Load(); read != nil {
+		(*read)()
+	}
+	return cs, err
 }
 
 func (g *comparing) Changed(base string) ([]string, error) {
 	if base != "HEAD" {
 		g.n.Add(1)
+		if hold := g.hold.Load(); hold != nil {
+			(*hold)()
+		}
 	}
 	return g.VersionControl.Changed(base)
 }
@@ -102,7 +115,10 @@ func (w *owned) start(x sio.IO) {
 }
 
 // wait moves the clock until the owner has nothing more to check, and gives the files that it checked. The wait is a hang guard.
-func (w *owned) wait() []string {
+func (w *owned) wait() []string { return w.waits(false) }
+
+// waits is wait. With still, the clock stands once a file is checked: the look that follows takes no time, so no rule is left out for it.
+func (w *owned) waits(still bool) []string {
 	w.t.Helper()
 	var got []string
 	for range 5000 {
@@ -114,7 +130,9 @@ func (w *owned) wait() []string {
 			}
 			got = append(got, ps...)
 		case <-time.After(time.Millisecond):
-			w.x.Clock.(*clock.Fake).Advance(items.Window)
+			if !still || len(got) == 0 {
+				w.x.Clock.(*clock.Fake).Advance(items.Window)
+			}
 		}
 	}
 	w.t.Fatal("the owner did nothing")
@@ -126,6 +144,13 @@ func (w *owned) disk() *files.Fake { return w.reads.Files.(*files.Fake) }
 // edit writes the file p, or removes it when text is "", and gives the files the owner checked for it.
 func (w *owned) edit(p, text string) []string {
 	w.t.Helper()
+	w.put(p, text)
+	return w.wait()
+}
+
+// put writes the file p, or removes it when text is "", and says so to the owner.
+func (w *owned) put(p, text string) {
+	w.t.Helper()
 	if text == "" {
 		w.disk().Delete(p)
 	} else if err := w.disk().Seed(p, []byte(text)); err != nil {
@@ -133,7 +158,6 @@ func (w *owned) edit(p, text string) []string {
 	}
 	clear(w.reads.reads)
 	w.src.Emit(p)
-	return w.wait()
 }
 
 func words(fs []Finding) []string {

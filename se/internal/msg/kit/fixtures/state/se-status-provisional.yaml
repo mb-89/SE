@@ -1,0 +1,15 @@
+# work/state, a gate waits for the person while the work goes on (F61.d).
+type: state
+v: 1
+kind: status
+values:
+  project: brake-test-rig
+  step: "6.3"
+  Q: 1
+  N: 2
+  S: 0
+  I: 1
+  W: 1
+  E: 0
+  C: 0
+  provisional: ["gate-6"]

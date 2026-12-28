@@ -6282,7 +6282,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6320,7 +6320,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6359,7 +6359,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6398,7 +6398,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6434,7 +6434,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6471,7 +6471,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6516,7 +6516,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6558,7 +6558,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6596,7 +6596,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6635,7 +6635,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6680,7 +6680,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6716,7 +6716,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6753,7 +6753,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6798,7 +6798,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6840,7 +6840,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6876,7 +6876,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6918,7 +6918,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6962,7 +6962,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -6999,7 +6999,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7037,7 +7037,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7081,7 +7081,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7125,7 +7125,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7161,7 +7161,7 @@
       ],
       "id": "6.3",
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7198,7 +7198,7 @@
       "id": "6.3",
       "inputs": null,
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7243,7 +7243,7 @@
         ""
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7285,7 +7285,7 @@
       "id": "6.3",
       "inputs": [],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7323,7 +7323,7 @@
       "inputs": [
         "6.2"
       ],
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7367,7 +7367,7 @@
         "6.2"
       ],
       "kind": "",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7411,7 +7411,7 @@
         "6.2"
       ],
       "kind": "zzz",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7475,7 +7475,7 @@
     "refusal": null
   },
   {
-    "case": "step: open_points negative",
+    "case": "step: open_points no list",
     "message": {
       "at": "2026-12-14T09:12:03.120Z",
       "changes": [
@@ -7512,14 +7512,15 @@
       "v": 1
     },
     "refusal": {
-      "cause": "the step message breaks its type: field \"open_points\" is -1",
-      "expectation": "open_points: a number of at least 0, as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that open_points is a number of at least 0",
+      "cause": "the step message breaks its type: field \"open_points\" has an entry of another form",
+      "expectation": "open_points: a list of entries with the fields that the type of its entries has, as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that open_points is a list of entries with the fields that the type of its entries has",
       "link": "se/internal/msg/contracts.cue"
-    }
+    },
+    "changed": "open_points was a number; it is a list of open points now (PS2.12)"
   },
   {
-    "case": "step: open_points zero",
+    "case": "step: open_points none",
     "message": {
       "at": "2026-12-14T09:12:03.120Z",
       "changes": [
@@ -7537,7 +7538,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7576,7 +7577,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "parameters": {
         "p": true
       },
@@ -7612,7 +7613,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": null,
       "parameters": {
         "p": true
@@ -7655,7 +7656,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         ""
       ],
@@ -7699,7 +7700,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [],
       "parameters": {
         "p": true
@@ -7736,7 +7737,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7777,7 +7778,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7819,7 +7820,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7856,7 +7857,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7894,7 +7895,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7933,7 +7934,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7972,7 +7973,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -7989,12 +7990,7 @@
       "type": "step",
       "v": 1
     },
-    "refusal": {
-      "cause": "the step message breaks its type: field \"state\" is \"\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
-      "link": "se/internal/msg/contracts.cue"
-    }
+    "refusal": null
   },
   {
     "case": "step: state empty",
@@ -8015,7 +8011,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8035,8 +8031,8 @@
     },
     "refusal": {
       "cause": "the step message breaks its type: field \"state\" is \"\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -8059,7 +8055,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8079,8 +8075,8 @@
     },
     "refusal": {
       "cause": "the step message breaks its type: field \"state\" is \"zzz\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -8103,7 +8099,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8144,7 +8140,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8186,7 +8182,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8223,7 +8219,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8268,7 +8264,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8309,7 +8305,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8351,7 +8347,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8390,7 +8386,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8427,7 +8423,7 @@
         "6.2"
       ],
       "kind": "gate",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8447,8 +8443,8 @@
     },
     "refusal": {
       "cause": "the step message breaks its type: field \"state\" is \"green\"",
-      "expectation": "state: one of [\"not ready\" \"open\" \"passed\" \"failed\"], as se/internal/msg/contracts.cue defines it",
-      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\" \"failed\"]",
+      "expectation": "state: one of [\"not ready\" \"open\" \"passed\"], as se/internal/msg/contracts.cue defines it",
+      "remedy": "fix the sender of step so that state is one of [\"not ready\" \"open\" \"passed\"]",
       "link": "se/internal/msg/contracts.cue"
     }
   },
@@ -8471,7 +8467,7 @@
         "6.2"
       ],
       "kind": "step",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8516,7 +8512,7 @@
         "6.2"
       ],
       "kind": "step",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],
@@ -8561,7 +8557,7 @@
         "6.2"
       ],
       "kind": "step",
-      "open_points": 0,
+      "open_points": [],
       "owns": [
         "docs/"
       ],

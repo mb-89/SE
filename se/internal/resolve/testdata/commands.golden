@@ -11,7 +11,8 @@ sedoc|doc render|write the standalone HTML page of an SE document|shell=writes t
 sedoc|trust|trust the code of a template module, by its version and content hash|shell=prints the version and the hash to record
 settings|cfg get|show settings with their value and source|session=prints the settings of this chat and their sources;shell=prints the project's settings and their sources;tool=gives the agent the settings of its chat
 settings|cfg renew|write the old keys of se.yaml as SE names them now|shell=renews the keys and prints each one
-settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=refuses the agent, because only the person changes settings, and gives the command that the person types
+settings|cfg set|change a setting for the chat or the project|session=changes a setting for this chat, or for the project when the person typed it;shell=changes a project setting; the shell has no chat;tool=changes the setting, and gives the number of the change. For a setting that only the person makes weaker it gives the one question to send to them, and changes it when it is called again after they typed yes with the number of the question
+settings|cfg undo|take a change of a setting back|session=takes a change back, of this chat or of the project;shell=takes a change of the project's settings back;tool=takes a change back, such as when the person says undo
 shell|tool call-listener check|see which audio route the call listener can use|shell=prints one line for each route
 shell|tool call-listener start|let your dictation app hear both sides of a call|shell=names the device to select and runs until it is stopped
 shell|tool call-listener status|say whether the call listener runs, and with which devices|shell=prints one line

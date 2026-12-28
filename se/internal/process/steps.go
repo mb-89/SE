@@ -57,8 +57,8 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	}
 	full, _ := Load(processfiles.Full) // no id of it is one of the small process
 	placed, _ := Load(processfiles.Full)
-	_ = placed.place(outputsSet(f)) // an output can stand at either place: the setting may be younger than the commit
-	return slices.ContainsFunc(marks, func(c sio.Commit) bool {
+	placed.place(outputsSet(f)) // an output can stand at either place: the setting may be younger than the commit
+	return slices.ContainsFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		i := slices.IndexFunc(full.uses, func(u Use) bool { return u.ID == c.Trailers.Get(vc.TrailerStep) })
 		if i < 0 {
 			return false
@@ -118,15 +118,19 @@ func ProjectSteps(f sio.Files, g wstate.Git) ([]msg.Step, []msg.Finding) {
 		if hasError(fs) {
 			return nil, fs
 		}
-		return r.Steps(nil), nil
+		return r.Steps(), ofPlaces(fs)
 	}
 	m, fs := Load(project)
-	fs = append(fs, OwnPlaces(f)...)
 	if hasError(fs) {
 		return nil, fs
 	}
 	r, _ := Resolve(m, project)
-	return r.Steps(nil), nil
+	return r.Steps(), OwnPlaces(f)
+}
+
+// ofPlaces gives the findings on the places of the outputs among fs.
+func ofPlaces(fs []msg.Finding) []msg.Finding {
+	return slices.DeleteFunc(slices.Clone(fs), func(x msg.Finding) bool { return x.Path != settings.ProjectFile })
 }
 
 // ProjectGuidance gives the process of the project whose files and history f and g reach, with the installed notes that the tags of its

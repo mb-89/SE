@@ -52,6 +52,8 @@ type Param struct {
 	// Module is the module that declares the key; Core marks a key of the core, at the top of se.yaml (MOD1.13).
 	Module string
 	Core   bool
+	// InFlow is the level that a sentinel rule has with no setting where se-flow manages the project; "": its default.
+	InFlow string
 
 	compiled *resolve.Schema // the schema, compiled by Params or by Resolve
 }
@@ -85,6 +87,7 @@ type Override struct {
 	Value any
 	By    string
 	Why   string
+	At    string
 }
 
 // Entry is one value of se.yaml, with the reason and the setter of its long form.
@@ -92,6 +95,8 @@ type Entry struct {
 	Value any
 	Why   string
 	By    string
+	Was   any    // the value before
+	At    string // when it was set; "" for an entry that no command of SE wrote
 	// Module is the module whose entry of se.yaml holds the key, components.se.config.<module> (MOD1.13); "" at
 	// the top of the file.
 	Module string
@@ -139,7 +144,8 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			if def == "" {
 				def = "block"
 			}
-			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"])})
+			flow, _ := r["flow"].(map[string]any)
+			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"]), InFlow: text(flow["level"])})
 		}
 	}
 	es, err := register(manifests)
@@ -200,7 +206,7 @@ func item(name string, m msg.Message) (*msg.Item, error) {
 }
 
 // ParseProject reads the bytes of se.yaml into dotted keys. A nested map adds its key to the path; a map with the
-// field value is the long form {value, why, by}. Problems are refusals with Q5; what can be read is kept.
+// field value is the long form {value, why, by, was, at}. Problems are refusals with Q5; what can be read is kept.
 func ParseProject(data []byte) (map[string]Entry, []*msg.Refusal) { return parse(ProjectFile, data) }
 
 // parse is ParseProject for the settings file name.
@@ -232,12 +238,12 @@ func parse(name string, data []byte) (map[string]Entry, []*msg.Refusal) {
 			sub, isMap := v.(map[string]any)
 			switch {
 			case isMap && hasValue(sub):
-				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Module: module}
+				e := Entry{Value: sub["value"], Why: text(sub["why"]), By: text(sub["by"]), Was: sub["was"], At: text(sub["at"]), Module: module}
 				for f := range sub {
-					if f != "value" && f != "why" && f != "by" {
+					if !slices.Contains([]string{"value", "why", "by", "was", "at"}, f) {
 						probs = append(probs, msg.Refuse(errid.SettingsFileField,
 							fmt.Sprintf("%s: the long form of %s has the field %s", name, key, f),
-							"the long form of a setting has the fields value, why and by",
+							"the long form of a setting has the fields value, why, by, was and at",
 							"remove the field "+f+" from "+key+" in "+name))
 					}
 				}

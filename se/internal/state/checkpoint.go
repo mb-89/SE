@@ -28,8 +28,9 @@ const Version = releases.This
 // the step's owned paths or are the element files outside every step (C02 use 3: AGENTS.md, .se/corrections.yaml,
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
-// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3).
-func CommitStep(x sio.IO, stepID string) cli.Answer {
+// step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3). late is the review of the
+// gates that the step prepares, for a late change: the checkpoint says it, or what was said of the gate stands.
+func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
@@ -50,7 +51,15 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
 		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
 	}
-	if !slices.ContainsFunc(changed, step.owned) {
+	taken := false // its part of a file is in Git already: the checkpoint of another step took the file along
+	if workStep(step).Parted() && !slices.ContainsFunc(changed, step.owned) {
+		text, err := wstate.Text(x.Files, step.Owns[0])
+		if err != nil {
+			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		}
+		taken = strings.TrimSpace(text) != ""
+	}
+	if !taken && !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
 		switch {
 		case err != nil:
@@ -71,10 +80,6 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if a != nil {
 		return *a
 	}
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
-	if err != nil {
-		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-	}
 	page, err := list(x, model, step, left)
 	if err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+manifestPath+" ("+err.Error()+")", "run se "+step.ID+" again")
@@ -82,15 +87,43 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if page != "" && !slices.Contains(changed, page) {
 		changed, left = append(changed, page), slices.DeleteFunc(left, func(p string) bool { return p == page })
 	}
-	id, err := x.VCS.Commit("step "+step.ID, append(trailers(step.ID, hash), ran...), changed)
+	ts, err := trailers(x, model, step)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the files of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+	}
+	ts = append(ts, ran...)
+	for _, l := range late {
+		if l.Size != SizeTools {
+			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
+		}
+	}
+	commit := func() (string, error) { return x.VCS.Commit("step "+step.ID, ts, changed) }
+	if len(changed) == 0 {
+		commit = func() (string, error) { return x.VCS.CommitEmpty("step "+step.ID, ts) }
+	}
+	id, err := commit()
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
+	}
+	var stands []string
+	for _, l := range late {
+		if l.Size != SizeTools {
+			if wstate.HasFlow(x.Files) { // after names no step of SE there
+				stands = append(stands, l.Gate.ID+": "+l.Says())
+			}
+			continue
+		}
+		line, a := l.Carry(x, model)
+		if a != nil {
+			return *a
+		}
+		stands = append(stands, line)
 	}
 	n := fmt.Sprintf("%d files", len(changed))
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
+	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, append(stands, after(x)...)...), "\n"))
 	done = warnUnseen(done, unseen)
 	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
 		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
@@ -98,10 +131,6 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
-	}
-	if step.Gate && x.Harness.Caller(x.Env).By == "agent" { // the verdict is the person's (F61.d)
-		return done.Warn("an agent wrote the verdict of "+step.ID+": it is a proposal until the person has read it",
-			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
 	}
 	return done
 }
@@ -134,6 +163,11 @@ func notMine(model []Step, left []string) string {
 // is missing. nil: the output says it.
 func says(x sio.IO, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
+	if err == nil {
+		var points []string
+		points, err = wstate.PointFaults(step.Holds, x.Files)
+		missing = append(missing, points...)
+	}
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 		return &a
@@ -146,6 +180,9 @@ func says(x sio.IO, step Step) *cli.Answer {
 
 	return &a
 }
+
+// NoTestSeen stands in the trailer SE-Tests of a step whose test command showed no sign of a test.
+const NoTestSeen = "no test seen"
 
 // testLines is how many lines of a test run's output an answer shows.
 const testLines = 12
@@ -188,7 +225,7 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	}
 	said := fmt.Sprintf("%s, exit %d", want, r.Exit)
 	if !someTests.MatchString(out) && !missingCode.MatchString(out) {
-		said += ", no test seen"
+		said += ", " + NoTestSeen
 		unseen = "exit " + strconv.Itoa(r.Exit) + tail
 	}
 	ran = sio.Trailers{{Key: "SE-Tests", Value: said + ": " + strings.Join(strings.Fields(command), " ")}}
@@ -198,7 +235,7 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 				"make each test check what the program does, with no code in place of the build")
 		}
 		if !held {
-			ran = append(ran, sio.Trailer{Key: "SE-Reason", Value: "the tests changed after the build and pass"})
+			ran = append(ran, sio.Trailer{Key: trailerReason, Value: "the tests changed after the build and pass"})
 		}
 	}
 	return ran, unseen, nil
@@ -258,6 +295,12 @@ func after(x sio.IO) []string {
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
 	}
+	if p := wstate.ProvisionalLine(st.HandIn, st.Next.ID); p != "" {
+		out = append(out, p)
+	}
+	if w := st.Waits[st.Next.ID]; w != "" {
+		return append(out, "next: "+st.Next.Label()+": "+w)
+	}
 	do := st.Next.Do()
 	if s := st.Next; len(s.Owns) > 0 && !s.Gate && slices.Contains(st.Done, s.ID) && len(st.Changed[s.ID]) == 0 && len(st.Missing[s.ID]) == 0 {
 		do = wstate.Again(s.ID, s.Name, s.Owns, s.Holds)
@@ -315,9 +358,16 @@ func changes(g sio.VersionControl) ([]string, error) {
 	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") || wstate.InJunk(p) }), err
 }
 
-// trailers are the trailers of a checkpoint of the step id whose inputs have the hash (C02, C42).
-func trailers(id, hash string) sio.Trailers {
-	return sio.Trailers{{Key: "SE-Step", Value: id}, {Key: "SE-Version", Value: Version}, {Key: vc.TrailerInputs, Value: hash}}
+// trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
+// which a copy of the checkpoint in the message of a squash is known to be of the text there.
+func trailers(x sio.IO, model []Step, s Step) (sio.Trailers, error) {
+	f := wstate.InGit(x.VCS, x.Files)
+	_, in, err := Inputs(f, model, s)
+	if err != nil {
+		return nil, err
+	}
+	out, err := wstate.OutputHash(workStep(s), f)
+	return sio.Trailers{{Key: vc.TrailerStep, Value: s.ID}, {Key: vc.TrailerVersion, Value: Version}, {Key: vc.TrailerInputs, Value: in}, {Key: vc.TrailerOutput, Value: out}}, err
 }
 
 // stepFor is the start of a checkpoint of the step id (C02): in an SE project, on a work branch, a step of the
@@ -398,12 +448,16 @@ func OnDefault(x sio.IO) (cause, fix string, ok bool) {
 	return "", "", false
 }
 
+// GateNotes is the folder of the notes that the preparation of a gate settles (PS5.3), one file per preparation.
+const GateNotes = "docs/gates/"
+
 // elementOnly says whether p is one of the element-owned files outside every step that the checkpoint of the step
-// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/ and docs/decisions/. Any other
+// in which it changed commits (C02 use 3, CR-7 G8): AGENTS.md, .se/corrections.yaml, .se/frozen/, docs/gates/ and docs/decisions/. Any other
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
 	if p != "AGENTS.md" && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
+		!strings.HasPrefix(p, GateNotes) && // the notes that the preparation of a gate settles (PS5.3)
 		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)
 		return false
@@ -411,9 +465,12 @@ func elementOnly(model []Step, p string) bool {
 	return !slices.ContainsFunc(model, func(s Step) bool { return s.owned(p) })
 }
 
-// Step is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
+// trailerReason holds why a person or an agent set something by hand.
+const trailerReason = "SE-Reason"
+
+// StepCmd is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
 // removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there, and the
-// tests that the step asks for run again.
+// tests that the step asks for run again. It gives no word of the person: it takes no gate.
 func StepCmd(x sio.IO, args []string) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
@@ -422,6 +479,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	model, step, refused := stepFor(x, id, "se step done "+id+" --reason <why>")
 	if refused != nil {
 		return *refused
+	}
+	if workStep(step).Judged() {
+		return cli.Refuse(errid.ProcessPersonOnly, "only the person passes "+id+"; nothing committed", "se "+id+": it says what the gate waits for")
 	}
 	if a := says(x, step); a != nil {
 		return *a
@@ -438,11 +498,11 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if a != nil {
 		return *a
 	}
-	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
+	ts, err := trailers(x, model, step)
 	if err != nil {
-		return cli.Fail(errid.StateRead, "cannot read the inputs of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(append(trailers(id, hash), ran...), sio.Trailer{Key: "SE-Reason", Value: args[3]}))
+	c, err := x.VCS.CommitEmpty("step "+id+" (marked done)", append(append(ts, ran...), sio.Trailer{Key: trailerReason, Value: args[3]}))
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}

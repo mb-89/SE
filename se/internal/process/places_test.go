@@ -63,62 +63,83 @@ func TestEveryOutputCanMove(t *testing.T) {
 	}
 }
 
-// A place that cannot be is a finding at se.yaml that says why.
+// A place that cannot be is a warning at se.yaml that says why. The step keeps its usual place, and the others move.
 func TestAPlaceThatCannotBe(t *testing.T) {
 	for set, want := range map[string]string{
-		"2.1":                             "names no step with a place",
-		"2.1 =":                           "names no step with a place",
-		"9.9 = a/":                        "no step 9.9",
-		"need = a/":                       "no step need",
-		"{2.1: a/}":                       "names no step with a place",
-		"{\"2\": {\"1\": a/}}":            "names no step with a place",
-		"{need: a/}":                      "names no step with a place",
-		"[2.1 = a/]":                      "no step [2.1",
-		"\"2.1 = a\\tb/\"":                "no path in the project",
-		"2.1 = ~/a/":                      "no path in the project",
-		"2.1 = .GIT/a/":                   "belongs to SE",
-		"2.1 = a/.git/b/":                 "belongs to SE",
-		"2.1 = Process/a/":                "belongs to SE",
-		"2.1 = SE.yaml":                   "belongs to SE",
-		"2.1 = AGENTS.md":                 "belongs to SE",
-		"2.1 = .github/a/":                "belongs to SE",
-		"2.1 = node_modules/":             "belongs to SE",
-		"2.1 = docs/manifest.md":          "SE keeps its records",
-		"7.2 = a/":                        "more than one place",
-		"2.1 = a/, 2.1 = b/":              "twice",
-		"2.1 = a/, 2.3 = a/":              "one place",
-		"2.1 = a/, 2.3 = A/b/":            "one place",
-		"2.1 = ch1/vision/x.md":           "one place",
-		"2.1 = ch1/":                      "one place",
-		"2.1 = src/stories/":              "one place",
-		"2.1 = main.go":                   "one place",
-		"2.1 = /tmp/a/":                   "no path in the project",
-		"2.1 = C:/a/":                     "no path in the project",
-		"2.1 = 'a*'":                      "no path in the project",
-		"2.1 = ../a/":                     "not below",
-		"2.1 = a/../../b/":                "not below",
-		"2.1 = ./":                        "not below",
-		"2.1 = .se/a/":                    "belongs to SE",
-		"2.1 = .git/a/":                   "belongs to SE",
-		"2.1 = process/a.md":              "belongs to SE",
-		"2.1 = se.yaml":                   "belongs to SE",
-		"2.1 = docs/":                     "SE keeps its records",
-		"2.1 = docs/decisions/stories.md": "SE keeps its records",
+		"2.1":                              "names no step with a place",
+		"2.1 =":                            "names no step with a place",
+		"9.9 = a/":                         "no step 9.9",
+		"need = a/":                        "no step need",
+		"{2.1: a/}":                        "names no step with a place",
+		"{\"2\": {\"1\": a/}}":             "names no step with a place",
+		"{need: a/}":                       "names no step with a place",
+		"[2.1 = a/]":                       "no step [2.1",
+		"\"2.1 = a\\tb/\"":                 "no path in the project",
+		"2.1 = ~/a/":                       "no path in the project",
+		"2.1 = .GIT/a/":                    "belongs to SE",
+		"2.1 = a/.git/b/":                  "belongs to SE",
+		"2.1 = Process/a/":                 "belongs to SE",
+		"2.1 = SE.yaml":                    "belongs to SE",
+		"2.1 = AGENTS.md":                  "belongs to SE",
+		"2.1 = .github/a/":                 "belongs to SE",
+		"2.1 = node_modules/":              "belongs to SE",
+		"2.1 = docs/manifest.md":           "SE keeps its records",
+		"7.2 = a/":                         "more than one place",
+		"2.1 = a/, 2.1 = b/":               "twice",
+		"2.1 = a/, 2.3 = a/":               "one place",
+		"2.1 = a/, 2.3 = A/b/":             "one place",
+		"2.1 = ch1/vision/x.md":            "one place",
+		"2.1 = ch1/":                       "one place",
+		"2.1 = src/stories/":               "one place",
+		"2.1 = main.go":                    "one place",
+		"2.1 = /tmp/a/":                    "no path in the project",
+		"2.1 = C:/a/":                      "no path in the project",
+		"2.1 = 'a*'":                       "no path in the project",
+		"2.1 = ../a/":                      "not below",
+		"2.1 = a/../../b/":                 "not below",
+		"2.1 = ./":                         "not below",
+		"2.1 = .se/a/":                     "belongs to SE",
+		"2.1 = .git/a/":                    "belongs to SE",
+		"2.1 = process/a.md":               "belongs to SE",
+		"2.1 = se.yaml":                    "belongs to SE",
+		"2.1 = SPEC.md#":                   "no heading",
+		"2.1 = notes#Stories":              "no heading",
+		"2.1 = SPEC.md#A, 2.3 = SPEC.md#a": "one place",
+		"2.1 = SPEC.md#A, 2.3 = SPEC.md":   "one place",
+		"2.1 = docs/":                      "SE keeps its records",
+		"2.1 = docs/decisions/stories.md":  "SE keeps its records",
 	} {
-		_, fs := InstalledFor(withPlaces(t, Full, set), nil)
-		if len(fs) != 1 || fs[0].Path != "se.yaml" || !strings.Contains(fs[0].Cause, want) || fs[0].Remedy == "" {
+		f := withPlaces(t, Full, set)
+		m, fs := InstalledFor(f, nil)
+		if len(fs) != 1 || fs[0].Path != "se.yaml" || fs[0].Severity != "warning" || !strings.Contains(fs[0].Cause, want) || fs[0].Remedy == "" {
 			t.Errorf("%s: %+v; want %q", set, fs, want)
 		}
-		if steps, _ := ProjectSteps(withPlaces(t, Full, set), nil); len(steps) > 0 {
-			t.Errorf("%s: %d steps", set, len(steps))
+		for _, u := range m.Uses() {
+			if u.ID == "2.1" && u.Owns[0] != "ch2/user-stories/" && !strings.Contains(fs[0].Cause, "SE takes "+u.Owns[0]) && want != "one place" {
+				t.Errorf("%s: 2.1 stands in %s", set, u.Owns[0])
+			}
 		}
+		if steps, found := ProjectSteps(f, nil); len(steps) < 50 || len(found) != 1 {
+			t.Errorf("%s: %d steps, %+v", set, len(steps), found)
+		}
+	}
+	m, fs := InstalledFor(withPlaces(t, Full, "2.1 = ../a/, 2.3 = cases/"), nil)
+	for _, u := range m.Uses() {
+		if want := map[string]string{"2.1": "ch2/user-stories/", "2.3": "cases/"}[u.ID]; want != "" && u.Owns[0] != want {
+			t.Errorf("%s stands in %s", u.ID, u.Owns[0])
+		}
+	}
+	if len(fs) != 1 || !strings.Contains(fs[0].Cause, "SE takes ch2/user-stories/ for 2.1") {
+		t.Errorf("the usual place: %+v", fs)
 	}
 	for set, want := range map[string]string{
 		"2.1 = stories": "stories/",
-		"|\n    2.1 = stories/\n    2.3 = cases/": "stories/", // two lines
-		"2.1 = docs/stories.md, ":                 "docs/stories.md",
-		" 2.1=docs//user stories/ ":               "docs/user stories/",
-		"2.1 = ch2/context/, 2.2 = ctx/":          "ch2/context/", // the old place of another step that moved too
+		"|\n    2.1 = stories/\n    2.3 = cases/":              "stories/", // two lines
+		"2.1 = docs/stories.md, ":                              "docs/stories.md",
+		"2.1 = SPEC.md#1. Stories, 2.3 = SPEC.md#2. Use cases": "SPEC.md#1. Stories",
+		"\"2.1 = SPEC.md # Stories, and more, 2.3 = b/\"":      "SPEC.md#Stories, and more",
+		" 2.1=docs//user stories/ ":                            "docs/user stories/",
+		"2.1 = ch2/context/, 2.2 = ctx/":                       "ch2/context/", // the old place of another step that moved too
 	} {
 		m, fs := InstalledFor(withPlaces(t, Full, set), nil)
 		for _, u := range m.Uses() {
@@ -145,7 +166,19 @@ func TestPlacesOfAProjectsOwnProcess(t *testing.T) {
 	f := withPlaces(t, Full, "2.1 = stories/")
 	_ = f.Seed("process/a.cue", []byte("package model\nuses: g: #Step & {owns: [\"g/\"]}\n"))
 	steps, fs := ProjectSteps(f, nil)
-	if len(steps) != 0 || len(fs) != 1 || !strings.Contains(fs[0].Cause, "its own process") {
+	if len(steps) != 1 || len(fs) != 1 || fs[0].Severity != "warning" || !strings.Contains(fs[0].Cause, "its own process") {
 		t.Errorf("%d steps, %+v", len(steps), fs)
+	}
+}
+
+// A heading that the file has not is a warning; a file that is not there yet is for the step to write.
+func TestAHeadingThatIsNotThere(t *testing.T) {
+	f := withPlaces(t, Full, "2.1 = SPEC.md#1. Stories, 2.3 = SPEC.md#2. Use cases")
+	if fs := PlaceFaults(f, nil); len(fs) > 0 {
+		t.Errorf("with no file: %+v", fs)
+	}
+	_ = f.Seed("SPEC.md", []byte("# Spec\n\n## 1.  stories\n\nText.\n\n```\n## 2. Use cases\n```\n"))
+	if fs := PlaceFaults(f, nil); len(fs) != 1 || !strings.Contains(fs[0].Cause, `2.3: SPEC.md has no heading "2. Use cases"`) {
+		t.Errorf("with one of two: %+v", fs)
 	}
 }

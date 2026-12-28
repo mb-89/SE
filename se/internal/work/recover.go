@@ -10,6 +10,7 @@ import (
 
 	"se/internal/checks"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/process"
 	"se/internal/vc"
 	"se/internal/work/state"
@@ -80,7 +81,7 @@ func lastChange(g History, f sio.Files, faults []Fault) []Fault {
 	}
 	out := slices.Clone(faults)
 	for i, x := range out {
-		if x.unknown == "" || !slices.ContainsFunc(seen, func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == x.unknown }) {
+		if x.unknown == "" || !slices.ContainsFunc(vc.Marks(seen), func(c sio.Commit) bool { return c.Trailers.Get(vc.TrailerStep) == x.unknown }) {
 			out[i].Cause += cause
 			out[i].Remedy += remedy
 		}
@@ -94,6 +95,7 @@ func goodBefore(g History, id string) string {
 	if err != nil {
 		return ""
 	}
+	marks = vc.Marks(marks)
 	i := slices.IndexFunc(marks, func(c sio.Commit) bool { return c.ID != id })
 	if i < 0 {
 		return "; no checkpoint is older"
@@ -126,7 +128,7 @@ func conflicts(g History, f sio.Files, s state.Step, changed []string, unmerged 
 	if err != nil {
 		marks = nil
 	}
-	marks = slices.DeleteFunc(slices.Clone(marks), func(c sio.Commit) bool {
+	marks = slices.DeleteFunc(vc.Marks(marks), func(c sio.Commit) bool {
 		id := c.Trailers.Get(vc.TrailerStep)
 		return id != s.ID && !slices.Contains(s.RenamedFrom, id)
 	})
@@ -170,14 +172,14 @@ func whole(p string, b []byte) bool {
 	if checks.IsTest(p) {
 		return false
 	}
-	md, fence, seen := path.Ext(p) == ".md", false, 0
+	md, code, fence, seen := path.Ext(p) == ".md", false, keep.Fence{}, 0
 	for l := range strings.Lines(string(b)) {
 		l = strings.TrimRight(l, "\r\n")
-		if t := strings.TrimSpace(l); md && seen == 0 && (strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~")) {
-			fence = !fence
+		if md && seen == 0 {
+			code = fence.In(l)
 		}
 		switch {
-		case fence:
+		case code:
 		case strings.HasPrefix(l, "<<<<<<< "):
 			seen = 1
 		case seen == 1 && l == "=======":

@@ -717,7 +717,7 @@ func principleSource(files map[string][]byte) principles.Source {
 	return s
 }
 
-var mainPackage = regexp.MustCompile(`(?m)^package main$`)
+var mainPackage = regexp.MustCompile(`(?m)^package main\r?$`)
 
 // aside says whether p is test data or test support, which meets the world on purpose.
 func aside(p string) bool {
@@ -788,6 +788,15 @@ func cleaner(x sio.IO) (func(string) string, error) {
 		out, _ := list.Scrub(home(text))
 		return out
 	}, nil
+}
+
+// Scrubbed gives a text for the person or for an issue without private data (F54.d).
+func Scrubbed(x sio.IO, text string) (string, error) {
+	clean, err := cleaner(x)
+	if err != nil {
+		return "", err
+	}
+	return clean(text), nil
 }
 
 // The files that obs makes of the vault.

@@ -16,6 +16,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -87,7 +88,7 @@ func isCode(p string) bool {
 
 var (
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
+	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
 )
 
 // item is the front matter of a Markdown item (C30): id, kind, state, and what it traces to (`traces` or `serves`, D2).
@@ -98,13 +99,12 @@ type item struct {
 
 // itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
 func itemOf(b []byte) (item, bool) {
-	s, ok := strings.CutPrefix(string(b), "---\n")
+	f, ok := keep.Cut(b)
 	if !ok {
 		return item{}, false
 	}
-	s, _, ok = strings.Cut(s, "\n---")
 	var it item
-	for _, l := range strings.Split(s, "\n") {
+	for l := range strings.Lines(f.Head) {
 		k, v, _ := strings.Cut(l, ":")
 		v = strings.TrimSpace(v)
 		switch strings.TrimSpace(k) {
@@ -118,7 +118,7 @@ func itemOf(b []byte) (item, bool) {
 			it.traces = append(it.traces, state.List(v)...)
 		}
 	}
-	return it, ok && vc.ItemID(b) != ""
+	return it, vc.ItemID(b) != ""
 }
 
 // ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
@@ -159,8 +159,13 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it"}}
 		}
 		remedy := "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"
-		if len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() {
-			remedy = noItem
+		if len(t.modules("")) == 0 && len(t.elements()) == 0 {
+			switch some, ok := t.anItem(string(errid.TraceNothing)); {
+			case !ok:
+				return nil
+			case !some:
+				remedy = noItem
+			}
 		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: remedy}}
 	}
@@ -256,8 +261,13 @@ func wholeIDs(to []string) []string {
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
 	return wstate.Traced(t.outputs(), p, string(b), func(p string) string {
+		p, heading := wstate.PlaceOf(p)
 		t.rests.links = append(t.rests.links, p)
 		text, _ := t.read(p) // a document that is not there names nothing
+		if heading != "" {
+			part, _, _ := wstate.Below(string(text), heading)
+			return part
+		}
 		return string(text)
 	})
 }

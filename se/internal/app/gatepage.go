@@ -1,0 +1,282 @@
+package app
+
+import (
+	"cmp"
+	"path"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/learn"
+	"se/internal/msg"
+	"se/internal/state"
+	wstate "se/internal/work/state"
+)
+
+// This file writes what the person decides on at a gate (F61.d): the same text for an issue, for the chat and for a terminal. It opens with
+// what it is, what changes for them and what they decide. Then comes the report in short lines, each point with its place, and one question
+// on the backlog (F53.d).
+
+// page is that text. It is clean of private data (F54.d), for an issue and a chat leave the machine.
+type page struct {
+	is      string      // what it is
+	changes []string    // what changes for the person, at most three
+	decide  string      // what they decide
+	outcome string      // what is true after the yes
+	result  string      // what came out, with the place of the report
+	report  []string    // the report, one line each
+	where   string      // the place of the whole report
+	choices [][3]string // what was chosen, instead of what, and why
+	asks    [][4]string // what the person answers: the question, what it means, the answers and the proposal
+	bottom  string
+	points  []msg.OpenPoint
+}
+
+// The length of a report in the text: so many lines, each of so many signs. The rest stands in its file.
+const (
+	reportMost = 39
+	lineMost   = 300
+	namedMost  = 160 // the signs of a point in the opening
+)
+
+// chapterName names what the gate closes, for the person.
+func chapterName(s state.Step) string {
+	if c := chapterOf(s); c != "" {
+		return "chapter " + c
+	}
+	return s.Label()
+}
+
+// pageOf gives the text of the gate s.
+func pageOf(x sio.IO, s state.Step) (page, error) {
+	report, err := outputOf(x, s)
+	if err != nil {
+		return page{}, err
+	}
+	if report, err = learn.Scrubbed(x, report); err != nil { // before a line is cut: no list knows half a token
+		return page{}, err
+	}
+	said := wstate.SaidIn(report)
+	items, err := backlogged(x, s)
+	if err != nil {
+		return page{}, err
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return page{}, err
+	}
+	more, err := state.NotInFixes(x, model, s)
+	if err != nil {
+		return page{}, err
+	}
+	points, _ := wstate.Points(report)
+	points = byWeight(points)
+	failed := said.Word == wstate.Failed // the person wants to see it as it is: with their yes nothing is lost
+	for i := range points {
+		if failed && !points[i].Settled() {
+			points[i].Disposition = "backlog"
+		}
+	}
+	seen := func(it parked) bool { return it.Proof != "" } // SE sees in Git that it is done: nothing is asked
+	left := slices.DeleteFunc(slices.Clone(items), func(it parked) bool { return !seen(it) })
+	items = slices.DeleteFunc(items, seen)
+
+	name := chapterName(s)
+	p := page{points: points, outcome: name + " is passed.", report: reportLines(said, report, state.Places(s)), where: state.Places(s),
+		is:     "The end of " + name + ". A second agent read the chapter and says: " + said.Word + ".",
+		result: "the reviewer says " + said.Words() + "; the report is in " + state.Places(s),
+		decide: "Your yes passes " + name + ".", bottom: "the reviewer says " + said.Word + ". " + smallFix}
+	if said.Word == wstate.WithFixes {
+		p.is = "The end of " + name + ". A second agent read the chapter and asked for " + count(len(said.Fixes), "fix") + ". The author says what became of each."
+	}
+	if failed {
+		p.is = "The review failed: " + failure(points, report) + " This is the end of " + name + " as it is."
+		p.changes = append(p.changes, "An agent hands this in although the review failed. SE does not know whether you asked for it.")
+	}
+	if len(points) > 0 {
+		p.changes = append(p.changes, "What stays open and matters most ("+points[0].Criticality+"): "+cut(points[0].Point, namedMost)+" It goes to "+placeName(points[0])+".")
+	}
+	if n := len(points) - 1; n > 0 {
+		p.changes = append(p.changes, count(n, "more point")+" below.")
+	}
+	if n := len(more); n > 0 {
+		p.changes = append(p.changes, count(n, "text")+" changed after the review, and no fix names it. Nobody reviewed that.")
+	}
+	if len(p.changes) == 0 {
+		p.changes = []string{"Nothing stays open in the review."}
+	}
+	if len(items) > 0 {
+		p.decide += " One question on the backlog is below."
+	} else {
+		p.decide += " Nothing else to decide."
+	}
+
+	for _, q := range points {
+		p.choices = append(p.choices, [3]string{q.Criticality + ", " + q.ID + ": " + cut(q.Point, lineMost) + " To " + placeName(q), "settle it before this gate", cmp.Or(q.Problem, q.Proposal)})
+	}
+	for _, id := range more {
+		p.choices = append(p.choices, [3]string{textName(id) + " changed after the review, and no fix names it", "send back: it stays as it was", "nobody reviewed it"})
+	}
+	if len(more) > 0 {
+		p.report = append(p.report, "Changed after the review, and named by no fix: "+strings.Join(more, ", "))
+	}
+	for _, it := range left {
+		p.choices = append(p.choices, [3]string{it.says() + " is out of the backlog", "it stays there", it.Became + " with " + it.Proof})
+	}
+	if len(items) > 0 {
+		var in []string
+		for _, it := range items {
+			in = append(in, it.says()+" ("+it.stands()+")")
+		}
+		p.asks = append(p.asks, [4]string{backlogAsk + strconv.Itoa(len(items)) + ": " + strings.Join(in, "; "),
+			"What stays there is out of the work. To bring one back, name it", "`it stays` or `into the work`", "it stays"})
+	}
+	return p.scrubbed(x)
+}
+
+// scrubbed gives the page with each text that the report does not hold clean too: the backlog has texts of the project.
+func (p page) scrubbed(x sio.IO) (page, error) {
+	var err error
+	clean := func(s *string) {
+		if err == nil {
+			*s, err = learn.Scrubbed(x, *s)
+		}
+	}
+	for i := range p.choices {
+		for n := range p.choices[i] {
+			clean(&p.choices[i][n])
+		}
+	}
+	for i := range p.asks {
+		for n := range p.asks[i] {
+			clean(&p.asks[i][n])
+		}
+	}
+	return p, err
+}
+
+// failure gives what blocks a gate whose review failed, in one sentence: the point that matters most, else the first finding.
+func failure(points []msg.OpenPoint, report string) string {
+	if len(points) > 0 {
+		return cut(points[0].Point, namedMost)
+	}
+	if fs := wstate.RatedFindings(report); len(fs) > 0 {
+		return cut(fs[0], namedMost)
+	}
+	return "the report says why."
+}
+
+// textName names a text that changed, for the person: an item by its ID, and a file by its name with no path.
+func textName(id string) string {
+	if !strings.Contains(id, "/") {
+		return id
+	}
+	return "the page " + strings.TrimSuffix(path.Base(id), path.Ext(id))
+}
+
+// placeName names where a point goes, for the person.
+func placeName(p msg.OpenPoint) string {
+	switch p.Disposition {
+	case "backlog":
+		return "the backlog"
+	case "", "person":
+		return "no place yet"
+	}
+	return p.Disposition
+}
+
+// cut gives a text as a sentence on one line, of at most n signs.
+func cut(text string, n int) string {
+	r := []rune(strings.Join(strings.Fields(text), " "))
+	if len(r) > n {
+		return strings.TrimSpace(string(r[:n])) + "…"
+	}
+	if len(r) > 0 && strings.ContainsRune(".?!…", r[len(r)-1]) {
+		return string(r)
+	}
+	return string(r) + "."
+}
+
+// reportLines gives the report in the folder at: the verdict, then one line for each fix, each finding
+// and each open point. A long one is cut, and says where the whole is.
+func reportLines(said wstate.Said, report, at string) []string {
+	out := []string{"Verdict: " + said.Word + ", by " + said.By}
+	for _, f := range said.Fixes {
+		out = append(out, "Fix: "+f)
+	}
+	out = append(out, wstate.RatedFindings(report)...)
+	points, _ := wstate.Points(report)
+	for _, p := range points {
+		out = append(out, p.ID+", "+p.Criticality+": "+p.Proposal)
+	}
+	if left := len(out) - reportMost; left > 0 {
+		out = append(out[:reportMost], strconv.Itoa(left)+" more lines: the whole report is in "+at)
+	}
+	for i, l := range out {
+		if r := []rune(l); len(r) > lineMost {
+			l = string(r[:lineMost]) + "…"
+		}
+		out[i] = strings.ReplaceAll(l, "<", "&lt;") // a tag would fold or hide what comes after it
+	}
+	return out
+}
+
+// smallFix tells the person that a bless with changes is a bless, and a fix that the flow tool brings to another issue. It
+// stands in the bottom line, which the page shows at the top; a chapter is folded there.
+const smallFix = `A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.`
+
+// backlogAsk begins the one question on the backlog. After it comes how much it holds.
+const backlogAsk = "Is the backlog as you want it? It holds "
+
+// opening gives the three paragraphs that the person reads first.
+func (p page) opening() string {
+	return "**What it is.** " + p.is + "\n\n**What changes for you.**\n\n- " + strings.Join(p.changes, "\n- ") + "\n\n**What you decide.** " + p.decide
+}
+
+// issue gives the page as the issue id of the step, in the form "step" of the flow tool.
+func (p page) issue(id, step, name string, day time.Time) string {
+	row := func(cells ...string) string {
+		for i, c := range cells {
+			cells[i] = strings.ReplaceAll(strings.Join(strings.Fields(c), " "), "|", `\|`)
+		}
+		return "| " + strings.Join(cells, " | ") + " |\n"
+	}
+	var b strings.Builder
+	b.WriteString("---\ntemplate: step\nid: " + id + "\nstep: " + step + "\nestimate_min: 15\n---\n# " + id + " " + name + "\n\n## Versions\n\n")
+	b.WriteString("| Version | Date | Event | By | What changed |\n| --- | --- | --- | --- | --- |\n" + row("v1", day.Format("2006-01-02"), "Card", "", "the report of the reviewer"))
+	b.WriteString("\n## Result\n\n" + p.opening() + "\n\nOutcome: " + p.outcome + "\n\n| ID | Question | Met | ! | Evidence |\n| --- | --- | --- | --- | --- |\n")
+	b.WriteString(row("S1", "What is the result?", "yes", "", p.result))
+	b.WriteString(row("S2", "Does the step pass its checks?", "yes", "", "`se "+step+"` ended the gate: the preparation is done, and each open point has its place"))
+	b.WriteString("\n### Report\n\n- " + strings.Join(p.report, "\n- ") + "\n")
+	if len(p.choices) > 0 {
+		b.WriteString("\n### Choices\n\n| ID | Choice | Instead of | Why |\n| --- | --- | --- | --- |\n")
+		for i, c := range p.choices {
+			b.WriteString(row("CH"+strconv.Itoa(i+1), c[0], c[1], c[2]))
+		}
+	}
+	if len(p.asks) > 0 {
+		b.WriteString("\n### Open points\n\n| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |\n| --- | --- | --- | --- | --- | --- | --- |\n")
+		for i, a := range p.asks {
+			b.WriteString(row("OP"+strconv.Itoa(i+1), a[0], a[1], "decision", a[2], a[3], ""))
+		}
+	}
+	b.WriteString("\nBottom line: " + p.bottom + "\n")
+	return b.String()
+}
+
+// text gives the page for a chat or a terminal: the same words, with no table.
+func (p page) text() string {
+	out := p.opening() + "\n\nThe report, the whole of it is in " + p.where + ":\n- " + strings.Join(p.report, "\n- ")
+	if len(p.choices) > 0 {
+		out += "\n\nWith your yes:"
+		for _, c := range p.choices {
+			out += "\n- " + c[0]
+		}
+	}
+	for _, a := range p.asks {
+		out += "\n\n" + a[0] + ". " + a[1] + ". Your yes leaves them there."
+	}
+	return out
+}
