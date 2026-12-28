@@ -44,7 +44,8 @@ package model
 	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool})
 	// The items of another file or folder that this output names, each at least once: the trace.
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
-	// The step may be left out: a line "Skipped: <why>" stands for the output (the skip row of the step model).
+	// The step may be left out: a line "Skipped: <why>" stands for the output (the skip row of the step model). A hold whose
+	// items answer those of names may be left out only where there is none to answer; then it needs no line.
 	skip?: bool
 	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
 	verdict?: bool
