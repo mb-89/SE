@@ -1,6 +1,7 @@
 package land
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -89,7 +90,9 @@ func PushWork(x sio.IO, schema state.Schema, into string) cli.Answer {
 	if len(r.Blocking) > 0 {
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", blocking(r.Blocking))
 	}
-	if err := x.VCS.Push(remote, main); err != nil {
+	if err := x.VCS.Push(remote, main); errors.Is(err, vcs.ErrSilent) {
+		return cli.Refuse(errid.LandRemoteSilent, mayHave(remote, err), answerFirst+"se push: it says whether the work is there")
+	} else if err != nil {
 		return cli.Refuse(errid.LandRemoteRefused, fmt.Sprintf("%s does not take %s: %s", remote, main, vcs.Line(err)), "fix what the remote names, then se push")
 	}
 	return left(x, r.Tell(cli.Result(fmt.Sprintf("pushed %.7s to %s/%s: no open error", head.ID, remote, main))), remote, main, done)

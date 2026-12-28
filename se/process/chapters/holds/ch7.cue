@@ -56,6 +56,6 @@ uses: {
 			{name: "Parked packages", says: "the package and what waits on it, by their numbers, and no other package"},
 		]
 		skip: ["When nothing is stuck."]
-		open: ["at which time, which cost and how many tries the run stops. Until then at the limits that the settings of the flow give one run, and without the flow at none", "where a change request goes. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md"]
+		open: ["at which time, which cost and how many tries the run stops. Until then at the limits that the settings of the flow give one run; without the flow no limit ends it: it goes on until each package is merged, stands in the backlog or is parked here, or main cannot be made green", "where a change request goes. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md"]
 	}]
 }

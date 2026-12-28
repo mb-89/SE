@@ -61,7 +61,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy)
 		}
 		if len(st.Missing[s.ID]) == 0 { // else the end is refused below, and their word would be lost
-			if a := askHere(x, s, t); a != nil {
+			if a := askHere(x, s, t, "se "+s.ID); a != nil {
 				return *a
 			}
 		}

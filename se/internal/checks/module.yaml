@@ -414,7 +414,7 @@ errors:
     fixed: what the command needs is not there
   - id: chk-059
     name: land.remote.silent
-    description: SE cannot read the project on its remote.
+    description: The remote gives no answer. SE cannot read the project there, or does not know whether it took a push.
     remedy: check your network and your login, then run the command again
     level: error
     fixed: the command stopped here, and nothing after it ran

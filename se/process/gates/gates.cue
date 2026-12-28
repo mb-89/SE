@@ -38,7 +38,7 @@ package model
 			"2. Run the gate's review rounds on the own work, and fix each finding.",
 			"3. Prune: remove what no consumer needs, and each repeated fact. No drafts stay.",
 			"4. Check the handover: a fresh agent can go on from the written outputs alone. Nothing lives only in the context.",
-			"5. List each Passes-when item with a link to its evidence.",
+			"5. List each Passes-when item with a link to its evidence. Of what the person decided or blessed in a step the evidence is: with the flow its issue; without it the commit of that step, which SE makes only after they typed yes in a terminal of their own." + [if with.chapter == 7 {" For the packages of 7.1 and 7.3 there is no such commit: SE does not see their yes without the flow, so say which of them had it, and which not."}, ""][0],
 			"Then the gate starts outside reviewers, each with a fresh context.",
 		]
 		outputs: [
