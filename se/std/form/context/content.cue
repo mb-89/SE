@@ -2,7 +2,7 @@
 
 import "list"
 
-template: {name: "form/context", version: "1.0.0", ancestry: ["se-std/form"], steps: ["2.2"]}
+template: {name: "form/context", version: "1.1.0", ancestry: ["se-std/form"], steps: ["2.2"]}
 
 Context: {
 	Form
@@ -19,6 +19,7 @@ Context: {
 		outside!: or(_names)
 		// Does it go into the product, or out of it?
 		way!:  "in" | "out"
+		// The thing that crosses: a text, a file, a signal.
 		what!: #Text
 	})]
 	_names: [for o in outside {o.name}]

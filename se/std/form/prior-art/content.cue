@@ -1,14 +1,17 @@
 // The form se-std/form/prior-art (TPL1.5): what exists already, and what we take from it.
 
-template: {name: "form/prior-art", version: "1.0.0", ancestry: ["se-std/form"], steps: ["1.4"]}
+template: {name: "form/prior-art", version: "1.1.0", ancestry: ["se-std/form"], steps: ["1.4"]}
 
 PriorArt: {
 	Form
 	// What exists already?
 	found!: [_, ...] & [...close({
+		// Its name.
 		what!: #Text
+		// What does it do well?
 		good!: #Text
-		bad!:  #Text
+		// What does it lack for us?
+		bad!: #Text
 		// Where can a reader see it?
 		source!: #Text
 	})]

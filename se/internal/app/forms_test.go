@@ -23,6 +23,7 @@ func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name st
 	x, tree := worldWith(t, true, false)
 	tree.Rules.Owners = sedoc.Owners(tree.Rules.Owners)
 	x.Programs = programs.NewFake()
+	localNotes(t, x, nil)
 	seed = func(p, text string) {
 		t.Helper()
 		if err := tree.Seed(p, []byte(text)); err != nil {
@@ -54,14 +55,14 @@ func formed(t *testing.T) (x sio.IO, seed func(p, text string), ask func(name st
 	}
 }
 
-// plain writes the output of the step by hand, as before the forms, and ends the step.
-func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
+// byHand writes the output of the step by hand, as before the forms, and ends the step.
+func byHand(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 	t.Helper()
 	exit := 0
-	for _, h := range s.Holds {
+	for n, h := range s.Holds { // a folder can hold the answers to several
 		p := h.In
 		if strings.HasSuffix(p, "/") {
-			p += "out.md"
+			p += "out" + strings.Repeat("-more", n) + ".md"
 		}
 		seed(p, outputs.Text(h)+"\nIt rests on V2, V3, S2 and UC2 of the examples too.\n")
 		if h.Tests == "fail" {
@@ -71,6 +72,9 @@ func plain(t *testing.T, x sio.IO, seed func(p, text string), s state.Step) {
 	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
 	if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 		t.Fatalf("se %s: %d %q %q", s.ID, code, out, errs)
+	}
+	if s.Gate {
+		blesses(t, x, s.ID)
 	}
 }
 
@@ -99,14 +103,14 @@ func TestTheStepsUseTheirForms(t *testing.T) {
 	used := 0
 	for i, s := range model {
 		if s.Form == "" {
-			plain(t, x, seed, s)
+			byHand(t, x, seed, s)
 			continue
 		}
 		used++
 		code, out, errs := run(x, "", s.ID)
 		_, rest, _ := strings.Cut(out, "made ")
 		file, _, ok := strings.Cut(rest, " from the form "+s.Form)
-		if code != 0 || !ok || !strings.HasPrefix(file, s.Holds[0].In) || !strings.Contains(out, "\n  title (") {
+		if code != 0 || !ok || !strings.HasPrefix(file, s.Holds[0].In) || !strings.Contains(out, "fill it: se doc patch "+file) {
 			t.Fatalf("se %s: %d %q %q", s.ID, code, out, errs)
 		}
 		if len(s.Holds[0].Names) > 0 && !strings.Contains(out, "the name of each ") {
@@ -141,7 +145,7 @@ func TestTheStepsUseTheirForms(t *testing.T) {
 		}
 		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s with a full form: %d %q %q", s.ID, code, out, errs)
-		} else if n := model[i+1]; n.Form != "" && !strings.Contains(out, "se "+n.ID+" makes its file from the form "+n.Form) {
+		} else if n := model[i+1]; n.Form != "" && !strings.Contains(out, "se "+n.ID+" makes its file with the questions in it") {
 			t.Errorf("se %s does not say that %s has a form: %q", s.ID, n.ID, out)
 		}
 		if b, err := x.Files.Read(file); err != nil || !strings.Contains(string(b), "\n  state: complete\n") {
@@ -170,7 +174,7 @@ func before(t *testing.T, x sio.IO, seed func(p, text string), id string) {
 		if s.ID == id {
 			return
 		}
-		plain(t, x, seed, s)
+		byHand(t, x, seed, s)
 	}
 }
 
@@ -209,5 +213,74 @@ func TestAStepWithNoForm(t *testing.T) {
 	x.Hub = nil
 	if code, out, errs := run(x, "", "1.0"); code != 0 || !strings.Contains(out, `a heading "Goals"`) || !strings.Contains(errs, "cannot make the file") {
 		t.Errorf("se 1.0 with no documents' part: %d %q %q", code, out, errs)
+	}
+}
+
+// What passes for an answer and is none: a word such as TODO, the form of another step, and one ID on two files. A form that is
+// gone is made again.
+func TestAFormThatSaysNothing(t *testing.T) {
+	x, seed, ask := formed(t)
+	before(t, x, seed, "1.1")
+	run(x, "", "1.1")
+	const file = "ch1/vision/vision.md"
+	fill := func(p string, v map[string]any) {
+		t.Helper()
+		var ops []map[string]any
+		for k, v := range v {
+			ops = append(ops, map[string]any{"op": "add", "path": "/" + k, "value": v})
+		}
+		if err := ask(sedoc.PatchName, map[string]any{"path": p, "patch": ops}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	open := func(id, want string) {
+		t.Helper()
+		_, out, errs := run(x, "", id)
+		if !strings.Contains(out+errs, want) || slices.Contains(green(t, x), id) {
+			t.Errorf("se %s: %q %q; want %q", id, out, errs, want)
+		}
+	}
+	open("1.1", "conflict (Which goal wins when two conflict?)")
+	empty := map[string]any{"vision": "TODO", "goals": []any{"tbd"}, "conflict": ".", "the_bet": map[string]any{"belief": "x", "wrong_if": " "}}
+	fill(file, empty)
+	open("1.1", file+" says nothing at /vision, /goals/0")
+	if err := x.Files.Remove(file, sedoc.Owner); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errs := run(x, "", "1.1"); code != 0 || !strings.Contains(out, "made "+file+" again") {
+		t.Fatalf("se 1.1 with its file gone: %d %q %q", code, out, errs)
+	}
+	fill(file, example(t, "form/vision"))
+	if code, out, errs := run(x, "", "1.1"); code != 0 || !strings.Contains(out, "committed") {
+		t.Fatalf("se 1.1: %d %q %q", code, out, errs)
+	}
+
+	for _, name := range []string{"form/vision", "pugh"} { // neither is an as-is
+		v := example(t, "form/vision")
+		if name == "pugh" {
+			v = map[string]any{"title": "A matrix"}
+		}
+		if err := ask(sedoc.CreateName, map[string]any{"template": "se-std/" + name, "path": "ch1/as-is/other.md", "instance": v}); err != nil {
+			t.Fatal(err)
+		}
+		open("1.2", map[string]string{"form/vision": "remove ch1/as-is/other.md", "pugh": "Today"}[name])
+		for _, p := range []string{"ch1/as-is/other.md", sedoc.HistoryPath("ch1/as-is/other.md")} {
+			_ = x.Files.Remove(p, sedoc.Owner)
+		}
+	}
+}
+
+// Two stories with one ID are named, with both files.
+func TestTwoItemsWithOneID(t *testing.T) {
+	x, seed, ask := formed(t)
+	before(t, x, seed, "2.1")
+	for _, p := range []string{"ch2/user-stories/s1.md", "ch2/user-stories/s2.md"} {
+		if err := ask(sedoc.CreateName, map[string]any{"template": "se-std/form/user-story", "path": p, "instance": example(t, "form/user-story")}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, _, errs := run(x, "", "2.1")
+	if !strings.Contains(errs, "ch2/user-stories/s1.md and ch2/user-stories/s2.md have the same ID S1") {
+		t.Errorf("se 2.1: %q", errs)
 	}
 }

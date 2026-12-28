@@ -2,15 +2,15 @@
 # A row never changes: a changed template gets a new version.
 se-std/form/applicability-matrix@1.1.0: ce000b14a72fc4af
 se-std/form/as-is@1.0.0: 14e5b2e52fb59812
-se-std/form/context@1.0.0: 53ea29c648a90693
+se-std/form/context@1.1.0: 0a0e618edd9aac7b
 se-std/form/delta@1.0.0: 0eaf24f0cb748d72
 se-std/form/kickoff@1.0.0: b1aee807cc174b53
 se-std/form/pitch@1.0.0: 51633bc157c43735
 se-std/form/pr-faq@1.0.0: df6e9d85baec5679
-se-std/form/prior-art@1.0.0: 18b415e502938814
+se-std/form/prior-art@1.1.0: 78bff658d86f7319
 se-std/form/scope@1.0.0: aab7f7aa9e35239e
 se-std/form/use-case@1.0.0: a15429b3649ad647
-se-std/form/user-story@2.0.0: 0b8975a83952c92a
+se-std/form/user-story@2.1.0: e6d4c34fd57242ff
 se-std/form/value-propositions@1.0.0: 86bde0c1a745d0b3
 se-std/form/vision@1.0.0: 3e89378358e4ee00
 se-std/form@1.0.0: d69d98cda45dd70a
