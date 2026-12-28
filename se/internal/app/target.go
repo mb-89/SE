@@ -32,7 +32,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	switch {
 	case slices.Contains(st.HandIn, s.ID): // before all else: a step with no change is refused below
-		return handIn(x, s, st.Flow, t)
+		return handIn(x, s, t)
 	case st.Is(s.ID, "green"):
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
@@ -54,7 +54,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		}
 		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID, late...))))
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
-			v := handIn(x, s, st.Flow, t)
+			v := handIn(x, s, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
 			return v

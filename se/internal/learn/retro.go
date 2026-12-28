@@ -782,6 +782,15 @@ func cleaner(x sio.IO) (func(string) string, error) {
 	}, nil
 }
 
+// Scrubbed gives a text for the person or for an issue without private data (F54.d).
+func Scrubbed(x sio.IO, text string) (string, error) {
+	clean, err := cleaner(x)
+	if err != nil {
+		return "", err
+	}
+	return clean(text), nil
+}
+
 // The files that obs makes of the vault.
 const (
 	pageFile     = "report.html"

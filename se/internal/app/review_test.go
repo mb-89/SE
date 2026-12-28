@@ -253,11 +253,11 @@ func TestASquashOfAReviewAndAChangeAsksForTheWholeChapter(t *testing.T) {
 		write(at[s], now[at[s]])
 		ends(t, x, "", s, "committed")
 	}
-	own, _, err := x.VCS.Trailed("main..card", vc.TrailerStep)
+	own, _, err := x.VCS.Trailed("work/5..card", vc.TrailerStep)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := x.VCS.Checkout("main"); err != nil {
+	if err := x.VCS.Checkout("work/5"); err != nil {
 		t.Fatal(err)
 	}
 	var paths []string

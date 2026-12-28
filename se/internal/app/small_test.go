@@ -441,8 +441,12 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
 		}
 		if s.Gate {
-			if st, err := state.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != s.ID {
-				t.Fatalf("%s passed with no bless of the person: next is %+v, %v", s.ID, st.Next, err)
+			st, err := state.ReadStatus(x)
+			if err != nil || st.Gate[s.ID] != "open" || !slices.Equal(st.HandIn, []string{s.ID}) {
+				t.Fatalf("%s passed with no bless of the person: %q, for the person %v, %v", s.ID, st.Gate[s.ID], st.HandIn, err)
+			}
+			if after := model[min(i+1, len(model)-1)].ID; st.Next == nil || st.Next.ID != after { // the work goes on meanwhile
+				t.Fatalf("while %s waits for the person the next step is %+v; want %s", s.ID, st.Next, after)
 			}
 			blesses(t, x, s.ID)
 		}

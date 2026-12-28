@@ -24,28 +24,12 @@ type parked struct{ Name, What, Where, Reason, Became, Proof string }
 // says names the thing for the person.
 func (p parked) says() string { return strings.TrimSpace(p.Name + " " + p.What) }
 
-// line gives the thing on one line, for a terminal.
-func (p parked) line() string {
-	switch {
-	case p.Became == "":
-		return "in the backlog, and it stays there: " + p.says() + ", " + cmp.Or(p.Reason, "no reason given")
-	case p.Proof != "":
-		return "out of the backlog: " + p.says() + ", " + p.Became + " with " + p.Proof
-	}
-	return "out of the backlog with your bless: " + p.says() + ", " + p.Became + " by the word of the preparation; SE sees no proof"
-}
-
-// ask gives the cells of the row that asks the person for the thing: what, why, the two answers with what the person does for each, and
-// the answer that a plain bless takes.
-func (p parked) ask() (what, why, ways, proposal string) {
+// stands gives why the thing is in the backlog, or what the preparation says of it with no proof.
+func (p parked) stands() string {
 	if p.Became != "" {
-		return p.says() + " leaves the backlog (" + p.Where + ")",
-			"The preparation says that it is " + p.Became + ". SE cannot see that: it names no issue that is merged and no commit in the main branch",
-			"`it is " + p.Became + "`: a plain bless. `it stays`: send back, and say so", "it is " + p.Became
+		return "the preparation says that it is " + p.Became + ", and SE sees no proof; your yes takes it out"
 	}
-	return p.says() + " is in the backlog (" + p.Where + ")", "Reason: " + cmp.Or(p.Reason, "no reason given"),
-		"`it stays`: a plain bless. `into the work`: bless with the line \"forward to #12: work on " + p.Name + "\", where 12 is an open issue that you have not blessed yet. " +
-			"Does no issue fit? Bless, and say in the chat: \"take " + p.Name + " out of the backlog\"", "it stays"
+	return cmp.Or(p.Reason, "no reason given")
 }
 
 // backlogged gives what is in the backlog at the gate g, and what left it since the last gate.

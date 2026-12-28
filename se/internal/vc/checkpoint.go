@@ -26,6 +26,15 @@ const (
 const (
 	TrailerIssue   = "SE-Issue"   // owner/name#n
 	TrailerBlessed = "SE-Blessed" // "<login> <time>"
+	// TrailerBlessedBy says who gave the bless: ByPerson, or a session that wrote it down. A line that is not there says nothing.
+	TrailerBlessedBy = "SE-Blessed-By"
+)
+
+// The words of TrailerBlessedBy that count for a gate: the person pressed or answered themselves, or SE found the words that they
+// typed in a session.
+const (
+	ByPerson = "person"
+	ByWords  = "words"
 )
 
 // recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can be written
@@ -40,8 +49,8 @@ const byHand = "SE-Decision"
 func RecordIn(text string) string {
 	first := ""
 	for _, m := range recordLine.FindAllStringSubmatch(text, -1) {
-		if m[1] == TrailerBlessed {
-			return TrailerBlessed
+		if m[1] == TrailerBlessed || m[1] == TrailerBlessedBy {
+			return m[1]
 		}
 		if m[1] != byHand {
 			first = cmp.Or(first, m[1])

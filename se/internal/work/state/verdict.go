@@ -30,6 +30,7 @@ const TrailerReview = "SE-Review"
 // Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
 type Bless struct {
 	By, Issue string
+	Word      string // vc.ByPerson or vc.ByWords where the person gave it themselves
 	Commit    string // the merge
 	At        time.Time
 }
@@ -40,7 +41,7 @@ func BlessIn(c sio.Commit) (Bless, bool) {
 	if by == "" {
 		return Bless{}, false
 	}
-	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date}
+	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date, Word: c.Trailers.Get(vc.TrailerBlessedBy)}
 	if i := strings.LastIndex(by, " "); i > 0 { // a name of Git can hold blanks, the login of an issue has none
 		if t, err := time.Parse(time.RFC3339, by[i+1:]); err == nil {
 			b.By, b.At = by[:i], t
@@ -48,6 +49,10 @@ func BlessIn(c sio.Commit) (Bless, bool) {
 	}
 	return b, true
 }
+
+// Own says whether the person gave the bless themselves. One that an agent wrote down for them passes no gate, and one of an older
+// flow tool, which does not say it, passes none by mistake.
+func (b Bless) Own() bool { return b.Word == vc.ByPerson || b.Word == vc.ByWords }
 
 // Points gives the open points of a report, from the table in its section "Open points", and what is wrong with the
 // section. A report with no such section has none: it was written before the reviews had one.
@@ -149,6 +154,9 @@ func (v Said) Words() string {
 // LogFixes says how the author logs the fixes of a review. Nobody reviews them again: the person comes next.
 const LogFixes = `write behind each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>"`
 
+// SaidIn gives what a report says; no word for one that says nothing.
+func SaidIn(text string) Said { v, _ := proposal(text); return v }
+
 func proposal(text string) (Said, bool) {
 	m := verdictForm.FindStringSubmatch(line(text, "Verdict"))
 	if m == nil || len(words(m[2])) == 0 {
@@ -202,14 +210,17 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		}
 		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
 		var b Bless
-		blessed := false
+		blessed, noted := false, false // noted: a bless that is not the person's own
 		for i, c := range marks {
 			id := ids[c.Trailers.Get(vc.TrailerStep)]
 			if id != s.ID && !slices.Contains(s.Inputs, id) || carried && id != s.ID {
 				continue
 			}
 			said, ok := BlessIn(c)
-			if ok = ok && id == s.ID; !ok && again(c, marks[i+1:], ids) {
+			if ok = ok && id == s.ID; ok && !said.Own() {
+				ok, noted = false, newer == "" && !carried
+			}
+			if !ok && again(c, marks[i+1:], ids) {
 				continue
 			}
 			review = c.Trailers.Get(TrailerReview)
@@ -239,7 +250,10 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
 		case p.Word == Passed, p.Word == WithFixes && len(p.Unanswered()) == 0:
 			st.HandIn = append(st.HandIn, s.ID)
-			st.Waits[s.ID] = "waits for the bless of the person"
+			st.Waits[s.ID] = WaitsForYou
+			if noted {
+				st.Waits[s.ID] += "; the merge of its issue does not say that the person gave the yes themselves (" + vc.TrailerBlessedBy + ": " + vc.ByPerson + "), so it counts for no gate"
+			}
 		default: // the reviewer found something: the agents repair it before the person sees the gate
 			st.Waits[s.ID] = "the reviewer says " + p.Words() + ": repair the chapter, and end the gate preparation again"
 			for _, in := range s.Inputs {
@@ -250,6 +264,9 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 	return nil
 }
 
+// WaitsForYou is what a gate waits for whose report is ready.
+const WaitsForYou = "waits for the bless of the person"
+
 // again says whether the checkpoint c is the one before it of its step once more, with the same evidence: a squash of a branch
 // that began on another branch brings the checkpoints of that branch a second time. ids gives the step of a trailer.
 func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
@@ -257,6 +274,44 @@ func again(c sio.Commit, older []sio.Commit, ids map[string]string) bool {
 	i := slices.IndexFunc(older, func(m sio.Commit) bool { return step(m) == step(c) })
 	same := func(key string) bool { return c.Trailers.Get(key) == older[i].Trailers.Get(key) }
 	return i >= 0 && c.Trailers.Get(vc.TrailerOutput) != "" && same(vc.TrailerInputs) && same(vc.TrailerOutput) && same(TrailerReview)
+}
+
+// ratingHead is the section of a report that has each finding of the review, with its impact and its repair (#Rounds).
+const ratingHead = "Rating"
+
+var (
+	listMark  = regexp.MustCompile(`^\s{0,3}(?:[-*+]|\d+[.)])\s+`)
+	tableRule = regexp.MustCompile(`^\s*\|?[\s:|-]*-[\s:|-]*$`)
+)
+
+// RatedFindings gives each finding in the section "Rating" of a report on one line: a row of its list or table, or a paragraph. The lines
+// "Fix:" and "Verdict:" are none.
+func RatedFindings(text string) []string {
+	body, _ := section(text, ratingHead)
+	var out []string
+	open := false // the last finding can go on
+	ls := strings.Split(body, "\n")
+	for i, l := range ls {
+		flat := strings.TrimSpace(l)
+		switch {
+		case flat == "" || tableRule.MatchString(l) || fixLine.MatchString(l) || line(l, "Verdict") != "":
+			open = false
+		case strings.HasPrefix(flat, "|"):
+			if open = false; i+1 < len(ls) && tableRule.MatchString(ls[i+1]) { // the head of the table
+				continue
+			}
+			cells := strings.Split(strings.Trim(flat, "|"), "|")
+			for n := range cells {
+				cells[n] = strings.TrimSpace(cells[n])
+			}
+			out = append(out, strings.Join(cells, ", "))
+		case open && !listMark.MatchString(l):
+			out[len(out)-1] += " " + flat
+		default:
+			out, open = append(out, strings.TrimSpace(listMark.ReplaceAllString(l, ""))), true
+		}
+	}
+	return out
 }
 
 // Text gives the text of the file p, or of every text file below the folder p.

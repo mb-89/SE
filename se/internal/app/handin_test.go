@@ -1,7 +1,9 @@
 package app
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +15,7 @@ import (
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
+	"se/internal/vc"
 )
 
 // twoGates is a process of three chapters, each a step with its gate preparation and its gate.
@@ -45,11 +48,19 @@ func gates(t *testing.T, open map[string]string, flow bool) (x sio.IO, write fun
 	write(fivesteps.Path, twoGates)
 	paths := []string{fivesteps.Path}
 	if flow {
-		write(".flow/flow.html", "the flow tool")
+		write(".flow/flow.html", "the flow tool, whose merge says SE-Blessed-By: person")
+		if err := x.VCS.AddRemote("origin", "https://github.com/o/r.git"); err != nil {
+			t.Fatal(err)
+		}
 		paths = append(paths, ".flow/flow.html")
 	}
 	if _, err := x.VCS.Commit("process", nil, paths); err != nil {
 		t.Fatal(err)
+	}
+	if flow { // a project of the flow works on the branch of a card
+		if err := x.VCS.CheckoutNew("work/5"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	return x, write
 }
@@ -100,7 +111,9 @@ func TestTheIssueOfAGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
-		`| CH1 | medium: point OP1 of the report goes to chapter 6: who pays \| when? | settle it before this gate |`, "| OP1 | F12 Cold start is in the backlog (docs/f12.md) | Reason: no customer asks | decision | `it stays`: a plain bless. `into the work`: bless with the line \"forward to #12: work on F12\", where 12 is an open issue that you have not blessed yet. Does no issue fit? Bless, and say in the chat: \"take F12 out of the backlog\" | it stays |  |",
+		`| CH1 | medium, OP1: who pays \| when? To chapter 6 | settle it before this gate |`, "| OP1 | Is the backlog as you want it? It holds 1: F12 Cold start (no customer asks) | What stays there is out of the work. To bring one back, name it | decision | `it stays` or `into the work` | it stays |  |",
+		"\n## Result\n\n**What it is.** The end of chapter 5. A second agent read the chapter and says: passed.\n\n**What changes for you.**\n\n- What stays open and matters most (medium): who pays | when? It goes to chapter 6.\n\n**What you decide.** Your yes passes chapter 5. One question on the backlog is below.\n\nOutcome: chapter 5 is passed.\n",
+		"\n### Report\n\n- Verdict: passed, by the reviewer\n- OP1, medium: this\n",
 		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
@@ -138,7 +151,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 		write("ch5/gate-prep/p.md", "the chapter is handed over "+n)
 		ends(t, x, "", "5.2", "committed")
 		write("ch5/gate/r.md", n+" "+review("passed"))
-		ends(t, x, "", "gate-5", "the reviewer says passed; the report is in ch5/gate/")
+		ends(t, x, "", "gate-5", "A second agent read the chapter and says: passed.")
 	}
 	gate := func(when, want string) {
 		t.Helper()
@@ -160,11 +173,11 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a terminal below a session", "open")
 	p.Over = nil
 	p.Headless = true
-	ends(t, x, "y\n", "gate-5", "the reviewer says passed")
+	ends(t, x, "y\n", "gate-5", "this project has no flow tool, so its chapters are no issues. Show them this text in the chat:\n\n**What it is.** The end of chapter 5.")
 	gate("a pipe", "open")
 	p.Headless = false
 	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\n---\nIt starts below zero.\n")
-	ends(t, x, "n\n", "gate-5", "in the backlog, and it stays there: F12 Cold start, no reason given\nBless this gate? [y/N] no bless: gate-5 waits")
+	ends(t, x, "n\n", "gate-5", "Is the backlog as you want it? It holds 1: F12 Cold start (no reason given). What stays there is out of the work. To bring one back, name it. Your yes leaves them there.\n\nBless this gate? [y/N] no bless: gate-5 waits")
 	gate("a no", "open")
 	g.NoIdentity()
 	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "Git has no name of you") {
@@ -183,6 +196,112 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a second report", "open")
 	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by Kim Lee")
 	gate("a second yes", "passed")
+}
+
+// overTheGate brings gate-5 of a project to its report that says passed.
+func overTheGate(t *testing.T, x sio.IO, write func(p, text string)) {
+	t.Helper()
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review("passed"))
+	ends(t, x, "", "gate-5", "committed")
+}
+
+// serves: F61.d, Q9.b, F64.c
+// A yes that an agent wrote down passes no gate: not in the merge of its issue, not as a word of the command, not in a pipe. The merge
+// has to say that the person gave it.
+func TestAYesOfAnAgentPassesNothing(t *testing.T) {
+	x, write := gates(t, nil, true)
+	overTheGate(t, x, write)
+	merge := func(by string) {
+		t.Helper()
+		ts, err := outputs.Blessed(x.VCS, "gate-5")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ts = slices.DeleteFunc(ts, func(tr sio.Trailer) bool { return tr.Key == vc.TrailerBlessedBy })
+		if by != "" {
+			ts = slices.Insert(ts, 2, sio.Trailer{Key: vc.TrailerBlessedBy, Value: by})
+		}
+		if _, err := x.VCS.CommitEmpty("Merge work/gate-5", ts); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gate := func(when, want, waits string) {
+		t.Helper()
+		st, err := state.ReadStatus(x)
+		if err != nil || st.Gate["gate-5"] != want || !strings.Contains(st.Waits["gate-5"], waits) {
+			t.Errorf("%s: the gate is %q, waiting for %q, %v; want %s, %q", when, st.Gate["gate-5"], st.Waits["gate-5"], err, want, waits)
+		}
+	}
+	x.Env["SE_CHAT"] = "c1"
+	if code, _, errs := run(x, "y\n", "gate-5", "--yes", "good"); code == 0 {
+		t.Errorf("a yes as a word of the command: %d %q", code, errs)
+	}
+	gate("a yes in a command", "open", "waits for the bless of the person")
+	merge("session")
+	gate("a merge by the yes of a session", "open", "does not say that the person gave the yes themselves")
+	merge("")
+	gate("a merge of an older flow tool", "open", "does not say that the person gave the yes themselves")
+	merge(vc.ByPerson)
+	gate("a merge by their press", "passed", "")
+}
+
+// serves: F61.d
+// Where no issue can carry the yes, SE says why, gives the text for the chat, and names no hand-in. The person passes the gate in a
+// terminal of their own. Where an issue carries it, that terminal passes nothing.
+func TestWhereNoIssueCarriesTheYes(t *testing.T) {
+	const newTool = "it says SE-Blessed-By"
+	for name, c := range map[string]struct{ tool, origin, why string }{
+		"no flow tool":       {"", "https://github.com/o/r.git", "no flow tool"},
+		"no remote":          {newTool, "", "origin of this project is not on GitHub"},
+		"another host":       {newTool, "https://git.corp.example/o/r.git", "origin of this project is not on GitHub"},
+		"an old flow tool":   {"it says SE-Blessed", "git@github.com:o/r.git", "too old"},
+		"an issue does this": {newTool, "ssh://git@github.com/o/r.git", ""},
+	} {
+		x, write := gates(t, nil, false)
+		x.Identity = x.VCS.(*vcs.Fake)
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		if c.tool != "" {
+			write(".flow/flow.html", c.tool)
+			if _, err := x.VCS.Commit("tool", nil, []string{".flow/flow.html"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if c.origin != "" {
+			if err := x.VCS.AddRemote("origin", c.origin); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := x.VCS.CheckoutNew("work/5"); err != nil {
+			t.Fatal(err)
+		}
+		overTheGate(t, x, write)
+		x.Env["SE_CHAT"] = "c1"
+		code, out, errs := run(x, "", "gate-5")
+		if hands := strings.Contains(out, "hand it in"); code != 0 || hands != (c.why == "") || !strings.Contains(out, c.why) || hands == strings.Contains(out, "**What you decide.** Your yes passes chapter 5.") {
+			t.Errorf("%s, an agent: %d %q %q", name, code, out, errs)
+		}
+		if st, err := state.ReadStatus(x); err != nil || !st.Flow && (st.Next == nil || st.Next.ID != "6.1") {
+			t.Errorf("%s: the next chapter does not start: %+v %v", name, st.Next, err)
+		}
+		delete(x.Env, "SE_CHAT")
+		x.Programs = programs.NewFake()
+		if code, out, errs = run(x, "y\n", "gate-5"); code != 0 {
+			t.Errorf("%s, the terminal of the person: %d %q %q", name, code, out, errs)
+		}
+		want := "passed"
+		if c.why == "" {
+			want = "open"
+		}
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != want {
+			t.Errorf("%s: after the y the gate is %q, %v; want %s", name, st.Gate["gate-5"], err, want)
+		}
+	}
 }
 
 // serves: F61.d
@@ -237,7 +356,7 @@ func TestThePointsOfAGateReachTheirPlace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"| CH1 | medium: point OP2 of the report goes to #12: who pays |", "| CH2 | medium: point OP3 of the report goes to o/r#7: the name |", "| CH3 | low: point OP1 of the report goes to chapter 6: the colour |"} {
+	for _, w := range []string{"| CH1 | medium, OP2: who pays. To #12 |", "| CH2 | medium, OP3: the name. To o/r#7 |", "| CH3 | low, OP1: the colour. To chapter 6 |"} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
 		}
@@ -294,8 +413,7 @@ func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
 	}
 	const pays, unit, colour = "gate-5 OP1 who pays", "gate-5 OP2 the unit", "gate-5 OP3 the colour"
 	_, five := through("5", "", "who pays", "backlog", "the unit", "backlog", "the colour", "backlog")
-	has("gate-5", five, true, "F12 Title of F12 is in the backlog (requirements/f12.md)", "F13 Title of F13 is in the backlog (docs/f13.md)",
-		"n-1 (a note) is in the backlog (docs/gates/notes-5.2.md) | Reason: after the release")
+	has("gate-5", five, true, "It holds 3: F13 Title of F13 (later); F12 Title of F12 (later); n-1 (a note) (after the release) |")
 	has("gate-5", five, false, "F14", "who pays", "loud") // the points of its own review stand under Choices
 
 	write("requirements/f12.md", free("F12"))
@@ -306,14 +424,18 @@ func TestEachGateAsksForTheWholeBacklog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	x.VCS.(*vcs.Fake).InitBare("https://github.com/o/r.git") // the flow merged it
+	if err := errors.Join(x.VCS.Push("origin", fixed+":refs/heads/main"), x.VCS.Fetch("origin", "main")); err != nil {
+		t.Fatal(err)
+	}
 	choices, six := through("6", "- gate-5 OP1: done, "+fixed+"\n- gate-5 OP2: done, see table 2\n- n-1 is open\n- gate-5 OP3: done, #99")
 	has("gate-6", choices, true, "F12 Title of F12 is out of the backlog | it stays there | done with o/r#12 |", pays+" is out of the backlog | it stays there | done with the commit "+fixed[:7]+" |")
-	has("gate-6", six, true, "F13 ", "n-1 (a note) is in the backlog", unit+" leaves the backlog (ch5/gate/) | The preparation says that it is done. SE cannot see that", colour+" leaves the backlog", "| it is done |",
-		`forward to #12: work on n-1`)
+	const says = " (the preparation says that it is done, and SE sees no proof; your yes takes it out)"
+	has("gate-6", six, true, "It holds 4: F13 ", "n-1 (a note) (after the release)", unit+says, colour+says)
 	has("gate-6", six, false, "F12 ", pays)
 
 	choices, seven := through("7", "")
-	has("gate-7", seven, true, "F13 ", "n-1 (a note) is in the backlog")
+	has("gate-7", seven, true, "It holds 2: F13 ", "n-1 (a note) ")
 	has("gate-7", choices+seven, false, "F12 ", pays, unit, colour)
 }
 
