@@ -10,8 +10,8 @@ uses: {
 			{name: "The optimal line", says: "the best option per facet that fits, with its close facets, ties and conflicts"},
 			{name: "Decision note", says: "the line-level matrix, verdict, sensitivity, weak spots, checklist answers: (current situation); (the problem); (what others do); (the totals and the Pareto front); (each veto, with the reason); (each criterion on which no option differs); (when the person prefers another option: the weight changes that option needs)"},
 			{name: "Checklist answers", says: "the nine items, each with its answer: (Class or case); (Is the problem real); (Keep what we have); (A named loser); (Fair criteria); (Right before cheap); (What if); (Undo cost); (Consistency)"},
-			{name: "Losing options", says: "Each losing option with its reason"},
-			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2"},
+			{name: "Losing options", says: "Each losing option with its reason", none: true},
+			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2", none: true},
 			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences"},
 		]
 		names: [{prefix: "CD", from: "ch4/morphological-box/"}]
@@ -36,8 +36,8 @@ uses: {
 			]
 		}
 		sections: [
-			{name: "Matrix", says: "Changed marks and vetoes in the 5.1 matrix"},
-			{name: "Assumptions", says: "RAID assumptions confirmed or refuted"},
+			{name: "Matrix", says: "Changed marks and vetoes in the 5.1 matrix", none: true},
+			{name: "Assumptions", says: "RAID assumptions confirmed or refuted", none: true},
 			{name: "Learned", says: "What the spike taught about the technology"},
 		]
 		person: [
@@ -52,8 +52,8 @@ uses: {
 		in: "ch5/synergies/"
 		sections: [
 			{name: "The declared winner", says: "its line through the box"},
-			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason"},
-			{name: "Findings", says: "Findings for chapters 3 and 4: (each flagged to the person); (each recorded in the RAID register, by its ID), or that there is none"},
+			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason", none: true},
+			{name: "Findings", says: "Findings for chapters 3 and 4: (each flagged to the person); (each recorded in the RAID register, by its ID)", none: true},
 			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line, or that none would"},
 		]
 		lines: [{name: "Changed line", says: "the optimal line, where a combination made it another than the one that the person blessed in 5.1; none where it is the same", none: true}]
@@ -103,7 +103,7 @@ uses: {
 		}
 		sections: [
 			{name: "Allocation", says: "The allocation (DMM) and the element DSM, derived"},
-			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses"},
+			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses", none: true},
 			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements)"},
 			{name: "Numbers", says: "The numbers per element, with each move and its driver: (the types crossing its edge); (whether each side runs without the other); (its size against one agent's budget)"},
 			{name: "Checked by", says: "the fresh agent that checked the decision DSM"},
@@ -116,10 +116,10 @@ uses: {
 		in: "ch5/allocation-and-fit/"
 		sections: [
 			{name: "The trace", says: "every requirement reached, through functions or design rules", short: true},
-			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement)"},
+			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement)", none: true},
 			{name: "The walk", says: "each scenario with its verdict and its carrying decision: (the worst damage first); (addressed: the path is the evidence, and the decision where one carries it); (at risk: the hinge and the tradeoff, and a RAID risk); (unaddressed: a RAID issue); (the numbers from 5.5 beside it, with the target: no loops, no untyped crossing flow, no decision shared by two elements)"},
-			{name: "Risks and issues", says: "RAID risks and issues"},
-			{name: "Fitness tests", says: "Fitness test candidates"},
+			{name: "Risks and issues", says: "RAID risks and issues", none: true},
+			{name: "Fitness tests", says: "Fitness test candidates", none: true},
 			{name: "Walked by", says: "the fresh agent that walked the scenarios and did not build the structure"},
 		]
 		names: [

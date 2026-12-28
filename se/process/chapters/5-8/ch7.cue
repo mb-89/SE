@@ -5,7 +5,7 @@ package model
 uses: [=~"^7\\."]: tags: "chapter-7": true
 
 // What an agent reads of the chapter before its first step: where the steps come from, the steps in short, and what is not here.
-intros: "7": "Steps after the flow direction, the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the \"not rocket science\" rule. Draft; walked with the person when chapter 7 starts. The parallel work follows the plan of 6.7, on two fronts. The enabler packages and spikes go first, through the same design input and output reviews as every package. The tests and the tools decide what is done, not the agent. 7.1 Design input: the design front writes the next package's design input and its tests, as late as possible; a review blesses it on the work item page. 7.2 Build: the build front makes the package's tests green and writes its output. 7.3 Output and merge: the person blesses the output, and SE merges it into main. Findings move forward into later packages. 7.4 When stuck (optional): a question for the person, a change request or a parked item. The work goes on with the next ready package. 7.5 Gate preparation, then Gate 7. Not here: new interfaces or integration tests (a change request goes back to chapter 6); the proof that {project} meets its requirements (chapter 8). The goals and the list of what the gate passes on are drafts"
+intros: "7": "Steps after the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the \"not rocket science\" rule. Draft; walked with the person when chapter 7 starts. The parallel work follows the plan of 6.7, on two fronts. The enabler packages and spikes go first, through the same design input and output reviews as every package. The tests and the tools decide what is done, not the agent. 7.1 Design input: the design front writes the next package's design input and names its tests, as late as possible; a review blesses it on the work item page. 7.2 Build: the build front writes the package's tests, makes them green and writes its output. 7.3 Output and merge: the person blesses the output, and SE merges it into main. Findings move forward into later packages. 7.4 When stuck (optional): a question for the person, a change request or a parked item. The work goes on with the next ready package. 7.5 Gate preparation, then Gate 7. Not here: new interfaces or integration tests (a change request goes back to chapter 6); the proof that {project} meets its requirements (chapter 8). The goals and the list of what the gate passes on are drafts"
 
 // What the gate of the chapter passes on. Gate preparation and the gate ask for each. "(tool)" says that a tool checks it.
 passes: "7": [
@@ -25,13 +25,19 @@ uses: {
 	"7.0": #Kickoff & {with: chapter: 7}
 	"7.1": #Step & {
 		name:   "Design input"
-		inputs: ["7.0", "6.7", "6.3", "6.5"]
+		inputs: ["7.0", "6.7", "6.4", "6.3", "6.5", "6.1", "5.2", "5.4", "5.5", "5.6"]
 		owns:   ["ch7/design-input/"]
 		model: {
 			suppliers: [
 				"6.7: the plan and the package's card",
 				"6.3: the contracts it uses and offers",
 				"6.5: the sentences and contract tests it must pass",
+				"6.4: the package and what it serves",
+				"6.1: the usage that it must meet",
+				"5.2: what the spike taught, not its code",
+				"5.4: the constraints",
+				"5.5: the element that it builds",
+				"5.6: the qualities and budgets each element must meet",
 				"Earlier packages: the findings handed forward",
 			]
 			inputs: [
@@ -39,21 +45,21 @@ uses: {
 				"The findings handed to it",
 			]
 			process: [
-				"1. Write (design front, agent): the package's design input, as late as possible: the change, its tests (red), its plan. Open points and decisions are marked, each with a proposal.",
+				"1. Write (design front, agent): the package's design input, as late as possible: the change, its tests, each with what it proves, its plan. Open points and decisions are marked, each with a proposal.",
 				"2. Check (tool): every mechanical check runs before anyone reviews.",
 				"3. Bless on the work item page: the person for what touches the product, an agent for enablers, spikes and tools. A bless freezes the input with its fingerprint.",
 			]
 			outputs: [
 				"A blessed design input on the work item page",
-				"Its tests, red",
+				"Its tests, named",
 			]
 			customers: [
 				"7.2",
 			]
 			enablers: [
-				"Flow direction (`ch8/flow-direction.md`)",
+				"Flow: small packages, one after the other",
 				"The A3 report (Toyota)",
-				"Story 10",
+				"A yes to each small work item",
 			]
 			why: [
 				"Written just before the work, the design input takes in what the packages before it found. No element is designed twice.",
@@ -77,7 +83,7 @@ uses: {
 			]
 			process: [
 				"1. Take (tool): a worker takes a ready package, within the worker cap.",
-				"2. Build (build front, agent): until its tests are green. It changes no test and no contract.",
+				"2. Build (build front, agent): the tests of the package first, beside its code in src/, where they are red; then the code, until they are green. It changes no test in tests/, none that the yes to the design input covers, and no contract.",
 				"3. Test (tool): SE runs the tests itself; the agent's claim is no evidence.",
 				"4. Output (agent): the result per goal with evidence, the deviations, the checks handed to later packages, the learnings.",
 			]
@@ -115,7 +121,7 @@ uses: {
 			process: [
 				"1. Check (tool): every mechanical check runs before the review.",
 				"2. Bless the output, or send it back with a note, on the work item page.",
-				"3. Merge (tool, DEC26): merge the package onto main, run the affected tests on the merged result, push the tested commit.",
+				"3. Merge (tool): merge the package onto main, run the affected tests on the merged result, push the tested commit.",
 				"4. Hand forward: each finding goes into a later package's design input.",
 				"5. At a green point, its integration test runs.",
 			]
@@ -131,8 +137,8 @@ uses: {
 			]
 			enablers: [
 				"The \"not rocket science\" rule",
-				"A bless binds to the output's hash (DEC21)",
-				"Stories 10 and 12",
+				"A bless binds to the output's hash",
+				"A yes to each small work item; a build in streams",
 			]
 			why: [
 				"Main passes its tests at every moment, and the person blesses what touches the product.",
@@ -155,7 +161,7 @@ uses: {
 			]
 			process: [
 				"1. Name it (agent): a test that looks wrong; a contract that lacks something; a design input that does not say; a part of the outside world that does not answer as assumed.",
-				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation; a gap in an earlier chapter -> a change request (story 3.2); a test defect -> a finding on the package, with the evidence.",
+				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation; a gap in an earlier chapter -> a change request; a test defect -> a finding on the package, with the evidence.",
 				"3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.",
 				"4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer.",
 			]
@@ -171,7 +177,7 @@ uses: {
 			]
 			enablers: [
 				"Write a note and go on (practitioner reports on unattended runs)",
-				"Change requests and feed forward (story 3.2, F37)",
+				"Change requests and feed forward",
 			]
 			why: [
 				"An agent alone at night either waits, guesses or works around a test. A note keeps the work moving and the choices with the person.",

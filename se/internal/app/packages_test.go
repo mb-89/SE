@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,4 +109,57 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 	write("ch7/stuck/s.md", "Skipped: When nothing is stuck. Here: the person chose the page.\n")
 	ends(t, x, "", "7.4", "committed")
 	next("all are merged", "7.5", "")
+}
+
+// The tests of a package stand beside its code, and the step that built it goes on to the next one: the tests of chapter 6 stay done. One that lies
+// among them opens their step, is not committed, and SE says where it belongs.
+//
+// serves: F57.a
+func TestTheTestsOfAPackageStandBesideItsCode(t *testing.T) {
+	x, write := gates(t, nil, false)
+	write(fivesteps.Path, strings.Replace(byPackage, `	"7.1": #Step`, `	"6.8": #Step & {name: "Red", inputs: ["6.7"], owns: ["ch6/red/", "tests/"], holds: [{in: "ch6/red/", lines: [{name: "Test command", says: "the command"}]}, {in: "tests/", tests: "fail", command: "ch6/red/"}]}
+	"7.1": #Step`, 1))
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	x.Programs.(*programs.Fake).Teach("sh -c make red", sio.Result{Exit: 1, Stdout: "FAILED tests/whole_test.py::test_all - assert 1 == 2\n1 failed"})
+	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Stdout: "Ran 2 tests"})
+	states := func(when, next string, red bool) {
+		t.Helper()
+		st, err := state.ReadStatus(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st.Next == nil || st.Next.ID != next || slices.Contains(st.Done, "6.8") == red {
+			t.Fatalf("%s: next is %+v, want %s; done %v, changed %v", when, st.Next, next, st.Done, st.Changed)
+		}
+	}
+	write("ch6/cards/W1.md", "## Does\n\nIt reads each line of one file.\n")
+	ends(t, x, "", "6.4", "committed")
+	write("ch6/plan/plan.md", "## Streams\n\nFirst W1, which reads the file, and no other comes.\n\n## Backlog\n\nnone\n")
+	ends(t, x, "", "6.7", "committed")
+	write("ch6/red/red.md", "Test command: `make red`\n")
+	write("tests/whole_test.py", "def test_all():\n    assert read() == 2\n")
+	ends(t, x, "", "6.8", "committed")
+	write("ch7/design/W1.md", "## Change\n\nA reader for each line of the file.\n")
+	ends(t, x, "", "7.1", "committed")
+	write("src/reader.py", "# reads each line of the file, also an empty file\n")
+	write("ch7/build/run.md", "Test command: `make test`\n")
+	write("ch7/build/W1.md", "## Code\n\nIt reads all lines, and its tests are green.\n\n## Checks handed on\n\nnone\n")
+	const text = "def test_reader():\n    assert lines() == 2\n"
+	write("tests/reader_test.py", text)
+	_, out, warned := run(x, "", "7.2")
+	out += warned
+	for _, want := range []string{"committed", "tests/reader_test.py is in the place of step 6.8", "a test of a package stands beside its code, in src/"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("se 7.2 does not say %q: %s", want, out)
+		}
+	}
+	states("a test of the package lies in tests/", "6.8", true)
+	if err := x.Files.Remove("tests/reader_test.py", ""); err != nil {
+		t.Fatal(err)
+	}
+	write("src/reader_test.py", text)
+	ends(t, x, "", "7.2", "committed")
+	states("it stands beside the code", "7.3", false)
 }

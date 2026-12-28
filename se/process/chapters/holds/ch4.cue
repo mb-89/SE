@@ -9,15 +9,15 @@ uses: {
 			{name: "Function structure", says: "functions, typed flows, stores: ({project}'s overall function with its boundary flows); (each flow with its id, name, kind, type and format, unit where it has one, producer and consumers); (each store, for state sits in stores)"},
 			{name: "Function DSM", says: "derived, never drawn by hand"},
 			{name: "Clusters", says: "each cluster with its functions, one or two levels: (the share of ties inside groups); (modularity Q); (the types crossing groups)"},
-			{name: "Gaps", says: "missing or changed requirements"},
-			{name: "Renames count", says: "functions that only restate one requirement"},
+			{name: "Gaps", says: "missing or changed requirements", none: true},
+			{name: "Renames count", says: "functions that only restate one requirement", none: true},
 		]
 		items: {
 			prefix: "FN"
 			says:   "each function: it turns an input flow into an output flow (verb plus noun), and names no technology"
 			labels: [
-				{name: "In", says: "the input flow and its type"},
-				{name: "Out", says: "the output flow and its type"},
+				{name: "In", says: "the input flow and its type", short: true},
+				{name: "Out", says: "the output flow and its type", short: true},
 				{name: "Serves", says: "the requirement that it serves, or the function that it enables", short: true},
 			]
 		}
@@ -55,8 +55,8 @@ uses: {
 		}
 		sections: [
 			{name: "Order", says: "The order, each place with its reason: (at most 11 criteria)"},
-			{name: "Left out", says: "Groups left out, with their ratings"},
-			{name: "Findings", says: "Findings: cycles, unjudged pairs, a criterion that lost every pair"},
+			{name: "Left out", says: "Groups left out, with their ratings", none: true},
+			{name: "Findings", says: "Findings: cycles, unjudged pairs, a criterion that lost every pair", none: true},
 		]
 		person: [
 			"every judgment between two criteria: the agent proposes the order, with a reason per place",
@@ -82,7 +82,7 @@ uses: {
 			]
 		}
 		sections: [
-			{name: "Pruned options", says: "each with its reason"},
+			{name: "Pruned options", says: "each with its reason", none: true},
 			{name: "Coverage", says: "cluster × finder, with the count or the skip reason: (gate 4 asks that each cluster has options from prior art, and that trimming was tried, so a skip of these two does not pass there)"},
 			{name: "Miss check", says: "what a second searcher with a fresh context, no example list and the first list in hand found: what is new, and what the first search missed"},
 		]
@@ -98,23 +98,23 @@ uses: {
 		in: "ch4/morphological-box/"
 		sections: [
 			{name: "The box", says: "rows, options, fixed blocks: (the clusters of 4.1 as rows); (the options of 4.3 as cells); (a cluster with one option is a fixed block, not a row)"},
-			{name: "Excluded pairs", says: "each with its reason (tool or person): (the cross-consistency check: each pair of rows that exchange a flow); (each condition under which a pair fits)"},
-			{name: "Unused options", says: "Options no line uses"},
-			{name: "New RAID assumptions", says: "each by its ID in the RAID register, or that there is none"},
+			{name: "Excluded pairs", says: "each with its reason (tool or person): (the cross-consistency check: each pair of rows that exchange a flow); (each condition under which a pair fits)", none: true},
+			{name: "Unused options", says: "Options no line uses", none: true},
+			{name: "New RAID assumptions", says: "each by its ID in the RAID register", none: true},
 		]
 		items: {
 			prefix: "CD"
 			says:   "Candidates: each a line through the box, with how it works, its seams, what it leans on and its feasibility doubts"
 			labels: [
-				{name: "Line", says: "its option in each row; what exists today is one line"},
+				{name: "Line", says: "its option in each row; what exists today is one line", short: true},
 				{name: "How it works", says: "how it works as a whole"},
-				{name: "Seams", says: "the seams between its options"},
-				{name: "Leans on", says: "what it leans on"},
+				{name: "Seams", says: "the seams between its options", short: true, none: true},
+				{name: "Leans on", says: "what it leans on", short: true},
 				{name: "Doubts", says: "its feasibility doubts: an option that is only described or an idea, a seam that was never built", none: true},
 			]
 		}
 		register: [{prefix: "A", says: "each new assumption", optional: true}]
-		skip_part: [{part: "the box", rule: "No box when only one row has more than one option: the options of that row are the candidates, each with the fixed blocks."}]
+		skip_part: [{part: "the box", sections: ["The box", "Excluded pairs", "Unused options"], rule: "No box when only one row has more than one option: the options of that row are the candidates, each with the fixed blocks."}]
 		person: ["the fits that the types cannot decide, and the lines through the box"]
 	}]
 }

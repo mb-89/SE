@@ -208,6 +208,7 @@ package msg
 
 #HoldPart: {
 	part: #Text @go(,type=string) // the part that the rule lets go
+	sections?: [...#Text] @go(,type=[]string) // the headings that go with it
 	rule: #Text @go(,type=string)
 }
 
@@ -243,6 +244,7 @@ package msg
 	results?: bool                          // each item has "Result: pass"; "Result: fail" stops the step
 	one_of?:   [...#Text] @go(OneOf,type=[]string) // each item has one of these words
 	optional?: bool                         // there may be no such item
+	saved?: bool                            // an item that lacks one of these is an error as soon as it is saved, and not only at the end of the step
 }
 
 #HoldEntry: {
