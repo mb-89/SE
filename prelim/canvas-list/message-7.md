@@ -8,3 +8,4 @@ Theme The way through the chapters: CANVAS7
 
 Provisional decisions:
 - in a project without the flow SE does not see whether you said yes to a package: the agent tells you what you decide, goes on with the next package that does not need your answer, and stops when none is left; instead of a stop until you answered; why: your canvas says that the work never stops to wait for an answer, and only an issue keeps your yes; if no: SE stops at each package until you answer in your terminal
+- a package's tests stand beside its code; instead of all tests in one folder; why: that folder holds the tests of the plan, and a change there means that the plan was changed; if no: SE has to learn which files in that one folder belong to the plan and which to a package
