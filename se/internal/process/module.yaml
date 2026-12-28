@@ -25,6 +25,9 @@ parameters:
   - key: process.size
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
+  - key: process.outputs
+    schema: 'string | *""'
+    help: "the file or folder where the output of a step stands in this project, for steps of the installed process that have one - 2.1 = stories/, 3.2 = docs/requirements.md; a step not named keeps its place"
 sentinel:
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.

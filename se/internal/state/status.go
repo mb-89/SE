@@ -186,11 +186,12 @@ const (
 
 // Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
 func Grown(f sio.Files, st Status) string {
-	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s Step) bool { return s.ID == "need" }) {
+	need, ok := findStep(st.Model, "need")
+	if st.Size != process.Small || !ok || len(need.Owns) == 0 {
 		return ""
 	}
 	why := ""
-	if n := wstate.Count(f, "docs/need.md", "R"); n > grownItems {
+	if n := wstate.Count(f, need.Owns[0], "R"); n > grownItems {
 		why = fmt.Sprintf("%d requirements", n)
 	} else if n := wstate.Files(f, "src/"); n > grownFiles {
 		why = fmt.Sprintf("%d files of code", n)

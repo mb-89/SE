@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -77,6 +78,34 @@ func TestTheStepsFollowTheSize(t *testing.T) {
 		if !has(c.step) || has(c.gone) {
 			t.Errorf("size %s: step %s is there: %t, step %s: %t; want the first only", c.size, c.step, has(c.step), c.gone, has(c.gone))
 		}
+	}
+}
+
+// The person names another place for the output of a step, and the steps follow with no edit of the process.
+func TestTheStepsFollowThePlaces(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	h := fakehub.New(t, process.ModuleName)
+	defer startSteps(tree, nil, h.Hub())()
+	owns := func() string {
+		for _, m := range h.Read("steps/resolved").Messages {
+			if s := m.(*msg.Step); s.ID == "need" {
+				return strings.Join(s.Owns, ",")
+			}
+		}
+		return ""
+	}
+	if got := owns(); got != "docs/need.md" {
+		t.Fatalf("with no setting: %q", got)
+	}
+	if err := tree.Seed("se.yaml", []byte("project: {}\nprocess:\n  outputs: need = requirements/\n")); err != nil {
+		t.Fatal(err)
+	}
+	h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.OutputsKey,
+		Value: "need = requirements/", Source: "project", By: "se", Why: "a test"})
+	for end := time.Now().Add(5 * time.Second); owns() != "requirements/" && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	}
+	if got := owns(); got != "requirements/" {
+		t.Errorf("after the setting: %q", got)
 	}
 }
 

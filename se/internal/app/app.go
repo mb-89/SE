@@ -258,7 +258,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 	all, corrected := tools(), ""
 	run := commands()[args[0]]
 	if !slices.Contains(all, args[0]) {
-		model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
+		model, unread := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 		names := slices.Clone(all)
 		for _, s := range model {
 			names = append(names, s.ID)
@@ -274,6 +274,9 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 				return code
 			}
 			fixed, ok := caseFix(args[0], names)
+			if id, cause, remedy, is := api.AsRefusal(unread); !ok && is { // the name may be a step of it
+				return cli.Refuse(id, cause, remedy).Write(cmd, stdout, stderr)
+			}
 			if !ok {
 				near := cli.Closest(args[0], append(shell, names...))
 				return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(near, " or ")+"; se -h lists the commands").Write(cmd, stdout, stderr)

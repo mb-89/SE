@@ -119,6 +119,58 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 	}
 }
 
+// A project may name the place of a step's output: the step asks for it there, commits it there, and the steps after it read
+// it there. A place that is set later leaves the step open until the output stands at it.
+func TestOutputsStandWhereTheProjectSays(t *testing.T) {
+	x, write, tests := small(t)
+	set := func(places string) {
+		write("se.yaml", "project: {}\nprocess:\n  size: small\n  outputs: "+places+"\n")
+	}
+	set("need = requirements/, shape = design.md")
+	if code, out, errs := run(x, "", "need"); code != 0 || !strings.Contains(out, "requirements/") || strings.Contains(out, "docs/need.md") {
+		t.Fatalf("se need: %d %q %q", code, out, errs)
+	}
+	write("docs/need.md", goodNeed) // the old place counts for nothing
+	if got := green(t, x); len(got) != 0 {
+		t.Fatalf("green with the output at the old place: %v", got)
+	}
+	for _, s := range []struct{ id, path, text, next string }{
+		{"need", "requirements/all.md", goodNeed, "next: shape"},
+		{"shape", "design.md", goodShape, "next: red"},
+		{"red", "tests/test_dupes.py", goodTest, "next: build"},
+		{"build", "src/dupes.py", goodCode, "next: acceptance"},
+		{"acceptance", "docs/acceptance.md", goodAcceptance, "the work is done"},
+	} {
+		switch s.id {
+		case "red":
+			tests(1, "ModuleNotFoundError: No module named 'dupes'\nRan 1 test in 0.000s\nFAILED (errors=1)")
+		case "build":
+			tests(0, "Ran 2 tests in 0.001s\nOK")
+		}
+		write(s.path, s.text)
+		if code, out, errs := run(x, "", s.id); code != 0 || !strings.Contains(out, s.next) {
+			t.Fatalf("se %s: %d %q %q", s.id, code, out, errs)
+		}
+	}
+	if got := green(t, x); len(got) != 5 {
+		t.Errorf("green: %v", got)
+	}
+
+	set("need = requirements/, shape = plans/design.md")
+	if got := green(t, x); slices.Contains(got, "shape") || !slices.Contains(got, "need") {
+		t.Errorf("green after the shape got another place: %v", got)
+	}
+	write("plans/design.md", goodShape)
+	if code, out, errs := run(x, "", "shape"); code != 0 || !strings.Contains(out, "committed") {
+		t.Errorf("se shape at its new place: %d %q %q", code, out, errs)
+	}
+
+	set("need = ../elsewhere/")
+	if code, _, errs := run(x, "", "need"); code != 2 || !strings.Contains(errs, "se.yaml") || !strings.Contains(errs, "not below the folder of the project") {
+		t.Errorf("a place outside: %d %q", code, errs)
+	}
+}
+
 // No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.
 func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
 	x, write, tests := small(t)
@@ -468,6 +520,8 @@ func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
 		{"a step with no output in its commit", "6.4", "notes/a.txt", "project: {}\n", process.Small},
 		{"a step of the process before the sizes, with the id of another one now", "6.1", "ch6/contracts.json", "project: {}\n", process.Small},
 		{"a step of the small process", "need", "docs/need.md", "project: {}\n", process.Small},
+		{"an output that the project moved", "6.4", "packages/a.md", "project: {}\nprocess:\n  outputs: 6.4 = packages/\n", process.Full},
+		{"an output that the project moves later", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  outputs: 6.4 = packages/\n", process.Full},
 		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  size: small\n", process.Small},
 	} {
 		t.Run(c.name, func(t *testing.T) {

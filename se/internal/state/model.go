@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/settings"
 	wstate "se/internal/work/state"
 )
 
@@ -72,13 +73,18 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		return nil, err
 	}
 	if len(project) == 0 {
-		return installedModel(process.SizeOf(f, g))
+		return installedModel(f, g)
 	}
 	folder, err := fs.Sub(project, processDir) // the remedy of a fault names the file by its name in the folder
 	if err != nil {
 		return nil, err
 	}
 	m, faults := process.Load(folder)
+	if len(faults) == 0 {
+		if own := process.OwnPlaces(f); len(own) > 0 {
+			return nil, ProcessFault{Path: own[0].Path, Cause: findingCause(own[0]), Remedy: own[0].Remedy}
+		}
+	}
 	if len(faults) > 0 {
 		at := faults[0].Path
 		if at != "." && !strings.HasPrefix(at, processDir+"/") && !strings.HasPrefix(at, "se/process/") {
@@ -89,10 +95,13 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 	return steps(m), nil
 }
 
-// installedModel gives the process of the installation of the size (C42, C01): SE's own process in CUE, embedded in the se
-// program (PS1.1).
-func installedModel(size string) ([]Step, error) {
-	m, fs := process.Installed(size)
+// installedModel gives the process of the installation (C42, C01) as the project of f and g has it, of its size and with its
+// places for the outputs: SE's own process in CUE, embedded in the se program (PS1.1).
+func installedModel(f sio.Files, g wstate.Git) ([]Step, error) {
+	m, fs := process.InstalledFor(f, g)
+	if len(fs) > 0 && fs[0].Path == settings.ProjectFile {
+		return nil, ProcessFault{Path: fs[0].Path, Cause: findingCause(fs[0]), Remedy: fs[0].Remedy}
+	}
 	if len(fs) > 0 {
 		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
 	}
