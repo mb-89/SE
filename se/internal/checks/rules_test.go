@@ -225,3 +225,26 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 		t.Fatal(a.Result)
 	}
 }
+
+// chk-102 (F57.h): a retro report in the repository is an error, so a new one stops a push too. The code of the retro is none.
+func TestARetroReportInTheRepository(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/retros/retro-1.md": "# Retro\n", "ch7/retro.md": "# Retro\n", "a/retro.txt": "x\n"})
+	for p, want := range map[string]string{"docs/retros/retro-1.md": "chk-102:docs/retros/retro-1.md is a retro report in the repository",
+		"ch7/retro.md": "chk-102:ch7/retro.md is a retro report in the repository", "a/retro.txt": ""} {
+		if got := rulesOf(t, x, p); !strings.Contains(got, want) || want == "" && strings.Contains(got, "chk-102") {
+			t.Errorf("%s: %s; want %q", p, got, want)
+		}
+	}
+	if err := x.VCS.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = x.Files.(*files.Fake).Seed("ch8/retro.md", []byte("# Retro\n"))
+	if _, err := x.VCS.(*vcs.Fake).CommitAll("a retro", true); err != nil {
+		t.Fatal(err)
+	}
+	_ = x.Files.(*files.Fake).Seed("ch7/retro.md", []byte("# Retro\n\nOne line more.\n"))
+	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before, also when it changes
+	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-102" || r.Blocking[0].Path != "ch8/retro.md" {
+		t.Errorf("a push: %+v %v; want chk-102 for the new retro alone", r.Blocking, err)
+	}
+}

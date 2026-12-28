@@ -866,11 +866,12 @@ func TestGuardPushTag(t *testing.T) {
 
 // HND1 (the person's decision of 20 Dec): a git commit that would add a handover file is refused: docs/handover.md,
 // HANDOVER.md or handover.md in any folder. A change to a handover file the last commit holds, SE's local note in
-// .se/, and a commit with no handover in it pass.
-func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
+// .se/, and a commit with no handover in it pass. The same holds for the report of a retro (F57.h).
+func TestGuardRefusesACommitThatAddsAPrivateFile(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	_ = tree.Seed("se.yaml", []byte("{}\n"))
 	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
+	_ = tree.Seed("ch7/retro.md", []byte("old\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	if _, err := g.CommitAll("start", false); err != nil {
@@ -882,15 +883,26 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 		return Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git add -A && git commit -m wip"}`})
 	}
 	_ = tree.Seed("HANDOVER.md", []byte("changed\n"))
+	_ = tree.Seed("ch7/retro.md", []byte("changed\n"))
+	_ = tree.Seed(".se/retros/retro-1/manifest.md", []byte("x\n"))
 	_ = tree.Seed(".se/handover.md", []byte("---\nformat: handover/1\n---\n"))
 	_ = tree.Seed("notes/a.md", []byte("a\n"))
 	if a := commit(); a.Kind == cli.Refusal {
-		t.Fatalf("no handover added: %+v", a)
+		t.Fatalf("no private file added: %+v", a)
 	}
-	for _, p := range []string{"docs/handover.md", "handover.md", "notes/HANDOVER.md"} {
+	_ = tree.Seed("retro.md", []byte("a draft of the person\n"))
+	for _, l := range []string{"git add notes/a.md && git commit -m x", "git commit -m x notes/a.md", "git commit -am x"} { // no commit that takes it
+		in, _ := json.Marshal(map[string]string{"command": l})
+		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(in)}); a.Kind == cli.Refusal {
+			t.Errorf("%s: %+v; the line does not take retro.md", l, a)
+		}
+	}
+	_ = tree.Remove("retro.md", "")
+	for p, what := range map[string]string{"docs/handover.md": "a handover", "handover.md": "a handover", "notes/HANDOVER.md": "a handover",
+		"docs/retros/retro-1.md": "a retro", "ch8/retro.md": "a retro"} {
 		_ = tree.Seed(p, []byte("x\n"))
 		a := commit()
-		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds a handover ("+p+")") {
+		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "adds "+what+" ("+p+")") {
 			t.Errorf("%s: %+v", p, a)
 		}
 		if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "git status"}`}); a.Kind == cli.Refusal {

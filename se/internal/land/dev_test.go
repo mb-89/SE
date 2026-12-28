@@ -342,6 +342,47 @@ func TestPushDevRefusesAHandover(t *testing.T) {
 	}
 }
 
+// F57.h: a push refuses a new retro, also when an old one goes with it; one that main holds stops nothing, also changed.
+func TestPushDevRefusesANewRetro(t *testing.T) {
+	x, tree, g := world(t)
+	if err := g.Checkout("main"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("ch7/retro.md", []byte("# Retro 1\n"))
+	_ = tree.Seed("ch8/retro.md", []byte("# Retro 2\n"))
+	if _, err := g.CommitAll("two old retros", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.Checkout("work"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := g.Merge("main", "work: join main", nil); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("ch8/retro.md", []byte("# Retro 2\n\nOne line more.\n"))
+	tree.Delete("ch7/retro.md")
+	if _, err := g.CommitAll("work: one old retro goes, one changes", false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := checks.Whole(x, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); a.Kind != cli.Done {
+		t.Fatalf("old retros: %+v", a)
+	}
+	if err := g.Checkout("work"); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete("ch8/retro.md")
+	_ = tree.Seed("docs/retros/retro-3.md", []byte("# Retro 3\n"))
+	if _, err := g.CommitAll("work: an old retro goes, a new one comes", false); err != nil {
+		t.Fatal(err)
+	}
+	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "docs/retros/retro-3.md is a retro report") {
+		t.Fatalf("a new retro: %+v", a)
+	}
+}
+
 // PS2.4 (F44.c): a push refuses a derived page that a commit took with no guard, and one that Git lost passes.
 func TestPushDevRefusesADerivedPage(t *testing.T) {
 	x, tree, g := world(t)

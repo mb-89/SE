@@ -665,6 +665,12 @@ errors:
     remedy: "copy the file, or use a stand-in: a normal user on Windows cannot make a link"
     level: error
     expects: no test makes a link
+  - id: chk-102
+    name: retro.tracked
+    description: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
+    remedy: take the file out with git rm --cached
+    level: error
+    expects: a retro report and its times stay out of the repository (F57.h)
 help:
   - topic: finding
     kind: term

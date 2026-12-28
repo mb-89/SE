@@ -35,17 +35,23 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				branch, _ := v.Value.(string)
 				return branch
 			},
-			Handover: func() string {
+			Adds: func(rd line.Reading) (out []line.Entry) {
 				o, err := uncommitted()
-				var ps []string
-				if err == nil {
-					ps, err = checks.Handovers(x, slices.Concat(o.untracked, o.changed), "HEAD")
+				if err != nil {
+					return nil
 				}
-				if err != nil || len(ps) == 0 {
-					return ""
+				all := slices.Concat(o.untracked, o.changed)
+				if ps, err := checks.Handovers(x, all, "HEAD"); err == nil && len(ps) > 0 {
+					cause, _ := checks.HandoverRefusal(ps)
+					out = append(out, line.Entry{Rule: checks.GuardHandover, Cause: cause})
 				}
-				cause, _ := checks.HandoverRefusal(ps)
-				return cause
+				// a draft that Git does not track counts only when the line adds it: it may be the person's
+				taken := slices.Concat(slices.DeleteFunc(slices.Clone(o.untracked), func(p string) bool { return !line.Takes(rd.Adds, p) }), o.changed)
+				if ps, err := checks.Retros(x, taken, "HEAD"); err == nil && len(ps) > 0 {
+					cause, _ := checks.RetroRefusal(ps)
+					out = append(out, line.Entry{Rule: checks.GuardRetro, Cause: cause})
+				}
+				return out
 			},
 			Home: func(rd line.Reading) (cause, remedy string) {
 				o, err := uncommitted()
