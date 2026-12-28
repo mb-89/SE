@@ -48,7 +48,7 @@ func TestRealACheckSeesTheSettingOfNow(t *testing.T) {
 }
 
 // PS1.4 (SE_REAL=1): a person takes the process of their own out while the daemon runs. Then se next proposes a step of the
-// chapters, and se <step> tells what the steps of chapters 5 to 7 need, each with its inputs.
+// chapters, se <step> tells what a step of chapter 1 needs, and each step behind gate-1 says that it waits for it.
 func TestRealTheChaptersAreTheProcess(t *testing.T) {
 	r := newFaultRig(t)
 	own := filepath.Join(r.proj, filepath.FromSlash(ownsteps.Path))
@@ -63,9 +63,14 @@ func TestRealTheChaptersAreTheProcess(t *testing.T) {
 		t.Fatal(err)
 	}
 	r.until("se next proposes the kickoff of chapter 1", 10*time.Second, func() bool { return strings.HasPrefix(r.run("next"), "next: 1.0") })
-	for step, input := range map[string]string{"5.1": "ch4/decision-criteria/", "6.1": "ch6/kickoff/", "7.1": "ch6/work-plan/"} {
+	for step, input := range map[string]string{"1.1": "ch1/kickoff/", "1.10": "ch1/pitch/"} {
 		if got := r.run(step); !strings.HasPrefix(got, step+" ") || !strings.Contains(got, input) {
 			t.Errorf("se %s: %q; want the step with its input %s", step, got, input)
+		}
+	}
+	for _, step := range []string{"2.0", "5.1", "6.1", "7.1"} {
+		if got := r.run(step); !strings.Contains(got, "gate-1 has not passed") || !strings.Contains(got, step+" waits") {
+			t.Errorf("se %s: %q; want that it waits for gate-1", step, got)
 		}
 	}
 }
