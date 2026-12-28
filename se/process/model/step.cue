@@ -72,8 +72,9 @@ package model
 })
 
 // #Named is a part with a name. short: an id, a name or a number is enough for its value. facets: it names each facet a, b, c that
-// its item has. register: each ID in it stands in the RAID register.
-#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool})
+// its item has. register: each ID in it stands in the RAID register. table: in an item
+// known by its name, a table with two columns stands for it.
+#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({

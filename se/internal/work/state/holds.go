@@ -63,7 +63,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 		}
 		for _, l := range h.Lines {
-			if len(words(line(text, l.Name))) == 0 {
+			if len(words(line(text, l.Name))) == 0 && len(words(inside(text, l.Name))) == 0 {
 				out = append(out, fmt.Sprintf(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says))
 			}
 		}
@@ -590,6 +590,9 @@ func squeeze(s string) string { return strings.Join(words(s), " ") }
 
 var heading = regexp.MustCompile(`^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$`)
 
+// ofChapter is the word of a heading that says which chapter it is of: "Chapter 1 · 1.9 Pitch".
+var ofChapter = regexp.MustCompile(`(?i)^chapter\s+[0-9]+\W+`)
+
 // section gives the text below the heading name, up to the next heading of its level or above, without the headings
 // in it. A heading that starts with the name counts ("Parts of the tool"), as does a numbered one ("2. Parts").
 func section(text, name string) (string, bool) {
@@ -601,7 +604,7 @@ func section(text, name string) (string, bool) {
 			switch {
 			case level > 0 && len(m[1]) <= level:
 				return strings.Join(out, "\n"), true
-			case level == 0 && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" "):
+			case level == 0 && strings.HasPrefix(squeeze(ofChapter.ReplaceAllString(m[2], ""))+" ", squeeze(name)+" "):
 				level = len(m[1])
 			}
 			continue
@@ -621,7 +624,7 @@ func heads(text, name string) []string {
 		if strings.HasPrefix(strings.TrimSpace(l), "```") {
 			fence = !fence
 		}
-		if m := heading.FindStringSubmatch(l); m != nil && !fence && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" ") {
+		if m := heading.FindStringSubmatch(l); m != nil && !fence && strings.HasPrefix(squeeze(ofChapter.ReplaceAllString(m[2], ""))+" ", squeeze(name)+" ") {
 			out = append(out, m[2])
 		}
 	}
@@ -653,6 +656,15 @@ func line(text, name string) string {
 		}
 	}
 	return ""
+}
+
+// inside gives what stands behind "<name>:" at the start of a sentence inside a paragraph.
+func inside(text, name string) string {
+	m := regexp.MustCompile(`[.!?;]\s+` + regexp.QuoteMeta(name) + `:[ \t]*(.*)`).FindStringSubmatch(text)
+	if m == nil {
+		return ""
+	}
+	return m[1]
 }
 
 // itemStart finds the lines that define an item of the prefix: "- R1: ...", "### R1 ...", "**R1** ...", "| R1 | ...".

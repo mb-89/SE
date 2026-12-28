@@ -28,7 +28,7 @@ func project() (sio.IO, *files.Fake) {
 		Clock: clock.NewFake(time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC))}, tree
 }
 
-// C09 use 1 and error 1: an entry gets the next id of its type; a risk with impact 4 or more needs a tripwire; the
+// C09 use 1: an entry gets the next id of its type; a risk of any impact may name a tripwire, and none has to; the
 // release reads the high risks back (E8).
 func TestRaid(t *testing.T) {
 	x, tree := project()
@@ -36,7 +36,7 @@ func TestRaid(t *testing.T) {
 	if a := add("risk", "APM changes", "its manifest", "--p", "3", "--i=3", "--tripwire", "apm.yml | schema"); a.Result != "R1 added" {
 		t.Fatalf("%+v", a)
 	}
-	if a := add("risk", "Big", "--p", "2", "--i", "4"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "tripwire") {
+	if a := add("risk", "Big", "--p", "2", "--i", "4"); a.Result != "R2 added" {
 		t.Errorf("no tripwire: %+v", a)
 	}
 	for _, bad := range [][]string{{"risk", "x"}, {"risk", "x", "--p", "6", "--i", "1"}, {"rsk", "x"}, {"issue"}, {"issue", "x", "--q", "1"}} {
@@ -48,16 +48,16 @@ func TestRaid(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 	x.Env["SE_CHAT"] = "c1"
-	if a := add("risk", "Big", "--p", "2", "--i", "5", "--tripwire", "x"); a.Result != "R2 added" {
+	if a := add("risk", "Big", "--p", "2", "--i", "5", "--tripwire", "x"); a.Result != "R3 added" {
 		t.Errorf("%+v", a)
 	}
 	b, _ := tree.Read(raidPath)
 	if !strings.HasPrefix(string(b), "---\nformat: raid/1\n---\n") || !strings.Contains(string(b), `| apm.yml \| schema |`) ||
-		!strings.Contains(string(b), "| R2 | risk | Big | 2 | 5 | x |  | chat c1 |") {
+		!strings.Contains(string(b), "| R3 | risk | Big | 2 | 5 | x |  | chat c1 |") {
 		t.Errorf("register:\n%s", b)
 	}
 	high, err := HighRisks(tree)
-	if err != nil || len(high) != 1 || high[0] != "R2 Big (P2 I5; tripwire: x)" {
+	if err != nil || len(high) != 2 || high[0] != "R2 Big (P2 I4; tripwire: none)" || high[1] != "R3 Big (P2 I5; tripwire: x)" {
 		t.Errorf("high risks: %q %v", high, err)
 	}
 	if a := Raid(x, []string{"add", "issue", "y"}, "se new <name> starts an SE project"); a.Kind != cli.Refusal {
@@ -96,7 +96,6 @@ func TestRaidChange(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"R1", "--i", "5"}, "tripwire"}, // a high risk needs one
 		{[]string{"R1", "--i", "9"}, "not 1 to 5"},
 		{[]string{"R1", "--colour", "red"}, "unknown option"},
 		{[]string{"R1", "--p"}, "needs a value"},
@@ -385,7 +384,6 @@ func TestRaidRowsEditedByHand(t *testing.T) {
 		"an ID that is a line":        {right + "| - | issue | Text |  |  |  |  | person |  |\n", "", 10, "- is no I and a number"},
 		"a broken row that is closed": {"| R1 | risk | Text | 2 | 5 |\n", "- R1 closed 2026-12-09 by person: gone\n", 9, "5 cells"},
 		"a risk with no impact":       {"| R1 | risk | Text | 2 |  |  |  | person |  |\n", "", 9, "no impact"},
-		"a high risk, no tripwire":    {"| R1 | risk | Text | 2 | 5 |  |  | person |  |\n", "", 9, "no tripwire"},
 		"a number out of the scale":   {"| R1 | risk | Text | 9 | 2 |  |  | person |  |\n", "", 9, "probability is 9"},
 		"a word for a number":         {"| R1 | risk | Text | 2 | high |  |  | person |  |\n", "", 9, `impact is "high"`},
 		"no text":                     {"| I1 | issue |  |  |  |  |  | person |  |\n", "", 9, "I1 has no text"},
@@ -410,8 +408,8 @@ func TestRaidRowsEditedByHand(t *testing.T) {
 	if ps, err := RaidProblems([]byte(beside)); err != nil || len(ps) > 0 {
 		t.Errorf("text beside the table: %+v %v; want no problem", ps, err)
 	}
-	// A register from before the column check, a closed high risk with no tripwire, and a | in a cell are right.
-	old := strings.ReplaceAll(string(register("| R1 | risk | a \\| b | 2 | 5 |  |  | person |\n", "- R1 closed 2026-12-09 by chat c1: it is gone\n")), "\n", "\r\n")
+	// A register from before the column check, a high risk with no tripwire, open or closed, and a | in a cell are right.
+	old := strings.ReplaceAll(string(register("| R1 | risk | a \\| b | 2 | 5 |  |  | person |\n| R2 | risk | c | 2 | 5 |  |  | person |\n", "- R1 closed 2026-12-09 by chat c1: it is gone\n")), "\n", "\r\n")
 	old = strings.Replace(strings.Replace(old, " | check |", " |", 1), "|---|", "|", 1)
 	if ps, err := RaidProblems([]byte(old)); err != nil || len(ps) > 0 {
 		t.Errorf("an older register: %+v %v; want no problem", ps, err)
@@ -494,7 +492,6 @@ func TestRaidSentencesStay(t *testing.T) {
 		{[]string{"risk", "x", "--p", "6"}, "probability 6 is not 1 to 5", usage},
 		{[]string{"issue", "x", "--i", "high"}, "impact high is not 1 to 5", usage},
 		{[]string{"issue", "x", "--i", "0"}, "impact 0 is not 1 to 5", usage},
-		{[]string{"risk", "x", "--p", "2", "--i", "4"}, "a risk with impact 4 or more needs a tripwire", `add --tripwire "<the sign that it comes true>"`},
 		{[]string{"issue"}, "the entry has no text", usage},
 		{nil, "se raid add needs a type and an entry", usage},
 	} {
@@ -505,16 +502,21 @@ func TestRaidSentencesStay(t *testing.T) {
 	}
 }
 
-// PS2.8: the template and the release report agree from which impact on a risk is high.
-func TestHighImpactAgrees(t *testing.T) {
+// PS2.8: the template asks for a tripwire at no impact; a risk with an impact of 4 or more is a high one for the release.
+func TestNoImpactNeedsATripwire(t *testing.T) {
 	form, err := raidForm()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for impact := 1; impact <= 5; impact++ {
-		errs := form.Check(entry{"R1", "risk", "x", "1", strconv.Itoa(impact)}.instance(""), sedoc.Complete)
-		if high := impact >= highImpact; (len(errs) > 0) != high {
-			t.Errorf("impact %d: %+v; want a tripwire asked for: %v", impact, errs, high)
+		e := entry{"R1", "risk", "x", "1", strconv.Itoa(impact), "", "", "person"}
+		if errs := form.Check(e.instance(""), sedoc.Complete); len(errs) > 0 {
+			t.Errorf("impact %d: %+v", impact, errs)
+		}
+		_, tree := project()
+		_ = tree.Seed(raidPath, register(e.row()+"\n", ""))
+		if high, err := HighRisks(tree); err != nil || (len(high) == 1) != (impact >= 4) {
+			t.Errorf("impact %d: high risks %q %v", impact, high, err)
 		}
 	}
 }

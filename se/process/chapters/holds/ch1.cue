@@ -71,7 +71,7 @@ uses: {
 	"1.6": holds: [{
 		in:       "ch1/top-risks/"
 		register: [{prefix: "R", says: "each top risk"}]
-		open: [#OpenFields[0], "where occurrence, severity and detection of a failure are written down (FMEA)", "whether a risk with an impact of 4 or 5 needs a tripwire: the command se raid add asks for one"]
+		open: [#OpenFields[0], "where occurrence, severity and detection of a failure are written down (FMEA)", "whether a risk with an impact of 4 or 5 needs a tripwire"]
 	}]
 	"1.7": holds: [{
 		in: "ch1/scope-and-non-goals/"

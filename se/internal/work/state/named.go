@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/msg"
@@ -14,8 +15,44 @@ import (
 // beginsNamed finds the lines that can begin an item with a name: a heading, a list item, or a line in bold.
 var beginsNamed = regexp.MustCompile(`(?m)^[ \t]*(#{1,6}[ \t]+|[-*+][ \t]+|\*\*)`)
 
-// idBefore is an ID before the name of an item: "V1: ", "V1 ".
-var idBefore = regexp.MustCompile(`^([A-Z]+[0-9]+)\b[\s:.*]*`)
+// idBefore is an ID before the name of an item: "V1: ", "V1 ", "Story 3.1: ".
+var idBefore = regexp.MustCompile(`^([A-Z]+[0-9]+|Story [0-9]+(?:\.[0-9]+)?)(?:[\s:.*]+|$)`)
+
+// ofStories finds a list of stories in a text: "story 4", "stories 1, 2 and 3.1", "stories 1–5".
+var ofStories = regexp.MustCompile(`(?i)\bstor(?:y|ies)\s+([0-9]+(?:\.[0-9]+)?(?:(?:\s*(?:,|–|-)\s*|\s+(?:and|to)\s+|,\s+and\s+)[0-9]+(?:\.[0-9]+)?)*)`)
+
+// namesID says whether the text names the item with the ID; a story also in a list of stories.
+func namesID(text, id string) bool {
+	n, story := strings.CutPrefix(id, "Story ")
+	if !story {
+		return names(text, id)
+	}
+	want, _ := strconv.ParseFloat(n, 64)
+	for _, m := range ofStories.FindAllStringSubmatch(text, -1) {
+		for _, part := range regexp.MustCompile(`,|\band\b`).Split(m[1], -1) {
+			ends := regexp.MustCompile(`\s*(?:–|-|\bto\b)\s*`).Split(strings.TrimSpace(part), 2)
+			if slices.Contains(ends, n) {
+				return true
+			}
+			if len(ends) == 2 && !strings.Contains(n, ".") {
+				from, _ := strconv.ParseFloat(ends[0], 64)
+				to, _ := strconv.ParseFloat(ends[1], 64)
+				if from <= want && want <= to {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// withLabels gives the text with "<name>:" for each line that is the name of a label alone, as a heading or in bold.
+func withLabels(text string, labels []msg.Named) string {
+	for _, l := range labels {
+		text = regexp.MustCompile(`(?mi)^[ \t]*(?:#{1,6}[ \t]+|\*\*)`+regexp.QuoteMeta(l.Name)+`(?:\*\*)?[ \t]*$`).ReplaceAllString(text, l.Name+":")
+	}
+	return text
+}
 
 // namedItem is an item that is known by its name: the ID that it may have, and its text.
 type namedItem struct{ id, name, text string }
@@ -71,6 +108,7 @@ func namedItems(text, by string) (out []namedItem) {
 // namedFaults gives what is missing of the items of the hold h that are known by their names.
 func namedFaults(h msg.Hold, text string) (out []string) {
 	labels := h.Named.Labels
+	text = withLabels(text, labels)
 	items := namedItems(text, labels[0].Name)
 	if len(items) == 0 {
 		return []string{fmt.Sprintf(`%s has none: write a heading with its name, and below it a line "%s: ..." and the others: %s`, h.In, labels[0].Name, h.Named.Says)}
@@ -85,6 +123,7 @@ func namedFaults(h msg.Hold, text string) (out []string) {
 		}
 		for _, l := range labels {
 			switch value := label(it.text, l.Name, labels); {
+			case l.Table && labelAt(it.text, l.Name) < 0 && slices.ContainsFunc(strings.Split(it.text, "\n"), func(s string) bool { return len(rowCells(s)) >= 2 }):
 			case labelAt(it.text, l.Name) < 0:
 				out = append(out, fmt.Sprintf(`%q of %s has no "%s: ...": %s`, name, h.In, l.Name, l.Says))
 			case l.Short && !tells(value), !l.Short && !says(value):
@@ -103,8 +142,8 @@ func untitled(h msg.Hold, n msg.HoldTitle, text string, f sio.Files) ([]string, 
 	}
 	in := " " + squeeze(text) + " "
 	var lack []string
-	for _, it := range namedItems(from, n.By) {
-		if it.id != "" && names(text, it.id) || it.name != "" && strings.Contains(in, " "+squeeze(it.name)+" ") {
+	for _, it := range namedItems(withLabels(from, []msg.Named{{Name: n.By}}), n.By) {
+		if it.id != "" && namesID(text, it.id) || it.name != "" && strings.Contains(in, " "+squeeze(it.name)+" ") {
 			continue
 		}
 		lack = append(lack, fmt.Sprintf("%q", strings.TrimSpace(it.name+" "+it.id)))

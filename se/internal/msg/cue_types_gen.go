@@ -342,6 +342,8 @@ type Named struct {
 	Facets bool `json:"facets,omitzero"`
 
 	Register bool `json:"register,omitzero"`
+
+	Table bool `json:"table,omitzero"`
 }
 
 type HoldTable struct {

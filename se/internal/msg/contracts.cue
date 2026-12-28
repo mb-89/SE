@@ -196,6 +196,7 @@ package msg
 	example?: bool // it must hold a concrete example: an input and the output you expect
 	facets?: bool // it names each facet a, b, c that its item has
 	register?: bool // each ID in it stands in the RAID register
+	table?: bool // in an item known by its name, a table with two columns stands for it
 }
 
 #HoldTable: {

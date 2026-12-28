@@ -5,12 +5,11 @@ package model
 uses: {
 	"2.1": holds: [{
 		in: "ch2/user-stories/"
-		items: {
-			prefix: "S"
-			says:   "one story: one sitting, start to end; use, not design"
+		named: {
+			says: "one story: one sitting, start to end; use, not design"
 			labels: [
 				{name: "Want", says: "one want, as \"As a ___, I want ___, so that ___\""},
-				{name: "Steps", says: "the steps the user takes, each with what {project} does in response"},
+				{name: "Steps", says: "the steps the user takes, each with what {project} does in response", table: true},
 				{name: "Assumes", says: "what it assumes", short: true},
 			]
 		}
@@ -43,7 +42,7 @@ uses: {
 				{name: "Touches", says: "the context boxes it uses; each box is touched by a use case, and each touch has a box", short: true},
 			]
 		}
-		names: [{prefix: "S", from: "ch2/user-stories/"}]
+		titles: [{by: "Want", from: "ch2/user-stories/"}]
 		open: [#Open[0], "whether a use case names the steps of its stories, or only the stories"]
 	}]
 }

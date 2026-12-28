@@ -265,3 +265,49 @@ func TestHoldOfNamedItems(t *testing.T) {
 		}
 	}
 }
+
+// Stories in the form of a page each: the name of a label alone on its line, the steps as a table; use cases name them in a list.
+func TestStoriesByTheirName(t *testing.T) {
+	hold := []msg.Hold{{In: "s/", Named: &msg.HoldNamed{Says: "one story", Labels: []msg.Named{{Name: "Want", Says: "the want"}, {Name: "Steps", Says: "the steps", Table: true}, {Name: "Assumes", Says: "what it assumes", Short: true}}}}}
+	const rest = "\n\n**Want**\n\nAs an owner, I want a dry boat.\n\n| You do | It does |\n|---|---|\n| go home | pumps |\n\nAssumes: rain.\n"
+	f := files.NewFake(files.Rules{})
+	for name, id := range map[string]string{"a": "1: the rain", "b": "3.1: the frost", "c": "4: the wave"} {
+		_ = f.Seed("s/"+name+".md", []byte("# Story "+id+rest))
+	}
+	if got, err := Missing(hold, f); err != nil || len(got) > 0 {
+		t.Errorf("%q %v", got, err)
+	}
+	_ = f.Seed("s/d.md", []byte("# Story 5: the thief\n\n## Want\n\nAs an owner, I want to keep my boat.\n\nAssumes: a thief.\n"))
+	if got, err := Missing(hold, f); err != nil || len(got) != 1 || !strings.Contains(got[0], `"the thief" of s/ has no "Steps: ..."`) {
+		t.Errorf("%q %v", got, err)
+	}
+	for text, lack := range map[string]string{
+		"From: stories 1, 3.1, 4 and 5.":            "",
+		"From: stories 1–5, story 3.1.":             "",
+		"The rain, the frost, the wave, the thief.": "",
+		"From: stories 1 and 3.1, story 5.":         "the wave",
+		"From: story 3.1. In day 1, 4 and 5.":       "the rain",
+	} {
+		_ = f.Seed("u/a.md", []byte(text))
+		got, err := Missing([]msg.Hold{{In: "u/", Titles: []msg.HoldTitle{{By: "Want", From: "s/"}}}}, f)
+		if err != nil || (lack == "") != (len(got) == 0) || lack != "" && !strings.Contains(got[0], lack) {
+			t.Errorf("%q: %q %v; want %q", text, got, err, lack)
+		}
+	}
+}
+
+// A heading can say its chapter before its name, and a line can stand inside a paragraph.
+func TestWhereThePersonWroteIt(t *testing.T) {
+	hold := []msg.Hold{{In: "p/", Sections: []msg.Named{{Name: "Pitch", Says: "the pitch"}}, Lines: []msg.Named{{Name: "Settled", Says: "what never applies"}}}}
+	for text, want := range map[string]int{
+		"# Chapter 1 · 1.9 Pitch\n\nA box keeps the boat dry. Settled: phase 2 never applies.\n": 0,
+		"# 1.9 Pitch\n\nA box keeps the boat dry.\n\nSettled: phase 2 never applies.\n":          0,
+		"# Our pitch\n\nA box keeps the boat dry, and nothing is settled: we wait.\n":            2,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("p/a.md", []byte(text))
+		if got, err := Missing(hold, f); err != nil || len(got) != want {
+			t.Errorf("%q: %q %v; want %d", text, got, err, want)
+		}
+	}
+}
