@@ -30,6 +30,9 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	switch {
 	case a.Tool == "bash" && len(a.Args) > 0:
 		rd = line.Read(a.Args[0], at.Env, rel, e.writes, e.commands)
+		if at.read != nil {
+			*at.read = rd
+		}
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
 		for _, p := range a.Paths { // the tool writes one of them, and only the harness knows which
 			w := line.Written(p, rel, e.writes)

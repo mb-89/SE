@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"se/internal/errid"
 	sio "se/internal/io"
@@ -16,6 +17,7 @@ import (
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/process/guards/line"
+	"se/internal/process/guards/shell"
 )
 
 // This file reads what an agent sends to a public host (WQ4.4, F54.d), in each project, also in one that is not SE's: a git
@@ -27,15 +29,30 @@ const mostSent = 512 << 10
 // mostFile is the largest file that the guard opens to see whether it is a text.
 const mostFile = 64 << 20
 
+// readable is what a send must be.
+const readable = "the guard reads each text before it goes to a host that everybody can read (F54.d)"
+
 // quietly gives the arguments of an action without its texts.
 func quietly(args []string) []string {
 	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, private.TextMark) })
 }
 
+// senders matches a line with a program that can send a text.
+var senders = regexp.MustCompile(`(?i)\b(?:git|gh|node|curl|wget)\b`)
+
 // lists gives the entry of the rule private.send for a write of a private list, or nil.
 func (e *Element) lists(a *msg.Action, at Place) *line.Entry {
 	if at.Lists == nil {
 		return nil
+	}
+	lists := at.Lists()
+	if shell.Shell(a.Tool) { // a long line costs time: only one that can name a list is read
+		text := marks.Replace(strings.Join(a.Args, " "))
+		if !strings.ContainsAny(text, "$*?") && !slices.ContainsFunc(lists, func(l string) bool {
+			return strings.Contains(strings.ToLower(text), strings.ToLower(path.Base(l))) || strings.Contains(text, path.Base(path.Dir(l)))
+		}) {
+			return nil
+		}
 	}
 	var writes []string
 	switch {
@@ -51,7 +68,6 @@ func (e *Element) lists(a *msg.Action, at Place) *line.Entry {
 	if len(writes) == 0 {
 		return nil
 	}
-	lists := at.Lists()
 	for _, t := range writes {
 		p := path.Clean(at.Path(t))
 		if slices.ContainsFunc(lists, func(l string) bool {
@@ -111,6 +127,9 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return nil
 	}
 	whole := a.Args[0]
+	if !senders.MatchString(marks.Replace(whole)) && !strings.Contains(whole, "$") {
+		return nil
+	}
 	if a.Tool == "pwsh" {
 		whole = line.FromPwsh(whole)
 	}
@@ -121,12 +140,20 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		return at.Repo(at.Path(cmpDot(r.Dir)))
 	}
 	made := false
-	rd := line.Read(whole, at.Env, func(string) (string, bool) { return "", false }, nil, nil)
-	unread := func(what, address string) *line.Entry {
-		return refuse(&msg.Refusal{ID: errid.PrivateUnread, Cause: "the guard cannot read " + what + ", which goes to " + cmp.Or(private.HostOf(address), "another computer"),
-			Remedy: "write the text to a file first, and send that in a second call"})
+	all := sync.OnceValue(func() line.Reading { // with each write, also one in the repository
+		return line.Read(whole, at.Env, func(string) (string, bool) { return "", false }, nil, nil)
+	})
+	var ran []line.Ran
+	if a.Tool == "bash" && at.read != nil {
+		ran = at.read.Ran
+	} else {
+		ran = all().Ran
 	}
-	for _, r := range rd.Ran {
+	unread := func(what, address string) *line.Entry {
+		return refuse(msg.Refuse(errid.PrivateUnread, "the guard cannot read "+what+", which goes to "+cmp.Or(private.HostOf(address), "another computer"), readable,
+			"write the text to a file first, and send that in a second call"))
+	}
+	for _, r := range ran {
 		if r.Makes() {
 			made = true
 		}
@@ -146,6 +173,9 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 			}
 		}
 		if p, ok := r.Pushed(); ok {
+			if at.nowhere(r) { // no repository: git sends nothing
+				continue
+			}
 			if list == nil {
 				l, err := at.Private()
 				if err != nil {
@@ -186,7 +216,7 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 				continue
 			}
 			if s.File != "" {
-				switch n := writesOf(rd.Targets, s.File); { // the file has another text when the call runs
+				switch n := writesOf(all().Targets, s.File); { // the file has another text when the call runs
 				case n == 1 && here(whole, s.File) && !elsewhere(whole):
 					texts = append(texts, private.Text{At: "the line that writes " + s.File, Body: whole})
 				case n > 0:
@@ -206,8 +236,8 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 					continue
 				}
 				if left -= len(b); err == nil && left < 0 || err != nil && !errors.Is(err, sio.ErrNotFound) {
-					return refuse(&msg.Refusal{ID: errid.PrivateUnread, Cause: fmt.Sprintf("the call sends more than %d KB of text in files, too much to read before the call", mostSent>>10),
-						Remedy: "send fewer files, or smaller ones, in one call; or the person sends them in a terminal"})
+					return refuse(msg.Refuse(errid.PrivateUnread, fmt.Sprintf("the call sends more than %d KB of text in files, too much to read before the call", mostSent>>10), readable,
+						"send fewer files, or smaller ones, in one call; or the person sends them in a terminal"))
 				}
 			}
 			b, err := at.Files.Small(at.Path(p), mostFile)
@@ -223,6 +253,19 @@ func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 		}
 	}
 	return nil
+}
+
+// nowhere says whether the command works in a folder of no repository.
+func (p Place) nowhere(r line.Ran) bool {
+	if r.Astray {
+		return false
+	}
+	dir := p.Path(cmpDot(r.Dir))
+	if _, err := p.Files.Rel(dir); err == nil {
+		return false
+	}
+	_, ok := p.Files.Holder(dir)
+	return !ok
 }
 
 // hereDoc is the start of a text that the line holds itself: $(cat <<'EOF'. docStart is that of any here-document, with its mark.
@@ -351,7 +394,7 @@ func cmpDot(dir string) string {
 // read; nil when it may. made says that the line makes a commit first, which is not there yet.
 func (e *Element) pushes(l *private.List, g sio.VersionControl, p line.Push, made bool) error {
 	again := func(cause, remedy string) error {
-		return &msg.Refusal{ID: errid.PrivateUnread, Cause: cause, Remedy: remedy}
+		return msg.Refuse(errid.PrivateUnread, cause, readable, remedy)
 	}
 	switch {
 	case g == nil:

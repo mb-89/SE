@@ -20,7 +20,8 @@ import (
 func TestAYesInTheChatOpensAGuard(t *testing.T) {
 	for origin, opens := range map[string]bool{"human": true, "peer": false} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners)})
-		if err := tree.Seed("se.yaml", []byte("project:\n")); err != nil {
+		if err := tree.Seed("se.yaml", []byte("project:\ncomponents:\n  se:\n    config:\n      process:\n"+
+			"        guard.private.send: {value: \"off\", why: no Git here tells what the push sends, by: person}\n")); err != nil {
 			t.Fatal(err)
 		}
 		br, b := liveOn(t, tree)

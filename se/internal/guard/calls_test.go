@@ -709,7 +709,7 @@ func TestGuardPushDevDefault(t *testing.T) {
 
 // landing.branch: the branch that work lands in is kept as the default branch is, and the default branch stays kept.
 func TestGuardTheBranchOfTheLanding(t *testing.T) {
-	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 	_ = tree.Seed("se.yaml", []byte("components:\n  se:\n    config:\n      checks:\n        landing.branch: iteration/2\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -876,7 +876,7 @@ func TestGuardPushTag(t *testing.T) {
 		{"git -C /tmp/se/other push origin v0.1.0", ""}, // another repository
 	} {
 		for _, lvl := range []string{"block", "warn"} {
-			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
+			tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Home: "/home/p"})
 			_ = tree.Seed("se.yaml", []byte(level("process", "git.push-release", lvl, "git.force-push", "off", "git.push-dev", "off", "git.dev-branch", "off", "shell.nested", "off")))
 			g := vcs.NewFake(tree)
 			g.Init("main")

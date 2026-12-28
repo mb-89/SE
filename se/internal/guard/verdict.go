@@ -76,6 +76,8 @@ type Place struct {
 	// a call sends is not read (send.go).
 	Private func() (*private.List, error)
 	Repo    func(dir string) sio.VersionControl
+	// read is what the line reader found in the line of the action, for the rules that come after: a long line costs time.
+	read *line.Reading
 	// Lists gives the paths of the private lists: only the person writes one, for a line in it lets a find pass.
 	Lists func() []string
 }
@@ -405,6 +407,7 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 			meet(in, tests, " (in the script "+s.Path+")")
 		}
 	}
+	at.read = new(line.Reading)
 	for _, x := range e.read(a, at) {
 		add(x)
 	}
