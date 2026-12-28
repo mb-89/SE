@@ -410,10 +410,10 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
 		}
 		exit := 0
-		for _, h := range s.Holds {
+		for n, h := range s.Holds { // a folder can hold the answers to several
 			path := h.In
 			if strings.HasSuffix(path, "/") {
-				path += "out.md"
+				path += "out" + strings.Repeat("-more", n) + ".md"
 			}
 			if err := tree.Seed(path, []byte(outputs.Text(h))); err != nil {
 				t.Fatal(err)

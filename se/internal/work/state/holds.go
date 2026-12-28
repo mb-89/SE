@@ -22,6 +22,13 @@ import (
 func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	var out []string
 	for _, h := range holds {
+		if h.Skip && answers(h) {
+			if some, err := toAnswer(h, f); err != nil {
+				return nil, err
+			} else if !some {
+				continue
+			}
+		}
 		text, err := textOf(f, h.In)
 		if err != nil {
 			return nil, err
@@ -30,7 +37,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, h.In+" says nothing; it must have "+Asks(h))
 			continue
 		}
-		if h.Skip && says(line(text, "Skipped")) {
+		if h.Skip && !answers(h) && says(line(text, "Skipped")) {
 			continue
 		}
 		plain := len(h.Sections)+len(h.Lines)+len(h.Names) == 0 && h.Items == nil && !h.Verdict
@@ -57,7 +64,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 		}
 		if h.Items != nil {
-			out = append(out, itemFaults(h, text)...)
+			out = append(out, itemFaults(holds, h, text)...)
 		}
 		if h.Verdict {
 			v := words(line(text, "Verdict"))
@@ -79,7 +86,11 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 			var lack []string
 			for _, id := range itemIDs(from, n.Prefix) {
-				if !names(text, id) && !later[id] {
+				there := names(text, id)
+				if h.Skip && answers(h) { // a result of its own: a word about it in another one is none
+					there = slices.Contains(itemIDs(text, n.Prefix), id)
+				}
+				if !there && !later[id] {
 					lack = append(lack, id)
 				}
 			}
@@ -90,6 +101,41 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 	}
 	return out, nil
+}
+
+// answers says whether the items of a hold are the answers to items of the same names in another output, as a result is to a
+// requirement.
+func answers(h msg.Hold) bool {
+	return h.Items != nil && slices.ContainsFunc(h.Names, func(n msg.HoldRef) bool { return n.Prefix == h.Items.Prefix })
+}
+
+// toAnswer says whether an output that the hold names has an item that is not in the backlog.
+func toAnswer(h msg.Hold, f sio.Files) (bool, error) {
+	for _, n := range h.Names {
+		text, err := textOf(f, n.From)
+		if err != nil {
+			return false, err
+		}
+		later, err := backlog(f, n.From, n.Prefix)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(itemIDs(text, n.Prefix), func(id string) bool { return !later[id] }) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// beside gives the prefixes of the items that other holds ask for in the output of h: there an item of h ends too.
+func beside(holds []msg.Hold, h msg.Hold) []string {
+	var out []string
+	for _, o := range holds {
+		if o.In == h.In && o.Items != nil && o.Items.Prefix != h.Items.Prefix {
+			out = append(out, o.Items.Prefix)
+		}
+	}
+	return out
 }
 
 // aBacklogged begins the text of an item that is in the backlog, after the marks of its line.
@@ -170,6 +216,9 @@ func Asks(h msg.Hold) string {
 	if len(parts) == 0 {
 		parts = append(parts, "its content")
 	}
+	if h.Skip && answers(h) {
+		return "for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")
+	}
 	if h.Skip {
 		return strings.Join(parts, "; ") + `; or a line "Skipped: ..." with the reason`
 	}
@@ -177,18 +226,18 @@ func Asks(h msg.Hold) string {
 }
 
 // itemFaults gives the faults of the items a hold defines.
-func itemFaults(h msg.Hold, text string) []string {
+func itemFaults(holds []msg.Hold, h msg.Hold, text string) []string {
 	i := h.Items
 	ids := itemIDs(text, i.Prefix)
 	if len(ids) == 0 {
 		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
 	}
 	var out []string
-	if i.Results && len(openIn(h, text)) == len(ids) {
+	if i.Results && onlyOpen(holds, h.In, text) {
 		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
 	}
 	for _, id := range ids {
-		body := item(text, i.Prefix, id)
+		body := item(text, i.Prefix, id, beside(holds, h)...)
 		lead := body
 		for _, l := range i.Labels {
 			if at := labelAt(lead, l.Name); at >= 0 {
@@ -218,11 +267,23 @@ func itemFaults(h msg.Hold, text string) []string {
 // resultOpen is the result of a check that only the person can do.
 const resultOpen = "open"
 
+// onlyOpen says whether each result in the output in waits for the person, those of every hold together.
+func onlyOpen(holds []msg.Hold, in, text string) bool {
+	all, open := 0, 0
+	for _, h := range holds {
+		if h.In == in && h.Items != nil && h.Items.Results {
+			all += len(itemIDs(text, h.Items.Prefix))
+			open += len(openIn(holds, h, text))
+		}
+	}
+	return all > 0 && open == all
+}
+
 // openIn gives the items of a hold whose result is open.
-func openIn(h msg.Hold, text string) []string {
+func openIn(holds []msg.Hold, h msg.Hold, text string) []string {
 	var out []string
 	for _, id := range itemIDs(text, h.Items.Prefix) {
-		if r := words(label(item(text, h.Items.Prefix, id), "Result", h.Items.Labels)); len(r) > 0 && r[0] == resultOpen {
+		if r := words(label(item(text, h.Items.Prefix, id, beside(holds, h)...), "Result", h.Items.Labels)); len(r) > 0 && r[0] == resultOpen {
 			out = append(out, id)
 		}
 	}
@@ -240,7 +301,7 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 		if err != nil {
 			continue
 		}
-		for _, id := range openIn(h, text) {
+		for _, id := range openIn(holds, h, text) {
 			out = append(out, id+" of "+h.In)
 		}
 	}
@@ -414,8 +475,9 @@ func itemIDs(text, prefix string) []string {
 	return out
 }
 
-// item gives the text of the item id: from its line to the next item, or to the next heading that is no item.
-func item(text, prefix, id string) string {
+// item gives the text of the item id: from its line to the next item, also one of the prefixes others, or to the next heading
+// that is no item.
+func item(text, prefix, id string, others ...string) string {
 	starts := itemStart(prefix).FindAllStringSubmatchIndex(text, -1)
 	for i, m := range starts {
 		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) != id {
@@ -426,6 +488,11 @@ func item(text, prefix, id string) string {
 			end = starts[i+1][0]
 		}
 		body := text[m[1]:end]
+		for _, o := range others {
+			if at := itemStart(o).FindStringIndex(body); at != nil {
+				body = body[:at[0]]
+			}
+		}
 		if h := regexp.MustCompile(`(?m)^#{1,6}\s`).FindStringIndex(body); h != nil {
 			body = body[:h[0]]
 		}

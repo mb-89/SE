@@ -77,10 +77,10 @@ func TestSizesKnowEachOther(t *testing.T) {
 
 // write puts one text into each place that the holds of a step name.
 func write(f *files.Fake, holds []msg.Hold, text func(h msg.Hold) string) {
-	for _, h := range holds {
+	for n, h := range holds { // a folder can hold the answers to several
 		p := h.In
 		if strings.HasSuffix(p, "/") {
-			p += "out.md"
+			p += "out" + strings.Repeat("-more", n) + ".md"
 		}
 		_ = f.Seed(p, []byte(text(h)))
 	}
@@ -193,5 +193,54 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 	}
 	if _, err := BriefOf(r, "1.1"); err == nil {
 		t.Error("a step gets a brief")
+	}
+}
+
+// The last look at the full process needs a result for each quality requirement, as for each function, where the project has
+// one. The words are those of the installed process.
+func TestTheLastLookAsksForEachQuality(t *testing.T) {
+	var holds []msg.Hold
+	for _, u := range usesOfSize(t, Full) {
+		if u.ID == "7.3" {
+			holds = u.Holds
+		}
+	}
+	const (
+		f1   = "- F1: It works. Result: pass. Seen: run on three photos, and one pair came out.\n"
+		q1   = "- Q1: The start. Result: pass. Seen: 0.4 seconds in ten starts, and it asks for 1.\n"
+		open = "- Q1: The start. Result: open. Seen: I timed it here; the person times it on their own phone.\n"
+		need = "- Q1: It starts in 1 second. Check: time it.\n"
+		two  = need + "- Q2: It uses 10 MB. Check: watch it.\n"
+	)
+	for name, c := range map[string]struct{ q, out, want string }{
+		"no quality requirement":            {"", f1, ""},
+		"a step that was left out":          {"Skipped: a small tool, with no numbers yet.\n", f1, ""},
+		"one in the backlog":                {"- Q1: Backlogged: it starts in 1 second. Check: time it.\n", f1, ""},
+		"both in one file":                  {need, f1 + q1, ""},
+		"the quality first":                 {need, q1 + f1, ""},
+		"one that waits for the person":     {need, f1 + open, ""},
+		"no result":                         {need, f1, `has no item; write lines such as "- Q1: ..."`},
+		"a line that skips it":              {need, f1 + "\nSkipped: there was no time to measure it.\n", `"- Q1: ..."`},
+		"one of two":                        {two, f1 + q1, "does not name Q2"},
+		"a word about it in another result": {two, f1 + "- Q2: The memory. Result: pass. Seen: 4 MB in ten starts, more than Q1 asks.\n", "does not name Q1"},
+		"the result of F1 stands at Q1":     {need, "- F1: It works.\n" + q1, `F1 of ch7/output-and-merge/ has no "Result: pass"`},
+		"the result of Q1 stands at F1":     {need, "- Q1: The start.\n" + f1, `Q1 of ch7/output-and-merge/ has no "Result: pass"`},
+		"every result is open":              {need, strings.Replace(f1, "pass", "open", 1) + open, "has only open results"},
+		"a result that fails":               {need, f1 + strings.Replace(q1, "pass", "fail", 1), "Q1 of ch7/output-and-merge/ failed"},
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("ch3/functional-requirements/a.md", []byte("- F1: It finds pairs. From: UC1. Check: three photos give one pair.\n"))
+		if c.q != "" {
+			_ = f.Seed("ch3/quality-requirements/a.md", []byte(c.q))
+		}
+		_ = f.Seed("ch7/output-and-merge/a.md", []byte(c.out))
+		got, err := state.Missing(holds, f)
+		all := strings.Join(got, "\n")
+		if err != nil || c.want == "" && all != "" || !strings.Contains(all, c.want) {
+			t.Errorf("%s: %q; want %q (%v)", name, all, c.want, err)
+		}
+	}
+	if a := state.Asks(holds[1]); !strings.HasPrefix(a, `for each Q<number> of ch3/quality-requirements/ that is not in the backlog: items "- Q1: ...`) {
+		t.Errorf("the ask: %q", a)
 	}
 }
