@@ -536,6 +536,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
 		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byCause},
 		{id: ExampleRule, reads: md, find: noExample},
+		{id: string(errid.RequirementForm), reads: md, find: offForm, places: byCause},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
 		{id: ErrRule, reads: isGo, find: errShape, tree: true},

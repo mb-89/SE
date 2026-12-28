@@ -1,6 +1,9 @@
 package app
 
 import (
+	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -13,6 +16,7 @@ import (
 	"se/internal/testkit/outputs"
 	"se/internal/testkit/ownsteps"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // The outputs of a process of a project's own (testkit/ownsteps) for a small tool, one per step, as a person or an agent writes them.
@@ -818,6 +822,94 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 	write("docs/need.md", strings.Replace(need, "look whether the rig holds the pressure", "set 200 bar and read 200 bar after a minute", 1))
 	if w := warnings(); len(w) != 0 {
 		t.Errorf("with the example: %q", w)
+	}
+}
+
+// A requirement in a line of chapter 3 is held to its form as soon as it is saved: an error for each thing that it lacks, in the file
+// that defines it. It is what the end of the step refuses, word for word, in every case: both read the whole output. What the output
+// as a whole lacks is no finding yet.
+func TestASavedRequirementOffItsForm(t *testing.T) {
+	const (
+		dir   = "ch3/functional-requirements/"
+		whole = "# Requirements\n\n- F1: The rig shall hold the pressure. Kind: functional. Phase: 5a. Verification: test. Why: a leak hurts people. From: UC1. Adds: for one minute.\n"
+		off   = "- F2: The rig shall show the pressure. Kind: functional. Phase: 12. Verification: test. From: UC1. Adds: in bar.\n"
+	)
+	for name, c := range map[string]struct {
+		places string
+		files  map[string]string
+		want   []string // file:line and the item, and a word of the fault
+	}{
+		"a whole one":              {files: map[string]string{"a.md": whole}},
+		"none yet":                 {files: map[string]string{"a.md": "Ideas for later, and nothing yet.\n"}},
+		"no reason, and a phase":   {files: map[string]string{"a.md": whole + off}, want: []string{`a.md:4 F2 "Phase:" has none of`, `a.md:4 F2 no "Why: ..."`}},
+		"the line ends of Windows": {files: map[string]string{"a.md": strings.ReplaceAll(whole+off, "\n", "\r\n")}, want: []string{`a.md:4 F2 "Phase:" has none of`, `a.md:4 F2 no "Why: ..."`}},
+		"a table beside it":        {files: map[string]string{"a.md": whole, "z.md": "| F1 | UC1 |\n|---|---|\n"}},
+		"a mention in a list":      {files: map[string]string{"a.md": whole, "z.md": "- F1: see a.md\n"}},
+		"a wrapped line":           {files: map[string]string{"a.md": whole, "z.md": "Of all that the rig does,\nF1 comes before the rest.\n"}},
+		"an example in code":       {files: map[string]string{"a.md": whole, "z.md": "```\nF1: example\n```\n"}},
+		"the second file is off":   {files: map[string]string{"a.md": whole, "z.md": "More.\n\n" + off}, want: []string{`z.md:3 F2 "Phase:" has none of`, `z.md:3 F2 no "Why: ..."`}},
+		"a file of its own": {files: map[string]string{"a.md": "---\nid: F2\ntype: functional\nphases: [5a]\nfrom: [UC1]\n---\n\nThe rig shall show the pressure.\n\nVerification: test\n\nWhy: nobody guesses whether the rig is safe to open.\n"},
+			want: []string{`a.md:1 F2 no "Adds: ..."`}},
+		"a part of a file": {places: "3.2 = SPEC.md#Requirements", files: map[string]string{"SPEC.md": "# Spec\n\nWords.\n\n## Requirements\n\n" + off + "\n## After\n\n- F3: no part of it\n"},
+			want: []string{`SPEC.md:7 F2 "Phase:" has none of`, `SPEC.md:7 F2 no "Why: ..."`}},
+	} {
+		x, set, write, _, _ := installed(t)
+		at := func(p string) string { return dir + p }
+		if c.places != "" {
+			set(c.places)
+			at = func(p string) string { return p }
+		}
+		names := slices.Sorted(maps.Keys(c.files))
+		for _, p := range names {
+			write(at(p), c.files[p])
+		}
+		for _, p := range names {
+			run(x, "", "check", at(p))
+		}
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		step := "" // what the end of 3.2 refuses with; it is asked here, for se 3.2 itself waits for two gates
+		model, err := state.Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range model {
+			if s.ID == "3.2" {
+				lacks, err := wstate.Missing(s.Holds, x.Files)
+				if err != nil {
+					t.Fatal(err)
+				}
+				step = strings.Join(lacks, "; ")
+			}
+		}
+		if step == "" {
+			t.Fatalf("%s: the end of 3.2 has nothing to say, and each case lacks something as a whole", name)
+		}
+		got := 0
+		for _, f := range o.Findings {
+			if f.Rule != "chk-105" {
+				continue
+			}
+			got++
+			if f.Severity != "error" || !strings.Contains(step, f.Cause) {
+				t.Errorf("%s: the finding %s %q, and the end of the step says %q", name, f.Severity, f.Cause, step)
+			}
+			if !slices.ContainsFunc(c.want, func(w string) bool {
+				place, rest, _ := strings.Cut(w, " ")
+				id, fault, _ := strings.Cut(rest, " ")
+				return fmt.Sprintf("%s:%d", f.Path, f.Line) == at(place) && strings.HasPrefix(f.Cause, id+" of ") && strings.Contains(f.Cause, fault)
+			}) {
+				t.Errorf("%s: %s:%d %s; want one of %q", name, f.Path, f.Line, f.Cause, c.want)
+			}
+		}
+		if got != len(c.want) {
+			t.Errorf("%s: %d findings; want %q", name, got, c.want)
+		}
+		if n := len(regexp.MustCompile(`F[0-9]+ of (ch3/|SPEC)`).FindAllString(step, -1)); n != len(c.want) {
+			t.Errorf("%s: the end of the step names %d faults of requirements, and the check %d: %q", name, n, len(c.want), step)
+		}
 	}
 }
 
