@@ -172,6 +172,14 @@ func TestAGateWithoutIssues(t *testing.T) {
 	}
 	gate("a terminal below a session", "open")
 	p.Over = nil
+	for _, mark := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} { // no hook of SE names the chat
+		x.Env[mark] = "1"
+		if code, _, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "this terminal has the marks of an agent's session") {
+			t.Errorf("a terminal with %s: %d %q", mark, code, errs)
+		}
+		delete(x.Env, mark)
+		gate("a terminal with "+mark, "open")
+	}
 	p.Headless = true
 	ends(t, x, "y\n", "gate-5", "this project has no flow tool, so its chapters are no issues. Send them this text in the chat, as the end of your message and word for word:\n\n**What it is.** The end of chapter 5.")
 	gate("a pipe", "open")

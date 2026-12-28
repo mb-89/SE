@@ -15,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -614,5 +615,28 @@ func TestReadKeepsAWallWithNoYes(t *testing.T) {
 	_ = tree.Seed("se.yaml", entry("x"))
 	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "release" {
 		t.Errorf("a first entry by hand: %v", v)
+	}
+}
+
+// A shell of a session with no chat is the agent's in the entry too, also where only a program above it has the marks.
+//
+// serves: F64.a, F51.a
+func TestConfigOfAShellOfASession(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	p := programs.NewFake()
+	x.Programs = p
+	for name, c := range map[string]struct {
+		env   map[string]string
+		above []sio.Running
+	}{"CLAUDECODE alone": {map[string]string{"CLAUDECODE": "1"}, nil}, "the marks taken away": {map[string]string{}, []sio.Running{{Name: "claude"}}}} {
+		x.Env, p.Over = c.env, c.above
+		level := map[bool]string{true: "warning", false: "info"}[c.above == nil]
+		a := Config(x, schema, []string{"set", "rule.chk-035.level", level, "--project", "--reason", "r"})
+		if a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", name, a)
+		}
+		if b, _ := tree.Read("se.yaml"); !strings.Contains(string(b), "by: agent") || strings.Contains(string(b), "by: person") {
+			t.Errorf("%s: %+v: %s", name, a, b)
+		}
 	}
 }

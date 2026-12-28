@@ -30,7 +30,7 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	sh := func(agent, line string) (string, bool) {
 		c := exec.Command("sh", "-c", line)
 		c.Dir = r.proj
-		c.Env = append(slices.Clone(r.env), "CLAUDE_CODE_CHILD_SESSION="+agent, "CLAUDE_CODE_SESSION_ID=", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		c.Env = append(slices.Clone(r.env), "CLAUDE_CODE_CHILD_SESSION="+agent, "CLAUDE_CODE_SESSION_ID=", "CLAUDECODE=", "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
 		out, err := c.CombinedOutput()
 		return string(out), err == nil
 	}

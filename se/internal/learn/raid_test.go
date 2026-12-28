@@ -76,7 +76,7 @@ func TestRaid(t *testing.T) {
 // their own.
 func TestRaidSource(t *testing.T) {
 	for want, env := range map[string]map[string]string{"chat s-1": {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1"},
-		"agent": {"CLAUDE_CODE_CHILD_SESSION": "1"}, "person": {"TERM": "xterm", "CLAUDECODE": "1"}} {
+		"agent": {"CLAUDE_CODE_CHILD_SESSION": "1"}, "person": {"TERM_PROGRAM": "vscode", "CLAUDECODE": "1"}} {
 		x, tree := project()
 		x.Env = env
 		if a := Raid(x, []string{"add", "issue", "y"}, ""); a.Result != "I1 added" {

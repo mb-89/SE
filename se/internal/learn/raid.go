@@ -141,7 +141,7 @@ func source(x sio.IO) string {
 	if s := x.Harness.Starter(x.Env); s != "" {
 		return "chat " + s
 	}
-	return x.Harness.Caller(x.Env).Said()
+	return x.Caller().Said()
 }
 
 // uncoded gives the lines with an empty one for each of a block of code: what stands there is quoted, and no entry. open is the line, from 1,

@@ -907,7 +907,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		}
 		said = append(said, n+word)
 	}
-	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Harness.Caller(x.Env).Said()})
+	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Caller().Said()})
 	what := strings.Join(said, ", ")
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", usage)

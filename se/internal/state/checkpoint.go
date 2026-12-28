@@ -295,7 +295,7 @@ func after(x sio.IO) []string {
 	}
 	do[0] = "next: " + do[0]
 	out = append(out, do...)
-	if c := x.Harness.Caller(x.Env); c.By == "agent" || c.Within { // it can go on in the same turn, and no hook tells it the way then
+	if x.Caller().By == "agent" { // it can go on in the same turn, and no hook tells it the way then
 		out = append(out, Way(x, *st.Next)...)
 	}
 	return out

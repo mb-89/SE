@@ -28,6 +28,8 @@ type Line struct {
 	Tools *resolve.Registry
 	// Caller gives who runs the command (C39): an agent's shell names its chat. nil: a person with no chat.
 	Caller func() sio.Caller
+	// Starter gives the session that the harness names to what it starts, for a call that names no chat; "" for none.
+	Starter func() string
 	// Here gives the requests that this process answers itself, by name.
 	Here map[string]Here
 	// Hub is the machine's hub. nil: this run has none.
@@ -134,12 +136,19 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if l.Caller != nil {
 		caller = l.Caller()
 	}
+	session := caller.Chat
+	if t.Request == "notes/add" && session == "" && caller.By == "agent" { // a note tells the session that it is from
+		if l.Starter != nil {
+			session = l.Starter()
+		}
+		session = cmp.Or(session, "agent")
+	}
 	var ms []msg.Message
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
-			Proof: proof, Session: caller.Chat})
+			Proof: proof, Session: session})
 		return err
 	})
 	if text, ok := AskLines(err); ok { // the exit code says that nothing is done, so that no command after it goes on

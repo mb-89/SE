@@ -28,6 +28,7 @@ func TestWhoActs(t *testing.T) {
 		"a terminal in an editor, a session beside": {editor, []sio.Running{shell(editor), {PID: 7, Name: "code", Env: editor}}, ""},
 		"a system that does not tell what is above": {nil, nil, ""},
 		"in a session":                              {map[string]string{mark: "1", session: "s"}, nil, "this terminal has the marks of an agent's session"},
+		"in a session, one mark":                    {map[string]string{"CLAUDECODE": "1"}, nil, "this terminal has the marks of an agent's session"},
 		"the marks taken away":                      {nil, []sio.Running{{Name: "script"}, shell(map[string]string{mark: "1", session: "s"}), claude, shell(nil)}, "below claude (PID 9)"},
 		"the shell with the marks is gone":          {nil, []sio.Running{{Name: "script"}, claude, shell(nil)}, "below claude (PID 9)"},
 		"a tmux server that a session started once": {map[string]string{session: "s"}, []sio.Running{shell(map[string]string{session: "s"}), {PID: 5, Name: "tmux: server", Env: map[string]string{session: "s"}}}, "below tmux: server (PID 5)"},
@@ -35,8 +36,27 @@ func TestWhoActs(t *testing.T) {
 		p := programs.NewFake()
 		p.Over = c.above
 		x := sio.IO{Programs: p, Harness: harness.NewFake(nil), Env: c.own}
-		if says := Caller(x).Below(); ByPerson(x) != (c.says == "") || (says == "") != (c.says == "") || !strings.Contains(says, c.says) {
+		if says := Caller(x).Below(); ByPerson(x) != (c.says == "") || (Caller(x).By == "person") != (c.says == "") || (Caller(x).Said() == "person") != (c.says == "") || (says == "") != (c.says == "") || !strings.Contains(says, c.says) {
 			t.Errorf("%s: the person %v, %q; want %q", name, ByPerson(x), says, c.says)
 		}
+	}
+}
+
+// noChat takes the chat out of the answer, as a release does.
+type noChat struct{ sio.Harness }
+
+func (h noChat) Caller(env map[string]string) sio.Caller {
+	c := h.Harness.Caller(env)
+	c.Chat = ""
+	return c
+}
+
+// An agent that its chat names gets no advice for a person's terminal, also where the chat is not looked at (a release).
+func TestAnAgentGetsNoWayPast(t *testing.T) {
+	p := programs.NewFake()
+	p.Over = []sio.Running{{Name: "claude"}}
+	x := sio.IO{Programs: p, Harness: noChat{harness.NewFake(nil)}, Env: map[string]string{"SE_CHAT": "c1"}}
+	if c := Caller(x); c.By != "agent" || c.Below() != "" {
+		t.Errorf("%+v: %q", c, c.Below())
 	}
 }

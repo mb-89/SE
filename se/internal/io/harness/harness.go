@@ -150,7 +150,7 @@ func encode(v any) string {
 }
 
 // chatVar names the chat of a call of se: se sets it from its option --chat, which the door puts after each se in
-// a shell call of the agent (C39 caller, CR-13 #815); a call without it is the person's.
+// a shell call of the agent (C39 caller, CR-13 #815).
 const chatVar = "SE_CHAT"
 
 // door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
@@ -192,13 +192,24 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
-// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
-// session started with no chat says so (Within).
+// caller gives who made a CLI call: a call with the chat variable is the agent's, and so is one that a session started with no chat
+// (Within): the hook that names the chat is not installed in every session. Any other is the person's.
 func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person", Within: slices.ContainsFunc(sio.Marks(), func(n string) bool { return env[n] != "" })}
+	if slices.ContainsFunc(sio.Marks(), func(n string) bool { return env[n] != "" }) || env[sio.Spawned] != "" && !editor(env) {
+		return sio.Caller{By: "agent", Within: true}
+	}
+	return sio.Caller{By: "person"}
+}
+
+// editor says whether the variables are those of a terminal in an editor that has an extension of Claude Code: VS Code and the
+// programs made from it, or one of JetBrains. A tmux in it has a TERM_PROGRAM of its own, and keeps the other variables of VS Code. The hook of Git
+// (guard/hook.sh) asks the same.
+func editor(env map[string]string) bool {
+	return env["TERM_PROGRAM"] == "vscode" || strings.HasPrefix(env["TERMINAL_EMULATOR"], "JetBrains") ||
+		slices.ContainsFunc([]string{"VSCODE_INJECTION", "VSCODE_IPC_HOOK_CLI", "VSCODE_GIT_IPC_HANDLE"}, func(n string) bool { return env[n] != "" })
 }
 
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.

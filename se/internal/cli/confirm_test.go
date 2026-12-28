@@ -66,7 +66,7 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 func TestPipedInputIsRefused(t *testing.T) {
 	for name, l := range map[string]cli.Line{
 		"a pipe":                  {Stdin: strings.NewReader("y\n"), Terminal: piped},
-		"a terminal of a session": {Stdin: strings.NewReader("y\n"), Terminal: terminal, Caller: func() sio.Caller { return sio.Caller{By: "person", Within: true} }},
+		"a terminal of a session": {Stdin: strings.NewReader("y\n"), Terminal: terminal, Caller: func() sio.Caller { return sio.Caller{By: "agent", Within: true} }},
 		"no stdin":                {Terminal: terminal},
 		"no check":                {Stdin: strings.NewReader("y\n")},
 	} {
@@ -156,5 +156,33 @@ func TestAQuestionForThePersonIsNoRefusal(t *testing.T) {
 	}
 	if _, ok := cli.AskLines(io.EOF); ok {
 		t.Error("another error is a question")
+	}
+}
+
+// The request names who asks as the caller does: a shell of a session with no chat is the agent's, and its note has the session that the harness
+// names, else "agent".
+//
+// serves: F64.a
+func TestTheRequestNamesTheAgentOfAShell(t *testing.T) {
+	for _, c := range []struct {
+		starter, session string
+		words            []string
+	}{
+		{"s-1", "", []string{"cfg", "set", "process.size", "full", "--project", "--why", "a test"}},
+		{"s-1", "s-1", []string{"note", "a text"}},
+		{"", "agent", []string{"note", "a text"}},
+	} {
+		name := map[bool]string{true: "cfg/set", false: "notes/add"}[c.words[0] == "cfg"]
+		h := fakehub.New(t, "shell")
+		reply, _ := sample(t, map[bool]string{true: "settings", false: "answer"}[c.words[0] == "cfg"])
+		h.Script(fakehub.Call{Name: name, Reply: reply})
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Stdin: strings.NewReader(""), Terminal: piped,
+			Caller: func() sio.Caller { return sio.Caller{By: "agent", Within: true} }, Starter: func() string { return c.starter }}
+		code, _, errs := run(l, c.words...)
+		h.Done()
+		var sent msg.Request
+		if code != 0 || len(h.Made()) != 1 || json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Actor != "agent" || sent.Session != c.session {
+			t.Errorf("%v: %d %q %+v; want the agent and the session %q", c.words, code, errs, sent, c.session)
+		}
 	}
 }
