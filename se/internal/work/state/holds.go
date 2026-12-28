@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -150,10 +151,9 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 			return nil, err
 		}
 		whole := false
-		if head, ok := strings.CutPrefix(text, "---\n"); ok {
-			head, _, _ = strings.Cut(head, "\n---")
-			whole = strings.TrimSpace(line(head, "state")) == "backlogged"
-			if id := strings.TrimSpace(line(head, "id")); whole && id != "" {
+		if front, ok := keep.Cut([]byte(text)); ok {
+			whole = strings.TrimSpace(line(front.Head, "state")) == "backlogged"
+			if id := strings.TrimSpace(line(front.Head, "id")); whole && id != "" {
 				out[id] = true
 			}
 		}
@@ -411,13 +411,11 @@ var heading = regexp.MustCompile(`^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$`)
 // section gives the text below the heading name, up to the next heading of its level or above, without the headings
 // in it. A heading that starts with the name counts ("Parts of the tool"), as does a numbered one ("2. Parts").
 func section(text, name string) (string, bool) {
-	level, fence := 0, false
+	level, fence := 0, keep.Fence{}
 	var out []string
 	for _, l := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fence = !fence
-		}
-		if m := heading.FindStringSubmatch(l); m != nil && !fence {
+		code := fence.In(l)
+		if m := heading.FindStringSubmatch(l); m != nil && !code {
 			switch {
 			case level > 0 && len(m[1]) <= level:
 				return strings.Join(out, "\n"), true

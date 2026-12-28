@@ -153,9 +153,9 @@ type Bus struct {
 	changing sync.Mutex // held while a set in groups changes: its head and its groups change together
 
 	mu        sync.Mutex
-	answering map[string]func([]byte) []byte // the requests this bus answers; nil: its responder is not on the hub yet
-	leaving   bool                           // the daemon leaves its place: no new ask from outside (leave)
-	working   int                            // the asks that the responders have now
+	answering map[string]ownAnswer // the requests this bus answers; nil: its responder is not on the hub yet
+	leaving   bool                 // the daemon leaves its place: no new ask from outside (leave)
+	working   int                  // the asks that the responders have now
 	closing   sync.Once
 	gone      chan struct{} // closed when the bus is
 }
@@ -172,8 +172,8 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	if err != nil {
 		return nil, err
 	}
-	conn, err := lastingOver(m, clock, func() (conn Conn, err error) {
-		conn, b.token, err = startAt(m, clock, workspace, "", top, o.Until)
+	conn, err := lastingOver(m, clock, func(until time.Time) (conn Conn, err error) {
+		conn, b.token, err = startAt(m, clock, workspace, "", top, sooner(o.Until, until))
 		return conn, err
 	})
 	if err != nil {
@@ -181,6 +181,14 @@ func open(m Machine, clock sio.Clock, workspace, top string, c Contracts, o Opti
 	}
 	conn.fill = b.fill
 	return b.connect(conn)
+}
+
+// sooner gives the earlier one of two times; a zero one is never.
+func sooner(a, b time.Time) time.Time {
+	if a.IsZero() || !b.IsZero() && b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // NewBus gives the bus over conn for workspace, with the wiring of c. It refuses a wiring with a fault.
@@ -227,7 +235,7 @@ func prepare(clock sio.Clock, workspace string, c Contracts, o Options) (*Bus, e
 		o.Wait = wait
 	}
 	return &Bus{clock: clock, workspace: workspace, wiring: w, names: names, defaults: defaults,
-		checker: c.Checker, o: o, answering: map[string]func([]byte) []byte{}, gone: make(chan struct{})}, nil
+		checker: c.Checker, o: o, answering: map[string]ownAnswer{}, gone: make(chan struct{})}, nil
 }
 
 // connect opens the workspace's value bucket on conn and seeds it (HUB1.5 V5). On an error it closes conn.
@@ -646,23 +654,36 @@ func (p *port) Call(name string, ask msg.Message) ([]msg.Message, error) {
 			cause = "the responder of " + name + " did not answer: " + err.Error() + "; it may still do the request"
 			first = "look whether the change is there; if not, "
 		}
-		return nil, refused(errid.HubUnanswered, cause, lead.Instance+" answers "+name+" while se runs",
+		no := refused(errid.HubUnanswered, cause, lead.Instance+" answers "+name+" while se runs",
 			first+"run the command again; if it fails again, run RUNME setup install, which starts a new hub")
+		if errors.Is(err, ErrNoResponders) {
+			return nil, no
+		}
+		return nil, sio.Silent{Err: no}
 	}
 	return p.b.reply(name, n.Answers, raw)
 }
 
-// askSelf asks the responder own of this bus. The end of the bus ends the wait, as it does for an ask over the hub.
-func (b *Bus) askSelf(own func([]byte) []byte, data []byte, limit time.Duration) ([]byte, error) {
-	answer := make(chan []byte, 1)
-	go func() { answer <- own(data) }()
-	select {
-	case raw := <-answer:
-		return raw, nil
-	case <-b.gone:
-		return nil, errCut
-	case <-clock.Real{}.After(limit):
-		return nil, errors.New("no answer within " + limit.String())
+// ownAnswer is a responder of this bus: it calls took when it begins with the ask, after those before it.
+type ownAnswer func(ask []byte, took func()) []byte
+
+// askSelf asks the responder own of this bus, which answers one ask after the other: limit counts from when it begins with this one, so
+// that a slow ask before it does not make this one late. The end of the bus ends the wait, as it does for an ask over the hub.
+func (b *Bus) askSelf(own ownAnswer, data []byte, limit time.Duration) ([]byte, error) {
+	answer, took := make(chan []byte, 1), make(chan struct{})
+	go func() { answer <- own(data, func() { close(took) }) }()
+	late := clock.Real{}.After(2 * limit) // a responder that hangs with no hub that ends it
+	for {
+		select {
+		case raw := <-answer:
+			return raw, nil
+		case <-b.gone:
+			return nil, errCut
+		case <-took:
+			took, late = nil, clock.Real{}.After(limit)
+		case <-late:
+			return nil, errors.New("no answer within " + limit.String())
+		}
 	}
 }
 
@@ -683,27 +704,32 @@ func (p *port) Answer(name string, fn func(ask msg.Message) ([]msg.Message, erro
 			"stop the first responder before a second one answers")
 	}
 	var one sync.Mutex // the asks of this process come one after the other, as those of the hub do
-	answer := func(outside bool) func([]byte) []byte {
-		return func(data []byte) []byte {
-			if !b.begin(outside) {
-				return leavesReply()
-			}
-			defer b.end()
-			if !outside {
-				one.Lock()
-				defer one.Unlock()
-			}
-			return p.respond(name, n, fn, data)
+	answer := func(data []byte) []byte {
+		if !b.begin(true) {
+			return leavesReply()
 		}
+		defer b.end()
+		return p.respond(name, n, fn, data)
+	}
+	own := func(data []byte, took func()) []byte {
+		if !b.begin(false) {
+			took()
+			return leavesReply()
+		}
+		defer b.end()
+		one.Lock()
+		defer one.Unlock()
+		took()
+		return p.respond(name, n, fn, data)
 	}
 	forget := func() { b.mu.Lock(); delete(b.answering, name); b.mu.Unlock() }
-	stop, err := b.conn.Answer(subject, answer(true))
+	stop, err := b.conn.Answer(subject, answer)
 	if err != nil {
 		forget()
 		return nil, p.lost(err)
 	}
 	b.mu.Lock()
-	b.answering[name] = answer(false)
+	b.answering[name] = own
 	b.mu.Unlock()
 	return func() { forget(); stop() }, nil
 }
@@ -873,20 +899,29 @@ func refusedReply(r *msg.Refusal) []byte {
 
 // Lazy is a sio.Hub that opens its bus at the first Port call, so a command that uses no hub starts none.
 type Lazy struct {
+	Clock sio.Clock // of the rest after a failed open
+
 	mu   sync.Mutex
 	open func() (*Bus, error)
 	bus  *Bus
+	no   error     // of the last open
+	rest time.Time // until when no is the answer
 }
 
-// NewLazy gives a hub that calls open at the first Port call; a failed open is tried again at the next.
-func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open} }
+// NewLazy gives a hub that calls open at the first Port call. A failed open is tried again after a rest (lostRest): a command asks
+// for a port for each file, and an open can wait long for a hub.
+func NewLazy(open func() (*Bus, error)) *Lazy { return &Lazy{open: open, Clock: clock.Real{}} }
 
 func (l *Lazy) Port(instance string) (sio.HubPort, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.bus == nil {
+		if l.no != nil && l.Clock.Now().Before(l.rest) {
+			return nil, l.no
+		}
 		b, err := l.open()
-		if err != nil {
+		if l.no = err; err != nil {
+			l.rest = l.Clock.Now().Add(lostRest)
 			return nil, err
 		}
 		l.bus = b
@@ -954,7 +989,7 @@ func OpenSE(m Machine, clock sio.Clock, env map[string]string, top string, c Con
 		b.off = true
 		return b.connect(r.Conn())
 	}
-	conn, err := lastingOver(m, clock, func() (Conn, error) { return Join(m, clock, env, o.Until) })
+	conn, err := lastingOver(m, clock, func(until time.Time) (Conn, error) { return Join(m, clock, env, sooner(o.Until, until)) })
 	if err != nil {
 		return nil, err
 	}

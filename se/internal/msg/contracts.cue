@@ -564,7 +564,8 @@ package msg
 	asks:      "action"
 	answers:   "verdict"
 	does:      "the guard verdict for any actor: block list, guards as settings (a guard switched off lets its actions through), the F64 rung and its proof for reserved acts"
-	stuck:     3 // a tool call waits 2 s for it (AB1.5 H14)
+	wait:      60 // a tool call waits for its check, however long the line is; what takes a minute hangs, and the call is refused
+	stuck:     3
 	assume:    #Action
 	guarantee: #Verdict
 }
@@ -738,8 +739,8 @@ package msg
 #requests: "checks/run": {
 	asks:     "request"
 	answers:  "item"
-	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet: ask again. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
-	assume: args: close({paths: [#Text, ...#Text], kept?: true} | {all: true} | {trace: true})
+	does:     "gives the findings of the named files, or with all of every file of the project, as the files are now; the owner of the workspace's findings checks only what changed since it last checked. With all, due counts the files that it did not check yet, and is 1 while only the open looks are not known: ask again, with more, which takes in no change that came after the first ask. With trace, nodes holds what each file gives to the trace instead. With kept, a process that checked the files itself says that it kept their findings, with all those of every file: the owner checks them again, soon, and the answer has none. The session is the chat whose rule levels count"
+	assume: args: close({paths: [#Text, ...#Text], kept?: true, all?: bool} | {all: true, more?: true} | {trace: true})
 	guarantee: #Item & {fields: {read: int, due: int, found: _, missed: _, nodes?: _}}
 }
 

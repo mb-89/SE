@@ -1,5 +1,5 @@
 // Package line reads a shell line for the sentinel: the files the line writes, the folders git works in, the links
-// it makes, the commands it runs and the branches they write. It follows cd, variables and the prefixes of a
+// it makes and the commands it runs. It follows cd, variables and the prefixes of a
 // command (env, sudo, xargs), and reads the lines that a shell runs with -c and in a substitution. A word that it cannot
 // read hides no other word.
 package line
@@ -35,13 +35,15 @@ type Reading struct {
 	Adds    []string    // what git add of the line takes, as paths or patterns of the repository; "." for all of it
 	Updates []string    // the same of git add -u, git commit -a and the paths of git commit: only files that Git tracks
 
-	paths    []Entry // the paths of the repository a rule guards
-	commands []Entry // the commands the rules match
-	chats    []int   // where each se of the line ends (in runes): WithChat puts the chat ID after it
-	branch   string  // the branch the line switched to (moved), for the git commands after it
-	moved    bool
-	made     []string // the tags that the line made, for the pushes after it
+	Ran []Ran // the git commands of the line, in their order (ran.go)
+
+	Unread bool // the line has too much to read
+
+	paths    []Entry  // the paths of the repository a rule guards
+	commands []Entry  // the commands the rules match: here those with a target, which count the folder
+	chats    []int    // where each se of the line ends (in runes): WithChat puts the chat ID after it
 	scripts  *scripts // the scripts that the line runs (Scripts); nil: they stay unread
+	left     int      // the text that the guard still puts into the line
 	// rel gives the path in the repository of a path as targets are given; false outside the repository
 	rel func(t string) (string, bool)
 }
@@ -53,76 +55,52 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 	return rd
 }
 
-// Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
-// command writes that branch: the default branch, found as se push finds it (C29 use 10), the branch into that work
-// lands in, or the release branch rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
-// stands: se push refuses then. An entry with {tag} stands when the command writes a tag of the remote (writesTag). In a project that se-flow manages (flow) each usual name of one stands for it.
+// Standing gives the hits that stand. One of {dev} or {release} stands when the push names the default branch, the branch into that
+// work lands in, or the release branch rel, as its target. In a project that se-flow manages (flow) each usual name of a default branch
+// stands for it. A push that names no branch, and a commit, are judged where they happen, by the hooks of Git.
 func (rd Reading) Standing(g sio.VersionControl, rel string, into func() string, flow func() bool) []Hit {
 	var out []Hit
-	var defs []string
-	cur, read := "", false
 	for _, h := range rd.Hits {
-		if h.branch == "" {
-			out = append(out, h)
-			continue
-		}
-		if h.branch == anyTag {
-			if i := slices.IndexFunc(h.names, func(n string) bool { return writesTag(g, n, h.made) }); i >= 0 {
-				h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + tagText(h.names[i])
-				out = append(out, h)
-			}
-			continue
-		}
-		if !read {
-			if d, _, err := g.DefaultBranch(); err == nil {
-				defs = []string{d}
-				if b := into(); b != "" && b != d {
-					defs = append(defs, b)
+		if h.target != "" {
+			defs, what := []string{rel}, []string{"the release branch"}
+			if h.target == devBranch {
+				defs, what = nil, []string{"the default branch", "the default branch"}
+				if d, _, err := g.DefaultBranch(); err == nil {
+					defs = []string{d}
+					if b := into(); b != "" && b != d {
+						defs, what[1] = append(defs, b), "the branch that work lands in"
+					}
+				} else if flow() {
+					defs = []string{"main", "master"}
 				}
-			} else if flow() {
-				defs = []string{"main", "master"}
 			}
-			cur, _ = g.Branch()
-			read = true
-		}
-		on := cur
-		if h.moved {
-			on = h.on
-		}
-		cmd := shown(strings.Join(h.words, " "))
-		switch {
-		case h.branch == relBranch && slices.ContainsFunc(h.names, func(n string) bool {
-			// a pattern (--all, --mirror, a glob) writes the release branch only when it is there
-			return writesBranch(n, rel, on) && (!strings.ContainsAny(n, "*?[") || hasBranch(g, rel))
-		}):
-			h.Cause += ": " + cmd + " writes " + rel + ", the release branch"
-			out = append(out, h)
-		case h.branch == devBranch:
-			i := slices.IndexFunc(defs, func(def string) bool {
-				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
-			})
-			if i >= 0 {
-				h.Cause += ": " + cmd + " writes " + defs[i] + []string{", the default branch", ", the branch that work lands in"}[min(i, 1)]
-				out = append(out, h)
+			i := slices.IndexFunc(defs, func(d string) bool { return slices.ContainsFunc(h.words, func(w string) bool { return pushes(w, d) }) })
+			if i < 0 {
+				continue
 			}
+			h.Cause += ": " + shown(strings.Join(h.words, " ")) + " writes " + defs[i] + ", " + what[i]
 		}
+		out = append(out, h)
 	}
 	return out
+}
+
+// pushes says whether the word w of a push names the branch b as its target.
+func pushes(w, b string) bool {
+	_, to, ok := strings.Cut(w, ":")
+	if !ok {
+		to = strings.TrimPrefix(w, "+")
+	}
+	return b != "" && strings.TrimPrefix(to, "refs/heads/") == b
 }
 
 // shown gives a text for a person: an ellipsis stands for what the guard cannot read.
 func shown(s string) string { return strings.ReplaceAll(s, unknown, "…") }
 
-// hasBranch says whether the branch b is there.
-func hasBranch(g sio.VersionControl, b string) bool {
-	_, err := g.Head("refs/heads/" + b)
-	return err == nil
-}
-
 // Read reads a shell line against the entries paths and commands, each simple command with the variables set before
 // it in the line and the known environment env; rel places a path in the repository.
 func Read(line string, env map[string]string, rel func(string) (string, bool), paths, commands []Entry) Reading {
-	rd := Reading{rel: rel, paths: paths, commands: commands}
+	rd := Reading{rel: rel, paths: paths, commands: commands, left: maxText}
 	rd.line(line, known(env), "", 0)
 	return rd
 }
@@ -139,12 +117,31 @@ func known(env map[string]string) map[string]string {
 	return vars
 }
 
+// maxText bounds the text that the guard reads of one line, with all the values that it puts in: variables can hold variables.
+const maxText = 1 << 22
+
 // line reads a shell line into rd. dir is the folder the line runs in, relative to the call's folder ("" for that
 // folder, unknownDir after a cd the guard cannot follow); depth counts the shells (-c), evals and substitutions around it.
 func (rd *Reading) line(line string, vars map[string]string, dir string, depth int) {
+	if rd.left -= len(line); rd.left < 0 {
+		rd.Unread = true
+		return
+	}
 	cmds, err := shell.Split(line)
 	if err != nil {
 		return
+	}
+	expand := func(w string, lookup func(string) (string, bool)) (string, bool) {
+		if rd.left < 0 {
+			rd.Unread = true
+			return unknown, false
+		}
+		v, ok := expand(w, lookup)
+		if rd.left -= len(w) + len(v); len(v) > maxWord {
+			rd.left = -1
+			return unknown, false
+		}
+		return v, ok
 	}
 	lookup := func(n string) (string, bool) {
 		v, ok := vars[n]
@@ -157,6 +154,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 	var left []string     // the folders that pushd left
 	var subshells []frame // the folder and the variables before each open subshell: they come back at its end
 	for _, c := range turned(cmds) {
+		if rd.Unread {
+			return
+		}
 		if rd.scripts != nil && rd.scripts.inside && c.Maybe {
 			continue
 		}
@@ -190,14 +190,15 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			words = words[1:]
 		}
 		var args []string
-		var from []int // the place in c.Words that each argument comes from
-		for i, w := range words {
+		upTo := make([]int, 0, len(words)) // of each word, how many arguments it and those before it give
+		for _, w := range words {
 			v, _ := expand(w, lookup)
 			if fs := strings.Fields(v); strings.HasPrefix(w, "$") && !strings.HasPrefix(w, "$(") && len(fs) > 1 { // no quotes: its parts are words
-				args, from = append(args, fs...), append(from, slices.Repeat([]int{len(c.Words) - len(words) + i}, len(fs))...)
-				continue
+				args = append(args, fs...)
+			} else {
+				args = append(args, v)
 			}
-			args, from = append(args, v), append(from, len(c.Words)-len(words)+i)
+			upTo = append(upTo, len(args))
 		}
 		var targets []string
 		for _, t := range c.Redirects {
@@ -205,6 +206,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				targets = append(targets, v)
 			}
 		}
+		all := len(args)
 		args = args[shell.Opening(args):]
 		args, chdirs, outs := strip(args, vars)
 		at := dir // the folder the command runs in: env -C and sudo -D move it for the command alone
@@ -248,6 +250,9 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
+		if len(args) > 1 && shell.Program(args[0]) == "git" {
+			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir})
+		}
 		if len(args) > 0 && path.Base(args[0]) == "git" {
 			writesIn := gitWritesIn(args)
 			if moved && gitAt != unknownDir && writesIn {
@@ -261,7 +266,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			add(gitAt, gitTargets(args, vars))
 			_, in := rd.rel(gitAt)
 			if elsewhere := gitAt == unknownDir && at != unknownDir; in && !elsewhere { // a git command in this repository
-				rd.git(args, vars)
+				rd.git(gitAt, args, vars)
 				rd.adds(gitAt, args)
 			}
 			if at != unknownDir && gitEmpties(args) { // the untracked files git stash --all and git clean -dx take
@@ -280,8 +285,8 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				return join(dir, v), ok && (isAbs(v) || dir != unknownDir)
 			})
 		}
-		if n := len(from) - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && n >= 0 {
-			k := from[n]
+		if n := all - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && n >= 0 {
+			k := len(c.Words) - len(words) + slices.IndexFunc(upTo, func(to int) bool { return to > n })
 			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] && !slices.Contains(rd.chats, c.Ends[k]) {
 				rd.chats = append(rd.chats, c.Ends[k])
 			}
@@ -316,12 +321,6 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				rd.scripts.inside = true
 				rd.line(text, maps.Clone(vars), at, depth+1)
 				rd.scripts.inside = was
-			}
-		}
-		for _, e := range rd.commands {
-			if e, ok := e.Meets(args, vars); ok {
-				e.Cause, e.Remedy = shown(e.Cause), shown(e.Remedy)
-				rd.Hits = append(rd.Hits, Hit{Entry: e, words: args})
 			}
 		}
 	}
@@ -414,35 +413,16 @@ func WithChat(line string, env map[string]string, chat string) string {
 	return string(rs)
 }
 
-// git reads a git command in the repository: the entries with {dev}, {release} or {tag} it matches, with the branches
-// or the tags it writes, the branch it switches to, and the tag it makes.
-func (rd *Reading) git(args []string, vars map[string]string) {
-	sub, rest, _ := gitSub(args[1:])
-	names := landed(sub, rest)
+// git reads a git command in the repository: the entries with {dev} or {release} it matches, and whether it commits.
+// In a folder at that nobody knows the push may be of a new repository (mktemp -d): the hook of Git knows it.
+func (rd *Reading) git(at string, args []string, vars map[string]string) {
 	for _, e := range rd.commands {
-		ok, branch, _ := Match(e.Match, args, vars)
-		if !ok || branch == "" {
-			continue
-		}
-		writes := names
-		if branch == anyTag {
-			writes = tagged(sub, rest)
-		}
-		if len(writes) > 0 {
-			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, branch: branch, names: writes, made: slices.Clone(rd.made), on: rd.branch, moved: rd.moved})
+		if ok, target, _ := Match(e.Match, args, vars); ok && at != unknownDir && target != "" {
+			rd.Hits = append(rd.Hits, Hit{Entry: e, words: args, target: target})
 		}
 	}
-	if sub == "commit" {
-		rd.Commits = true
-	}
-	if sub == "tag" && gitWritesIn(args) {
-		if c := landGrammar(sub).read(rest); len(c.plain) > 0 && !c.has("d", "delete") {
-			rd.made = append(rd.made, c.plain[0])
-		}
-	}
-	if b, ok := switched(sub, rest); ok {
-		rd.branch, rd.moved = b, true
-	}
+	sub, _, _ := gitSub(args[1:])
+	rd.Commits = rd.Commits || sub == "commit"
 }
 
 // adds keeps what a git add or a git commit takes beside what is staged already: the paths it names, from the folder at,
@@ -456,7 +436,7 @@ func (rd *Reading) adds(at string, args []string) {
 			to, all = &rd.Updates, []string{"u", "update"}
 		}
 	case "commit":
-		to, g, all = &rd.Updates, landGrammar(sub), []string{"a", "all"}
+		to, g, all = &rd.Updates, commitOptions(), []string{"a", "all"}
 	default:
 		return
 	}
@@ -472,6 +452,11 @@ func (rd *Reading) adds(at string, args []string) {
 			*to = append(*to, q)
 		}
 	}
+}
+
+// commitOptions is the grammar of git commit.
+func commitOptions() grammar {
+	return grammar{short: "mFCct", optional: "Su", long: "message file reuse-message reedit-message template author date fixup squash cleanup trailer pathspec-from-file"}
 }
 
 // Takes says whether one of the paths or patterns of Adds or Updates takes the path p of the repository.
@@ -676,7 +661,7 @@ func (rd *Reading) guarded(written, astray []string, trees []tree) {
 		for _, e := range rd.paths {
 			in := inside(e)
 			folder := strings.HasSuffix(e.Match, "/")
-			if reaches(p, in) && tr.takes(path.Base(in)) && (folder || !tr.untracked) {
+			if reaches(p, in) && tr.takes(path.Base(in)) && (folder && !strings.HasPrefix(e.Match, ".git/") || !tr.untracked) {
 				add(e, e.Match)
 			}
 		}

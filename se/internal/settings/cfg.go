@@ -64,6 +64,11 @@ func like(pattern, key string) bool {
 	return ok && strings.HasSuffix(key, parts[len(parts)-1])
 }
 
+// Keys gives those of the keys that the query of a set names: the key itself, or a pattern with *.
+func Keys(keys []string, query string) []string {
+	return slices.DeleteFunc(slices.Clone(keys), func(k string) bool { return !like(query, k) })
+}
+
 // Match gives the settings of ss that the query matches: a registered key, a key pattern with *, else a filter (IF4.e).
 func Match(ss []*msg.Settings, query string) ([]*msg.Settings, error) {
 	pick := func(ok func(*msg.Settings) bool) []*msg.Settings {
@@ -232,7 +237,10 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 			if p := params[s.Key]; project && !p.Core {
 				module = p.Module
 			}
-			b = SetKey(b, module, s.Key, values[i])
+			var err error
+			if b, err = SetKey(b, module, s.Key, values[i]); err != nil {
+				return nil, unkept(file, err)
+			}
 		}
 		return b, nil
 	})
@@ -259,6 +267,12 @@ func (o *Service) set(r *msg.Request) ([]msg.Message, error) {
 		out[i].Was = s.Value
 	}
 	return messages(out), nil
+}
+
+// unkept refuses a change that cannot be written around what a person wrote in the file.
+func unkept(file string, err error) error {
+	return msg.Refuse(errid.SettingsFileForm, file+": "+err.Error(), "a change of a setting keeps all else in the file",
+		"change the setting in "+file+" by hand")
 }
 
 // typed gives the value of the command, a text, in the type of the parameter: 3 is a number for an int, and on stays a
