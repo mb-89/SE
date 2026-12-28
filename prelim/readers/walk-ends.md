@@ -12,7 +12,7 @@ Each output was short. A small tool asked what the end of each step lacks, as `s
 Both projects once more on `provisional/night-join` ed970ae95. Both go through to the end of 7.5, and nothing breaks. Faults 1 to 5 below are gone; 6 is left.
 
 - **The spike first:** 7.2 ends with "Code: none" and "Test command: none", when the card of the spike says none for its files and its tests. A spike whose card names files is still asked for code.
-- **The end of 7.5:** SE takes the tests of chapter 6. They were red before the build, and in B after each package but the last. They are green at the end.
+- **The end of 7.5:** SE takes the tests of chapter 6. They were red before the build and, in B, after W1 and W2. They are green once all four are merged; after W3 nobody looked.
 - **The backlog:** with W4 put there, 7.1 to 7.5 end without it, and 7.5 takes a command that leaves out its tests. With all four there, nothing is asked.
 - **Short answers** such as "shell" and "- FN1: FN2" pass now.
 - **New to an agent:** where a fresh context is asked for, SE wants the line "Fresh context: yes, <what it got>", and says how to come to it. Each such step refused the old outputs once.
