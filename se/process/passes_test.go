@@ -36,7 +36,7 @@ func TestTheGatesNameTheirLists(t *testing.T) {
 		t.Fatal(fds)
 	}
 	for chapter, id := range map[string]string{"1": "1.10", "2": "2.4", "3": "3.5", "4": "4.5", "5": "5.7", "6": "6.9", "7": "7.5"} {
-		_, prep, ok := strings.Cut(asked(t, m.Uses(), id, "Passes when"), "each of these, with a link to its evidence: ")
+		_, prep, ok := strings.Cut(asked(t, m.Uses(), id, "Passes when"), "each item with a link to its evidence: ")
 		_, gate, also := strings.Cut(asked(t, m.Uses(), "gate-"+chapter, "Verify: built it right"), "one line per criterion, with its verdict, for each of these: ")
 		if !ok || !also || prep != gate {
 			t.Errorf("chapter %s: the preparation asks for %q, the gate for %q", chapter, prep, gate)
@@ -89,7 +89,7 @@ uses: {
 	for _, c := range []struct{ id, name, want string }{
 		{"8.1", "Passes when", "each item of the chapter's list, with a link to its evidence"},
 		{"gate-8", "Verify", "look at it with your own eyes"},
-		{"9.1", "Passes when", "each of these, with a link to its evidence: (the lamp is lit); (the door is shut)"},
+		{"9.1", "Passes when", "each item with a link to its evidence: (the lamp is lit); (the door is shut)"},
 		{"gate-9", "Verify: built it right", "one line per criterion, with its verdict, for each of these: (the lamp is lit); (the door is shut)"},
 	} {
 		if got := asked(t, m.Uses(), c.id, c.name); got != c.want {

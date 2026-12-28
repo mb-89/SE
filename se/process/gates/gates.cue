@@ -64,7 +64,13 @@ package model
 	holds: [{
 		in: "ch\(with.chapter)/gate-prep/"
 		sections: [
-			{name: "Passes when", says: (#Asked & {chapter: with.chapter, lead: "each of these, with a link to its evidence", none: "each item of the chapter's list, with a link to its evidence"}).says},
+			{name: "Passes when", says: (#Asked & {chapter: with.chapter, lead: "each item with a link to its evidence", none: "each item of the chapter's list, with a link to its evidence"}).says},
+		]
+		lines: [{name: "The chapter's outputs, cleaned", says: "what you pruned in them, or that nothing had to go"}]
+		open: [
+			"what the chapter's level of the trace is, above all in chapters 1 and 2, which have no requirements yet. Until then the end of this step runs SE's checks on every file of the chapter, its links and traces too, and an error stops it",
+			"what the reviewer of round 4 may read: the earlier chapters, or only a list of what counts from them. Until then list below the heading \"For round 4\" the goals of the kickoff, the value propositions and what the earlier chapters ask of this one, each in its words and with its place",
+			"which words say the state of an old point. Until then any words do, and SE asks again for a point that is neither done nor dropped",
 		]
 	}]
 }
@@ -83,8 +89,19 @@ package model
 	kind:  "gate"
 	name:  "Gate \(with.chapter)"
 	owns:  ["ch\(with.chapter)/gate/"]
-	tags:  {gates: true, review: true, "chapter-\(with.chapter)": true}
-	holds: [{in: "ch\(with.chapter)/gate/", sections: with.rounds, verdict: true}]
+	tags:  {gates: true, review: true, "architecture-review": true, "chapter-\(with.chapter)": true}
+	holds: [{
+		in:       "ch\(with.chapter)/gate/"
+		sections: with.rounds
+		verdict:  true
+		open: [
+			"how many reviewers a gate has: one for round 1 and one for the rounds after it, or one for each round. Until then it is the first",
+			"whether your yes stands after a review of a change that finds nothing. Until then you are asked again",
+			"who sees that the listed fixes were made. Until then SE names each fix until its place in the chapter has changed",
+			"who writes the short text that you read. Until then a reviewer writes its first sentence, and SE the rest",
+			"whether a missing output fails the gate at once, or goes to you. Until then the report says that the gate fails, and you say the word",
+		]
+	}]
 }
 
 // #Rounds are the rounds of the review, each with what it fills in. The eighth is the verdict of the person.

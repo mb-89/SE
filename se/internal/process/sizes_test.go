@@ -178,8 +178,9 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 		if gate == "gate-7" && (!slices.Contains(b.Paths, "go.mod") || !slices.Contains(b.Paths, "*.py")) {
 			t.Errorf("%s: the brief leaves out the files at the top: %v", gate, b.Paths)
 		}
+		b.Method = slices.DeleteFunc(b.Method, func(n Note) bool { return n.Name == "architecture review" }) // the card that names every gate
 		if len(b.Method) != 9 || b.Method[0].Name != "how the rounds run" || b.Method[1].Name != "round 1" || b.Method[8].Name != "round 8" {
-			t.Errorf("%s: the method is %d notes, want how the rounds run, and the eight rounds in order", gate, len(b.Method))
+			t.Errorf("%s: the method is %d notes, want how the rounds run, the eight rounds in order, and the cards that name every gate", gate, len(b.Method))
 		}
 		two := b.Texts()
 		for n := 1; n <= 8; n++ { // each reviewer has their own rounds
@@ -198,9 +199,15 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 		return ""
 	}
 	prep := text("6.9", "gate preparation") // what the reviewer needs from another chapter stands in the preparation
-	for _, w := range []string{`"For round 4"`, "goals", "value propositions", "earlier chapters ask", "open points and notes of the last review"} {
+	for _, w := range []string{`"For round 4"`, "open points and notes of the last review"} {
 		if !strings.Contains(prep, w) {
 			t.Errorf("the note of the gate preparation does not ask for %q", w)
+		}
+	}
+	u, _ := r.Use("6.9")
+	for _, w := range []string{"the goals of the kickoff", "the value propositions", "what the earlier chapters ask"} {
+		if !strings.Contains(strings.Join(u.Holds[0].Open, "\n"), w) {
+			t.Errorf("the gate preparation does not ask for %q", w)
 		}
 	}
 	if !strings.Contains(text("gate-6", "round 4"), `below the heading "For round 4"`) {

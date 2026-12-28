@@ -51,7 +51,7 @@ const byHand = "SE-Decision"
 func RecordIn(text string) string {
 	first := ""
 	for _, m := range recordLine.FindAllStringSubmatch(text, -1) {
-		if m[1] == TrailerBlessed || m[1] == TrailerBlessedBy {
+		if m[1] == TrailerBlessed || m[1] == TrailerBlessedBy || m[1] == TrailerFailed {
 			return m[1]
 		}
 		if m[1] != byHand {

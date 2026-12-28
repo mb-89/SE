@@ -1,6 +1,7 @@
 package guard
 
 import (
+	"slices"
 	"strings"
 
 	"se/internal/api"
@@ -116,7 +117,7 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
-	case written(a, runs, at) == vc.TrailerBlessed: // only the flow tool writes a bless (F61.d)
+	case slices.Contains([]string{vc.TrailerBlessed, vc.TrailerFailed}, written(a, runs, at)): // only SE and the flow tool write the word of the person (F61.d)
 		r = below(a.Actor, "work/bless")
 	}
 	if r == nil {

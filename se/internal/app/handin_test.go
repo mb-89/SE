@@ -13,6 +13,7 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
+	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
@@ -451,6 +452,62 @@ func TestAYesOfAnAgentPassesNothing(t *testing.T) {
 	gate("a merge of an older flow tool", "open", "does not say that the person gave the yes themselves")
 	merge(vc.ByPerson)
 	gate("a merge by their press", "passed", "")
+}
+
+// serves: F61.d, F64.c
+// No agent says one of the three words, at no door: not with an answer on the input of the command, not with a word of the command, not with
+// a tool of SE for agents, not with a message of its own. Silence is no word either, and neither is what the reviewers write.
+func TestNoAgentSaysAWordForThePerson(t *testing.T) {
+	for name, text := range map[string]string{
+		"no fixes":   "Verdict: passed, by the reviewer\n\n" + review(),
+		"with fixes": fixing("name the unit in ch5/a/a.md"),
+		"it fails":   "The gate fails: no step serves the goal\n\n" + review(),
+	} {
+		x, write := gates(t, nil, false)
+		x.Programs = programs.NewFake()
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		write("ch5/a/a.md", "the text of the chapter")
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "the chapter is handed over")
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", text)
+		open := func(when string) {
+			t.Helper()
+			st, err := state.ReadStatus(x)
+			if err != nil || st.Gate["gate-5"] != "open" || !slices.Equal(st.HandIn, []string{"gate-5"}) || len(st.Blessed) > 0 {
+				t.Fatalf("%s, %s: the gate is %q, for the person %v, blessed %v, %v", name, when, st.Gate["gate-5"], st.HandIn, st.Blessed, err)
+			}
+		}
+		ends(t, x, "", "gate-5", "no verdict: gate-5 waits")
+		open("silence in the person's own terminal")
+		h := harness.NewFake(nil)
+		h.Chats["c1"] = []string{}
+		x.Harness, x.Env["SE_CHAT"] = h, "c1"
+		for _, word := range []string{"yes", "no", "y", "n", "passed, once the listed fixes are made", "failed"} {
+			_, out, _ := run(x, word+"\n", "gate-5")
+			open("the answer " + word + " of an agent on the input")
+			if code, _, _ := run(x, "", "gate-5", word); code == 0 {
+				t.Errorf("%s: a word of the command is taken: %s", name, word)
+			}
+			open("the word " + word + " of the command")
+			number := out[strings.Index(out, "type: yes ")+len("type: yes "):][:3]
+			h.Chats["c1"] = []string{agentRow(out), agentRow(word + " " + number)}
+			run(x, "", "gate-5")
+			open("the message " + word + " of an agent")
+		}
+	}
+	x, _ := world(t, true)
+	line, err := commandLine(x)
+	if err != nil || len(line.Tools.In(resolve.PlaceTool)) == 0 {
+		t.Fatal("no tools", err)
+	}
+	for _, tool := range line.Tools.In(resolve.PlaceTool) {
+		if strings.Contains(tool.Name, "gate") || strings.Contains(tool.Name, "bless") || strings.Contains(tool.Name, "step") || strings.Contains(tool.Name, "state") {
+			t.Errorf("a tool of SE for agents can reach a gate: %s", tool.Name)
+		}
+	}
 }
 
 // serves: F61.d

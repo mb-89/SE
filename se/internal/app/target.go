@@ -196,8 +196,13 @@ func brief(x sio.IO, s state.Step, early bool) string {
 		b = b.ForChange(r.Base, r.Part(), append(slices.Clone(r.Paths), r.Touched...), changed)
 	}
 	tasks := b.Texts()
-	return "\nHow many reviewers a gate has is open, the person decides: one for round 1 and one for the rounds after it, or one for each round. Until then:" +
-		"\nstart a reviewer with a fresh context for round 1, and give it only this:\n" + tasks[0] +
+	open := ""
+	for _, h := range s.Holds {
+		for _, q := range h.Open {
+			open += "\nopen, the person decides: " + q
+		}
+	}
+	return open + "\nstart a reviewer with a fresh context for round 1, and give it only this:\n" + tasks[0] +
 		"\n\nafter its report start a second reviewer with a fresh context for the other rounds, and give it only this:\n" + tasks[1]
 }
 
