@@ -124,6 +124,19 @@ func TestAPassedGateStaysPassed(t *testing.T) {
 	stands(t, x, "a change that is not ended", wstate.GatePassed, "1.1", "")
 	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, in cm")
 	stands(t, x, "a late change", wstate.GatePassed, "", "")
+	if err := tree.Seed(fivesteps.Path, []byte(strings.Replace(gated, `"ch1/gate-prep/"`, `"ch1/ready/"`, 1))); err != nil {
+		t.Fatal(err)
+	}
+	if err := tree.Seed("ch1/ready/p.md", []byte("the chapter is handed over")); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := ReadStatus(x); err != nil || st.Gate["gate-1"] != wstate.GatePassed {
+		t.Errorf("another folder for the preparation: the gate is %q, %v", st.Gate["gate-1"], err)
+	}
+	if err := tree.Seed(fivesteps.Path, []byte(gated)); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete("ch1/ready/p.md")
 	if st, _ := ReadStatus(x); !st.Is("1.2", "green") || !st.Is("gate-1", "green") || !st.Is("2.1", "green") {
 		t.Errorf("%q", st.Lines())
 	}
@@ -180,6 +193,41 @@ func TestABlessIsOnTheReportItWasGivenFor(t *testing.T) {
 		t.Fatal(err)
 	}
 	stands(t, x, "a bless with no report", wstate.GateOpen, "gate-1", "passes nothing: it was given for another report")
+}
+
+// serves: F37.e, F61.d
+// Whatever changed in the chapter after its preparation is a late change, whenever the yes came: before the merge too, in a squash too, and behind
+// a second commit with the same bless.
+func TestAChangeAfterThePreparationIsLate(t *testing.T) {
+	late := func(x sio.IO, when, want string) {
+		t.Helper()
+		if st, err := ReadStatus(x); err != nil || st.Gate["gate-1"] != wstate.GatePassed || strings.Join(st.Late["gate-1"], " ") != want {
+			t.Errorf("%s: the gate is %q, late %v, %v; want %q", when, st.Gate["gate-1"], st.Late["gate-1"], err, want)
+		}
+	}
+	byHand := func(tree *files.Fake, g *vcs.Fake) {
+		if err := tree.Seed("ch1/a/a.md", []byte("another text")); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := g.Commit("by hand", nil, []string{"ch1/a/a.md"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x, tree, g := chapter(t, "none")
+	byHand(tree, g)
+	bless(t, x, "gate-1")
+	late(x, "before the merge", "ch1/a/a.md")
+	bless(t, x, "gate-1")
+	late(x, "a second commit with the bless", "ch1/a/a.md")
+
+	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
+	x, tree, g = chapter(t, "none")
+	squash(t, x, tree, g, "work", "gate-1", all...)
+	late(x, "a squash with no change", "")
+	x, tree, g = chapter(t, "none")
+	end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
+	squash(t, x, tree, g, "work", "gate-1", all...)
+	late(x, "a change before the squash", "ch1/a/a.md")
 }
 
 // serves: F61.d

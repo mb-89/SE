@@ -35,7 +35,8 @@ type Status struct {
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]wstate.Bless
-	Late      map[string][]string // the files of its chapter that changed since the gate passed
+	Late      map[string][]string // the files of its chapter that changed since the reviewers of a passed gate looked
+	Looked    map[string]string   // the commit that they looked at
 	Gate      map[string]string   // the state of each gate
 	Next      *Step               // the earliest out-of-date step; nil: the work is done
 	Behind    *Step               // the same in a project of the flow, which has the next step: then Next is nil
@@ -69,7 +70,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 		st.Next = &st.Model[i]
 	}
 	st.Missing, st.Waits, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.Blessed, ws.Gate
-	st.Late = map[string][]string{}
+	st.Late, st.Looked = map[string][]string{}, ws.Looked
 	for _, gate := range model {
 		for _, s := range ChapterSteps(model, gate) {
 			for _, p := range ws.Since[gate.ID] {
@@ -107,8 +108,8 @@ func (st Status) LateLine(gate string) []string {
 	if len(st.Late[gate]) == 0 {
 		return nil
 	}
-	return []string{gate + " has passed and stays so, and its chapter changed since (" + strings.Join(st.Late[gate], ", ") + "): se " + gate +
-		" gives the task for the small review; a listed fix needs none"}
+	return []string{gate + " has passed and stays so, and its chapter changed after the reviewers looked (" + strings.Join(st.Late[gate], ", ") + "): se " + gate +
+		" gives the task for the small review"}
 }
 
 // workSteps gives the steps as the Work queue's derivation takes them.
