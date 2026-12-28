@@ -51,6 +51,9 @@ cockpit: on F12, press "Backlog", reason "not needed for the first customer"
 Backlogging is a reserved act (F53, F64), and the cockpit is its one place: there is no `se backlog`, and the agent
 has no tool for it. If the shell ever needs it, it becomes a subcommand of `se cockpit`, with its reason.
 
+Provisional since 28 December, until the person decides: you say it to the agent in plain words, with your reason. An issue names
+F12, the reason and what leaves with it, and your yes to that issue does it.
+
 ### Look at the plan again
 ```shell
 se cockpit

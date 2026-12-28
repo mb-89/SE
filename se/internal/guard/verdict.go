@@ -76,6 +76,8 @@ type Place struct {
 	Flow func() bool
 	// Changed tells the person that these guarded files changed while a call of the agent ran; nil: nobody hears it.
 	Changed func(paths []string)
+	// Card says whether the call is on the branch of an issue in a project that se-flow manages; nil: it is not.
+	Card func() bool
 }
 
 func (p Place) landing() string {
@@ -86,6 +88,8 @@ func (p Place) landing() string {
 }
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }
+
+func (p Place) card() bool { return p.Card != nil && p.Card() }
 
 // owns says whether repo, OWNER/REPO, is the repository of the project: "" is. Where Git does not tell the name of the project's own,
 // each one can be it.

@@ -304,6 +304,9 @@ func merged(x sio.IO, schema state.Schema, work string, to target, onMain []sio.
 	}
 	a, id := gate(x, work, to, trailers, untracked)
 	if a.Kind == cli.Done && to.from != "" {
+		if l := checks.BacklogLine(x, to.from, heads(work)); l != "" {
+			a.Result += "\n" + l
+		}
 		if l := checks.RemovedLine(x, to.from, heads(work)); l != "" {
 			a.Result += "\n" + l
 		}

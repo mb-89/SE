@@ -41,6 +41,7 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 	}
 	return e.In(func(a *msg.Action) (guard.Place, func()) {
 		x, done := at(a.Cwd)
+		flow := sync.OnceValue(func() bool { return state.Flow(x.VCS) })
 		unhooked := false
 		if guard.Line(a) && state.Mode(x) == "SE" {
 			// at each call: one can work where no session starts, and a tool can have put its own hook there since
@@ -81,7 +82,11 @@ func Sentinel(port sio.HubPort, ms []*resolve.Manifest, at func(cwd string) (sio
 				return cause, remedy
 			},
 			Changed: func(ps []string) { checks.SettingsChanged(x, ps) },
-			Flow:    sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
+			Flow:    flow,
+			Card: func() bool {
+				branch, err := x.VCS.Branch()
+				return err == nil && state.CardBranch(branch) && flow()
+			}}, done
 	}), nil
 }
 

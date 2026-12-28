@@ -621,7 +621,11 @@ func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	of := func(id string) string {
-		return brief(x, model[slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })], false)
+		text, err := brief(x, model[slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })], false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return text
 	}
 	text := of("gate-7")
 	for _, w := range []string{"ch7/kickoff/", "src/", "main.py", "go.mod", `a heading "Understand"`, `a heading "Rating"`, `"Verdict: passed, by <who>"`} {

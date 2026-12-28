@@ -912,7 +912,7 @@ func Rules() []Entry {
 		{ID: TestNotRun, Name: "test.not-run", Level: "warning", Expects: "the tests run when a check needs their results", Was: "se-007"},
 		{ID: SetupBroken, Name: "setup.broken", Level: "critical", Expects: "SE's own machinery (its hooks and installed files) is in force", Was: "se-008"},
 		{ID: TestOs, Name: "test.os", Level: "warning", Expects: "the suite of the OS door passes on this machine", Was: "se-009"},
-		{ID: TraceClipped, Name: "trace.clipped", Level: "error"},
+		{ID: TraceClipped, Name: "trace.clipped", Level: "error", Expects: "nothing outside a backlogged branch links into it (F53.c)"},
 		{ID: DatalangOther, Name: "datalang.other", Level: "error"},
 		{ID: DatalangStale, Name: "datalang.stale", Level: "error"},
 		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},

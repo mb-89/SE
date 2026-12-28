@@ -561,7 +561,7 @@ func publishTrace(x sio.IO, tr *msg.Trace) error {
 // its orphans, and as bare the files and tests that only lack a link upwards. An open change request has the items that it changes as links.
 func traceOf(g *graph, open []Look, bare []string) *msg.Trace {
 	tr := &msg.Trace{Type: "trace", V: msg.Version("trace"), Links: map[string][]string{}, Orphans: []string{}, Bare: bare,
-		Suspects: map[string][]string{}, Clipped: []string{}}
+		Suspects: map[string][]string{}, Clipped: append([]string{}, g.clipped...)}
 	for _, u := range unneeded(g) {
 		tr.Orphans = append(tr.Orphans, u.Node.ID)
 	}

@@ -150,6 +150,11 @@ How you work in an SE project:
   and put the list that `se check --trace` gives under "this work deletes" into the hand-in, whole, with one question for all. Without the
   flow tool, show the list in the chat, ask, and remove only what the person agrees to.
 - Keep a correction of the person at once with `se note "<their words>"`: the next retro reads it.
+- Put an item into the backlog, or take it out, only when the person says so, and with their reason; with none, ask for it. In a project
+  that se-flow manages it is an issue of its own. On its branch write `state: backlogged` and `reason: <the person's words>` into the front
+  matter of the item, or `Backlogged: <their words>` at the head of the text of a row, or take the mark out. `se trace <id>` names what leaves
+  with it. Drop each link into it that SE names, where the item stays right without it. Hand in the item, the reason, that list and each link that you
+  dropped, with one open point: does it go? The person's yes to the issue is the yes. Without the flow tool, the person writes the mark.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.
 
