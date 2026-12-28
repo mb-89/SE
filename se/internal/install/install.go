@@ -36,15 +36,12 @@ var release embed.FS
 // harnesses are the harness programs SE installs for (C23), in the order of the report.
 func harnesses() []string { return []string{"claude", "copilot"} }
 
-// packages are the components SE installs through the system package manager, in the order of the report: Git only
-// (CR-13 #828, #829: SE checks its prose rules itself and has no Git hook).
-func packages() []string { return []string{"git"} }
-
-// usedBy names the elements that use each package, and what a removal breaks (C21).
-func usedBy() map[string]string {
-	return map[string]string{
-		"git": "every element (SE keeps its state in Git)",
+// harnessHow says how the person gets Claude Code (code.claude.com/docs/en/setup). SE does not install it: it needs their account.
+func harnessHow(source string) string {
+	if source == "winget" {
+		return "winget install Anthropic.ClaudeCode, and open a new terminal"
 	}
+	return "https://code.claude.com/docs/en/setup"
 }
 
 const (
@@ -297,6 +294,7 @@ type setup struct {
 	progress io.Writer
 	l        lock
 	source   string // the package manager: apt or winget
+	deps     []dep  // what SE needs on this system
 	name     string // the Git identity given on the command line (--git-name, --git-email)
 	email    string
 	newPort  bool // --new-port: the local door takes another port (AB1.5)
@@ -333,11 +331,7 @@ func Setup(x sio.IO, args []string, t cli.Term, progress io.Writer) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.InstallRecord, "cannot read "+x.Install+"/"+lockName+" ("+err.Error()+")", repair)
 	}
-	osName, _, _ := x.OS.Name()
-	s := &setup{x: x, t: t, progress: progress, l: l, source: map[string]string{"windows": "winget"}[osName]}
-	if s.source == "" {
-		s.source = "apt"
-	}
+	s := &setup{x: x, t: t, progress: progress, l: l, source: manager(x), deps: deps(x)}
 	verb, rest := "", []string(nil)
 	if len(args) > 0 {
 		verb, rest = args[0], args[1:]
@@ -390,15 +384,36 @@ func (s *setup) slow(what string, op func() error) error {
 	return cli.Slow(s.x.Clock, s.progress, s.x.Clock.Now(), what, op)
 }
 
-// installPackage installs a package at a version and records it.
-func (s *setup) installPackage(name, version string) cli.Answer {
-	err := s.slow("install "+name, func() error { return s.x.OS.Install(name + "=" + version) })
+// component gives the dependency of the name.
+func (s *setup) component(name string) (dep, bool) {
+	i := slices.IndexFunc(s.deps, func(d dep) bool { return d.name == name })
+	if i < 0 {
+		return dep{}, false
+	}
+	return s.deps[i], true
+}
+
+// installPackage installs the newest version of a dependency, looks at what came, and records it. It names no version: winget
+// and apt take only a whole one.
+func (s *setup) installPackage(d dep) cli.Answer {
+	name := d.name
+	fmt.Fprintf(s.progress, "installing %s: %s\n", d.title, d.line(s.source))
+	err := s.slow("install "+name, func() error { return s.x.OS.Install(d.id(s.source)) })
 	if r := (*sio.Refused)(nil); errors.As(err, &r) {
 		cause, remedy, _ := strings.Cut(r.Msg, "; remedy: ")
 		return cli.Refuse(errid.InstallPackageRefused, cause, remedy)
 	}
 	if err != nil {
 		return cli.Fail(errid.InstallPackageFailed, "could not install "+name+": "+err.Error(), again)
+	}
+	version, err := present(s.x, d)
+	switch {
+	case err != nil:
+		return cli.Fail(errid.InstallPackages, "cannot list the packages of this machine ("+err.Error()+")", again)
+	case version == "":
+		return cli.Fail(errid.InstallPackageFailed, s.source+" installed "+name+", and it does not answer", "open a new terminal, then RUNME setup install")
+	case releases.Compare(version, d.min) < 0:
+		return cli.Fail(errid.InstallPackageFailed, name+" "+version+" is older than "+d.min+", the lowest version that does", d.upgrade(s.source)+", then RUNME setup install")
 	}
 	s.l.Components[name] = component{Version: version, Source: s.source, Before: s.l.Components[name].Before}
 	if err := s.save(); err != nil {
@@ -445,28 +460,31 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 			ups = append(ups, "se "+s.l.SE+" -> "+offered[len(offered)-1])
 		}
 	}
-	machine, err := s.x.OS.Packages()
-	if err != nil {
-		return cli.Fail(errid.InstallPackages, "cannot list the packages of this machine ("+err.Error()+")", again)
-	}
-	var missing, older []string
-	for _, p := range packages() {
-		want, err := s.x.Releases.Package(p)
+	var missing, older []dep
+	for _, d := range s.deps {
+		p := d.name
+		want, err := wanted(s.x, d)
 		if err != nil {
 			return cli.Fail(errid.InstallSource, "cannot find "+p+" in the release source ("+err.Error()+")", again)
 		}
-		have, ok := machine[p]
+		have, err := present(s.x, d)
+		if err != nil {
+			return cli.Fail(errid.InstallPackages, "cannot list the packages of this machine ("+err.Error()+")", again)
+		}
 		switch {
-		case !ok:
-			missing = append(missing, p)
+		case have == "":
+			missing = append(missing, d)
 		case releases.Compare(have, want) < 0:
-			older = append(older, p)
+			older = append(older, d)
 			ups = append(ups, p+" "+have+" -> "+want)
 			fallthrough
 		default:
-			if _, mine := s.l.Components[p]; !mine {
-				s.l.Components[p] = component{Version: have, Source: s.source, Before: true}
+			c, mine := s.l.Components[p]
+			if !mine {
+				c = component{Source: s.source, Before: true}
 			}
+			c.Version = have // the person can have updated it alone
+			s.l.Components[p] = c
 		}
 	}
 	if len(ups) > 0 {
@@ -478,9 +496,15 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 			}
 		}
 	}
-	for _, p := range missing {
-		want, _ := s.x.Releases.Package(p)
-		a := s.installPackage(p, want)
+	var without []cli.Note
+	for _, d := range missing {
+		p := d.name
+		a := s.installPackage(d)
+		if a.Kind != cli.Done && d.page != "" {
+			without = append(without, cli.Note{Cause: "SE goes on without " + d.title + ": " + a.Note.Cause,
+				Remedy: "install version " + d.min + " or later (" + d.page + "), then RUNME setup install in a new terminal"})
+			continue
+		}
 		if a.Kind != cli.Done {
 			return a
 		}
@@ -537,11 +561,14 @@ func (s *setup) install(version, only string, start bool) cli.Answer {
 		if warn != nil {
 			a = a.Warn(warn.Cause, warn.Remedy)
 		}
+		for _, n := range without {
+			a = a.Warn(n.Cause, n.Remedy)
+		}
 		return a
 	}
 	if len(found) == 0 {
 		return withWarn(cli.Result(strings.Join(append(lines, "SE "+s.l.SE+" installed; no harness found: SE is not "+
-			"registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)"), "\n")))
+			"registered in an agent (install Claude Code: "+harnessHow(s.source)+"; or Copilot; then run RUNME setup install again)"), "\n")))
 	}
 	report := strings.Join(append(lines, "SE "+s.l.SE+" installed for "+strings.Join(found, ", ")), "\n")
 	if !start {
@@ -594,27 +621,28 @@ func (s *setup) identity() (string, *cli.Note) {
 // installOne installs one component and its files; the files of the others do not change (Q17). A package on the
 // machine at the version SE requires is taken as it is, with no line, as the install line does.
 func (s *setup) installOne(name string) cli.Answer {
-	if !slices.Contains(packages(), name) {
-		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", "))
+	d, known := s.component(name)
+	if !known {
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(names(s.deps), ", "))
 	}
 	if _, ok := s.l.Components[name]; ok {
 		return cli.Result("")
 	}
-	want, err := s.x.Releases.Package(name)
+	want, err := wanted(s.x, d)
 	if err != nil {
 		return cli.Fail(errid.InstallSource, "cannot find "+name+" in the release source ("+err.Error()+")", again)
 	}
-	machine, err := s.x.OS.Packages()
+	have, err := present(s.x, d)
 	if err != nil {
 		return cli.Fail(errid.InstallPackages, "cannot list the packages of this machine ("+err.Error()+")", again)
 	}
-	if have, ok := machine[name]; ok { // on the machine: taken as it is, as the install line does
+	if have != "" { // on the machine: taken as it is, as the install line does
 		s.l.Components[name] = component{Version: have, Source: s.source, Before: true}
 		if releases.Compare(have, want) >= 0 {
 			return s.done(name)
 		}
 	}
-	a := s.installPackage(name, want)
+	a := s.installPackage(d)
 	if a.Kind == cli.Done {
 		if d := s.done(name); d.Kind != cli.Done {
 			return d
@@ -646,7 +674,7 @@ func (s *setup) list() cli.Answer {
 		lines = append(lines, fmt.Sprintf("se %s (%s %s..; %s); tested on: %s", s.l.SE, lockName, sum(b)[:4],
 			in, strings.Join(s.l.TestedOn, ", ")))
 	}
-	for _, p := range packages() {
+	for _, p := range names(s.deps) {
 		if c, ok := s.l.Components[p]; ok {
 			lines = append(lines, p+" "+c.Version+" ("+c.Source+")")
 		}
@@ -692,7 +720,8 @@ func (s *setup) repair() cli.Answer {
 // removePackage removes a package SE installed; one that was there before stays.
 func (s *setup) removePackage(name string) error {
 	if !s.l.Components[name].Before {
-		if err := s.slow("remove "+name, func() error { return s.x.OS.Remove(name) }); err != nil {
+		d, _ := s.component(name)
+		if err := s.slow("remove "+name, func() error { return s.x.OS.Remove(d.id(s.source)) }); err != nil {
 			return err
 		}
 	}
@@ -705,8 +734,9 @@ func (s *setup) removePackage(name string) error {
 
 // remove is `RUNME setup remove <component>`: it names what used the component (C21).
 func (s *setup) remove(name string) cli.Answer {
-	if !slices.Contains(packages(), name) {
-		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(packages(), ", ")+"; RUNME setup remove removes all of SE")
+	d, known := s.component(name)
+	if !known {
+		return cli.Refuse(errid.InstallComponentUnknown, "unknown component: "+name, "one of: "+strings.Join(names(s.deps), ", ")+"; RUNME setup remove removes all of SE")
 	}
 	if _, ok := s.l.Components[name]; !ok {
 		return cli.Refuse(errid.InstallComponentNone, name+" is not installed", "RUNME setup list")
@@ -714,15 +744,16 @@ func (s *setup) remove(name string) cli.Answer {
 	if err := s.removePackage(name); err != nil {
 		return cli.Fail(errid.InstallRemove, "could not remove "+name+": "+err.Error(), s.byHand(name))
 	}
-	return cli.Result("removed " + name + "; used by: " + usedBy()[name])
+	return cli.Result("removed " + name + "; used by: " + d.used)
 }
 
 // byHand is the command that removes a package by hand.
 func (s *setup) byHand(name string) string {
+	d, _ := s.component(name)
 	if s.source == "winget" {
-		return "winget uninstall --id " + sio.WingetID(name)
+		return "winget uninstall --id " + d.winget
 	}
-	return "apt remove " + name
+	return "apt remove " + d.apt
 }
 
 // removeAll is `RUNME setup remove` (F17): every component, the registration in each harness, the installed files, and SE's
@@ -740,13 +771,19 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 			return cli.Result("nothing is removed")
 		}
 	}
-	for _, p := range packages() {
+	var shared []string
+	for _, d := range s.deps {
+		p := d.name
 		c, ok := s.l.Components[p]
 		if !ok {
 			continue
 		}
 		if c.Before {
 			kept = append(kept, p)
+		} else if d.shared && (yes || !s.t.Confirm("SE brought "+d.title+", and other programs can use it by now. Remove it too?")) {
+			shared = append(shared, "kept: "+p+" (other programs can use it; "+s.byHand(p)+" removes it)")
+			c.Before = true // so it stays
+			s.l.Components[p] = c
 		}
 		if err := s.removePackage(p); err != nil {
 			left = append(left, p)
@@ -789,6 +826,7 @@ func (s *setup) removeAll(yes bool) cli.Answer {
 	if len(kept) > 0 {
 		lines = append(lines, "kept: "+strings.Join(kept, ", ")+" (installed before SE)")
 	}
+	lines = append(lines, shared...)
 	a.Result = strings.Join(lines, "\n")
 	return a
 }

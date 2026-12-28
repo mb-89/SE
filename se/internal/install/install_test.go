@@ -212,7 +212,7 @@ func TestWindowsRemoveByHand(t *testing.T) {
 	x, _ := machine(t)
 	w := osdoor.NewFake("windows")
 	w.Teach("winget", sio.Result{})
-	w.Fail = []string{"remove git"}
+	w.Fail = []string{"remove Git.Git"}
 	x.OS = w
 	run(x, "", "install")
 	a, _ := run(x, "", "remove", "git")
@@ -353,8 +353,8 @@ func TestNoHarness(t *testing.T) {
 	x, _ := machine(t)
 	x.Programs = programs.NewFake() // claude is not taught: no harness answers --version
 	a, _ := run(x, "", "install")
-	want := "SE 7.4.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, " +
-		"then run RUNME setup install again)"
+	want := "SE 7.4.0 installed; no harness found: SE is not registered in an agent (install Claude Code: " +
+		"https://code.claude.com/docs/en/setup; or Copilot; then run RUNME setup install again)"
 	if a.Kind != cli.Done || !strings.HasSuffix(a.Result, want) || len(a.Warnings) != 0 {
 		t.Fatalf("%+v", a)
 	}
