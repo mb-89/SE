@@ -33,3 +33,25 @@ The tests 155 to 161 and 163 to 165 look at code that the simple gate takes out 
 
 - 104 places are neither above nor touched by the gate.
 - Of the 124 that the list first had in group A: for 43 the list says that the code behind the plan line was not opened, and for 24 more that only its head comments were read. Each of these 67 is opened before it is closed.
+
+## Found while the looks were closed: for an issue of its own
+
+**A word for one test hides the other tests.** `se fits` on one test closes the looks of all tests of the same requirement, with no word on them.
+Example: the word for `TestOtherSystemSaysWindowsOnly` (place 166, F60) closed all 24 tests of the call listener. Three of them do not fit (170, 188, 189).
+Cause: `step` in `se/internal/checks/ripple.go`: one test that "still fits" and none that changed since is enough, and the looks at the other tests are dropped.
+Wanted: a word names the place that it is about, and every other place stays open. The answer of `se fits` says how many looks it closed; it should name them too.
+Until then: no `se fits` on a test of F60 or F37.
+
+## Plan lines that fit their text and are not built, or not found in SE
+
+| Line | What it asks for | What was found |
+|---|---|---|
+| CK5.6 | Publish the artifacts, and the pages beside those of the development version | No code that publishes |
+| WQ7.2 | Check the build against the architecture at each green point | Only the test cases know the green points |
+| WQ7.7 | A worker passes on what it cannot do; the person gets an answer within a minute | No code found |
+| AB2.1, AB2.2, AB3.1 | Start a worker with its brief: the port, over ACP, through the print mode | `internal/delegate` checks the depth and says that the start is not built |
+| LN2.4 | A proposal that you accept becomes a work item | `retro/accept` stands in the list of what nothing reaches |
+| PG12 | The retro report as a page with Accept beside each proposal | The report is written as chapters; no Accept found |
+| PS2.3 | Freeze the version of a step, as that of a template | The template is frozen, nothing found for the step |
+| LN1.2 | Notes in the private page of the session | Built, and its package says that it is not connected yet |
+| IN1.2 | The timed install on a clean machine | The test is not built; its own report says so |
