@@ -611,6 +611,36 @@ func TestTheOwnerKeepsTheTrace(t *testing.T) {
 	}
 }
 
+// An item that traces to nothing is an orphan of the trace, and the status counts it in S until it names an item (AB5.6).
+func TestTheTraceHasTheOrphans(t *testing.T) {
+	const f1, bare = "---\nid: F1\nkind: requirement\ntraces: [UC1]\n---\n\nIt works.\n", "docs/F1.md"
+	w := newOwned(t, map[string]string{"docs/UC1.md": "---\nid: UC1\nkind: story\n---\n\nUse it.\n",
+		bare: strings.Replace(f1, "UC1", "UC9", 1)})
+	is := func(what string, want ...string) {
+		t.Helper()
+		if _, err := Open(w.x); err != nil {
+			t.Fatal(err)
+		}
+		p, _ := w.x.Hub.Port(Instance)
+		v, err := p.Read(TraceName)
+		if err != nil || len(v.Messages) != 1 {
+			t.Fatalf("%s: the trace on the hub: %+v %v", what, v, err)
+		}
+		if got := v.Messages[0].(*msg.Trace).Orphans; !slices.Equal(got, want) {
+			t.Errorf("%s: the orphans %v; want %v", what, got, want)
+		}
+	}
+	is("a requirement that names no item", bare)
+	w.edit(bare, f1)
+	is("it names one")
+	w.edit(bare, strings.Replace(f1, "UC1", "", 1))
+	is("it names nothing", bare)
+	w.edit("fee.py", "x = 1\n")
+	is("a file of code with no serves line too", bare, "fee.py")
+	w.edit("fee.py", "# serves: UC1\nx = 1\n")
+	is("the code names an item", bare)
+}
+
 // A comma, a capital, a wrap or a mark-up is no change of a text; a value, a sign and a word are.
 func TestWhatIsAChangeOfAText(t *testing.T) {
 	for _, c := range []struct {
