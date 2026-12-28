@@ -31,7 +31,7 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 	steps := state.ChapterSteps(model, g)
 	var lack []string
 	for _, c := range steps {
-		if !c.Repeatable && !st.Is(c.ID, "green") {
+		if !c.Repeatable && !st.Is(c.ID, "green") && !slices.Contains(st.HandIn, c.ID) { // a step that waits for the word of the person holds up no work, and the gate names it
 			lack = append(lack, c.ID+" "+lacks(st, c))
 		}
 	}
