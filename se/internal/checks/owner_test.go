@@ -33,7 +33,8 @@ type owned struct {
 	told  chan []string
 	o     *Owner
 	git   *comparing
-	slow  atomic.Bool // each batch takes as long as an ask for every file may take
+	stood atomic.Int32 // the turns in which the clock stood for a look (whenIdle)
+	slow  atomic.Bool  // each batch takes as long as an ask for every file may take
 }
 
 // newOwned gives the owner of a project with the files fs, after its first check of the tree.
@@ -117,7 +118,8 @@ func (w *owned) start(x sio.IO) {
 // wait moves the clock until the owner has nothing more to check, and gives the files that it checked. The wait is a hang guard.
 func (w *owned) wait() []string { return w.waits(false) }
 
-// waits is wait. With still, the clock stands once a file is checked: the look that follows takes no time, so no rule is left out for it.
+// waits is wait. With still, the clock stands while the owner is at work and once a file is checked: a look takes no time, so no rule is
+// left out for it, whether it follows the check or runs already when waits begins.
 func (w *owned) waits(still bool) []string {
 	w.t.Helper()
 	var got []string
@@ -130,13 +132,28 @@ func (w *owned) waits(still bool) []string {
 			}
 			got = append(got, ps...)
 		case <-time.After(time.Millisecond):
-			if !still || len(got) == 0 {
+			if !still {
 				w.x.Clock.(*clock.Fake).Advance(items.Window)
+			} else if len(got) == 0 {
+				w.whenIdle()
 			}
 		}
 	}
 	w.t.Fatal("the owner did nothing")
 	return nil
+}
+
+// whenIdle moves the clock, unless the owner is at work or a look runs.
+func (w *owned) whenIdle() {
+	if !w.o.mu.TryLock() {
+		return
+	}
+	defer w.o.mu.Unlock()
+	if w.o.looking != nil {
+		w.stood.Add(1)
+		return
+	}
+	w.x.Clock.(*clock.Fake).Advance(items.Window)
 }
 
 func (w *owned) disk() *files.Fake { return w.reads.Files.(*files.Fake) }
@@ -336,6 +353,38 @@ func TestOwnerChecksWhatAChangeAlters(t *testing.T) {
 		}
 		if got, want := w.open(), w.tree(); !slices.Equal(got, want) {
 			t.Errorf("%s: the open findings are %v; a check of the tree gives %v", c.name, got, want)
+		}
+	}
+}
+
+// The items of an output are judged over all its files, as the end of the step does: a change of one file, also of one that no rule
+// reads, checks the files beside it. The same bytes check nothing.
+func TestOwnerReadsAnOutputTogether(t *testing.T) {
+	const whole = "- R1: It holds it. Why: a leak hurts people.\n"
+	w := newOwned(t, map[string]string{
+		"process/steps.cue": "package model\n\nuses: x: #Step & {name: \"X\", owns: [\"reqs/\"], holds: [{in: \"reqs/\", items: {prefix: \"R\", says: \"one\", labels: [{name: \"Why\", says: \"the reason\"}], saved: true}}]}\n",
+		"reqs/b.md":         "- R1: It holds it.\n",
+		"docs/other.md":     "Other.\n",
+	})
+	const off = "chk-105 reqs/b.md"
+	if got := w.open(); !slices.Contains(got, off) {
+		t.Fatalf("the open findings are %v; want %q", got, off)
+	}
+	for _, c := range []struct {
+		name, path, text string
+		beside, off      bool
+	}{
+		{"a file before it takes the item", "reqs/a.md", whole, true, false},
+		{"and gives it back", "reqs/a.md", "", true, true},
+		{"one that no rule reads takes it", "reqs/a.txt", whole, true, false},
+		{"and goes", "reqs/a.txt", "", true, true},
+		{"a file elsewhere", "docs/other.md", "More.\n", false, true},
+	} {
+		if got := w.edit(c.path, c.text); slices.Contains(got, "reqs/b.md") != c.beside {
+			t.Errorf("%s: checked %q; want reqs/b.md in it: %v", c.name, got, c.beside)
+		}
+		if got := w.open(); slices.Contains(got, off) != c.off || !slices.Equal(got, w.tree()) {
+			t.Errorf("%s: the open findings are %v; want %q in them: %v, as in a check of the tree: %v", c.name, got, off, c.off, w.tree())
 		}
 	}
 }
