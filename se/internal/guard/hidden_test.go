@@ -16,7 +16,7 @@ func TestALineHidesNoCommand(t *testing.T) {
 		"[[ -f a ]]&& echo x > se.yaml", // the ]] ends the test with no space after it
 		"[[ -f a ]]||git push --no-verify",
 		"[[ -f a ]]&&echo x > /etc/a",
-		"[[ -f a ]]&se config set tests.quiet 1",
+		"[[ -f a ]]&se hook prompt",
 		"[[ -f a ]]>se.yaml",
 		"(cd /tmp/se; [[ -f a ]]); echo x > se.yaml",
 		"((echo x > se.yaml); (ls))", // two subshells, and no calculation

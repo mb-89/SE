@@ -256,7 +256,7 @@ func TestAnEditByHandComesOnRecord(t *testing.T) {
 // asked there.
 func TestOneListOfWalls(t *testing.T) {
 	walls := Walls()
-	if len(walls) != 15 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.shell.nested") {
+	if len(walls) != 14 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.shell.nested") {
 		t.Errorf("the walls are %v", walls)
 	}
 	b, err := os.ReadFile("../msg/contracts.cue")
@@ -356,6 +356,70 @@ func TestNoUndoOpensAWall(t *testing.T) {
 	})
 }
 
+// What came by a file is no change that an agent made here, whatever the words of the entry say; and with --agent each change must be
+// the agent's own.
+func TestNoUndoOfAnEntryOpensAWall(t *testing.T) {
+	entry := func(value string) string {
+		return "project:\ncomponents: {se: {config: {checks: {" + wall + ": {value: " + value + `, why: x, by: agent, was: "off", at: "2026-12-01T09:00:00Z"}}}}}` + "\n"
+	}
+	for name, start := range map[string]string{"a pull": "warn", "a checkout of an older file": "block"} {
+		t.Run(name, func(t *testing.T) {
+			x, _, _ := wallAt(t, start)
+			x.put(t, ProjectFile, entry("block"))
+			if err := x.s.Follow(); err != nil {
+				t.Fatal(err)
+			}
+			_, _ = x.undo("agent", map[string]any{})
+			_, _ = x.undo("agent", map[string]any{"agent": true})
+			if v := x.inForce(t, "", wall); v != "block" {
+				t.Errorf("in force is %v", v)
+			}
+		})
+	}
+	t.Run("a new start after an undo", func(t *testing.T) {
+		x, _, agent := wallAt(t, "off")
+		agent("warn")
+		agent("block")
+		if _, err := x.undo("agent", map[string]any{}); err != nil {
+			t.Fatal(err)
+		}
+		x.s.seen, x.s.last = nil, ""
+		x.put(t, ProjectFile, strings.Replace(x.file(ProjectFile), "value: warn", "value: block", 1))
+		if _, err := x.undo("agent", map[string]any{}); err == nil {
+			t.Error("the agent takes back what somebody else wrote")
+		}
+		if v := x.inForce(t, "", wall); v != "block" {
+			t.Errorf("in force is %v; %v", v, x.lines(t))
+		}
+	})
+	t.Run("all of agents, one of them behind a change of the person", func(t *testing.T) {
+		x, _, agent := wallAt(t, "off")
+		agent("block") // 2
+		args := session(wall, "block")
+		args["why"] = "here too"
+		if _, err := x.ask("s-1", SetName, args); err != nil {
+			t.Fatal(err)
+		}
+		x.agentSets(t, "s-1", FromSession, wall, "block")
+		_, err := x.undo("agent", map[string]any{"agent": true})
+		refused(t, err, "a way into the outside world")
+	})
+}
+
+// A number stays a number, also when the owner read it from the records.
+func TestANumberComesBackAsOne(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "project:\n"})
+	x.agentSets(t, "s-1", FromProject, "tests.quiet", "7")
+	x.s.seen, x.s.last = nil, ""
+	x.put(t, ProjectFile, strings.Replace(x.file(ProjectFile), "value: 7", "value: 9", 1))
+	if err := x.s.Follow(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.undo("agent", map[string]any{"number": 2}); err != nil || fmt.Sprint(x.inForce(t, "", "tests.quiet")) != "7" {
+		t.Errorf("%v: %v\n%s", err, x.inForce(t, "", "tests.quiet"), x.file(ProjectFile))
+	}
+}
+
 // Two sets at the same time come one after the other: the second sees what the first wrote.
 func TestTwoSetsAtATime(t *testing.T) {
 	x, _, _ := wallAt(t, "off")
@@ -430,5 +494,52 @@ func TestUndoAtTheWrongPlace(t *testing.T) {
 	}
 	if _, err := x.undo("person", map[string]any{"number": 1}); err != nil || strings.Contains(x.file(ProjectFile), "tests.quiet") || len(x.lines(t)) != 2 {
 		t.Errorf("%v %v\n%s", err, x.lines(t), x.file(ProjectFile))
+	}
+}
+
+// W16: a wall that a change by hand makes weaker stays as it was, in the project and in a chat, until the person says yes. The
+// finding says so. A stricter value, and any other setting, applies at once.
+func TestAWallByHandWaits(t *testing.T) {
+	x, person, _ := wallAt(t, "block")
+	edit := func(p, text string) {
+		t.Helper()
+		x.put(t, p, text)
+		if err := x.s.Follow(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waits := func(what, chat, want string) {
+		t.Helper()
+		if v := x.inForce(t, chat, wall); v != want {
+			t.Errorf("%s: in force is %v; want %s", what, v, want)
+		}
+		found := x.h.Read(FindingsName).Messages
+		if len(found) != 1 || !strings.Contains(found[0].(*msg.Finding).Cause, "by hand, which opens a way into the outside world") {
+			t.Errorf("%s: %+v; want the finding", what, found)
+		}
+	}
+	good := x.file(ProjectFile)
+	edit(ProjectFile, strings.Replace(good, "value: block", "value: \"off\"", 1))
+	waits("the project", "", "block")
+	edit(ProjectFile, "project:\n") // the default is block too
+	if v := x.inForce(t, "", wall); v != "block" {
+		t.Errorf("the entry is gone: %v", v)
+	}
+	edit(ChatFile("s-1"), wall+": {value: \"off\", why: x, by: agent, at: \"2026-12-20T09:00:00Z\"}\n")
+	waits("a chat", "s-1", "block")
+	again := &Service{Port: x.s.Port, Files: x.tree} // and after a new start
+	if err := again.Follow(); err != nil {
+		t.Fatal(err)
+	}
+	waits("a new start", "s-1", "block")
+	args := session(wall, "off")
+	args["why"] = "yes"
+	if _, err := x.ask("s-1", SetName, args); err != nil || x.inForce(t, "s-1", wall) != "off" {
+		t.Errorf("after the person's own set: %v, %v", err, x.inForce(t, "s-1", wall))
+	}
+	person("warn")
+	edit(ProjectFile, "project:\ncomponents: {se: {config: {checks: {"+wall+": {value: block, why: x}}}}}\n")
+	if v := x.inForce(t, "", wall); v != "block" {
+		t.Errorf("stricter by hand: %v", v)
 	}
 }

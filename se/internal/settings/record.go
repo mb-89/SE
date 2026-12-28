@@ -48,6 +48,8 @@ type record struct {
 	Value   any    `json:"value"`            // the value that the file has since; nil: none
 	Old     string `json:"old,omitempty"`    // the whole entry of the file before, in YAML; "" for none
 	Why     string `json:"why,omitempty"`    //
+	Held    bool   `json:"held,omitempty"`   // a change by hand that makes a wall weaker: it waits for the person, and Was stays in force
+	Own     bool   `json:"own,omitempty"`    // the owner made it here: no change that came by a file
 	Undoes  int    `json:"undoes,omitempty"` //
 	Void    int    `json:"void,omitempty"`   // the number of a change that was not written after all
 	Before  string `json:"before,omitempty"` // the file before, where this change was the only one
@@ -62,7 +64,7 @@ type change struct {
 }
 
 // keepable is the largest settings file that a record keeps whole.
-const keepable = 64 << 10
+const keepable = 16 << 10
 
 // Walls gives the settings that open a way into the outside world, or to a yes in the name of the person: an agent makes
 // one of them stricter, and only the person makes it weaker. The one list of them is reserved: of cfg set in the
@@ -107,6 +109,10 @@ func (b book) all() ([]record, error) {
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
 	}
+	return recordsIn(data), nil
+}
+
+func recordsIn(data []byte) []record {
 	var out []record
 	void := map[int]bool{}
 	for _, l := range bytes.Split(data, []byte("\n")) {
@@ -120,6 +126,7 @@ func (b book) all() ([]record, error) {
 			void[r.Void] = true
 			continue
 		}
+		r.Was, r.Value = number(r.Was), number(r.Value)
 		out = append(out, r)
 	}
 	for i := range out {
@@ -127,31 +134,42 @@ func (b book) all() ([]record, error) {
 			out[i].Void = out[i].No // it keeps its number
 		}
 	}
-	return out, nil
+	return out
+}
+
+// number gives a number of JSON as YAML has it.
+func number(v any) any {
+	n, ok := v.(json.Number)
+	if !ok {
+		return v
+	}
+	if i, err := n.Int64(); err == nil {
+		return i
+	}
+	f, _ := n.Float64()
+	return f
 }
 
 // add writes records at the end of the file, each with the next number, and gives them.
 func (b book) add(rs []record) ([]record, error) {
-	have, err := b.all()
-	if err != nil {
-		return nil, err
-	}
-	next := 1
-	if n := len(have); n > 0 {
-		next = have[n-1].No + 1
-	}
-	var text bytes.Buffer
-	for i := range rs {
-		if rs[i].Void == 0 {
-			rs[i].No, next = next, next+1
+	err := b.files.Update(recordsFile, ModuleName, func(old []byte) ([]byte, error) { // under the lock of the file: two writers get two numbers
+		next := 1
+		if have := recordsIn(old); len(have) > 0 {
+			next = have[len(have)-1].No + 1
 		}
-		l, err := json.Marshal(rs[i])
-		if err != nil {
-			return nil, err
+		out := bytes.NewBuffer(old)
+		for i := range rs {
+			if rs[i].Void == 0 {
+				rs[i].No, next = next, next+1
+			}
+			l, err := json.Marshal(rs[i])
+			if err != nil {
+				return nil, err
+			}
+			out.Write(append(l, '\n'))
 		}
-		text.Write(append(l, '\n'))
-	}
-	err = b.files.Update(recordsFile, ModuleName, func(old []byte) ([]byte, error) { return append(old, text.Bytes()...), nil })
+		return out.Bytes(), nil
+	})
 	return rs, err
 }
 
@@ -225,6 +243,7 @@ func (o *Service) make(r *msg.Request, cs []change, approved bool) ([]record, er
 			touched = append(touched, c.In)
 		}
 		rs[i] = c.record
+		rs[i].Own = true
 		rs[i].Old = entryOf(f.data, c.Module, c.Key)
 		next := c.apply(f.data)
 		if one := func(x change) bool { return x.In == c.In }; len(f.data) <= keepable && !slices.ContainsFunc(cs[i+1:], one) && !slices.ContainsFunc(cs[:i], one) {
@@ -318,24 +337,28 @@ func (o *Service) held(r *msg.Request, was, now []file, cs []change) error {
 					return err
 				}
 			}
-			if r.Actor == "agent" && slices.ContainsFunc(cs, func(c change) bool { return c.back != nil && c.Key == s.Key && ownOnly(rs, *c.back) }) {
+			others := func(c change) bool { return c.Key == s.Key && (c.back == nil || !ownOnly(rs, *c.back)) }
+			if r.Actor == "agent" && !slices.ContainsFunc(cs, others) && slices.ContainsFunc(cs, func(c change) bool { return c.Key == s.Key }) {
 				continue
 			}
 			want := fmt.Sprintf("se cfg set %s %v", s.Key, o.before(params[s.Key], s))
+			if chat == "" {
+				want += " --project"
+			}
 			if r.Actor == "agent" {
 				return msg.Refuse(errid.SettingsPersonOnly, "this change opens "+s.Key+", a way into the outside world", "only the person makes such a setting weaker",
 					"run "+want+` --why "<why>": it gives the question for the person`)
 			}
 			return msg.Refuse(errid.SettingsPersonOnly, "this change opens "+s.Key+", a way into the outside world, and nobody was asked", "the person says yes to it in a terminal",
-				"type "+want+` --project --why "<why>" in a terminal: SE asks there`)
+				map[bool]string{true: "type " + want + ` --why "<why>" in a terminal: SE asks there`, false: "type /" + strings.Replace(want, "se ", "se:", 1) + ` --why "<why>" in the chat ` + chat}[chat == ""])
 		}
 	}
 	return nil
 }
 
-// ownOnly says whether the change x is an agent's and nobody else changed its key since.
+// ownOnly says whether an agent made the change x here, by a command, and nobody else changed its key since.
 func ownOnly(rs []record, x record) bool {
-	return x.By == "agent" && !slices.ContainsFunc(rs, func(r record) bool { return r.Key == x.Key && r.No > x.No && r.By != "agent" && r.Void == 0 })
+	return x.By == "agent" && x.Own && !slices.ContainsFunc(rs, func(r record) bool { return r.Key == x.Key && r.No > x.No && r.By != "agent" && r.Void == 0 })
 }
 
 func join(a, b map[string][]Override) map[string][]Override {
@@ -360,11 +383,8 @@ func entryOf(b []byte, module, key string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// seen is a value of a settings file at the last look: the value, and when a command of SE set it.
-type seen struct {
-	value any
-	at    string
-}
+// seen is a value of a settings file at the last look.
+type seen struct{ value any }
 
 // look keeps the values that a settings file has now.
 func (o *Service) look(f file) {
@@ -374,7 +394,7 @@ func (o *Service) look(f file) {
 	}
 	o.seen[f.path] = map[string]seen{}
 	for k, e := range es {
-		o.seen[f.path][k] = seen{plain(e.Value), e.At}
+		o.seen[f.path][k] = seen{plain(e.Value)}
 	}
 }
 
@@ -403,7 +423,7 @@ func (o *Service) notice(files []file) {
 	var found []record
 	for _, f := range files {
 		es, probs := parse(f.path, f.data)
-		if f.err != nil || len(probs) > 0 {
+		if f.err != nil || len(probs) > 0 && len(es) == 0 {
 			continue
 		}
 		had, known := o.seen[f.path]
@@ -412,7 +432,7 @@ func (o *Service) notice(files []file) {
 			_, _ = last("", "")
 			for _, r := range rs {
 				if r.In == f.path && r.Void == 0 {
-					had[r.Key] = seen{r.Value, r.At}
+					had[r.Key] = seen{r.Value}
 				}
 			}
 		}
@@ -432,7 +452,7 @@ func (o *Service) notice(files []file) {
 					r.Module = x.Module
 				}
 			}
-			if e.At != "" && e.At != was.at {
+			if _, _ = last("", ""); e.At != "" && !slices.ContainsFunc(rs, func(x record) bool { return x.In == f.path && x.Key == key && x.At == e.At }) {
 				r.At, r.By, r.Was, r.Why = e.At, cmp.Or(e.By, byHand), e.Was, cmp.Or(e.Why, r.Why)
 			}
 			var v yaml.Node
@@ -440,6 +460,7 @@ func (o *Service) notice(files []file) {
 				b, _ := yaml.Marshal(Long(&v, mark{why: "the value before", by: r.By}))
 				r.Old = strings.TrimSpace(string(b))
 			}
+			r.Held = r.By != "person" && o.IsWall(key) && o.opens(files, f, r, was.value)
 			found = append(found, r)
 		}
 		o.look(f)
@@ -448,6 +469,70 @@ func (o *Service) notice(files []file) {
 		slices.SortStableFunc(found, func(a, b record) int { return strings.Compare(a.At, b.At) })
 		_, _ = book{o.Files}.add(found) // with no record, se.yaml and Git still hold the change
 	}
+}
+
+// opens says whether the change r of the file f, whose entry had the value before, makes its wall weaker.
+func (o *Service) opens(files []file, f file, r record, before any) bool {
+	l, err := o.layers(files)
+	if err != nil {
+		return true // nobody can tell
+	}
+	i := slices.IndexFunc(l.params, func(p Param) bool { return p.Key == r.Key })
+	if i < 0 {
+		return false
+	}
+	p := l.params[i]
+	below := o.before(p, &msg.Settings{Value: p.Default(), Source: FromDefault}) // what holds with no entry
+	if f.chat != "" {
+		ss, _ := l.in("")
+		for _, s := range ss {
+			if s.Key == r.Key {
+				below = o.before(p, s)
+			}
+		}
+	}
+	or := func(v any) any {
+		if v == nil {
+			return below
+		}
+		return v
+	}
+	return weaker(or(before), or(r.Value))
+}
+
+// Waiting gives the keys of a settings file at path that a change by hand made weaker, each with the value that stays in force
+// until the person says yes; nil for none. es are the values of the file. Only a wall waits.
+func Waiting(f sio.Files, path string, es map[string]Entry) map[string]Entry {
+	rs, err := book{f}.all()
+	if err != nil {
+		return nil
+	}
+	last := map[string]record{}
+	for _, r := range rs {
+		if r.In == path && r.Void == 0 {
+			last[r.Key] = r
+		}
+	}
+	out := map[string]Entry{}
+	for k, r := range last {
+		if r.Held && fmt.Sprint(r.Value) == fmt.Sprint(plain(es[k].Value)) {
+			out[k] = Entry{Value: r.Was, Why: fmt.Sprintf("change #%d by hand waits for the person", r.No), By: "se", Module: r.Module}
+		}
+	}
+	return out
+}
+
+// Hold puts what Waiting gives into the values es of the file at path, and gives the keys that wait.
+func Hold(f sio.Files, path string, es map[string]Entry) []string {
+	w := Waiting(f, path, es)
+	for k, e := range w {
+		if e.Value == nil {
+			delete(es, k)
+			continue
+		}
+		es[k] = e
+	}
+	return slices.Sorted(maps.Keys(w))
 }
 
 func join2(a map[string]seen, b map[string]Entry) map[string]bool {

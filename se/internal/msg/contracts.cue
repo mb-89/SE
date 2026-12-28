@@ -618,7 +618,6 @@ package msg
 	"guard.git.flow-merge" |
 	"guard.card.direct-write" |
 	"guard.acts.reserved" |
-	"guard.settings.files" |
 	"guard.settings.agent-change" |
 	"guard.git.record" |
 	"guard.steps.decided" |

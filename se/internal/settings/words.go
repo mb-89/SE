@@ -471,10 +471,11 @@ func shown(name string) string {
 // NeverByWord says which walls (Walls) the person makes weaker only by their own command, for the question would be about the lock
 // itself: a yes to it could open all the others.
 func NeverByWord(key string) bool {
-	return strings.HasPrefix(key, "guard.settings.") || slices.Contains([]string{
-		"guard.acts.reserved", // an agent would do the acts of a person
-		"release.branch",      // another name takes the real one out of its guard
-		"private.list",        // another file takes the private terms out of the check
+	return slices.Contains([]string{
+		"guard.settings.agent-change", // an agent would call the hook that brings the person's words
+		"guard.acts.reserved",         // an agent would do the acts of a person
+		"release.branch",              // another name takes the real one out of its guard
+		"private.list",                // another file takes the private terms out of the check
 	}, key)
 }
 

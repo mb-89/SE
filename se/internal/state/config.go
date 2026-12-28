@@ -1,6 +1,7 @@
 package state
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -25,7 +26,8 @@ import (
 // towards the outside (settings.Walls): that one has its question to the person in se cfg set. The chat is the caller's.
 func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 	c := x.Harness.Caller(x.Env)
-	if len(args) > 1 && Changes(args[0]) && c.By == "agent" && slices.ContainsFunc(args[1:], func(a string) bool { return slices.Contains(settings.Walls(), a) }) {
+	// a shell that names no agent can be one: se cfg set asks there
+	if len(args) > 1 && Changes(args[0]) && slices.ContainsFunc(args[1:], func(a string) bool { return slices.Contains(settings.Walls(), a) }) {
 		cause, remedy := PersonOnly(args)
 		return cli.Refuse(errid.SettingsPersonOnly, cause, remedy)
 	}
@@ -57,7 +59,7 @@ func PersonOnly(args []string) (cause, remedy string) {
 			what += " --project"
 		}
 	}
-	remedy = "se cfg set " + what + ` --why "<why>": it gives the question to send to the person`
+	remedy = "se cfg set " + what + ` --why "<why>": it asks the person, in a terminal or by a question to send to them`
 	return "only the person makes this setting weaker: it opens a way into the outside world", remedy
 }
 
@@ -173,7 +175,9 @@ func onRecord(x sio.IO, k settings.Kept, write func() cli.Answer) cli.Answer {
 	}
 	a := write()
 	if a.Kind != cli.Done {
-		settings.Drop(x.Files, no)
+		if b, _ := x.Files.Read(k.In); bytes.Equal(b, k.Before) { // else the file has the change, and only its commit failed
+			settings.Drop(x.Files, no)
+		}
 		return a
 	}
 	a.Result += fmt.Sprintf("; #%d; undo: se cfg undo %d", no, no)

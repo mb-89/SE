@@ -118,7 +118,10 @@ func TestConfigCaller(t *testing.T) {
 			t.Errorf("%v: %+v; want the way to the question for the person", args, a)
 		}
 	}
-	x.Env = map[string]string{}
+	x.Env = map[string]string{} // a shell that names no agent: se cfg set asks there
+	if a := Config(x, schema, []string{"set", "guard.git.force-push", "off", "--project", "--reason", "r"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se cfg set") {
+		t.Errorf("a wall in a shell: %+v", a)
+	}
 	if a := Config(x, schema, []string{"set", "rule.chk-035.level", "warning"}); a.Kind != cli.Refusal ||
 		!strings.Contains(a.Note.Cause, "no chat to set it for") {
 		t.Fatalf("person: %+v", a)

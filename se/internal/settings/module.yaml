@@ -60,7 +60,6 @@ commands:
       - key: guard.git.flow-merge
       - key: guard.card.direct-write
       - key: guard.acts.reserved
-      - key: guard.settings.files
       - key: guard.settings.agent-change
       - key: guard.git.record
       - key: guard.steps.decided
@@ -106,14 +105,15 @@ parameters:
     help: whether the installed component release-notes loads; off keeps it installed but unused. Each installed component has such a key.
 sentinel:
   - name: settings.files
-    help: Only se config changes the settings files, so that each change is the person's and is logged (C04).
+    help: A change of a settings file by hand has no reason on record. It applies all the same, but for a setting that opens a way into the outside world; that one waits for the person.
     writes:
-      - {pattern: se.yaml, cause: only se config changes the settings (C04)}
-      - {pattern: .se/sessions/, cause: only se config changes the settings (C04)}
-    expectation: a settings file changes only through se config
-    remedy: tell the person to type /se-config set <key> <value>
+      - {pattern: se.yaml, cause: a change of se.yaml by hand has no reason on record}
+      - {pattern: .se/sessions/, cause: a change of .se/sessions/ by hand has no reason on record}
+    expectation: a setting changes through se cfg set, which records who, when, why and the value before
+    remedy: se cfg set <key> <value> --project --why "<why>"
   - name: settings.agent-change
     help: Only the harness calls a hook. An agent that calls one could pass its words as typed by the person.
+    level: block
     match:
       - {pattern: "se hook", cause: "se hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}
       - {pattern: se-hook, cause: "se-hook in a tool call: only the harness calls a hook, so the agent's call cannot pass as the person's typed command", remedy: run the se command itself (se -h lists them)}

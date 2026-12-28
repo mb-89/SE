@@ -272,7 +272,9 @@ func TestAYesIsForOneChange(t *testing.T) {
 	if _, err := c.set(guardKey, "warn", FromProject); err == nil {
 		t.Error("a yes to off sets warn")
 	}
-	c.x.put(t, ProjectFile, "components: {se: {config: {checks: {"+guardKey+": {value: warn, why: x}}}}}\n")
+	if _, err := c.x.ask("", SetName, toProject(guardKey, "warn")); err != nil { // the person's own
+		t.Fatal(err)
+	}
 	if q, _ := c.asked(guardKey, "off", FromProject); !strings.Contains(q, "from warn to off") {
 		t.Errorf("another old value: %q", q)
 	}
@@ -570,7 +572,7 @@ func TestTheOldValueIsTheOneOfThePlace(t *testing.T) {
 
 // What a question cannot say plainly, and what holds this lock, the person changes by their own command.
 func TestWhatNeverGoesByWord(t *testing.T) {
-	for _, key := range []string{"guard.settings.files", "guard.settings.agent-change", "guard.acts.reserved", "release.branch", "private.list"} {
+	for _, key := range []string{"guard.settings.agent-change", "guard.acts.reserved", "release.branch", "private.list"} {
 		if !NeverByWord(key) || !slices.Contains(Walls(), key) {
 			t.Errorf("%s goes by word, or is no wall", key)
 		}
@@ -596,9 +598,9 @@ func TestWhatNeverGoesByWord(t *testing.T) {
 	}
 }
 
-// A new guard over the settings cannot be forgotten in NeverByWord: each rule of the settings module, and each rule of
-// any module that names the settings files, the settings command or the hook program.
-func TestNoGuardOfTheSettingsGoesByWord(t *testing.T) {
+// A new guard over the hook of SE cannot be forgotten in NeverByWord: with it off, an agent's words count as typed by the person.
+// The guard of the settings files is none: a wall that is made weaker by hand waits for the person (TestAWallByHandWaits).
+func TestNoGuardOfTheHookGoesByWord(t *testing.T) {
 	ms, err := resolve.Load(resolve.Builtin())
 	if err != nil {
 		t.Fatal(err)
@@ -606,21 +608,21 @@ func TestNoGuardOfTheSettingsGoesByWord(t *testing.T) {
 	found := 0
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
-			over := m.Element == ModuleName
+			over := false
 			for _, p := range append(slices.Clone(r.Match), r.Writes...) {
-				over = over || slices.ContainsFunc([]string{"se.yaml", ".se/sessions", "se config", "se cfg", "se hook", "se-hook"},
+				over = over || slices.ContainsFunc([]string{"se hook", "se-hook"},
 					func(w string) bool { return strings.Contains(p.Pattern, w) })
 			}
 			if over {
 				found++
 				if !NeverByWord("guard." + r.Name) {
-					t.Errorf("guard.%s guards the settings, and goes by word", r.Name)
+					t.Errorf("guard.%s guards the hook, and goes by word", r.Name)
 				}
 			}
 		}
 	}
-	if found < 2 {
-		t.Errorf("%d rules over the settings; the test looks at nothing", found)
+	if found < 1 {
+		t.Errorf("%d rules over the hook; the test looks at nothing", found)
 	}
 }
 

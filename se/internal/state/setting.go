@@ -237,6 +237,12 @@ func read(x sio.IO, scope, p string) (layer, error) {
 			delete(keys, k)
 		}
 	}
+	for k, e := range settings.Waiting(x.Files, p, entries) { // a wall that a change by hand made weaker
+		if delete(keys, k); e.Value != nil {
+			keys[k] = text(e.Value)
+			l.whys[k] = e.Why
+		}
+	}
 	l.keys = keys
 	return l, nil
 }

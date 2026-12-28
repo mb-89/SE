@@ -96,7 +96,7 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 				continue
 			}
 			if !trusted(r) && slices.ContainsFunc(names, o.IsWall) { // it had no effect where it stood, and now it would
-				left = append(left, key+" stays: only the person puts "+names[0]+" into force")
+				left = append(left, key+" stays: only the person puts "+names[0]+" into force, with se cfg set "+names[0]+" <value> --project in a terminal")
 				continue
 			}
 			if i := slices.IndexFunc(names, func(now string) bool { _, twice := set[now]; return now != key && twice }); i >= 0 {

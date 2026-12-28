@@ -9,6 +9,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -290,6 +292,11 @@ func (o *Service) layers(files []file) (layers, error) {
 		}
 		es, probs := parse(f.path, f.data)
 		l.probs = append(l.probs, probs...)
+		wrote := maps.Clone(es)
+		for _, k := range Hold(o.Files, f.path, es) {
+			l.probs = append(l.probs, msg.Refuse(errid.SettingsNotInForce, fmt.Sprintf("%s sets %s to %v by hand, which opens a way into the outside world", f.path, k, wrote[k].Value),
+				"only the person makes such a setting weaker", fmt.Sprintf(`se cfg set %s %v --why "<why>": the person types it, or answers the question of SE; until then the value before holds`, k, wrote[k].Value)))
+		}
 		for k, e := range es {
 			if o.Elsewhere != nil && o.Elsewhere(k) && !slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == k }) {
 				continue
