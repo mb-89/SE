@@ -77,6 +77,31 @@ func TestItemsInTheirForms(t *testing.T) {
 	}
 }
 
+// A line that only speaks of an item defines none: a text can say what becomes of older ones. An output that has a form of its own
+// all through keeps it.
+func TestWhatDefinesAnItem(t *testing.T) {
+	for text, want := range map[string]string{
+		"- UC10: Ride home.\nUC1 to UC9 stand in SPEC.md.\n":                  "UC10",
+		"UC1 to UC9 stand in SPEC.md.\n\n### UC10 Ride home\n":                "UC10",
+		"- UC10: Ride home.\n- UC3 stays.\n- UC4 stays as it is in SPEC.md\n": "UC10",
+		"- UC10: Ride home.\n\n| UC1, UC2 | stay |\n| UC3-UC5 | go |\n":       "UC10",
+		"- UC10: Ride home.\n- UC1 and UC2 are gone: see the notes.\n":        "UC10",
+		"| UC1 | Ride home |\n| **UC2** | Park |\n":                           "UC1 UC2",
+		"**UC1 Ride home.** At dusk.\n\n- **UC2:** Park.\n":                   "UC1 UC2",
+		"- UC1 (must): Ride home.\n- UC2. Park.\n- UC3 – Charge.\n":           "UC1 UC2 UC3",
+		"- UC1: Ride home.\n- UC2 Park the bike. Main path: stop.\n":          "UC1 UC2",
+		"- UC1 Ride home at dusk\n- UC2 Park the bike\n":                      "UC1 UC2", // a form of its own, all through
+		"> - UC1: Ride home.\n":                                               "UC1",
+	} {
+		if got := strings.Join(itemIDs(text, "UC"), " "); got != want {
+			t.Errorf("%q: %s; want %s", text, got, want)
+		}
+	}
+	if got := item("- UC1: Ride home.\n- UC3 stays.\n- UC2: Park.\n", "UC", "UC1"); !strings.Contains(got, "UC3 stays") {
+		t.Errorf("the text of UC1: %q", got)
+	}
+}
+
 // F57.a: a step is not done while its output leaves out a requirement due there, and it is done once the requirement is
 // named or in the backlog.
 func TestAStepAsksForWhatIsDue(t *testing.T) {

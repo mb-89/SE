@@ -53,7 +53,7 @@ uses: {
 	}]
 	"2.3": holds: [{
 		in:    "ch2/use-cases/"
-		items: {prefix: "UC", says: "one goal reached in one sitting", labels: [{name: "Main path", says: "the steps that work"}, {name: "Failures", says: "what can go wrong, and what then happens"}]}
+		items: {prefix: "UC", says: "one goal reached in one sitting, with its variations or the word that it has none", labels: [{name: "Main path", says: "the steps that work"}, {name: "Failures", says: "what can go wrong, and what then happens"}]}
 		names: [{prefix: "S", from: "ch2/user-stories/"}]
 	}]
 	"3.1": holds: [{

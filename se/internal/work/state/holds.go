@@ -563,16 +563,66 @@ func line(text, name string) string {
 	return ""
 }
 
-// itemStart finds the lines that define an item of the prefix: "- R1: ...", "### R1 ...", "**R1** ...", "| R1 | ...".
+// itemStart finds the lines that can define an item of the prefix: those that begin with its ID, whatever marks stand before it.
 func itemStart(prefix string) *regexp.Regexp {
 	return regexp.MustCompile(`(?m)^[\s>#*|+-]*` + prefix + `([0-9]+)\b`)
+}
+
+// several begins what follows the first ID of a line about more than one item: "UC1 to UC9", "UC1, UC2".
+var several = regexp.MustCompile(`^\**\s*(,|/|&|(to|and|or|bis|und|oder)\b|[-–—]\s*[A-Z]+[0-9])`)
+
+// titled begins what follows the ID of an item in a list: a colon, or another sign before its text.
+var titled = regexp.MustCompile(`^\**[ \t]*(\([^)\n]*\))?\**[ \t]*(:|[.–—-][ \t]+\S)`)
+
+// aLabel is a word before a colon, as "Check: ..." has it: a line that names labels defines an item.
+var aLabel = regexp.MustCompile(`(^|[^\pL])\pL+( \pL+)?\**:`)
+
+// defines says whether a line with these marks before the ID and this text after it defines an item: "- R1: ...", "### R1 ...",
+// "**R1** ..." or "| R1 | ...". A line that only speaks of one does not: "UC1 to UC9 stand in SPEC.md", "- S3 stays.".
+func defines(marks, rest string) bool {
+	marks = strings.TrimSpace(marks[strings.LastIndex(marks, "\n")+1:])
+	line, _, _ := strings.Cut(rest, "\n")
+	switch {
+	case several.MatchString(line):
+		return false
+	case strings.Contains(marks, "#"), strings.Contains(marks, "|"), strings.HasSuffix(marks, "**"):
+		return true
+	}
+	return titled.MatchString(line)
+}
+
+// startsOf gives where the items of the prefix begin in the text, as FindAllStringSubmatchIndex does: the number is the first
+// group. When no line defines one as SE's own outputs do, each line that begins with an ID counts, for an output in a form of its own.
+func startsOf(text, prefix string) [][]int {
+	all := itemStart(prefix).FindAllStringSubmatchIndex(text, -1)
+	var out [][]int
+	sure := false
+	for i, m := range all {
+		marks, rest := text[m[0]:m[2]-len(prefix)], text[m[1]:]
+		if defines(marks, rest) {
+			sure = true
+			out = append(out, m)
+			continue
+		}
+		if i+1 < len(all) {
+			rest = text[m[1]:all[i+1][0]]
+		}
+		rest, _, _ = strings.Cut(rest, "\n\n")
+		if strings.TrimSpace(marks) != "" && !several.MatchString(rest) && aLabel.MatchString(rest) {
+			out = append(out, m)
+		}
+	}
+	if !sure {
+		return all
+	}
+	return out
 }
 
 // itemIDs gives the ids of the items that a text defines, in their order.
 func itemIDs(text, prefix string) []string {
 	var out []string
-	for _, m := range itemStart(prefix).FindAllStringSubmatch(text, -1) {
-		if n, _ := strconv.Atoi(m[1]); !slices.Contains(out, prefix+strconv.Itoa(n)) {
+	for _, m := range startsOf(text, prefix) {
+		if n, _ := strconv.Atoi(text[m[2]:m[3]]); !slices.Contains(out, prefix+strconv.Itoa(n)) {
 			out = append(out, prefix+strconv.Itoa(n))
 		}
 	}
@@ -581,7 +631,7 @@ func itemIDs(text, prefix string) []string {
 
 // item gives the text of the item id: from its line to the next item or to the next heading that is no item.
 func item(text, prefix, id string) string {
-	starts := itemStart(prefix).FindAllStringSubmatchIndex(text, -1)
+	starts := startsOf(text, prefix)
 	for i, m := range starts {
 		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) != id {
 			continue
@@ -610,16 +660,15 @@ type begun struct {
 	line, text int
 }
 
-// begins gives the items of the prefixes in the text. Here a line must show that it begins an item, by a mark (of a list, a
-// heading, a table or bold) or by a colon after the id, and it must not be a point below an item of another prefix: "Q1 asks
+// begins gives the items of the prefixes in the text. Here a line must show that it begins an item (defines), and it must not be a point below an item of another prefix: "Q1 asks
 // for." on the second line of the result of F1 begins none, and so does "- Q1 was in the same run." below that result.
 func begins(text string, prefixes []string) []begun {
-	at := regexp.MustCompile(`(?m)^([ \t>]*)([#*|+-][ \t>#*|+-]*)?(` + strings.Join(prefixes, "|") + `)([0-9]+)\b(\**[ \t]*:)?`)
+	at := regexp.MustCompile(`(?m)^([ \t>]*)([#*|+-][ \t>#*|+-]*)?(` + strings.Join(prefixes, "|") + `)([0-9]+)\b`)
 	var out []begun
 	deep := 0 // how deep the last item stands
 	for _, m := range at.FindAllStringSubmatchIndex(text, -1) {
 		prefix, in := text[m[6]:m[7]], m[3]-m[2]
-		if m[4] < 0 && m[10] < 0 || len(out) > 0 && out[len(out)-1].prefix != prefix && in > deep {
+		if !defines(text[m[0]:m[6]], text[m[9]:]) || len(out) > 0 && out[len(out)-1].prefix != prefix && in > deep {
 			continue
 		}
 		n, _ := strconv.Atoi(text[m[8]:m[9]])
@@ -652,7 +701,7 @@ func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
 	}
 	all := begins(text, append(others, h.Items.Prefix))
 	if !h.Skip || !answers(h) { // the items of h begin as in any output
-		for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
+		for _, m := range startsOf(text, h.Items.Prefix) {
 			n, _ := strconv.Atoi(text[m[2]:m[3]])
 			all = append(all, begun{h.Items.Prefix, h.Items.Prefix + strconv.Itoa(n), m[0], m[3]})
 		}
@@ -769,7 +818,7 @@ func NoExample(h msg.Hold, text string) []Lack {
 				continue
 			}
 			line := 0
-			for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
+			for _, m := range startsOf(text, h.Items.Prefix) {
 				if n, _ := strconv.Atoi(text[m[2]:m[3]]); line == 0 && h.Items.Prefix+strconv.Itoa(n) == id {
 					line = 1 + strings.Count(text[:m[2]], "\n")
 				}

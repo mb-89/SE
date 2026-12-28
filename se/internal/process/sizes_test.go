@@ -270,7 +270,7 @@ func TestTheLastLookAsksForEachQuality(t *testing.T) {
 		"a point of F1 names Q1":            {need, "- F1: It works.\n  - Q1 was timed in the same run.\n  - Result: pass\n  - Seen: run on three photos, and one pair came out.\n" + q1, ""},
 		"the result of F1 names Q1":         {need, f1 + "- F1: the speed, as\n  Q1 asks. Result: pass. Seen: run on three photos, fast.\n", "has no result of its own for Q1"},
 		"headings with points":              {need, "### **Q1** The start\n- Result: pass\n- Seen: 0.4 seconds in ten starts, and it asks for 1.\n\n### F1 Pairs\n- Result: pass\n- Seen: run on three photos, and one pair came out.\n", ""},
-		"one point for two":                 {two, f1 + "- Q1, Q2: The start. Result: pass. Seen: 0.4 seconds in ten starts, with 4 MB.\n", "has no result of its own for Q2"},
+		"one point for two":                 {two, f1 + "- Q1, Q2: The start. Result: pass. Seen: 0.4 seconds in ten starts, with 4 MB.\n", "has no result of its own for Q1, Q2"},
 		"a result that fails":               {need, f1 + strings.Replace(q1, "pass", "fail", 1), "Q1 of ch7/output-and-merge/ failed"},
 	} {
 		f := files.NewFake(files.Rules{})
