@@ -48,8 +48,14 @@ func Places(owns []string) string {
 }
 
 // Decides gives what the person decides at the end of a step, by its output in f: what hangs on a line there is left out when that says none.
+// An output that is left out by its rule has nothing to decide. That is no yes of the person: their gate names it (Unasked).
 func Decides(holds []msg.Hold, f sio.Files) (out []string, err error) {
 	for _, h := range holds {
+		if why, err := onlySkipped(holds, h, f); err != nil {
+			return nil, err
+		} else if why != "" {
+			continue
+		}
 		if h.PersonIf != "" {
 			text, err := textOf(f, h.In)
 			if err != nil {
@@ -62,6 +68,47 @@ func Decides(holds []msg.Hold, f sio.Files) (out []string, err error) {
 		out = append(out, h.Person...)
 	}
 	return out, nil
+}
+
+// Unasked gives what the person would have decided in the outputs of a step that are left out by their rule, and the reason that stands there.
+func Unasked(holds []msg.Hold, f sio.Files) (asks []string, why string, err error) {
+	for _, h := range holds {
+		if len(h.Person) == 0 {
+			continue
+		}
+		w, err := onlySkipped(holds, h, f)
+		if err != nil {
+			return nil, "", err
+		}
+		if w != "" {
+			asks, why = append(asks, h.Person...), w
+		}
+	}
+	return asks, why, nil
+}
+
+// onlySkipped gives the paragraph after "Skipped:" of an output that is left out by a rule of its hold, "" for any other. An output that has a
+// part of the hold beside that line says something, so there is something to decide.
+func onlySkipped(holds []msg.Hold, h msg.Hold, f sio.Files) (string, error) {
+	if len(h.Skip) == 0 {
+		return "", nil
+	}
+	text, err := textOf(f, h.In)
+	if err != nil || !leftOut(h, text) {
+		return "", err
+	}
+	for _, o := range holds {
+		if o.In != h.In {
+			continue
+		}
+		if o.Items != nil && len(itemIDs(text, o.Items.Prefix)) > 0 || slices.ContainsFunc(o.Sections, func(s msg.Named) bool {
+			_, there := section(text, s.Name)
+			return there
+		}) {
+			return "", nil
+		}
+	}
+	return strings.Join(strings.Fields(skipPara(text)), " "), nil
 }
 
 // HoldLines gives what the output of the step must hold, a line for each thing.
@@ -85,7 +132,11 @@ func HoldLines(id string, holds []msg.Hold) []string {
 				out = append(out, "  the issue of each one waits for them, and only one that these lines give to an agent or to the plan says bless: no; "+
 					"without the flow tell them what they decide, go on with the next one that does not wait for it, and stop when none is left")
 			} else {
-				out = append(out, "  the issue of "+id+" waits for them and never says bless: no; without the flow tell them what they decide, and wait")
+				l := "  the issue of " + id + " waits for them and never says bless: no; without the flow tell them what they decide, and wait"
+				if len(h.Skip) > 0 {
+					l += "; an output that is only the line \"Skipped: ...\" asks them nothing there, and the gate of the chapter tells them so"
+				}
+				out = append(out, l)
 			}
 		}
 		for _, o := range h.Open {

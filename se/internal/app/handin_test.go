@@ -241,6 +241,38 @@ func TestAStepWhereThePersonDecides(t *testing.T) {
 	}
 }
 
+// serves: F61.d, Q20
+// A step that is left out by its rule has nothing to decide, so SE asks nothing there. That is no yes: the gate names it to the person, with the
+// reason of the agent. Where the skip has no rule or no reason, or where the output says more beside it, the way is the one of any output.
+func TestASkippedStepAsksForNothing(t *testing.T) {
+	const skip = "Skipped: one row has more than one option. Here: the light has only one lamp.\n"
+	const reason = "5.1 was left out, and nobody asked you there what you decide in it (Which light is it?). The reason of the agent: one row has more than one option. Here: the light has only one lamp."
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	hold := `holds: [{in: "ch5/a/", sections: [{name: "The lights", says: "each light with its price"}], items: {prefix: "L", says: "a light", labels: [{name: "Costs", says: "its price", short: true}]}, person: ["Which light is it?"], skip: ["one row has more than one option"]}]`
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {`+hold+`, `, 1))
+	x.Env["SE_CHAT"] = "c1"
+	for _, bad := range []string{"Skipped: we need no light.\n", "Skipped: one row has more than one option.\n"} {
+		write("ch5/a/a.md", bad)
+		refuses(t, x, "", "5.1", "the person decides here: Which light is it?")
+	}
+	for _, more := range []string{skip + "\n## The lights\n\nThe red one and the blue one.\n", skip + "\n- L1: The red one. Costs: 3\n"} {
+		write("ch5/a/a.md", more)
+		refuses(t, x, "", "5.1", "the person decides here: Which light is it?")
+	}
+	write("ch5/a/a.md", skip)
+	ends(t, x, "", "5.1", "committed")
+	if st, err := state.ReadStatus(x); err != nil || len(st.Blessed) > 0 {
+		t.Errorf("a skip is no yes: %v %v", st.Blessed, err)
+	}
+	write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review())
+	delete(x.Env, "SE_CHAT")
+	ends(t, x, "", "gate-5", reason)
+	ends(t, x, "", "gate-5", "no verdict: gate-5 waits")
+}
+
 // serves: F61.d, Q9.b, Q20
 // Without the flow tool there is no issue: the person answers in a terminal of their own, and the commit says who and when. A no and no answer
 // pass nothing. A later change leaves the gate passed.

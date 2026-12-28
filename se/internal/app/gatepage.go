@@ -88,6 +88,11 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		p.changes = append(p.changes, l)
 	}
 	p.changes = append(p.changes, fixesSay(said))
+	left, err := skipsOf(x, s)
+	if err != nil {
+		return page{}, err
+	}
+	p.changes = append(p.changes, left...)
 	p.fixes = said.Fixes
 	p.decide = "Is this right? Your yes passes " + name
 	if len(said.Fixes) > 0 {
@@ -111,6 +116,32 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		p.asks = append(p.asks, [4]string{backlogAsk + it.says(), it.stands(), "`keep it backlogged` or `work on it`", "keep it backlogged"})
 	}
 	return p.scrubbed(x)
+}
+
+// skipsOf names the steps of the chapter that were left out by their rule, and in which the person would have decided something: SE did not ask them
+// there, and whether the rule held is for them to see. With the flow tool the issue of the step waited for them, so there is nothing to name.
+func skipsOf(x sio.IO, gate state.Step) (out []string, err error) {
+	remotes, err := x.VCS.Remotes()
+	if err != nil || wstate.NoIssue(x.Files, remotes) == "" {
+		return nil, err
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range state.ChapterSteps(model, gate) {
+		asks, why, err := wstate.Unasked(s.Holds, x.Files)
+		if err != nil {
+			return nil, err
+		}
+		if len(asks) > 0 {
+			if why, err = learn.Scrubbed(x, why); err != nil {
+				return nil, err
+			}
+			out = append(out, s.Label()+" was left out, and nobody asked you there what you decide in it ("+strings.Join(asks, "; ")+"). The reason of the agent: "+forPerson(why))
+		}
+	}
+	return out, nil
 }
 
 // scrubbed gives the page with each text that the report does not hold clean too: the backlog has texts of the project.
