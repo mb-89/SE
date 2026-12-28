@@ -17,6 +17,8 @@ import (
 	"strings"
 
 	"go.yaml.in/yaml/v3"
+
+	"se/internal/work/state"
 )
 
 // Doc is one document: its template reference, its ID, its state and its instance.
@@ -187,7 +189,7 @@ func jsonable(v any) any {
 }
 
 // HistoryPath gives the history file of the home at p: <home without .md>.history.jsonl (D11).
-func HistoryPath(p string) string { return strings.TrimSuffix(p, ".md") + ".history.jsonl" }
+func HistoryPath(p string) string { return strings.TrimSuffix(p, ".md") + state.HistorySuffix }
 
 // Snapshot is one line of a document's history (D11).
 type Snapshot struct {

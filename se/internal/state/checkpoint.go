@@ -34,6 +34,9 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if refused != nil {
 		return *refused
 	}
+	if a := formFaults(x, step); a != nil { // before all: it writes in the files of the step
+		return *a
+	}
 	changed, err := changes(x.VCS)
 	if err != nil {
 		return cli.Refuse(errid.VcNoRepository, err.Error(), "run se "+stepID+" in a Git repository")
@@ -261,6 +264,9 @@ func after(x sio.IO) []string {
 	do := st.Next.Do()
 	if s := st.Next; len(s.Owns) > 0 && !s.Gate && slices.Contains(st.Done, s.ID) && len(st.Changed[s.ID]) == 0 && len(st.Missing[s.ID]) == 0 {
 		do = wstate.Again(s.ID, s.Name, s.Owns, s.Holds)
+	}
+	if ToForm(x.Files, *st.Next) {
+		do = []string{st.Next.Label() + ": se " + st.Next.ID + " makes its file from the form " + st.Next.Form + ", and shows its questions"}
 	}
 	do[0] = "next: " + do[0]
 	out = append(out, do...)

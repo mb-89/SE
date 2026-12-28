@@ -61,8 +61,21 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
+	var formless error
+	if first == "" && len(waiting) == 0 && state.ToForm(x.Files, s) {
+		file, asks, err := state.MakeForm(x, s)
+		if err == nil {
+			lines := []string{s.Label() + ": run (" + from + "): made " + file + " from the form " + s.Form + "; answer its questions, then se " + s.ID + done}
+			return cli.Result(strings.Join(slices.Concat(lines, asks, state.Traces(s), state.Way(x, s)), "\n"))
+		}
+		formless = err // the step takes a file of any form
+	}
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
-	return cli.Result(strings.Join(slices.Concat(lines, s.Do()[1:], state.Way(x, s)), "\n"))
+	a := cli.Result(strings.Join(slices.Concat(lines, s.Do()[1:], state.Way(x, s)), "\n"))
+	if formless != nil {
+		return a.Warn("cannot make the file of the step from the form "+s.Form+" ("+formless.Error()+")", "write the file by hand, or run se "+s.ID+" again")
+	}
+	return a
 }
 
 // passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test

@@ -114,9 +114,8 @@ func TestAnEmptyFormIsNotComplete(t *testing.T) {
 }
 
 // F61.i: the example of a form says what each of its steps must say, and names the first item that the step must trace.
-// Two headings are a column of a table in the form: gaps names them.
+// The process gives a form only to a step that the form names.
 func TestAFormSaysWhatItsStepsAsk(t *testing.T) {
-	gaps := map[string]string{"5.6": "Allocation", "6.8": "Red"}
 	m, fds := process.Load(processfiles.Full)
 	if len(fds) > 0 {
 		t.Fatal(fds)
@@ -146,12 +145,15 @@ func TestAFormSaysWhatItsStepsAsk(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if gap := gaps[id]; gap != "" && len(lacks) == 1 && strings.Contains(lacks[0], "no heading \""+gap+"\"") {
-				continue
-			}
-			if len(lacks) > 0 || gaps[id] != "" {
+			if len(lacks) > 0 {
 				t.Errorf("%s, step %s: %q", name, id, lacks)
 			}
+		}
+	}
+	for id, u := range uses {
+		name, ok := strings.CutPrefix(u.Form, "form/")
+		if ok && (tps[name] == nil || !slices.Contains(tps[name].Steps, id)) {
+			t.Errorf("step %s has the form %s, which does not name it", id, u.Form)
 		}
 	}
 }
