@@ -23,7 +23,7 @@ import (
 func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	var out []string
 	for _, h := range holds {
-		if h.Skip && answers(h) {
+		if h.IfAny && answers(h) {
 			if some, err := toAnswer(h, f); err != nil {
 				return nil, err
 			} else if !some {
@@ -38,8 +38,11 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, h.In+" says nothing; it must have "+Asks(h))
 			continue
 		}
-		if h.Skip && !answers(h) && says(line(text, "Skipped")) {
+		if leftOut(h, text) {
 			continue
+		}
+		if beganSkip.MatchString(text) {
+			out = append(out, noRule(h))
 		}
 		plain := len(h.Sections)+len(h.Lines)+len(h.Names) == 0 && h.Items == nil && !h.Verdict
 		if (plain || h.Tests != "") && !says(text) {
@@ -66,7 +69,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 		if h.Items != nil {
 			later := map[string]bool{}
-			if h.Skip && answers(h) {
+			if h.IfAny && answers(h) {
 				if later, err = backlogOf(h, f); err != nil {
 					return nil, err
 				}
@@ -82,7 +85,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			own := h.Skip && answers(h) // a result of its own: a word about it in another one is none
+			own := h.IfAny && answers(h) // a result of its own: a word about it in another one is none
 			var lack []string
 			for _, id := range itemIDs(from, n.Prefix) {
 				there := names(text, id)
@@ -281,13 +284,43 @@ func AsksEach(h msg.Hold) []string {
 	if len(parts) == 0 {
 		parts = append(parts, "its content")
 	}
-	if h.Skip && answers(h) {
+	if h.IfAny && answers(h) {
 		return []string{"for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")}
 	}
-	if h.Skip {
-		parts = append(parts, `or a line "Skipped: ..." with the reason`)
+	for _, s := range h.Skip {
+		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, s))
 	}
 	return parts
+}
+
+// beganSkip finds the line that leaves an output out.
+var beganSkip = regexp.MustCompile(`(?im)^[\s>#*-]*Skipped\**\s*:`)
+
+// noRule says why the line "Skipped: ..." in the output of h lets nothing go.
+func noRule(h msg.Hold) string {
+	if len(h.Skip) == 0 {
+		return h.In + ` says "Skipped", and no rule of the process lets this output go`
+	}
+	var rules []string
+	for _, q := range h.Skip {
+		rules = append(rules, strconv.Quote(q))
+	}
+	return h.In + ` says "Skipped" with no rule of the process that lets it go, or without why the rule holds here; the rules: ` + strings.Join(rules, " or ")
+}
+
+// leftOut says whether the output is left out by a rule of the hold: a paragraph "Skipped: ..." has the words of the rule and
+// more, which say why it holds here.
+func leftOut(h msg.Hold, text string) bool {
+	at := beganSkip.FindStringIndex(text)
+	if at == nil {
+		return false
+	}
+	para, _, _ := strings.Cut(strings.TrimSpace(text[at[1]:]), "\n\n")
+	said := " " + squeeze(para) + " "
+	return slices.ContainsFunc(h.Skip, func(rule string) bool {
+		before, after, ok := strings.Cut(said, " "+squeeze(rule)+" ")
+		return ok && says(before+" "+after)
+	})
 }
 
 // ItemText is an item that an output defines, with its text.
@@ -309,14 +342,14 @@ func ItemTexts(h msg.Hold, text string) []ItemText {
 func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool) []string {
 	i := h.Items
 	ids := idsIn(holds, h, text)
-	if len(ids) == 0 && h.Skip && answers(h) {
+	if len(ids) == 0 && h.IfAny && answers(h) {
 		return nil // Missing names each that has no result
 	}
 	if len(ids) == 0 {
 		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
 	}
 	var out []string
-	if i.Results && !h.Skip && len(openIn(holds, h, text)) == len(ids) {
+	if i.Results && !h.IfAny && len(openIn(holds, h, text)) == len(ids) {
 		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
 	}
 	for _, id := range ids {
@@ -422,8 +455,12 @@ func InJunk(p string) bool {
 	return slices.ContainsFunc(strings.Split(path.Dir(p), "/"), func(d string) bool { return slices.Contains(Junk(), d) })
 }
 
-// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing.
+// textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing. Of a
+// part of a file ("SPEC.md#1. Stories") it gives that part.
 func textOf(f sio.Files, p string) (string, error) {
+	if file, heading := PlaceOf(p); heading != "" {
+		return partText(f, file, heading)
+	}
 	b, err := f.Read(strings.TrimSuffix(p, "/"))
 	if err == nil {
 		if slices.Contains(b, 0) {
@@ -633,7 +670,7 @@ func begins(text string, prefixes []string) []begun {
 // idsIn gives the ids of the items of the hold h in the text of its output. Items that answer others beside those of another
 // hold must each begin as begins says.
 func idsIn(holds []msg.Hold, h msg.Hold, text string) []string {
-	if !h.Skip || !answers(h) {
+	if !h.IfAny || !answers(h) {
 		return itemIDs(text, h.Items.Prefix)
 	}
 	var out []string
@@ -652,7 +689,7 @@ func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
 		return item(text, h.Items.Prefix, id)
 	}
 	all := begins(text, append(others, h.Items.Prefix))
-	if !h.Skip || !answers(h) { // the items of h begin as in any output
+	if !h.IfAny || !answers(h) { // the items of h begin as in any output
 		for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
 			n, _ := strconv.Atoi(text[m[2]:m[3]])
 			all = append(all, begun{h.Items.Prefix, h.Items.Prefix + strconv.Itoa(n), m[0], m[3]})
@@ -707,8 +744,8 @@ func Needs(holds []msg.Hold) []string {
 			continue
 		}
 		for _, n := range h.Names {
-			if !slices.Contains(out, n.From) {
-				out = append(out, n.From)
+			if file, _ := PlaceOf(n.From); !slices.Contains(out, file) {
+				out = append(out, file)
 			}
 		}
 	}
@@ -731,7 +768,7 @@ func Traced(holds []msg.Hold, p, own string, read func(p string) string) (doc st
 			case len(h.Lines) > 0: // the document of the parts: it also names the test command
 				text := read(h.In)
 				if text != "" {
-					doc = h.In
+					doc, _ = PlaceOf(h.In)
 				}
 				if strings.Contains(text, p) || strings.Count(dir, "/") > 1 && strings.Contains(text, dir) {
 					return doc, true
@@ -796,11 +833,11 @@ func Count(f sio.Files, p, prefix string) int {
 
 // Files gives how many files are below the folder p, without the folders that a build makes.
 func Files(f sio.Files, p string) int {
-	return len(Below(f, p))
+	return len(FilesBelow(f, p))
 }
 
-// Below gives every file below the folder p, or p itself when it is a file.
-func Below(f sio.Files, p string) []string {
+// FilesBelow gives every file below the folder p, or p itself when it is a file.
+func FilesBelow(f sio.Files, p string) []string {
 	p = strings.TrimSuffix(p, "/")
 	if _, err := f.Read(p); err == nil {
 		return []string{p}
@@ -812,7 +849,7 @@ func Below(f sio.Files, p string) []string {
 	var out []string
 	for _, n := range names {
 		if n = path.Base(n); !slices.Contains(Junk(), n) {
-			out = append(out, Below(f, p+"/"+n)...)
+			out = append(out, FilesBelow(f, p+"/"+n)...)
 		}
 	}
 	return out

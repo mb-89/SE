@@ -339,7 +339,7 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(t, tree, g, "notes/w.md", "The work.\n")
-	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the merge of the flow writes main") || b.Refs["main"] != main {
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only by the merge of the flow") || b.Refs["main"] != main {
 		t.Errorf("by name: %+v", a)
 	}
 	if to, err := state.Target(sio.IO(x), ""); err != nil || to.Branch != "main" {
@@ -347,5 +347,108 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 	}
 	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "next: ") || b.Refs["work/12"] != tipOf(g, "work/12") || b.Refs["main"] != main {
 		t.Errorf("the card: %+v, remote %v", a, b.Refs)
+	}
+	if len(PushWork(x, schema(), "").Warnings) > 0 {
+		t.Error("the branch of a card needs no warning")
+	}
+}
+
+// With several remotes the one that the branch follows counts, else origin, and the answer names it. SE never says that there is none.
+func TestSeveralRemotes(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	backup := g.InitBare("/backup")
+	if err := g.AddRemote("backup", "/backup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("side"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, tree, g, "notes/s.md", "The work.\n")
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "origin/side holds") || b.Refs["side"] != tipOf(g, "side") || backup.Refs["side"] != "" {
+		t.Errorf("origin and backup: %+v", a)
+	}
+
+	x, tree, g = world(t)
+	for _, name := range []string{"backup", "mirror"} {
+		g.InitBare("/" + name)
+		if err := g.AddRemote(name, "/"+name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, tree, g, "notes/s.md", "The work.\n")
+	for _, into := range []string{"", "main"} {
+		if a := PushWork(x, schema(), into); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the remotes backup, mirror") || strings.Contains(a.Note.Remedy, "gh repo create") {
+			t.Errorf("no origin, into %q: %+v", into, a)
+		}
+	}
+}
+
+// The release branch stays closed also when it is older than the setting that names it, and when the setting cannot be read.
+func TestTheReleaseBranchStaysClosedBesideTheFlow(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	put(t, tree, g, state.FlowTool, "the tool of the flow\n")
+	if err := g.CheckoutNew("stable"); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("main")
+	put(t, tree, g, "se.yaml", "project: {}\ncomponents: {se: {config: {checks: {release.branch: stable}}}}\n")
+	b := far(t, g)
+	_ = g.Checkout("stable")
+	put(t, tree, g, "notes/a.md", "The work.\n")
+	refused := func(when, why string) {
+		t.Helper()
+		if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, why) || b.Refs["stable"] == tipOf(g, "stable") {
+			t.Errorf("%s: %+v", when, a)
+		}
+	}
+	refused("older than the setting", "you are on stable")
+	put(t, tree, g, "se.yaml", "project: {}\ncomponents: {se: {config: {checks: {release.branch: [a}}}}\n")
+	refused("settings that cannot be read", "")
+	if err := g.CheckoutNew("master"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, tree, g, "se.yaml", "project: {}\n")
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "you are on master") {
+		t.Errorf("master beside main: %+v", a)
+	}
+}
+
+// In a project of the flow a branch that no card names goes to its own name too, and the answer says so. The default branch
+// and the release branch do not.
+func TestABranchWithNoCardBesideTheFlow(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	put(t, tree, g, state.FlowTool, "the tool of the flow\n")
+	b := far(t, g)
+	main := b.Refs["main"]
+	for _, name := range []string{"provisional/a", "iteration/2"} {
+		_ = g.Checkout("main")
+		if err := g.CheckoutNew(name); err != nil {
+			t.Fatal(err)
+		}
+		put(t, tree, g, "notes/"+strings.ReplaceAll(name, "/", "-")+".md", "The work.\n")
+		a := PushWork(x, schema(), "")
+		if a.Kind != cli.Done || b.Refs[name] != tipOf(g, name) || b.Refs["main"] != main {
+			t.Errorf("%s: %+v, remote %v", name, a, b.Refs)
+		}
+		if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "no card names the branch "+name) || strings.Contains(a.Result, "hand the card in") {
+			t.Errorf("%s: the answer %+v", name, a)
+		}
+		if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || b.Refs["main"] != main {
+			t.Errorf("%s into main: %+v", name, a)
+		}
+	}
+	for _, name := range []string{"main", "release"} {
+		if name == "main" {
+			_ = g.Checkout("main")
+		} else if err := g.CheckoutNew(name); err != nil {
+			t.Fatal(err)
+		}
+		put(t, tree, g, "notes/"+name+".md", "The work.\n")
+		if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the merge of the flow writes main") || b.Refs[name] == tipOf(g, name) {
+			t.Errorf("%s: %+v, remote %v", name, a, b.Refs)
+		}
 	}
 }

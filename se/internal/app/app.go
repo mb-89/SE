@@ -28,6 +28,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/module"
+	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -60,13 +61,15 @@ func commands() map[string]command {
 		"showcase": showcase,
 		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"config":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
-		"correct":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
-		"explain":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Explain(x, args...) },
-		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return placesWarned(x, state.State(x, args, checks.Critical(x)))
+		},
+		"check":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"config":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
+		"correct": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
+		"explain": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Explain(x, args...) },
+		"mode":    func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"test":    func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
 }
 
@@ -274,7 +277,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 	all, corrected := tools(), ""
 	run := commands()[args[0]]
 	if !slices.Contains(all, args[0]) {
-		model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
+		model, unread := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 		names := slices.Clone(all)
 		for _, s := range model {
 			names = append(names, s.ID)
@@ -290,6 +293,9 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 				return code
 			}
 			fixed, ok := caseFix(args[0], names)
+			if id, cause, remedy, is := api.AsRefusal(unread); !ok && is { // the name may be a step of it
+				return cli.Refuse(id, cause, remedy).Write(cmd, stdout, stderr)
+			}
 			if !ok {
 				near := cli.Closest(args[0], append(shell, names...))
 				return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(near, " or ")+"; se -h lists the commands").Write(cmd, stdout, stderr)
@@ -301,7 +307,9 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 		run = commands()[args[0]]
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[0] }); i >= 0 && !slices.Contains(all, args[0]) {
 			s := model[i] // a step target (C42)
-			run = func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
+			run = func(x sio.IO, args []string, t cli.Term) cli.Answer {
+				return placesWarned(x, target(x, s, model, args, t))
+			}
 		}
 	}
 	if slices.ContainsFunc(args[1:], cli.HelpWord) {
@@ -482,11 +490,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
-		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
-			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
-		}
-		return out
+		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
@@ -544,4 +548,15 @@ func version(x sio.IO) cli.Answer {
 		return cli.Result(state.Version + ", " + d)
 	}
 	return cli.Result(state.Version)
+}
+
+// placesWarned adds to the answer a what is wrong with the places that the project sets for the outputs of its steps.
+func placesWarned(x sio.IO, a cli.Answer) cli.Answer {
+	if x.Files == nil || state.Mode(x) != "SE" {
+		return a
+	}
+	for _, w := range process.PlaceFaults(x.Files, x.VCS) {
+		a = a.Warn(w.Path+": "+w.Cause, w.Remedy)
+	}
+	return a
 }

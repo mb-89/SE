@@ -226,7 +226,7 @@ func filesOf(x sio.IO, steps []state.Step) ([]string, error) {
 			return nil, err
 		}
 		for _, p := range owns {
-			out = append(out, wstate.Below(x.Files, p)...)
+			out = append(out, wstate.FilesBelow(x.Files, p)...)
 		}
 	}
 	slices.Sort(out)

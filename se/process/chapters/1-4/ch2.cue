@@ -1,12 +1,11 @@
-// Chapter 2, Function and usage: the steps to the second gate (the board, PS1.3).
+// Chapter 2, Function and usage: the steps to the second gate.
 // Gate preparation 2.4 and gate 2 come with the gate steps (PS5.1).
-// How to do each step (model) is in the words of the board: its method page and the page of the chapter. A line that the board
-// does not have says so. Suppliers and customers are worked out from the steps that name them.
+// Suppliers and customers are worked out from the steps that name them.
 package model
 
 uses: [=~"^2\\."]: tags: "chapter-2": true
 
-// What the gate of the chapter passes on. The gate preparation and the gate ask for each line.
+// What the gate of the chapter passes on, line by line. Gate preparation and the gate ask for each.
 passes: "2": [
 	"every step above has its outputs",
 	"the stories, context and use cases describe use, not design",
@@ -39,7 +38,7 @@ uses: {
 				"3. Write below what the story assumes. Put each assumption into the RAID register.",
 				"4. Give each value a story step that delivers it, and name the value there.",
 				"5. Write use, not design: nothing about how it works inside.",
-				"6. Write the failures that the person will meet too, not only the steps that work.", // not on the board
+				"6. Write the failures that the person will meet too, not only the steps that work.",
 			]
 			outputs: [
 				"Stories S1, S2 and on: who does what, step by step, and what they get",
@@ -75,7 +74,7 @@ uses: {
 				"1. Draw the system as one box. Put each person and each thing outside it around it.",
 				"2. Write on each line what crosses the border and which way.",
 				"3. Name the story that each outside box comes from.",
-				"4. Take out a box that no story names, or write the story that is missing.", // not on the board
+				"4. Take out a box that no story names, or write the story that is missing.",
 				"5. Do not open the box: nothing about the inside.",
 			]
 			outputs: [
@@ -88,7 +87,7 @@ uses: {
 				"4.1 Function structure: the boundary flows",
 			]
 			enablers: [
-				"Two short tables: Outside (box, story) and Flows (what crosses, and which way)", // not on the board
+				"Two short tables: Outside (box, story) and Flows (what crosses, and which way)",
 			]
 			why: [
 				"The context shows who and what the system touches. Chapter 3 writes one interface requirement for each box outside.",
@@ -125,10 +124,10 @@ uses: {
 			]
 			enablers: [
 				"Method card: Use case shape (Cockburn)",
-				"A check by hand: list the story steps and tick each one off", // not on the board
+				"A check by hand: list the story steps and tick each one off",
 			]
 			why: [
-				"The same thing told in three stories becomes one use case, so it gets its requirements once.", // not on the board
+				"The same thing told in three stories becomes one use case, so it gets its requirements once.",
 			]
 		}
 	}

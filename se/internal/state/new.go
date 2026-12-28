@@ -15,7 +15,6 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/keep"
-	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/settings"
 	wstate "se/internal/work/state"
@@ -129,16 +128,13 @@ func empty(f sio.Files) bool {
 	return errors.Is(err, sio.ErrNotFound) || err == nil && !slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
 }
 
-// Choice says in one sentence which process the project has, and when the larger one comes.
+// Choice says in one sentence which process the project has.
 func Choice(f sio.Files, g wstate.Git) string {
 	model, err := Model(f, g)
 	if err != nil || len(model) == 0 {
 		return ""
 	}
-	if process.SizeOf(f, g) == process.Full {
-		return fmt.Sprintf("process: full, %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
-	}
-	return "process: small, " + strings.Join(ids(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
+	return fmt.Sprintf("process: %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.

@@ -31,7 +31,7 @@ func asked(t *testing.T, uses []process.Use, id, name string) string {
 // Each gate preparation and each gate asks for every line of the Passes-when list of its chapter, so nobody has to make the list up. It is one
 // list: both ask for the same lines.
 func TestTheGatesNameTheirLists(t *testing.T) {
-	m, fds := process.Installed(process.Full)
+	m, fds := process.Installed()
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
@@ -51,7 +51,7 @@ func TestTheGatesNameTheirLists(t *testing.T) {
 // serves: F61.b, F61.d
 // Each gate asks for the seven rounds before the verdict, in their order.
 func TestAGateAsksForEachRound(t *testing.T) {
-	m, fds := process.Installed(process.Full)
+	m, fds := process.Installed()
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}

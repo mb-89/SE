@@ -142,7 +142,7 @@ func TestTheListOfAGateFindsItsAnswers(t *testing.T) {
 // serves: F61.b
 // The installed process writes its lists in the form that passList reads.
 func TestTheInstalledListsAreRead(t *testing.T) {
-	m, fs := process.Installed(process.Full)
+	m, fs := process.Installed()
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}

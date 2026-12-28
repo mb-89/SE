@@ -140,7 +140,7 @@ func TestEveryStoryCommandAnswers(t *testing.T) {
 				if !in.Positional {
 					words = append(words, "--"+in.Name)
 				}
-				words = append(words, map[string]string{"prefix": "RSK", "key": "process.size", "value": "full", "query": "process.size"}[in.Name])
+				words = append(words, map[string]string{"prefix": "RSK", "key": "process.outputs", "value": "2.1 = a/", "query": "process.outputs"}[in.Name])
 				if last := len(words) - 1; words[last] == "" {
 					words[last] = "demo"
 				}

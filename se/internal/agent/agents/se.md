@@ -41,12 +41,12 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
-- You may write the outputs of several steps in one go and end them in order: `se need && se shape && se red`.
+- You may write the outputs of several steps in one go and end them in order: `se 1.2 && se 1.3 && se 1.4`.
   The code comes last: the tests must be red first.
 - A README of the project has the line `The documents: [docs/manifest.md](docs/manifest.md)`. SE keeps that list itself.
 - Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
   has a page per document at most.
-- A change to a project whose steps are all green starts at the first step it touches, mostly the need. Change that
+- A change to a project whose steps are all green starts at the first step it touches. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
 - A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
   message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
@@ -84,6 +84,7 @@ How you use SE:
   Either is the whole push: it checks, pushes, and says what the remote holds and what is left. Send it alone, and tell the
   person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
+  Another branch goes too, with a warning that no card names it.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.

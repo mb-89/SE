@@ -231,8 +231,8 @@
   "Why": ""
  },
  {
-  "Key": "process.size",
-  "Value": "small",
+  "Key": "process.outputs",
+  "Value": "",
   "Source": "default",
   "By": "se",
   "Why": ""

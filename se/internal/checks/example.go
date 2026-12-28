@@ -21,11 +21,16 @@ func noExample(x sio.IO, t *checkRun, p string, b []byte) []Finding {
 	var out []Finding
 	for _, s := range t.steps() { // none when the model cannot be read: that has a finding of its own
 		for _, h := range s.Holds {
-			if p != h.In && !(strings.HasSuffix(h.In, "/") && strings.HasPrefix(p, h.In)) {
+			file, heading := wstate.PlaceOf(h.In)
+			if p != file && !(strings.HasSuffix(h.In, "/") && strings.HasPrefix(p, h.In)) {
 				continue
 			}
-			for _, l := range wstate.NoExample(h, string(b)) {
-				out = append(out, Finding{Line: l.Line, Cause: l.ID + " has no example",
+			text, before := string(b), 0
+			if heading != "" {
+				text, before, _ = wstate.Below(text, heading)
+			}
+			for _, l := range wstate.NoExample(h, text) {
+				out = append(out, Finding{Line: before + l.Line, Cause: l.ID + " has no example",
 					Remedy: "write in its check one input and the output you expect, with their values; ask the person when you do not know them"})
 			}
 		}

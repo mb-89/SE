@@ -199,11 +199,11 @@
   v: 1
   value: ~/.se/private.local
 - by: se
-  key: process.size
+  key: process.outputs
   source: default
   type: settings
   v: 1
-  value: small
+  value: ""
 - by: se
   key: project.name
   source: default

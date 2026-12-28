@@ -30,7 +30,7 @@ func stepsPart(env map[string]string) hub.Part {
 }
 
 // startSteps writes the steps of the project whose files and history f and g reach on h at once, then after each items/changed that
-// names a file of the model, when the item index starts, and when the project sets another process.size.
+// names a file of the model, when the item index starts, and when the project sets another process.outputs.
 // findings/process says why a model gives no steps. It gives the stop.
 func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	p, err := h.Port(process.ModuleName)
@@ -38,7 +38,7 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 		return func() {}
 	}
 	var mu sync.Mutex
-	last, size := "", "" // of the last write: the digest of the model, and the size that the settings had
+	last, places := "", "" // of the last write: the digest of the model, and the places of the outputs that the settings had
 	var faults []msg.Finding
 	tell := func() {
 		levels, _ := p.Read(settings.Name) // not to be read: the levels as they are
@@ -56,7 +56,7 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 			return
 		}
 		v, _ := p.Read(settings.Name) // before the files: an edit after it comes as one more change
-		size = sizeOf(v)
+		places = placesOf(v)
 		steps, found := process.ProjectSteps(f, g) // a model that does not load has no steps: readers show it unknown
 		ms, gates := make([]msg.Message, len(steps)), []msg.Message{}
 		for i := range steps {
@@ -86,9 +86,9 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	if err != nil {
 		return func() {}
 	}
-	quiet, err := p.Watch(settings.Name, func(v sio.Value) { // the person sets the size or a level: the steps and the findings follow
+	quiet, err := p.Watch(settings.Name, func(v sio.Value) { // the person sets a place or a level: the steps and the findings follow
 		mu.Lock()
-		same := sizeOf(v) == size
+		same := placesOf(v) == places
 		if same {
 			tell()
 		}
@@ -103,16 +103,15 @@ func startSteps(f sio.Files, g wstate.Git, h sio.Hub) func() {
 	return func() { quiet(); stop() }
 }
 
-// sizeOf gives the process.size of a value of the settings, "" for none. The size is the project's: a value that only a
-// session has does not count.
-func sizeOf(v sio.Value) string {
+// placesOf gives the process.outputs of a value of the settings. It is the project's: a value that only a session has does
+// not count.
+func placesOf(v sio.Value) (set string) {
 	for _, m := range v.Messages {
-		if s, ok := m.(*msg.Settings); ok && s.Key == process.SizeKey && s.Source != "session" {
-			size, _ := s.Value.(string)
-			return size
+		if s, ok := m.(*msg.Settings); ok && s.Key == process.OutputsKey && s.Source != "session" {
+			set, _ = s.Value.(string)
 		}
 	}
-	return ""
+	return set
 }
 
 // modelSum is a digest of the model's files: their names and bytes, or why they cannot be read, so that a later good read

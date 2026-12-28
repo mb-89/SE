@@ -51,10 +51,10 @@ type Use struct {
 	DefHash     string         `json:"def_hash"`          // the expanded definition: out of date follows it (F43)
 	ResHash     string         `json:"res_hash"`          // the use's concrete values: whether they changed
 	Pos         Pos            `json:"pos"`
-	Model       *StepModel     `json:"model,omitempty"` // the step model of the board (PS1.3); nil for none
+	Model       *StepModel     `json:"model,omitempty"` // the step model (PS1.3); nil for none
 }
 
-// StepModel is the board's step model of a step (PS1.3 C3): each row as its lines.
+// StepModel is the step model of a step (PS1.3 C3): each row as its lines.
 type StepModel struct {
 	Suppliers []string `json:"suppliers"`
 	Inputs    []string `json:"inputs"`

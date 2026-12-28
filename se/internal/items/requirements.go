@@ -37,6 +37,9 @@ const (
 	KindDesign      = "design"
 )
 
+// draft is the state of a page that nobody works by yet: what it lists is no item, so nothing rests on it and no look is asked of it.
+const draft = "draft"
+
 const (
 	// IDText is the form of the ID of a requirement.
 	IDText = vc.IDText
@@ -79,8 +82,8 @@ func Requirements(p string, b []byte) []Requirement {
 	return slices.DeleteFunc(Definitions(p, b), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
 }
 
-// pageKind gives the kind of what a page or a section with the name lists; "" for none.
-func pageKind(name string) string {
+// PageKind gives the kind of what a page or a section with the name lists; "" for none.
+func PageKind(name string) string {
 	switch {
 	case reqPage.MatchString(name):
 		return KindRequirement
@@ -118,12 +121,15 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	var out []Requirement
 	first := 0 // the first line below the front matter
-	page := pageKind(p)
+	page := PageKind(p)
 	judges := matrix.Match(b)
 	if slices.ContainsFunc(needs, func(n string) bool { return p == n || strings.HasSuffix(n, "/") && strings.HasPrefix(p, n) }) {
 		page = KindRequirement
 	}
 	id, kind, state, title, on := itemHead(b)
+	if state == draft {
+		return nil
+	}
 	if id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {
 		}

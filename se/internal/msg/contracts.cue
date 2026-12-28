@@ -142,7 +142,7 @@ package msg
 	renamed_from?: [...#Text]        @go(RenamedFrom,type=[]string) // the old ids of a renamed step: it keeps their state (PS1.5)
 	guidance:     [...string]
 	tools:        [...string]
-	// model: the step model of the board (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
+	// model: the step model (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
 	model?:       {[string]: [...string]} @go(,type=map[string][]string)
 	texts?:       {[string]: #Text}       @go(,type=map[string]string)
 	parameters:   {...}
@@ -174,7 +174,12 @@ package msg
 	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
-	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
+	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
+	// words of one of them and why it holds here. No rule: it cannot be left out.
+	skip?:     [...#Text]    @go(,type=[]string)
+	if_any?:   bool          @go(IfAny,type=bool)   // its items answer those of names: with none there to answer, nothing is asked
+	person?:   [...#Text]    @go(,type=[]string)    // what the person decides here
+	open?:     [...#Text]    @go(,type=[]string)    // a question on the process itself that the person has not answered: SE shows it and asks for nothing
 	verdict?:  bool                                 // a report of findings, with its listed fixes and open points: the person gives the verdict on it (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
@@ -817,7 +822,7 @@ package msg
 #requests: "push/package": {
 	asks:     "request"
 	answers:  "verdict"
-	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the card's branch work/<id> merged with the remote's default branch, pushes work/<id> as it is, never the default branch, and names the hand-in (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
+	does:     "the agent's push (DEC-U10): in a project that se-flow manages, checks the branch that is checked out merged with the remote's default branch, pushes it as it is, never the default branch, and names the hand-in of a card's branch work/<id> (DEC26, DEC-U24, DEC-U75); in any other project, pushes the checked work to the default branch"
 	wait:     600 // the affected tests run before the push
 	assume: args: close({})
 	guarantee: #Verdict

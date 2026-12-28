@@ -1,12 +1,11 @@
-// Chapter 1, Vision and value propositions: the steps to the first gate (the board, PS1.3).
+// Chapter 1, Vision and value propositions: the steps to the first gate.
 // Gate preparation 1.10 and gate 1 come with the gate steps (PS5.1).
-// How to do each step (model) is in the words of the board: its method page and the page of the chapter. A line that the board
-// does not have says so. Suppliers and customers are worked out from the steps that name them.
+// Suppliers and customers are worked out from the steps that name them.
 package model
 
 uses: [=~"^1\\."]: tags: "chapter-1": true
 
-// What the gate of the chapter passes on. The gate preparation and the gate ask for each line.
+// What the gate of the chapter passes on, line by line. Gate preparation and the gate ask for each.
 passes: "1": [
 	"every step above has its outputs",
 	"the problem is agreed; it may stay unsolved here",
@@ -34,7 +33,7 @@ uses: {
 				"2. Write the world as it is once this exists: who does what in another way.",
 				"3. Name the goals. Name the two that conflict, and write the ruling: which one wins, and what a gain in it may cost.",
 				"4. Write the bet: what must be true for this to pay off, and where it does not. Name the result that would show that it failed.",
-				"5. Ask the person wherever you would guess. The vision is theirs.", // not on the board
+				"5. Ask the person wherever you would guess. The vision is theirs.",
 			]
 			outputs: [
 				"Vision: what is different, for whom",
@@ -90,7 +89,7 @@ uses: {
 			]
 			why: [
 				"The problem has to be named, with evidence, before anybody solves it.",
-				"A later chapter compares each candidate with today. With no picture of today, nothing can be better.", // not on the board
+				"A later chapter compares each candidate with today. With no picture of today, nothing can be better.",
 			]
 		}
 	}
@@ -125,7 +124,7 @@ uses: {
 				"The person: why it matters now",
 			]
 			why: [
-				"The gap is what the project is for. Everything that does not close it can go.", // not on the board
+				"The gap is what the project is for. Everything that does not close it can go.",
 			]
 		}
 	}
@@ -149,7 +148,7 @@ uses: {
 				"3. Outside: what exists, what is closest to us, and what its critics say.",
 				"4. Write each find with its link and the date you saw it.",
 				"5. Say what we take over and what we do in another way. Where something outside solves the problem, use it, or weigh it against building our own by benchmark.",
-				"6. Search also for what breaks the gap claim. When somebody has closed the gap already, go back to 1.3.", // not on the board
+				"6. Search also for what breaks the gap claim. When somebody has closed the gap already, go back to 1.3.",
 			]
 			outputs: [
 				"Found: what exists, each with its source",
@@ -167,9 +166,6 @@ uses: {
 			]
 			why: [
 				"A step that frames a solution starts from a live scan of what exists, our old systems included.",
-			]
-			skip: [
-				"Skip it only for a throwaway tool that nobody else will use, with that as the reason.", // not on the board
 			]
 		}
 	}
@@ -193,7 +189,7 @@ uses: {
 				"2. The measure has no number yet. It says what is counted and which way is better.",
 				"3. Class each value: expected (its lack annoys), more is better, or unasked delight. Size the effort to the class.",
 				"4. Add a measure only with a plausible case that it serves a goal.",
-				"5. Name for whom each value is. Take out a value that is for nobody.", // not on the board
+				"5. Name for whom each value is. Take out a value that is for nobody.",
 			]
 			outputs: [
 				"Value propositions V1, V2 and on: each with its Need and its Measure",
@@ -228,11 +224,11 @@ uses: {
 				"Failures of our own and of others",
 			]
 			process: [
-				"1. Ask what would sink the project. Look at each value, at each thing outside that we need, and at what went wrong before.", // not on the board
+				"1. Ask what would sink the project. Look at each value, at each thing outside that we need, and at what went wrong before.",
 				"2. For each failure, rate how often, how bad, and how late one would see it. Act on the highest.",
-				"3. Give each risk its Sign (what shows that it happens) and its Answer (what you do about it).", // not on the board
+				"3. Give each risk its Sign (what shows that it happens) and its Answer (what you do about it).",
 				"4. Put each risk into the RAID register, with its probability and its impact from 1 to 5, and where it comes from.",
-				"5. The command is se raid add risk, with --p and --i. With an impact of 4 or 5 it needs --tripwire: the Sign.", // not on the board
+				"5. The command is se raid add risk, with --p and --i. With an impact of 4 or 5 it needs --tripwire: the Sign.",
 			]
 			outputs: [
 				"Top risks K1, K2 and on: each with its Sign and its Answer",
@@ -249,7 +245,7 @@ uses: {
 				"The person: what they accept",
 			]
 			why: [
-				"A risk that is named early can still change the plan. Its sign tells you when it comes true.", // not on the board
+				"A risk that is named early can still change the plan. Its sign tells you when it comes true.",
 			]
 		}
 	}
@@ -271,7 +267,7 @@ uses: {
 				"1. Scope: what the first release has. Say what is delivered.",
 				"2. Non-goals: what it leaves out, and why.",
 				"3. Later, and must slot in: what comes afterwards and may not be blocked by what we build now.",
-				"4. Test each value against the scope. A value with nothing in scope that delivers it is a gap.", // not on the board
+				"4. Test each value against the scope. A value with nothing in scope that delivers it is a gap.",
 			]
 			outputs: [
 				"Scope",
@@ -286,8 +282,8 @@ uses: {
 				"The person: what is in and what is out",
 			]
 			why: [
-				"What is left out by choice does not come back as a surprise.", // not on the board
-				"Without the list, an agent fills the open space with things that nobody asked for.", // not on the board
+				"What is left out by choice does not come back as a surprise.",
+				"Without the list, an agent fills the open space with things that nobody asked for.",
 			]
 		}
 	}
@@ -308,7 +304,7 @@ uses: {
 				"1. Write the release as its users would read it: what they can do now, in their words.",
 				"2. Ask the questions of a hostile reader: why not the simple thing, why does it work this time, what proves it.",
 				"3. Answer each question with what is known. \"Not yet\" is an answer; say what would change it.",
-				"4. A question with no answer goes back to the step that owes it, or into the RAID register.", // not on the board
+				"4. A question with no answer goes back to the step that owes it, or into the RAID register.",
 			]
 			outputs: [
 				"Announcement",
@@ -324,9 +320,6 @@ uses: {
 			]
 			why: [
 				"Scope and non-goals are clear, and the pitch survives a hostile FAQ.",
-			]
-			skip: [
-				"Skip it when only the person uses the result and nobody has to be convinced, with that as the reason.", // not on the board
 			]
 		}
 	}
@@ -346,7 +339,7 @@ uses: {
 				"1. One paragraph: for whom, what it is, what it gives them, and why this way and no other.",
 				"2. Say what sets it apart from the closest thing that exists.",
 				"3. Give it to a reader with no context, and let them say it back. Change what they get wrong.",
-				"4. Leave out each word that praises.", // not on the board
+				"4. Leave out each word that praises.",
 			]
 			outputs: [
 				"Pitch",
@@ -361,7 +354,7 @@ uses: {
 				"The person: does it say what they mean?",
 			]
 			why: [
-				"What cannot be said in one paragraph is not clear yet.", // not on the board
+				"What cannot be said in one paragraph is not clear yet.",
 			]
 		}
 	}
