@@ -36,10 +36,10 @@ uses: {
 			process: [
 				"1. One story is one sitting, start to end. Write the want: as a who, I want what, so that why.",
 				"2. Write the steps the person takes, and beside each step what the system does in answer.",
-				"3. Write below what the story assumes.",
+				"3. Write below what the story assumes. Put each assumption into the RAID register.",
 				"4. Give each value a story step that delivers it, and name the value there.",
 				"5. Write use, not design: nothing about how it works inside.",
-				"6. Write the failures that the person will meet too, not only the good day.", // not on the board
+				"6. Write the failures that the person will meet too, not only the steps that work.", // not on the board
 			]
 			outputs: [
 				"Stories S1, S2 and on: who does what, step by step, and what they get",
@@ -74,8 +74,9 @@ uses: {
 			process: [
 				"1. Draw the system as one box. Put each person and each thing outside it around it.",
 				"2. Write on each line what crosses the border and which way.",
-				"3. Name the story that each outside box comes from. A box with no story goes, or a story is missing.",
-				"4. Do not open the box: nothing about the inside.",
+				"3. Name the story that each outside box comes from.",
+				"4. Take out a box that no story names, or write the story that is missing.", // not on the board
+				"5. Do not open the box: nothing about the inside.",
 			]
 			outputs: [
 				"Outside: each person, program and file",
@@ -87,10 +88,10 @@ uses: {
 				"4.1 Function structure: the boundary flows",
 			]
 			enablers: [
-				"A table is enough: box, what goes in, what comes out, story", // not on the board
+				"Two short tables: Outside (box, story) and Flows (what crosses, and which way)", // not on the board
 			]
 			why: [
-				"The context shows who and what the system touches. Each box outside becomes an interface that somebody has to build and test.",
+				"The context shows who and what the system touches. Chapter 3 writes one interface requirement for each box outside.",
 			]
 		}
 	}
@@ -111,11 +112,11 @@ uses: {
 				"1. A use case is a goal reached in one sitting, written once. Take the goal from the stories, and leave out their names and details.",
 				"2. Write the main path: the steps that work.",
 				"3. Write the variations, and what can go wrong and what then happens.",
-				"4. Name the stories it comes from, the outside boxes it touches and the assumptions it leans on.",
+				"4. Name the stories it comes from, the outside boxes it touches and the assumptions it relies on, by their IDs in the RAID register.",
 				"5. Check both ways: each story step is in a use case, and each outside box is touched by one.",
 			]
 			outputs: [
-				"Use cases UC1, UC2 and on: main path, variations, failures, stories, touched boxes",
+				"Use cases UC1, UC2 and on: each with Main path and Failures, its variations, stories and touched boxes",
 			]
 			customers: [
 				"3.1 Applicability matrix: the rows",

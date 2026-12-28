@@ -290,31 +290,70 @@ var named = regexp.MustCompile(`^(?:Step )?(\d+\.\d+)(?: ([^:]+))?(?:$|: )`)
 // Each step of chapters 1 to 3 says how it is done, as those of chapters 4 to 7 do; the kickoff has its goals alone. A step
 // that a line names is there, under that name.
 func TestChapters1to3SayHow(t *testing.T) {
+	m, fds := process.Installed(process.Full) // with what each output must hold
+	if len(fds) > 0 {
+		t.Fatal(fds)
+	}
 	names := map[string]string{}
-	for _, u := range chapters1to7(t) {
+	for _, u := range m.Uses() {
 		names[u.ID] = u.Name
 	}
 	seen := 0
-	for _, u := range chapters1to4(t) {
-		if u.ID[0] == '4' || strings.HasSuffix(u.ID, ".0") {
+	order := map[string]int{}
+	for i, u := range m.Uses() {
+		order[u.ID] = i
+	}
+	checked := 0
+	for _, u := range m.Uses() {
+		if u.ID[0] > '3' || u.Model == nil && (u.Kind == "gate" || strings.HasSuffix(u.ID, ".0") || slices.Contains(u.Tags, "gate-prep")) {
 			continue
 		}
 		if u.Model == nil {
 			t.Errorf("%s says nothing of how it is done", u.ID)
 			continue
 		}
-		for _, l := range slices.Concat(u.Model.Suppliers, u.Model.Customers) {
-			m := named.FindStringSubmatch(l)
-			if m == nil {
+		// the program refuses an output that lacks one of these, so the guidance names each
+		outputs, skip := strings.Join(u.Model.Outputs, "\n"), false
+		for _, h := range u.Holds {
+			var want []string
+			for _, x := range h.Sections {
+				want = append(want, x.Name)
+			}
+			if h.Items != nil {
+				want = append(want, h.Items.Prefix+"1")
+				for _, x := range h.Items.Labels {
+					want = append(want, x.Name)
+				}
+			}
+			checked += len(want)
+			for _, w := range want {
+				if !strings.Contains(outputs, w) {
+					t.Errorf("%s: its outputs do not name %q, which the program asks for", u.ID, w)
+				}
+			}
+			skip = skip || h.Skip
+		}
+		if skip != (len(u.Model.Skip) > 0) {
+			t.Errorf("%s: a line for a skip %v, and the program allows one %v", u.ID, len(u.Model.Skip) > 0, skip)
+		}
+		for i, l := range slices.Concat(u.Model.Suppliers, u.Model.Customers) {
+			at := named.FindStringSubmatch(l)
+			if at == nil {
 				continue
 			}
 			seen++
-			if name, ok := names[m[1]]; !ok || m[2] != "" && m[2] != name {
-				t.Errorf("%s names %q; step %s is %q", u.ID, l, m[1], name)
+			if name, ok := names[at[1]]; !ok || at[2] != "" && at[2] != name {
+				t.Errorf("%s names %q; step %s is %q", u.ID, l, at[1], name)
+			}
+			if supplier := i < len(u.Model.Suppliers); supplier != (order[at[1]] < order[u.ID]) {
+				t.Errorf("%s: %q is on the wrong side: a supplier comes before the step, a customer after it", u.ID, l)
 			}
 		}
 	}
-	if seen < 40 {
+	if checked < 32 {
+		t.Errorf("only %d parts of the outputs were compared", checked)
+	}
+	if seen < 60 {
 		t.Errorf("only %d lines name a step", seen)
 	}
 }

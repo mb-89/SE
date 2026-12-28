@@ -30,10 +30,10 @@ uses: {
 				"What people do today without it",
 			]
 			process: [
-				"1. Let the person talk. Write down the big idea in two sentences.",
+				"1. Let the person talk. Then write down the big idea in a few sentences.",
 				"2. Write the world as it is once this exists: who does what in another way.",
-				"3. Name the goals. Name the two that conflict, and write the ruling: which one wins, and by how much.",
-				"4. Write the bet: what must be true for this to pay off, where it does not pay off, and the result that would show it failed.",
+				"3. Name the goals. Name the two that conflict, and write the ruling: which one wins, and what a gain in it may cost.",
+				"4. Write the bet: what must be true for this to pay off, and where it does not. Name the result that would show that it failed.",
 				"5. Ask the person wherever you would guess. The vision is theirs.", // not on the board
 			]
 			outputs: [
@@ -106,12 +106,11 @@ uses: {
 			inputs: [
 				"Today",
 				"The vision",
-				"What changed in the world of late",
+				"What changed in the world recently",
 			]
 			process: [
 				"1. Write the gap claim in one or two sentences: what exists, and what none of it does.",
 				"2. Write why now: what makes this the time, and what was missing before.",
-				"3. Check the claim against 1.4 when that is done. A gap that somebody has closed already is no gap.", // not on the board
 			]
 			outputs: [
 				"Gap: what is missing between today and the vision",
@@ -149,8 +148,8 @@ uses: {
 				"2. Our own old systems: what worked, what was unclear, what failed and why.",
 				"3. Outside: what exists, what is closest to us, and what its critics say.",
 				"4. Write each find with its link and the date you saw it.",
-				"5. Say what we take over and what we do in another way. Where something outside solves the problem, use it, or weigh it against building our own.",
-				"6. Search for what breaks the gap claim, not only for what holds it up.", // not on the board
+				"5. Say what we take over and what we do in another way. Where something outside solves the problem, use it, or weigh it against building our own by benchmark.",
+				"6. Search also for what breaks the gap claim. When somebody has closed the gap already, go back to 1.3.", // not on the board
 			]
 			outputs: [
 				"Found: what exists, each with its source",
@@ -192,12 +191,12 @@ uses: {
 			process: [
 				"1. Write each value as need, answer and measure: what hurts, what we do about it, how we will see that it works.",
 				"2. The measure has no number yet. It says what is counted and which way is better.",
-				"3. Class each value: expected (its lack annoys), more is better, or unasked delight. Spend in that order.",
+				"3. Class each value: expected (its lack annoys), more is better, or unasked delight. Size the effort to the class.",
 				"4. Add a measure only with a plausible case that it serves a goal.",
-				"5. Name for whom each value is. A value for nobody goes.", // not on the board
+				"5. Name for whom each value is. Take out a value that is for nobody.", // not on the board
 			]
 			outputs: [
-				"Value propositions V1, V2 and on: each with its need and its measure",
+				"Value propositions V1, V2 and on: each with its Need and its Measure",
 			]
 			customers: [
 				"2.1 User stories: each value shows up in a story step",
@@ -225,23 +224,23 @@ uses: {
 				"The person: what they fear",
 			]
 			inputs: [
-				"Values, and what each of them leans on",
+				"Values, and what each of them needs",
 				"Failures of our own and of others",
 			]
 			process: [
 				"1. Ask what would sink the project. Look at each value, at each thing outside that we need, and at what went wrong before.", // not on the board
 				"2. For each failure, rate how often, how bad, and how late one would see it. Act on the highest.",
-				"3. Give each risk the sign that it comes true, and the answer.",
-				"4. Put each risk into the RAID register (se raid add), with its probability, its impact and where it comes from.",
+				"3. Give each risk its Sign (what shows that it happens) and its Answer (what you do about it).", // not on the board
+				"4. Put each risk into the RAID register, with its probability and its impact from 1 to 5, and where it comes from.",
+				"5. The command is se raid add risk, with --p and --i. With an impact of 4 or 5 it needs --tripwire: the Sign.", // not on the board
 			]
 			outputs: [
-				"Top risks K1, K2 and on: each with its sign and its answer",
+				"Top risks K1, K2 and on: each with its Sign and its Answer",
 				"The entries of the RAID register",
 			]
 			customers: [
 				"1.7 Scope and non-goals: what we leave out for now",
 				"4.2 Decision criteria: impact and probability",
-				"5.2 Spikes (optional): what to try first",
 				"The retro: the risks that came true",
 			]
 			enablers: [
