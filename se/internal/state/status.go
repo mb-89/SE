@@ -35,7 +35,7 @@ type Status struct {
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
-	HandIn    []string            // the gates whose report is ready for the person
+	HandIn    []string            // the gates whose report is ready for the person, and the steps that ask for their word
 	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
 	Blessed   map[string]wstate.Bless
 	Gate      map[string]string // the state of each gate

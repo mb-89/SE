@@ -20,16 +20,26 @@ import (
 
 // gateAsk is the question of a gate: its number, which begins with the chapter, so that no two gates of a project share one, and the mark
 // of the evidence.
-type gateAsk struct{ id, chapter, number, mark string }
+type gateAsk struct {
+	id, chapter, number, mark string
+	step                      bool // a step inside a chapter, not its gate
+}
 
 func askOf(s state.Step, evidence string) gateAsk {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(s.ID + "\n" + evidence))
-	return gateAsk{s.ID, chapterName(s), chapterOf(s) + strconv.Itoa(10+int(h.Sum32()%90)), fmt.Sprintf("%08x", h.Sum32())}
+	chapter := chapterOf(s)
+	if chapter == "" {
+		chapter, _, _ = strings.Cut(s.ID, ".")
+	}
+	return gateAsk{s.ID, chapterName(s), chapter + strconv.Itoa(10+int(h.Sum32()%90)), fmt.Sprintf("%08x", h.Sum32()), !s.Gate}
 }
 
 // line is the end of the text for the chat.
 func (q gateAsk) line() string {
+	if q.step {
+		return fmt.Sprintf("Is it right as it stands (text %s)? Then type: yes %s. Else say what you want instead.", q.mark, q.number)
+	}
 	return fmt.Sprintf("To pass %s (text %s), type: yes %s. That is your yes to this text and to nothing else.", q.chapter, q.mark, q.number)
 }
 
@@ -39,6 +49,14 @@ var (
 	// mayTakeBack is in each message that could take a yes back. In doubt the gate stays open.
 	mayTakeBack = regexp.MustCompile(`(?i)\b(?:no|not|don'?t|never|wait|stop|hold|halt|undo|back|but|nein|nicht|kein\w*|warte|doch|aber|zur\x{fc}ck)\b`)
 )
+
+// what names what the question is on.
+func (q gateAsk) what() string {
+	if q.step {
+		return q.id
+	}
+	return "the gate"
+}
 
 // answers says whether the text is a yes with this number, alone or beside those of other gates.
 func (q gateAsk) answers(text string) bool {
@@ -90,7 +108,7 @@ func chatYes(x sio.IO, opening string, q gateAsk) (ok bool, doubt string) {
 		}
 	}
 	if !asked && unasked {
-		doubt = "they typed yes " + q.number + ", and no message of yours in this chat has the text of the gate, from its first sentence to the line with the number at its end; send it word for word, and they answer once more"
+		doubt = "they typed yes " + q.number + ", and no message of yours in this chat has the text of " + q.what() + ", from its first sentence to the line with the number at its end; send it word for word, and they answer once more"
 	}
 	return ok, doubt
 }

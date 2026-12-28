@@ -148,7 +148,7 @@ func committed(x sio.IO, s state.Step) bool {
 func changedOf(st state.Status, s state.Step, model []state.Step) []string {
 	var out []string
 	for _, m := range state.ChapterSteps(model, s) {
-		if !st.Is(m.ID, "green") && !m.Repeatable {
+		if !st.Is(m.ID, "green") && !m.Repeatable && !slices.Contains(st.HandIn, m.ID) {
 			out = append(out, m.ID)
 		}
 	}
