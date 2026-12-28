@@ -2,6 +2,7 @@ package install
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"strings"
 	"testing"
@@ -21,7 +22,7 @@ import (
 // machine is a Linux machine with apt, the harness claude and the default release source.
 func machine(t *testing.T) (sio.IO, *osdoor.Fake) {
 	t.Helper()
-	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w"})
+	fs := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Install: "/h/.se", Home: "/h", Repo: "/w", Clone: "/c"})
 	p := programs.NewFake()
 	p.TeachProgram("claude", func([]string, string) sio.Result { return sio.Result{} })
 	o := osdoor.NewFake("linux")
@@ -76,6 +77,83 @@ func TestRepair(t *testing.T) {
 		t.Errorf("repair of a sound installation: %+v", a)
 	}
 	// A changed plugin file: TestRepairWritesThePluginAgain (plugin_test.go).
+}
+
+// The clone whose RUNME.cmd runs may lie anywhere, also outside the home folder: the setup reads its side tools there and
+// writes nothing into it.
+func TestSideToolsOfACloneOutsideTheHomeFolder(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"here": "/src/se"}
+	tree := files.NewFake(files.Rules{Install: "/h/.se", Home: "/h", Temp: "/tmp", Clone: "/src/se"})
+	x.Files = tree
+	if err := tree.Seed("/src/se/tools/listener/go.mod", []byte("module listener\n")); err != nil {
+		t.Fatal(err)
+	}
+	run(x, "", "install")
+	if _, err := x.Files.Read("/h/.se/tools/listener/go.mod"); err != nil {
+		t.Errorf("the installed tool: %v", err)
+	}
+	if err := x.Files.Write("/src/se/tools/listener/go.mod", nil, files.Installer); err == nil {
+		t.Error("the setup may write into the clone")
+	}
+}
+
+// TL1.1 L3: the installation holds the source of the side tools, so that se tool works from any folder. A file that a tool
+// has no more goes at the next install, a repair brings a lost one back, and a removal leaves none.
+func TestSideToolsAreInstalled(t *testing.T) {
+	x, _ := machine(t)
+	x.Env = map[string]string{"here": "/h/src/se"}
+	tree := x.Files.(*files.Fake)
+	for p, text := range map[string]string{"listener/go.mod": "module listener\n", "listener/main.go": "package main\n", "listener/sub/a.go": "package sub\n", "script.sh": "no tool\n"} {
+		if err := tree.Seed("/h/src/se/tools/"+p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	there := func(p string) bool { _, err := x.Files.Read("/h/.se/tools/" + p); return err == nil }
+	run(x, "", "install")
+	if !there("listener/go.mod") || !there("listener/sub/a.go") || there("script.sh") {
+		t.Fatalf("the installed tools: %v", tree.Snapshot())
+	}
+	if err := errors.Join(tree.Remove("/h/.se/tools/listener/main.go", files.Installer)); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := run(x, "", "repair"); !strings.Contains(a.Result, "tools/listener/main.go") || !there("listener/main.go") {
+		t.Errorf("the repair: %+v", a)
+	}
+	tree.Delete("/h/src/se/tools/listener/sub/a.go")
+	if err := tree.Seed("/h/src/se/tools/listener/main.go", []byte("package main // new\n")); err != nil {
+		t.Fatal(err)
+	}
+	run(x, "", "install")
+	if b, _ := x.Files.Read("/h/.se/tools/listener/main.go"); string(b) != "package main // new\n" || there("listener/sub/a.go") {
+		t.Errorf("after the next install: %q; the old file is there: %v", b, there("listener/sub/a.go"))
+	}
+	tree.Delete("/h/src/se/tools/listener/main.go") // and when nothing else changed
+	if a, _ := run(x, "", "upgrade"); there("listener/main.go") || !strings.Contains(a.Result, "tools/listener/main.go") || !there("listener/go.mod") {
+		t.Errorf("the old file alone: %+v; it is there: %v", a, there("listener/main.go"))
+	}
+	if a, _ := run(x, "", "upgrade"); strings.Contains(a.Result, "another build") {
+		t.Errorf("the install after it replaces something again: %+v", a)
+	}
+	for _, here := range []string{"", "/elsewhere"} { // an install that knows no clone, or cannot read it, keeps the tools
+		x.Env["here"] = here
+		if a, _ := run(x, "", "upgrade"); a.Kind != cli.Done || !there("listener/go.mod") {
+			t.Errorf("an install from %q: %+v; the tools are there: %v", here, a, there("listener/go.mod"))
+		}
+	}
+	x.Env["here"] = "" // and so does an upgrade to another release with no clone
+	x.Releases = releases.NewFake([]string{releases.This, "99.0.0"}, nil)
+	if a, _ := run(x, "", "upgrade"); a.Kind != cli.Done || !there("listener/go.mod") {
+		t.Errorf("another release with no clone: %+v; the tools are there: %v", a, there("listener/go.mod"))
+	}
+	if l, err := readLock(x); err != nil || l.SE != "99.0.0" {
+		t.Errorf("the release: %s %v", l.SE, err)
+	}
+	x.Env["here"] = "/h/src/se"
+	run(x, "", "remove", "--yes")
+	if there("listener/go.mod") || there("listener/main.go") {
+		t.Error("a removal leaves the tools")
+	}
 }
 
 // A package that was on the machine before SE stays on it at a removal of the component (F17).

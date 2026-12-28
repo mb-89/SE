@@ -20,6 +20,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	side "se/internal/tools"
 )
 
 // offer is one thing that SE offers: a command of the shell, a tool of the agent, or a skill (/se:<name>).
@@ -117,7 +118,8 @@ func TestOffersAnswer(t *testing.T) {
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")
-	x.Files, x.VCS, x.Programs = tree, g, programs.NewFake()
+	x.Files, x.VCS = tree, g
+	withSideTool(t, &x)
 	run := func(stdin string, words ...string) string {
 		var out, errs strings.Builder
 		app.Run(words, strings.NewReader(stdin), &out, &errs, x)
@@ -159,9 +161,37 @@ func TestOffersAnswer(t *testing.T) {
 	}
 }
 
+// sideTool is the tool of SE's copy that the manifests offer.
+const sideTool = "call-listener"
+
+// withSideTool gives x a copy of SE with the source of the side tool, and programs that build it and answer for it.
+func withSideTool(t *testing.T, x *sio.IO) {
+	t.Helper()
+	src := files.NewFake(files.Rules{Owners: files.Owners{side.Cache: side.Owner}})
+	if err := src.Seed("tools/"+sideTool+"/go.mod", []byte("module "+sideTool+"\n")); err != nil {
+		t.Fatal(err)
+	}
+	x.Copy = t.TempDir()
+	p := programs.NewFake()
+	p.Tools = filepath.Join(x.Copy, filepath.FromSlash(side.Cache))
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if slices.Contains(args, "env") {
+			return sio.Result{Stdout: "go1.27.0\nlinux\namd64\n"}
+		}
+		return sio.Result{}
+	})
+	p.TeachTool(sideTool, func(args []string, _ string) sio.Result {
+		return sio.Result{Stdout: "got " + strings.Join(args, " ") + "\n"}
+	})
+	x.Programs, x.CopyFiles = p, src
+}
+
 // The same of the built program with a daemon that it started: here every request has its answerer (SE_REAL=1).
 func TestRealOffersAnswer(t *testing.T) {
 	d := startWorld(t)
+	if err := os.CopyFS(filepath.Join(filepath.Dir(d.bin), "tools", sideTool), os.DirFS("../../../tools/"+sideTool)); err != nil {
+		t.Fatal(err) // the copy of SE is the folder above that of the program
+	}
 	d.commit(t)
 	free, port := listen(t)
 	free.Close()

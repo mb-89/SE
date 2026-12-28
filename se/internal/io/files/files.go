@@ -68,6 +68,7 @@ type Rules struct {
 	Seen    []string // absolute paths of folders outside all of these that are only read; no other area is lost to them
 	Home    string   // absolute path of the person's home folder, where E1 writes the harness files (C23); "" for none
 	Temp    string   // absolute path of the temp folder; "" for none
+	Clone   string   // absolute path of the copy of SE whose RUNME.cmd runs: where no other area is, it is only read; "" for none
 	Repo    string   // absolute path of the repository: an absolute path in it is a path of the repository
 	// NoRepo is a caller in no repository, such as the daemon for a call from a plain folder: a relative path is then
 	// refused, and never read as a path of the folder that this process runs in.
@@ -88,6 +89,7 @@ const (
 	temp
 	home
 	seen
+	clone
 )
 
 // where cleans p and says which area it is in. A relative path is in the repository, and so is an absolute path
@@ -132,6 +134,9 @@ func (r Rules) where(p string) (string, area, error) {
 		if _, ok := r.under(q, d); ok {
 			return q, seen, nil
 		}
+	}
+	if _, ok := r.under(q, r.Clone); ok {
+		return q, clone, nil
 	}
 	return "", 0, out
 }
@@ -246,6 +251,8 @@ func (r Rules) canWrite(p, by string) (string, error) {
 		if by != Installer {
 			return "", &sio.Refused{Msg: fmt.Sprintf("%s is in the installation; only %s writes there", p, Installer)}
 		}
+	case clone:
+		return "", &sio.Refused{Msg: p + " is in the copy of SE that installs; SE only reads it"}
 	case repo:
 		if o := r.Owners.Owner(q); o != by {
 			if o == "" {
