@@ -857,11 +857,29 @@ func (r *Real) DefaultBranch() (string, string, error) {
 	} else {
 		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
-	remote := c.get("branch." + branch + ".remote")
-	if rs := c.remotes(); remote == "" && len(rs) == 1 {
-		remote = rs[0]
+	rs := c.remotes()
+	now := ""
+	if len(rs) > 1 {
+		now, _ = r.Branch() // no branch is checked out: none is followed
 	}
-	return branch, remote, nil
+	return branch, theRemote(rs, c.get("branch."+branch+".remote"), c.get("branch."+now+".remote")), nil
+}
+
+// theRemote gives the remote that counts among names: the first that a branch follows, else the only one, else origin; "" when
+// there is none, or none of several says that it is the one. A branch that follows one here ("." for Git) follows no remote.
+func theRemote(names []string, followed ...string) string {
+	for _, f := range followed {
+		if f != "" && f != "." {
+			return f
+		}
+	}
+	switch {
+	case len(names) == 1:
+		return names[0]
+	case slices.Contains(names, "origin"):
+		return "origin"
+	}
+	return ""
 }
 
 // New: see sio.VersionControl.

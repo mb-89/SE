@@ -84,6 +84,7 @@ How you use SE:
   Either is the whole push: it checks, pushes, and says what the remote holds and what is left. Send it alone, and tell the
   person its answer. No `git` or `echo` belongs in that call or after it.
   In a project that se-flow manages it pushes the branch of the card, `work/<id>`, and its answer names the hand-in.
+  Another branch goes too, with a warning that no card names it.
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.

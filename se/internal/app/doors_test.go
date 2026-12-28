@@ -195,9 +195,10 @@ func TestFlowDoors(t *testing.T) {
 		}},
 		{door: "se push on a branch of no card", do: func(t *testing.T, p flowProject) {
 			p.git("checkout", "-qb", "side")
-			push(2, "you are on side", "git switch -c work/<id>")(t, p)
-			if at := p.at("side"); at != "" {
-				t.Errorf("side is on the remote: %s", at)
+			main := p.at("main")
+			push(0, "to side", "no card names the branch side")(t, p)
+			if at := p.at("side"); at == "" || p.at("main") != main {
+				t.Errorf("side is on the remote: %q; main moved: %t", at, p.at("main") != main)
 			}
 		}},
 		{door: "se push on a branch from before the flow", do: func(t *testing.T, p flowProject) {
