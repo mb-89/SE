@@ -1,0 +1,8 @@
+[
+  {"fault": "no reason for now",
+   "patch": [{"op": "remove", "path": "/why_now"}],
+   "errors": [{"path": "/why_now", "rule": "doc-103", "says": ""}]},
+  {"fault": "a placeholder that is still there",
+   "patch": [{"op": "replace", "path": "/gap", "value": "<what is missing>"}],
+   "errors": [{"path": "/gap", "rule": "doc-101", "says": ""}]}
+]
