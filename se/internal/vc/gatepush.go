@@ -64,8 +64,8 @@ func PushGate(g sio.VersionControl, gate string) Pushed {
 		p.Finding = finding(gate, RuleMoved, remote+"/"+branch+" moved during the push; it is at "+moved.Now, pull)
 		return p
 	default:
-		p.Finding = finding(gate, RuleRefused, remote+" refused the push of "+branch+": "+firstLine(err),
-			"fix what the remote names, then push it with git push "+remote+" "+branch)
+		p.Finding = finding(gate, RuleRefused, "the push of "+branch+" to "+remote+" was refused: "+firstLine(err),
+			"fix what it names, then push it with git push "+remote+" "+branch)
 		return p
 	}
 	if c, err := g.Head("refs/heads/" + branch); err == nil {

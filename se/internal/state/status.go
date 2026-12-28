@@ -12,6 +12,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -81,7 +82,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 			}
 		}
 	}
-	st.Local = unpushed(x)
+	st.Local = unpushed(x) + gateHere(x, st)
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
@@ -120,6 +121,30 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 		return false, err
 	}
 	return wstate.Holds(g, c.ID, workStep(s))
+}
+
+// gateHere names the last gate that the person passed on this machine and that the remote does not have, for a new machine would begin before it (F4.b).
+// "" where an issue carries the yes, for its merge is on the remote already, and with no remote.
+func gateHere(x sio.IO, st Status) string {
+	remotes, err := x.VCS.Remotes()
+	to, _ := Target(x, "")
+	if err != nil || to.Remote == "" || wstate.NoIssue(x.Files, remotes) == "" {
+		return ""
+	}
+	for _, s := range slices.Backward(st.Model) {
+		b, ok := st.Blessed[s.ID]
+		if !ok || !s.Gate {
+			continue
+		}
+		if left, err := x.VCS.Unpushed("refs/remotes/"+to.Remote+"/"+to.Branch, b.Commit); err == nil && len(left) == 0 {
+			return "" // it is in the branch that work lands in
+		}
+		if f := vc.GateFinding(x.VCS, s.ID, b.Commit); f != nil {
+			return "\n" + f.Cause + "; remedy: " + f.Remedy
+		}
+		return ""
+	}
+	return ""
 }
 
 // unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has. Of a pushed work
