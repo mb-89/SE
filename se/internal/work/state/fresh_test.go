@@ -41,3 +41,38 @@ func TestSomebodyWithAFreshContextDidIt(t *testing.T) {
 		t.Errorf("SE does not say that somebody fresh has to do it: %s", got)
 	}
 }
+
+// serves: F61.i
+// Below a heading that several options must fill, none is an answer only while the project has one of them. SE counts them in the project's files.
+func TestNoneWhereSeveralThingsAre(t *testing.T) {
+	hold := []msg.Hold{{In: "m/", Sections: []msg.Named{{Name: "Losing options", Says: "each with its reason", None: true, NoneIf: &msg.HoldRef{Prefix: "O", From: "s/"}}}}}
+	for options, want := range map[string]string{
+		"- O1: a lamp\n":               "",
+		"No option yet.\n":             "",
+		"- O1: a lamp\n- O2: a bell\n": `m/ says none below "Losing options", and s/ has O1, O2: each with its reason`,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("s/s.md", []byte(options))
+		_ = f.Seed("m/m.md", []byte("## Losing options\n\nNone.\n"))
+		if got, err := Missing(hold, f); err != nil || strings.Join(got, "; ") != want {
+			t.Errorf("%q: %q, %v; want %q", options, got, err, want)
+		}
+		_ = f.Seed("m/m.md", []byte("## Losing options\n\nThe bell loses, as it wakes the house.\n"))
+		if got, err := Missing(hold, f); err != nil || len(got) > 0 {
+			t.Errorf("%q with an answer: %q, %v", options, got, err)
+		}
+	}
+}
+
+// serves: F61.i
+// A flow has a name and a type, so one word says too little; two short ones are enough, and an ID is one of them.
+func TestTwoThingsInOneField(t *testing.T) {
+	hold := []msg.Hold{{In: "f/", Items: &msg.HoldItems{Prefix: "FN", Says: "each function", Labels: []msg.Named{{Name: "In", Says: "the flow and its type", Two: true}}}}}
+	for in, ok := range map[string]bool{"request (text)": true, "L1, text": true, "text": false, "L1": false, "": false} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("f/f.md", []byte("- FN1: it reads the request of the cook. In: "+in+"\n"))
+		if got, err := Missing(hold, f); err != nil || (len(got) == 0) != ok {
+			t.Errorf("In: %q: %q, %v; want it taken: %v", in, got, err, ok)
+		}
+	}
+}

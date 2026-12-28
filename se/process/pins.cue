@@ -5,7 +5,7 @@ package model
 pins: {
 	"1.0": {
 		"a measure needs a case": "aeb6752d0281"
-		"cynefin": "5d35a3f2c09e"
+		"cynefin": "5d435f339f11"
 		"detail before adding": "d47821139091"
 		"each chapter answers its own question": "cf261895bae2"
 		"kickoff": "27b3cd97ddfc"
@@ -16,11 +16,11 @@ pins: {
 		"words and ids": "958951367739"
 	}
 	"1.1": {
-		"function analysis and ideality": "a0924e763946"
+		"function analysis and ideality": "51b511f1fb2e"
 	}
 	"1.2": {
-		"function analysis and ideality": "a0924e763946"
-		"rca on an a3": "f13dfe01288a"
+		"function analysis and ideality": "51b511f1fb2e"
+		"rca on an a3": "06e9ffd1aa4e"
 	}
 	"1.4": {
 		"existing solutions are alternatives": "cc908e20d7d3"
@@ -29,13 +29,13 @@ pins: {
 	}
 	"1.5": {
 		"a measure needs a case": "aeb6752d0281"
-		"kano": "361fe2189b3b"
+		"kano": "2de51997570b"
 	}
 	"1.6": {
-		"fmea": "cdba44d3bf53"
-		"prioritization": "dca632d4a616"
+		"fmea": "c31ababf6d2e"
+		"prioritization": "59bb97cb77b5"
 		"raid register": "8c1bb43657a3"
-		"technical debt": "19004f3cb05d"
+		"technical debt": "31b27de4edd3"
 	}
 	"1.10": {
 		"gate preparation": "f04b97d03bde"
@@ -54,7 +54,7 @@ pins: {
 	}
 	"2.0": {
 		"a measure needs a case": "aeb6752d0281"
-		"cynefin": "5d35a3f2c09e"
+		"cynefin": "5d435f339f11"
 		"detail before adding": "d47821139091"
 		"each chapter answers its own question": "cf261895bae2"
 		"kickoff": "27b3cd97ddfc"
@@ -90,7 +90,7 @@ pins: {
 	}
 	"3.0": {
 		"a measure needs a case": "aeb6752d0281"
-		"cynefin": "5d35a3f2c09e"
+		"cynefin": "5d435f339f11"
 		"detail before adding": "d47821139091"
 		"each chapter answers its own question": "cf261895bae2"
 		"kickoff": "27b3cd97ddfc"
@@ -102,38 +102,38 @@ pins: {
 	}
 	"3.1": {
 		"applicability matrix": "b05e0ad26e51"
-		"fmea": "cdba44d3bf53"
+		"fmea": "c31ababf6d2e"
 		"iso 25010 qualities": "5790f60a8c9c"
 	}
 	"3.2": {
 		"a measure needs a case": "aeb6752d0281"
 		"detail before adding": "d47821139091"
-		"ieee 29148 checklist": "2783f115319f"
+		"ieee 29148 checklist": "336c957921b4"
 		"interface requirements": "e2d7b726be2c"
-		"prioritization": "dca632d4a616"
+		"prioritization": "59bb97cb77b5"
 		"requirement record": "ece117391d99"
 		"requirement template": "2bbb61371c99"
-		"requirements pyramid": "fd9c98b0bed3"
+		"requirements pyramid": "a9a65fd58349"
 	}
 	"3.3": {
 		"a measure needs a case": "aeb6752d0281"
 		"detail before adding": "d47821139091"
 		"iso 25010 qualities": "5790f60a8c9c"
-		"planguage": "3e36e4f0e9ef"
-		"quality-attribute scenario": "d48d59080fa1"
+		"planguage": "d1ef234d74a5"
+		"quality-attribute scenario": "4ceea00f40bc"
 		"requirement record": "ece117391d99"
 		"requirement template": "2bbb61371c99"
 		"timing budgets": "e8fff57c90f1"
-		"utility tree": "621777df629d"
+		"utility tree": "bb53b9b7a8cc"
 	}
 	"3.4": {
-		"prioritization": "dca632d4a616"
+		"prioritization": "59bb97cb77b5"
 		"raid register": "8c1bb43657a3"
-		"technical debt": "19004f3cb05d"
+		"technical debt": "31b27de4edd3"
 	}
 	"3.5": {
 		"gate preparation": "f04b97d03bde"
-		"ieee 29148 checklist": "2783f115319f"
+		"ieee 29148 checklist": "336c957921b4"
 	}
 	"gate-3": {
 		"how the rounds run": "3f4bb9462249"
@@ -149,38 +149,38 @@ pins: {
 	}
 	"4.0": {
 		"a measure needs a case": "aeb6752d0281"
-		"architecture content spine": "7896aeef0db2"
-		"cynefin": "5d35a3f2c09e"
-		"decision model": "8536b9843c07"
+		"architecture content spine": "73191721e66e"
+		"cynefin": "5d435f339f11"
+		"decision model": "ec2bfde9dc39"
 		"detail before adding": "d47821139091"
-		"dsm and dmm": "9d9830ac9215"
+		"dsm and dmm": "b32117920cc7"
 		"each chapter answers its own question": "cf261895bae2"
-		"frame": "a3b901370083"
-		"function tree and element tree": "d9747198217c"
-		"governance rules": "831b681264e0"
+		"frame": "a71949f12706"
+		"function tree and element tree": "23d194086196"
+		"governance rules": "7e614ca6391c"
 		"kickoff": "27b3cd97ddfc"
-		"morphological analysis": "4e61a2baf2f2"
+		"morphological analysis": "be2dbaba8132"
 		"no forward assertions": "8a9b8efb9029"
 		"one point of truth": "32bcc842fcfb"
 		"rules pull their weight": "a2924db5c385"
 		"traces point to what is consumed": "65835ebadf2d"
-		"views and arc42": "8f443eb21f80"
+		"views and arc42": "404d9cff1203"
 		"words and ids": "958951367739"
 	}
 	"4.1": {
 		"clustering a structure": "13622ba17710"
 		"function structure": "1f2d0ab0abca"
 		"scoring a structure": "94c2593b10bc"
-		"utility tree": "621777df629d"
+		"utility tree": "bb53b9b7a8cc"
 	}
 	"4.2": {
 		"decision criterion": "dc6d0fff3c51"
-		"decision model": "8536b9843c07"
-		"prioritization": "dca632d4a616"
+		"decision model": "ec2bfde9dc39"
+		"prioritization": "59bb97cb77b5"
 	}
 	"4.4": {
 		"function structure": "1f2d0ab0abca"
-		"morphological analysis": "4e61a2baf2f2"
+		"morphological analysis": "be2dbaba8132"
 	}
 	"4.5": {
 		"gate preparation": "f04b97d03bde"
@@ -196,13 +196,13 @@ pins: {
 		"round 7": "2bef60987d9c"
 		"round 8": "c94a1032d5ce"
 		"the review of a late change": "a668632c83bd"
-		"gate 4": "3c9bbf8648f4"
+		"gate 4": "b6eb475276b4"
 	}
 	"5.0": {
 		"a measure needs a case": "aeb6752d0281"
-		"cynefin": "5d35a3f2c09e"
-		"decision model": "8536b9843c07"
-		"design for testability": "262cbd392236"
+		"cynefin": "5d435f339f11"
+		"decision model": "ec2bfde9dc39"
+		"design for testability": "2387e2475ad7"
 		"detail before adding": "d47821139091"
 		"each chapter answers its own question": "cf261895bae2"
 		"kickoff": "27b3cd97ddfc"
@@ -220,7 +220,7 @@ pins: {
 	}
 	"5.5": {
 		"clustering a structure": "13622ba17710"
-		"dsm and dmm": "9d9830ac9215"
+		"dsm and dmm": "b32117920cc7"
 		"function structure": "1f2d0ab0abca"
 		"scoring a structure": "94c2593b10bc"
 		"trace view": "91260594cf47"
@@ -245,15 +245,15 @@ pins: {
 	}
 	"6.0": {
 		"a measure needs a case": "aeb6752d0281"
-		"cynefin": "5d35a3f2c09e"
+		"cynefin": "5d435f339f11"
 		"detail before adding": "d47821139091"
 		"each chapter answers its own question": "cf261895bae2"
 		"kickoff": "27b3cd97ddfc"
 		"no forward assertions": "8a9b8efb9029"
 		"one point of truth": "32bcc842fcfb"
-		"risk-based testing": "2ec6225567d0"
+		"risk-based testing": "afb621b82089"
 		"rules pull their weight": "a2924db5c385"
-		"test design": "87265f93e9f2"
+		"test design": "16d0604f41b9"
 		"traces point to what is consumed": "65835ebadf2d"
 		"words and ids": "958951367739"
 	}
@@ -264,7 +264,7 @@ pins: {
 		"interface requirements": "e2d7b726be2c"
 	}
 	"6.7": {
-		"walking skeleton": "6119de340aa6"
+		"walking skeleton": "bf0275c1b873"
 	}
 	"6.9": {
 		"gate preparation": "f04b97d03bde"
@@ -283,19 +283,19 @@ pins: {
 	}
 	"7.0": {
 		"a measure needs a case": "aeb6752d0281"
-		"architecture review": "a73f5d0034ac"
-		"cynefin": "5d35a3f2c09e"
+		"architecture review": "666b8349705d"
+		"cynefin": "5d435f339f11"
 		"detail before adding": "d47821139091"
-		"dsm and dmm": "9d9830ac9215"
+		"dsm and dmm": "b32117920cc7"
 		"each chapter answers its own question": "cf261895bae2"
 		"kickoff": "27b3cd97ddfc"
 		"no forward assertions": "8a9b8efb9029"
 		"one point of truth": "32bcc842fcfb"
 		"rules pull their weight": "a2924db5c385"
-		"technical debt": "19004f3cb05d"
+		"technical debt": "31b27de4edd3"
 		"trace view": "91260594cf47"
 		"traces point to what is consumed": "65835ebadf2d"
-		"walking skeleton": "6119de340aa6"
+		"walking skeleton": "bf0275c1b873"
 		"words and ids": "958951367739"
 	}
 	"7.5": {

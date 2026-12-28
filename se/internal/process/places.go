@@ -197,6 +197,14 @@ func (m *Model) place(set string) (out []msg.Finding) {
 				i.Order = at(i.Order)
 				h.Files = &i
 			}
+			h.Sections = slices.Clone(h.Sections)
+			for k, s := range h.Sections {
+				if s.NoneIf != nil {
+					r := *s.NoneIf
+					r.From = put(r.From)
+					h.Sections[k].NoneIf = &r
+				}
+			}
 			h.Titles = slices.Clone(h.Titles)
 			for k := range h.Titles {
 				h.Titles[k].From, h.Titles[k].Also = put(h.Titles[k].From), put(h.Titles[k].Also)

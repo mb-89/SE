@@ -54,7 +54,7 @@ uses: {
 				"Chapter 3: the gaps",
 			]
 			enablers: [
-				"Method card: Function structure (Methods page)",
+				"Method card: Function structure",
 				"Tools: DSM derivation and clustering",
 				"Validators: flow closure, matching types, output differs from input, every F requirement has a function",
 				"The person, for the clusters",
@@ -103,7 +103,7 @@ uses: {
 				"5.3 Combination search: what \"better\" means",
 			]
 			enablers: [
-				"Method cards: Decision model, Prioritization (Methods page)",
+				"Method cards: Decision model, Prioritization",
 				"Comparison tool: asks only the pairs not yet implied (10 to 26 questions for 11 criteria), computes the order, flags cycles",
 				"The person, for every judgment",
 			]
