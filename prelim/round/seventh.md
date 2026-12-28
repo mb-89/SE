@@ -149,7 +149,7 @@ The list for the moment when the yes to #3029 is there and its build is in `main
 
 **How it was checked.** Each text beside this page went through the check of both flow tools against the text on GitHub (`check --was`). The new tool (7791d3b) takes all of them. "Needs #3029" means that today's tool refuses the text, because an old point moved to "For the builder".
 
-**The first piece after #3029** is a newer copy of the flow tool in SE: se-flow's `main` at `f0cd592` or later. In `7791d3b`, which #3029 brings, a session can change which commit a yes stands for, also for an ordinary issue, and can write a yes to a result as if the tool had given it. So bring the copy in before a yes to another result is merged. The text of #3029 stays as it is. It needs its own issue; none is written yet (part 5).
+**The first piece after #3029** is a newer copy of the flow tool in SE: `prelim/sweep/new-flow-copy.md`, se-flow's `main` at `40989ad` or later. In `7791d3b`, which #3029 brings, a session can change which commit a yes stands for, also for an ordinary issue, and can write a yes to a result as if the tool had given it. So bring the copy in before a yes to another result is merged. The text of #3029 stays as it is. The text is written and not filed (part 5). It needs two yeses.
 
 **Three rules for the order:**
 
@@ -257,7 +257,7 @@ Do not start a worker for these, and claim those of the gates until #2516 has it
 | `prelim/sweep/new-BM1.4.md` | the benchmark with the hub off (F55.e) | #2632 closes |
 | `prelim/whose-yes/design.md` in se-flow, `provisional/whose-yes` at `6c3b6e9` | a yes of a session is no press of the person (OP5 of #2516) | the build of #2516; its number goes into the links there |
 | `prelim/sweep/new-settings-put-back.md` | a safer way to put a changed settings file back (CH6 of #3030) | #3030 closes |
-| none yet | a newer copy of the flow tool in SE, `f0cd592` or later | the merge of a yes to another result |
+| `prelim/sweep/new-flow-copy.md` | a newer copy of the flow tool in SE, `40989ad` or later; after #3029 | the merge of a yes to another result |
 | none yet, for se-flow | an issue that only asks | #2572 |
 | none yet, for se-flow | a project adds its own text to a role (OP2 of #2819) | nothing waits for it |
 | none yet | nothing red gets out with a release (OP5 of #2574) | #2574 |
