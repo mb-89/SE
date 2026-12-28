@@ -5,8 +5,12 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
+	"se/internal/msg"
+	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/golden"
 )
 
@@ -17,6 +21,8 @@ const gateIssue = "testdata/gate-issue.md"
 // The person reads this text on a phone, so it stands here as they get it.
 func TestTheTextOfAGate(t *testing.T) {
 	x, write := gates(t, nil, true)
+	list := `sections: [{name: "Verify", says: "one line with its verdict for each of these: (each risk is in the register (RAID)); (the light has a unit); (every step has its outputs)"}], verdict: true`
+	write(fivesteps.Path, strings.Replace(twoGates, "verdict: true", list, 1)) // the form of the list in se/process/gates/gates.cue
 	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\nreason: no customer asks\n---\nIt starts below zero.\n")
 	if _, err := x.VCS.Commit("items", nil, []string{"docs/f12.md"}); err != nil {
 		t.Fatal(err)
@@ -26,13 +32,13 @@ func TestTheTextOfAGate(t *testing.T) {
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
 	const fix = "Fix: name the unit of the light"
-	report := "The review by kim.lee@corp.org.\n\n## Rating\n\n- The light is late at dusk, impact L, difficulty L: say so in the text.\n\n" +
+	report := "The review by kim.lee@corp.org.\n\n## Verify\n\n- each risk is in the register (RAID): yes, two risks\n- The light has a unit: no, it says 5\n\n## Rating\n\n- The light is late at dusk, impact L, difficulty L: say so in the text.\n\n" +
 		review("passed with fixes", "The colour of the case", "backlog", "Who pays the licence of the map?", "chapter 6")
 	write("ch5/gate/r.md", report+fix+"\n")
 	ends(t, x, "", "gate-5", "committed")
 	write("ch5/a/a.md", "the text of the chapter, with the unit")
 	ends(t, x, "", "5.1", "committed")
-	write("ch5/gate-prep/p.md", "the chapter is handed over with the unit")
+	write("ch5/gate-prep/p.md", "The chapter is handed over with the unit.\n\n## Passes when\n\n- Each risk is in the register (RAID): [the register](../a/a.md)\n- the light has a unit, see a.md\n")
 	ends(t, x, "", "5.2", "committed")
 	write("ch5/gate/r.md", report+fix+". Done: a.md:1\n")
 	ends(t, x, "", "gate-5", "ready for the person, as an issue")
@@ -71,5 +77,26 @@ func TestTheFlowToolTakesTheIssueOfAGate(t *testing.T) {
 	c.Dir = filepath.FromSlash("../../..")
 	if out, err := c.CombinedOutput(); err != nil || bytes.Contains(out, []byte("warning")) {
 		t.Errorf("%v\n%s", err, out)
+	}
+}
+
+// serves: F61.b
+// The answers of the list stand by their words, else by their place; an item with no answer says so.
+func TestTheListOfAGateFindsItsAnswers(t *testing.T) {
+	list := passList([]msg.Hold{{In: "ch5/gate/", Sections: []msg.Named{{Name: "Verify", Says: "one line with its verdict for each of these: (one); (two (tool)); (three; with more)"}}}})
+	if !slices.Equal(list, []string{"one", "two (tool)", "three; with more"}) {
+		t.Fatalf("the list: %q", list)
+	}
+	for name, c := range map[string]struct{ lines, want []string }{
+		"by their words": {[]string{"Three; with  more: yes", "(one): no, it is two", "a line beside them"}, []string{"no, it is two", "", "yes"}},
+		"by their place": {[]string{"yes", "no", "yes, in a.md"}, []string{"yes", "no", "yes, in a.md"}},
+		"too few":        {[]string{"yes", "no"}, []string{"", "", ""}},
+	} {
+		if got := answersTo(list, c.lines); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+	if l := passList([]msg.Hold{{Sections: []msg.Named{{Name: "Verify", Says: "one line per item of the Passes-when list, with its verdict"}}}}); l != nil {
+		t.Errorf("a process with no list: %q", l)
 	}
 }

@@ -317,8 +317,11 @@ var (
 
 // RatedFindings gives each finding in the section "Rating" of a report on one line: a row of its list or table, or a paragraph. The lines
 // "Fix:" and "Verdict:" are none.
-func RatedFindings(text string) []string {
-	body, _ := section(text, ratingHead)
+func RatedFindings(text string) []string { return Listed(text, ratingHead) }
+
+// Listed is RatedFindings for the section with the heading.
+func Listed(text, heading string) []string {
+	body, _ := section(text, heading)
 	var out []string
 	open := false // the last finding can go on
 	ls := strings.Split(body, "\n")
