@@ -11,8 +11,10 @@ tags: [gate-prep]
    Ask the person before you fold or remove something, and wait for their yes. Write into the section Pruning what stays, what went
    and why. No draft stays.
 4. Check that a fresh agent can go on from the written outputs alone.
-5. End the preparation with `se`: SE names each open note. Give each one its answer, with the person, in the file that SE
-   names. An open question goes to the reviewer: name its note in the section Handover.
+5. End the preparation with `se`: SE names each open note. Give each one that you know its answer in the file that SE names, and write
+   what became of it. A note that you do not know is no `dropped`: ask the person, or give it the answer `retro`, and it stays open for the
+   next retro. A note on a gap in a form (`form <name>: ...`) has that answer by itself. An open question goes to the reviewer: name its
+   note in the section Handover. Write no words of the person into a report, a note or a point as theirs: write what you did, as yours.
 6. List each point of an earlier gate for this chapter in a section "Points from earlier chapters": done, dropped or open.
    List there too what is done of the backlog, each with its name and its issue or commit: `gate-5 OP1: done, #12`, or `n-12: done, 3f2a91c`.
    SE shows it at this gate once more, and then no more.

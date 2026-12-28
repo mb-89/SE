@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"maps"
 	"slices"
 	"strings"
@@ -10,6 +11,9 @@ import (
 	"se/internal/log"
 	"se/internal/msg"
 )
+
+// unreadable is the text of a note that the store cannot give.
+const unreadable = "?"
 
 // localNotes answers notes/local on the hub of x from the notes open, by id, as the store of this machine does.
 func localNotes(t *testing.T, x sio.IO, open map[string]string) {
@@ -28,6 +32,9 @@ func localNotes(t *testing.T, x sio.IO, open map[string]string) {
 			}
 			return out, nil
 		case "return":
+			if open[n.ID] == unreadable {
+				return nil, errors.New("the note does not read")
+			}
 			return []msg.Message{&msg.Note{ID: n.ID, Session: "s-1", Text: open[n.ID]}}, nil
 		}
 		delete(open, n.ID)
@@ -64,7 +71,7 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	x.Env["SE_CHAT"] = "c1"
-	if code, out, errs := run(x, "", "5.2"); code != 2 || !strings.Contains(errs, "2 notes open before gate-5: n-1; n-2") || strings.Contains(out+errs, "pump") || !strings.Contains(errs, "terminal of their own") {
+	if code, out, errs := run(x, "", "5.2"); code != 2 || !strings.Contains(errs, "2 notes open before gate-5: n-1; n-2") || strings.Contains(out+errs, "pump") || !strings.Contains(errs, `one that you do not know is no "dropped"`) {
 		t.Fatalf("an agent: %d %q %q; want the names of the notes and no text", code, out, errs)
 	}
 	if _, err := x.VCS.Commit("by hand", nil, []string{"ch5/gate-prep/p.md"}); err != nil {
@@ -123,7 +130,7 @@ func TestASecondPreparationKeepsTheFirstNotes(t *testing.T) {
 		write(report, strings.Replace(string(b), "## "+id+"\n\ndisposition:", "## "+id+"\n\n"+settledOne, 1))
 		ends(t, x, "", "5.2", "1 note settled")
 	}
-	if b, _ := x.Files.Read(report); strings.Count(string(b), settledOne) != 2 {
+	if b, _ := x.Files.Read(report); strings.Count(string(b), "disposition: applied\nby: terminal\nreason: it is in") != 2 {
 		t.Errorf("the report lost an entry:\n%s", b)
 	}
 	// After "passed with fixes" the repair is no new preparation, and a note that came since is for the next gate. After "failed" it is one.
@@ -210,11 +217,10 @@ func TestPointsForALaterChapter(t *testing.T) {
 	ends(t, x, "", "6.2", "committed")
 }
 
-// A note is private, so an agent has its name only. It cannot drop what nobody read: a person reads the text in their terminal
-// first, also when an agent wrote the draft before them. The text of a settled note stays on this machine, with who settled it
-// and why.
+// A note is private: from SE an agent has its name only. It closes a note that it knows, and writes down what became of it. The text of a
+// settled note stays on this machine, with whose answer it was and why; no agent can write that line for the person.
 // serves: F61.g
-func TestADroppedNoteWasReadAndStays(t *testing.T) {
+func TestAnAgentClosesANoteWithItsReason(t *testing.T) {
 	open := map[string]string{"n-1": "the pump is loud"}
 	x, write := gates(t, open, true)
 	const report = "docs/gates/notes-5.2.md"
@@ -225,25 +231,61 @@ func TestADroppedNoteWasReadAndStays(t *testing.T) {
 	refuses(t, x, "", "5.2", "1 note open before gate-5: n-1")
 	b, _ := x.Files.Read(report)
 	draft := string(b)
-	dropped := strings.Replace(draft, "## n-1\n\ndisposition:", "## n-1\n\ndisposition: dropped\nreason: not worth it", 1)
-	write(report, dropped)
-	refuses(t, x, "", "5.2", "n-1 is dropped, and nobody read its text", "terminal of their own")
+	write(report, strings.Replace(draft, "## n-1\n\ndisposition:", "## n-1\n\ndisposition: dropped", 1))
+	refuses(t, x, "", "5.2", "the entry n-1 has no reason")
 	if len(open) != 1 {
 		t.Fatal("the note is gone")
 	}
-	delete(x.Env, "SE_CHAT")
-	write(report, draft)
-	refuses(t, x, "", "5.2", "n-1: the pump is loud") // the draft is of the agent, and the person still gets the text
-	write(report, dropped)
-	x.Env["SE_CHAT"] = "c1"
+	write(report, strings.Replace(draft, "## n-1\n\ndisposition:", "## n-1\n\ndisposition: dropped\nreason: not worth it\nby: terminal", 1))
 	ends(t, x, "", "5.2", "1 note settled, 0 open questions for gate-5; what they said stays on this machine, in .se/settled/notes.md")
 	kept, err := x.Files.Read(".se/settled/notes.md")
-	for _, w := range []string{"## n-1", "the pump is loud", "dropped", "not worth it", "agent c1", "gate-5"} {
+	for _, w := range []string{"## n-1", "the pump is loud", "dropped", "not worth it", "by: agent c1", "gate-5"} {
 		if err != nil || !strings.Contains(string(kept), w) {
 			t.Errorf("no %q in what is kept: %v\n%s", w, err, kept)
 		}
 	}
-	if b, _ := x.Files.Read(report); len(open) != 0 || strings.Contains(string(b), "loud") {
-		t.Errorf("the note is still open (%v), or its text is in the repository:\n%s", open, b)
+	if b, _ := x.VCS.Show("HEAD", report); len(open) != 0 || strings.Contains(string(b), "loud") || !strings.Contains(string(b), "disposition: dropped\nby: agent c1\nreason: not worth it") || strings.Contains(string(b), "terminal") {
+		t.Errorf("the note is still open (%v), or its text is in the repository, or it does not say whose answer it is:\n%s", open, b)
+	}
+
+	open["n-2"] = "a second word" // typed by the person, in their own terminal
+	delete(x.Env, "SE_CHAT")
+	write("ch5/gate/r.md", review("failed"))
+	ends(t, x, "", "gate-5", "committed")
+	write("ch5/gate-prep/p.md", "handed over again")
+	refuses(t, x, "", "5.2", "n-2: a second word")
+	b, _ = x.Files.Read(report)
+	write(report, strings.Replace(string(b), "## n-2\n\ndisposition:", "## n-2\n\ndisposition: applied\nreason: it is in", 1))
+	ends(t, x, "", "5.2", "1 note settled")
+	if b, _ := x.VCS.Show("HEAD", report); !strings.Contains(string(b), "applied\nby: terminal\n") || !strings.Contains(string(b), "dropped\nby: agent c1\n") {
+		t.Errorf("whose answers:\n%s", b)
+	}
+}
+
+// A note on a gap in a form waits for the next retro and is no question at a gate, and so does a note that somebody left to the retro.
+// Both stay open, and the next gate does not ask for them again. A note that does not read stops nothing.
+// serves: F61.g
+func TestANoteLeftToTheRetroStaysOpen(t *testing.T) {
+	open := map[string]string{"n-1": "form form/context: it has no place for the climate", "n-2": "the examples took long", "n-3": "form a team"}
+	x, write := gates(t, open, true)
+	const report = "docs/gates/notes-5.2.md"
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over")
+	refuses(t, x, "", "5.2", "2 notes open before gate-5: n-2: the examples took long; n-3: form a team")
+	b, _ := x.Files.Read(report)
+	filled := strings.Replace(string(b), "## n-2\n\ndisposition:", "## n-2\n\ndisposition: retro", 1)
+	write(report, strings.Replace(filled, "## n-3\n\ndisposition:", "## n-3\n\ndisposition: applied\nreason: it is there", 1))
+	ends(t, x, "", "5.2", "2 notes left open for the next retro\n1 note settled, 0 open questions for gate-5")
+	if len(open) != 2 || open["n-1"] == "" || open["n-2"] == "" {
+		t.Fatalf("open: %v; want the two for the retro", open)
+	}
+	open["n-4"] = unreadable
+	write("ch6/a/a.md", "the next chapter")
+	ends(t, x, "", "6.1", "committed")
+	write("ch6/gate-prep/p.md", "the chapter is handed over")
+	code, out, errs := run(x, "", "6.2")
+	if code != 0 || !strings.Contains(out, "2 notes left open for the next retro") || !strings.Contains(errs, "1 note cannot be read and waits for the next retro: n-4") || len(open) != 3 {
+		t.Errorf("the second gate: %d %q %q, open %v", code, out, errs, open)
 	}
 }
