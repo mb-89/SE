@@ -343,7 +343,7 @@
    }
   },
   "status": "ready",
-  "note": "pending: no step of the chapters asks for an example of a requirement, so nothing warns. The person decides whether this line stays. The warning itself works in a process of the project's own that asks for one (chk-001)."
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
   "id": "S3.u6.e1",
