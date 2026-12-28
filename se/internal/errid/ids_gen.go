@@ -833,6 +833,11 @@ const (
 	WorkAsk known = "wrk-001"
 )
 
+// No entry gets one of these IDs, for one had it before:
+// gone lrn-006
+// gone lrn-008
+// gone lrn-010
+
 // Rules gives each entry of the register whose level the person sets, by ID.
 func Rules() []Entry {
 	return []Entry{

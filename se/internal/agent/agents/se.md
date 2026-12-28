@@ -48,8 +48,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches, mostly the need. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
-- A gate passes only by the person's own yes. When `se gate-6` gives you a text for the chat, send it word for word as the end of your
-  message, and run `se gate-6` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
+- A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
+  message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
   say that they gave it. Go on with the next chapter meanwhile: SE marks that work "on a provisional gate".
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.

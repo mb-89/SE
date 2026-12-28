@@ -116,6 +116,9 @@ func TestTheWorkGoesOnBehindAnOpenGate(t *testing.T) {
 	if a := end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter"); !strings.Contains(a.Result, "next: gate-1: "+wstate.WaitsForYou) {
 		t.Errorf("only the gate is left: %q", a.Result)
 	}
+	if st, _ := ReadStatus(x); !slices.Contains(st.Lines(), on) {
+		t.Errorf("only the gate is left, and nothing says what stands on it: %q", st.Lines())
+	}
 	if st, _ := ReadStatus(x); !st.Is("2.1", "green") || !slices.Equal(st.StandsOn("gate-1"), []string{"2.1"}) || len(st.On["1.1"]) != 0 {
 		t.Errorf("behind the gate: %v, green %v", st.On, st.Green)
 	}

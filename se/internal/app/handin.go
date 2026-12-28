@@ -120,9 +120,9 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read what "+s.ID+" stands on ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		number := yesNumber(s.ID, text, mark)
-		text += "\n\n" + yesAsk(chapterName(s), number)
-		yes, doubt := chatYes(x, text, number)
+		q := askOf(s, mark)
+		text += "\n\n" + q.line()
+		yes, doubt := chatYes(x, p.is, q)
 		if yes {
 			return state.BlessStep(x, s.ID, vc.ByWords)
 		}
@@ -131,7 +131,7 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 		}
 		return cli.Result(s.ID+": ready for the person; "+none+". Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+toIssues(p.points)+
 			"After their answer run se "+s.ID+" again: SE looks for it in the chat itself. The work goes on behind this gate, and what stands on it is provisional until their yes.").
-			Warn("only the person passes "+s.ID+doubt, fmt.Sprintf("the person types yes %d in the chat, or se %s in a terminal of their own and answers y", number, s.ID)+state.Caller(x).Below())
+			Warn("only the person passes "+s.ID+doubt, fmt.Sprintf("the person types yes %s in the chat, or se %s in a terminal of their own and answers y", q.number, s.ID)+state.Caller(x).Below())
 	}
 	if !t.Confirm(text + "\n\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change" + standsOn(x, s.ID))

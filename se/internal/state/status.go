@@ -244,10 +244,10 @@ func (st Status) Lines() []string {
 	}
 	if p := wstate.ProvisionalLine(st.HandIn, nextID(st)); p != "" && !st.Flow {
 		lines = append(lines, p)
-		for _, g := range st.HandIn {
-			if ids := st.StandsOn(g); len(ids) > 0 {
-				lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
-			}
+	}
+	for _, g := range st.HandIn { // also when only the gate itself is left
+		if ids := st.StandsOn(g); len(ids) > 0 && !st.Flow {
+			lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
 		}
 	}
 	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for

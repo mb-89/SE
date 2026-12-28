@@ -121,7 +121,7 @@ func prepared(x sio.IO, s state.Step, model []state.Step, t cli.Term) (done func
 	if len(bad) > 0 {
 		was := same
 		same = func(a cli.Answer) cli.Answer {
-			return was(a).Warn(count(len(bad), "note")+" cannot be read and waits for the next retro: "+strings.Join(bad, ", "), "se retro names it again")
+			return was(a).Warn(count(len(bad), "note")+" cannot be read and waits for the next retro: "+strings.Join(bad, ", "), "the next retro names it again; nothing else to do now")
 		}
 	}
 	r, file, err := settled(x, s.ID)

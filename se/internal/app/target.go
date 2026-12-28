@@ -32,8 +32,12 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
 	}
 	if asItIs && !slices.Contains(st.HandIn, s.ID) {
-		if p, ok, err := state.LastSaid(x, s); err != nil || !ok || p.Word != wstate.Failed || len(st.Changed[s.ID]) > 0 || st.Is(s.ID, "green") {
+		p, ok, err := state.LastSaid(x, s)
+		if err != nil || !ok || p.Word != wstate.Failed || len(st.Changed[s.ID]) > 0 || st.Is(s.ID, "green") {
 			return cli.Refuse(errid.StateStepIncomplete, state.AsItIsFlag+" is for a gate whose last committed review says failed, and "+s.ID+" is none", "se "+s.ID)
+		}
+		if said, err := state.Unrepaired(x, s); err != nil || said == "" || len(changedOf(st, s, model)) > 0 { // nobody reviewed the text of today
+			return cli.Refuse(errid.StateStepIncomplete, "the chapter changed after the review of "+s.ID+", so a yes to that review would pass a text that nobody read", "end the changed steps and "+strings.Join(s.Inputs, ", ")+", and let a fresh reviewer write the report")
 		}
 		if a := state.AsItIs(x, s.ID); a != nil {
 			return *a
@@ -107,12 +111,29 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if cause, fix, ok := state.OnDefault(x.VCS); ok { // the checkpoint would be refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
-	done := "" // a step done before whose output still holds is marked done, not written again (C42 error 4)
-	if slices.Contains(st.Done, s.ID) {
+	done := ""                                     // a step done before whose output still holds is marked done, not written again (C42 error 4)
+	if slices.Contains(st.Done, s.ID) && !s.Gate { // only the person passes a gate
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
 	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
 		", then se " + s.ID + done + cmp.Or(brief(x, s, len(waiting) > 0), holdText(s)))
+}
+
+// changedOf gives the steps of the chapter of the gate s, and its preparation, that are not as the gate read them. A failed review holds
+// its preparation open by itself, so its own state says nothing.
+func changedOf(st state.Status, s state.Step, model []state.Step) []string {
+	var out []string
+	for _, m := range state.ChapterSteps(model, s) {
+		if !st.Is(m.ID, "green") && !m.Repeatable {
+			out = append(out, m.ID)
+		}
+	}
+	for _, in := range s.Inputs {
+		if len(st.Changed[in]) > 0 {
+			out = append(out, in)
+		}
+	}
+	return out
 }
 
 // notDone gives the steps that s reads from and that are not green. A repeatable one holds nothing back.

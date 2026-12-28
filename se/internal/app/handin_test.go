@@ -243,6 +243,12 @@ func TestAGateAsItIs(t *testing.T) {
 			}
 		}
 		x.Env["SE_CHAT"] = "c1"
+		old, _ := x.Files.Read("ch5/a/a.md") // nobody read the text of today
+		write("ch5/a/a.md", "the text of the chapter, repaired")
+		if code, _, errs := run(x, "", "gate-5", "--as-it-is"); code != 2 || !strings.Contains(errs, "the chapter changed after the review of gate-5") {
+			t.Errorf("flow %v, a chapter that changed: %d %q", flow, code, errs)
+		}
+		write("ch5/a/a.md", string(old))
 		code, out, errs := run(x, "", "gate-5", "--as-it-is")
 		text := out
 		if flow {
