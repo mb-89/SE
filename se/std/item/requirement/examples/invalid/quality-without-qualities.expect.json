@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/qualities",
+    "rule": "doc-103",
+    "observed": "nothing",
+    "allowed": "a list"
+  }
+]

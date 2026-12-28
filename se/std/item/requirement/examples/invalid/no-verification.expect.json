@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/body/sections/Verification",
+    "rule": "doc-103",
+    "observed": "nothing",
+    "allowed": "an object with lead, outline, sections"
+  }
+]

@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/type",
+    "rule": "doc-101",
+    "observed": "\"wish\"",
+    "allowed": "\"functional\", \"quality\", \"constraint\", \"interface\""
+  }
+]

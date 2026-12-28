@@ -1,0 +1,36 @@
+{
+  "id": "Q2",
+  "template": "se-std/item/requirement",
+  "kind": "requirement",
+  "type": "quality",
+  "qualities": [
+    "Performance: time behaviour"
+  ],
+  "phases": [
+    "4"
+  ],
+  "from": [
+    "UC1"
+  ],
+  "body": {
+    "lead": "SE shall install within 5 minutes.",
+    "outline": "Verification\nWhy\nAdds",
+    "sections": {
+      "Verification": {
+        "lead": "Test, timed",
+        "outline": "",
+        "sections": {}
+      },
+      "Why": {
+        "lead": "The first run sets the tone",
+        "outline": "",
+        "sections": {}
+      },
+      "Adds": {
+        "lead": "A budget",
+        "outline": "",
+        "sections": {}
+      }
+    }
+  }
+}

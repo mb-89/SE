@@ -1,0 +1,8 @@
+[
+  {
+    "path": "/body/sections/Owner",
+    "rule": "doc-102",
+    "observed": "{\"lead\":\"me\",\"outline\":\"\",\"sections\":{}}",
+    "allowed": "Verification, Why, Adds, Proposed, not decided"
+  }
+]
