@@ -148,7 +148,7 @@
  {
   "id": "S3.1.u2.e3",
   "source": "stories/story-03.1-change-how-se-behaves.md",
-  "text": "session: /se:cfg set rule.chk-001.level warning --project # expect: refused: \"a project setting is set in the shell or on the cockpit's settings view\"",
+  "text": "session: /se:cfg set rule.chk-001.level warning --project --why \"the old requirements have no examples yet\" # expect: set for the project; `se.yaml` and the log have who, when, why and the old value",
   "serves": [
    "S3.1.r2"
   ],
@@ -433,7 +433,7 @@
  {
   "id": "S3.1.u5.e2",
   "source": "stories/story-03.1-change-how-se-behaves.md",
-  "text": "session: /se:cfg set guard.* off --batch --why \"spike, thrown away tomorrow\" # expect: when the agent calls it: refused, and the person is told",
+  "text": "session: /se:cfg set guard.* off --batch --why \"spike, thrown away tomorrow\" # expect: when the agent calls it: every guard is off but those towards the outside, which the answer names",
   "serves": [
    "S3.1.r5"
   ],

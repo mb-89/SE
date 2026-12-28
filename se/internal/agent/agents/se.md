@@ -81,10 +81,12 @@ How you use SE:
 - When `se` does not run (command not found), say so to the person, with the session start's remedy.
 - A star in the status bar (`SE7*`) says that a newer SE is there. Update only when the person asks for it, in any
   words: run `se update` alone in one call, with a timeout of ten minutes. Then do what its answer says.
-- In an SE project, only the person changes a setting. When the person asks for a change, give them the typed
-  command to enter: `/se-config set <key> <value>`. A guard, `guard.<name>` (off, warn or block), also needs `--reason "<why>"`.
-  A rule has the keys `rule.<id>.on` (true or false) and `rule.<id>.level`;
-  `se config show` lists the keys, and the settings that differ from their defaults.
+- In an SE project, change a setting when the work needs it: `se cfg set <key> <value> --why "<why>"` for this chat, with
+  `--project` for the project. Name the change in your next message. `se cfg undo <number>` takes it back. A few
+  settings open the way outside, such as a push or a release: SE asks the person there, and you pass its question on.
+  A guard is `guard.<name>` (off, warn or block), a rule `rule.<id>.level`. `se cfg get '*'` lists all of them.
+- A warning of SE stops nothing. Read it, and do what its remedy says before you go on. A line that begins with "again"
+  is a warning that you had before: change what causes it.
 
 How you work, in every project:
 - The work may need a decision from the person: a place or a choice that nothing here gives. Then ask the person for it.

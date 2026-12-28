@@ -14,10 +14,10 @@ As a user, I want to change how SE behaves while I work, for this chat or for th
 | You do | SE does |
 |---|---|
 | Type a settings command in the chat for this chat: the level of a monitor's finding, a rule, or a value | Changes it at once, logs it, and keeps it until this chat ends |
-| Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when and why. `cfg get` and the settings view show it as long as it differs from the default |
-| Ask the agent for it in the chat, also on a phone, and answer the one question of SE | Asks one question with the project, the setting, the old value and the new one, and a number. You type yes and the number, and it changes this one setting. Without your typed yes nothing changes |
+| Set it for the project, in the shell or on the cockpit's settings view | Writes it into `se.yaml`, and records who changed it, when, why and the old value. `cfg get` and the settings view show it as long as it differs from the default |
+| Ask the agent for it in the chat, also on a phone, and answer the one question of SE | Changes it, says the old value, and one word undoes it: `se cfg undo`. A few settings open the way outside, such as a push or a release. For these SE asks one question with a number. You type yes and the number; without that nothing changes |
 | Ask what is set | Shows each setting that differs from SE's default, and where it comes from |
-| Change any setting, also to override a guard, or every guard at once | Does it. Only your command or your typed yes changes a setting; the agent alone never does. The defaults are SE's advice; a change is your call. Each override is logged, and the retro reads it |
+| Change any setting, also to override a guard, or every guard at once | Does it, for you or for your agent. SE says who did it, and one word undoes it. A few settings that open the way outside are yours alone. Each change is logged, and the retro shows it |
 | Add a component for the project, or switch one off that it does not use | Loads only the components the project chose. Your own components stay in your own repository |
 
 ## Usage
@@ -35,8 +35,8 @@ the filter language. SE's defaults are not set through `cfg`: they change in SE'
 /se:cfg set rule.*.level warning --batch
 # expect: sets the 12 settings for this chat and lists them
 ```
-Without `--project`, a setting holds for this chat. A chat setting is not a reserved act: the person types it, or
-asks the agent for it (F11.a, F11.d). The next part says how.
+Without `--project`, a setting holds for this chat. You type it, or an agent changes it when its work
+needs that (F11.a, F11.d).
 
 ### Set it for the project, in the shell or on the cockpit's settings view
 ```shell
@@ -45,10 +45,10 @@ se cfg set rule.chk-001.level warning --project --why "the old requirements have
 se cfg set rule.chk-001.level warning
 # expect: refused: "the shell has no chat; give --project"
 ```
-A project setting is a reserved act: the shell or the cockpit's settings view, never the chat (F11.d, F64, DEC22).
+A project setting changes in the same way, also in the chat (F11.d).
 ```session
-/se:cfg set rule.chk-001.level warning --project
-# expect: refused: "a project setting is set in the shell or on the cockpit's settings view"
+/se:cfg set rule.chk-001.level warning --project --why "the old requirements have no examples yet"
+# expect: set for the project; `se.yaml` and the log have who, when, why and the old value
 ```
 If spike SP7 holds, SE catches this typed command before the model and applies it. The person typed it, so it counts
 as the person's act.
@@ -95,13 +95,13 @@ There is no list command: `get *` lists everything.
 ```session
 /se:cfg set guard.* off --batch --why "spike, thrown away tomorrow"
 # expect: with SP7: every guard is off for this chat; the log has who, when, which guards and why
-# expect: when the agent calls it: refused, and the person is told
+# expect: when the agent calls it: every guard is off but those towards the outside, which the answer names
 ```
 ```shell
 se cfg set guard.no-example off --project --why "the old requirements have no examples yet"
 # expect: the guard is off for the project; `se.yaml` and the log have who, when and why
 ```
-A guard is a guarded setting: changing it is a reserved act (F51, F64), and it needs `--why`. The person must be able
+A guard is a setting, and changing it needs `--why` (F51). The person must be able
 to switch guards off in a live chat. If SP7 fails, that needs another way, to be found then; a project-only override
 is not enough.
 
