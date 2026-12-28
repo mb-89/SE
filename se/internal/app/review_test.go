@@ -67,17 +67,17 @@ func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep stri
 // bless, and what that touches. Its answer is a note on the issue of the gate, and nothing comes back to the person.
 func TestALateChangeGetsASmallReview(t *testing.T) {
 	x, write := threePassed(t)
-	const small, changedLater = "its chapter changed since it passed", "gate-3 has passed and stays so, and its chapter changed since (ch3/reqs/r.md): se gate-3 gives the task for the small review; a listed fix needs none"
-	if _, out, _ := run(x, "", "state"); strings.Contains(out, "changed since") {
+	const small, changedLater = "its chapter changed after the reviewers looked", "gate-3 has passed and stays so, and its chapter changed after the reviewers looked (ch3/reqs/r.md): se gate-3 gives the task for the small review"
+	if _, out, _ := run(x, "", "state"); strings.Contains(out, "reviewers looked") {
 		t.Errorf("se state with no change:\n%s", out)
 	}
 	if _, out, _ := run(x, "", "gate-3"); strings.Contains(out, small) {
 		t.Errorf("with no change:\n%s", out)
 	}
 	was, err := state.ReadStatus(x)
-	yes := was.Blessed["gate-3"].Commit
-	if err != nil || yes == "" {
-		t.Fatal(yes, err)
+	looked := was.Looked["gate-3"] // the commit of the preparation, not that of the bless
+	if err != nil || looked == "" || looked == was.Blessed["gate-3"].Commit {
+		t.Fatal(looked, err)
 	}
 	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n")
 	ends(t, x, "", "3.2", changedLater)
@@ -85,7 +85,7 @@ func TestALateChangeGetsASmallReview(t *testing.T) {
 		t.Errorf("the gate after a change of its chapter: %q %v", st.Gate["gate-3"], err)
 	}
 	_, out, _ := run(x, "", "gate-3")
-	for _, w := range []string{small, "leave the answer as a note on the issue of gate-3", "It passed at the commit " + yes + ". Review what changed since then in ch3/reqs/r.md, which git diff " + yes + " shows, and what that change touches."} {
+	for _, w := range []string{small, "leave the answer as a note on the issue of gate-3", "The reviewers looked at the commit " + looked + ". Review what changed since then in ch3/reqs/r.md, which git diff " + looked + " shows, and what that change touches.", "Write into ch3/gate/late.md what changed and what you found"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("the small review lacks %q:\n%s", w, out)
 		}
@@ -102,6 +102,15 @@ func TestALateChangeGetsASmallReview(t *testing.T) {
 			t.Errorf("se %v: %d %q %q", words, code, out, errs)
 		}
 	}
+	// The small review ends the gate once more, and SE compares from there. The gate stays passed all the time.
+	write("ch3/gate/late.md", "The photos are slides now. Nothing else rests on it.\n")
+	ends(t, x, "", "gate-3", "committed")
+	st, err := state.ReadStatus(x)
+	if _, out, _ := run(x, "", "state"); err != nil || strings.Contains(out, "gate-3 has passed and stays so") || st.Gate["gate-3"] != "passed" || !st.Is("gate-3", "green") {
+		t.Errorf("after the small review: the gate is %q, %v\n%s", st.Gate["gate-3"], err, out)
+	}
+	write("ch3/notes/n.md", "How we all work on it.\n")
+	ends(t, x, "", "3.1", "changed after the reviewers looked (ch3/notes/n.md)") // the next change, and not the one before it
 }
 
 // se step done gives a lost checkpoint back, and no word of the person: a gate stays with them, and nothing behind it ends so.

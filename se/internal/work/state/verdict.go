@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -254,7 +255,8 @@ func (s Step) Judged() bool {
 
 // judge finds the bless of the person for each gate among the marks, which are the checkpoints and the merges of blessed steps, the newest first; ids
 // gives the step of a trailer, and since the files that differ now from those of a commit. A bless counts for exactly the report that stands in the
-// commit that brings it, and for the preparation there. After that the gate stays passed, whatever changes later.
+// commit that brings it, and for the preparation there. After that the gate stays passed, whatever changes later. st.Since has what changed since the
+// reviewers looked: at the preparation, or at a late change, whose review ends the gate once more.
 func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, g Git, f sio.Files, done map[string]bool, since func(commit string, read []Step) ([]string, error)) error {
 	for _, s := range steps {
 		if !s.Judged() {
@@ -266,14 +268,16 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 				read = append(read, in)
 			}
 		}
-		why, newest := "", true // whether no checkpoint of the gate is newer than the bless
-		for _, c := range marks {
+		why, looked := "", sio.Commit{} // the newest checkpoint of the gate
+		for i, c := range marks {
 			if ids[c.Trailers.Get(vc.TrailerStep)] != s.ID {
 				continue
 			}
 			b, ok := BlessIn(c)
 			if !ok {
-				newest = false
+				if looked.ID == "" {
+					looked = c
+				}
 				continue
 			}
 			changed, err := since(c.ID, read)
@@ -290,15 +294,35 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			if err != nil {
 				return err
 			}
+			if slices.ContainsFunc(read[1:], func(in Step) bool { return Files(there, in.Owns[0]) == 0 && Files(f, in.Owns[0]) > 0 }) {
+				inputs = c.Trailers.Get(vc.TrailerInputs) // the process gave the preparation another place since, so nothing is there to compare
+			}
 			output, err := OutputHash(s, there)
 			if err != nil {
 				return err
 			}
 			if Files(there, s.Owns[0]) > 0 && c.Trailers.Get(vc.TrailerOutput) == output && c.Trailers.Get(vc.TrailerInputs) == inputs {
-				st.Blessed[s.ID], st.Since[s.ID] = b, changed
+				st.Blessed[s.ID] = b
+				for _, m := range marks[i:] { // the preparation that the report was on
+					if looked.ID == "" && slices.ContainsFunc(read[1:], func(in Step) bool { return ids[m.Trailers.Get(vc.TrailerStep)] == in.ID }) {
+						looked = m
+					}
+				}
+				at := cmp.Or(looked.ID, c.ID)
+				if changed, err = since(at, read); err != nil {
+					return err
+				}
+				if at == c.ID { // a squash holds the chapter and the preparation in one commit
+					more, err := unseen(steps, read[1:], looked, c.ID, g, f)
+					if err != nil {
+						return err
+					}
+					changed = append(slices.Clone(changed), more...)
+				}
+				st.Looked[s.ID], st.Since[s.ID] = at, changed
 				break
 			}
-			if newest && why == "" {
+			if looked.ID == "" && why == "" {
 				why = fmt.Sprintf("the bless in the commit %.7s passes nothing: it was given for another report or another preparation than those in that commit", c.ID)
 			}
 		}
@@ -311,6 +335,30 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		}
 	}
 	return nil
+}
+
+// unseen gives every file of the chapter where the squash at commit brought another chapter than the one that the mark of its preparation names:
+// which file it was, no commit says any more. preps are the preparations of the gate.
+func unseen(steps, preps []Step, mark sio.Commit, commit string, g Git, f sio.Files) (out []string, err error) {
+	for _, p := range preps {
+		if mark.Trailers.Get(vc.TrailerInputs) == "" || mark.Trailers.Get(vc.TrailerStep) != p.ID {
+			continue
+		}
+		there, err := AtCommit(g, commit)
+		if err != nil {
+			return nil, err
+		}
+		paths, hash, err := InputHash(steps, p, there)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range paths {
+			if hash != mark.Trailers.Get(vc.TrailerInputs) {
+				out = append(out, FilesBelow(f, o)...)
+			}
+		}
+	}
+	return out, nil
 }
 
 // WaitsForYou is what a gate waits for whose report is ready.
