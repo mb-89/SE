@@ -107,7 +107,8 @@ func AsBefore(x sio.IO, chat, onto string, tree []string, open []Finding, from s
 	seen := map[string]bool{}
 	for _, f := range append(run.Found, open...) {
 		was, lifted := up[f.Rule]
-		again := seen[f.Rule+f.Path+f.Cause]
+		key := fmt.Sprint(f.Rule, f.Path, f.Line, f.Cause)
+		again := seen[key]
 		switch {
 		case again:
 			continue
@@ -118,7 +119,7 @@ func AsBefore(x sio.IO, chat, onto string, tree []string, open []Finding, from s
 		case rank(f.Severity) < rank(was):
 			f.Severity = was
 		}
-		seen[f.Rule+f.Path+f.Cause] = true
+		seen[key] = true
 		if lifted {
 			f.Remedy += "; it counts as " + f.Severity + " here: " + said(held, f.Rule) + "; to change that, " + byPerson(held, f.Rule)
 		}
@@ -126,12 +127,12 @@ func AsBefore(x sio.IO, chat, onto string, tree []string, open []Finding, from s
 	}
 	var off []string
 	for _, id := range slices.Sorted(maps.Keys(up)) {
-		if _, still := level(in, id, ""); !still && !files[id] && rank(up[id]) >= rank(from) {
+		if _, still := level(in, id, ""); !still && (!files[id] || slices.ContainsFunc(run.Missed, func(m Missed) bool { return slices.Contains(m.Rules, id) })) && rank(up[id]) >= rank(from) {
 			off = append(off, id)
 		}
 	}
 	if len(off) > 0 {
-		closed = append(closed, cli.Note{Cause: fmt.Sprintf("%d checks are off that would stop this: %s (%s)", len(off), strings.Join(off, ", "), said(held, off...)),
+		closed = append(closed, cli.Note{Cause: fmt.Sprintf("off, and it would stop this: %s (%s)", strings.Join(off, ", "), said(held, off...)),
 			Remedy: back(held, off...) + "; or " + byPerson(held, off...)})
 	}
 	return out, closed, nil
@@ -150,14 +151,26 @@ func said(held map[string]settings.Lowered, ids ...string) string {
 func back(held map[string]settings.Lowered, ids ...string) string {
 	var out []string
 	for _, k := range keysOf(held, ids) {
-		out = append(out, fmt.Sprintf("se cfg set %s %v --project --why \"<why>\"", k, held[k].Was))
+		out = append(out, fmt.Sprintf("se cfg set %s %v%s --why \"<why>\"", k, held[k].Was, scopeOf(held[k])))
 	}
 	return strings.Join(out, ", ")
 }
 
 // byPerson says how the person makes the lower value count.
 func byPerson(held map[string]settings.Lowered, ids ...string) string {
-	return "the person sets " + strings.Join(keysOf(held, ids), ", ") + " with se cfg set, to the value of now too"
+	var out []string
+	for _, k := range keysOf(held, ids) {
+		out = append(out, fmt.Sprintf("se cfg set %s <value>%s --why \"<why>\"", k, scopeOf(held[k])))
+	}
+	return "the person types " + strings.Join(out, ", ") + ", also with the value of now"
+}
+
+// scopeOf gives the option for the file that holds the change; the chat needs none.
+func scopeOf(l settings.Lowered) string {
+	if l.In == settings.ProjectFile {
+		return " --project"
+	}
+	return ""
 }
 
 // keysOf gives the settings of the checks ids that are in held.

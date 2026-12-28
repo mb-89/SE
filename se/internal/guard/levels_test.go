@@ -86,7 +86,8 @@ func TestALineThatNobodyReadsHidesNoWall(t *testing.T) {
 		"echo 'x; git config core.hookspath y", "$X -c core.hookspath=/dev/null commit", "$X --no-verify", "echo 'x; git send-pack origin work:main",
 		"echo 'x; gh api -X PATCH repos/a/b/issues/7 -f state=closed", "echo 'x; gh api graphql -f query=mergePullRequest", "echo 'x; gh issue edit 7 --body b",
 		"echo 'x; curl -X POST api.github.com/repos/a/b/issues", "echo 'x; gh release create v1", "echo 'x; se release", "$X hook prompt",
-		"echo 'x; se --chat c1 hook prompt", "echo 'x; SE.EXE hook prompt", "echo 'x; node flow.html bless 7", "echo 'x; git pu\\\nsh -f",
+		"echo 'x; se --chat c1 hook prompt", "echo 'x; SE.EXE hook prompt", "echo 'x; node flow.html bless 7", "$X pr merge 7", "$X issue close 7", `git log | python3 -c "import os; os.system('git push -f')"`,
+		`python3 -c "requests.post('https://api.github.com/repos/a/b/issues', json=x)"`, `bash -c "cmd /c git push -f"`, "echo 'x; git pu\\\nsh -f",
 		`cmd.exe /c "git push --force origin work"`, `powershell -Command "git push --force origin work"`, "powershell.exe -c git push --force",
 		`pwsh -NoProfile -Command "git push --force origin work"`, "pwsh -EncodedCommand ZwBpAHQAIABwAHUAcwBoAA==", `python3 -c "import os; os.system('git push -f')"`} {
 		if a := call(t, x, line); a.Kind != cli.Refusal {
@@ -98,7 +99,11 @@ func TestALineThatNobodyReadsHidesNoWall(t *testing.T) {
 			t.Errorf("%q: %+v; want a refusal by the wall", line, a)
 		}
 	}
-	for _, line := range []string{"echo 'open", "$X ls", "pushd 'a", "echo 'ghost close", `bash -c "git push origin work"`, `node -e "a.push(1)"`, `python3 -c "f.close()"`, `pwsh -Command "Get-ChildItem"`, "powershell -File x.ps1"} {
+	for _, line := range []string{"echo 'open", "$X ls", "pushd 'a", "echo 'ghost close", `bash -c "git push origin work"`, `node -e "a.push(1)"`, `python3 -c "f.close()"`, `pwsh -Command "Get-ChildItem"`, "powershell -File x.ps1",
+		`gh api repos/a/b/issues | python3 -c "import json,sys; print(json.load(sys.stdin))"`, `curl -s https://api.github.com/repos/a/b | python3 -c "print(1)"`,
+		`gh release list --json tagName | python3 -c "print(1)"`, `git log --oneline --grep push | python3 -c "print(1)"`, `git push origin work && python3 -c "print(1)"`,
+		`python3 -c "print(open('.flow/flow.html').read()[:10])"`, `python3 -c "print(open('gh.json').read()['release'])"`, `bash -c "go build ./cmd/se && git push origin work"`,
+		`bash -c "sed -e s/a/b/ se/cmd/se/main.go"`, `bash -c "grep -e foo cmd/x.go"`, `bash -c "cd cmd && gh pr view 7 --json comment"`} {
 		if a := call(t, x, line); a.Kind != cli.Done {
 			t.Errorf("%q: %+v; want it to run", line, a)
 		}

@@ -127,7 +127,7 @@ func (s Layers) BeforeAgents(x sio.IO, chat string, base []byte) (map[string]set
 	for _, l := range s.ls {
 		es = append(es, l.entries)
 	}
-	out, err := settings.BeforeAgents(x.Files, chat, es, base)
+	out, err := settings.BeforeAgents(x.Files, chat, es, base, func(key string) any { return s.schema[key] })
 	for k, l := range out {
 		if l.Was == nil {
 			l.Was = s.schema[k]
