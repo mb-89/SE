@@ -34,7 +34,7 @@ func lastSaid(x sio.IO, gate Step) (said wstate.Said, repaired, ok bool, err err
 		if slices.Contains(gate.Inputs, id) {
 			repaired = true
 		}
-		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || c.Trailers.Get(wstate.TrailerReview) != "" {
+		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || wstate.ChecksOnly(c) {
 			continue
 		}
 		f, err := wstate.AtCommit(x.VCS, c.ID)
@@ -124,7 +124,7 @@ func FailedTwice(x sio.IO, gate Step) (bool, error) {
 	n, last := 0, ""
 	for _, c := range vc.Marks(cs) {
 		id, out := c.Trailers.Get(vc.TrailerStep), c.Trailers.Get(vc.TrailerOutput)
-		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || c.Trailers.Get(wstate.TrailerReview) != "" || out == last {
+		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || wstate.ChecksOnly(c) || out == last {
 			continue
 		}
 		if b, ok := wstate.BlessIn(c); ok && b.Own() {

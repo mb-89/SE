@@ -27,6 +27,23 @@ const (
 // gate it says that SE's checks were enough, so what was said of the gate before counts on.
 const TrailerReview = "SE-Review"
 
+// sinceForm is the TrailerReview of a gate whose change a second agent reviewed alone and found right: an older yes stands. It names the
+// commit that the change was measured from.
+var sinceForm = regexp.MustCompile(`^review of the change only since ([0-9a-f]{7,64}), `)
+
+// ReviewedSince gives the commit from which the small review of the checkpoint was measured; "" for a checkpoint with none.
+func ReviewedSince(c sio.Commit) string {
+	if m := sinceForm.FindStringSubmatch(c.Trailers.Get(TrailerReview)); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// ChecksOnly says whether the checkpoint only carries on what was said of the gate before: SE's own checks were enough.
+func ChecksOnly(c sio.Commit) bool {
+	return c.Trailers.Get(TrailerReview) != "" && ReviewedSince(c) == ""
+}
+
 // Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
 type Bless struct {
 	By, Issue string
@@ -209,6 +226,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			continue
 		}
 		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
+		since := ""                             // a small review found the change right: the checkpoints of the gate down to this commit are about that change
 		var b Bless
 		blessed, noted, asItIs := false, false, false // noted: a bless that is not the person's own. asItIs: it goes to the person though its review failed
 		for i, c := range marks {
@@ -216,6 +234,10 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			if id != s.ID && !slices.Contains(s.Inputs, id) || carried && id != s.ID {
 				continue
 			}
+			if since != "" && !strings.HasPrefix(c.ID, since) {
+				continue
+			}
+			since = ""
 			said, ok := BlessIn(c)
 			if ok = ok && id == s.ID; ok && !said.Own() {
 				ok, noted = false, newer == "" && !carried
@@ -229,6 +251,12 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			review = c.Trailers.Get(TrailerReview)
 			if id == s.ID && review != "" {
 				carried = true
+				if since = ReviewedSince(c); since != "" && !slices.ContainsFunc(marks[i+1:], func(o sio.Commit) bool {
+					return strings.HasPrefix(o.ID, since) && ids[o.Trailers.Get(vc.TrailerStep)] == s.ID
+				}) { // what it was measured from is gone, and with it the yes
+					newer, review = s.ID, ""
+					break
+				}
 				continue
 			}
 			newer, b, blessed = id, said, ok

@@ -379,3 +379,59 @@ func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 		t.Errorf("to hand in %v, changed %v", st.HandIn, st.Changed)
 	}
 }
+
+// serves: F61.f, F61.d
+// Two small reviews, one after the other, keep the yes also when the flow tool squashes their branch. When the commit with the yes is gone,
+// the person is asked, and no new review.
+func TestTheYesAfterSmallReviewsOutlivesASquash(t *testing.T) {
+	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
+	squash(t, x, tree, g, "work", "gate-1", all...)
+	small := func(n string) Late {
+		t.Helper()
+		model, err := Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		base, ok, err := Base(x.VCS, model[2])
+		if err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, "+n)
+		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over, "+n)
+		report := "The review " + n + ".\n\n## " + Review{Base: base}.Part() + "\n\nNo finding on this.\n\n## Open points\n\nnone\n\nVerdict: passed, by another reviewer\n"
+		l, ok, err := StandsAfter(x, model, model[2], func(sio.IO) ([]Item, error) { return nil, nil }, report)
+		if err != nil || !ok {
+			t.Fatalf("%s: %+v %v %v", n, l, ok, err)
+		}
+		if err := tree.Seed("ch1/gate/r.md", []byte(report)); err != nil {
+			t.Fatal(err)
+		}
+		if a := CommitStep(x, "gate-1", l); a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", n, a)
+		}
+		stands(t, x, n, wstate.GatePassed, "2.1", "")
+		return l
+	}
+	first, second := small("one"), small("two")
+	if first.Since != second.Since {
+		t.Errorf("the second is measured from the yes too: %q, %q", first.Since, second.Since)
+	}
+	squash(t, x, tree, g, "after-work", "", all[:3]...)
+	stands(t, x, "squashed", wstate.GatePassed, "2.1", "")
+	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" {
+		t.Errorf("whose yes: %+v", st.Blessed["gate-1"])
+	}
+
+	second.Since = strings.Repeat("0", len(second.Since)) // as after a rebase
+	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, three")
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over, three")
+	_ = tree.Seed("ch1/gate/r.md", []byte("The review three.\n\n## Open points\n\nnone\n\nVerdict: passed, by another reviewer\n"))
+	if a := CommitStep(x, "gate-1", second); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	stands(t, x, "the yes is gone", wstate.GateOpen, "2.1", "")
+	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
+		t.Errorf("for the person: %v, waits %v", st.HandIn, st.Waits)
+	}
+}

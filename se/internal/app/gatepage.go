@@ -122,6 +122,11 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if len(more) > 0 {
 		p.report = append(p.report, "Changed after the review, and named by no fix: "+strings.Join(more, ", "))
 	}
+	again, err := changedAgain(x)
+	if err != nil {
+		return page{}, err
+	}
+	p.report = append(p.report, again...)
 	for _, it := range left {
 		p.choices = append(p.choices, [3]string{it.says() + " is out of the backlog", "it stays there", it.Became + " with " + it.Proof})
 	}

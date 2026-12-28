@@ -209,10 +209,11 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 
 // copies gives marks without two kinds. A bless that names no evidence counts for nothing. A copy of a checkpoint, in the
 // message of a merge, whose output is not the one there now is of an older text: the branch changed it after that checkpoint,
-// or the main branch had a newer one. others names the steps of those.
+// or the main branch had a newer one. others names the steps of those. One from which a small review was measured stays: its yes stands.
 func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
 	now := map[string]string{} // step -> the hash of its output
 	others = map[string]bool{}
+	bases := map[string]bool{} // the commits from which the small reviews met so far were measured, each with its step
 	for _, c := range marks {
 		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
 		if _, ok := BlessIn(c); ok && said == "" {
@@ -224,10 +225,13 @@ func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f s
 					return nil, nil, err
 				}
 			}
-			if said != now[id] {
+			if said != now[id] && !bases[id+" "+c.ID] {
 				others[id] = true
 				continue
 			}
+		}
+		if since := ReviewedSince(c); since != "" {
+			bases[id+" "+since] = true
 		}
 		out = append(out, c)
 	}

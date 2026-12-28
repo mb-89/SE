@@ -82,7 +82,7 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	}
 	ts = append(ts, ran...)
 	for _, l := range late {
-		if l.Size != SizeTools {
+		if l.Size != SizeTools || l.By != "" {
 			ts = append(ts, sio.Trailer{Key: wstate.TrailerReview, Value: l.Says()})
 		}
 	}
@@ -92,6 +92,9 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	}
 	var stands []string
 	for _, l := range late {
+		if l.By != "" { // the caller says whether a yes stands
+			continue
+		}
 		if l.Size != SizeTools {
 			if wstate.HasFlow(x.Files) { // after names no step of SE there
 				stands = append(stands, l.Gate.ID+": "+l.Says())

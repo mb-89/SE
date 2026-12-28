@@ -70,11 +70,15 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
 			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
 		}
-		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
+		now, err := state.ReadStatus(x)
+		if a.Kind == cli.Done && err == nil && slices.Contains(now.HandIn, s.ID) {
 			v := handIn(x, s, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
 			return v
+		}
+		if err == nil && now.Gate[s.ID] == wstate.GatePassed && a.Kind == cli.Done && len(late) > 0 {
+			a.Result += "\n" + s.ID + ": the yes of the person stands: a second agent read the change alone and says " + said(x, s)
 		}
 		if twice, err := state.FailedTwice(x, s); s.Gate && a.Kind == cli.Done && err == nil && twice {
 			a = a.Warn("two reviews of "+s.ID+" in a row say failed", "stop and ask the person in the chat: repair it once more, or let them see it as it is with se "+s.ID+" "+state.AsItIsFlag)
@@ -134,6 +138,12 @@ func changedOf(st state.Status, s state.Step, model []state.Step) []string {
 		}
 	}
 	return out
+}
+
+// said gives the word of the report of the gate.
+func said(x sio.IO, s state.Step) string {
+	p, _, _ := wstate.Proposal(s.Holds, x.Files)
+	return p.Word
 }
 
 // notDone gives the steps that s reads from and that are not green. A repeatable one holds nothing back.

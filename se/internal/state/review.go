@@ -41,9 +41,12 @@ type Review struct {
 	Paths     []string // the changed files
 }
 
+// whole begins the words of a review of the whole chapter.
+const whole = "review of the whole chapter, "
+
 // Says names the review in words: "review of the change only, F12 changed since the last review".
 func (r Review) Says() string {
-	return map[string]string{SizeTools: "checks only, ", SizeDelta: "review of the change only, ", SizeFull: "review of the whole chapter, "}[r.Size] + r.Why
+	return map[string]string{SizeTools: "checks only, ", SizeDelta: "review of the change only, ", SizeFull: whole}[r.Size] + r.Why
 }
 
 // Part is the heading of the part of the report about the change alone.
@@ -104,7 +107,7 @@ func Base(g sio.VersionControl, gate Step, chapter ...Step) (string, bool, error
 	later := map[string]bool{} // the commits with a checkpoint of the chapter that is newer than each review met so far
 	for _, c := range vc.Marks(cs) {
 		id := c.Trailers.Get(vc.TrailerStep)
-		if (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && c.Trailers.Get(wstate.TrailerReview) == "" && c.Trailers.Get(trailerReason) == "" {
+		if (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) && !wstate.ChecksOnly(c) && c.Trailers.Get(trailerReason) == "" {
 			return c.ID, !later[c.ID], nil
 		}
 		if slices.Contains(gate.Inputs, id) || slices.ContainsFunc(chapter, func(s Step) bool { return s.ID == id }) {
@@ -135,17 +138,23 @@ func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, err
 	if p, err := saidAt(x.VCS, gate, base); err != nil || p.Word == wstate.Failed || len(p.Unanswered()) > 0 {
 		return Review{}, false, err
 	}
-	r := Review{Base: base}
+	r, err := reviewSince(x, model, gate, trace, base)
+	return r, err == nil, err
+}
+
+// reviewSince sizes the review of what changed in the chapter of the gate since the commit base.
+func reviewSince(x sio.IO, model []Step, gate Step, trace Items, base string) (r Review, err error) {
+	r.Base = base
 	if r.Paths, r.Edits, err = changedSince(x, model, gate, base); err != nil {
-		return Review{}, false, err
+		return Review{}, err
 	}
 	if len(r.Paths) == 0 {
 		r.Size, r.Why = SizeTools, "the text of the chapter is the one of the last review"
-		return r, true, nil
+		return r, nil
 	}
 	all, err := trace(x)
 	if err != nil {
-		return Review{}, false, err
+		return Review{}, err
 	}
 	var changed, touched []Item
 	var ids []string
@@ -172,7 +181,41 @@ func ReviewOf(x sio.IO, model []Step, gate Step, trace Items) (Review, bool, err
 		}
 	}
 	r.Size, r.Why = sizeOf(gate, changed, touched)
-	return r, true, nil
+	return r, nil
+}
+
+var partForm = regexp.MustCompile(`(?m)^#+[ \t]*Change since ([0-9a-f]{7})\b`)
+
+// StandsAfter gives the small review that the new report of the gate ends, when an older yes stands after it (F61.f): the reviewer read the
+// change alone and says passed, or its fixes are logged. false when the report says something else, and when a decision of the gate
+// changed or a review failed meanwhile.
+func StandsAfter(x sio.IO, model []Step, gate Step, trace Items, report string) (late Late, ok bool, err error) {
+	said := wstate.SaidIn(report)
+	part := partForm.FindStringSubmatch(report)
+	if part == nil || said.Word != wstate.Passed && said.Word != wstate.WithFixes || len(said.Unanswered()) > 0 {
+		return Late{}, false, nil
+	}
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if err != nil {
+		return Late{}, false, err
+	}
+	for _, c := range vc.Marks(cs) {
+		id := c.Trailers.Get(vc.TrailerStep)
+		if slices.Contains(gate.Inputs, id) && strings.HasPrefix(c.Trailers.Get(wstate.TrailerReview), whole) {
+			return Late{}, false, nil
+		}
+		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || wstate.ChecksOnly(c) {
+			continue
+		}
+		if p, err := saidAt(x.VCS, gate, c.ID); err != nil || p.Word == wstate.Failed {
+			return Late{}, false, err
+		}
+		if strings.HasPrefix(c.ID, part[1]) {
+			r, err := reviewSince(x, model, gate, trace, c.ID)
+			return Late{Gate: gate, Review: r, Since: cmp.Or(wstate.ReviewedSince(c), c.ID), By: cmp.Or(said.By, "the reviewer")}, err == nil && r.Size != SizeFull, err
+		}
+	}
+	return Late{}, false, nil // that commit is gone
 }
 
 // changedSince gives the files of the chapter of the gate that differ from the commit base, and each thing in them that does.
@@ -368,6 +411,17 @@ func without(a, b []string) []string {
 type Late struct {
 	Gate Step
 	Review
+	// Since is the commit with the yes, or with the whole review, that small reviews were measured from, one after the other.
+	Since string
+	By    string // the reviewer of the change alone, whose report the checkpoint of the gate itself has; "" for the review that a preparation asks for
+}
+
+// Says names the review in words; one that is done names the commit Since (wstate.ReviewedSince).
+func (l Late) Says() string {
+	if l.By == "" {
+		return l.Review.Says()
+	}
+	return "review of the change only since " + l.Since + ", " + l.Why + "; by " + l.By
 }
 
 // Carry writes that what was said of the gate stands for the text of now, which SE checked alone (F37.e), and gives the line
