@@ -33,7 +33,8 @@ type owned struct {
 	told  chan []string
 	o     *Owner
 	git   *comparing
-	slow  atomic.Bool // each batch takes as long as an ask for every file may take
+	stood atomic.Int32 // the turns in which the clock stood for a look (whenIdle)
+	slow  atomic.Bool  // each batch takes as long as an ask for every file may take
 }
 
 // newOwned gives the owner of a project with the files fs, after its first check of the tree.
@@ -117,7 +118,8 @@ func (w *owned) start(x sio.IO) {
 // wait moves the clock until the owner has nothing more to check, and gives the files that it checked. The wait is a hang guard.
 func (w *owned) wait() []string { return w.waits(false) }
 
-// waits is wait. With still, the clock stands once a file is checked: the look that follows takes no time, so no rule is left out for it.
+// waits is wait. With still, the clock stands while the owner is at work and once a file is checked: a look takes no time, so no rule is
+// left out for it, whether it follows the check or runs already when waits begins.
 func (w *owned) waits(still bool) []string {
 	w.t.Helper()
 	var got []string
@@ -130,13 +132,28 @@ func (w *owned) waits(still bool) []string {
 			}
 			got = append(got, ps...)
 		case <-time.After(time.Millisecond):
-			if !still || len(got) == 0 {
+			if !still {
 				w.x.Clock.(*clock.Fake).Advance(items.Window)
+			} else if len(got) == 0 {
+				w.whenIdle()
 			}
 		}
 	}
 	w.t.Fatal("the owner did nothing")
 	return nil
+}
+
+// whenIdle moves the clock, unless the owner is at work or a look runs.
+func (w *owned) whenIdle() {
+	if !w.o.mu.TryLock() {
+		return
+	}
+	defer w.o.mu.Unlock()
+	if w.o.looking != nil {
+		w.stood.Add(1)
+		return
+	}
+	w.x.Clock.(*clock.Fake).Advance(items.Window)
 }
 
 func (w *owned) disk() *files.Fake { return w.reads.Files.(*files.Fake) }
