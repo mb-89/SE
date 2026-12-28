@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"se/internal/api"
 	"se/internal/cli"
@@ -20,15 +21,15 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// Config is `se config` (C04) for the caller the harness names (C39): `set` and `reset` from the agent's shell call
-// are refused with the command for the person; the chat is the caller's.
+// Config is `se config` (C04) for the caller the harness names (C39). An agent changes each setting with it but a wall
+// towards the outside (settings.Walls): that one has its question to the person in se cfg set. The chat is the caller's.
 func Config(x sio.IO, schema Schema, args []string) cli.Answer {
 	c := x.Harness.Caller(x.Env)
-	if len(args) > 0 && Changes(args[0]) && c.By == "agent" {
+	if len(args) > 1 && Changes(args[0]) && c.By == "agent" && slices.ContainsFunc(args[1:], func(a string) bool { return slices.Contains(settings.Walls(), a) }) {
 		cause, remedy := PersonOnly(args)
 		return cli.Refuse(errid.SettingsPersonOnly, cause, remedy)
 	}
-	return config(x, schema, c.Chat, "cli", "se config "+cli.Join(args), args)
+	return config(x, schema, c.Chat, cmp.Or(c.By, "person"), "cli", "se config "+cli.Join(args), args)
 }
 
 // Typed is the prompt-hook adapter (C33): it applies `/se-config` from a typed-command event, which only the
@@ -41,16 +42,20 @@ func Typed(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	case ev.Name != "se-config":
 		return cli.Stub()
 	}
-	return config(x, schema, ev.Chat, "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
+	return config(x, schema, ev.Chat, "person", "prompt", "/se-config "+ev.Args, cli.Fields(ev.Args))
 }
 
-// Changes says whether the verb of `se config` changes a setting: only the person does that (C04).
+// Changes says whether the verb of `se config` changes a setting.
 func Changes(verb string) bool { return verb == "set" || verb == "reset" }
 
-// PersonOnly is the refusal of `se config set` or `reset` from a tool call (C04 error 2): the remedy is the command
-// for the person to type. args start with the verb.
+// PersonOnly is the refusal of `se config set` or `reset` of a wall from a tool call: the remedy is the command that asks the
+// person. args start with the verb.
 func PersonOnly(args []string) (cause, remedy string) {
-	return "only the person changes settings: type /se-config " + cli.Join(args), "/se-config " + cli.Join(args)
+	remedy = "se cfg set <key> <value>: it gives the question to send to the person"
+	if args[0] == "set" {
+		remedy = "se cfg " + cli.Join(args) + ": it gives the question to send to the person"
+	}
+	return "only the person makes this setting weaker: it opens a way into the outside world", remedy
 }
 
 // commandIn names the command for the place that asked: a chat knows /se-config, and a terminal knows se config. A
@@ -62,8 +67,8 @@ func commandIn(source string) string {
 	return "se config"
 }
 
-// config runs `set`, `reset` or `show` for the chat; source and op name it in the op log (C06).
-func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
+// config runs `set`, `reset` or `show` for the chat; by is who asks, and source and op name the call in the op log (C06).
+func config(x sio.IO, schema Schema, chat, by, source, op string, args []string) cli.Answer {
 	verbs := "show, set <key> <value> or reset <key>"
 	if err := restore(x, schema, chat); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot restore the chat settings ("+err.Error()+")", "type the command again")
@@ -72,7 +77,7 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 	case len(args) == 0:
 		return cli.Refuse(errid.CliUsage, "no verb", verbs)
 	case args[0] == "set":
-		return set(x, schema, chat, source, op, args[1:])
+		return set(x, schema, chat, by, source, op, args[1:])
 	case args[0] == "reset":
 		return reset(x, schema, chat, source, op, args[1:])
 	case args[0] != "show":
@@ -89,7 +94,7 @@ func config(x sio.IO, schema Schema, chat, source, op string, args []string) cli
 
 // set is `set <key> <value> [--project --reason <why>]` (C33): in an SE project only (C13), it writes the chat
 // file, or se.yaml and commits it with the reason, and logs the write with the file's hash (C04, C06).
-func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.Answer {
+func set(x sio.IO, schema Schema, chat, by, source, op string, args []string) cli.Answer {
 	if Mode(x) != "SE" {
 		return Foreign(x, "SE keeps no settings here", "")
 	}
@@ -126,14 +131,15 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	}
 	scope, p, done := "chat", settings.ChatFile(chat), "set for this chat"
 	write, trailers := schema.set, sio.Trailers(nil)
+	var warn, fix string // the commit stands on the default branch here, and se push takes none from there
 	if project {
-		if cause, fix, ok := OnDefault(x.VCS); ok {
-			return cli.Refuse(errid.VcBranchDefault, cause, fix+", then type the command again")
-		}
+		warn, fix, _ = OnDefault(x.VCS)
 		scope, p, done = "project", projectFile, "set for the project; committed"
 		write = schema.setProject
 		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
+		chat = "" // the value before is the project's
 	}
+	was, _ := Read(x, schema, chat).Get(key)
 	l, refused := layerFor(x, scope, chat)
 	if refused != nil {
 		return *refused
@@ -141,7 +147,12 @@ func set(x sio.IO, schema Schema, chat, source, op string, args []string) cli.An
 	if old, ok := keysOf(l.data)[key]; ok && old == text && (l.whys[key] != "" || !settings.IsGuard(key)) && (!project || committed(x.VCS, p)) {
 		return cli.Result("already set; nothing changed")
 	}
-	return store(x, p, write(l.data, key, text, reason), trailers, "settings: "+key+" = "+text, source, op, done)
+	n := settings.Marked(schema.scalar(key, text), strings.TrimSpace(reason), by, was.Value, x.Clock.Now().UTC().Format(time.RFC3339))
+	a := store(x, p, write(l.data, key, n), trailers, "settings: "+key+" = "+text, source, op, done)
+	if warn != "" {
+		a = a.Warn(warn, fix)
+	}
+	return a
 }
 
 // committed says whether HEAD holds the file as it is: a setting whose commit failed is not set for the project.

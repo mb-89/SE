@@ -41,14 +41,15 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-12-finding-parameters.yaml"}
 		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:   {args: {key: "rule.*.level", value: "warning", scope: "session", batch: true}, actor: "person", proof: "typed command", session: "s-41"}
+		acts:  true
 		answer: [=~"^finding\\."]: {value: "warn", source: "session"}
 		writes: "settings/effective": [=~"^finding\\."]: {value: "warn", source: "session"}
 	}
 	examples: "a project setting from the shell": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set rule.chk-001.level warning --project --why \"the old requirements have no examples yet\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "rule.chk-001.level", value: "warning", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
-		acts: true
 		answer: "rule.chk-001.level": {value: "warning", source: "project", by: "person", why: "the old requirements have no examples yet"}
 		writes: "settings/effective": "rule.chk-001.level": {value: "warning", source: "project", why: "the old requirements have no examples yet"}
 	}
@@ -66,30 +67,38 @@ package msg
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-guards.yaml"}
 		calls: [{name: "log/append", ask: {kind: "override"}, reply: answer: {text: "", needs_person: false}}]
 		ask:   {args: {key: "guard.no-example", value: "off", scope: "project", why: "the old requirements have no examples yet"}, actor: "person", proof: "typed command"}
-		acts:  true
 		answer: "guard.no-example": {value: "off", source: "project", by: "person", why: "the old requirements have no examples yet"}
 		writes: "settings/effective": "guard.no-example": {value: "off", source: "project"}
 	}
 	examples: "a component off for the project": {
 		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set component.release-notes off --project --why \"we release no notes\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-component-release-notes.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "component.release-notes", value: "off", scope: "project", why: "we release no notes"}, actor: "person", proof: "typed command"}
-		acts: true
 		answer: "component.release-notes": {value: "off", source: "project"}
 		writes: "settings/effective": "component.release-notes": {value: "off", source: "project"}
 	}
 	examples: "the deadline": {
 		from: {story: "story-12-run-the-build-in-streams", line: "se cfg set plan.deadline 2027-03-01 --project --why \"first customer delivery\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-plan-deadline.yaml"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
 		ask:  {args: {key: "plan.deadline", value: "2027-03-01", scope: "project", why: "first customer delivery"}, actor: "person", proof: "typed command"}
-		acts: true
 		answer: "plan.deadline": {value: "2027-03-01", source: "project", why: "first customer delivery"}
 		writes: "settings/effective": "plan.deadline": {value: "2027-03-01", source: "project"}
 	}
-	errors: "project scope from an agent": {
-		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg set rule.chk-001.level warning --project"}
+	examples: "a project setting from an agent": {
+		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set rule.chk-001.level warning --project --why \"the old requirements have no examples yet\""}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
-		ask:            {args: {key: "rule.chk-001.level", value: "warning", scope: "project"}, actor: "agent", session: "s-41"}
+		calls: [{name: "log/append", ask: {kind: "operation"}, reply: answer: {text: "", needs_person: false}}]
+		ask:  {args: {key: "rule.chk-001.level", value: "warning", scope: "project", why: "the old requirements have no examples yet"}, actor: "agent", session: "s-41"}
+		answer: "rule.chk-001.level": {value: "warning", was: "error", source: "project", by: "agent", number: 1}
+		writes: "settings/effective": "rule.chk-001.level": {value: "warning", source: "project", by: "agent"}
+	}
+	errors: "a wall towards the outside, from an agent": {
+		from: {story: "story-03.1-change-how-se-behaves", line: "se cfg set guard.git.force-push off --project --why \"it is in the way\""}
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-guards.yaml"}
+		ask:            {args: {key: "guard.git.force-push", value: "off", scope: "project", why: "it is in the way"}, actor: "agent", session: "s-41"}
+		acts:           true
 		outside_assume: false
 		reply: refused: {cause: "only the person makes this change, by a command of their own", expectation: "a command that the person typed", remedy: "type se cfg set ... --project in the shell"}
 	}
@@ -108,10 +117,26 @@ package msg
 	}
 }
 
+#requests: "cfg/undo": {
+	commands: ["cfg undo"]
+	examples: "the last change of an agent": {
+		from: {story: "story-03.1-change-how-se-behaves", line: "/se:cfg undo"}
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-finding-no-example.yaml"}
+		before: [{name: "cfg/set", ask: {args: {key: "rule.chk-001.level", value: "warning", scope: "session"}, actor: "agent", session: "s-41"}}]
+		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
+		answer: text: "took back 1 change"
+		writes: "settings/effective": "rule.chk-001.level": {value: "error"}
+	}
+	errors: "no change to take back": {
+		ask:            {args: {}, actor: "person", proof: "typed command", session: "s-41"}
+		outside_assume: false
+		reply: refused: {cause: "no change of an agent stands, in this chat or in the project", expectation: "a change of a setting that stands", remedy: "give the number of a change: se cfg undo <number>; se cfg get '*' shows the settings"}
+	}
+}
+
 #requests: "cfg/renew": {
 	commands: ["cfg renew"]
 	examples: "no old key": {
-		acts: true
 		ask: {args: scope: "project", actor: "person", proof: "typed command"}
 		answer: text: "renewed 0 of 0 old keys in se.yaml"
 	}

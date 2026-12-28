@@ -468,20 +468,13 @@ func shown(name string) string {
 	return `"` + name + `"`
 }
 
-// NeverByWord says that the person changes the key only by their own command: the settings that hold this lock, or that
-// open a way around it. This is the one list of them; TestNoGuardOfTheSettingsGoesByWord looks for one that is missing.
+// NeverByWord says which walls (Walls) the person makes weaker only by their own command, for the question would be about the lock
+// itself: a yes to it could open all the others.
 func NeverByWord(key string) bool {
 	return strings.HasPrefix(key, "guard.settings.") || slices.Contains([]string{
-		"guard.acts.reserved",  // an agent would do the acts of a person
-		"guard.shell.unparsed", // a line that SE cannot read could hide a call of the hook
-		"guard.files.outside",  // the record of the session lies outside the project
-		"guard.files.link-outside",
-		"guard.shell.inline-code", // each hides a call of the hook in the text of another program
-		"guard.shell.nested",
-		"guard.shell.old-shell",
-		"tests.command",  // se push runs it
-		"release.branch", // another name takes the real one out of its guard
-		"private.list",   // another file takes the private terms out of the check
+		"guard.acts.reserved", // an agent would do the acts of a person
+		"release.branch",      // another name takes the real one out of its guard
+		"private.list",        // another file takes the private terms out of the check
 	}, key)
 }
 

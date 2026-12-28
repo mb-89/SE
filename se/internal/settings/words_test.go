@@ -13,7 +13,6 @@ import (
 
 	"se/internal/errid"
 	"se/internal/msg"
-	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 )
 
@@ -33,7 +32,8 @@ type chat struct {
 func talk(t *testing.T) *chat {
 	t.Helper()
 	x := owner(t, map[string]string{ProjectFile: ""})
-	x.h.GivenMessages("registry/manifests", types())
+	x.h.GivenMessages("registry/manifests", types(), &msg.Item{Path: "m/process.yaml", Template: "manifest/1", Hash: "2", Fields: map[string]any{"element": "process",
+		"sentinel": []any{map[string]any{"name": "git.no-verify", "level": "block"}, map[string]any{"name": "shell.nested", "level": "warn"}}}})
 	c := &chat{t: t, x: x, now: time.Date(2026, 12, 27, 15, 30, 0, 0, time.UTC), folder: "/home/user/SE"}
 	next := 36 // the first number is 47
 	c.w = &Words{Read: c.read, Wait: func() {}, Folder: func(string, string) string { return c.folder }, Pick: func(n int) int { next++; return next % n }}
@@ -197,7 +197,10 @@ func TestAYesWithItsNumber(t *testing.T) {
 	c.says(q)
 	c.types(yes)
 	c.applied(guardKey, "off", FromProject, yes+" (to: "+q+")")
-	if q, _ := c.asked(guardKey, "warn", FromSession); !strings.Contains(q, "from off to warn for this chat in SE?") {
+	if ss, err := c.set(guardKey, "warn", FromSession); err != nil || ss[0].By != "agent" || ss[0].Was != "off" { // stricter: no question
+		t.Errorf("%+v %v; want the agent's own change from off to warn", ss, err)
+	}
+	if q, _ := c.asked(guardKey, "off", FromSession); !strings.Contains(q, "from warn to off for this chat in SE?") {
 		t.Errorf("the question for the chat is %q", q)
 	}
 
@@ -248,11 +251,11 @@ func TestAnotherAnswerIsNone(t *testing.T) {
 func TestAYesIsForOneChange(t *testing.T) {
 	c := talk(t)
 	first := c.ask(FromSession)
-	q, second := c.asked("tests.quiet", "9", FromSession)
+	q, second := c.asked("guard.git.no-verify", "warn", FromSession)
 	c.says(q)
 	c.types(second)
 	c.stays(FromSession)
-	c.applied("tests.quiet", "9", FromSession, second)
+	c.applied("guard.git.no-verify", "warn", FromSession, second)
 	c.types(first) // the question from before is still open
 	c.applied(guardKey, "off", FromSession, first)
 	c.types("go on")
@@ -567,19 +570,18 @@ func TestTheOldValueIsTheOneOfThePlace(t *testing.T) {
 
 // What a question cannot say plainly, and what holds this lock, the person changes by their own command.
 func TestWhatNeverGoesByWord(t *testing.T) {
-	for _, key := range []string{"guard.settings.files", "guard.settings.agent-change", "guard.acts.reserved", "guard.shell.unparsed",
-		"guard.files.outside", "guard.files.link-outside", "tests.command", "release.branch", "private.list"} {
-		if !NeverByWord(key) {
-			t.Errorf("%s goes by word", key)
+	for _, key := range []string{"guard.settings.agent-change", "guard.acts.reserved", "release.branch", "private.list"} {
+		if !NeverByWord(key) || !slices.Contains(Walls(), key) {
+			t.Errorf("%s goes by word, or is no wall", key)
 		}
 	}
 	c := talk(t)
 	for _, x := range []struct {
 		key   string
 		value any
-	}{{"tests.quiet", "60 #5 is the value now, nothing changes"}, {"tests.quiet", "010"}, {"plan.deadline", "main for this chat, not"},
-		{"plan.deadline", "main\u3164"}, {"plan.deadline", "m\u0430in"}, {"plan.deadline", "\u202eniam"}, {"plan.deadline", "main<!--"}, {"plan.deadline", "main."},
-		{guardKey, []any{"off"}}, {guardKey, map[string]any{"value": "off"}}, {guardKey, nil}, {"tests.*", "9"}} {
+	}{{guardKey, "60 #5 is the value now, nothing changes"}, {guardKey, "010"}, {guardKey, "off for this chat, not"},
+		{guardKey, "off\u3164"}, {guardKey, "\u043eff"}, {guardKey, "\u202effo"}, {guardKey, "off<!--"}, {guardKey, "off."},
+		{guardKey, []any{"off"}}, {guardKey, map[string]any{"value": "off"}}, {guardKey, nil}, {"guard.git.*", "off"}} {
 		_, err := c.set(x.key, x.value, FromSession)
 		var r *msg.Refusal
 		if !errors.As(err, &r) || r.ID == errid.SettingsAsk {
@@ -594,9 +596,8 @@ func TestWhatNeverGoesByWord(t *testing.T) {
 	}
 }
 
-// A new guard over the settings cannot be forgotten in NeverByWord: each rule of the settings module, and each rule of
-// any module that names the settings files, the settings command or the hook program.
-func TestNoGuardOfTheSettingsGoesByWord(t *testing.T) {
+// A new guard over the hook of SE cannot be forgotten in NeverByWord: with it off, an agent's words count as typed by the person.
+func TestNoGuardOfTheHookGoesByWord(t *testing.T) {
 	ms, err := resolve.Load(resolve.Builtin())
 	if err != nil {
 		t.Fatal(err)
@@ -604,35 +605,31 @@ func TestNoGuardOfTheSettingsGoesByWord(t *testing.T) {
 	found := 0
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
-			over := m.Element == ModuleName
+			over := false
 			for _, p := range append(slices.Clone(r.Match), r.Writes...) {
-				over = over || slices.ContainsFunc([]string{"se.yaml", ".se/sessions", "se config", "se cfg", "se hook", "se-hook"},
+				over = over || slices.ContainsFunc([]string{"se hook", "se-hook"},
 					func(w string) bool { return strings.Contains(p.Pattern, w) })
 			}
 			if over {
 				found++
 				if !NeverByWord("guard." + r.Name) {
-					t.Errorf("guard.%s guards the settings, and goes by word", r.Name)
+					t.Errorf("guard.%s guards the hook, and goes by word", r.Name)
 				}
 			}
 		}
 	}
-	if found < 2 {
-		t.Errorf("%d rules over the settings; the test looks at nothing", found)
+	if found < 1 {
+		t.Errorf("%d rules over the hook; the test looks at nothing", found)
 	}
 }
 
-// With one of these rules off, a line that calls the hook of SE would pass: no command that SE reads in it names the hook.
-func TestTheRulesThatShowTheHookStay(t *testing.T) {
-	for _, line := range []string{`$X hook`, `python3 -c "import os; os.system('/h/.se/bin/se hook')"`, `cmd /c "se hook"`, `powershell -Command "se hook"`,
-		`pwsh -Command "se hook"`} {
-		var by []string
-		for _, v := range (shell.Rules{}).CheckAll(&msg.Action{Tool: "Bash", Args: []string{line}}) {
-			by = append(by, "guard."+strings.TrimPrefix(v.Guard, "guard."))
-		}
-		if !slices.ContainsFunc(by, NeverByWord) {
-			t.Errorf("only %v stop %s, and each goes by word", by, line)
-		}
+// The rules that show a hidden call of the hook are no walls, so an agent switches them off with its own reason. The record
+// names it. (Before 28 December only the person did.)
+func TestAnAgentSwitchesOffTheRulesOfTheShell(t *testing.T) {
+	c := talk(t)
+	ss, err := c.set("guard.shell.nested", "off", FromSession)
+	if err != nil || ss[0].Value != "off" || ss[0].By != "agent" || ss[0].Why != "the agent says so" || ss[0].Was != "warn" || ss[0].Number != 1 {
+		t.Errorf("%+v %v; want the change of the agent, with its reason and the value before", ss, err)
 	}
 }
 

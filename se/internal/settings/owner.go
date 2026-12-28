@@ -61,7 +61,7 @@ func ChatFile(chat string) string {
 	return chats + chat + ".yaml"
 }
 
-// Service is the owner: it writes settings/effective of one workspace and answers cfg/get and cfg/set there.
+// Service is the owner: it writes settings/effective of one workspace and answers cfg/get, cfg/set and cfg/undo there.
 type Service struct {
 	Port  sio.HubPort
 	Files sio.Files
@@ -73,8 +73,13 @@ type Service struct {
 	// Top is the real top folder of the project, for the words of a person.
 	Top string
 
-	mu   sync.Mutex
-	last string // the files of the last write; "" writes at the next look
+	mu    sync.Mutex
+	last  string                    // the files of the last write; "" writes at the next look
+	seen  map[string]map[string]any // the values of each settings file at the last look; nil: none yet
+	clock sio.Clock                 // the time of a record
+
+	wallsOnce sync.Once
+	walls     []string // Walls, once
 
 	once   sync.Once // the manifests built into se (builtin)
 	own    []*msg.Item
@@ -101,12 +106,13 @@ func (o *Service) Serve(c sio.Clock) (stop func(), err error) {
 			s()
 		}
 	}
+	o.clock = c
 	next := pace(o.Follow())
 	renew := func(r *msg.Request) ([]msg.Message, error) {
 		a, err := o.renew(r)
 		return []msg.Message{a}, err
 	}
-	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, RenewName: renew} {
+	for name, fn := range map[string]func(*msg.Request) ([]msg.Message, error){GetName: o.get, SetName: o.set, UndoName: o.undo, RenewName: renew} {
 		s, err := o.Port.Answer(name, func(ask msg.Message) ([]msg.Message, error) {
 			r, ok := ask.(*msg.Request)
 			if !ok {
@@ -177,6 +183,7 @@ func (o *Service) Follow() error {
 	if now == o.last {
 		return nil
 	}
+	o.notice(files)
 	l, err := o.layers(files)
 	if err != nil {
 		return err

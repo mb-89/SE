@@ -120,6 +120,8 @@ package msg
 	why?:   #Text @go(,type=string)
 	was?:   _      // the value before this change
 	project?: #Text @go(,type=string) // the project of the change, by its name for the person
+	number?: int & >0 @go(,type=int) // the number of the change in the record; se cfg undo takes it
+	note?:   #Text @go(,type=string) // what else the answer says of it, such as why a batch left it
 	session?: #Text @go(,type=string) // the chat that a session value of settings/effective belongs to
 }
 
@@ -588,10 +590,10 @@ package msg
 #requests: "cfg/set": {
 	asks:     "request"
 	answers:  "settings"
-	does:     "changes a setting for the session, or for the project (a reserved act); a query that matches more than one needs --batch; a guard needs --why"
+	does:     "changes a setting for the session or for the project, and records who, when, why and the value before; a query that matches more than one needs --batch; a guard needs --why"
 	reserved: true
-	// F64.a: a project setting and a guard override are reserved acts.
-	act: matchN(>=1, [{args: scope: "project"}, {args: key: =~"^guard\\."}])
+	// F64.a: to open a wall towards the outside is a reserved act, and a batch can hold one.
+	act: matchN(>=1, [{args: key: #Walls}, {args: {batch!: true, ...}}])
 	assume: {
 		args: close({
 			key:    #Text
@@ -606,12 +608,35 @@ package msg
 	guarantee: #SettingsSet
 }
 
+// The settings that open a way into the outside world, or to a yes in the name of the person: reserved: of cfg set in the
+// manifest of the settings has the same list.
+#Walls: "guard.git.force-push" |
+	"guard.git.no-verify" |
+	"guard.git.hooks-path" |
+	"guard.git.push-release" |
+	"guard.git.push-dev" |
+	"guard.git.flow-merge" |
+	"guard.card.direct-write" |
+	"guard.acts.reserved" |
+	"guard.settings.agent-change" |
+	"guard.git.record" |
+	"guard.steps.decided" |
+	"guard.shell.own-terminal" |
+	"release.branch" |
+	"private.list"
+
+#requests: "cfg/undo": {
+	asks:     "request"
+	answers:  "answer"
+	does:     "takes a change of a setting back: the one with the number, else the last one of an agent, or with agent all that agents changed since the last retro; an undo has a record of its own"
+	assume: args: close({number?: int & >0, agent?: true})
+	guarantee: #Answer & {text: =~"^took back "}
+}
+
 #requests: "cfg/renew": {
 	asks:     "request"
 	answers:  "answer"
 	does:     "writes each old key of se.yaml as SE names it now, with its value and its reason; a key that SE cannot name stays, and the answer names it"
-	reserved: true
-	act: args: scope: "project" // F64.a
 	assume: args: close({scope: "project"})
 	guarantee: #Answer & {text: =~"^renewed "}
 }

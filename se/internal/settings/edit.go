@@ -45,6 +45,30 @@ func Unset(b []byte, key string) []byte {
 	return encode(doc)
 }
 
+// replace puts the entry v in the place of the whole entry of key, or takes it out for nil, with each map that holds nothing
+// more. module is as in SetKey.
+func replace(b []byte, module, key string, v *yaml.Node) []byte {
+	doc, top := tree(b)
+	at := top
+	if module != "" {
+		at = child(top, "components", "se", "config", module)
+	}
+	m, _, i := lookup(at, key)
+	switch {
+	case v == nil && module != "":
+		take(top, "components.se.config."+module+"."+key)
+	case v == nil:
+		take(top, key)
+	case i < 0:
+		return SetKey(b, module, key, v)
+	default:
+		old := m.Content[i+1]
+		v.HeadComment, v.LineComment, v.FootComment = old.HeadComment, old.LineComment, old.FootComment
+		m.Content[i+1] = v
+	}
+	return encode(doc)
+}
+
 // index gives the index of the key k in the map m, or -1.
 func index(m *yaml.Node, k string) int {
 	if m.Kind != yaml.MappingNode {

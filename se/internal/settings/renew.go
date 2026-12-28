@@ -50,8 +50,8 @@ func renamed(es []errid.Entry, key string) (e errid.Entry, now []string, ok bool
 // renew answers cfg/renew: each old key of se.yaml gets its name and its place of now, with its value, its reason and its
 // comments. A key that SE cannot name stays, and the answer names it.
 func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
-	if r.Actor != "person" || r.Proof == "" {
-		return nil, msg.Refuse(errid.SettingsPersonOnly, "only the person changes settings (C39)", "the person renews the keys",
+	if r.Actor != "agent" && (r.Actor != "person" || r.Proof == "") {
+		return nil, msg.Refuse(errid.SettingsPersonOnly, "a request that names nobody changes no setting", "the person or an agent renews the keys",
 			"type se cfg renew in the shell")
 	}
 	files := o.files()
@@ -93,6 +93,10 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 				left = append(left, key+" stays: SE has no key for it")
 				continue
 			}
+			if r.Actor == "agent" && slices.ContainsFunc(names, o.IsWall) { // it had no effect where it stood, and now it would
+				left = append(left, key+" stays: only the person puts "+names[0]+" into force")
+				continue
+			}
 			if i := slices.IndexFunc(names, func(now string) bool { _, twice := set[now]; return now != key && twice }); i >= 0 {
 				left = append(left, key+" stays: "+names[i]+" is set too; keep one of the two")
 				continue
@@ -116,6 +120,10 @@ func (o *Service) renew(r *msg.Request) (*msg.Answer, error) {
 	if err != nil {
 		return nil, err
 	}
+	o.mu.Lock()
+	o.seen = nil // the same values under other names: no change of a setting
+	o.last = ""
+	o.mu.Unlock()
 	if err := o.Follow(); err != nil {
 		return nil, err
 	}

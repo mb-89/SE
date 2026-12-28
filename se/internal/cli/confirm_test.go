@@ -18,7 +18,7 @@ import (
 func terminal(io.Reader) bool { return true }
 func piped(io.Reader) bool    { return false }
 
-var projectSetting = []string{"cfg", "set", "rule.chk-001.level", "warn", "--project", "--why", "old requirements"}
+var projectSetting = []string{"cfg", "set", "guard.git.force-push", "warn", "--project", "--why", "one person works here"} // a wall
 
 // Y2 (card): a reserved act asks y/N; y sends the proof shell prompt, anything else sends nothing. A session
 // setting asks nothing.
