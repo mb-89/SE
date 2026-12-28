@@ -1,0 +1,129 @@
+$ se 7.0
+7.0 Kickoff: run (inputs ch6/gate/; not green: gate-6): write ch7/kickoff/, then se 7.0
+  ch7/kickoff/ must have a heading "Goals": chapter 7, Implementation: the goals of the chapter, written down; its gate judges against them. The chapter: Steps after the flow direction, the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the "not rocket science" rule. Draft; walked with the person when chapter 7 starts. The parallel work follows the plan of 6.7, on two fronts. The enabler packages and spikes go first, through the same design input and output reviews as every package. The tests and the tools decide what is done, not the agent. 7.1 Design input: the design front writes the next package's design input and its tests, as late as possible; a review blesses it on the work item page. 7.2 Build: the build front makes the package's tests green and writes its output. 7.3 Output and merge: the person blesses the output, and SE merges it into main. Findings move forward into later packages. 7.4 When stuck (optional): a question for the person, a change request or a parked item. The work goes on with the next ready package. 7.5 Gate preparation, then Gate 7. Not here: new interfaces or integration tests (a change request goes back to chapter 6); the proof that SE meets its requirements (chapter 8). The goals of this chapter: (Every test of chapter 6 passes, and no test or contract changed to make it pass); (Main passes its tests at every moment); (The person's queue stays small: SE does not build faster than the person can review); (Findings move forward into later packages; nothing is detailed further ahead than needed)
+  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own
+  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
+  open, the person decides: which steps of the chapter run side by side: SE has them one after the other
+  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
+How 7.0 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+architecture review:
+**Architecture review** (SyA 08)
+Choose the review by its goal: quick or full, measured or judged, 3 to 5 key areas. Each finding as context, problem, solution. ATAM when quality trade-offs are in doubt. Reviewers find; architects solve.
+Use: chapter 7; every gate.
+cynefin:
+**Cynefin** (SyA 12, 20)
+Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
+Use: every kickoff.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+dsm and dmm:
+**DSM and DMM** (SyA 01, 03)
+DMM: functions and qualities against elements, for allocation. DSM: dependencies between elements; sequence it to find loops, cluster it to find modules. Later it measures conformance.
+Use: chapters 4, 7, 8.
+each chapter answers its own question:
+**Each chapter answers its own question**
+The vision says what and why; how belongs to design.
+kickoff:
+**Every chapter starts with a kickoff**
+A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
+no forward assertions:
+**No forward assertions, no history**
+A part describes only itself as it stands: no claims about other parts, no decisions about the method, no account of how it got there.
+one point of truth:
+**One point of truth**
+Each fact lives in one place; everything else refers to it.
+rules pull their weight:
+**Rules pull their weight** (every rule: requirements, process rules, guidance, guards)
+- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches; and it is cheap to follow. One rule that blocks several classes beats several rules.
+- Fields: Guards against (the classes); Cost (low, medium, high); Caught elsewhere? (must be no); Replaces (a rule), or why the deck grows; Review at (the overhaul at which it is due).
+- One in, one out: a new rule replaces one, or states why the deck must grow. Detail before adding.
+- Sunset: at each overhaul, one agent reviews the rules that are due; each must be argued for again. Firing data is input, never the verdict (a rule kept by everyone never fires).
+- Checked: the author fills the fields; a tool refuses empty fields; the gate judges new and changed rules; the overhaul runs the sunset.
+- Every register: the same holds for requirements, RAID entries and backlog lines. A new entry replaces one or states why the register grows; entries use facets; similar entries merge. The retro and the prose scans check it.
+- The rule book is a view: a query over all items of kind rule, never a file.
+Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
+technical debt:
+**Technical debt** (SyA 22)
+The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.
+Use: chapter 7; RAID debts.
+trace view:
+**Trace view** (quack prototype, 25 Sep)
+One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion; call graph for code.
+Where: quackitect `prototype/trace-view/`. Build (the header of `build3.py`): `./RUNME.sh index`, the coverage runs, then `extract2.py`, `build3.py`, `build2.py`.
+Use: 5.5, 5.6, chapter 7.
+traces point to what is consumed:
+**Traces point to what is consumed**
+A consumer names its sources; a source never names its consumers. So every change happens in one place.
+walking skeleton:
+**Walking skeleton** (SyA 01)
+Iteration 1 builds a thin system that covers the basic function and the qualities that drive the architecture. Then feedback, refactoring and small additions.
+Use: 6.7 (the first green point); chapter 7 (the enabler packages first).
+words and ids:
+**Words and IDs** (the prose scan checks both)
+- Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
+- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+$ se 7.1
+7.1 Design input: run (inputs ch7/kickoff/, ch6/work-plan/, ch6/contracts-between-elements/, ch6/package-verification/; not green: 7.0, 6.7, 6.3, 6.5): write ch7/design-input/, then se 7.1
+  ch7/design-input/ must have items "- W1: ... Change: ... Tests: ... Plan: ... Open points: ... Handed on: ... Checks: ...": A blessed design input on the work item page; Change: the change that the package makes; Tests: Its tests, red; Plan: its plan; Open points: the open points and decisions, each with a proposal; or that there is none; Handed on: the findings of earlier packages that were handed to it; or that there is none; Checks: every mechanical check that ran before anyone reviews; the name of each W<number> of ch6/work-plan/, one after the other: the next one when the last one is in ch7/output-and-merge/; one that ch7/when-stuck/ names waits, and the others go on
+  the person decides: the design input of each package that touches the product: bless it on the work item page
+  the issue of 7.1 waits for them and never says bless: no; without the flow tell them what they decide, and wait
+  open, the person decides: Does a trivial package ask the person for nothing, from the plan to the merge?
+  open, the person decides: Until you say something else, the tests are only named here, each with what it proves, and written first in the build, where they are red. Do they have to be there before the bless?
+How 7.1 is done:
+suppliers: 6.7: the plan and the package's card; 6.3: the contracts it uses and offers; 6.5: the sentences and contract tests it must pass; Earlier packages: the findings handed forward
+inputs: The package's card; The findings handed to it
+process: 1. Write (design front, agent): the package's design input, as late as possible: the change, its tests (red), its plan. Open points and decisions are marked, each with a proposal.; 2. Check (tool): every mechanical check runs before anyone reviews.; 3. Bless on the work item page: the person for what touches the product, an agent for enablers, spikes and tools. A bless freezes the input with its fingerprint.
+outputs: A blessed design input on the work item page; Its tests, red
+customers: 7.2
+enablers: Flow direction (`ch8/flow-direction.md`); The A3 report (Toyota); Story 10
+why: Written just before the work, the design input takes in what the packages before it found. No element is designed twice.
+skip: Never.
+$ se 7.2
+7.2 Build: run (inputs ch7/kickoff/, ch7/design-input/; not green: 7.0, 7.1): write ch7/build/ (and src/ and the programs and project files of your language at the top), then se 7.2
+  ch7/build/ must have items "- W1: ... Code: ... Result: ... Deviations: ... Checks handed on: ... Learnings: ...": The output on the work item page; Code: The package's code with its tests green; Result: the result per goal with evidence; Deviations: the deviations; or that there is none; Checks handed on: the checks handed to later packages; or that there is none; Learnings: the learnings; a line "Test command: ...": the one command that runs the tests of the packages that are built, from the top folder: SE needs it to run them; the name of each W<number> of ch7/design-input/; one that ch7/when-stuck/ names waits, and the others go on
+  open, the person decides: Where may SE ask for the command that runs the tests?
+  src/ must have its content
+  se 7.2 runs the test command; every test must pass
+How 7.2 is done:
+suppliers: 7.1: the blessed design input; The queue in the cockpit
+inputs: A ready package: its input blessed, the spikes it rests on done
+process: 1. Take (tool): a worker takes a ready package, within the worker cap.; 2. Build (build front, agent): until its tests are green. It changes no test and no contract.; 3. Test (tool): SE runs the tests itself; the agent's claim is no evidence.; 4. Output (agent): the result per goal with evidence, the deviations, the checks handed to later packages, the learnings.
+outputs: The package's code with its tests green; The output on the work item page
+customers: 7.3
+enablers: Red, green, refactor (Beck); outside-in TDD (Freeman and Pryce); Harnesses for long-running agents (Anthropic, 2025)
+why: One small package at a time leaves no half-built work when a context ends, and the tests say when it is done.
+skip: Never.
+$ se 7.3
+7.3 Output and merge: run (inputs ch7/kickoff/, ch7/build/ (and src/ and the programs and project files of your language at the top); not green: 7.0, 7.2): write ch7/output-and-merge/, then se 7.3
+  ch7/output-and-merge/ must have a heading "Green points": The green points reached; items "- W1: ... Merge: ... Handed forward: ...": The package merged into main; Merge: its commit on main, with the affected tests that ran on the merged result; Handed forward: The findings handed forward; the name of each W<number> of ch7/build/; one that ch7/when-stuck/ names waits, and the others go on
+  the person decides: the output of each package: bless it, or send it back with a note
+  the issue of 7.3 waits for them and never says bless: no; without the flow tell them what they decide, and wait
+  open, the person decides: Who blesses the output of an enabler, a spike or a tool?
+  open, the person decides: What becomes of a finding when no later package fits, or none is left?
+How 7.3 is done:
+suppliers: 7.2: the output
+inputs: The output on the work item page; SE's own test run
+process: 1. Check (tool): every mechanical check runs before the review.; 2. Bless the output, or send it back with a note, on the work item page.; 3. Merge (tool, DEC26): merge the package onto main, run the affected tests on the merged result, push the tested commit.; 4. Hand forward: each finding goes into a later package's design input.; 5. At a green point, its integration test runs.
+outputs: The package merged into main; The findings handed forward; The green points reached
+customers: Later packages; The cockpit: the progress map; Chapter 8
+enablers: The "not rocket science" rule; A bless binds to the output's hash (DEC21); Stories 10 and 12
+why: Main passes its tests at every moment, and the person blesses what touches the product.
+skip: Never.
+$ se 7.4
+7.4 When stuck (optional): run (inputs ch7/kickoff/, ch7/build/ (and src/ and the programs and project files of your language at the top), ch7/output-and-merge/; not green: 7.0, 7.2, 7.3): write ch7/when-stuck/, then se 7.4
+  ch7/when-stuck/ must have a heading "Trouble": a test that looks wrong; a contract that lacks something; a design input that does not say; or a part of the outside world that does not answer as assumed; a heading "Tried": the package, its failure and what the worker tried; a heading "Questions for the person": each choice for the person, with the options and a recommendation; or that there is none; a heading "Change requests": each gap in an earlier chapter; or that there is none; a heading "Findings": each test defect, as a finding on the package, with the evidence; or that there is none; a heading "Parked packages": the package and what waits on it, by their numbers, and no other package; or a line "Skipped: When nothing is stuck. Here: ...", which says why that is so here
+  open, the person decides: At which time, which cost and how many tries does the run stop?
+How 7.4 is done:
+suppliers: 7.2 and 7.3: a package that cannot pass
+inputs: The package, its failure and what the worker tried
+process: 1. Name it (agent): a test that looks wrong; a contract that lacks something; a design input that does not say; a part of the outside world that does not answer as assumed.; 2. Route it (agent): a choice for the person -> a question, with the options and a recommendation; a gap in an earlier chapter -> a change request (story 3.2); a test defect -> a finding on the package, with the evidence.; 3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.; 4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer.
+outputs: Questions for the person; Change requests; Parked packages
+customers: The person; Chapters 3 to 6: change requests; 7.2: unparked packages
+enablers: Write a note and go on (practitioner reports on unattended runs); Change requests and feed forward (story 3.2, F37)
+why: An agent alone at night either waits, guesses or works around a test. A note keeps the work moving and the choices with the person.
+skip: When nothing is stuck.
