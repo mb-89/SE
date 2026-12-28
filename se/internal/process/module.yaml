@@ -273,7 +273,7 @@ help:
     see: [cockpit]
   - topic: reserved act
     kind: term
-    text: A reserved act is one that only you do. Examples are a project setting, a bless, the backlog, a release or the close of an issue. An agent that tries one is refused, and the refusal names the place where you do it.
+    text: A reserved act is one that only you do. Examples are a bless, the backlog, a release or the close of an issue. Only you make a setting weaker that opens a way to the outside or guards your own yes. An agent that tries one is refused, and the refusal names the place where you do it.
     see: [cockpit]
   - topic: DSM
     kind: term
