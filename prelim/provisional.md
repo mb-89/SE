@@ -2,6 +2,21 @@
 
 Kept by the integrator. Nothing here is in `main`. Dropping a piece means leaving its branch where it is. Main is `35419b6d7`.
 
+## In work since 28 December, 11:30 UTC
+
+The person's direction of that morning: do everything provisionally, mark each decision as provisional; SE warns an agent and refuses only what goes out into the world. Four places:
+
+| Place | Now | Then |
+| --- | --- | --- |
+| Guard | #2730, the old guard's cases | `provisional/warn-not-wall`: SE warns, it does not wall; #2734, #2915 |
+| Templates | #2644 | #2768, the forms #2559 and #2560, TPL1.1 to TPL1.33 by chapter, #2643, #2635 to #2637 |
+| Texts, then gates | the list of all refusals and the change request for F51, F11, F64 | #2985 and #2516 with its five, #2526 to #2528, #2601, #2575 |
+| Join | `provisional/all`, one branch to walk through, with its page `prelim/all.md` | takes in each piece when it is green; the backlog of iteration 2; #2986 in SE |
+
+#2819 comes after the guard work, the clean-ups #2864 and #2739 last. `provisional/dev-next`, `202bb67cc`, has trial builds of most of this; each is brought over by hand.
+
+Question for the person: may an agent also switch off a guard that protects the outside (force push, the private words, the amount for paid runs)? Built provisionally: no, in one list that is easy to empty.
+
 ## Ready, and waits for one act of the person
 
 | Branch, commit | What it is | Tested | Choices taken | How it goes in |
@@ -76,7 +91,7 @@ Numbers used twice, not changed yet: chk-100 (#2524 keeps it, #2916 101, #2903 1
 - #3029: `serves` should name F56.b, or nothing holds the lock once #2593 closes. It waits for se-flow's "Take back a yes".
 - Out of the backlog, by the person's move only: #2574 and #2573 after the yes to #2985 and the two missing issues; #2617 after #2610 and #2572; #2568 after one chapter went through its issues.
 - #2730 (the old guard goes) has a yes and no open blocker, and nothing is left to build: read on main `35419b6d7`, `pre.sh`, the old guard and its lists are gone, and its duties are rules of the new guard. Its tests stand under other names; nobody compared them case by case, and no test holds that `pre.sh` stays away. It needs a result text and a hand-in, then a yes. An older branch (tag `archive/provisional/PS3.8`) also reads PowerShell lines; that is no part of the design.
-- In work since 28 December, 11:20 UTC, on branches above `33c1ed365`: #2730 (comparison, a test, the text) and #2644. Next: #2734, #2601, #2915, #2575, then the parts of #2986 in SE. #2734 has its yes and is free: its last link, #2662, is a result that is in `main` already.
+- #2734 has its yes and is free: its last link, #2662, is a result that is in `main` already.
 - The other six designs with a yes wait: #2636 for #2644;  #2653 for #2651; #2794 and #2678 for #2759 and #2760; #2637 for #2635, #2636 and #2564; #2614 for the person's own push.
 - `--since` stands on `work/CI1.6` too (#2918): if that issue closes, nothing is left of the clash.
 - If a design that rests on #2985 gets its yes first, no tool holds its build back.
