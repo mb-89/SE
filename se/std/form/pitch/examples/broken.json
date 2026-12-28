@@ -1,0 +1,8 @@
+[
+  {"fault": "no pitch",
+   "patch": [{"op": "remove", "path": "/pitch"}],
+   "errors": [{"path": "/pitch", "rule": "doc-103", "says": ""}]},
+  {"fault": "a placeholder that is still there",
+   "patch": [{"op": "replace", "path": "/pitch", "value": "<who needs what>"}],
+   "errors": [{"path": "/pitch", "rule": "doc-101", "says": ""}]}
+]

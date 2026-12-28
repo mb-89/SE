@@ -11,6 +11,7 @@ forms: {
 	"1.5": "form/value-propositions"
 	"1.7": "form/scope"
 	"1.8": "form/pr-faq"
+	"1.9": "form/pitch"
 	"2.0": "form/kickoff"
 	"3.0": "form/kickoff"
 }
