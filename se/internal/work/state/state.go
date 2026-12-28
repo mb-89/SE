@@ -87,9 +87,12 @@ type States struct {
 	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]Bless  // the bless that counts for each gate
 	HandIn    []string          // the gates whose report is ready for the person
-	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
-	Next      string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
-	Strange   []string          // SE-Step trailers that name no step of the model, in the order of the log
+	// Provisional gives for each step that is done, and for the next one, the gates that it stands on and that wait for the person. It is
+	// derived like all else, so it goes with their yes.
+	Provisional map[string][]string
+	Gate        map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
+	Next        string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
+	Strange     []string          // SE-Step trailers that name no step of the model, in the order of the log
 }
 
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
@@ -98,7 +101,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Provisional: map[string][]string{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -259,7 +262,20 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
 	green := map[string]bool{}
+	// A gate that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
+	on := map[string][]string{}
+	holds := func(in string) bool { return green[in] || slices.Contains(on[in], in) || repeatable(steps, in) }
 	for _, s := range steps {
+		for _, in := range s.Inputs {
+			for _, g := range on[in] {
+				if !slices.Contains(on[s.ID], g) {
+					on[s.ID] = append(on[s.ID], g)
+				}
+			}
+		}
+		if slices.Contains(st.HandIn, s.ID) && !slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }) {
+			on[s.ID] = append(on[s.ID], s.ID)
+		}
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {
 			return err
@@ -281,7 +297,7 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 				st.OutOfDate = append(st.OutOfDate, s.ID)
 				st.Of[s.ID] = OutOfDate
 			}
-		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(steps, in) }):
+		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }):
 			if !s.Repeatable {
 				st.Unknown = append(st.Unknown, s.ID)
 				st.Of[s.ID] = Unknown
@@ -303,33 +319,43 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 			}
 		}
 	}
-	// A gate that waits for the person holds up only what reads from it, and no step of the shipped process does: the agent goes on.
-	held := map[string]bool{}
-	for _, s := range steps {
-		held[s.ID] = slices.Contains(st.HandIn, s.ID) || slices.ContainsFunc(s.Inputs, func(in string) bool { return held[in] })
-	}
-	if i := slices.IndexFunc(st.OutOfDate, func(id string) bool { return !held[id] }); i >= 0 {
+	if i := slices.IndexFunc(st.OutOfDate, func(id string) bool { return !slices.Contains(st.HandIn, id) }); i >= 0 {
 		st.Next = st.OutOfDate[i]
 	} else if len(st.OutOfDate) > 0 {
 		st.Next = st.OutOfDate[0]
 	}
+	for id, gates := range on {
+		gates = slices.DeleteFunc(gates, func(g string) bool { return !slices.Contains(st.HandIn, g) || g == id })
+		if len(gates) > 0 && (green[id] || slices.Contains(st.Done, id) || id == st.Next) {
+			st.Provisional[id] = gates
+		}
+	}
 	return nil
 }
 
-// Person gives the line that names the gates that wait for the bless of the person while the work goes on, and "" for none. next
+// ProvisionalLine is the mark of work behind the gates handIn, which wait for the person, on one short line; "" for none. next
 // is the step that comes next: a gate there says it itself.
-func (st States) Person(next string) string { return PersonLine(st.HandIn, next) }
-
-// PersonLine is Person for the gates handIn.
-func PersonLine(handIn []string, next string) string {
+func ProvisionalLine(handIn []string, next string) string {
 	ids := slices.DeleteFunc(slices.Clone(handIn), func(id string) bool { return id == next })
-	switch len(ids) {
-	case 0:
+	if len(ids) == 0 {
 		return ""
-	case 1:
-		return "for the person: " + ids[0] + " waits for their bless; se " + ids[0] + " says how, and the work goes on"
 	}
-	return "for the person: " + strings.Join(ids, ", ") + " wait for their bless; se " + ids[0] + " says how, and the work goes on"
+	it := ids[0] + " waits"
+	if len(ids) > 1 {
+		it = strings.Join(ids, ", ") + " wait"
+	}
+	return "on a provisional gate: " + it + " for the yes of the person; se " + ids[0] + " says how"
+}
+
+// StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.
+func (st States) StandsOn(steps []Step, gate string) []string {
+	var out []string
+	for _, s := range steps {
+		if s.ID != gate && slices.Contains(st.Provisional[s.ID], gate) && slices.Contains(st.Done, s.ID) {
+			out = append(out, s.ID)
+		}
+	}
+	return out
 }
 
 // The states of a gate (PS5.1).
@@ -385,7 +411,8 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 	return false, nil
 }
 
-// InputHash gives the input paths of step s (the owned paths of its input steps) and the hash of its inputs, the
+// InputHash gives the input paths of step s (the owned paths of its input steps, but for a gate, which gives an order and no content: its
+// next report changes no later chapter) and the hash of its inputs, the
 // value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
 // input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
 // are now, uncommitted edits included. A text counts with LF: Git may write its lines with CRLF on one machine only.
@@ -393,7 +420,7 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
 		for _, m := range steps {
-			if m.ID == in {
+			if m.ID == in && !m.Gate {
 				paths = append(paths, m.Owns...)
 			}
 		}

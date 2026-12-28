@@ -102,7 +102,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 // notDone gives the steps that s reads from and that are not green. A repeatable one holds nothing back.
 func notDone(st state.Status, s state.Step, model []state.Step) []string {
 	return slices.DeleteFunc(slices.Clone(s.Inputs), func(in string) bool {
-		return st.Is(in, "green") || !slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable })
+		return st.Is(in, "green") || slices.Contains(st.HandIn, in) || !slices.ContainsFunc(model, func(m state.Step) bool { return m.ID == in && !m.Repeatable })
 	})
 }
 

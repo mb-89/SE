@@ -247,7 +247,7 @@ func after(x sio.IO) []string {
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
 	}
-	if p := wstate.PersonLine(st.HandIn, st.Next.ID); p != "" {
+	if p := wstate.ProvisionalLine(st.HandIn, st.Next.ID); p != "" {
 		out = append(out, p)
 	}
 	if w := st.Waits[st.Next.ID]; w != "" {

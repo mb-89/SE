@@ -87,15 +87,15 @@ func bless(t *testing.T, x sio.IO, step string) {
 // The line in a report passes no gate, whoever wrote it: the bless of its issue does, and not that of another step.
 func TestALineInTheReportPassesNoGate(t *testing.T) {
 	x, _, _ := chapter(t, "Verdict: passed, by Kim")
-	stands(t, x, "a report that says passed", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+	stands(t, x, "a report that says passed", wstate.GateOpen, "2.1", "")
 	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
 		t.Errorf("to hand in: %v", st.HandIn)
 	}
-	if st, _ := ReadStatus(x); !strings.HasSuffix(st.Lines()[0], "next: gate-1: waits for the bless of the person") {
-		t.Errorf("se state: %q", st.Lines()[0])
+	if st, _ := ReadStatus(x); st.Waits["gate-1"] != "waits for the bless of the person" || st.Is("gate-1", "green") {
+		t.Errorf("the gate waits for %q, green: %v", st.Waits["gate-1"], st.Green)
 	}
 	bless(t, x, "1.1")
-	stands(t, x, "the bless of another step", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+	stands(t, x, "the bless of another step", wstate.GateOpen, "2.1", "")
 	bless(t, x, "gate-1")
 	stands(t, x, "blessed", wstate.GatePassed, "2.1", "")
 	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" || st.Blessed["gate-1"].Issue != "o/r#7" || len(st.HandIn) != 0 {
@@ -104,24 +104,36 @@ func TestALineInTheReportPassesNoGate(t *testing.T) {
 }
 
 // serves: F61.d, F7.a
-// A gate that waits for the person holds up no work but what reads from it: the next step is that of the chapter after it, and the
-// answers name the gate beside it.
-func TestTheWorkGoesOnWhileAGateWaits(t *testing.T) {
-	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
-	free := strings.Replace(gated, `"2.1": #Step & {inputs: ["gate-1"]`, `"2.1": #Step & {inputs: ["1.1"]`, 1)
-	if err := tree.Seed(fivesteps.Path, []byte(free)); err != nil {
-		t.Fatal(err)
+// The work goes on behind a gate that waits for the person, and carries the mark: the next step, what is done on that gate, and nothing
+// before it. The mark goes with their yes. A new report of the gate puts no later step out of date.
+func TestTheWorkGoesOnBehindAnOpenGate(t *testing.T) {
+	const line, on = "on a provisional gate: gate-1 waits for the yes of the person; se gate-1 says how", "on gate-1 stand: 2.1"
+	x, tree, _ := chapter(t, "Verdict: passed, by the reviewer")
+	stands(t, x, "a report that says passed", wstate.GateOpen, "2.1", "")
+	if st, _ := ReadStatus(x); !slices.Contains(st.Lines(), line) || slices.Contains(st.Lines(), on) || len(st.StandsOn("gate-1")) != 0 {
+		t.Errorf("before the next chapter: %q", st.Lines())
 	}
-	if _, err := g.Commit("process", nil, []string{fivesteps.Path}); err != nil {
-		t.Fatal(err)
-	}
-	stands(t, x, "a chapter that reads from no gate", wstate.GateOpen, "2.1", "")
-	const line = "for the person: gate-1 waits for their bless; se gate-1 says how, and the work goes on"
-	if st, _ := ReadStatus(x); !slices.Contains(st.Lines(), line) {
-		t.Errorf("se state: %q", st.Lines())
-	}
-	if a := end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter"); !strings.Contains(a.Result, "next: gate-1: waits for the bless of the person") || strings.Contains(a.Result, line) {
+	if a := end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter"); !strings.Contains(a.Result, "next: gate-1: "+wstate.WaitsForYou) {
 		t.Errorf("only the gate is left: %q", a.Result)
+	}
+	if st, _ := ReadStatus(x); !st.Is("2.1", "green") || !slices.Equal(st.StandsOn("gate-1"), []string{"2.1"}) || len(st.On["1.1"]) != 0 {
+		t.Errorf("behind the gate: %v, green %v", st.On, st.Green)
+	}
+	bless(t, x, "gate-1")
+	if st, _ := ReadStatus(x); st.Next != nil || len(st.On) != 0 || strings.Contains(strings.Join(st.Lines(), "\n"), "provisional") {
+		t.Errorf("after the yes: %q, %v", st.Lines(), st.On)
+	}
+
+	x, tree, _ = chapter(t, "Verdict: passed, by the reviewer")
+	end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter")
+	end(t, x, tree, "1.1", "ch1/a/a.md", "the person said no, and the chapter changed")
+	if st, _ := ReadStatus(x); !st.Is("2.1", "unknown") {
+		t.Errorf("a gate that is not ready: %q", st.Lines())
+	}
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over again")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n")
+	if st, _ := ReadStatus(x); !st.Is("2.1", "green") || st.Next == nil || st.Next.ID != "gate-1" {
+		t.Errorf("a new report: %q", st.Lines())
 	}
 }
 
@@ -143,7 +155,7 @@ func TestAChangeOpensTheGateAgain(t *testing.T) {
 		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
 		stands(t, x, "handed over again", wstate.GateOpen, "gate-1", "older than the gate preparation")
 		end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n")
-		stands(t, x, "the second report", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+		stands(t, x, "the second report", wstate.GateOpen, "2.1", "")
 		bless(t, x, "gate-1")
 		stands(t, x, "blessed again", wstate.GatePassed, "2.1", "")
 	}
@@ -185,7 +197,7 @@ func TestLoggedFixesGoToThePerson(t *testing.T) {
 		t.Errorf("one fix has no answer, and the gate goes to the person: %v", st.HandIn)
 	}
 	end(t, x, tree, "gate-1", "ch1/gate/r.md", review+"Fix: name the unit. Done: a.md:1\n- Fix: spell the title right. Not done: it is a quotation\n")
-	stands(t, x, "logged", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+	stands(t, x, "logged", wstate.GateOpen, "2.1", "")
 	bless(t, x, "gate-1")
 	stands(t, x, "blessed", wstate.GatePassed, "2.1", "")
 
@@ -234,7 +246,7 @@ func TestChecksLetTheBlessStand(t *testing.T) {
 		if blessed {
 			stands(t, x, "checked after the bless", wstate.GatePassed, "2.1", "")
 		} else {
-			stands(t, x, "checked with no bless", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+			stands(t, x, "checked with no bless", wstate.GateOpen, "2.1", "")
 		}
 	}
 }
@@ -349,7 +361,7 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
 	squash(t, x, tree, g, "work", "", "ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path)
-	stands(t, x, "a card with no step", wstate.GateOpen, "gate-1", "waits for the bless of the person")
+	stands(t, x, "a card with no step", wstate.GateOpen, "2.1", "")
 
 	x, tree, g = chapter(t, "Verdict: passed with fixes, by the reviewer\nFix: name the unit")
 	if err := tree.Seed("ch1/gate/r.md", []byte("The review.\n\n## Open points\n\nnone\n\nVerdict: passed, by nobody\n")); err != nil {

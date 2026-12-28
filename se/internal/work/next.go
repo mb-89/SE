@@ -21,7 +21,7 @@ type Fault struct {
 type Answer struct {
 	Next   string   // the earliest out-of-date step
 	Reason string   // why Next is out of date; "" when the reason is not known
-	Person string   // the gates that wait for the person while the work goes on, as a line
+	Marks  string   // that Next stands on a provisional gate, as a line (state.ProvisionalLine)
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
 	Broken []Fault
@@ -73,7 +73,7 @@ func Next(st state.States, steps []state.Step) Answer {
 	if st.Next == "" {
 		return Answer{Done: true}
 	}
-	a.Next, a.Reason, a.Person = st.Next, reason(st, st.Next), st.Person(st.Next)
+	a.Next, a.Reason, a.Marks = st.Next, reason(st, st.Next), state.ProvisionalLine(st.HandIn, st.Next)
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
@@ -192,8 +192,8 @@ func (a Answer) Text() string {
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}
-		if a.Person != "" {
-			lines = append(lines, a.Person)
+		if a.Marks != "" {
+			lines = append(lines, a.Marks)
 		}
 	}
 	if a.Handover != "" && a.Foreign == "" {

@@ -74,6 +74,18 @@ func handIn(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 		toIssues(p.points) + "only their own press on Bless on that issue passes " + s.ID + ", and no yes that an agent writes down; it comes back with the merge of the branch; a send back is work on this branch")
 }
 
+// standsOn names the work that is done behind the gate, for the person who says no: nothing of it is undone. "" for none.
+func standsOn(x sio.IO, gate string) string {
+	st, err := state.ReadStatus(x)
+	if err != nil {
+		return ""
+	}
+	if ids := st.StandsOn(gate); len(ids) > 0 {
+		return "\nthis work stands on " + gate + " and stays as it is until the chapter changes: " + st.Ranges(ids)
+	}
+	return ""
+}
+
 // toIssues names each point that goes to an issue, a line for the agent: SE asks GitHub nothing, so that issue does not know of it
 // (PS2.12). "" for none.
 func toIssues(points []msg.OpenPoint) string {
@@ -104,11 +116,11 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 	text := p.text()
 	if !ownTerminal(x, t) {
 		return cli.Result(s.ID+": ready for the person; "+none+". Show them this text in the chat:\n\n"+text+"\n\n"+toIssues(p.points)+
-			"The gate holds up no work: go on with the next step.").
+			"The work goes on behind this gate, and what stands on it is provisional until their yes.").
 			Warn("only the person passes "+s.ID, "the person types se "+s.ID+" in a terminal of their own and answers y"+state.Caller(x).Below())
 	}
 	if !t.Confirm(text + "\n\nBless this gate?") {
-		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change")
+		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change" + standsOn(x, s.ID))
 	}
 	return state.BlessStep(x, s.ID)
 }
