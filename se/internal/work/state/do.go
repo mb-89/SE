@@ -2,8 +2,11 @@ package state
 
 import (
 	"fmt"
+	"path"
+	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 
 	sio "se/internal/io"
 	"se/internal/msg"
@@ -48,13 +51,16 @@ func Places(owns []string) string {
 }
 
 // Decides gives what the person decides at the end of a step, by its output in f: what hangs on a line there is left out when that says none.
-// An output that is left out by its rule has nothing to decide. That is no yes of the person: their gate names it (Unasked).
-func Decides(holds []msg.Hold, f sio.Files) (out []string, err error) {
+// With skips an output that is left out by its rule asks nothing either. That is no yes of the person: the caller sees that the gate names it to
+// them (Unasked).
+func Decides(holds []msg.Hold, f sio.Files, skips bool) (out []string, err error) {
 	for _, h := range holds {
-		if why, err := onlySkipped(holds, h, f); err != nil {
-			return nil, err
-		} else if why != "" {
-			continue
+		if skips {
+			if why, err := onlySkipped(h, f); err != nil {
+				return nil, err
+			} else if why != "" {
+				continue
+			}
 		}
 		if h.PersonIf != "" {
 			text, err := textOf(f, h.In)
@@ -76,7 +82,7 @@ func Unasked(holds []msg.Hold, f sio.Files) (asks []string, why string, err erro
 		if len(h.Person) == 0 {
 			continue
 		}
-		w, err := onlySkipped(holds, h, f)
+		w, err := onlySkipped(h, f)
 		if err != nil {
 			return nil, "", err
 		}
@@ -87,9 +93,9 @@ func Unasked(holds []msg.Hold, f sio.Files) (asks []string, why string, err erro
 	return asks, why, nil
 }
 
-// onlySkipped gives the paragraph after "Skipped:" of an output that is left out by a rule of its hold, "" for any other. An output that has a
-// part of the hold beside that line says something, so there is something to decide.
-func onlySkipped(holds []msg.Hold, h msg.Hold, f sio.Files) (string, error) {
+// onlySkipped gives the paragraph after "Skipped:" of an output that is left out by a rule of its hold, "" for any other. An output that says
+// anything beside that paragraph has something to decide; the title of the step alone says nothing.
+func onlySkipped(h msg.Hold, f sio.Files) (string, error) {
 	if len(h.Skip) == 0 {
 		return "", nil
 	}
@@ -97,19 +103,23 @@ func onlySkipped(holds []msg.Hold, h msg.Hold, f sio.Files) (string, error) {
 	if err != nil || !leftOut(h, text) {
 		return "", err
 	}
-	for _, o := range holds {
-		if o.In != h.In {
+	para := skipPara(text)
+	before, after, _ := strings.Cut(text, para)
+	title := strings.Fields(strings.ReplaceAll(path.Base(strings.TrimSuffix(h.In, "/")), "-", " "))
+	for _, l := range strings.Split(beganSkip.ReplaceAllString(before, "")+"\n"+after, "\n") {
+		m := heading.FindStringSubmatch(l)
+		if m == nil && strings.IndexFunc(l, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) < 0 {
 			continue
 		}
-		if o.Items != nil && len(itemIDs(text, o.Items.Prefix)) > 0 || slices.ContainsFunc(o.Sections, func(s msg.Named) bool {
-			_, there := section(text, s.Name)
-			return there
-		}) {
+		if m == nil || slices.ContainsFunc(strings.Fields(aNumber.ReplaceAllString(strings.ToLower(m[2]), " ")), func(w string) bool { return !slices.Contains(title, w) }) {
 			return "", nil
 		}
 	}
-	return strings.Join(strings.Fields(skipPara(text)), " "), nil
+	return strings.Join(strings.Fields(para), " "), nil
 }
+
+// aNumber is the number of a step or a chapter in its title, with the signs around it.
+var aNumber = regexp.MustCompile(`\b(?:chapter|step)\b|[0-9]+(?:\.[0-9]+)*|[^\pL\s]`)
 
 // HoldLines gives what the output of the step must hold, a line for each thing.
 func HoldLines(id string, holds []msg.Hold) []string {
@@ -134,7 +144,8 @@ func HoldLines(id string, holds []msg.Hold) []string {
 			} else {
 				l := "  the issue of " + id + " waits for them and never says bless: no; without the flow tell them what they decide, and wait"
 				if len(h.Skip) > 0 {
-					l += "; an output that is only the line \"Skipped: ...\" asks them nothing there, and the gate of the chapter tells them so"
+					l += ". Without the flow an output that is only the line \"Skipped: ...\" asks them nothing " +
+						"the first time, while the gate of the chapter waits: the text of that gate names it to them"
 				}
 				out = append(out, l)
 			}

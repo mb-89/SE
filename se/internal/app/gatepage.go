@@ -145,7 +145,7 @@ func skipsOf(x sio.IO, gate state.Step) (out []string, err error) {
 			if why, err = learn.Scrubbed(x, why); err != nil {
 				return nil, err
 			}
-			out = append(out, s.Label()+" was left out, and nobody asked you there what you decide in it ("+strings.Join(asks, "; ")+"). The reason of the agent: "+forPerson(why))
+			out = append(out, s.Label()+" is left out. In it you would decide: "+strings.TrimSuffix(strings.Join(asks, "; "), "?")+"? The reason of the agent: "+forPerson(why))
 		}
 	}
 	return out, nil
