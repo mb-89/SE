@@ -156,7 +156,7 @@ package msg
 	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
-	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output; for items that answer others: with none to answer, none is asked
+	skip?:     bool                                 // a line "Skipped: <why>" stands for the whole output
 	verdict?:  bool                                 // a line "Verdict: passed"; "Verdict: failed" stops the step
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
