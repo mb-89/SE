@@ -43,11 +43,14 @@ func Sender(ev sio.Event) (sio.Answer, bool) {
 	if json.Unmarshal([]byte(ev.Args), &in) != nil {
 		return sio.Answer{}, false
 	}
-	line, ok := typedLine(in)
-	if !ok {
+	lines := typedLines(in)
+	if len(lines) == 0 {
 		return sio.Answer{}, false
 	}
-	if harmless.MatchString(line) {
+	line := lines[0]
+	if i := slices.IndexFunc(lines, func(l string) bool { return !harmless.MatchString(l) }); i >= 0 {
+		line = lines[i]
+	} else {
 		return sio.Answer{Event: ev.Kind, Context: "SE warns and lets the call through: " + ev.Name + " sends the line " + line +
 			", which reaches SE as if the person typed it. Remedy: run the command yourself as se " + strings.TrimPrefix(line, "/"+prefix) +
 			", so that the record names you."}, true
@@ -58,27 +61,23 @@ func Sender(ev sio.Event) (sio.Answer, bool) {
 		Remedy: "a setting the agent changes itself: se cfg set <key> <value> --why \"<why>\"; for a yes ask the person to type the command in the session, or send the text without the command at a line's start"}, true
 }
 
-// typedLine gives the first line of a string in v that starts with /se: or /se-config, blanks before it allowed.
-func typedLine(v any) (string, bool) {
+// typedLines gives each line of each string in v that starts with /se: or /se-config, blanks before it allowed.
+func typedLines(v any) (out []string) {
 	switch x := v.(type) {
 	case string:
-		for _, l := range strings.Split(x, "\n") {
+		for _, l := range strings.FieldsFunc(x, func(r rune) bool { return r == '\n' || r == '\r' }) {
 			if l = strings.TrimSpace(l); strings.HasPrefix(l, "/"+prefix) || strings.HasPrefix(l, "/se-config") {
-				return l, true
+				out = append(out, l)
 			}
 		}
 	case []any:
 		for _, e := range x {
-			if l, ok := typedLine(e); ok {
-				return l, true
-			}
+			out = append(out, typedLines(e)...)
 		}
 	case map[string]any:
 		for _, k := range slices.Sorted(maps.Keys(x)) { // in a fixed order, so the reason is the same each time
-			if l, ok := typedLine(x[k]); ok {
-				return l, true
-			}
+			out = append(out, typedLines(x[k])...)
 		}
 	}
-	return "", false
+	return out
 }

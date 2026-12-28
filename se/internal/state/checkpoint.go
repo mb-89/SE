@@ -419,7 +419,7 @@ func OnDefault(x sio.IO) (cause, fix string, ok bool) {
 	case !land.Own(cur):
 		by, to := IntoMain+cur, work
 		if Flow(g) {
-			by, to = "the merge of the flow", ToCard
+			by, to = "the merge of the flow or "+IntoMain+cur, ToCard
 		}
 		return land.Said(cur) + "; only " + by + " writes it", to, true
 	}
@@ -452,6 +452,9 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	}
 	if a := says(x, step); a != nil {
 		return *a
+	}
+	if unfinished(x.VCS, id) { // its last checkpoint said what is missing, such as a test that passes
+		return cli.Refuse(errid.StateStepIncomplete, "step "+id+" is not done: its last checkpoint lacks something", "run se "+id+", which says what is missing, or ends the step")
 	}
 	held, err := held(x.VCS, step)
 	if err != nil {

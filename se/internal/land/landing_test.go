@@ -43,13 +43,16 @@ func TestALevelThatAnAgentLoweredOpensNoLanding(t *testing.T) {
 		lands                   bool
 		says                    []string
 	}{
-		{"an agent, to warning", entry("warning", "agent"), "", false, []string{"error chk-029 in ch6/contracts.json", "error counts: rule.chk-029.level: an agent changed it"}},
-		{"an agent, off", entry("off", "agent"), "", false, []string{"the check chk-029 is off, and it was error", "an agent changed it"}},
+		{"an agent, to warning", entry("warning", "agent"), "", false, []string{"error chk-029 in ch6/contracts.json", "rule.chk-029.level was error, an agent changed it", "it counts as error here"}},
+		{"an agent, off", entry("off", "agent"), "", false, []string{"error chk-029 in ch6/contracts.json", "rule.chk-029.level was error, an agent changed it"}},
 		{"the person", entry("warning", "person"), "", true, nil},
 		{"two steps of an agent", "rule.chk-029.level: \"info\"\n",
 			`{"no":1,"by":"agent","in":"se.yaml","key":"rule.chk-029.level","was":"error","value":"warning"}` + "\n" +
 				`{"no":2,"by":"agent","in":"se.yaml","key":"rule.chk-029.level","was":"warning","value":"info"}` + "\n", false,
-			[]string{"error counts: rule.chk-029.level: an agent changed it (#1)"}},
+			[]string{"rule.chk-029.level was error, an agent changed it (#1)"}},
+		{"off by one switch for all", "rule.all.on: {value: false, why: a try, by: agent, was: true, at: \"2026-12-08T00:00:00Z\"}\n", "", false, []string{"rule.all.on was true"}},
+		{"the same twice, with the first value", "rule.chk-029.on: {value: false, why: a try, by: agent, was: true, at: \"2026-12-08T00:00:00Z\"}\n", "", false, []string{"rule.chk-029.on was true"}},
+		{"by hand, with no record", "rule.chk-029.level: \"info\"\n", "", false, []string{"rule.chk-029.level was error, somebody changed it"}},
 		{"the person after the agent", "rule.chk-029.level: \"info\"\n",
 			`{"no":1,"by":"agent","in":"se.yaml","key":"rule.chk-029.level","was":"error","value":"warning"}` + "\n" +
 				`{"no":2,"by":"person","in":"se.yaml","key":"rule.chk-029.level","was":"warning","value":"info"}` + "\n", true, nil},
@@ -73,8 +76,8 @@ func TestALevelThatAnAgentLoweredOpensNoLanding(t *testing.T) {
 			t.Errorf("%s: %+v; want it landed: %v", c.name, a, c.lands)
 		}
 		for _, want := range c.says {
-			if !strings.Contains(a.Note.Cause+said(a), want) {
-				t.Errorf("%s: %s; want %q", c.name, a.Note.Cause+said(a), want)
+			if !strings.Contains(a.Note.Cause+a.Note.Remedy+said(a), want) {
+				t.Errorf("%s: %s; want %q", c.name, a.Note.Cause+a.Note.Remedy+said(a), want)
 			}
 		}
 	}
@@ -87,7 +90,7 @@ func TestALevelThatAnAgentLoweredOpensNoRelease(t *testing.T) {
 		put(t, tree, g, "se.yaml", "rule.chk-029.level: {value: \""+value+"\", why: a try, by: agent, was: error, at: \"2026-12-08T00:00:00Z\"}\n")
 		put(t, tree, g, "ch6/contracts.json", noUsers)
 		a, _ := release(x, "y\n")
-		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+said(a), "chk-029") || !strings.Contains(a.Note.Cause+said(a), "an agent changed it") {
+		if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+a.Note.Remedy+said(a), "chk-029") || !strings.Contains(a.Note.Cause+a.Note.Remedy+said(a), "an agent changed it") {
 			t.Errorf("%s: %+v; want a refusal that names the check and who lowered it", value, a)
 		}
 		if tags, _ := g.Tags(); len(tags) != 0 {
@@ -112,5 +115,83 @@ func TestALandingInAProjectOfTheFlowIsProvisional(t *testing.T) {
 	}
 	if c, _ := g.Head("main"); !strings.Contains(c.Message, "(provisional: SE knows of no yes of the person)") {
 		t.Errorf("the commit says %q", c.Message)
+	}
+}
+
+// Finding of the second reader: an open test failure that an agent lowered to a warning stops the landing still.
+func TestALoweredTestFailureStopsTheLanding(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	put(t, tree, g, "test_a.py", "def test_a(): pass\n")
+	far(t, g)
+	_ = g.Checkout("work")
+	given(t, x, api.Finding{Rule: "chk-034", Path: "test_a.py", Severity: "error", Cause: "TestA fails", Remedy: "r"})
+	put(t, tree, g, "se.yaml", "rule.chk-034.level: {value: warning, why: a try, by: agent, was: error, at: \"2026-12-08T00:00:00Z\"}\n")
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+said(a), "chk-034") {
+		t.Errorf("%+v; want chk-034 to stop it", a)
+	}
+}
+
+// A commit made on main here is new to the remote: the landing of a branch that holds it checks its files too.
+func TestALandingChecksWhatMainHoldsHere(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	was := b.Refs["main"]
+	_ = g.Checkout("main")
+	put(t, tree, g, "docs/handover.md", "# Handover\n")
+	if err := g.CheckoutNew("x"); err != nil {
+		t.Fatal(err)
+	}
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "git switch main, then se push") {
+		t.Errorf("no commit beside main: %+v", a)
+	}
+	put(t, tree, g, "c.md", "c\n")
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+said(a), "handover") || b.Refs["main"] != was {
+		t.Errorf("%+v; want the handover to stop it", a)
+	}
+}
+
+// R4: only se release writes the release branch.
+func TestNoPushWritesTheReleaseBranch(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	if err := g.CheckoutNew("release"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, tree, g, "c.md", "c\n")
+	for _, into := range []string{"", "release", "main"} {
+		if a := PushWork(x, schema(), into); a.Kind != cli.Refusal || b.Refs["release"] != "" {
+			t.Errorf("into %q: %+v, remote %v", into, a, b.Refs)
+		}
+	}
+}
+
+// The first push of a project holds no handover either.
+func TestTheFirstPushChecksForAHandover(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	put(t, tree, g, "docs/handover.md", "# Handover\n")
+	b := g.InitBare("/far")
+	if err := g.AddRemote("origin", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause+said(a), "handover") || b.Refs["main"] != "" {
+		t.Errorf("%+v", a)
+	}
+}
+
+// What stood on main before is a warning for a landing, also when an agent lowered the check meanwhile.
+func TestALoweredCheckMakesNoOldFaultNew(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	put(t, tree, g, "ch6/contracts.json", noUsers)
+	b := far(t, g)
+	was := b.Refs["main"]
+	if err := g.CheckoutNew("more"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, tree, g, "se.yaml", "rule.chk-029.level: {value: warning, why: a try, by: agent, was: error, at: \"2026-12-08T00:00:00Z\"}\n")
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Done || b.Refs["main"] == was {
+		t.Errorf("%+v; want it landed", a)
 	}
 }

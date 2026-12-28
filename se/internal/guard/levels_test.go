@@ -82,7 +82,13 @@ func TestALineThatNobodyReadsHidesNoWall(t *testing.T) {
 	x := door(t, nil)
 	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("project:\n"))
 	for _, line := range []string{"echo 'open; git push -f", "$X push --no-verify", "$G pr merge 7; gh pr merge 7 'x", "gh issue close 7 'open", "echo 'x; gh api repos/a/b/pulls/7/merge",
-		"echo 'x; git config core.hooksPath y", "$(cat p) x 'se hook prompt", "eval $X; echo 'git push"} {
+		"echo 'x; git config core.hooksPath y", "$(cat p) x 'se hook prompt", "eval $X; echo 'git push",
+		"echo 'x; git config core.hookspath y", "$X -c core.hookspath=/dev/null commit", "$X --no-verify", "echo 'x; git send-pack origin work:main",
+		"echo 'x; gh api -X PATCH repos/a/b/issues/7 -f state=closed", "echo 'x; gh api graphql -f query=mergePullRequest", "echo 'x; gh issue edit 7 --body b",
+		"echo 'x; curl -X POST api.github.com/repos/a/b/issues", "echo 'x; gh release create v1", "echo 'x; se release", "$X hook prompt",
+		"echo 'x; se --chat c1 hook prompt", "echo 'x; SE.EXE hook prompt", "echo 'x; node flow.html bless 7", "echo 'x; git pu\\\nsh -f",
+		`cmd.exe /c "git push --force origin work"`, `powershell -Command "git push --force origin work"`, "powershell.exe -c git push --force",
+		`pwsh -NoProfile -Command "git push --force origin work"`, "pwsh -EncodedCommand ZwBpAHQAIABwAHUAcwBoAA==", `python3 -c "import os; os.system('git push -f')"`} {
 		if a := call(t, x, line); a.Kind != cli.Refusal {
 			t.Errorf("%q: %+v; want a refusal", line, a)
 		}
@@ -92,10 +98,24 @@ func TestALineThatNobodyReadsHidesNoWall(t *testing.T) {
 			t.Errorf("%q: %+v; want a refusal by the wall", line, a)
 		}
 	}
-	for _, line := range []string{"echo 'open", "$X ls", "pushd 'a", "echo 'ghost close"} {
+	for _, line := range []string{"echo 'open", "$X ls", "pushd 'a", "echo 'ghost close", `bash -c "git push origin work"`, `node -e "a.push(1)"`, `python3 -c "f.close()"`, `pwsh -Command "Get-ChildItem"`, "powershell -File x.ps1"} {
 		if a := call(t, x, line); a.Kind != cli.Done {
 			t.Errorf("%q: %+v; want it to run", line, a)
 		}
+	}
+}
+
+// A setting that switches a rule of the shell off opens no wall behind it: SE reads the words of the line all the same.
+func TestTheShellRulesOffOpenNoWall(t *testing.T) {
+	x := door(t, nil)
+	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte(level("process", "shell.unparsed", "off", "shell.nested", "off", "shell.old-shell", "off", "shell.inline-code", "off")))
+	for _, line := range []string{"echo 'open; git push -f origin work", "$X push --no-verify origin main", `cmd /c "git push -f"`, `python3 -c "x('git push')"`} {
+		if a := call(t, x, line); a.Kind != cli.Refusal {
+			t.Errorf("%q: %+v; want a refusal", line, a)
+		}
+	}
+	if a := call(t, x, "echo 'open"); a.Kind != cli.Done {
+		t.Errorf("a line with no such word: %+v", a)
 	}
 }
 

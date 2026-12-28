@@ -187,6 +187,9 @@ func TestRedAndGreen(t *testing.T) {
 	if code, _, errs := run(x, "", "build"); code != 0 || !strings.Contains(errs, "the tests fail") || !strings.Contains(errs, "failures=2") || slices.Contains(green(t, x), "build") {
 		t.Errorf("build with red tests: %d %q", code, errs)
 	}
+	if code, _, errs := run(x, "", "step", "done", "build", "--reason", "r"); code != 2 || slices.Contains(green(t, x), "build") {
+		t.Errorf("step done over tests that fail: %d %q", code, errs)
+	}
 	// an edit marks each test it touches as one with no pass; the green tests of the build close that
 	open := func() []checks.Finding {
 		o, err := checks.Open(x)

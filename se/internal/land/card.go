@@ -27,7 +27,7 @@ func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli
 	main, remote, flow := into.Branch, into.Remote, state.Flow(x.VCS)
 	switch {
 	case flow && !state.CardBranch(work):
-		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
+		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; the merge of the flow writes "+main+", or "+state.IntoMain+main,
 			state.ToCard+", then se push")
 	case !flow && remote != "" && !into.Own(work):
 		return cli.Refuse(errid.VcBranchDefault, "on "+work+": no work branch to push; "+into.Said(work), "git switch -c <name> takes the work to a branch of its own, then se push; or "+state.IntoMain+work+" pushes "+work+" itself")

@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/templates"
 	"se/internal/testsel"
 )
 
@@ -29,6 +30,9 @@ func PushWork(x sio.IO, schema state.Schema, into string) cli.Answer {
 	work, err := x.VCS.Branch()
 	flow := state.Flow(x.VCS)
 	into = strings.TrimSpace(into)
+	if v, _ := state.Read(x, schema, "").Get(releaseBranch); err == nil && v.Value == work {
+		return cli.Refuse(errid.CliUsage, "only se release writes "+work+", the release branch", "git switch to your work branch, then se push; a person runs se release")
+	}
 	if into == work && to.Own(work) { // its own name: a plain push
 		into = ""
 	}
@@ -73,11 +77,21 @@ func PushWork(x sio.IO, schema state.Schema, into string) cli.Answer {
 	if err := checks.First(x, 0); err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the project ("+err.Error()+")", "se check --all, then se push")
 	}
-	r, closed, err := checks.Landing(x, paths)
+	r, closed, err := checks.Landing(x, paths, "")
 	if err != nil {
 		return cli.Fail(errid.ChecksFailed, "cannot check the work ("+err.Error()+")", "se push again")
 	}
-	if stop := append(closed, blocking(r.Blocking)...); len(stop) > 0 {
+	stop := append(closed, blocking(r.Blocking)...)
+	if ps, err := checks.Handovers(x, paths, ""); err != nil {
+		return cli.Fail(errid.VcGit, "cannot list the files to push ("+vcs.Line(err)+")", "se push again")
+	} else if len(ps) > 0 { // HND1
+		cause, remedy := checks.HandoverRefusal(ps)
+		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + ", commit, then se push"})
+	}
+	if cause, remedy := templates.Home(x.Files, paths); cause != "" { // PS2.4
+		stop = append(stop, cli.Note{Cause: cause, Remedy: remedy + "; commit, then se push"})
+	}
+	if len(stop) > 0 {
 		return tally(cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop), main, r.Blocking)
 	}
 	if err := x.VCS.Push(remote, main); err != nil {

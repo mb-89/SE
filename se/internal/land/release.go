@@ -153,11 +153,11 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if o, err = checks.Open(x); err != nil {
 		return stopped(err, "read the open findings")
 	}
-	raise, closed, err := checks.BeforeAgents(x, "", "warning")
+	asked, closed, err := checks.AsBefore(x, "", last, files, o.Findings, "warning")
 	if err != nil {
 		return stopped(err, "read who changed the checks")
 	}
-	open := slices.DeleteFunc(raise(o.Findings), func(f checks.Finding) bool {
+	open := slices.DeleteFunc(asked, func(f checks.Finding) bool {
 		return f.Severity == "info" || checks.OfTheCommand(f)
 	})
 	if len(closed) > 0 {

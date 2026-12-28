@@ -201,7 +201,7 @@ func TestFindingsOfThePush(t *testing.T) {
 // tests of the selection; it is no fixed text.
 func TestPushLineCounts(t *testing.T) {
 	x, tree, g := world(t)
-	_ = tree.Seed("se.yaml", []byte("rule.chk-029.level: \"warning\"\n"))
+	_ = tree.Seed("se.yaml", []byte("rule.chk-029.level: {value: warning, why: a try, by: person, at: \"2026-12-08T00:00:00Z\"}\n")) // what the person set counts
 	_ = tree.Seed("ch6/contracts.json", []byte(noUsers))
 	if _, err := g.CommitAll("a contract with no users, at warning level", false); err != nil {
 		t.Fatal(err)
