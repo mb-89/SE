@@ -1,0 +1,184 @@
+What SE prints for the preparation and the gate of chapter 1, on provisional/canvas-gates, with outputs of a test in place of a real project.
+
+$ se 1.10
+(exit 0)
+1.10 Gate preparation: run (inputs ch1/kickoff/, ch1/vision/, ch1/as-is/, ch1/delta/, ch1/prior-art/, ch1/value-propositions/, ch1/top-risks/, ch1/scope-and-non-goals/, ch1/pr-faq-pressure-test/, ch1/pitch/): write ch1/gate-prep/, then se 1.10
+  ch1/gate-prep/ must have a heading "Passes when": each item with a link to its evidence: (every step above has its outputs); (the problem is agreed; it may stay unsolved here); (each value proposition has a success measure, without numbers); (each risk is in the RAID register); a line "The chapter's outputs, cleaned: ...": what you pruned in them, or that nothing had to go
+  open, the person decides: what the chapter's level of the trace is, above all in chapters 1 and 2, which have no requirements yet. Until then the end of this step runs SE's checks on every file of the chapter, its links and traces too, and an error stops it
+  open, the person decides: what the reviewer of round 4 may read: the earlier chapters, or only a list of what counts from them. Until then list below the heading "For round 4" the goals of the kickoff, the value propositions and what the earlier chapters ask of this one, each in its words and with its place
+  open, the person decides: which words say the state of an old point. Until then any words do, and SE asks again for a point that is neither done nor dropped
+How 1.10 is done:
+suppliers: The chapter's steps: their outputs; The kickoff: the chapter's goals; The gate: its Passes when and its review rounds
+inputs: The chapter's outputs; Passes when; The review rounds the gate runs
+process: 1. Check each Passes-when item against the outputs; fill the gaps.; 2. Run the gate's review rounds on the own work, and fix each finding.; 3. Prune: remove what no consumer needs, and each repeated fact. No drafts stay.; 4. Check the handover: a fresh agent can go on from the written outputs alone. Nothing lives only in the context.; 5. List each Passes-when item with a link to its evidence.; Then the gate starts outside reviewers, each with a fresh context.
+outputs: The chapter's outputs, cleaned; Passes when, each item with a link to its evidence
+customers: The gate's reviewers: outside agents with a fresh context; The next chapter's fresh agent; The person, for the verdict
+enablers: Gate review method; Validators: form, links, traces; Prose review rules; The usefulness test of the step model
+why: The gate aims to pass without findings. A finding the author fixes costs less than one an outside reviewer must load the whole chapter to find. Pruning also keeps the next agent's reading short.
+skip: No skip. For a small chapter it is a short pass.
+gate preparation:
+The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. Run the trace tool: every requirement reaches the chapter's level, checked both ways, with no error. A trace error fails the gate. It is the last step that changes the work before the gate. The gate should find nothing.
+
+Remove what no consumer needs, and each repeated fact. No drafts stay. Of every item in the gated work ask "what do we lose without it?", and fold or remove each item without an answer.
+Before the gate opens, every open note has one disposition: applied, dropped, backlogged, or open point for a later chapter. Only open points enter the gate, and they do not block it.
+
+How SE takes it: the person alone changes or removes a requirement, so ask them before you prune one. What round 4 needs from outside the chapter stands below the heading "For round 4". The end of this step names each open note, and the file that takes its disposition. A point of an earlier gate stands in a line with its name and its state, such as `gate-5 OP1: done, table 2`.
+
+
+$ se gate-1
+(exit 0)
+gate-1 Gate 1: run (inputs ch1/gate-prep/): write ch1/gate/, then se gate-1
+How gate-1 is done:
+how the rounds run:
+The gate starts outside reviewers, each with a fresh context. From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
+
+How SE takes it: a thing that fails the gate stands in the report on a line of its own, `The gate fails: ...` with the reason. The person reads it first, and says the word.
+round 1:
+1 Understandable and in form
+First, explain the work back in your own words, from what is written alone: one or two lines per part under review. List each name, term or reference that the written work does not explain or link. Then: is it brief, and does it say each thing once?
+Fill: the explanation, and each finding with where. Work that cannot be understood from what is written cannot be judged: the gate fails.
+round 2:
+2 Verify: built it right
+First: are the open points of the last review closed? Then: does every step have its outputs, and do they meet the gate's pass criteria?
+Fill: one line per criterion, with its verdict.
+
+Check that every step of the chapter produced every output its step model names, and that each finder, check or round a step requires ran or names its skip reason. A missing or partial output fails the gate; it is never a pass with open points.
+round 3:
+3 Validate: built the right thing
+Does the work answer this chapter's question, against the vision and a live prior art scan?
+Fill: what is missing, wrong or out of scope; assumptions to log.
+round 4:
+4 Goals and traces
+Does the work serve the goals written at the kickoff, the value propositions and the earlier chapters? A step's own claim that it is complete counts for nothing. A value proposition is met only by a step that delivers it, cited by its place (story 7, step 3); a mention does not count.
+Fill: one row per value proposition or goal: met by which step; cross-cutting; or not met, which fails the gate.
+
+How SE takes it: read the goals, the value propositions and what the earlier chapters ask in the gate preparation, below the heading "For round 4". When the list lacks something that you need, write that as a finding.
+round 5:
+5 Red team
+Attack the work: where does it break, what was overlooked?
+Fill: one finding per line, and the kill criterion.
+round 6:
+6 Steelman the opposite
+Make the strongest case for the opposite choice, such as not building this at all.
+Fill: the case, in its best form.
+round 7:
+7 Rate every finding
+Each finding from 1 to 6 gets its impact and difficulty, and a proposed fix with its place. A finding about a later chapter is a note for that chapter's review; it does not count in this verdict. The gate changes nothing: it only writes its report.
+
+Each point is rated: impact and difficulty; blocking is impact H, or M with difficulty H. A blocking point is a listed fix. An open point is carried, with where, and does not stop the pass. Agents always find something, so most findings are open points.
+
+How SE takes it: below the heading "Listed fixes" a line `Fix: ...` for each, with its place. Below the heading "Open points" the table `| ID | Point | Impact | Difficulty | Fix | Where |`, with the IDs OP1, OP2 and so on. Where is an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or another place. A note for the review of a later chapter is a row with that chapter. Write `none` where there is nothing.
+round 8:
+8 Verdict, by the person
+Passed; passed, once the listed fixes are made (after the gate, with no second review); or failed, which brings a new preparation and a second gate.
+Failed means: it is clear or very likely that the work does not meet its goals, or the work is so incomplete that the gate cannot judge it (for example, traces or test coverage missing in large parts). Work that is complete in structure, with small flaws, does not fail.
+
+The person gives the verdict. The report gives none.
+the review of a late change:
+A later iteration reviews only what changed since the last passed gate, and what that change touches. A change that touches no requirement, interface, budget or decision needs the tools only. A change that overturns the gate's decision needs a full review.
+open, the person decides: how many reviewers a gate has: one for round 1 and one for the rounds after it, or one for each round. Until then it is the first
+open, the person decides: whether your yes stands after a review of a change that finds nothing. Until then you are asked again
+open, the person decides: who sees that the listed fixes were made. Until then SE names each fix until its place in the chapter has changed
+open, the person decides: who writes the short text that you read. Until then a reviewer writes its first sentence, and SE the rest
+open, the person decides: whether a missing output fails the gate at once, or goes to you. Until then the report says that the gate fails, and you say the word
+start a reviewer with a fresh context for round 1, and give it only this:
+Review gate-1, round 1. Read only these files: ch1/kickoff/, ch1/vision/, ch1/as-is/, ch1/delta/, ch1/prior-art/, ch1/value-propositions/, ch1/top-risks/, ch1/scope-and-non-goals/, ch1/pr-faq-pressure-test/, ch1/pitch/, ch1/gate-prep/.
+
+how the rounds run
+The gate starts outside reviewers, each with a fresh context. From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
+
+How SE takes it: a thing that fails the gate stands in the report on a line of its own, `The gate fails: ...` with the reason. The person reads it first, and says the word.
+
+round 1
+1 Understandable and in form
+First, explain the work back in your own words, from what is written alone: one or two lines per part under review. List each name, term or reference that the written work does not explain or link. Then: is it brief, and does it say each thing once?
+Fill: the explanation, and each finding with where. Work that cannot be understood from what is written cannot be judged: the gate fails.
+
+SE takes the report only with all of this:
+- a heading "Understandable and in form": the explanation, and each finding with where
+
+Write your report into ch1/gate/round-1.md. The gate changes nothing: it only writes its report.
+
+after its report start a second reviewer with a fresh context for the other rounds, and give it only this:
+Review gate-1, rounds 2 to 7. Read only these files: ch1/kickoff/, ch1/vision/, ch1/as-is/, ch1/delta/, ch1/prior-art/, ch1/value-propositions/, ch1/top-risks/, ch1/scope-and-non-goals/, ch1/pr-faq-pressure-test/, ch1/pitch/, ch1/gate-prep/, for round 7 also ch1/gate/round-1.md.
+
+how the rounds run
+The gate starts outside reviewers, each with a fresh context. From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
+
+How SE takes it: a thing that fails the gate stands in the report on a line of its own, `The gate fails: ...` with the reason. The person reads it first, and says the word.
+
+round 2
+2 Verify: built it right
+First: are the open points of the last review closed? Then: does every step have its outputs, and do they meet the gate's pass criteria?
+Fill: one line per criterion, with its verdict.
+
+Check that every step of the chapter produced every output its step model names, and that each finder, check or round a step requires ran or names its skip reason. A missing or partial output fails the gate; it is never a pass with open points.
+
+round 3
+3 Validate: built the right thing
+Does the work answer this chapter's question, against the vision and a live prior art scan?
+Fill: what is missing, wrong or out of scope; assumptions to log.
+
+round 4
+4 Goals and traces
+Does the work serve the goals written at the kickoff, the value propositions and the earlier chapters? A step's own claim that it is complete counts for nothing. A value proposition is met only by a step that delivers it, cited by its place (story 7, step 3); a mention does not count.
+Fill: one row per value proposition or goal: met by which step; cross-cutting; or not met, which fails the gate.
+
+How SE takes it: read the goals, the value propositions and what the earlier chapters ask in the gate preparation, below the heading "For round 4". When the list lacks something that you need, write that as a finding.
+
+round 5
+5 Red team
+Attack the work: where does it break, what was overlooked?
+Fill: one finding per line, and the kill criterion.
+
+round 6
+6 Steelman the opposite
+Make the strongest case for the opposite choice, such as not building this at all.
+Fill: the case, in its best form.
+
+round 7
+7 Rate every finding
+Each finding from 1 to 6 gets its impact and difficulty, and a proposed fix with its place. A finding about a later chapter is a note for that chapter's review; it does not count in this verdict. The gate changes nothing: it only writes its report.
+
+Each point is rated: impact and difficulty; blocking is impact H, or M with difficulty H. A blocking point is a listed fix. An open point is carried, with where, and does not stop the pass. Agents always find something, so most findings are open points.
+
+How SE takes it: below the heading "Listed fixes" a line `Fix: ...` for each, with its place. Below the heading "Open points" the table `| ID | Point | Impact | Difficulty | Fix | Where |`, with the IDs OP1, OP2 and so on. Where is an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or another place. A note for the review of a later chapter is a row with that chapter. Write `none` where there is nothing.
+
+round 8
+8 Verdict, by the person
+Passed; passed, once the listed fixes are made (after the gate, with no second review); or failed, which brings a new preparation and a second gate.
+Failed means: it is clear or very likely that the work does not meet its goals, or the work is so incomplete that the gate cannot judge it (for example, traces or test coverage missing in large parts). Work that is complete in structure, with small flaws, does not fail.
+
+The person gives the verdict. The report gives none.
+
+SE takes the report only with all of this:
+- a heading "Verify: built it right": one line per criterion, with its verdict, for each of these: (every step above has its outputs); (the problem is agreed; it may stay unsolved here); (each value proposition has a success measure, without numbers); (each risk is in the RAID register)
+- a heading "Validate: built the right thing": what is missing, wrong or out of scope; assumptions to log
+- a heading "Goals and traces": one row per value proposition or goal: met by which step; cross-cutting; or not met, which fails the gate
+- a heading "Red team": one finding per line, and the kill criterion
+- a heading "Steelman the opposite": the case, in its best form
+- a heading "Rate every finding": each finding from 1 to 6 with its impact and difficulty, and a proposed fix with its place
+- a heading "Listed fixes": each blocking point (impact H, or M with difficulty H) on a line "Fix: ..." with its place, which is the file and the ID of the item; or the word none
+- a heading "Open points": each other finding, in the table "| ID | Point | Impact | Difficulty | Fix | Where |" with the IDs OP1, OP2 and so on, H, M or L for the impact and the difficulty, and in Where an issue such as #12, a later chapter such as "chapter 6", backlog or another place; or the word none
+- a line "In short: ..." with one or two sentences for the person: what the chapter says and what they agree to with their yes, in plain words, with no ID and no path
+- a line "The gate fails: ..." with the reason, for each thing that fails the gate; the person gives the verdict
+
+Write your report into ch1/gate/report.md. The gate changes nothing: it only writes its report. Begin it with the line "Read: 0fd6af1", which says what text you got, and then the line "In short:".
+
+
+$ se gate-1, with the report written
+**What it is.** The end of chapter 1.
+
+**What changes for you.**
+
+- Fresh reviewers list nothing to repair.
+- The review leaves out 4 of the 4 things that the chapter has to show.
+
+**What you decide.** Is this right? Your yes passes chapter 1. Your no says failed: a new preparation and a second gate.
+
+**What stays open.** Nothing.
+
+All the rest is in ch1/gate/.
+
+yes passes it, no says failed, and anything else leaves it open: no verdict: gate-1 waits
+
