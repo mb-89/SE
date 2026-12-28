@@ -27,7 +27,7 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, error, term, topic or rule
+	Kind    string // command, parameter, guard, error, term, topic, rule or method
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
@@ -124,6 +124,7 @@ func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, erro
 		return nil, err
 	}
 	es = append(es, TemplateEntries(ts)...)
+	es = append(es, MethodEntries()...)
 	sv, err := p.Read(SettingsName)
 	if err != nil {
 		return nil, err
@@ -187,7 +188,11 @@ func Answer(es []Entry, question string) *msg.Answer {
 	}
 	var inTopic, inText []string
 	for _, e := range es {
-		line := fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, sentence(e.Text))
+		says := sentence(e.Text)
+		if e.Kind == "method" {
+			says = e.Purpose
+		}
+		line := fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, says)
 		switch {
 		case meets(words(e.Topic), qw):
 			inTopic = append(inTopic, line)

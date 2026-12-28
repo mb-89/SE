@@ -72,6 +72,99 @@ func TestRaid(t *testing.T) {
 	}
 }
 
+// C09: the row of an entry takes new values in its place, and every other line stays.
+func TestRaidChange(t *testing.T) {
+	x, tree := project()
+	raid := func(args ...string) cli.Answer { return Raid(x, args, "") }
+	raid("add", "risk", "Rain gets in", "--p", "3", "--i", "3")
+	raid("add", "assumption", "Riders charge it")
+	was, _ := tree.Read(raidPath)
+	if a := raid("change", "R1", "--p", "2", "--fallback=we glue the plug | twice"); a.Result != "R1 changed" {
+		t.Fatalf("%+v", a)
+	}
+	b, _ := tree.Read(raidPath)
+	if !strings.Contains(string(b), `| R1 | risk | Rain gets in | 2 | 3 |  | we glue the plug \| twice |`) || strings.Count(string(b), "\n") != strings.Count(string(was), "\n") ||
+		!strings.Contains(string(b), "| A1 | assumption | Riders charge it |") {
+		t.Errorf("register:\n%s", b)
+	}
+	if a := raid("change", "A1", "Riders charge it once a month"); a.Result != "A1 changed" {
+		t.Errorf("%+v", a)
+	}
+	raid("close", "A1", "--reason", "asked them")
+	now, _ := tree.Read(raidPath)
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"R1", "--i", "5"}, "tripwire"}, // a high risk needs one
+		{[]string{"R1", "--i", "9"}, "not 1 to 5"},
+		{[]string{"R1", "--colour", "red"}, "unknown option"},
+		{[]string{"R1", "--p"}, "needs a value"},
+		{[]string{"R1", "--p", "2"}, "already"},
+		{[]string{"R1"}, "takes an id"},
+		{[]string{"R7", "--p", "2"}, "no entry R7"},
+		{[]string{"R1", "--tripwire", "smoke", "signal"}, "a word stands beside the options"},
+		{[]string{"R1", "Fire", "in the shed"}, "a word stands beside the options"},
+		{[]string{"R1", "--tripwire", "--p", "1"}, "needs a value"},
+		{[]string{"R1", ""}, "no text"},
+		{[]string{"A1", "--source", "x"}, "closed already"},
+	} {
+		if a := raid(append([]string{"change"}, c.args...)...); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.want) {
+			t.Errorf("%v: %+v; want %q", c.args, a, c.want)
+		}
+	}
+	if after, _ := tree.Read(raidPath); string(after) != string(now) {
+		t.Errorf("a refusal changed the register:\n%s", after)
+	}
+	const other = "| id | who asked |\r\n|---|---|\r\n| R1 | the board |\r\n\r\n```\r\n| R1 | risk | in code | 1 | 1 |  |  | x |  |\r\n```\r\n"
+	text := strings.Replace(strings.ReplaceAll(string(now), "\n", "\r\n"), "# RAID register\r\n", "# RAID register\r\n\r\n"+other, 1)
+	_ = tree.Seed(raidPath, []byte(text))
+	if a := raid("change", "R1", "--p", "5"); a.Result != "R1 changed" { // the row of another table, and one in code, stay
+		t.Fatalf("%+v", a)
+	}
+	if b, _ := tree.Read(raidPath); string(b) != strings.Replace(text, "| Rain gets in | 2 |", "| Rain gets in | 5 |", 1) {
+		t.Errorf("beside another table:\n%q", b)
+	}
+}
+
+// The register has six types, each with its prefix, and carries its scales. A dependency that an older SE numbered with D stays, and
+// no ID is used twice.
+func TestRaidTypes(t *testing.T) {
+	x, tree := project()
+	raid := func(args ...string) cli.Answer { return Raid(x, args, "") }
+	for _, c := range [][]string{{"risk", "R1", "--p=1", "--i=1"}, {"assumption", "A1"}, {"issue", "I1"}, {"dependency", "DEP1"}, {"decision", "DEC1"}} {
+		if a := raid(append([]string{"add", c[0], "words"}, c[2:]...)...); a.Result != c[1]+" added" {
+			t.Errorf("%v: %+v", c, a)
+		}
+	}
+	for _, text := range []string{"Windows is not tested", "Windows is not tested. Repayment: "} {
+		if a := raid("add", "debt", text); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "repayment") {
+			t.Errorf("%q: %+v", text, a)
+		}
+	}
+	if a := raid("add", "debt", "Windows is not tested. Repayment: a machine in January"); a.Result != "D1 added" {
+		t.Errorf("%+v", a)
+	}
+	b, _ := tree.Read(raidPath)
+	if !strings.Contains(string(b), scales) {
+		t.Errorf("the register does not carry its scales:\n%s", b)
+	}
+	if ps, err := RaidProblems(b); err != nil || len(ps) > 0 {
+		t.Errorf("%+v %v", ps, err)
+	}
+	older := register("| D1 | dependency | winget works |  |  |  |  | person |  |\n", "")
+	if ps, err := RaidProblems(older); err != nil || len(ps) > 0 {
+		t.Errorf("an older dependency: %+v %v", ps, err)
+	}
+	_ = tree.Seed(raidPath, older)
+	if a := raid("add", "debt", "x. Repayment: soon"); a.Result != "D2 added" {
+		t.Errorf("beside an older dependency: %+v", a)
+	}
+	if a := raid("add", "dependency", "Git"); a.Result != "DEP1 added" {
+		t.Errorf("%+v", a)
+	}
+}
+
 // An entry names who made it: the session when a script of a session made it with no chat, and the person only in a terminal of
 // their own.
 func TestRaidSource(t *testing.T) {
@@ -232,8 +325,9 @@ func TestRaidRowsEditedByHand(t *testing.T) {
 		line         int
 		cause        string
 	}{
-		"a type outside the four":     {right + "| X1 | rsk | Text |  |  |  |  | person |  |\n", "", 10, `the type "rsk"`},
-		"a decision":                  {"| D1 | decision | Text |  |  |  |  | person |  |\n", "", 9, `the type "decision"`},
+		"a type outside the six":      {right + "| X1 | rsk | Text |  |  |  |  | person |  |\n", "", 10, `the type "rsk"`},
+		"a decision with another ID":  {"| D1 | decision | Text |  |  |  |  | person |  |\n", "", 9, "D1 is no DEC and a number"},
+		"a debt with no repayment":    {"| D1 | debt | Text |  |  |  |  | person |  |\n", "", 9, "does not name its repayment"},
 		"an extra column":             {right + "| I1 | issue | Text |  |  |  |  | person |  | me |\n", "", 10, "10 cells"},
 		"no | at the end":             {right + "| I1 | issue | Text |  |  |  |  | person\n", "", 10, "no | at its start or at its end"},
 		"no | at the start":           {right + "I1 | issue | Text |  |  |  |  | person |  |\n", "", 10, "no | at its start or at its end"},
@@ -337,7 +431,7 @@ func TestRaidRegisterOfTheCommandIsClean(t *testing.T) {
 
 // PS2.8: the rules come from the template, and the person reads the words of before.
 func TestRaidSentencesStay(t *testing.T) {
-	const usage = `se raid add <risk|assumption|issue|dependency> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
+	const usage = `se raid add <risk|assumption|issue|dependency|decision|debt> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
 	for _, c := range []struct {
 		args          []string
 		cause, remedy string

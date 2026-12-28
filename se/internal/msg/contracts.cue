@@ -174,6 +174,7 @@ package msg
 	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
+	register?: [...#HoldEntry] @go(,type=[]HoldEntry) // the entries of the RAID register that it names by their IDs, one or more for each prefix
 	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
 	// words of one of them and why it holds here. No rule: it cannot be left out.
 	skip?:     [...#Text]    @go(,type=[]string)
@@ -197,6 +198,13 @@ package msg
 	says:    #Text        @go(,type=string)
 	labels?: [...#Named]  @go(,type=[]Named) // each item has the words "<name>: ..."
 	results?: bool                          // each item has "Result: pass"; "Result: fail" stops the step
+	one_of?:   [...#Text] @go(OneOf,type=[]string) // each item has one of these words
+	optional?: bool                         // there may be no such item
+}
+
+#HoldEntry: {
+	prefix: =~"^[A-Z]+$" @go(,type=string)
+	says:   #Text        @go(,type=string)
 }
 
 #HoldRef: {

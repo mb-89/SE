@@ -305,6 +305,8 @@ type Hold struct {
 
 	Names []HoldRef `json:"names,omitzero"`
 
+	Register []HoldEntry `json:"register,omitzero"`
+
 	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
 	// words of one of them and why it holds here. No rule: it cannot be left out.
 	Skip []string `json:"skip,omitzero"`
@@ -340,6 +342,16 @@ type HoldItems struct {
 	Labels []Named `json:"labels,omitzero"`
 
 	Results bool `json:"results,omitzero"`
+
+	OneOf []string `json:"one_of,omitzero"`
+
+	Optional bool `json:"optional,omitzero"`
+}
+
+type HoldEntry struct {
+	Prefix string `json:"prefix"`
+
+	Says string `json:"says"`
 }
 
 type HoldRef struct {

@@ -7,6 +7,12 @@ import (
 	"se/internal/msg"
 )
 
+// Register is a RAID register with the entries that a Text names.
+const Register = "---\nformat: raid/1\n---\n\n# RAID register\n\n" +
+	"| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n" +
+	"| R1 | risk | Two photos look alike and are not equal | 2 | 3 |  |  | step 1.5 |  |\n" +
+	"| A1 | assumption | Each photo is a file | 1 | 3 |  |  | story 1 |  |\n"
+
 // Text gives a text that says what a hold asks for.
 func Text(h msg.Hold) string {
 	var b strings.Builder
@@ -21,6 +27,9 @@ func Text(h msg.Hold) string {
 	}
 	if h.Items != nil {
 		b.WriteString("\n- " + h.Items.Prefix + "1: It finds equal photos.")
+		if len(h.Items.OneOf) > 0 {
+			b.WriteString(" It " + h.Items.OneOf[0] + " do so.")
+		}
 		if h.Items.Results {
 			b.WriteString(" Result: pass.")
 		}
@@ -31,6 +40,9 @@ func Text(h msg.Hold) string {
 	}
 	for _, n := range h.Names {
 		b.WriteString("\nThis answers " + n.Prefix + "1 with a small part.\n")
+	}
+	for _, r := range h.Register {
+		b.WriteString("\nThe register has " + r.Prefix + "1.\n")
 	}
 	if len(h.Sections) == 0 && h.Items == nil {
 		b.WriteString("print the pairs of equal photos\n")

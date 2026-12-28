@@ -140,3 +140,60 @@ func TestGateStates(t *testing.T) {
 		}
 	}
 }
+
+// An output that rests on the register names its entries by their IDs, and each of them stands there with its probability, its
+// impact and where it comes from. Who wrote an entry is not where it comes from.
+func TestHoldOfTheRegister(t *testing.T) {
+	const head = "| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
+	hold := []msg.Hold{{In: "ch1/top-risks/", Register: []msg.HoldEntry{{Prefix: "R", Says: "each top risk"}}}}
+	for name, c := range map[string]struct {
+		text, rows string
+		want       []string
+	}{
+		"right":                 {"R1 and R2.", `| R1 | risk | a \| b | 2 | 3 |  |  | step 1.5 |  |` + "\n| R2 | risk | c | 1 | 1 |  |  | story 2 |  |\n", nil},
+		"an older row":          {"R1", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |\n", nil},
+		"no ID":                 {"The rain gets in.", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |  |\n", []string{"names no entry of docs/raid.md"}},
+		"no such entry":         {"R1 and R7", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |  |\n", []string{"names R7, and docs/raid.md has no such entry"}},
+		"no register":           {"R1", "", []string{"names R1, and docs/raid.md has no such entry"}},
+		"no numbers":            {"R1", "| R1 | risk | a |  |  |  |  | step 1.5 |  |\n", []string{"R1 in docs/raid.md has no probability", "has no impact"}},
+		"only who wrote it":     {"R1", "| R1 | risk | a | 2 | 3 |  |  | chat s-1 |  |\n", []string{"no word on where it comes from"}},
+		"an entry nobody names": {"R1", "| R1 | risk | a | 2 | 3 |  |  | x |  |\n| R2 | risk | b |  |  |  |  |  |  |\n", nil},
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("ch1/top-risks/risks.md", []byte(c.text))
+		if c.rows != "" {
+			_ = f.Seed("docs/raid.md", []byte(head+c.rows))
+		}
+		got, err := Missing(hold, f)
+		if err != nil || len(got) != len(c.want) {
+			t.Errorf("%s: %q, %v; want %q", name, got, err, c.want)
+			continue
+		}
+		for i, w := range c.want {
+			if !strings.Contains(got[i], w) {
+				t.Errorf("%s: %q; want %q", name, got[i], w)
+			}
+		}
+	}
+}
+
+// Items that there need not be are held to their fields when they are there; and a requirement says shall or should.
+func TestHoldOfAnItemThatMayLack(t *testing.T) {
+	hold := []msg.Hold{
+		{In: "r/", Items: &msg.HoldItems{Prefix: "F", Says: "one requirement", OneOf: []string{"shall", "should"}, Labels: []msg.Named{{Name: "From", Says: "its source", Short: true}}}},
+		{In: "r/", Items: &msg.HoldItems{Prefix: "C", Says: "one constraint", Optional: true, OneOf: []string{"shall", "should"}, Labels: []msg.Named{{Name: "From", Says: "its source", Short: true}}}},
+	}
+	for text, want := range map[string]string{
+		"- F1: The pump shall stop at once. From: UC1.\n":                                                  "",
+		"- F1: The pump stops at once. From: UC1.\n":                                                       "F1 of r/ has none of the words shall, should",
+		"- F1: The pump shall stop at once. From: UC1.\n- C1: The pump should run on 12 volt.\n":           `C1 of r/ has no "From: ..."`,
+		"- F1: The pump shall stop at once.\n- C1: The pump should run on 12 volt. From: UC2, the boat.\n": `F1 of r/ has no "From: ..."`,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("r/a.md", []byte(text))
+		got, err := Missing(hold, f)
+		if err != nil || (want == "") != (len(got) == 0) || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
+			t.Errorf("%q: %q, %v; want %q", text, got, err, want)
+		}
+	}
+}
