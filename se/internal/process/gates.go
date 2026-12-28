@@ -166,18 +166,21 @@ func (b Brief) text(first bool) string {
 	return strings.Join(append(lines, "", "Write your report into "+page+", in place of an older one. The gate changes nothing: it only writes its report."), "\n")
 }
 
-// Late gives the task of the small review of a late change: the paths changed since the commit at which the person passed the gate (F37.e). The gate
-// stays passed, so its answer is a note on the issue of the gate and no report.
+// Late gives the task of the small review of a late change: the paths changed since the commit that the reviewers looked at (F37.e). The gate
+// stays passed, so its answer is a page beside the report, and a note on the issue of the gate.
 func (b Brief) Late(since string, changed []string) string {
-	lines := []string{"Review a late change of the chapter of " + b.Gate + ". It passed at the commit " + since + ". Review what changed since then in " + strings.Join(changed, ", ") +
+	lines := []string{"Review a late change of the chapter of " + b.Gate + ". The reviewers looked at the commit " + since + ". Review what changed since then in " + strings.Join(changed, ", ") +
 		", which git diff " + since + " shows, and what that change touches."}
 	for _, n := range b.Method {
 		if n.Text != "" && n.Name == LateNote {
 			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
 		}
 	}
-	return strings.Join(append(lines, "", "Give each finding with its place, its impact and its difficulty. Change nothing."), "\n")
+	return strings.Join(append(lines, "", "Write into "+b.Report+LatePage+" what changed and what you found: each finding with its place, its impact and its difficulty. Change nothing else."), "\n")
 }
+
+// LatePage is the page beside the report with the small review of a late change.
+const LatePage = "late.md"
 
 // LateNote is the note of the method for the review of a late change; the gate itself does not get it.
 const LateNote = "the review of a late change"
