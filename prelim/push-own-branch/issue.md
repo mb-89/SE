@@ -3,7 +3,7 @@ template: work-item
 template_version: 2
 kind: change
 element: Guard
-serves: [F26.a, F26.e, F6]
+serves: [F26.a, F26.e]
 blocked_by: []
 where: ["se/internal/land/", "se/internal/state/landing.go", "se/internal/checks/ripple.go", "se/internal/guard/", "se/internal/work/module.yaml", "se/internal/agent/agents/se.md"]
 refs: ["branch provisional/push-own-branch", "prelim/push-own-branch/change-request.md", "#2590", "#2511", "#3030"]
