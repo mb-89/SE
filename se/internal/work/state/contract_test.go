@@ -151,11 +151,14 @@ func TestContractQueueRefusesNewer(t *testing.T) {
 	kit.Refused(t, err)
 }
 
-// Between two steps no step is open: the value names the next one, so the status bar and the agent's guidance follow the
-// work. With every step done there is none.
+// The value names the step that se next names, so the status bar and the agent's guidance follow the work: between two steps, and
+// also where a later step has files already, as in a project with code from before. With every step done there is none.
 func TestTheNextStepBetweenTwoSteps(t *testing.T) {
 	for next, want := range map[string]any{"3.2": "3.2", "": nil} {
 		states := States{Next: next, Green: []string{"3.1"}, Of: map[string]string{"3.1": Green}}
+		if next != "" {
+			states.Open = []string{"7.2"}
+		}
 		s := write(t, fakehub.New(t, instance), Writer{States: func() (States, error) { return states, nil }})
 		if got := values(t, s)["step"]; got != want {
 			t.Errorf("next %q: step %v, want %v", next, got, want)
