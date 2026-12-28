@@ -51,6 +51,12 @@ func HoldLines(id string, holds []msg.Hold) []string {
 	var out []string
 	for _, h := range holds {
 		out = append(out, "  "+h.In+" must have "+Asks(h))
+		for _, q := range h.Person {
+			out = append(out, "  the person decides: "+q)
+		}
+		for _, o := range h.Open {
+			out = append(out, "  open, the person decides: "+o)
+		}
 		switch h.Tests {
 		case "fail":
 			out = append(out, "  se "+id+" runs the test command; the tests must fail now, as the code is not there")

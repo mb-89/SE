@@ -44,9 +44,15 @@ package model
 	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool})
 	// The items of another file or folder that this output names, each at least once: the trace.
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
-	// The step may be left out: a line "Skipped: <why>" stands for the output (the skip row of the step model). A hold whose
-	// items answer those of names may be left out only where there is none to answer; then it needs no line.
-	skip?: bool
+	// The rules that let the output go, each as the condition that must hold. A line "Skipped: ..." stands for the output only
+	// when it holds the words of one of them, and why it holds here. No rule: the output cannot be left out.
+	skip?: [string & !="", ...string & !=""]
+	// The items answer those of names: where there is none to answer, nothing is asked.
+	if_any?: bool
+	// What the person decides in this step.
+	person?: [string & !="", ...string & !=""]
+	// A question on the process itself that the person has not answered: SE shows it and asks for nothing.
+	open?: [string & !="", ...string & !=""]
 	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
 	verdict?: bool
 	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that

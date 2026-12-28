@@ -14,7 +14,7 @@ var Schema embed.FS
 var Small embed.FS
 
 // Chapters holds the chapters of SE's process (PS1.3, PS1.4): chapters/kickoff.cue, a folder per group of chapters, and
-// chapters/holds.cue with what each step's output must say.
+// chapters/holds/ with what each step's output must say.
 //
 //go:embed chapters
 var Chapters embed.FS
