@@ -54,7 +54,7 @@ Numbers 9 to 12, in this order.
 
 - The design input of 7.1 only names its tests, and the worker writes them first, after your yes; instead of red tests that exist before you say yes; why: your canvas has the red tests in the input, but in the flow the work on files begins only after your yes; if no: the flow changes, and each package writes its tests before it comes to you
 - A project without issues on GitHub works on with no limit on time, cost or tries; instead of a limit that such a project sets; why: your canvas stops the work at a limit and gives no number, and only the flow has settings for it; if no: SE asks such a project for a limit and stops there
-- A find that fits no later package stays in the output of its own package, and nobody takes it up; instead of a new package, or the list of things put off; why: your canvas sends each find into a later package, and has no word for the end of the plan; if no: you name the place where it is taken up
+- A find that fits no later package becomes an issue, or a line in the risk register of the project where there are no issues; instead of a new package, or the list of things put off; why: your canvas sends each find into a later package, and has no word for the end of the plan; if no: you name another place
 - An extra step before the last gate reviews the texts of 7.2 and 7.3 together; instead of one review over the texts of the whole chapter; why: your canvas wants it at the end of the implementation step, which can mean 7.2 or the whole chapter; if no: the review also reads the design inputs and what got stuck
 
 ## SE's own requirements

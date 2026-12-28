@@ -118,10 +118,18 @@ Left, by weight:
 3. **Repaired there too: the matrix of 3.1 asked twice.** A quality that "Settled" says never applies still needs its empty row.
 4. **Repaired there too: 6.7 asked three times for one order:** "Streams", "Each package" and "Order", and twice for the green points. With one package each says the same.
 5. **The timer has 28 lines of code, and 55 files with about 5030 words beside it.** Most of chapters 4 and 5 says that there is one part and nothing to choose. The rules of the canvas let only 4.1, the box, 5.2 and 5.4 go.
-6. **Gate 6 asks in its list for "the person blessed the plan"** as evidence with a link. A project without the flow tool has no place that shows it.
+6. **Repaired on `provisional/seams-rest`: gate 6 asked in its list for "the person blessed the plan"** as evidence with a link. A project without the flow tool has no place that shows it.
 
 ### The fresh reader over chapters 4 to 7 (`prelim/readers/ch4-7-fresh.md`): what became of the points on 4 and 5
 
 Checked against the canvas and the code. M2, M3, M8, M9, M10 and L6 are true and repaired in the text on `provisional/walk-rest`; the glossary has no more numbers of SE's own requirements.
 
 - **L1 is true and left:** 4.2 and 4.3 name 5.3 as a customer, and 5.3 names neither as a supplier; 4.4 gives 5.5 the seams, and 5.5 does not read it. The canvas has it so in its own rows. It is question 11 in `prelim/canvas-questions/4-5.md`.
+
+### The same reader: what became of the points on 6 and 7
+
+H1, H2, M1, M6, M7, M10 to M12, L2 to L5, L7 and L8 were true and are repaired on `provisional/seams-rest`. Of L6, "work item page" and "publish" have their explanation. Left, with the reason:
+
+- **Without the flow SE does not see a yes to the packages of 7.1 and 7.3,** and `se step done` asks nobody for them. The packages go on while one waits for its answer, as decided; so SE cannot stop there. 7.5 says that each yes and each missing one is to be named.
+- **A package counts as one with no code when its card says none for its files and its tests.** SE does not see whether that is true. The person blesses the plan with these cards.
+- **SE runs the tests of chapter 6 at the end of 7.5, and not after each package.** It cannot read from the plan which test turns green with which package.
