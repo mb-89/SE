@@ -428,6 +428,130 @@ func TestAYesInASquashIsSeen(t *testing.T) {
 }
 
 // serves: F61.d, Q20
+// GitHub lists the messages of a branch one below the other in its squash, and Git reads only the last block as trailers. The ends above it, and the
+// text that they left, still say whether the person was asked. Where nobody ever asked them, nobody does now.
+func TestAYesWhoseEndASquashLostIsSeen(t *testing.T) {
+	const line = `"5.1": #Step & {holds: [{in: "ch5/a/", lines: [{name: "Changed line", says: "it", none: true}], person: ["Is it the right line?"], person_if: "Changed line"}], `
+	const none, other = "the text\n\nChanged line: none\n", "the text\n\nChanged line: the second one\n"
+	const full = "## The lights\n\nThe red light costs 3, the blue one 4.\n"
+	const theLine, theLight = "the person decides here: Is it the right line?", "the person decides here: Which light is it?"
+	better := strings.Replace(aSkip, "only one lamp", "one lamp alone", 1)
+	for name, c := range map[string]struct {
+		hold  string
+		texts []string // of 5.1 on the branch, each with its end
+		now   string
+		asks  string
+		plain bool // the message of the squash has nothing of the ends
+	}{
+		"none after a yes":               {line, []string{other}, none, theLine, false},
+		"a skip after a yes":             {skipping, []string{full}, aSkip, theLight, false},
+		"none after a yes, no word":      {line, []string{other}, none, theLine, true},
+		"a skip after a yes, no word":    {skipping, []string{full}, aSkip, theLight, true},
+		"the branch had the none":        {line, []string{other, none}, "Better: " + none, theLine, false},
+		"the branch had the skip":        {skipping, []string{full, aSkip}, better, theLight, false},
+		"none before and now":            {line, []string{none}, "Better: " + none, "", false},
+		"a skip before and now":          {skipping, []string{aSkip}, better, "", false},
+		"a skip before and now, no word": {skipping, []string{aSkip}, better, "", true},
+	} {
+		for _, byHand := range []bool{false, true} { // plain Git commits the text of now before SE sees it
+			t.Run(fmt.Sprintf("%s, by hand %v", name, byHand), func(t *testing.T) {
+				x, write := gates(t, nil, false)
+				x.Programs = programs.NewFake()
+				write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, c.hold, 1))
+				_, err := x.VCS.Commit("process", nil, []string{fivesteps.Path})
+				into, berr := x.VCS.Branch()
+				if err := errors.Join(err, berr, x.VCS.CheckoutNew("work/1")); err != nil {
+					t.Fatal(err)
+				}
+				message := "The branch (#7)"
+				for _, text := range c.texts {
+					write("ch5/a/a.md", text)
+					ends(t, x, "yes\n", "5.1", "committed")
+					end, err := x.VCS.Head("HEAD")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !c.plain {
+						message += "\n\n* " + end.Message
+					}
+				}
+				if err := x.VCS.Checkout(into); err != nil {
+					t.Fatal(err)
+				}
+				write("ch5/a/a.md", c.texts[len(c.texts)-1])
+				var last sio.Trailers
+				if !c.plain {
+					message += "\n\n* step 6.1"
+					last = sio.Trailers{{Key: vc.TrailerStep, Value: "6.1"}, {Key: vc.TrailerVersion, Value: "1"}, {Key: vc.TrailerInputs, Value: "x"}, {Key: vc.TrailerOutput, Value: "x"}}
+				}
+				if _, err := x.VCS.Commit(message, last, []string{"ch5/a/a.md"}); err != nil {
+					t.Fatal(err)
+				}
+				if head, err := x.VCS.Head("HEAD"); err != nil || len(head.Trailers) != len(last) {
+					t.Fatalf("the squash has the trailers %v, %v; want only the last block", head.Trailers, err)
+				}
+				x.Env["SE_CHAT"] = "c1"
+				write("ch5/a/a.md", c.now)
+				end := []string{"5.1"}
+				if byHand {
+					x.VCS = asGitHub{x.VCS}
+					if _, err := x.VCS.Commit("by hand", nil, []string{"ch5/a/a.md"}); err != nil {
+						t.Fatal(err)
+					}
+					end = []string{"step", "done", "5.1", "--reason", "it holds"}
+				}
+				code, out, errs := run(x, "", end...)
+				if c.asks != "" && (code != 2 || !strings.Contains(errs, c.asks)) || c.asks == "" && code != 0 {
+					t.Errorf("%d %q %q; want asked: %q", code, out, errs, c.asks)
+				}
+			})
+		}
+	}
+}
+
+// asGitHub is a Git whose messages have the ends of a squash as GitHub writes them: SE itself puts a ">" before such a line.
+type asGitHub struct{ sio.VersionControl }
+
+func (g asGitHub) Log(ref string) ([]sio.Commit, error) {
+	cs, err := g.VersionControl.Log(ref)
+	for i := range cs {
+		cs[i].Message = strings.ReplaceAll(cs[i].Message, "\n> ", "\n")
+	}
+	return cs, err
+}
+
+// serves: F61.d, Q20
+// The gate names a line that says none, where the person would have decided something else, as it names a step that is left out.
+func TestTheGateNamesANone(t *testing.T) {
+	const says = "5.1 says \"Changed line: none\", so nobody asks you there. Else you would decide: Is it the right line?"
+	for _, flow := range []bool{false, true} {
+		x, write := gates(t, nil, flow)
+		x.Programs = programs.NewFake()
+		write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", lines: [{name: "Changed line", says: "it", none: true}], person: ["Is it the right line?"], person_if: "Changed line"}], `, 1))
+		write("ch5/a/a.md", "the text\n\nChanged line: none\n")
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", review())
+		_, out, _ := run(x, "", "gate-5")
+		if b, err := x.Files.Read(".se/issues/gate-5.md"); err == nil {
+			out += string(b)
+		}
+		if strings.Contains(out, says) == flow { // with the flow the issue of the step waited for them
+			t.Errorf("flow: %v: %q", flow, out)
+		}
+		if flow {
+			continue
+		}
+		write("ch5/a/a.md", "the text\n\nChanged line: the second one\n")
+		ends(t, x, "yes\n", "5.1", "committed")
+		if _, out, _ := run(x, "", "gate-5"); strings.Contains(out, "Else you would decide") {
+			t.Errorf("a line that asked them: %q", out)
+		}
+	}
+}
+
+// serves: F61.d, Q20
 // A report that plain Git committed is the end of the gate as one that SE commits, and goes to the person.
 func TestAReportThatGitCommittedGoesToThePerson(t *testing.T) {
 	for _, before := range []bool{true, false} { // whether SE ended the gate before with another report

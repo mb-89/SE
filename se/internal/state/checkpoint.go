@@ -401,23 +401,40 @@ func uncommitted(x sio.IO, s Step) (string, error) {
 	return ps[i], nil
 }
 
-// CanHaveYes says whether an end of the step in the history can have the yes of the person: asks says whether a text of its output asks them. A
-// squash holds the ends of many steps and only its own text, so an end that was of another text counts too, and so does all that cannot be read.
+// inMessage finds a trailer line anywhere in the message of a commit, also behind the blanks that git merge --squash puts before it, or the ">" of SE.
+var inMessage = regexp.MustCompile(`(?m)^[ \t>]*([A-Za-z]+(?:-[A-Za-z]+)*): (.+?)\r?$`)
+
+// CanHaveYes says whether the person can have said yes to an output of the step before: asks says whether a text of it asks them. Two things tell it.
+// Each end of the step in the history: a squash holds the ends of many steps and only its own text, so an end that was of another text counts too. Git
+// takes only the last lines of a message for trailers, and a squash of GitHub has each end below the one before, so the whole message is read.
+// And each commit of the output whose text asks them, for its end can be lost. All that cannot be read counts as well.
 func CanHaveYes(x sio.IO, s Step, asks func(there sio.Files) (bool, error)) bool {
 	log, err := x.VCS.Log("HEAD")
 	if errors.Is(err, sio.ErrNotFound) { // no commit yet
 		return false
 	}
-	return err != nil || slices.ContainsFunc(vc.Marks(log), func(c sio.Commit) bool {
-		if id := c.Trailers.Get(vc.TrailerStep); id != s.ID && !slices.Contains(s.RenamedFrom, id) {
+	return err != nil || slices.ContainsFunc(log, func(c sio.Commit) bool {
+		var all sio.Trailers
+		for _, m := range inMessage.FindAllStringSubmatch(c.Message, -1) {
+			all = append(all, sio.Trailer{Key: m[1], Value: strings.TrimSpace(m[2])})
+		}
+		ends := slices.DeleteFunc(vc.Marks([]sio.Commit{{Trailers: all}, {Trailers: c.Trailers}}), func(e sio.Commit) bool {
+			id := e.Trailers.Get(vc.TrailerStep)
+			return id != s.ID && !slices.Contains(s.RenamedFrom, id)
+		})
+		if len(ends) == 0 && !slices.ContainsFunc(c.Files, s.owned) {
 			return false
 		}
 		there, err := wstate.AtCommit(x.VCS, c.ID)
 		if err != nil {
 			return true
 		}
-		if text, err := wstate.OutputHash(workStep(s), there); err != nil || text != c.Trailers.Get(vc.TrailerOutput) {
+		text, err := wstate.OutputHash(workStep(s), there)
+		if err != nil || slices.ContainsFunc(ends, func(e sio.Commit) bool { return e.Trailers.Get(vc.TrailerOutput) != text }) {
 			return true
+		}
+		if wstate.Files(there, s.Owns[0]) == 0 { // the commit took it away
+			return false
 		}
 		asked, err := asks(there)
 		return err != nil || asked

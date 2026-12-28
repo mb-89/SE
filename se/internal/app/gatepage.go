@@ -88,7 +88,7 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		p.changes = append(p.changes, l)
 	}
 	p.changes = append(p.changes, fixesSay(said))
-	left, err := skipsOf(x, s)
+	left, err := leftOf(x, s)
 	if err != nil {
 		return page{}, err
 	}
@@ -118,9 +118,10 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	return p.scrubbed(x)
 }
 
-// skipsOf names the steps of the chapter that were left out by their rule, and in which the person would have decided something: SE did not ask them
-// there, and whether the rule held is for them to see. With the flow tool the issue of the step waited for them, so there is nothing to name.
-func skipsOf(x sio.IO, gate state.Step) (out []string, err error) {
+// leftOf names where the steps of the chapter ended with no question to the person, though they would have decided something in them: a step that
+// was left out by its rule, and a line that says none. Whether that is right is for them to see. With the flow tool the issue of the step waited
+// for them, so there is nothing to name.
+func leftOf(x sio.IO, gate state.Step) (out []string, err error) {
 	remotes, err := x.VCS.Remotes()
 	if err != nil || wstate.NoIssue(x.Files, remotes) == "" {
 		return nil, err
@@ -130,15 +131,21 @@ func skipsOf(x sio.IO, gate state.Step) (out []string, err error) {
 		return nil, err
 	}
 	for _, s := range state.ChapterSteps(model, gate) {
-		asks, why, err := wstate.Unasked(s.Holds, x.Files)
+		left, err := wstate.Unasked(s.Holds, x.Files)
 		if err != nil {
 			return nil, err
 		}
-		if len(asks) > 0 {
-			if why, err = learn.Scrubbed(x, why); err != nil {
+		for _, l := range left {
+			asks := strings.TrimSuffix(strings.Join(l.Asks, "; "), "?") + "?"
+			if l.Line != "" {
+				out = append(out, s.Label()+" says \""+l.Line+": none\", so nobody asks you there. Else you would decide: "+asks)
+				continue
+			}
+			why, err := learn.Scrubbed(x, l.Why)
+			if err != nil {
 				return nil, err
 			}
-			out = append(out, s.Label()+" is left out. In it you would decide: "+strings.TrimSuffix(strings.Join(asks, "; "), "?")+"? The reason of the agent: "+forPerson(why))
+			out = append(out, s.Label()+" is left out. In it you would decide: "+asks+" The reason of the agent: "+forPerson(why))
 		}
 	}
 	return out, nil
