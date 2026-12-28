@@ -20,8 +20,8 @@ uses: {
 			"the result of the matrix, or another option that you prefer",
 		]
 		open: [
-			"what the nine items of the checklist are: no text names them. Until then answer what the note itself asks",
-			"whether a project takes the names of outside tools and of its own files in this step as they stand: the decision skill with its rules, the pugh engine, the facet engine",
+			"what the nine items of the checklist are: no text names them. Until then SE asks for the checklist answers and names no item",
+			"whether a project takes the names of outside tools and of its own files in this step as they stand: the decision skill with its rules, the pugh engine, the facet engine. Until then they stand, and a project without them does the same by hand",
 		]
 	}]
 	"5.2": holds: [{
@@ -107,7 +107,7 @@ uses: {
 		]
 		names: [{prefix: "FN", from: "ch4/function-structure/"}]
 		person: ["the choice among the groupings, and each move that trades one number for another"]
-		open: ["who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves.\""]
+		open: ["who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves.\" Until then the step is done in full"]
 	}]
 	"5.6": holds: [{
 		in: "ch5/allocation-and-fit/"
@@ -132,6 +132,6 @@ uses: {
 			not: {prefix: "E", from: "ch5/element-structure/"}
 		}
 		register: [{prefix: "R", says: "each scenario at risk", optional: true}, {prefix: "I", says: "each scenario that nothing addresses", optional: true}]
-		open: ["who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change: only the new requirements, and the qualities whose path changed.\""]
+		open: ["who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change: only the new requirements, and the qualities whose path changed.\" Until then the step is done in full"]
 	}]
 }

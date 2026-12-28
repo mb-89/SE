@@ -351,7 +351,14 @@ func AsksEach(h msg.Hold) []string {
 		parts = append(parts, "the name of each item of "+orThere(n.From, n.Also))
 	}
 	for _, r := range h.Register {
-		parts = append(parts, fmt.Sprintf("the ID of %s in %s, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, registerPath, r.Prefix))
+		t := fmt.Sprintf("the ID of %s in %s, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, registerPath, r.Prefix)
+		if r.High {
+			t += ", and a tripwire and a fallback where its impact is 4 or 5"
+		}
+		if r.Optional {
+			t += " (none, when there is none)"
+		}
+		parts = append(parts, t)
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "its content")
@@ -363,10 +370,10 @@ func AsksEach(h msg.Hold) []string {
 		parts = append(parts, throughSay(h))
 	}
 	for _, p := range h.SkipPart {
-		parts = append(parts, fmt.Sprintf(`%s can go with a line "Skipped: %s. Here: ...", which says why that is so here`, p.Part, p.Rule))
+		parts = append(parts, fmt.Sprintf(`%s can go with a line "Skipped: %s. Here: ...", which says why that is so here`, p.Part, strings.TrimSuffix(p.Rule, ".")))
 	}
 	for _, s := range h.Skip {
-		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, s))
+		parts = append(parts, fmt.Sprintf(`or a line "Skipped: %s. Here: ...", which says why that is so here`, strings.TrimSuffix(s, ".")))
 	}
 	return parts
 }
