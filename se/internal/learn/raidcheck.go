@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
 	"se/internal/sedoc"
@@ -76,6 +77,9 @@ func refusedRaid(e entry, errs []sedoc.Error) cli.Answer {
 	return cli.Refuse(errid.LearnRaidEntry, "the entry has a wrong field: "+errs[0].Path+" is "+errs[0].Observed, raidUsage)
 }
 
+// closes is the start of a line that closes an entry, wherever it stands.
+var closes = regexp.MustCompile(`^\s*[-*]\s+(\S+) closed\b`)
+
 // closedLine is a line of the closed entries: "- R46 closed 2026-12-09 by person: <why>".
 var closedLine = regexp.MustCompile(`^- (\S+) closed (\d{4}-\d{2}-\d{2}) by (\S.*?):(?:\s+(.*))?$`)
 
@@ -83,10 +87,11 @@ var closedLine = regexp.MustCompile(`^- (\S+) closed (\d{4}-\d{2}-\d{2}) by (\S.
 var ruleLine = regexp.MustCompile(`^\|(\s*:?-+:?\s*\|)+$`)
 
 // RaidProblems gives what is wrong in the register b, by line: a row that its template does not allow, and what only the
-// register can say. A file of another format gives none: the check of the format line names it.
+// register can say. A file whose format SE does not read gives one problem, for none of its entries counts.
 func RaidProblems(b []byte) ([]Problem, error) {
 	if _, _, err := readRaid(b); err != nil {
-		return nil, nil
+		_, cause, remedy, _ := api.AsRefusal(err)
+		return []Problem{{1, "SE reads no entry of the register: " + cmp.Or(cause, err.Error()), cmp.Or(remedy, "write the front matter with the line format: "+raidFormat)}}, nil
 	}
 	form, err := raidForm()
 	if err != nil {
@@ -100,43 +105,67 @@ func RaidProblems(b []byte) ([]Problem, error) {
 	}
 	var rows []row
 	type closing struct {
-		id, why string
-		line    int
+		id, why   string
+		line, end int // its first and its last line
 	}
 	var closings []closing
-	unread := map[string]bool{} // the IDs of the rows with another number of cells
-	inClosed, inTable := false, false
-	for i, l := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
-		n, l := i+1, strings.TrimSpace(l)
-		if strings.HasPrefix(l, "## ") {
-			inClosed, inTable = l == closedHead, false
+	unread := map[string]bool{}                     // the IDs of the rows with another number of cells
+	inClosed, inTable, other := false, false, false // other: a table that is not the register
+	width := 0                                      // the columns of the head of the register; 0: no head yet
+	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
+	for i, raw := range lines {
+		n, l := i+1, strings.TrimSpace(raw)
+		if strings.HasPrefix(raw, "## ") {
+			inClosed, inTable = isClosedHead(raw), false
 			continue
 		}
 		if inClosed {
 			m := closedLine.FindStringSubmatch(l)
-			switch {
+			switch last := len(closings) - 1; {
 			case l == "":
+			case m == nil && last >= 0 && closings[last].end == n-1 && strings.HasPrefix(raw, "  "): // the reason goes on
+				closings[last].why, closings[last].end = strings.TrimSpace(closings[last].why+" "+l), n
 			case m == nil || !isDay(m[2]):
 				add(n, "the line of a closed entry is not \"- <id> closed <YYYY-MM-DD> by <who>: <why>\", with a real day: "+short(l),
 					"write it in that form, or take it out and run se raid close <id> --reason \"<why>\"")
 			default:
-				closings = append(closings, closing{m[1], strings.TrimSpace(m[4]), n})
+				closings = append(closings, closing{m[1], strings.TrimSpace(m[4]), n, n})
 			}
 			continue
 		}
-		inTable = strings.Contains(l, "|") && (inTable || l[0] == '|')
+		if m := closes.FindStringSubmatch(raw); m != nil {
+			add(n, "the line closes the entry "+m[1]+" and does not stand below the line "+closedHead+", so SE takes the entry as open", "put it below the line "+closedHead)
+			continue
+		}
+		cells, first := cellsOf(l), !inTable
+		inTable = strings.Contains(l, "|") && (inTable || l[0] == '|') || strings.Count(l, "|") >= len(entry{})-2
 		if !inTable { // text around the table
 			continue
 		}
-		cells := cellsOf(l)
-		if len(cells) > 0 && cells[0] == "id" || ruleLine.MatchString(l) {
+		if first { // a small table of another kind, with its own head
+			other = len(cells) > 0 && len(cells) < len(entry{})-1 && cells[0] != "id" && i+1 < len(lines) && ruleLine.MatchString(strings.TrimSpace(lines[i+1]))
+		}
+		if ruleLine.MatchString(l) || other && len(cells) < len(entry{})-1 {
 			continue
 		}
-		if len(cells) == len(entry{})-1 { // a register from before the column check
+		if len(cells) > 0 && cells[0] == "id" && width == 0 {
+			width = len(cells)
+			if head := sliceOf(columns()); !slices.Equal(cells, head) && !slices.Equal(cells, head[:len(head)-1]) {
+				add(n, "the head of the register has other columns, and SE reads the cells in the order "+strings.Join(head, ", ")+": "+short(l), "put the columns in that order, with their cells")
+			}
+			continue
+		}
+		if len(cells) == len(entry{})-1 && width != len(entry{}) { // a register from before the column check
 			cells = append(cells, "")
 		}
+		if l[0] != '|' || l[len(l)-1] != '|' || strings.HasSuffix(l, `\|`) {
+			add(n, "the row has no | at its start or at its end, so SE does not read it: "+short(l), "write a | before its first cell and behind its last one")
+			id, _, _ := strings.Cut(strings.TrimPrefix(l, "|"), "|")
+			unread[strings.TrimSpace(id)] = true
+			continue
+		}
 		if len(cells) != len(entry{}) {
-			add(n, fmt.Sprintf("the row has %d cells and the register %d columns, so SE does not read it: %s", max(len(cells), strings.Count(l, "|")-1), len(entry{}), short(l)),
+			add(n, fmt.Sprintf("the row has %d cells and the register %d columns, so SE does not read it: %s", len(cells), len(entry{}), short(l)),
 				"give it a cell for each of "+strings.Join(sliceOf(columns()), ", ")+`, and write a | in a cell as \|`)
 			id, _, _ := strings.Cut(strings.TrimPrefix(l, "|"), "|")
 			unread[strings.TrimSpace(id)] = true

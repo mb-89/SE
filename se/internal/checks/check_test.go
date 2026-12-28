@@ -134,6 +134,9 @@ func TestStoredFileAgainstItsTemplate(t *testing.T) {
 		{head + "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n", "docs/raid.md:7: chk-100 error"},
 		{head + "| R1 | risk | Big | 2 | 5 | a sign |  | person |  |\n", ""},
 		{strings.Replace(head, "format: raid/1", "x: y", 1) + "| R1 | risk |\n", "docs/raid.md:1: chk-038 error"},
+		{strings.Replace(head, "raid/1", "raid/2", 1), "docs/raid.md:1: chk-100 error"},
+		{strings.Replace(head, "raid/1", "\"raid/1\"", 1), "docs/raid.md:1: chk-100 error"},
+		{strings.Replace(head, "---\nformat", "\n---\nformat", 1), "docs/raid.md:1: chk-100 error"},
 	} {
 		_ = tree.Seed("docs/raid.md", []byte(c.text))
 		a := Check(x, []string{"docs/raid.md"})

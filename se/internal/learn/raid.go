@@ -240,7 +240,7 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	closed, inClosed := map[string]bool{}, false
 	for _, l := range lines {
 		if strings.HasPrefix(l, "## ") {
-			inClosed = strings.TrimSpace(l) == closedHead
+			inClosed = isClosedHead(l)
 		}
 		if f := strings.Fields(l); inClosed && len(f) > 2 && f[0] == "-" && f[2] == "closed" {
 			closed[f[1]] = true
@@ -255,6 +255,11 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 		rows = append(rows, entry(cells))
 	}
 	return rows, closed, nil
+}
+
+// isClosedHead says whether the line l heads the list of the closed entries.
+func isClosedHead(l string) bool {
+	return strings.HasPrefix(l, "## ") && strings.TrimSpace(l) == closedHead
 }
 
 // loadRaid reads the register from f; no register: no rows.

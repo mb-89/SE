@@ -5,7 +5,6 @@ import (
 	"regexp"
 	"strings"
 
-	sio "se/internal/io"
 	"se/internal/learn"
 )
 
@@ -46,8 +45,11 @@ func stored() map[string]func(b []byte) ([]learn.Problem, error) {
 }
 
 // wrongStored is chk-100: each wrong entry of a stored file. A template that SE cannot read is a finding too: the entries of
-// the file are not checked then.
-func wrongStored(_ sio.IO, _ *checkRun, p string, b []byte) []Finding {
+// the file are not checked then. A file with no format line is left to chk-038.
+func wrongStored(formats map[string]string, p string, b []byte) []Finding {
+	if len(noFormat(formats, p, b)) > 0 {
+		return nil
+	}
 	ps, err := stored()[p](b)
 	if err != nil {
 		return []Finding{{Line: 1, Cause: "SE cannot check the entries: " + err.Error(), Remedy: "RUNME setup repair"}}

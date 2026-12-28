@@ -235,8 +235,8 @@ func TestRaidRowsEditedByHand(t *testing.T) {
 		"a type outside the four":     {right + "| X1 | rsk | Text |  |  |  |  | person |  |\n", "", 10, `the type "rsk"`},
 		"a decision":                  {"| D1 | decision | Text |  |  |  |  | person |  |\n", "", 9, `the type "decision"`},
 		"an extra column":             {right + "| I1 | issue | Text |  |  |  |  | person |  | me |\n", "", 10, "10 cells"},
-		"no | at the end":             {right + "| I1 | issue | Text |  |  |  |  | person\n", "", 10, "cells"},
-		"no | at the start":           {right + "I1 | issue | Text |  |  |  |  | person |  |\n", "", 10, "cells"},
+		"no | at the end":             {right + "| I1 | issue | Text |  |  |  |  | person\n", "", 10, "no | at its start or at its end"},
+		"no | at the start":           {right + "I1 | issue | Text |  |  |  |  | person |  |\n", "", 10, "no | at its start or at its end"},
 		"an ID that is a line":        {right + "| - | issue | Text |  |  |  |  | person |  |\n", "", 10, "- is no I and a number"},
 		"a broken row that is closed": {"| R1 | risk | Text | 2 | 5 |\n", "- R1 closed 2026-12-09 by person: gone\n", 9, "5 cells"},
 		"a risk with no impact":       {"| R1 | risk | Text | 2 |  |  |  | person |  |\n", "", 9, "no impact"},
@@ -267,12 +267,51 @@ func TestRaidRowsEditedByHand(t *testing.T) {
 	}
 	// A register from before the column check, a closed high risk with no tripwire, and a | in a cell are right.
 	old := strings.ReplaceAll(string(register("| R1 | risk | a \\| b | 2 | 5 |  |  | person |\n", "- R1 closed 2026-12-09 by chat c1: it is gone\n")), "\n", "\r\n")
+	old = strings.Replace(strings.Replace(old, " | check |", " |", 1), "|---|", "|", 1)
 	if ps, err := RaidProblems([]byte(old)); err != nil || len(ps) > 0 {
 		t.Errorf("an older register: %+v %v; want no problem", ps, err)
 	}
-	for what, b := range map[string]string{"another format": "---\nformat: raid/2\n---\n| x |\n", "no format": "| x |\n"} {
-		if ps, err := RaidProblems([]byte(b)); err != nil || len(ps) > 0 {
-			t.Errorf("%s: %+v %v; want none, for chk-038 names it", what, ps, err)
+	// A small table of another kind is no register, also beside it.
+	legend := strings.Replace(string(register(right, "")), "# RAID register", "| scale | meaning |\n| :-- | --- |\n| 1 | least |", 1) + "\n## Scale\n\n| scale | meaning |\n|---|---|\n| 5 | most |\n"
+	if ps, err := RaidProblems([]byte(legend)); err != nil || len(ps) > 0 {
+		t.Errorf("a legend: %+v %v; want no problem", ps, err)
+	}
+}
+
+// PS2.8 (F44.d): what stands around the rows can hide them. A wrong frame of the register gives one problem too, for SE would
+// read less than the person wrote, or another thing.
+func TestRaidFrameEditedByHand(t *testing.T) {
+	const high = "| R1 | risk | Big | 2 | 5 | a sign | a plan | person |  |\n"
+	good, line := string(register(high, "")), "- R1 closed 2026-12-09 by person: gone\n"
+	eight := strings.Replace(strings.Replace(good, " | check |", " |", 1), "|---|---|---|---|---|---|---|---|---|", "|---|---|---|---|---|---|---|---|", 1)
+	for what, c := range map[string]struct {
+		text  string
+		line  int // 0 for no problem
+		cause string
+	}{
+		"a right register":              {good, 0, ""},
+		"a newer format":                {strings.Replace(good, "raid/1", "raid/2", 1), 1, "raid/2 is newer"},
+		"a format in quotes":            {strings.Replace(good, "raid/1", `"raid/1"`, 1), 1, "SE reads no entry of the register"},
+		"a line above the front matter": {"\n" + good, 1, "SE reads no entry of the register"},
+		"a closed entry, no heading":    {strings.Replace(good, "## Closed\n", line, 1), 11, "takes the entry as open"},
+		"a heading in small letters":    {strings.Replace(good, "## Closed", "## closed", 1) + line, 13, "takes the entry as open"},
+		"a heading that is indented":    {strings.Replace(good, "## Closed", " ## Closed", 1) + line, 13, "takes the entry as open"},
+		"a deeper heading":              {strings.Replace(good, "## Closed", "### Closed", 1) + line, 13, "takes the entry as open"},
+		"two columns changed places":    {strings.Replace(good, "probability | impact", "impact | probability", 1), 7, "has other columns"},
+		"an ID that is the word id":     {strings.Replace(good, "| R1 |", "| id |", 1), 9, "the entry id is no R and a number"},
+		"a cell too few":                {strings.Replace(good, "| a sign ", "", 1), 9, "8 cells"},
+		"a row of an older register":    {strings.Replace(eight, high, "| R1 | risk | Big | 2 | 5 | a sign | a plan | person |\n", 1), 0, ""},
+		"a new row in an older one":     {eight, 0, ""},
+		"no | at the end":               {strings.Replace(good, "person |  |", "a \\| b | c", 1), 9, "no | at its start or at its end"},
+		"no | at the start, apart":      {strings.Replace(good, "\n| R1", "\n\nR1", 1), 10, "no | at its start or at its end"},
+		"a reason on two lines":         {good + "- R1 closed 2026-12-09 by person:\n  it is gone\n  since May\n", 0, ""},
+	} {
+		ps, err := RaidProblems([]byte(c.text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.line == 0 && len(ps) > 0 || c.line > 0 && (len(ps) != 1 || ps[0].Line != c.line || !strings.Contains(ps[0].Cause, c.cause) || ps[0].Remedy == "") {
+			t.Errorf("%s: %+v; want line %d (0: none) that says %q\n%s", what, ps, c.line, c.cause, c.text)
 		}
 	}
 }
@@ -335,15 +374,22 @@ func TestHighImpactAgrees(t *testing.T) {
 	}
 }
 
-// PS2.8 (F22.c): a wrong row takes no right entry that came true out of the retro.
+// PS2.8 (F22.c): a wrong row takes no right entry that came true out of the retro, also when the log of a session is missing and
+// no session left a note.
 func TestCameTrueBesideAWrongRow(t *testing.T) {
-	x, tree := project()
-	progs := programs.NewFake()
-	x.Programs = progs
-	progs.Teach("sh -c true", sio.Result{})
+	x, tree, g, h, _ := retroWorld(t)
+	h.Chats["c1"] = []string{`{"type":"user","timestamp":"2026-01-08T08:00:00Z"}`}
+	x.Programs.(*programs.Fake).Teach("sh -c true", sio.Result{})
 	_ = tree.Seed(raidPath, register("| R1 | risk | First | 2 | 2 |  |  | person | true |\n| R2 | risk | Wrong | 2 | 2 |  |  | person | true | me |\n"+
 		"| I1 | issue | Last |  |  |  |  | person | true |\n", ""))
-	if got, err := cameTrue(x); err != nil || !slices.Equal(got, []string{"R1 First", "I1 Last"}) {
-		t.Errorf("%v %v; want both right entries", got, err)
+	if _, err := g.CommitAll("work\n\nClaude-Session: https://example.test/s-1", false); err != nil {
+		t.Fatal(err)
+	}
+	r := mustRetro(t, x, Ask{}).Report
+	if !slices.Equal(r.CameTrue, []string{"R1 First", "I1 Last"}) {
+		t.Errorf("%v; want both right entries", r.CameTrue)
+	}
+	if !names(r.Missing, "the log", "s-1") {
+		t.Errorf("%+v; want the missing log named beside them", r.Missing)
 	}
 }
