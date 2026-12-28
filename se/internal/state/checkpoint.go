@@ -169,6 +169,9 @@ func says(x sio.IO, step Step) *cli.Answer {
 	return &a
 }
 
+// NoTestSeen stands in the trailer SE-Tests of a step whose test command showed no sign of a test.
+const NoTestSeen = "no test seen"
+
 // testLines is how many lines of a test run's output an answer shows.
 const testLines = 12
 
@@ -210,7 +213,7 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	}
 	said := fmt.Sprintf("%s, exit %d", want, r.Exit)
 	if !someTests.MatchString(out) && !missingCode.MatchString(out) {
-		said += ", no test seen"
+		said += ", " + NoTestSeen
 		unseen = "exit " + strconv.Itoa(r.Exit) + tail
 	}
 	ran = sio.Trailers{{Key: "SE-Tests", Value: said + ": " + strings.Join(strings.Fields(command), " ")}}

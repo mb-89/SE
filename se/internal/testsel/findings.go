@@ -82,8 +82,19 @@ func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
 // Judged says whether a run of the tests judges the findings of the rule.
 func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
 
-// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed.
+// allGreen holds the hash of the code on which the test command of the process passed last: every test passed there.
+const allGreen = resultsDir + "all.green.txt"
+
+// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed. A question for a
+// test finds the pass while the code stays as it is (HoldsCall).
 func AllPass(x sio.IO) error {
+	code, err := codeHash(x)
+	if err == nil {
+		err = x.Files.Write(allGreen, []byte(code+"\n"), owner)
+	}
+	if err != nil {
+		return err
+	}
 	open, err := checks.Open(x)
 	if err != nil {
 		return err

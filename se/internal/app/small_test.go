@@ -117,6 +117,21 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 	if got := green(t, x); !slices.Equal(got, []string{"need", "shape", "red", "build", "acceptance"}) {
 		t.Errorf("green: %v", got)
 	}
+	// the step of the build ran the tests: who asks whether a requirement holds gets that pass, while the code is the same
+	pass := func() string {
+		got, err := testsel.HoldsCall(x, []byte(`{"tests": ["tests/test_dupes.py::test_finds"]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.(map[string]string)["tests/test_dupes.py::test_finds"]
+	}
+	if got := pass(); got != "pass" {
+		t.Errorf("after the build: %q", got)
+	}
+	write("src/dupes.py", goodCode+"\n# more\n")
+	if got := pass(); got != "" {
+		t.Errorf("the code changed since: %q", got)
+	}
 }
 
 // No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.

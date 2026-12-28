@@ -297,6 +297,7 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 			if done, refused = prepared(x, model[i], model, t); refused != nil {
 				return *refused
 			}
+			return done(passed(x, model[i], state.StepCmd(x, args)))
 		}
 	}
 	return done(state.StepCmd(x, args))

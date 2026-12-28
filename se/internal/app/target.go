@@ -222,6 +222,9 @@ func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done || !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) {
 		return a
 	}
+	if c, err := x.VCS.Head("HEAD"); err != nil || strings.Contains(c.Trailers.Get("SE-Tests"), state.NoTestSeen) { // exit 0 alone shows no test
+		return a
+	}
 	if err := testsel.AllPass(x); err != nil {
 		return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
 	}
