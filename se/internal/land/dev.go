@@ -43,7 +43,8 @@ func Push(x sio.IO, schema state.Schema) cli.Answer {
 // from that branch (to dev: mostly the default branch, C37 default_branch) as its remote has it, for another person may have
 // pushed. It merges the work branch into it with no branch checked out, with the push number and one trailer per chat
 // setting in force, and checks the merge as Push does. Then it pushes the merge commit to the remote, and only then the
-// branch here moves to it: a push that is refused, by a check or by the remote, publishes and leaves nothing. With no
+// branch here moves to it: a push that is refused, by a check or by the remote, publishes and leaves nothing. When the
+// branch moved on the remote during the checks, all of this starts again from what is there now (untilStill). With no
 // remote the merge stays local and the answer says so. In a project that se-flow manages there is no such landing.
 func Into(x sio.IO, schema state.Schema, branch string) cli.Answer {
 	if state.Mode(x) != "SE" {
@@ -57,13 +58,41 @@ func Into(x sio.IO, schema state.Schema, branch string) cli.Answer {
 	if v, _ := state.Read(x, schema, "").Get(releaseBranch); v.Value == branch {
 		return cli.Refuse(errid.CliUsage, "only se release writes "+branch+", the release branch", "se release")
 	}
-	return naming(inTree(x, again, func() cli.Answer {
-		work, to, no := branches(x, branch, again)
-		if no != nil {
-			return *no
-		}
-		return land(x, schema, work, to)
+	return naming(untilStill(branch, again, func() (made, told cli.Answer) {
+		told = inTree(x, again, func() cli.Answer {
+			work, to, no := branches(x, branch, again)
+			if no != nil {
+				made = *no
+			} else {
+				made = land(x, schema, work, to)
+			}
+			return made
+		})
+		return made, told
 	}), again)
+}
+
+// landTries is how often one landing merges and tests: a branch that moves each time is for the caller to come back to.
+const landTries = 5
+
+// untilStill lands again while the branch moved on the remote during the checks: the merge that was checked is then not the one
+// that would stand there, so it is made and tested anew (C1.b). made is the answer of the landing alone, and told what the
+// caller reads: where the two differ, something is to be said about the working tree, and nothing goes on past it.
+func untilStill(branch, again string, once func() (made, told cli.Answer)) cli.Answer {
+	for try := 1; ; try++ {
+		made, a := once()
+		switch {
+		case a.Kind == cli.Done && try > 1:
+			a.Result += fmt.Sprintf("; %s moved on meanwhile, so the work was merged and tested %d times", branch, try)
+			return a
+		case a.Note.ID != errid.LandRemoteMoved || a.Note.Cause != made.Note.Cause:
+			return a
+		case try == landTries:
+			a.Note.Cause += fmt.Sprintf(", each of %d times that the work was merged and tested", try)
+			a.Note.Remedy = "wait until the others have pushed, then " + again
+			return a
+		}
+	}
 }
 
 // pushWords are the two forms of the command.
@@ -241,15 +270,15 @@ func mergeMessage(work string) string { return "push " + work + " to dev" }
 // into is the branch that the work lands in: main itself, or the one that the own branch is checked against.
 type target struct{ main, remote, far, base, from, into string }
 
-// publish pushes the commit id to the remote's dev branch, or answers why it is not there.
-func (to target) publish(x sio.IO, id string) *cli.Answer {
-	cause, moved := publish(x.VCS, to.remote, to.main, id, to.far)
+// publish pushes the commit to the remote's dev branch, or answers why it is not there.
+func (to target) publish(x sio.IO, commit string) *cli.Answer {
+	cause, moved := publish(x.VCS, to.remote, to.main, commit, to.far)
 	if cause == "" {
 		return nil
 	}
-	fix := "se push"
+	id, fix := errid.LandRemoteMoved, "se push"
 	if !moved {
-		fix = "fix what the remote names, then se push"
+		id, fix = errid.LandRemoteRefused, "fix what the remote names, then se push"
 		if to.from != "" {
 			fix += fmt.Sprintf("; a file that it refuses stays in its commit: git reset --soft %.7s, then commit again without it", to.from)
 		}
@@ -258,7 +287,7 @@ func (to target) publish(x sio.IO, id string) *cli.Answer {
 				to.main, to.main, to.remote, to.main, to.remote, to.main, to.main)
 		}
 	}
-	a := cli.Refuse(errid.LandRemoteRefused, "not pushed, "+to.main+" is as before: "+cause, fix)
+	a := cli.Refuse(id, "not pushed, "+to.main+" is as before: "+cause, fix)
 	return &a
 }
 

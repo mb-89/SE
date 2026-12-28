@@ -348,17 +348,41 @@ func (l late) Push(remote, ref string) error {
 	return err
 }
 
+// C1.b: the branch moved while SE tested the merge, so SE merges and tests again, with what is there now. When it moves each
+// time, SE stops, and the work is nowhere but on its branch.
 func TestPushWhileTheRemoteMoves(t *testing.T) {
 	x, _, g := world(t)
-	far(t, g)
-	x.VCS = late{Fake: g, before: func() error { machine(t, g)("c.md", "c\n"); return nil }}
-	before, _ := g.Head("main")
+	b := far(t, g)
+	pushes, moves := 0, 1
+	x.VCS = late{Fake: g, before: func() error {
+		if pushes++; pushes <= moves {
+			machine(t, g)("c.md", fmt.Sprintln("c", pushes))
+		}
+		return nil
+	}}
 	a := Into(x, schema(), "main")
-	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "moved on meanwhile") || a.Note.Remedy != "se push --into main" {
-		t.Fatalf("%+v", a)
+	if a.Kind != cli.Done || pushes != 2 || !strings.Contains(a.Result, "main moved on meanwhile, so the work was merged and tested 2 times") {
+		t.Fatalf("%d pushes, %+v", pushes, a)
 	}
-	if now, _ := g.Head("main"); now.ID != before.ID {
-		t.Error("main moved")
+	for _, p := range []string{"c.md", "notes/a.md"} { // the work of both
+		if _, err := g.Show(b.Refs["main"], p); err != nil {
+			t.Errorf("the remote's main lacks %s", p)
+		}
+	}
+
+	x, _, g = world(t)
+	far(t, g)
+	pushes, moves = 0, 100
+	x.VCS = late{Fake: g, before: func() error { pushes++; machine(t, g)("c.md", fmt.Sprintln("c", pushes)); return nil }}
+	a = Into(x, schema(), "main")
+	if a.Kind != cli.Refusal || pushes != landTries || !strings.Contains(a.Note.Cause, "moved on meanwhile, each of 5 times") || a.Note.Remedy != "wait until the others have pushed, then se push --into main" {
+		t.Fatalf("%d pushes, %+v", pushes, a)
+	}
+	if _, err := g.Show("main", "notes/a.md"); err == nil { // it follows the others, and has nothing of the work
+		t.Error("main here has work that did not land")
+	}
+	if at, _ := g.Branch(); at != "work" {
+		t.Errorf("on %s", at)
 	}
 	x.VCS = g
 	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
@@ -374,6 +398,31 @@ func TestPushWhoseAnswerIsLost(t *testing.T) {
 	a := Into(x, schema(), "main")
 	if now, _ := g.Head("main"); a.Kind != cli.Done || b.Refs["main"] != now.ID {
 		t.Errorf("%+v", a)
+	}
+}
+
+// The same, and somebody pushed on top before SE asked again: the work is in main, so the push is done, and nothing is to be merged
+// once more.
+func TestPushWhoseAnswerIsLostUnderAnotherPush(t *testing.T) {
+	x, _, g := world(t)
+	b := far(t, g)
+	pushes := 0
+	x.VCS = late{Fake: g, after: func() error {
+		pushes++
+		machine(t, g)("c.md", "c\n")
+		return errors.New("fatal: the remote end hung up unexpectedly")
+	}}
+	a := Into(x, schema(), "main")
+	if a.Kind != cli.Done || pushes != 1 || !strings.HasPrefix(a.Result, "pushed ") || strings.Contains(a.Result, "times") {
+		t.Fatalf("%d pushes, %+v", pushes, a)
+	}
+	for _, p := range []string{"c.md", "notes/a.md"} {
+		if _, err := g.Show(b.Refs["main"], p); err != nil {
+			t.Errorf("the remote's main lacks %s", p)
+		}
+	}
+	if _, err := g.Show("main", "notes/a.md"); err != nil {
+		t.Error("main here lacks the work that landed")
 	}
 }
 
