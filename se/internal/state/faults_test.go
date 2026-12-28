@@ -54,7 +54,7 @@ func TestCommandsWithAFault(t *testing.T) {
 		"a step": {
 			given:   output,
 			command: func(x sio.IO) cli.Answer { return CommitStep(x, "s3") },
-			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md") },
+			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md", manifestPath) },
 			done:    "committed already"},
 		"step done": {
 			given: func(tree *files.Fake, g *vcs.Fake) { output(tree, g); _, _ = g.CommitAll("squashed", false) },

@@ -707,7 +707,8 @@
    "unchanged": [
     "refs/heads/work",
     "HEAD",
-    ".se"
+    ".se",
+    "docs/manifest.md"
    ],
    "commit_files": {
     "work": [
