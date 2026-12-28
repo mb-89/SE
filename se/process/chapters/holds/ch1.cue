@@ -26,7 +26,7 @@ uses: {
 			{name: "They conflict", says: "in Goal system; " + #Meaning},
 			{name: "Ruling", says: "in Goal system; " + #Meaning},
 		]
-		open: [#OpenFields[0], #OpenFields[1], "whether the big idea, the to-be world and the bet belong to this step", "where the result of the function analysis is written", "what each of these parts must say, beyond what {project} is for and why, not how"]
+		open: [#OpenFields[0], #OpenFields[1], "whether the big idea and the to-be world belong to this step", "where the result of the function analysis is written", "what each of these parts must say, beyond what {project} is for and why, not how"]
 	}]
 	"1.2": holds: [{
 		in: "ch1/as-is/"
@@ -71,7 +71,7 @@ uses: {
 	"1.6": holds: [{
 		in:       "ch1/top-risks/"
 		register: [{prefix: "R", says: "each top risk"}]
-		open: [#OpenFields[0], "where occurrence, severity and detection of a failure are written down (FMEA)", "whether a risk with an impact of 4 or 5 needs a tripwire"]
+		open: [#OpenFields[0], "where occurrence, severity and detection of a failure are written down (FMEA)", "whether a risk with an impact of 4 or 5 needs a tripwire, the sign that shows that it comes true"]
 	}]
 	"1.7": holds: [{
 		in: "ch1/scope-and-non-goals/"
@@ -81,7 +81,7 @@ uses: {
 			{name: "Later, and must slot in", says: #Meaning},
 			{name: "Business case", says: #Meaning},
 		]
-		open: [#OpenFields[0], #OpenFields[1], "whether the business case belongs to this step or to 1.1; until then it is asked here", "whether what comes later belongs to this step"]
+		open: [#OpenFields[0], #OpenFields[1], "whether the business case belongs to this step, to 1.1 or to 1.5; until then it is asked here", "whether what comes later belongs to this step"]
 	}]
 	"1.8": holds: [{
 		in: "ch1/pr-faq-pressure-test/"

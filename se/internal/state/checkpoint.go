@@ -331,7 +331,8 @@ func Places(s Step) string { return wstate.Places(s.Owns) }
 // Do gives what to do for the step: its output, its command and what the output must hold.
 func (s Step) Do() []string { return wstate.Do(s.ID, s.Name, s.Owns, s.Holds) }
 
-// Way gives how the step is done: its step model, then the notes that the step loads. None: the process says no way.
+// Way gives how the step is done: its step model, then the notes that the step loads; for a step with no step model, the notes
+// alone. None: the process says no way.
 func Way(x sio.IO, s Step) []string {
 	out := msg.WayLines(s.Model)
 	if r, _ := process.ProjectGuidance(x.Files, x.VCS); r != nil {
@@ -344,6 +345,9 @@ func Way(x sio.IO, s Step) []string {
 	}
 	if len(out) == 0 {
 		return nil
+	}
+	if len(s.Model) == 0 { // it has cards of methods, and no way of its own
+		return append([]string{"The cards for " + s.ID + ":"}, out...)
 	}
 	return append([]string{"How " + s.ID + " is done:"}, out...)
 }
