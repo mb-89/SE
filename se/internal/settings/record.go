@@ -23,6 +23,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
+	"se/internal/resolve"
 )
 
 // UndoName is the request that takes a change of a setting back.
@@ -682,4 +683,39 @@ func Since(f sio.Files, no int) (out []Recorded, last int) {
 		}
 	}
 	return out, last
+}
+
+// Fate is a change that an agent made, or a guard that somebody switched off, and what became of it.
+type Fate struct {
+	No          int
+	At, By, Key string
+	Was, Value  string
+	Why         string
+	Back        string        // who took it back: person or agent; "" while it stands
+	After       time.Duration // how long it stood until then
+}
+
+// Off says whether the change switched a guard off.
+func (f Fate) Off() bool { return IsGuard(f.Key) && f.Value == resolve.LevelOff }
+
+// Fates gives the changes since the time at that an agent made, and those that switched a guard off, whoever did it. A later change of the
+// same setting by the person counts as taking it back when it brings the value from before.
+func Fates(f sio.Files, since time.Time) []Fate {
+	rs, _ := book{f}.all()
+	var out []Fate
+	at := func(r record) time.Time { t, _ := time.Parse(time.RFC3339, r.At); return t }
+	for i, r := range rs {
+		x := Fate{No: r.No, At: r.At, By: r.By, Key: r.Key, Was: fmt.Sprint(shownValue(r.Was)), Value: fmt.Sprint(shownValue(r.Value)), Why: r.Why}
+		if r.Void > 0 || r.Undoes > 0 || at(r).Before(since) || r.By != "agent" && !x.Off() {
+			continue
+		}
+		for _, l := range rs[i+1:] {
+			if l.Void == 0 && l.In == r.In && l.Key == r.Key && (l.Undoes == r.No || fmt.Sprint(l.Value) == fmt.Sprint(r.Was)) {
+				x.Back, x.After = l.By, at(l).Sub(at(r))
+				break
+			}
+		}
+		out = append(out, x)
+	}
+	return out
 }

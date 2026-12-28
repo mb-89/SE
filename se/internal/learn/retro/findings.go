@@ -27,7 +27,8 @@ const (
 func Classes(r Report) []Class {
 	shares, _ := Shares(r.Chats)
 	same, seqs := Repeats(r.Chats, RepeatMin)
-	refusals, overrides := Guards(r.Chats, r.Ops)
+	refusals, _ := Guards(r.Chats, r.Ops)
+	overrides := r.overrides()
 	var out []Class
 	add := func(name string, fs []Finding) {
 		if len(fs) > 0 {
@@ -93,6 +94,16 @@ func Classes(r Report) []Class {
 		}
 	}
 	add("Guards that refuse again and again", fs)
+
+	fs = nil
+	for _, w := range r.Spoken { // the most ignored come first
+		if len(fs) == TopSteps || w.Ignored < RepeatMin && w.Ignored <= w.Heeded || w.Ignored == 0 {
+			break
+		}
+		fs = append(fs, Finding{code(w.Rule), fmt.Sprintf("ignored %s, heeded %s", count(w.Ignored, "time", "times"), count(w.Heeded, "time", "times")),
+			"change the rule or its words, switch it off, or make a tool of it"})
+	}
+	add("Warnings that the agents ignore", fs)
 
 	fs = nil
 	for _, g := range overrides {

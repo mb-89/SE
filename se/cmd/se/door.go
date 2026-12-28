@@ -24,6 +24,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/statedir"
 	"se/internal/io/vcs"
+	"se/internal/learn/spoken"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -96,11 +97,12 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 					}
 					return deskOf(top).Answer(y, ev)
 				},
-				News: func(ev sio.Event) []string {
+				News: func(ev sio.Event, turn int) []string {
 					y := x()
 					y.Dir = ev.Cwd
-					return deskOf(top).News(y, ev)
-				}}
+					return deskOf(top).News(y, ev, turn)
+				},
+				Spoken: func(lines []spoken.Line) { app.Spoken(x(), lines) }}
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}

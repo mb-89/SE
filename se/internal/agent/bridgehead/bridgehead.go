@@ -110,6 +110,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 			if v := p.Foreign(a); v != nil && v.Allow {
 				return ad.Answer(sio.Answer{Event: ev.Kind, Context: p.Told.Short(ev.Chat, v.Reason)})
 			} else if v != nil {
+				p.Told.Refused(ev.Chat, v.Guard, v.Cause)
 				return ad.Answer(refusal(ev, v))
 			}
 		}
@@ -121,6 +122,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
+		p.Told.Refused(ev.Chat, v.Guard, v.Cause)
 		return ad.Answer(refusal(ev, v))
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
 		out.Context = p.Told.Short(ev.Chat, v.Reason)
@@ -346,12 +348,16 @@ func session(ev sio.Event, env map[string]string) (*msg.Session, bool) {
 	default:
 		return nil, false
 	}
-	role := "main"
-	if env["SE_ROLE"] == "worker" {
-		role = "worker"
-	}
-	return &msg.Session{Type: "session", V: 1, Event: event, Session: ev.Chat, Role: role,
+	return &msg.Session{Type: "session", V: 1, Event: event, Session: ev.Chat, Role: roleOf(env),
 		Package: env["SE_PACKAGE"], Harness: ev.Dialect}, true
+}
+
+// roleOf gives the role of the session with the environment.
+func roleOf(env map[string]string) string {
+	if env["SE_ROLE"] == "worker" {
+		return "worker"
+	}
+	return "main"
 }
 
 // Action gives the action of a PreToolUse event, or false (A4): the door's (AB4.1).

@@ -1,6 +1,8 @@
 package bridgehead
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -38,5 +40,33 @@ func TestAWarningComesWholeOnce(t *testing.T) {
 		if got := nth(n); got != want {
 			t.Errorf("%d: %s", n, got)
 		}
+	}
+}
+
+// F22.b: the calls of one message are one turn, and each warning, refusal and end goes to the log once, with its turn.
+func TestTheTurnsOfASession(t *testing.T) {
+	told := &Told{}
+	const w = "sentinel rule tests.direct warns and lets the action through: go test. Expected: a. Remedy: b."
+	for _, e := range []string{"SessionStart", "PreToolUse", "PreToolUse", "PostToolUse", "PostToolUse", "PreToolUse"} {
+		told.Begin("s", e)
+	}
+	told.Short("s", w)
+	told.Refused("s", "git.force-push", "git push -f")
+	told.Begin("s", "PreToolUse") // after a refusal no answer of the tool comes
+	told.Short("s", w)
+	told.Forget("s")
+	var got []string
+	for _, l := range told.Lines("s", "worker") {
+		if l.Session != "s" || l.Role != "worker" {
+			t.Errorf("%+v", l)
+		}
+		got = append(got, fmt.Sprint(l.Kind, " ", l.Rule, " ", l.Thing, " ", l.Turn, " ", l.Call))
+	}
+	want := []string{"warning tests.direct go test 2 3", "refusal git.force-push git push -f 2 3", "warning tests.direct go test 3 4", "end   3 4"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q\nwant\n%q", got, want)
+	}
+	if again := told.Lines("s", ""); len(again) != 0 || told.Turn("s") != 0 {
+		t.Errorf("after the end: %+v, turn %d", again, told.Turn("s"))
 	}
 }

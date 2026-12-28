@@ -475,3 +475,32 @@ func TestRetroCountsACopiedEntryOnce(t *testing.T) {
 		t.Errorf("calls %v; want %v", got, want)
 	}
 }
+
+// F22.b, F51.d: the retro shows how often a warning came and how often the agents heeded it, which settings an agent changed and what
+// became of them, and each guard that somebody switched off. The words of a reason go through the private check.
+func TestRetroShowsHowTheAgentsTakeWarnings(t *testing.T) {
+	x, tree, _, _, _ := retroWorld(t)
+	x.Home = "/root"
+	const at = `"at":"2026-01-08T08:00:00Z"`
+	_ = tree.Seed(".se/spoken.jsonl", []byte(strings.Join([]string{
+		`{` + at + `,"session":"a","kind":"warning","rule":"shell.nested","thing":"bash -c","turn":1}`,
+		`{` + at + `,"session":"a","kind":"warning","rule":"shell.nested","thing":"bash -c","turn":4}`,
+		`{` + at + `,"session":"a","kind":"end","turn":5}`,
+		`{` + at + `,"session":"b","kind":"finding","rule":"chk-031","thing":"a.md","turn":1}`,
+		`{` + at + `,"session":"b","kind":"closed","rule":"chk-031","thing":"a.md","turn":3,"how":"fixed"}`,
+	}, "\n")+"\n"))
+	_ = tree.Seed(".se/sessions/changes.jsonl", []byte(strings.Join([]string{
+		`{"no":1,` + at + `,"by":"agent","in":"se.yaml","key":"process.size","was":"small","value":"full","why":"three chapters, see /root/plan"}`,
+		`{"no":2,` + at + `,"by":"agent","in":"se.yaml","key":"guard.tests.direct","was":"warn","value":"off","why":"a try"}`,
+		`{"no":3,"at":"2026-01-08T08:05:00Z","by":"person","in":"se.yaml","key":"guard.tests.direct","was":"off","value":"warn","undoes":2}`,
+	}, "\n")+"\n"))
+	r := mustRetro(t, x, Ask{})
+	b, _ := tree.Read(r.Dir + "/guards.md")
+	for _, want := range []string{"| `shell.nested` | warning | 1 | 0 | 1 | 0 | 0 | - | 1 |", "| `chk-031` | finding | 1 | 1 | 0 | 0 | 0 | 2, 2 | 1 |",
+		"The agents heeded 50 % of what is settled.", "A guard was switched off 1 time.", "| 1 | `process.size` | `small` | `full` | agent | three chapters, see ~/plan | stands |",
+		"| taken back by the person after 5 min"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("no %q in\n%s", want, b)
+		}
+	}
+}

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"se/internal/learn/principles"
+	"se/internal/learn/spoken"
+	"se/internal/settings"
 )
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
@@ -27,6 +29,9 @@ type Report struct {
 	CameTrue    []string
 	MissedTests []string
 	SwitchedOff []string
+	Spoken      []spoken.Row    // what SE said to the agents, by rule
+	Before      []spoken.Row    // the same before the last retro
+	Changes     []settings.Fate // the settings that an agent changed, and the guards that somebody switched off
 	Leftover    []string
 	Overhaul    *Overhaul // nil: this retro is no overhaul
 }
@@ -419,9 +424,11 @@ func (b *book) repeats(r Report) note {
 
 func (b *book) guards(r Report) note {
 	n := note{slug: "guards", title: "Guards"}
-	refusals, overrides := Guards(r.Chats, r.Ops)
+	refusals, _ := Guards(r.Chats, r.Ops)
+	overrides := r.overrides()
 	var s strings.Builder
-	s.WriteString(bluf(fmt.Sprintf("Guards refused %s. The person overrode a guard %s.", count(total(refusals), "call", "calls"), count(total(overrides), "time", "times"))))
+	s.WriteString(bluf(fmt.Sprintf("Guards refused %s. A guard was switched off %s.", count(total(refusals), "call", "calls"), count(total(overrides), "time", "times"))))
+	s.WriteString(b.said(r))
 	list := func(title, file, none string, gs []Guard) {
 		s.WriteString("## " + title + "\n\n")
 		if len(gs) == 0 {
@@ -438,9 +445,75 @@ func (b *book) guards(r Report) note {
 	if len(refusals) > 0 {
 		s.WriteString("A refusal that is wrong becomes a test.\n\n")
 	}
-	list("Overrides", "overrides", "The operation log holds no override.", overrides)
+	list("Overrides", "overrides", "Nobody switched a guard off.", overrides)
+	if len(r.Changes) > 0 {
+		var rows [][]string
+		for _, c := range r.Changes {
+			became := "stands"
+			if c.Back != "" {
+				became = "taken back by " + by(c.Back) + " after " + took(c.After)
+			}
+			rows = append(rows, []string{fmt.Sprint(c.No), code(c.Key), code(short(c.Was, 40)), code(short(c.Value, 40)), c.By, short(c.Why, 80), became})
+		}
+		s.WriteString("## Settings\n\nA changed setting is no fault. This is what became of each.\n\n" +
+			b.table("settings", []string{"#", "Setting", "Before", "After", "By", "Why", "What became of it"}, rows) + "\n")
+	}
 	n.body = s.String()
 	return n
+}
+
+// by names who changed a setting.
+func by(who string) string {
+	if who == "hand" {
+		return "somebody, past the commands of SE,"
+	}
+	return "the " + who
+}
+
+// overrides gives the guards that somebody switched off, from the records of the settings and from the operation log.
+func (r Report) overrides() []Guard {
+	_, logged := Guards(nil, r.Ops)
+	o := tally{}
+	for _, g := range logged {
+		for range g.Count {
+			o.add(g.Name, g.Sample)
+		}
+	}
+	for _, c := range r.Changes {
+		if c.Off() {
+			o.add(c.Key, by(c.By)+": "+c.Why)
+		}
+	}
+	return o.sorted()
+}
+
+// said gives the table of what SE said to the agents and how often they heeded it (F22.b).
+func (b *book) said(r Report) string {
+	var s strings.Builder
+	s.WriteString("## What SE said, and what the agents did\n\n")
+	if len(r.Spoken) == 0 {
+		return s.String() + "The log holds no warning and no finding of a session.\n\n"
+	}
+	if part, ok := spoken.Part(r.Spoken); ok {
+		s.WriteString("The agents heeded " + percent(part) + " of what is settled")
+		if was, ok := spoken.Part(r.Before); ok {
+			s.WriteString("; before the last retro it was " + percent(was))
+		}
+		s.WriteString(".\n\n")
+	}
+	var rows [][]string
+	for _, w := range r.Spoken {
+		turns := "-"
+		if len(w.Turns) > 0 {
+			middle, most := w.Middle()
+			turns = fmt.Sprintf("%d, %d", middle, most)
+		}
+		rows = append(rows, []string{code(w.Rule), w.Kind, fmt.Sprint(w.Given), fmt.Sprint(w.Heeded), fmt.Sprint(w.Ignored), fmt.Sprint(w.Off), fmt.Sprint(w.NotKnown), turns, fmt.Sprint(w.Agents)})
+	}
+	s.WriteString(b.table("said", []string{"Rule", "Kind", "Given", "Heeded", "Ignored", "Switched off", "Not known", "Turns until heeded (middle, most)", "Sessions"}, rows))
+	s.WriteString("\nHeeded: the agent did not meet the rule again for " + fmt.Sprint(spoken.Window) + " turns, or the finding closed. Ignored: it met the rule again and the session ended so, or the finding stayed open. " +
+		"Not known: the session ended too early. The numbers compare rules and retros; they judge no single case.\n\n")
+	return s.String()
 }
 
 func (b *book) sessions(r Report) note {

@@ -17,6 +17,7 @@ import (
 	sio "se/internal/io"
 	harnessio "se/internal/io/harness"
 	"se/internal/io/localdoor"
+	"se/internal/learn/spoken"
 	"se/internal/module"
 	"se/internal/msg"
 	"se/internal/settings"
@@ -59,7 +60,9 @@ type Place struct {
 	// gives their answer; env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer
 	// News gives what SE found while no call ran, for the answer to the event; nil: nothing.
-	News func(ev sio.Event) []string
+	News func(ev sio.Event, turn int) []string
+	// Spoken keeps lines for the log of what SE said; nil: nobody keeps them.
+	Spoken func(lines []spoken.Line)
 	// Told keeps which warnings the agent of a session heard; nil: each comes whole. The route sets it from the bridge.
 	Told *Told
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
@@ -206,6 +209,7 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 	if !Caught(m.Hook) {
 		return pass()
 	}
+	b.Told.Begin(m.Session, m.Hook)
 	switch m.Hook {
 	case "UserPromptSubmit":
 		b.Words.Hear(m.Session, m.Cwd, m.Record, m.Prompt)
@@ -281,6 +285,9 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 			break // one that refuses is enough
 		}
 	}
+	if lines := b.Told.Lines(m.Session, roleOf(env)); len(lines) > 0 && p.Spoken != nil && p.project() {
+		p.Spoken(lines)
+	}
 	if m.Hook == "UserPromptSubmit" && p.Prompt != nil {
 		if text, ok := p.Prompt(m.Session, m.Prompt); ok { // the prompt goes on: the transcript keeps it for C04 error 4
 			out = strings.TrimSpace(out + "\n" + text)
@@ -294,7 +301,7 @@ func news(p Place, ev sio.Event) string {
 	if p.News == nil || !p.project() || !slices.Contains([]string{"pre-tool", "post-tool", "prompt", "session-start", "session-end"}, ev.Kind) {
 		return ""
 	}
-	lines := p.News(ev)
+	lines := p.News(ev, p.Told.Turn(ev.Chat))
 	if len(lines) == 0 {
 		return ""
 	}

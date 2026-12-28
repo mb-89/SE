@@ -521,3 +521,9 @@ func Counts(x sio.IO) (counts string, is bool) {
 // ToldElsewhere says whether another place tells the agent of the finding: the looks come with the prompt, and a fault of a command
 // with its answer.
 func ToldElsewhere(f Finding) bool { return f.Rule == lookRule || f.Rule == FailRule }
+
+// IsOff says whether the rule is switched off in the chat.
+func IsOff(x sio.IO, chat, rule string) bool {
+	_, on := level(state.Read(x, Settings(), chat), rule, "")
+	return !on
+}

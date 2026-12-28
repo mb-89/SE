@@ -26,7 +26,7 @@ func TestNewsComesWithTheNextAnswer(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	take := func(chat, edited string) string { t.Helper(); return strings.Join(n.Take(x, chat, edited), "\n") }
+	take := func(chat, edited string) string { t.Helper(); return strings.Join(n.Take(x, chat, edited, 1), "\n") }
 	found("warning", "old.md")
 	if _, err := checks.Whole(x, "", []string{}); err != nil {
 		t.Fatal(err)
@@ -76,7 +76,7 @@ func TestNewsComesWithTheNextAnswer(t *testing.T) {
 		t.Errorf("the session again: %q", got)
 	}
 	_ = tree.Remove("se.yaml", "")
-	if got := n.Take(sio.IO(x), "s-1", ""); got != nil {
+	if got := n.Take(sio.IO(x), "s-1", "", 1); got != nil {
 		t.Errorf("no SE project: %q", got)
 	}
 }

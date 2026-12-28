@@ -21,9 +21,11 @@ import (
 	"se/internal/learn/notes"
 	"se/internal/learn/principles"
 	"se/internal/learn/retro"
+	"se/internal/learn/spoken"
 	"se/internal/msg"
 	"se/internal/private"
 	"se/internal/resolve"
+	"se/internal/settings"
 )
 
 const (
@@ -199,6 +201,9 @@ func RunRetro(x sio.IO, ask Ask) (Retro, error) {
 			Why: "no log read here names them: they ran on other machines or in the cloud", Remedy: "run se retro there before the session ends"})
 	}
 	readProject(x, ask, &r)
+	for i, c := range r.Changes { // the words of a person or an agent
+		r.Changes[i].Why, r.Changes[i].Was, r.Changes[i].Value = clean(c.Why), clean(c.Was), clean(c.Value)
+	}
 	if why := overhaulWhy(ask, since, r.Ops); why != "" {
 		r.Overhaul = overhaul(x, ask, why, now, &r)
 	}
@@ -342,6 +347,13 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	}
 	r.MissedTests = missed(x)
 	r.SwitchedOff = switchedOff(x, ask.Rules)
+	r.Changes = settings.Fates(x.Files, r.Since)
+	if b, err := x.Files.Read(spoken.Path); err == nil {
+		now, before := spoken.Since(spoken.Read(b), r.Since)
+		r.Spoken, r.Before = spoken.Table(now), spoken.Table(before)
+	} else if !errors.Is(err, sio.ErrNotFound) {
+		not("the log of what SE said", err.Error(), "check that "+spoken.Path+" can be read")
+	}
 	left, err := leftover(x)
 	r.Leftover = left
 	if err != nil {
