@@ -11,12 +11,16 @@ import (
 const Register = "---\nformat: raid/1\n---\n\n# RAID register\n\n" +
 	"| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n" +
 	"| R1 | risk | Two photos look alike and are not equal | 2 | 3 |  |  | step 1.5 |  |\n" +
-	"| A1 | assumption | Each photo is a file | 1 | 3 |  |  | story 1 |  |\n"
+	"| A1 | assumption | Each photo is a file | 1 | 3 |  |  | story 1 |  |\n" +
+	"| DEC1 | decision | Equal photos are found by their hash | 1 | 2 |  |  | F1 |  |\n"
 
 // Text gives a text that says what a hold asks for.
 func Text(h msg.Hold) string {
 	var b strings.Builder
 	for i, s := range h.Sections {
+		if h.Through != nil && s.Name == h.Through.Section { // it stands below, with its lines
+			continue
+		}
 		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n\n")
 		if _, list, ok := strings.Cut(s.Says, ": ("); ok && strings.HasSuffix(list, ")") { // the list of a chapter: each line has its answer
 			for _, l := range strings.Split(strings.TrimSuffix(list, ")"), "); (") {
@@ -65,6 +69,14 @@ func Text(h msg.Hold) string {
 	}
 	for _, n := range h.Names {
 		b.WriteString("\nThis answers " + n.Prefix + "1 with a small part.\n")
+	}
+	if h.Through != nil {
+		b.WriteString("\n## " + h.Through.Section + "\n\n")
+		for _, n := range h.Names {
+			if n.Prefix != h.Through.Not.Prefix {
+				b.WriteString("- " + n.Prefix + "1: " + h.Through.By[0].Prefix + "1\n")
+			}
+		}
 	}
 	for _, r := range h.Register {
 		if r.Optional {

@@ -34,7 +34,7 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
-	for _, chapter := range []string{"1", "2", "3"} {
+	for _, chapter := range []string{"1", "2", "3", "4", "5"} {
 		t.Run("chapter "+chapter, func(t *testing.T) {
 			for _, u := range m.Uses() {
 				if !strings.HasPrefix(u.ID, chapter+".") {
@@ -57,6 +57,12 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 						for _, n := range h.Items.Labels {
 							asked = append(asked, n.Name, n.Says)
 						}
+					}
+					if h.Named != nil {
+						asked = append(asked, h.Named.Says)
+					}
+					for _, p := range h.SkipPart {
+						skips = append(skips, p.Rule)
 					}
 					skips, open = append(skips, h.Skip...), append(open, h.Open...)
 				}
