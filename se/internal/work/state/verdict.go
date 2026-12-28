@@ -13,7 +13,7 @@ import (
 )
 
 // This file reads how a gate passes. A gate is an issue like every other: its steps are done before it, the agents work it, the person blesses
-// it, and the flow tool merges its branch. The message of that merge says who blessed it, and nothing else passes a gate (F61.d); without issues
+// it, and the flow tool merges its branch. The message of that merge records the bless, and nothing else passes a gate (F61.d); without issues
 // the person says it in a terminal of their own. A report gives findings and no verdict.
 
 // The words of the person for a chapter that goes on. Their yes to a report with listed fixes says WithFixes, for the text that they read says
@@ -26,7 +26,6 @@ const (
 // Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
 type Bless struct {
 	By, Issue string
-	Word      string // vc.ByPerson where the person gave it themselves
 	Commit    string // the merge
 	At        time.Time
 }
@@ -37,7 +36,7 @@ func BlessIn(c sio.Commit) (Bless, bool) {
 	if by == "" {
 		return Bless{}, false
 	}
-	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date, Word: c.Trailers.Get(vc.TrailerBlessedBy)}
+	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date}
 	if i := strings.LastIndex(by, " "); i > 0 { // a name of Git can hold blanks, the login of an issue has none
 		if t, err := time.Parse(time.RFC3339, by[i+1:]); err == nil {
 			b.By, b.At = by[:i], t
@@ -45,10 +44,6 @@ func BlessIn(c sio.Commit) (Bless, bool) {
 	}
 	return b, true
 }
-
-// Own says whether the person gave the bless themselves. One that an agent wrote down for them passes no gate, and one of an older
-// flow tool, which does not say it, passes none by mistake.
-func (b Bless) Own() bool { return b.Word == vc.ByPerson }
 
 // Point is an open point of a report: it is carried, with where, and does not stop the pass.
 type Point struct{ ID, Point, Impact, Difficulty, Fix, Where string }
@@ -257,32 +252,22 @@ func (s Step) Judged() bool {
 	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Verdict })
 }
 
-// judge finds the bless of the person for each gate whose report is there. It counts for exactly the report and the preparation that they saw:
-// marks are the checkpoints and the merges of blessed steps, and ids gives the step of a trailer. A gate with none waits for them.
-func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, f sio.Files, done map[string]bool) error {
-	for _, s := range steps {
-		if !s.Judged() || !done[s.ID] {
-			continue
-		}
-		output, err := OutputHash(s, f)
-		if err != nil {
-			return err
-		}
-		st.Waits[s.ID] = WaitsForYou
-		for _, c := range marks {
-			b, ok := BlessIn(c)
-			if !ok || ids[c.Trailers.Get(vc.TrailerStep)] != s.ID || c.Trailers.Get(vc.TrailerOutput) != output || c.Trailers.Get(vc.TrailerInputs) != st.Inputs[s.ID] {
-				continue
-			}
-			if b.Own() {
-				st.Blessed[s.ID] = b
-				delete(st.Waits, s.ID)
-				break
-			}
-			st.Waits[s.ID] = WaitsForYou + "; the merge of its issue does not say that the person gave the yes themselves (" + vc.TrailerBlessedBy + ": " + vc.ByPerson + "), so it counts for no gate"
+// judge finds the bless of the person for each gate among the marks, which are the checkpoints and the merges of blessed steps; ids gives the step of
+// a trailer. A gate that passed stays passed, whatever changes later. One with no bless waits for it once its report is there.
+func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, done map[string]bool) {
+	for _, c := range marks { // the newest comes first
+		id := ids[c.Trailers.Get(vc.TrailerStep)]
+		if b, ok := BlessIn(c); ok && id != "" && c.Trailers.Get(vc.TrailerOutput) != "" && st.Blessed[id].Commit == "" { // one that names no evidence counts for nothing
+			st.Blessed[id] = b
 		}
 	}
-	return nil
+	for _, s := range steps {
+		if _, passed := st.Blessed[s.ID]; !s.Judged() {
+			delete(st.Blessed, s.ID)
+		} else if !passed && done[s.ID] {
+			st.Waits[s.ID] = WaitsForYou
+		}
+	}
 }
 
 // WaitsForYou is what a gate waits for whose report is ready.

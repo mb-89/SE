@@ -40,8 +40,7 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the report of "+id+" ("+err.Error()+")", "run se "+id+" again")
 	}
-	lines := sio.Trailers{{Key: vc.TrailerIssue, Value: NoIssue}, {Key: vc.TrailerBlessed, Value: name + " " + x.Clock.Now().UTC().Format(time.RFC3339)},
-		{Key: vc.TrailerBlessedBy, Value: vc.ByPerson}}
+	lines := sio.Trailers{{Key: vc.TrailerIssue, Value: NoIssue}, {Key: vc.TrailerBlessed, Value: name + " " + x.Clock.Now().UTC().Format(time.RFC3339)}}
 	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
@@ -67,7 +66,7 @@ func LastPassed(x sio.IO, gate Step) (string, error) {
 	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
 	for _, c := range vc.Marks(cs) {
 		id := c.Trailers.Get(vc.TrailerStep)
-		if b, ok := wstate.BlessIn(c); ok && b.Own() && (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) {
+		if _, ok := wstate.BlessIn(c); ok && (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) {
 			return c.ID, err
 		}
 	}

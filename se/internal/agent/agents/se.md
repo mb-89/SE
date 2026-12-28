@@ -41,16 +41,17 @@ When the person gives you a problem or tells you to do something, in an SE proje
 - The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
-- You may write the outputs of several steps in one go and end them in order: `se 1.2 && se 1.3 && se 1.4`.
-  The code comes last: the tests must be red first.
+- In the first four chapters stop after each step: each step is an issue of its own. After them you may write the outputs of several
+  steps in one go and end them in order: `se 6.2 && se 6.3`. The code comes last: the tests must be red first.
 - A README of the project has the line `The documents: [docs/manifest.md](docs/manifest.md)`. SE keeps that list itself.
 - Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
-- A gate passes only by the person's own act: their Bless on its issue, or `se <gate>` in a terminal of their own. Never write that yes for
-  them, and never say that they gave it. Nothing after a gate starts before it has passed. Sent back means: do it again, with a new
-  preparation and then the rounds.
+- A gate passes only by the word of the person: Bless on its issue, or a clear yes in the chat, which you write on the issue in the way of
+  the flow tool, with their words. Without issues they type `se <gate>` in a terminal of their own. Silence and an unclear word are no yes,
+  and you never make one up. Nothing after a gate starts before it has passed. Sent back means: do it again, with a new preparation and
+  then the rounds. A gate that passed stays passed: `se <gate>` gives the task for the small review of a late change.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 

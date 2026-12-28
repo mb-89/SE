@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -47,7 +46,7 @@ func gates(t *testing.T, open map[string]string, flow bool) (x sio.IO, write fun
 	write(fivesteps.Path, twoGates)
 	paths := []string{fivesteps.Path}
 	if flow {
-		write(".flow/flow.html", "the flow tool, whose merge says SE-Blessed-By: person")
+		write(".flow/flow.html", "the flow tool")
 		if err := x.VCS.AddRemote("origin", "https://github.com/o/r.git"); err != nil {
 			t.Fatal(err)
 		}
@@ -210,7 +209,7 @@ func TestAStepWhereThePersonDecides(t *testing.T) {
 
 // serves: F61.d, Q9.b, Q20
 // Without the flow tool there is no issue: the person answers in a terminal of their own, and the commit says who and when. A no and no answer
-// pass nothing. A later change opens the gate again.
+// pass nothing. A later change leaves the gate passed.
 func TestAGateWithoutIssues(t *testing.T) {
 	x, write := gates(t, nil, false)
 	x.Programs = programs.NewFake()
@@ -243,10 +242,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "handed over again")
 	ends(t, x, "", "5.2", "committed")
-	gate("a change", "open")
-	write("ch5/gate/r.md", "Once more. "+review())
-	ends(t, x, "y\n", "gate-5", "gate-5: passed, by Kim Lee")
-	gate("a second yes", "passed")
+	gate("a late change", "passed")
 }
 
 // serves: F61.d, F64.c, Q20
@@ -363,43 +359,29 @@ func TestAFindingThatFailsTheGateGoesToThePerson(t *testing.T) {
 }
 
 // serves: F61.d, Q9.b, F64.c
-// A yes that an agent wrote down passes no gate: not in the merge of its issue, not as a word of the command, not in a pipe. The merge
-// has to say that the person gave it.
-func TestAYesOfAnAgentPassesNothing(t *testing.T) {
+// What an agent says to SE passes no gate: not as a word of the command, not in a pipe. The record of the yes is on the issue, and its merge carries
+// it, also where a session wrote down what the person said in the chat.
+func TestOnlyTheRecordOnTheIssuePasses(t *testing.T) {
 	x, write := gates(t, nil, true)
 	overTheGate(t, x, write)
-	merge := func(by string) {
-		t.Helper()
-		ts, err := outputs.Blessed(x.VCS, "gate-5")
-		if err != nil {
-			t.Fatal(err)
-		}
-		ts = slices.DeleteFunc(ts, func(tr sio.Trailer) bool { return tr.Key == vc.TrailerBlessedBy })
-		if by != "" {
-			ts = slices.Insert(ts, 2, sio.Trailer{Key: vc.TrailerBlessedBy, Value: by})
-		}
-		if _, err := x.VCS.CommitEmpty("Merge work/gate-5", ts); err != nil {
-			t.Fatal(err)
-		}
-	}
-	gate := func(when, want, waits string) {
-		t.Helper()
-		st, err := state.ReadStatus(x)
-		if err != nil || st.Gate["gate-5"] != want || !strings.Contains(st.Waits["gate-5"], waits) {
-			t.Errorf("%s: the gate is %q, waiting for %q, %v; want %s, %q", when, st.Gate["gate-5"], st.Waits["gate-5"], err, want, waits)
-		}
-	}
 	x.Env["SE_CHAT"] = "c1"
 	if code, _, errs := run(x, "y\n", "gate-5", "--yes", "good"); code == 0 {
 		t.Errorf("a yes as a word of the command: %d %q", code, errs)
 	}
-	gate("a yes in a command", "open", "waits for the verdict of the person")
-	merge("session")
-	gate("a merge by the yes of a session", "open", "does not say that the person gave the yes themselves")
-	merge("")
-	gate("a merge of an older flow tool", "open", "does not say that the person gave the yes themselves")
-	merge(vc.ByPerson)
-	gate("a merge by their press", "passed", "")
+	ends(t, x, "y\n", "gate-5", "only the word of the person passes gate-5: Bless on the issue, or a clear yes in the chat, which you write there in the way of the flow tool, with their words")
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" {
+		t.Errorf("a yes in a command: the gate is %q, %v", st.Gate["gate-5"], err)
+	}
+	ts, err := outputs.Blessed(x.VCS, "gate-5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.VCS.CommitEmpty("Merge work/gate-5", append(ts, sio.Trailer{Key: vc.TrailerBlessedBy, Value: "session"})); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "passed" {
+		t.Errorf("the merge of the issue: the gate is %q, %v", st.Gate["gate-5"], err)
+	}
 }
 
 // serves: F61.d, F61.g, F44.d
@@ -501,12 +483,12 @@ func TestAStepBeforeItsInputsSaysSo(t *testing.T) {
 // Where no issue can carry the yes, SE says why, gives the text for them, and names no hand-in. The person passes the gate in a
 // terminal of their own. Where an issue carries it, that terminal passes nothing.
 func TestWhereNoIssueCarriesTheYes(t *testing.T) {
-	const newTool = "it says SE-Blessed-By"
+	const newTool = "the flow tool"
 	for name, c := range map[string]struct{ tool, origin, why string }{
 		"no flow tool":       {"", "https://github.com/o/r.git", "no flow tool"},
 		"no remote":          {newTool, "", "origin of this project is not on GitHub"},
 		"another host":       {newTool, "https://git.corp.example/o/r.git", "origin of this project is not on GitHub"},
-		"an old flow tool":   {"it says SE-Blessed", "git@github.com:o/r.git", "too old"},
+		"an issue, by SSH":   {newTool, "git@github.com:o/r.git", ""},
 		"an issue does this": {newTool, "ssh://git@github.com/o/r.git", ""},
 	} {
 		x, write := gates(t, nil, false)

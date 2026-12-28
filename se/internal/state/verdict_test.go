@@ -97,28 +97,35 @@ func TestALineInTheReportPassesNoGate(t *testing.T) {
 }
 
 // serves: F61.a, F61.d
-// The person sees what the preparation handed over. After a change of the chapter, before their bless or after it, the gate is worked again: a new
-// preparation, a new report, and their bless on it. Until then the next chapter waits.
-func TestAChangeOpensTheGateAgain(t *testing.T) {
-	for _, blessed := range []bool{false, true} {
-		x, tree, _ := chapter(t, "none")
-		if blessed {
-			bless(t, x, "gate-1")
-			end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter")
-		}
-		end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
-		stands(t, x, "a change after the report", wstate.GateNotReady, "1.2", "")
-		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
-		stands(t, x, "handed over again", wstate.GateOpen, "gate-1", "older than the gate preparation")
-		if st, _ := ReadStatus(x); blessed && !st.Is("2.1", "unknown") {
-			t.Errorf("the next chapter goes on: %q", st.Lines())
-		}
-		end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
-		stands(t, x, "the second report", wstate.GateOpen, "gate-1", "waits for the verdict of the person")
-		bless(t, x, "gate-1")
-		if st, _ := ReadStatus(x); st.Gate["gate-1"] != wstate.GatePassed || blessed && !st.Is("2.1", "green") {
-			t.Errorf("blessed again: %q", st.Lines())
-		}
+// The person sees what the preparation handed over. After a change of the chapter before their bless, the gate is worked again: a new preparation, a
+// new report, and their bless on it.
+func TestAChangeBeforeTheBlessNeedsANewReport(t *testing.T) {
+	x, tree, _ := chapter(t, "none")
+	end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
+	stands(t, x, "a change after the report", wstate.GateNotReady, "1.2", "")
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
+	stands(t, x, "handed over again", wstate.GateOpen, "gate-1", "older than the gate preparation")
+	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second review.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
+	stands(t, x, "the second report", wstate.GateOpen, "gate-1", "waits for the verdict of the person")
+	bless(t, x, "gate-1")
+	stands(t, x, "blessed", wstate.GatePassed, "2.1", "")
+}
+
+// serves: F37.e, F61.d
+// A gate that passed stays passed: a late change of its chapter, such as a listed fix, opens neither the gate nor its preparation, and the next
+// chapter goes on.
+func TestAPassedGateStaysPassed(t *testing.T) {
+	x, tree, _ := chapter(t, "Fix: name the unit in ch1/a/a.md")
+	bless(t, x, "gate-1")
+	end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter")
+	if err := tree.Seed("ch1/a/a.md", []byte("the text, in cm")); err != nil {
+		t.Fatal(err)
+	}
+	stands(t, x, "a change that is not ended", wstate.GatePassed, "1.1", "")
+	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, in cm")
+	stands(t, x, "a late change", wstate.GatePassed, "", "")
+	if st, _ := ReadStatus(x); !st.Is("1.2", "green") || !st.Is("gate-1", "green") || !st.Is("2.1", "green") {
+		t.Errorf("%q", st.Lines())
 	}
 }
 
@@ -185,12 +192,12 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 	}
 	end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
 	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
-	stands(t, x, "changed after the squash", wstate.GateOpen, "gate-1", "older than the gate preparation")
+	stands(t, x, "changed after the squash", wstate.GatePassed, "2.1", "")
 }
 
 // serves: F61.d
-// A squash blesses only what it names: a card that brings a gate in blesses no gate, and a text that changed on the branch after
-// its checkpoint is not the one that the checkpoint was made for.
+// A squash blesses only what it names: a card that brings a gate in blesses no gate. A text that changed on the branch after its checkpoint is not
+// the one that the person read, so SE names it as changed.
 func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 	x, tree, g := chapter(t, "none")
 	squash(t, x, tree, g, "work", "", "ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path)
@@ -204,7 +211,7 @@ func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	squash(t, x, tree, g, "work", "gate-1", "ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path)
-	if st, _ := ReadStatus(x); st.Gate["gate-1"] == wstate.GatePassed || len(st.Changed["gate-1"]) == 0 {
+	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" || len(st.Changed["gate-1"]) == 0 {
 		t.Errorf("a report that changed after its checkpoint: %q, changed %v", st.Gate["gate-1"], st.Changed)
 	}
 }
