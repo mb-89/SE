@@ -88,3 +88,17 @@ None with `main`, #2610, #2618, #2627, #2862, #2907, #2917, #2864, the settings 
 - Who may write `raid/` through SE: its design has this as an open point.
 - What becomes of `docs/raid.md` and of the table on the board, so that there is one list.
 - The form is ready. The files name the template as `se-std/item/raid`; the short name `raid` in the design of #2636 works only with #2768.
+
+## Message for provisional/all
+
+It stands for itself; no other issue has to go in before it.
+
+Provisional PS2.8 #2644
+
+What the person sees: a wrong line in the list of risks is named with its place and what to do, also when somebody typed it by hand.
+
+Provisional decisions:
+- an entry has a type, a text, how likely, how bad, the sign that it comes true, a plan, a source, a test and a state; instead of the longer draft with title, owner and dates; why: nothing reads more than these; if no: you name the fields, and only the form changes
+- a risk that is bad (4 or 5) needs the sign that it comes true, also when you accepted it; instead of a warning; why: the release names such risks; if no: the sign may be missing
+- a wrong entry from before is only a warning at a push, and it stops a release; instead of stopping both; why: a new check must not stop work that nobody touched; if no: the old entries stop the next push too
+- a list whose first lines are damaged is an error as well; instead of silence; why: the list was then not read at all; if no: such a list goes unchecked again
