@@ -33,11 +33,16 @@ type Status struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	Size      string              // the size of the installed process: small or full
-	Next      *Step               // the earliest out-of-date step; nil: the work is done
-	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
-	Flow      bool                // se-flow manages the project: it has the next step (wstate.HasFlow)
-	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
+	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
+	HandIn    []string            // the gates whose report is ready for the person
+	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
+	Blessed   map[string]wstate.Bless
+	Gate      map[string]string // the state of each gate
+	Size      string            // the size of the installed process: small or full
+	Next      *Step             // the earliest out-of-date step; nil: the work is done
+	Local     string            // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
+	Flow      bool              // se-flow manages the project: it has the next step (wstate.HasFlow)
+	Found     []api.Finding     // the finding of the unknown steps, to keep or to close (C42 error 1)
 }
 
 // ReadStatus reads the project state. A foreign project has no state: SE starts from nothing there (F13). The
@@ -62,7 +67,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
 		st.Next = &st.Model[i]
 	}
-	st.Missing = ws.Missing
+	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate, st.On = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate, ws.Provisional
 	st.Size = process.SizeOf(x.Files, x.VCS)
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
@@ -214,8 +219,8 @@ func Grown(f sio.Files, st Status) string {
 	if why == "" {
 		return ""
 	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
-		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
+	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with se cfg set " +
+		process.SizeKey + " " + process.Full + ` --project --why "it grew"`
 }
 
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
@@ -242,12 +247,29 @@ func (st Status) Lines() []string {
 	case st.Flow:
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
 	case st.Next != nil:
-		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()), "; ")}, st.Early...)
+		next := "next: " + st.Next.Label()
+		if w := st.Waits[st.Next.ID]; w != "" {
+			next += ": " + w
+		}
+		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
 	}
 	if st.Local != "" {
 		lines = append(lines, st.Local)
+	}
+	if p := wstate.ProvisionalLine(st.HandIn, nextID(st)); p != "" && !st.Flow {
+		lines = append(lines, p)
+	}
+	for _, g := range st.HandIn { // also when only the gate itself is left
+		if ids := st.StandsOn(g); len(ids) > 0 && !st.Flow {
+			lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
+		}
+	}
+	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for
+		if w := st.Waits[s.ID]; st.Flow && s.Gate && w != "" {
+			lines = append(lines, s.ID+": "+w)
+		}
 	}
 	for _, s := range st.Model {
 		if m := st.Missing[s.ID]; len(m) > 0 {
@@ -258,6 +280,22 @@ func (st Status) Lines() []string {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
 	}
 	return lines
+}
+
+// StandsOn gives the steps that are done and stand on the gate, which waits for the person.
+func (st Status) StandsOn(gate string) []string {
+	return wstate.States{Provisional: st.On, Done: st.Done}.StandsOn(workSteps(st.Model), gate)
+}
+
+// Ranges gives the steps ids as se state writes them, such as 2.0-2.4.
+func (st Status) Ranges(ids []string) string { return st.ranges(ids) }
+
+// nextID gives the ID of the next step, "" for none.
+func nextID(st Status) string {
+	if st.Next == nil {
+		return ""
+	}
+	return st.Next.ID
 }
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id

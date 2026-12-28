@@ -20,6 +20,7 @@ import (
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
+	"se/internal/guard"
 	"se/internal/guidance"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -57,7 +58,7 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
@@ -119,8 +120,11 @@ func foreign(x sio.IO) string {
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults. The parameters
 // of the built-in manifests come first, so that the old elements' own defaults win where a key is in both (AB5.5).
-func schema() state.Schema {
-	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
+func schema() state.Schema { return schemaOf(nil) }
+
+// schemaOf is schema for a caller that has the built-in manifests ms already; nil: it reads them.
+func schemaOf(ms []*resolve.Manifest) state.Schema {
+	return state.NewSchema(manifestSettings(ms), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
 // OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
@@ -136,11 +140,13 @@ func OldSettings() func(key string) bool {
 
 // manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
 // defaults; none when they cannot load.
-func manifestSettings() map[string]any {
+func manifestSettings(ms []*resolve.Manifest) map[string]any {
 	out := map[string]any{}
-	ms, err := resolve.Load(resolve.Builtin())
-	if err != nil {
-		return out
+	if ms == nil {
+		var err error
+		if ms, err = resolve.Load(resolve.Builtin()); err != nil {
+			return out
+		}
 	}
 	for _, m := range ms {
 		for _, p := range m.Parameters {
@@ -212,8 +218,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
-	if ps := below(x, args); len(ps) > 0 {
-		return each(args, ps, stdin, stdout, stderr, x)
+	if ps, asks := below(x, args); asks != nil {
+		return asks.Write(cmd, stdout, stderr)
+	} else if len(ps) > 0 {
+		return each(ps, stdin, stdout, stderr, x)
+	}
+	if len(args) > 1 && args[0] == "hook" && guard.GitHooks()[args[1]] != "" {
+		return gitHook(x, args[2:], stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -246,7 +257,7 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"),
 		Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
-		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
+		l.Caller = func() sio.Caller { return state.Caller(x) }
 	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
@@ -289,7 +300,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 		run = commands()[args[0]]
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[0] }); i >= 0 && !slices.Contains(all, args[0]) {
 			s := model[i] // a step target (C42)
-			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
+			run = func(x sio.IO, args []string, t cli.Term) cli.Answer { return target(x, s, model, args, t) }
 		}
 	}
 	if slices.ContainsFunc(args[1:], cli.HelpWord) {
@@ -418,7 +429,14 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	case "typed-command":
 		return state.Typed(x, schema(), ev)
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		a := state.Start(x, schema(), ev)
+		if line := setHooks(x, ev.Chat); line != "" {
+			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
+		}
+		if v := x.Harness.Version(x.Env, ev.Chat, ev.Transcript); harness.Unmarked(v) && state.Mode(x) == "SE" {
+			a = a.Warn("Claude Code "+v+" does not mark what an agent starts: SE judges the words of its git commands only, and a script passes for the person", "update Claude Code (claude update)")
+		}
+		return a
 	case "session-end":
 		return state.End(x, ev)
 	case "pre-compact":

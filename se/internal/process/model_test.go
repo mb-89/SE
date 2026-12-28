@@ -26,6 +26,7 @@ const steps = `package model
 	tags: {gate: true, review: true}
 	owns: ["\(with.chapter)/gate.md"]
 	inputs: ["\(with.chapter)/summary"]
+	holds: [{in: "\(with.chapter)/gate.md", verdict: true}]
 }
 
 #Kickoff: #StepDef & {

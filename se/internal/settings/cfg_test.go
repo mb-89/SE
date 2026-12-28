@@ -51,7 +51,11 @@ func (x *harness) serve(t *testing.T) *clock.Fake {
 
 // ask sends a request of the person in the chat; "" is the shell.
 func (x *harness) ask(chat, name string, args map[string]any) ([]*msg.Settings, error) {
-	ms, err := x.h.Ask(name, &msg.Request{Kind: name, Args: args, Actor: "person", Proof: "typed command", Session: chat})
+	proof := "typed command"
+	if chat == "" { // the shell of a terminal asked y/N
+		proof = "shell prompt"
+	}
+	ms, err := x.h.Ask(name, &msg.Request{Kind: name, Args: args, Actor: "person", Proof: proof, Session: chat})
 	var out []*msg.Settings
 	for _, m := range ms {
 		out = append(out, m.(*msg.Settings))
@@ -94,9 +98,10 @@ func TestContractCfgExamples(t *testing.T) {
 		Refuses bool
 	}
 	causes := map[string]string{ // the export of the contracts says that an ask is refused, not the words
-		"project scope from an agent":   "a project setting is set in the shell",
-		"two matches without --batch":   "the key matches 12 settings and a batch write needs --batch",
-		"a chat setting from the shell": "the shell has no chat; give --project",
+		"a wall towards the outside, from an agent": "only the person makes this change, by a command of their own",
+		"two matches without --batch":               "the key matches 12 settings and a batch write needs --batch",
+		"a project setting with no reason":          "a project setting needs its reason",
+		"a chat setting from the shell":             "the shell has no chat; give --project",
 	}
 	var doc struct{ Requests map[string]json.RawMessage }
 	if err := json.Unmarshal(fakehub.ContractsJSON(t), &doc); err != nil {
@@ -161,6 +166,18 @@ func TestContractCfgRefusesNewer(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
 	_, err := x.h.AskRaw(GetName, kit.Newer(t, "request/se-next.yaml"))
 	kit.Refused(t, err)
+}
+
+// A value in the wrong place of se.yaml changes nothing: who asks for the setting hears of it, with the way out.
+func TestGetTellsOfAValueInTheWrongPlace(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "tests:\n  much:\n    quiet: 9\n"})
+	ss, err := x.ask("s-1", GetName, map[string]any{"query": "tests.quiet"})
+	if err != nil || len(ss) != 1 || !strings.Contains(ss[0].Note, "a value that has no effect: ") || !strings.Contains(ss[0].Note, "tests.much.quiet") {
+		t.Fatalf("%+v, %v; want a note on the value of se.yaml", ss, err)
+	}
+	if ss, err = x.ask("s-1", GetName, map[string]any{"query": "finding.level"}); err != nil || len(ss) != 1 || ss[0].Note != "" {
+		t.Errorf("another setting: %+v, %v; want no note", ss, err)
+	}
 }
 
 // F11.f: cfg get * shows a chat value and a project value, each with its source and who set it.
@@ -262,7 +279,7 @@ func TestProjectSetKeepsTheFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := "# the project\nproject.name: demo # short\nsteps: {}\ncomponents:\n  se:\n    config:\n      checks:\n" +
-		"        tests.quiet: {value: 3, why: because, by: person}\n"
+		"        tests.quiet: {value: 3, why: because, by: person, was: 5, at: \"2026-12-14T09:00:00Z\"}\n"
 	if got := x.file(ProjectFile); got != want {
 		t.Errorf("se.yaml:\n%s\nwant\n%s", got, want)
 	}
@@ -286,10 +303,15 @@ func TestChatsAreApart(t *testing.T) {
 	}
 }
 
-// C39: the agent changes no setting, and the refusal gives the command for the person. A guard needs its reason.
-func TestOnlyThePersonSets(t *testing.T) {
+// The agent makes no wall towards the outside weaker, and the refusal gives the command for the person. Nobody else than the
+// person and an agent changes a setting. A guard needs its reason.
+func TestOnlyThePersonOpensAWall(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
-	_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("finding.level", "off"), Actor: "agent", Session: "s-1"})
+	off := session("guard.git.force-push", "off")
+	off["why"] = "it is in the way"
+	_, err := x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: off, Actor: "agent", Session: "s-1"})
+	refused(t, err, "/se:cfg set guard.git.force-push off")
+	_, err = x.h.Ask(SetName, &msg.Request{Kind: SetName, Args: session("finding.level", "off"), Actor: "worker", Session: "s-1"})
 	refused(t, err, "/se:cfg set finding.level off")
 	_, err = x.ask("s-1", SetName, session("guard.git.force-push", "off"))
 	if err == nil {
@@ -328,10 +350,10 @@ func TestSetIsLoggedByItsKind(t *testing.T) {
 		args map[string]any
 		want string // session, kind and text of the line; "" for none
 	}{
-		{"s-1", session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session)"},
-		{"s-1", guard, "s-1 override cfg set guard.git.force-push off (session): a spike"},
-		{"", toProject("tests.quiet", "3"), ""},
-		{"", toProject("guard.git.force-push", "warn"), "shell override cfg set guard.git.force-push warn (project): because"},
+		{"s-1", session("finding.level", "warn"), "s-1 operation cfg set finding.level warn (session) #1 by the person, it was error: no reason given"},
+		{"s-1", guard, "s-1 override cfg set guard.git.force-push off (session) #2 by the person, it was block: a spike"},
+		{"", toProject("tests.quiet", "3"), "shell operation cfg set tests.quiet 3 (project) #3 by the person, it was 5: because"},
+		{"", toProject("guard.git.force-push", "warn"), "shell override cfg set guard.git.force-push warn (project) #4 by the person, it was block: because"},
 	} {
 		before := len(x.h.Made())
 		if _, err := x.ask(c.chat, SetName, c.args); err != nil {

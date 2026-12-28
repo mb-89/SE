@@ -1,11 +1,14 @@
 package guard
 
 import (
+	"strings"
+
 	"se/internal/api"
 	"se/internal/errid"
 	"se/internal/msg"
 	"se/internal/process/guards/line"
 	"se/internal/process/guards/shell"
+	"se/internal/vc"
 )
 
 // Rung is a rung of the autonomy scale of the method, lowest first.
@@ -46,13 +49,11 @@ const cockpit = "in the cockpit (" + api.Cockpit + "), "
 func Acts() []Act {
 	return []Act{
 		{"cfg/set", "se cfg set in a terminal"},
-		{"cfg/renew", "se cfg renew in a terminal"},
 		{"doc/trust", "se trust in a terminal"},
 		{"work/backlog", cockpit + `press "Backlog" on the item`},
 		{"work/unbacklog", cockpit + `press "Work on it" on the item`},
 		{"work/bless", cockpit + `press "Bless" on the item`},
 		{"plan/bless", cockpit + `press "Bless" on the plan`},
-		{"gate/verdict", cockpit + `press "Bless" on the gate`},
 		{"release/confirm", "se release in a terminal, with the answer y"},
 		{CloseIssue, `on the page of the issue on GitHub, press "Close issue"`},
 	}
@@ -104,7 +105,7 @@ func place(act string) string {
 }
 
 // reserved gives the entry of the rule Reserved that the action a breaks: by the act it names, or by the close of an issue
-// that one of its commands runs does. nil: it has none, or the act applies. A person's act without a proof is a refusal
+// or a bless that it writes into a commit or a pull request. nil: it has none, or the act applies. A person's act without a proof is a refusal
 // of the ask.
 func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 	var r *msg.Refusal
@@ -115,11 +116,21 @@ func reserved(a *msg.Action, runs []shell.Run, at Place) (*line.Entry, error) {
 		}
 	case closes(runs, at):
 		r = below(a.Actor, CloseIssue)
+	case written(a, runs, at) == vc.TrailerBlessed: // only the flow tool writes a bless (F61.d)
+		r = below(a.Actor, "work/bless")
 	}
 	if r == nil {
 		return nil, nil
 	}
 	return &line.Entry{Rule: Reserved, Cause: r.Cause, Remedy: r.Remedy}, nil
+}
+
+// written gives the record of SE that the action writes by hand into a commit or a pull request, or "".
+func written(a *msg.Action, runs []shell.Run, at Place) string {
+	if shell.Shell(a.Tool) {
+		return line.Record(runs, strings.Join(a.Args, "\n"), at.file)
+	}
+	return line.Posted(a.Tool, a.Args)
 }
 
 // closes says whether one of the commands runs closes an issue by hand.

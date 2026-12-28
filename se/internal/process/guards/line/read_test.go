@@ -5,8 +5,10 @@ import (
 	"path"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
+	"se/internal/process/guards/shell"
 	"se/internal/resolve"
 )
 
@@ -31,11 +33,13 @@ func TestRead(t *testing.T) {
 		{"echo x > notes.md", "write notes.md"},
 		{"cd /etc && echo x > hosts", "write /etc/hosts"},
 		{"cp a b", "write b"},
-		{"se config set rule.x off", "refuse settings.agent-change"},
-		{"env SE_CALLER=person se config set rule.x off --project", "refuse settings.agent-change"},
+		{"se hook prompt", "refuse settings.agent-change"},
+		{"env SE_CALLER=person se hook prompt", "refuse settings.agent-change"},
 		{"se config show", "allow"},
+		{"se config set rule.x off", "allow"}, // an agent changes a setting (F11.d); se itself refuses a wall
+		{"env SE_CALLER=person se config reset rule.x.on", "allow"},
 		// Finding 8 of the wave 5 review (C04): a reset changes a setting too.
-		{"se config reset rule.x.on", "refuse settings.agent-change"},
+		{"se hook stop", "refuse settings.agent-change"},
 		{"python tools/gen.py", "allow"},
 		{"go build ./...", "allow"},
 		{"echo $(date)", "allow"},
@@ -113,19 +117,19 @@ func TestRead(t *testing.T) {
 		{"uniq -f 1 x y", "write y"},
 		{"sort -t o x", "allow"},
 		{"uniq -f 1 x", "allow"},
-		// Finding 1 of the wave 2 review: an agent's `se config set` in a wrapped form.
-		{`sh -c "se config set rule.chk-029.on false --project --reason x"`, "refuse settings.agent-change"},
-		{`bash -lc 'cd sub && se config set rule.x off'`, "refuse settings.agent-change"},
-		{`bash -o pipefail -c "se config set rule.x off"`, "refuse settings.agent-change"},
-		{`eval "se config set rule.x off"`, "refuse settings.agent-change"},
-		{"env -u SE_CHAT se config set rule.x off", "refuse settings.agent-change"},
-		{"env -i PATH=/bin /usr/local/bin/se config set rule.x off", "refuse settings.agent-change"},
-		{`env -S "se config set rule.x off"`, "refuse settings.agent-change"},
-		{"echo off | xargs -n 1 se config set rule.x", "refuse settings.agent-change"},
-		{"exec se config set rule.x off", "refuse settings.agent-change"},
-		{"command se config set rule.x off", "refuse settings.agent-change"},
-		{"sudo -u me se config set rule.x off", "refuse settings.agent-change"},
-		{"timeout -s KILL 5 se config set rule.x off", "refuse settings.agent-change"},
+		// Finding 1 of the wave 2 review: an agent's `se hook` in a wrapped form (`se config set` until F11.d let the agent set).
+		{`sh -c "se hook prompt"`, "refuse settings.agent-change"},
+		{`bash -lc 'cd sub && se hook prompt'`, "refuse settings.agent-change"},
+		{`bash -o pipefail -c "se hook prompt"`, "refuse settings.agent-change"},
+		{`eval "se hook prompt"`, "refuse settings.agent-change"},
+		{"env -u SE_CHAT se hook prompt", "refuse settings.agent-change"},
+		{"env -i PATH=/bin /usr/local/bin/se hook prompt", "refuse settings.agent-change"},
+		{`env -S "se hook prompt"`, "refuse settings.agent-change"},
+		{"echo off | xargs -n 1 se hook", "refuse settings.agent-change"},
+		{"exec se hook prompt", "refuse settings.agent-change"},
+		{"command se hook prompt", "refuse settings.agent-change"},
+		{"sudo -u me se hook prompt", "refuse settings.agent-change"},
+		{"timeout -s KILL 5 se hook prompt", "refuse settings.agent-change"},
 		{"nice -n 5 git push --no-verify", "refuse git.no-verify"},
 		{`sh -c "sh -c 'git push --no-verify'"`, "refuse git.no-verify"},
 		{`sh -c "ls"`, "allow"},
@@ -207,7 +211,7 @@ func TestRead(t *testing.T) {
 		{"wget -r http://x/", "write ."}, // finding 3 of the wave 5 review: files it cannot name in the root
 		{"wget -q -o log.txt -O - http://x", "write log.txt"},
 		{"find . -name se.yaml -delete", "refuse settings.files"},
-		{"find . -delete", "refuse settings.files"},
+		{"find . -delete", "refuse git.hooks-path"},
 		{"find .se -name '*.yaml' -delete", "refuse settings.files"},
 		{"find . -name '*.tmp' -delete", "write ."},
 		{"find build /tmp/x -name '*.o' -delete", "write build /tmp/x"},
@@ -315,7 +319,7 @@ func TestRead(t *testing.T) {
 	} {
 		rd := read(c.line, env)
 		got := "allow"
-		switch hits := met(rd); {
+		switch hits := met(c.line, env); {
 		case len(hits) > 0:
 			got = "refuse " + hits[0].Rule
 		case len(rd.Targets) > 0:
@@ -331,14 +335,14 @@ func TestRead(t *testing.T) {
 func TestReplaced(t *testing.T) {
 	for line, n := range map[string]int{"go test ./...": 1, "pytest -q": 1, "npx jest && go test": 2, "go build": 0,
 		"go build ./test": 0} {
-		if got := len(met(read(line, nil))); got != n {
+		if got := len(met(line, nil)); got != n {
 			t.Errorf("%q: %d hits, want %d", line, got, n)
 		}
 	}
 }
 
 // entries gives what the sentinel rules of the manifests built into se match and guard, as the sentinel joins them.
-func entries() (paths, commands []Entry) {
+var entries = sync.OnceValues(func() (paths, commands []Entry) {
 	ms, err := resolve.Load(resolve.Builtin())
 	if err != nil {
 		panic(err)
@@ -354,11 +358,26 @@ func entries() (paths, commands []Entry) {
 		}
 	}
 	return paths, commands
-}
+})
 
-// met gives the hits of a line that stand on their own: those of no branch.
-func met(rd Reading) []Hit {
-	return slices.DeleteFunc(slices.Clone(rd.Hits), func(h Hit) bool { return h.branch != "" })
+// met gives the hits of a line: the commands that the rules match, and the guarded paths that it writes.
+func met(line string, env map[string]string) []Hit {
+	_, commands := entries()
+	var out []Hit
+	runs, _ := shell.Runs(line, false, env)
+	for _, r := range runs {
+		for _, c := range commands {
+			if e, ok := c.Meets(r.Words, r.Vars); ok {
+				out = append(out, Hit{Entry: e, words: r.Words})
+			}
+		}
+	}
+	for _, h := range read(line, env).Hits {
+		if h.target == "" {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 // read reads a shell line that runs in the repository root (an absolute path is outside it), with the rules built

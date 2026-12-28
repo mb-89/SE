@@ -51,6 +51,18 @@ func Split(s string) ([]Simple, error) {
 // errUnparsed is the error of a line with an open quote, substitution or here-string.
 var errUnparsed = errors.New("the command line cannot be parsed")
 
+// errLong is the error of a line with more work than the guard does in the time that a call waits for it.
+var errLong = errors.New("the command line has too much to read")
+
+// The reader gives up at a line that nests deeper than maxNested, that has more than maxCommands, a command of more than maxWords, or that
+// makes it read more than maxAgain runes again.
+const (
+	maxNested   = 100
+	maxCommands = 1000
+	maxWords    = 2000
+	maxAgain    = 500_000
+)
+
 // lex splits a shell line into simple commands at `;`, `&`, `&&`, `|`, `||`, line breaks, parentheses and (in
 // PowerShell) braces. Quotes, escapes and `$( )` stay inside a word, and so does `<( )`, whose commands come before the
 // command that reads them. In bash the body of a here-document is skipped.
@@ -70,6 +82,7 @@ func lex(s string, ps bool) (line, error) {
 		pending []delimiter
 		readers []int // per pending here-document: the place in simple of the command that reads it
 		in      blocks
+		again   int // the runes that were read more than once
 	)
 	rs := []rune(s)
 	end := func() {
@@ -106,6 +119,9 @@ func lex(s string, ps bool) (line, error) {
 		cur, raw, op = nil, Simple{}, ""
 	}
 	for ; i < len(rs); i++ {
+		if again > maxAgain || len(out.simple) > maxCommands || len(cur) > maxWords {
+			return out, errLong
+		}
 		if !inWord {
 			start = i
 		}
@@ -167,7 +183,7 @@ func lex(s string, ps bool) (line, error) {
 			w.subs = append(w.subs, Substitutions(string(rs[i:j+1]))...)
 			b.WriteString(string(rs[i : j+1]))
 			i = j
-		case !ps && r == '(' && !inWord && arithmetic(rs, i):
+		case !ps && r == '(' && !inWord && arithmetic(rs, i, &again):
 			j, _ := closing(rs, i, ps)
 			if text := string(rs[i : j+1]); len(Substitutions(text)) > 0 { // it runs them, and nothing else: as the command : does
 				cur = append(cur, word{text: ":"}, word{text: text, subs: Substitutions(text)})
@@ -175,7 +191,7 @@ func lex(s string, ps bool) (line, error) {
 			}
 			i = j
 			flush() // for ((...)) do x, for ((...)) { x; }: a command can follow with no sign between
-		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur) && (!inWord || b.String() != "]]"): // [[ a < b && (c || d) ]]
+		case !ps && strings.ContainsRune("()<>|&", r) && inTest(cur, &again) && (!inWord || b.String() != "]]"): // [[ a < b && (c || d) ]]
 			b.WriteRune(r)
 			inWord = true
 		case ps && r == '<' && i+1 < len(rs) && rs[i+1] == '#': // a comment of PowerShell: <# ... #>
@@ -528,12 +544,17 @@ func continued(rs []rune, i int, ps bool) bool {
 
 // closing gives the index of the parenthesis that closes the one at i. It reads past what the shell reads past: quotes,
 // escapes, comments, substitutions inside it and the bodies of here-documents.
-func closing(rs []rune, i int, ps bool) (int, bool) {
-	return closes(rs, i, ps, i+1 < len(rs) && rs[i+1] == '(')
-}
+func closing(rs []rune, i int, ps bool) (int, bool) { return closes(rs, i, ps, twice(rs, i), 0) }
 
-// closes is closing for a parenthesis that may stand in a calculation, which has no comment and no here-document.
-func closes(rs []rune, i int, ps, arithmetic bool) (int, bool) {
+// twice says whether two parentheses open at i, as those of a calculation do.
+func twice(rs []rune, i int) bool { return i+1 < len(rs) && rs[i+1] == '(' }
+
+// closes is closing inside so many substitutions, for a parenthesis that may stand in a calculation, which has no comment and
+// no here-document.
+func closes(rs []rune, i int, ps, arithmetic bool, nested int) (int, bool) {
+	if nested > maxNested {
+		return 0, false
+	}
 	depth := 0
 	var pending []delimiter
 	for j := i; j < len(rs); j++ {
@@ -546,9 +567,9 @@ func closes(rs []rune, i int, ps, arithmetic bool) (int, bool) {
 		case r == '`':
 			j, ok = backtick(rs, j)
 		case r == '"':
-			j, ok = endOfDouble(rs, j, ps)
+			j, ok = endOfDouble(rs, j, ps, nested)
 		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
-			j, ok = closing(rs, j+1, ps)
+			j, ok = closes(rs, j+1, ps, twice(rs, j+1), nested+1)
 		case r == '#' && !arithmetic && strings.ContainsRune(" \t\n(;", rs[j-1]):
 			for j+1 < len(rs) && rs[j+1] != '\n' {
 				j++
@@ -594,7 +615,7 @@ func backtick(rs []rune, i int) (int, bool) {
 }
 
 // endOfDouble gives the index of the quote that closes the double quote at i.
-func endOfDouble(rs []rune, i int, ps bool) (int, bool) {
+func endOfDouble(rs []rune, i int, ps bool, nested int) (int, bool) {
 	for j := i + 1; j < len(rs); j++ {
 		ok := true
 		switch r := rs[j]; {
@@ -603,7 +624,7 @@ func endOfDouble(rs []rune, i int, ps bool) (int, bool) {
 		case r == '`':
 			j, ok = backtick(rs, j)
 		case r == '$' && j+1 < len(rs) && rs[j+1] == '(':
-			j, ok = closing(rs, j+1, ps)
+			j, ok = closes(rs, j+1, ps, twice(rs, j+1), nested+1)
 		case r == '"':
 			return j, true
 		}
@@ -670,17 +691,22 @@ func skipBodies(rs []rune, i int, ds []delimiter) ([][2]int, int) {
 }
 
 // arithmetic says whether the (( )) of a calculation or of a for loop starts at i: it runs only its substitutions. The two last
-// parentheses close the two first ones; else they are subshells: ((a); (b)).
-func arithmetic(rs []rune, i int) bool {
-	if i+1 >= len(rs) || rs[i+1] != '(' {
+// parentheses close the two first ones; else they are subshells: ((a); (b)). It adds to again what is read once more.
+func arithmetic(rs []rune, i int, again *int) bool {
+	if !twice(rs, i) {
 		return false
 	}
-	j, ok := closes(rs, i+1, false, true)
+	j, ok := closes(rs, i+1, false, true, 0)
+	if !ok {
+		j = len(rs)
+	}
+	*again += j - i
 	return ok && j+1 < len(rs) && rs[j+1] == ')'
 }
 
 // inTest says whether the command is a test that is still open: [[ a.
-func inTest(c command) bool {
+func inTest(c command, again *int) bool {
+	*again += len(c)
 	ws := wordsOf(c)
 	n := Opening(ws)
 	return n < len(ws) && ws[n] == "[[" && !slices.Contains(ws, "]]")
@@ -693,11 +719,12 @@ func substitution(rs []rune, i int, ps bool) (end int, line string, ok bool) {
 		return 0, "", false
 	}
 	end, ok = End(rs, i, ps)
+	again := 0
 	switch {
 	case !ok:
 	case rs[i] == '`':
 		line = strings.NewReplacer("\\`", "`", `\\`, `\`, `\$`, "$").Replace(string(rs[i+1 : end]))
-	case rs[i] == '$' && arithmetic(rs, i+1):
+	case rs[i] == '$' && arithmetic(rs, i+1, &again):
 		line = strings.Join(Substitutions(string(rs[i+3:end-1])), "\n")
 	default:
 		line = string(rs[i+2 : end])

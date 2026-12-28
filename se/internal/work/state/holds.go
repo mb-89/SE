@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 )
 
@@ -73,13 +74,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, itemFaults(holds, h, text, later)...)
 		}
 		if h.Verdict {
-			v := words(line(text, "Verdict"))
-			switch {
-			case len(v) > 0 && v[0] == "failed":
-				out = append(out, h.In+` has the verdict "failed": repair the chapter, then review it again`)
-			case len(v) < 2 || v[0] != "passed":
-				out = append(out, h.In+` has no line "Verdict: passed, by <who>" or "Verdict: failed, by <who>"`)
-			}
+			out = append(out, verdictFaults(h, text)...)
 		}
 		for _, n := range h.Names {
 			from, err := textOf(f, n.From)
@@ -222,10 +217,9 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 			return nil, err
 		}
 		whole := false
-		if head, ok := strings.CutPrefix(text, "---\n"); ok {
-			head, _, _ = strings.Cut(head, "\n---")
-			whole = strings.TrimSpace(line(head, "state")) == "backlogged"
-			if id := strings.TrimSpace(line(head, "id")); whole && id != "" {
+		if front, ok := keep.Cut([]byte(text)); ok {
+			whole = strings.TrimSpace(line(front.Head, "state")) == "backlogged"
+			if id := strings.TrimSpace(line(front.Head, "id")); whole && id != "" {
 				out[id] = true
 			}
 		}
@@ -278,7 +272,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, `a line "Verdict: passed, by <who>" or "Verdict: failed, by <who>"`)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
@@ -293,6 +287,21 @@ func Asks(h msg.Hold) string {
 		return strings.Join(parts, "; ") + `; or a line "Skipped: ..." with the reason`
 	}
 	return strings.Join(parts, "; ")
+}
+
+// ItemText is an item that an output defines, with its text.
+type ItemText struct{ ID, Text string }
+
+// ItemTexts gives the items that the text of the hold's output defines.
+func ItemTexts(h msg.Hold, text string) []ItemText {
+	if h.Items == nil {
+		return nil
+	}
+	var out []ItemText
+	for _, id := range itemIDs(text, h.Items.Prefix) {
+		out = append(out, ItemText{id, strings.TrimSpace(strings.TrimLeft(item(text, h.Items.Prefix, id), ":.* "))})
+	}
+	return out
 }
 
 // itemFaults gives the faults of the items a hold defines, without those of the backlog in later.
@@ -492,13 +501,11 @@ var heading = regexp.MustCompile(`^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$`)
 // section gives the text below the heading name, up to the next heading of its level or above, without the headings
 // in it. A heading that starts with the name counts ("Parts of the tool"), as does a numbered one ("2. Parts").
 func section(text, name string) (string, bool) {
-	level, fence := 0, false
+	level, fence := 0, keep.Fence{}
 	var out []string
 	for _, l := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			fence = !fence
-		}
-		if m := heading.FindStringSubmatch(l); m != nil && !fence {
+		code := fence.In(l)
+		if m := heading.FindStringSubmatch(l); m != nil && !code {
 			switch {
 			case level > 0 && len(m[1]) <= level:
 				return strings.Join(out, "\n"), true
@@ -512,6 +519,30 @@ func section(text, name string) (string, bool) {
 		}
 	}
 	return strings.Join(out, "\n"), level > 0
+}
+
+// heads gives the headings of the text that section takes for the name.
+func heads(text, name string) []string {
+	fence := false
+	var out []string
+	for _, l := range strings.Split(text, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "```") {
+			fence = !fence
+		}
+		if m := heading.FindStringSubmatch(l); m != nil && !fence && strings.HasPrefix(squeeze(m[2])+" ", squeeze(name)+" ") {
+			out = append(out, m[2])
+		}
+	}
+	return out
+}
+
+// lines gives the value of each line "<name>: <value>" of the text, as line reads the first one.
+func lines(text, name string) []string {
+	var out []string
+	for _, m := range regexp.MustCompile(`(?im)^[\s>#*-]*`+regexp.QuoteMeta(name)+`\**\s*:\**[ \t]*(.*)$`).FindAllStringSubmatch(text, -1) {
+		out = append(out, strings.TrimSpace(m[1]))
+	}
+	return out
 }
 
 // line gives the value of the line "<name>: <value>"; list marks and bold around the name are allowed. A value on the

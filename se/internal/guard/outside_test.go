@@ -15,7 +15,6 @@ import (
 	"se/internal/io/harness"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
-	"se/internal/testkit/toolcall"
 )
 
 // outsideWorld gives an SE project at /w/proj with the settings file project (se.yaml), a second repository
@@ -130,7 +129,7 @@ func TestGuardOutsideLevel(t *testing.T) {
 		t.Errorf("off: the project's settings: %+v", a)
 	}
 	etc := sio.Event{Kind: "pre-tool", Name: "Write", Args: `{"file_path": "/etc/hosts", "content": "x"}`}
-	if _, log := toolcall.Answer(t, x, etc); !slices.Equal(log, []string{"override files.outside Write"}) {
+	if _, log := answer(t, x, etc); !slices.Equal(log, []string{"override files.outside Write"}) {
 		t.Errorf("off: the log has no line of the let-through: %q", log)
 	}
 
@@ -140,7 +139,7 @@ func TestGuardOutsideLevel(t *testing.T) {
 		!strings.Contains(a.Warnings[0].Cause, "/etc/hosts is outside the repository") {
 		t.Errorf("warn: %+v", a)
 	}
-	if _, log := toolcall.Answer(t, x, etc); !slices.Equal(log, []string{"finding files.outside (warn) Write"}) {
+	if _, log := answer(t, x, etc); !slices.Equal(log, []string{"finding files.outside (warn) Write"}) {
 		t.Errorf("warn: the log has no warning: %q", log)
 	}
 

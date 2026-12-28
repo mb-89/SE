@@ -38,7 +38,7 @@ type scripts struct {
 // script that it cannot read, that is too large, or that may not run (shell.Simple): in doubt, no script is judged.
 func Scripts(line string, env map[string]string, read func(p string, max int64) ([]byte, error)) []Script {
 	s := &scripts{read: read, left: maxScripts, texts: map[string]string{}}
-	rd := Reading{rel: func(string) (string, bool) { return "", false }, scripts: s}
+	rd := Reading{rel: func(string) (string, bool) { return "", false }, scripts: s, left: maxText}
 	rd.line(line, known(env), "", 0)
 	return s.found
 }
