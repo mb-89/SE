@@ -107,7 +107,7 @@ func TestAStepAsksForWhatIsDue(t *testing.T) {
 func TestAFormStandsForItsStep(t *testing.T) {
 	h := []msg.Hold{{In: "ch5/a/", Sections: []msg.Named{{Name: "Walk", Says: "each quality"}}, Names: []msg.HoldRef{{Prefix: "F", From: "ch3/"}}}}
 	doc := func(template, state, says string) string {
-		return "---\nse:\n  template: " + template + "@1.0.0\n  id: a\n  state: " + state + "\n---\n\n```se:x\ntitle: A\nrows:\n  - what: " + says + "\n```\n"
+		return "---\nse:\n  template: " + template + "@1.0.0\n  id: a\n  state: " + state + "\n---\n\n```se:x\ntitle: The walk\nwalk:\n  - what: " + says + "\n```\n"
 	}
 	for name, c := range map[string]struct{ file, text, want string }{
 		"complete":            {"a.md", doc("se-std/form/walk", "complete", "F1 gives light"), ""},

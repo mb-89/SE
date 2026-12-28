@@ -270,6 +270,8 @@ type Step struct {
 	Fixes []string `json:"fixes,omitzero"`
 
 	Holds []Hold `json:"holds,omitzero"`
+
+	Form string `json:"form,omitzero"`
 }
 
 // What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in

@@ -43,6 +43,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		}
 		return handIn(x, s, t)
 	}
+	if _, _, main := state.OnDefault(x); !main && state.ToForm(x.Files, s) && (len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || slices.Contains(st.Done, s.ID)) {
+		if file, asks, err := state.MakeForm(x, s); err == nil { // its file is gone: it starts again
+			return cli.Result(strings.Join(slices.Concat([]string{s.Label() + ": its file is gone, so SE made " + file + " again from the form " + s.Form + "; answer its questions, then se " + s.ID}, asks, state.Traces(s)), "\n"))
+		}
+	}
 	switch {
 	case slices.Contains(st.HandIn, s.ID): // before all else: a step with no change is refused below
 		return handIn(x, s, t)

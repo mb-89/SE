@@ -37,6 +37,7 @@ type Step struct {
 	Gate        bool // a gate closes a chapter: Gates gives its state
 	RenamedFrom []string
 	Holds       []msg.Hold // what its output must say: a step whose output does not say it is not green
+	Form        string     // the form that it makes its file from; "" for none
 }
 
 // Owned says whether one of the steps owns p. A step reads only files that a step owns, so another file changes no state.

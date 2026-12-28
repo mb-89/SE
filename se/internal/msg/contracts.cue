@@ -151,6 +151,7 @@ package msg
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
 	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: what the author repairs and logs; the note "round 8 verdict" says what follows
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
+	form?:        #Text             @go(,type=string)        // the form that it makes its file from, such as form/kickoff (TPL1)
 }
 
 // What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in

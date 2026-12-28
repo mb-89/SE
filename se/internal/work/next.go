@@ -82,7 +82,7 @@ func Next(st state.States, steps []state.Step) Answer {
 			if a.Reason == rested && len(s.Owns) > 0 && !s.Gate {
 				do = state.Again
 			}
-			a.Do = do(s.ID, s.Name, s.Owns, s.Holds)
+			a.Do = do(s.ID, s.Name, s.Owns, s.Holds, s.Form)
 		}
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
 			a.Then = append(a.Then, s.ID)

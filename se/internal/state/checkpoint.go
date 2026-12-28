@@ -294,10 +294,7 @@ func after(x sio.IO) []string {
 	}
 	do := st.Next.Do()
 	if s := st.Next; len(s.Owns) > 0 && !s.Gate && slices.Contains(st.Done, s.ID) && len(st.Changed[s.ID]) == 0 && len(st.Missing[s.ID]) == 0 {
-		do = wstate.Again(s.ID, s.Name, s.Owns, s.Holds)
-	}
-	if ToForm(x.Files, *st.Next) {
-		do = []string{st.Next.Label() + ": se " + st.Next.ID + " makes its file from the form " + st.Next.Form + ", and shows its questions"}
+		do = wstate.Again(s.ID, s.Name, s.Owns, s.Holds, s.Form)
 	}
 	do[0] = "next: " + do[0]
 	out = append(out, do...)
@@ -319,7 +316,7 @@ func changeLine(st Status) string {
 func Places(s Step) string { return wstate.Places(s.Owns) }
 
 // Do gives what to do for the step: its output, its command and what the output must hold.
-func (s Step) Do() []string { return wstate.Do(s.ID, s.Name, s.Owns, s.Holds) }
+func (s Step) Do() []string { return wstate.Do(s.ID, s.Name, s.Owns, s.Holds, s.Form) }
 
 // Way gives how the step is done: its step model, then the notes that the step loads. None: the process says no way.
 func Way(x sio.IO, s Step) []string {
