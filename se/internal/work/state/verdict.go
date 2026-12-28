@@ -252,22 +252,65 @@ func (s Step) Judged() bool {
 	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Verdict })
 }
 
-// judge finds the bless of the person for each gate among the marks, which are the checkpoints and the merges of blessed steps; ids gives the step of
-// a trailer. A gate that passed stays passed, whatever changes later. One with no bless waits for it once its report is there.
-func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, done map[string]bool) {
-	for _, c := range marks { // the newest comes first
-		id := ids[c.Trailers.Get(vc.TrailerStep)]
-		if b, ok := BlessIn(c); ok && id != "" && c.Trailers.Get(vc.TrailerOutput) != "" && st.Blessed[id].Commit == "" { // one that names no evidence counts for nothing
-			st.Blessed[id] = b
-		}
-	}
+// judge finds the bless of the person for each gate among the marks, which are the checkpoints and the merges of blessed steps, the newest first; ids
+// gives the step of a trailer, and since the files that differ now from those of a commit. A bless counts for exactly the report that stands in the
+// commit that brings it, and for the preparation there. After that the gate stays passed, whatever changes later.
+func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, g Git, f sio.Files, done map[string]bool, since func(commit string, read []Step) ([]string, error)) error {
 	for _, s := range steps {
-		if _, passed := st.Blessed[s.ID]; !s.Judged() {
-			delete(st.Blessed, s.ID)
-		} else if !passed && done[s.ID] {
-			st.Waits[s.ID] = WaitsForYou
+		if !s.Judged() {
+			continue
+		}
+		read := []Step{s}
+		for _, in := range steps {
+			if slices.Contains(s.Inputs, in.ID) {
+				read = append(read, in)
+			}
+		}
+		why, newest := "", true // whether no checkpoint of the gate is newer than the bless
+		for _, c := range marks {
+			if ids[c.Trailers.Get(vc.TrailerStep)] != s.ID {
+				continue
+			}
+			b, ok := BlessIn(c)
+			if !ok {
+				newest = false
+				continue
+			}
+			changed, err := since(c.ID, read)
+			if err != nil {
+				return err
+			}
+			there := f
+			if slices.ContainsFunc(changed, func(p string) bool { return Owned(read, p) }) {
+				if there, err = AtCommit(g, c.ID); err != nil {
+					return err
+				}
+			}
+			_, inputs, err := InputHash(steps, s, there)
+			if err != nil {
+				return err
+			}
+			output, err := OutputHash(s, there)
+			if err != nil {
+				return err
+			}
+			if Files(there, s.Owns[0]) > 0 && c.Trailers.Get(vc.TrailerOutput) == output && c.Trailers.Get(vc.TrailerInputs) == inputs {
+				st.Blessed[s.ID], st.Since[s.ID] = b, changed
+				break
+			}
+			if newest && why == "" {
+				why = fmt.Sprintf("the bless in the commit %.7s passes nothing: it was given for another report or another preparation than those in that commit", c.ID)
+			}
+		}
+		switch _, passed := st.Blessed[s.ID]; {
+		case passed:
+		case !done[s.ID] && why != "":
+			st.Waits[s.ID] = why
+		case done[s.ID]:
+			st.Waits[s.ID] = strings.Trim(WaitsForYou+"; "+why, "; ")
 		}
 	}
+	return nil
 }
 
 // WaitsForYou is what a gate waits for whose report is ready.

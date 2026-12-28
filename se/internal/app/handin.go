@@ -67,11 +67,14 @@ func afterwards(p page) string {
 
 // nextIssues tells the agent which issues to make once the gate s has passed, in their order, with what each waits for. The flow tool links an
 // issue only when it is made, and only to issues that are open then: so the listed fixes come first, no issue of the next chapter is made before,
-// and none names the gate, whose issue is closed. "" for a project without issues, and behind the last gate.
+// and none names the gate, whose issue is closed. A project without issues gets the listed fixes alone.
 func nextIssues(x sio.IO, s state.Step, model []state.Step) (string, error) {
 	remotes, err := x.VCS.Remotes()
-	if err != nil || !s.Gate || wstate.NoIssue(x.Files, remotes) != "" {
+	if err != nil || !s.Gate {
 		return "", err
+	}
+	if wstate.NoIssue(x.Files, remotes) != "" {
+		return fixesFirst(x, s), nil
 	}
 	said, err := wstate.SaidOf(s.Holds, x.Files)
 	if err != nil {

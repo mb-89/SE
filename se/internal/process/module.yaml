@@ -265,7 +265,7 @@ help:
     see: [next]
   - topic: gate
     kind: term
-    text: "A gate is the last step of a chapter, such as gate-1. A review reads the chapter and gives a verdict. The preparation before it, such as se 1.10, lists what the chapter must show and where it stands."
+    text: "A gate is the last step of a chapter, such as gate-1. Fresh reviewers read the chapter and write what they find, and you give the verdict: bless its issue, or send it back. Nothing after a gate starts before it has passed. The preparation before it, such as se 1.10, lists what the chapter must show and where it stands."
     see: [next]
   - topic: gate review
     kind: term
