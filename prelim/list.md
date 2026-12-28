@@ -162,5 +162,5 @@ Found by a reader of the code on 28 December. None is tried; 1 to 3 were there b
 3. **A step that an older SE marked done without asking counts as if it had their yes.** The commit does not say whether anybody was asked. Left: to tell them apart, each end would have to record the yes, and old ends still would not.
 4. **A yes that lies outside a shallow clone is not seen.** SE looks through the history that is there. Where it was cut off, a skip or a "none" after a yes asks nobody at the step. While the gate of the chapter waits, it still names both.
 5. **At a gate that never ended, a report that plain Git committed is not taken at once.** SE tells the agent to write what is there already. Nothing passes by it. Any change of the report helps.
-6. **Case B of R2 in the reader's list,** on files that several steps share. Not tried and not repaired.
+6. **`se step done` and `se <step>` can send an agent round between them,** in one rare case: plain Git committed another text of the output, and the file in the folder was then put back to the old one. Each names the other as the way. Any change of the file helps. Read in the code, not tried.
 7. **A squash with no word of the ends, on a branch that had the yes and then the skip or the "none",** shows only the later text. SE cannot know of the yes. While the gate waits, it names the skip and the "none".
