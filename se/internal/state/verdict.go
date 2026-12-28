@@ -58,9 +58,9 @@ func Unrepaired(x sio.IO, gate Step) (string, error) {
 }
 
 // BlessStep records the bless of the person on the step id in a project without issues: a commit with the lines that the merge
-// of a blessed issue has, so that the state of a gate reads one form (wstate.BlessIn). The caller asked the person in a terminal
-// of their own. Who is the name that Git commits with, and when is SE's clock.
-func BlessStep(x sio.IO, id string) cli.Answer {
+// of a blessed issue has, so that the state of a gate reads one form (wstate.BlessIn). by says how the caller knows that the yes is the person's: vc.ByPerson in a terminal
+// of their own, vc.ByWords in the chat. Who is the name that Git commits with, and when is SE's clock.
+func BlessStep(x sio.IO, id, by string) cli.Answer {
 	model, step, refused := stepFor(x, id, "se "+id)
 	if refused != nil {
 		return *refused
@@ -75,12 +75,15 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	if name = strings.Join(strings.Fields(name), " "); name == "" {
 		return cli.Refuse(errid.VcGit, "Git has no name of you, so "+id+" cannot say who blessed it", cli.IdentityRemedy)
 	}
+	if by == vc.ByWords { // the chat does not name them, and Git can have the name of the agent there
+		name = "the person in the chat"
+	}
 	ts, err := trailers(x, model, step)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the files of step "+id+" ("+err.Error()+")", "run se "+id+" again")
 	}
 	lines := sio.Trailers{{Key: vc.TrailerIssue, Value: NoIssue}, {Key: vc.TrailerBlessed, Value: name + " " + x.Clock.Now().UTC().Format(time.RFC3339)},
-		{Key: vc.TrailerBlessedBy, Value: vc.ByPerson}}
+		{Key: vc.TrailerBlessedBy, Value: by}}
 	for _, k := range []string{vc.TrailerStep, vc.TrailerInputs, vc.TrailerOutput} {
 		lines = append(lines, sio.Trailer{Key: k, Value: ts.Get(k)})
 	}
@@ -91,5 +94,19 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: %s is blessed by %s", c, id, name)}, after(x)...), "\n"))
 }
 
-// NoIssue stands in place of the issue in a bless that the person gave in a terminal.
+// Mark names what the step id read and what it wrote, as its checkpoint would.
+func Mark(x sio.IO, id string) (string, error) {
+	model, err := Model(x.Files, x.VCS)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(model, func(s Step) bool { return s.ID == id })
+	if i < 0 {
+		return "", errors.New("no step " + id)
+	}
+	ts, err := trailers(x, model, model[i])
+	return ts.Get(vc.TrailerInputs) + " " + ts.Get(vc.TrailerOutput), err
+}
+
+// NoIssue stands in place of the issue in a bless that the person gave in a terminal or in the chat.
 const NoIssue = "none"

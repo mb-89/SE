@@ -161,7 +161,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 	}
 	handOver("one")
 	x.Env["SE_CHAT"] = "c1"
-	if code, _, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "types se gate-5 in a terminal of their own") {
+	if code, _, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "in the chat, or se gate-5 in a terminal of their own") {
 		t.Errorf("an agent: %d %q", code, errs)
 	}
 	gate("an agent answers y", "open")
@@ -173,7 +173,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a terminal below a session", "open")
 	p.Over = nil
 	p.Headless = true
-	ends(t, x, "y\n", "gate-5", "this project has no flow tool, so its chapters are no issues. Show them this text in the chat:\n\n**What it is.** The end of chapter 5.")
+	ends(t, x, "y\n", "gate-5", "this project has no flow tool, so its chapters are no issues. Send them this text in the chat, as the end of your message and word for word:\n\n**What it is.** The end of chapter 5.")
 	gate("a pipe", "open")
 	p.Headless = false
 	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\n---\nIt starts below zero.\n")
@@ -207,6 +207,21 @@ func overTheGate(t *testing.T, x sio.IO, write func(p, text string)) {
 	ends(t, x, "", "5.2", "committed")
 	write("ch5/gate/r.md", review("passed"))
 	ends(t, x, "", "gate-5", "committed")
+}
+
+// serves: F61.d
+// A step that ends before a step it reads from was ever done says so; it is refused nothing.
+func TestAStepBeforeItsInputsSaysSo(t *testing.T) {
+	x, write := gates(t, nil, false)
+	write("ch6/a/a.md", "the next chapter, too early")
+	if code, out, errs := run(x, "", "6.1"); code != 0 || !strings.Contains(out, "committed") || !strings.Contains(errs, "6.1 is done before 5.1, which it reads from; remedy: do 5.1 first") {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
+	overTheGate(t, x, write)
+	write("ch6/a/a.md", "the next chapter, behind the open gate")
+	if _, _, errs := run(x, "", "6.1"); strings.Contains(errs, "is done before") {
+		t.Errorf("behind an open gate: %q", errs)
+	}
 }
 
 // serves: F61.d, Q9.b, F64.c

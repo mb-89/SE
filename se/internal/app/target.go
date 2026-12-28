@@ -53,6 +53,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			return *refused
 		}
 		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID, late...))))
+		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
+			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
+		}
 		if st, err := state.ReadStatus(x); a.Kind == cli.Done && err == nil && slices.Contains(st.HandIn, s.ID) {
 			v := handIn(x, s, t)
 			v.Warnings = append(a.Warnings, v.Warnings...)

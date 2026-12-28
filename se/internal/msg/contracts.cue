@@ -520,6 +520,7 @@ package msg
 		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
+		provisional?:                              [...#Text]                                      // the gates that wait for the person while the work goes on behind them (F61.d)
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
 		gates?:                                    {[string]: "not ready" | "open" | "passed"} // each gate's state (PS5.1, PS5.2)
 	}}

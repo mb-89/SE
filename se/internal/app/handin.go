@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +19,7 @@ import (
 
 // This file hands a gate to the person (F61.d). A gate is an issue like every other: SE writes its text from the report, an agent
 // hands it in with the flow tool, and the bless comes back with the merge of the branch (wstate.BlessIn). SE asks GitHub nothing.
-// A project without the flow tool has no issues: there the person answers y in a terminal of their own (blessHere).
+// A project without the flow tool has no issues: there the person answers in the chat, or y in a terminal of their own (blessHere).
 
 // ownTerminal says whether a person typed the command in a terminal of their own: no agent, and nothing inside or below a session.
 func ownTerminal(x sio.IO, t cli.Term) bool {
@@ -109,20 +110,33 @@ func byWeight(points []msg.OpenPoint) []msg.OpenPoint {
 	return out
 }
 
-// blessHere asks the person for their bless of the gate s, in a terminal of their own. The yes writes the lines that the merge of
+// blessHere asks the person for their bless of the gate s, in a terminal of their own or in the chat (chatYes). The yes writes the lines that the merge of
 // a blessed issue has. An agent, and a person who types inside a session, get the text for the chat, and the answer that the gate waits. none says
 // why no issue carries the yes.
 func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answer {
 	text := p.text()
 	if !ownTerminal(x, t) {
-		return cli.Result(s.ID+": ready for the person; "+none+". Show them this text in the chat:\n\n"+text+"\n\n"+toIssues(p.points)+
-			"The work goes on behind this gate, and what stands on it is provisional until their yes.").
-			Warn("only the person passes "+s.ID, "the person types se "+s.ID+" in a terminal of their own and answers y"+state.Caller(x).Below())
+		mark, err := state.Mark(x, s.ID)
+		if err != nil {
+			return cli.Fail(errid.StateRead, "cannot read what "+s.ID+" stands on ("+err.Error()+")", "se "+s.ID+" again")
+		}
+		number := yesNumber(s.ID, text, mark)
+		text += "\n\n" + yesAsk(chapterName(s), number)
+		yes, doubt := chatYes(x, text, number)
+		if yes {
+			return state.BlessStep(x, s.ID, vc.ByWords)
+		}
+		if doubt != "" {
+			doubt = ": " + doubt
+		}
+		return cli.Result(s.ID+": ready for the person; "+none+". Send them this text in the chat, as the end of your message and word for word:\n\n"+text+"\n\n"+toIssues(p.points)+
+			"After their answer run se "+s.ID+" again: SE looks for it in the chat itself. The work goes on behind this gate, and what stands on it is provisional until their yes.").
+			Warn("only the person passes "+s.ID+doubt, fmt.Sprintf("the person types yes %d in the chat, or se %s in a terminal of their own and answers y", number, s.ID)+state.Caller(x).Below())
 	}
 	if !t.Confirm(text + "\n\nBless this gate?") {
 		return cli.Result("no bless: " + s.ID + " waits; tell the agent what to change" + standsOn(x, s.ID))
 	}
-	return state.BlessStep(x, s.ID)
+	return state.BlessStep(x, s.ID, vc.ByPerson)
 }
 
 // outputOf gives the text of what the step wrote.
