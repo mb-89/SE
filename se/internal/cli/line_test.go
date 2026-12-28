@@ -22,6 +22,8 @@ import (
 	"se/internal/testkit/fakehub"
 )
 
+// se: reads ../../../stories/story-*.md
+
 // The tests of RG1.2: the se commands generated from the registry.
 
 func tools(t *testing.T) *resolve.Registry {
