@@ -44,7 +44,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if beganSkip.MatchString(text) {
 			out = append(out, noRule(h))
 		}
-		plain := len(h.Sections)+len(h.Lines)+len(h.Names) == 0 && h.Items == nil && !h.Verdict
+		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register) == 0 && h.Items == nil && !h.Verdict
 		if (plain || h.Tests != "") && !says(text) {
 			out = append(out, h.In+" says too little; it must have "+Asks(h))
 		}
@@ -78,6 +78,13 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 		if h.Verdict {
 			out = append(out, verdictFaults(h, text)...)
+		}
+		if len(h.Register) > 0 {
+			lack, err := registerFaults(h, text, f)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, lack...)
 		}
 		for _, n := range h.Names {
 			from, err := textOf(f, n.From)
@@ -263,6 +270,9 @@ func Asks(h msg.Hold) string {
 			form += " " + l.Name + ": ..."
 		}
 		t := fmt.Sprintf("items %q: %s", form, i.Says)
+		if i.Optional {
+			t += " (none, when there is none)"
+		}
 		for _, l := range i.Labels {
 			t += "; " + l.Name + ": " + l.Says
 		}
@@ -279,6 +289,9 @@ func Asks(h msg.Hold) string {
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
+	}
+	for _, r := range h.Register {
+		parts = append(parts, fmt.Sprintf("the ID of %s in %s, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, registerPath, r.Prefix))
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "its content")
@@ -344,6 +357,9 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 	if len(ids) == 0 && h.IfAny && answers(h) {
 		return nil // Missing names each that has no result
 	}
+	if len(ids) == 0 && i.Optional {
+		return nil
+	}
 	if len(ids) == 0 {
 		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
 	}
@@ -377,6 +393,9 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 			}
 		} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
 			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
+		}
+		if len(i.OneOf) > 0 && !slices.ContainsFunc(words(lead), func(w string) bool { return slices.Contains(i.OneOf, w) }) {
+			out = append(out, fmt.Sprintf("%s of %s has none of the words %s: %s", id, h.In, strings.Join(i.OneOf, ", "), i.Says))
 		}
 	}
 	return out

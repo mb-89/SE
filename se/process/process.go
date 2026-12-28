@@ -29,3 +29,8 @@ var Full embed.FS
 //
 //go:embed guidance pins.cue
 var Guidance embed.FS
+
+// Cards holds the method cards that no step names: se help finds them.
+//
+//go:embed cards/*.md
+var Cards embed.FS

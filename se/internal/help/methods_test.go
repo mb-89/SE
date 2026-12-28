@@ -8,11 +8,12 @@ import (
 	processfiles "se/process"
 )
 
-// Each method that a step names is found by its name, with its text.
+// Each method card is found by its name, with its text.
 func TestEachMethodIsFound(t *testing.T) {
 	files, err := fs.Glob(processfiles.Guidance, methodsDir+"/*.md")
+	more, _ := fs.Glob(processfiles.Cards, "cards/*.md")
 	es := MethodEntries()
-	if err != nil || len(es) == 0 || len(es) != len(files) {
+	if err != nil || len(es) == 0 || len(es) != len(files)+len(more) {
 		t.Fatalf("%d entries of %d files, %v", len(es), len(files), err)
 	}
 	all := append(builtin(t), es...)

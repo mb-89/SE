@@ -2,7 +2,7 @@
 name: interface requirements
 description: "Interface requirements (ISO/IEC/IEEE 29148, INCOSE, NASA)"
 kind: rule
-tags: [interface-requirement]
+tags: [interface-requirements]
 ---
 
 **Interface requirements** (ISO/IEC/IEEE 29148, INCOSE, NASA)

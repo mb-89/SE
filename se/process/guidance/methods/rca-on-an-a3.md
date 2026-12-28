@@ -2,7 +2,7 @@
 name: rca on an a3
 description: "RCA on an A3 (SyA 05, 12) Use: 1.2 As-is; retros."
 kind: rule
-tags: [rca]
+tags: [rca-on-an-a3]
 ---
 
 **RCA on an A3** (SyA 05, 12)

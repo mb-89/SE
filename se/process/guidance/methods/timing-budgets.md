@@ -2,7 +2,7 @@
 name: timing budgets
 description: "Timing budgets"
 kind: rule
-tags: [timing]
+tags: [timing-budgets]
 ---
 
 **Timing budgets**

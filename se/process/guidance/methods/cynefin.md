@@ -2,7 +2,7 @@
 name: cynefin
 description: "Cynefin (SyA 12, 20) Use: every kickoff."
 kind: rule
-tags: [kickoff]
+tags: [cynefin]
 ---
 
 **Cynefin** (SyA 12, 20)

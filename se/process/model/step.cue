@@ -40,10 +40,13 @@ package model
 	lines?: [...#Named]
 	// The items the output defines, such as R1 and R2: each starts a line and has each label ("Check: ...") with
 	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
-	// only the person can do.
-	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool})
+	// only the person can do. one_of: each item has one of these words. optional: there may be no such item.
+	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
 	// The items of another file or folder that this output names, each at least once: the trace.
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
+	// The entries of the RAID register, docs/raid.md, that the output names by their IDs: at least one for each prefix. Each entry
+	// that it names stands there with a probability, an impact and where it comes from.
+	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !=""})]
 	// The rules that let the output go, each as the condition that must hold. A line "Skipped: ..." stands for the output only
 	// when it holds the words of one of them, and why it holds here. No rule: the output cannot be left out.
 	skip?: [string & !="", ...string & !=""]

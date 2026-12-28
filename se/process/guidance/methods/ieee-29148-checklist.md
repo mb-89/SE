@@ -2,7 +2,7 @@
 name: ieee 29148 checklist
 description: "IEEE 29148 checklist (SyA 04) Use: 3.2, 3.5."
 kind: rule
-tags: [ieee-29148]
+tags: [ieee-29148-checklist]
 ---
 
 **IEEE 29148 checklist** (SyA 04)

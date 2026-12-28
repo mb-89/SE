@@ -2,7 +2,7 @@
 name: raid register
 description: "RAID register"
 kind: rule
-tags: [raid]
+tags: [raid-register]
 ---
 
 **RAID register**

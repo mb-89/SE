@@ -2,7 +2,7 @@
 name: applicability matrix
 description: "Applicability matrix"
 kind: rule
-tags: [matrix]
+tags: [applicability-matrix]
 ---
 
 **Applicability matrix**

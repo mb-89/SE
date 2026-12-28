@@ -2,7 +2,7 @@
 name: requirement template
 description: "Requirement template (EARS, SOPHIST MASTeR, INCOSE Guide to Writing Requirements)"
 kind: rule
-tags: [requirement]
+tags: [requirement-template]
 ---
 
 **Requirement template** (EARS, SOPHIST MASTeR, INCOSE Guide to Writing Requirements)

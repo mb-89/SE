@@ -10,25 +10,28 @@ import (
 	processfiles "se/process"
 )
 
-// methodsDir holds the notes of the methods that the steps of SE's process name.
+// methodsDir holds the method cards that come with a step; the other cards are in processfiles.Cards.
 const methodsDir = "guidance/methods"
 
-// MethodEntries gives one help entry per method that a step of the process names: its text, as the step brings it. So a name that
-// an agent reads there is found here too.
+// MethodEntries gives one help entry per method card: its text, as a step brings it.
 func MethodEntries() []Entry {
 	var out []Entry
-	names, _ := fs.Glob(processfiles.Guidance, path.Join(methodsDir, "*.md")) // the pattern is right, and the files are in the program
-	for _, n := range names {
-		b, err := fs.ReadFile(processfiles.Guidance, n)
-		if err != nil {
-			continue
+	add := func(fsys fs.FS, dir string) {
+		names, _ := fs.Glob(fsys, path.Join(dir, "*.md")) // the pattern is right, and the files are in the program
+		for _, n := range names {
+			b, err := fs.ReadFile(fsys, n)
+			if err != nil {
+				continue
+			}
+			head, text, ok := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n"), "\n---\n")
+			var h struct{ Name, Description string }
+			if !ok || yaml.Unmarshal([]byte(head), &h) != nil || h.Name == "" {
+				continue
+			}
+			out = append(out, Entry{Topic: h.Name, Kind: "method", Purpose: h.Description, Text: strings.TrimSpace(text)})
 		}
-		head, text, ok := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n"), "\n---\n")
-		var h struct{ Name, Description string }
-		if !ok || yaml.Unmarshal([]byte(head), &h) != nil || h.Name == "" {
-			continue
-		}
-		out = append(out, Entry{Topic: h.Name, Kind: "method", Purpose: h.Description, Text: strings.TrimSpace(text)})
 	}
+	add(processfiles.Guidance, methodsDir)
+	add(processfiles.Cards, "cards")
 	return out
 }

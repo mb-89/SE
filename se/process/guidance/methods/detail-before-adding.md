@@ -2,7 +2,7 @@
 name: detail before adding
 description: "Detail before adding"
 kind: rule
-tags: [requirement]
+tags: [detail-before-adding]
 ---
 
 **Detail before adding**

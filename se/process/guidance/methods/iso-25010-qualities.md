@@ -2,7 +2,7 @@
 name: iso 25010 qualities
 description: "ISO/IEC 25010:2023 qualities and their sub-characteristics (check against the standard)"
 kind: rule
-tags: [qualities]
+tags: [iso-25010-qualities]
 ---
 
 **ISO/IEC 25010:2023 qualities and their sub-characteristics** (check against the standard)

@@ -2,7 +2,7 @@
 name: requirement record
 description: "Requirement record"
 kind: rule
-tags: [requirement]
+tags: [requirement-record]
 ---
 
 **Requirement record**

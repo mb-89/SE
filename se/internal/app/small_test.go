@@ -662,6 +662,9 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)
 	}
+	if err := tree.Seed("docs/raid.md", []byte(outputs.Register)); err != nil {
+		t.Fatal(err)
+	}
 	for i, s := range model {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {

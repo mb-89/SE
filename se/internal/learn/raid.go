@@ -39,7 +39,7 @@ func columns() entry {
 
 func (e entry) impact() int { n, _ := strconv.Atoi(e[4]); return n }
 
-// kinds are the types of an entry, those of the board.
+// kinds are the types of an entry.
 var kinds = []string{"risk", "assumption", "issue", "dependency", "decision", "debt"}
 
 // prefix gives the id prefix of a type of entry; "" for no such type.
@@ -63,7 +63,7 @@ func repays(text string) bool {
 	return ok && strings.TrimSpace(how) != ""
 }
 
-// scales are the scales of the register, in the words of the board (board-export/work.md, RAID register).
+// scales say what a probability and an impact mean. Each register carries them.
 const scales = `Probability, per type: a risk, how likely it happens; an assumption, how likely it is wrong; an issue, it is happening (5); a dependency, how likely it fails us; a decision, how likely it was wrong; a debt, how likely it is not repaid. 1 below 10%, 2 below 30%, 3 below 50%, 4 below 80%, 5 above.
 
 Impact, how bad that would be: 1 negligible, 2 hours of rework, 3 days, 4 weeks or a missed goal, 5 the project fails.`

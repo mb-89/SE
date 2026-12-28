@@ -2,7 +2,7 @@
 name: a measure needs a case
 description: "A measure needs a case"
 kind: rule
-tags: [requirement]
+tags: [a-measure-needs-a-case]
 ---
 
 **A measure needs a case**

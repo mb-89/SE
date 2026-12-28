@@ -1,0 +1,33 @@
+// The method cards that come with each step: the tag of each card, which is the name of its file in guidance/methods/.
+package model
+
+uses: {
+	"1.0": tags: {"methods": true, "kickoff": true, "each-chapter-answers-its-own-question": true, "one-point-of-truth": true, "no-forward-assertions": true, "traces-point-to-what-is-consumed": true, "words-and-ids": true, "rules-pull-their-weight": true, "cynefin": true}
+	"1.1": tags: {"methods": true, "function-analysis-and-ideality": true}
+	"1.2": tags: {"methods": true, "function-analysis-and-ideality": true, "rca-on-an-a3": true}
+	"1.4": tags: {"methods": true, "prior-art-before-solutions": true, "existing-solutions-are-alternatives": true, "old-systems-are-input": true}
+	"1.5": tags: {"methods": true, "kano": true}
+	"1.6": tags: {"methods": true, "fmea": true, "raid-register": true}
+	"2.0": tags: {"methods": true, "kickoff": true, "each-chapter-answers-its-own-question": true, "one-point-of-truth": true, "no-forward-assertions": true, "traces-point-to-what-is-consumed": true, "words-and-ids": true, "rules-pull-their-weight": true, "cynefin": true}
+	"2.1": tags: {"methods": true, "story-shape": true}
+	"2.2": tags: {"methods": true, "interface-requirements": true}
+	"2.3": tags: {"methods": true, "use-case-shape": true}
+	"3.0": tags: {"methods": true, "kickoff": true, "each-chapter-answers-its-own-question": true, "one-point-of-truth": true, "no-forward-assertions": true, "traces-point-to-what-is-consumed": true, "words-and-ids": true, "rules-pull-their-weight": true, "cynefin": true}
+	"3.1": tags: {"methods": true, "fmea": true, "applicability-matrix": true, "iso-25010-qualities": true}
+	"3.2": tags: {"methods": true, "requirement-record": true, "requirement-template": true, "interface-requirements": true, "detail-before-adding": true, "a-measure-needs-a-case": true, "requirements-pyramid": true, "ieee-29148-checklist": true, "prioritization": true}
+	"3.3": tags: {"methods": true, "iso-25010-qualities": true, "requirement-record": true, "requirement-template": true, "detail-before-adding": true, "a-measure-needs-a-case": true, "quality-attribute-scenario": true, "utility-tree": true, "planguage": true, "timing-budgets": true}
+	"3.4": tags: {"methods": true, "raid-register": true}
+	"3.5": tags: {"methods": true, "ieee-29148-checklist": true}
+	"4.0": tags: {"methods": true, "kickoff": true, "each-chapter-answers-its-own-question": true, "one-point-of-truth": true, "no-forward-assertions": true, "traces-point-to-what-is-consumed": true, "words-and-ids": true, "rules-pull-their-weight": true, "cynefin": true, "architecture-content-spine": true, "frame": true, "function-tree-and-element-tree": true, "morphological-analysis": true, "decision-model": true, "dsm-and-dmm": true, "governance-rules": true, "views-and-arc42": true}
+	"4.1": tags: {"methods": true, "utility-tree": true, "function-structure": true, "clustering-a-structure": true, "scoring-a-structure": true}
+	"4.2": tags: {"methods": true, "decision-criterion": true}
+	"4.4": tags: {"methods": true, "function-structure": true}
+	"5.0": tags: {"methods": true, "kickoff": true, "each-chapter-answers-its-own-question": true, "one-point-of-truth": true, "no-forward-assertions": true, "traces-point-to-what-is-consumed": true, "words-and-ids": true, "rules-pull-their-weight": true, "cynefin": true, "decision-model": true, "design-for-testability": true}
+	"5.1": tags: {"methods": true, "decision-criterion": true}
+	"5.2": tags: {"methods": true, "experiment": true}
+	"5.5": tags: {"methods": true, "function-structure": true, "scoring-a-structure": true, "trace-view": true}
+	"5.6": tags: {"methods": true, "trace-view": true}
+	"6.0": tags: {"methods": true, "kickoff": true, "each-chapter-answers-its-own-question": true, "one-point-of-truth": true, "no-forward-assertions": true, "traces-point-to-what-is-consumed": true, "words-and-ids": true, "rules-pull-their-weight": true, "cynefin": true, "risk-based-testing": true, "test-design": true}
+	"6.7": tags: {"methods": true, "walking-skeleton": true}
+	"7.0": tags: {"methods": true, "kickoff": true, "each-chapter-answers-its-own-question": true, "one-point-of-truth": true, "no-forward-assertions": true, "traces-point-to-what-is-consumed": true, "words-and-ids": true, "rules-pull-their-weight": true, "cynefin": true, "dsm-and-dmm": true, "trace-view": true, "walking-skeleton": true, "technical-debt": true, "architecture-review": true}
+}

@@ -2,7 +2,7 @@
 name: requirements pyramid
 description: "Requirements pyramid (SyA 04) Use: 3.2 From."
 kind: rule
-tags: [pyramid]
+tags: [requirements-pyramid]
 ---
 
 **Requirements pyramid** (SyA 04)

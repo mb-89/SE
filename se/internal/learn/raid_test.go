@@ -127,9 +127,9 @@ func TestRaidChange(t *testing.T) {
 	}
 }
 
-// The register has the six types of the board with its prefixes and its scales. A dependency that an older SE numbered with D stays, and
+// The register has six types, each with its prefix, and carries its scales. A dependency that an older SE numbered with D stays, and
 // no ID is used twice.
-func TestRaidTypesOfTheBoard(t *testing.T) {
+func TestRaidTypes(t *testing.T) {
 	x, tree := project()
 	raid := func(args ...string) cli.Answer { return Raid(x, args, "") }
 	for _, c := range [][]string{{"risk", "R1", "--p=1", "--i=1"}, {"assumption", "A1"}, {"issue", "I1"}, {"dependency", "DEP1"}, {"decision", "DEC1"}} {

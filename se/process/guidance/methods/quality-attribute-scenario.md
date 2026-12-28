@@ -2,7 +2,7 @@
 name: quality-attribute scenario
 description: "Quality-attribute scenario (SyA 06) Use: 3.3."
 kind: rule
-tags: [scenario]
+tags: [quality-attribute-scenario]
 ---
 
 **Quality-attribute scenario** (SyA 06)

@@ -124,6 +124,7 @@ func TestNoStepPassesOnNothing(t *testing.T) {
 func TestEveryStepCanBeDone(t *testing.T) {
 	for _, size := range []string{Small, Full} {
 		f := files.NewFake(files.Rules{})
+		_ = f.Seed("docs/raid.md", []byte(outputs.Register))
 		for _, u := range usesOfSize(t, size) {
 			write(f, u.Holds, outputs.Text)
 			missing, err := state.Missing(u.Holds, f)
@@ -177,7 +178,7 @@ func TestThePreparationAsksBeforeItRemoves(t *testing.T) {
 	asks := slices.ContainsFunc(u.Notes, func(n Note) bool {
 		return n.Name == "gate preparation" && strings.Contains(n.Text, "Ask the person before you fold or remove something, and wait for their yes.")
 	})
-	if !ok || !asks || len(u.Notes) != 2 { // the other one is the checklist IEEE 29148: "Use: 3.2, 3.5."
+	if !ok || !asks || len(u.Notes) != 2 { // the other one is the checklist IEEE 29148
 		t.Errorf("the notes of 3.5: %+v", u.Notes)
 	}
 }

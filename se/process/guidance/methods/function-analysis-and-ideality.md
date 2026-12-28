@@ -2,7 +2,7 @@
 name: function analysis and ideality
 description: "Function analysis and ideality (SyA 05) Use: 1.1, 1.2."
 kind: rule
-tags: [ideality]
+tags: [function-analysis-and-ideality]
 ---
 
 **Function analysis and ideality** (SyA 05)
