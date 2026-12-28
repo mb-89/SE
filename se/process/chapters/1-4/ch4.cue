@@ -21,7 +21,7 @@ uses: {
 		name:   "Function structure"
 		inputs: ["4.0", "2.2", "2.3", "3.2", "3.3", "3.4"]
 		owns:   ["ch4/function-structure/"]
-		tags:   {"function-structure": true, "methods": true, "asks": true}
+		tags: {"function-structure": true, "clustering": true, "methods": true, "asks": true}
 		model: {
 			suppliers: [
 				"Chapter 3: requirements",
@@ -35,7 +35,7 @@ uses: {
 				"Use cases: the order of the flows",
 			]
 			process: [
-				"1. Black box: SE's overall function with its boundary flows.",
+				"1. Black box: the overall function of the product with its boundary flows.",
 				"2. Open the box: each function turns an input flow into an output flow (verb plus noun). Each flow has a type: an artifact or a signal, with its format. State sits in stores.",
 				"3. Join the functions where an output's type matches an input's type.",
 				"4. Derive the function DSM from the joins, by tool, and cluster it. Confirm or move each function. One or two levels.",
@@ -55,7 +55,7 @@ uses: {
 				"Chapter 3: the gaps.",
 			]
 			enablers: [
-				"Method: function structure.",
+				"Methods: function structure, clustering a structure.",
 				"Tools: DSM derivation and clustering.",
 				"Validators: flow closure, matching types, output differs from input, every F requirement has a function.",
 				"The person, for the clusters.",
@@ -124,7 +124,7 @@ uses: {
 				"4.1: clusters and typed flows.",
 				"4.2: criteria and knock-outs.",
 				"The outside world: papers, products, open repositories, catalogs.",
-				"Old systems: quack, kern, old SE.",
+				"Old systems: what the project or its people had before.",
 				"The person: options they know.",
 			]
 			inputs: [
@@ -161,7 +161,7 @@ uses: {
 			]
 			enablers: [
 				"The seven finders: the first point above says how each one searches.",
-				"Web search and researcher workers: as many in parallel as the configuration allows (C3 allows one today).",
+				"Web search and researcher workers: as many in parallel as the configuration allows.",
 				"Validators: each option has a source and flow types; each coverage cell has a count or a reason.",
 				"The person, for options they know.",
 			]

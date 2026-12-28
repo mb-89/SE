@@ -188,7 +188,11 @@ func Answer(es []Entry, question string) *msg.Answer {
 	}
 	var inTopic, inText []string
 	for _, e := range es {
-		line := fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, sentence(e.Text))
+		says := sentence(e.Text)
+		if e.Kind == "method" {
+			says = e.Purpose
+		}
+		line := fmt.Sprintf("%s (%s): %s", e.Topic, e.Kind, says)
 		switch {
 		case meets(words(e.Topic), qw):
 			inTopic = append(inTopic, line)

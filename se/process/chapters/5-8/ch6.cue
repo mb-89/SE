@@ -31,7 +31,7 @@ uses: {
 				"Chapter 2: the stories and use cases (`stories/`, `use-cases/`).",
 				"Chapter 3: the requirements.",
 				"5.5: the elements and the outside interfaces.",
-				"quackitect: the example format (`spec/design_output/examples.md`).",
+				"The form of an example: what one does, and what one must see.",
 				"The person.",
 			]
 			inputs: [
@@ -44,7 +44,7 @@ uses: {
 				"2. Fence: each block names where it runs: shell, session, cloud or page.",
 				"3. Earn its keep: a command only where it has a mechanical part; each command declares its places; no interface for hyper-specific needs.",
 				"4. Lean: a warning or another small reaction is not a row.",
-				"5. Record: each design change with its reason (`ch5/i2/records.md`); each requirement change on the board.",
+				"5. Record: each design change with its reason, beside the decision records; each requirement change in chapter 3.",
 			]
 			outputs: [
 				"Each story with its usage: the acceptance tests.",
@@ -60,7 +60,7 @@ uses: {
 			enablers: [
 				"Specification by example (Adzic)",
 				"Design-first APIs",
-				"quackitect's examples and their runner; its filter language",
+				"Examples that a test can run",
 			]
 			why: [
 				"An interface written after the inside carries the inside's knowledge; a user does not have it. Written first, from the user's side, the inside must meet it, and the APIs stay simple.",
@@ -81,7 +81,7 @@ uses: {
 				"The repository: records, design inputs, plan",
 			]
 			inputs: [
-				"The design changes (`ch5/i2/records.md`, \"Changes after 5.4\")",
+				"The design changes since the decision records",
 				"The requirements, the RAID register, the design inputs and the plan as they stand",
 			]
 			process: [
@@ -117,10 +117,10 @@ uses: {
 		owns:   ["ch6/contracts-between-elements/"]
 		model: {
 			suppliers: [
-				"5.5: the interfaces (`ch5/i2/elements/interfaces.md`), the elements, the element DSM",
+				"5.5: the interfaces, the elements, the element DSM",
 				"6.1: the outside interfaces",
 				"6.2: the findings",
-				"quackitect: the wiring (`spec/rationales/modules-stay-local.md`)",
+				"The rule that each module states only things about itself",
 			]
 			inputs: [
 				"The 5.5 interfaces: each flow that crosses an element edge, and each shared store",
@@ -128,7 +128,7 @@ uses: {
 			]
 			process: [
 				"1. Update (tool, agent): each 5.5 interface against the usage of 6.1; each crossing flow and each shared store.",
-				"2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE (DEC-8a).",
+				"2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in the form that the project uses.",
 				"3. Ports (agent): each element names the types it sends and reads, locally. A wiring file binds each port to a hub subject with one writer.",
 				"4. Derive (tool): pool all contracts; per element, every test it must meet goes to its package.",
 				"5. Check (tool): both sides agree; no contract runs between two elements past the hub; each outside thing has one I/O module.",
@@ -166,7 +166,7 @@ uses: {
 			suppliers: [
 				"5.5: the elements",
 				"6.3: the contracts",
-				"`prelim/`: the preliminary packages, their design inputs and the reuse index",
+				"What exists already: earlier packages, their design inputs and what can be used again",
 			]
 			inputs: [
 				"The elements and their contracts",
@@ -174,8 +174,8 @@ uses: {
 			]
 			process: [
 				"1. Cut (agent): the work into packages, each doing one thing (DEC-U26). Each package has: one process sentence, one output, the files it owns, what it serves, the contracts it offers and uses, its tests, its reviewer. No estimate.",
-				"2. Mark trivial: boilerplate packages that meet the person nowhere and use only fixed contracts (F56.g). They go from the plan to the merge under the plan bless, with no review of their own.",
-				"3. Prepare: each card gives its worker what it needs to start at once. That is: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop (F56), so the build starts early.",
+				"2. Mark trivial: boilerplate packages that meet the person nowhere and use only fixed contracts. They go from the plan to the merge under the plan bless, with no review of their own.",
+				"3. Prepare: each card gives its worker what it needs to start at once. That is: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop, so the build starts early.",
 				"4. Enablers: the modules most other packages use, the tools the iteration needs, and a spike for each assumption a design rests on. Each is a package.",
 				"5. Draft locally; publish the packages when the cut is done.",
 			]
@@ -189,7 +189,7 @@ uses: {
 			]
 			enablers: [
 				"Work breakdown structure (NASA SE Handbook)",
-				"`prelim/plan.yaml`",
+				"The plan, as a file that a tool can read",
 			]
 			why: [
 				"A package that one worker can build alone, on one side of its contracts, needs no waiting and no meeting. A prepared card lets the loop start at once: the design inputs are written while earlier packages build. Trivial packages keep the build going while the person works on the pages.",
@@ -229,7 +229,7 @@ uses: {
 			]
 			enablers: [
 				"Test at the lowest level that can check it (test pyramid; NASA verification)",
-				"Tools: the trace (`ch5/i2/fit/trace56.py`)",
+				"Tools: `se check --trace`",
 			]
 			why: [
 				"A test is written where all it needs is known. A test across packages needs only the contracts, so it is written now. A test inside a package needs its design, so its worker writes it. Each check is made once, at the lowest level that can check it.",
@@ -304,7 +304,7 @@ uses: {
 			outputs: [
 				"The packages in streams, scheduled",
 				"The green points: the only milestones",
-				"The projection against the deadline (F58.b); the baseline of the progress map",
+				"The projection against the deadline; the baseline of the progress map",
 			]
 			customers: [
 				"Chapter 7: the queue follows the plan",
@@ -312,7 +312,7 @@ uses: {
 			]
 			enablers: [
 				"Last Planner System (Ballard and Howell)",
-				"Tools: `ch6/i2/plan67.py`",
+				"Tools: a check that the order of the plan has no loop",
 			]
 			why: [
 				"Each side of a hand-off promises to meet its contract, and the other side tests against that promise. So the streams run in parallel without waiting, and progress counts what works.",

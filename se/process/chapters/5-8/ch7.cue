@@ -50,9 +50,8 @@ uses: {
 				"7.2",
 			]
 			enablers: [
-				"Flow direction (`ch8/flow-direction.md`)",
+				"The order of the work: what others wait for comes first",
 				"The A3 report (Toyota)",
-				"Story 10",
 			]
 			why: [
 				"Written just before the work, the design input takes in what the packages before it found. No element is designed twice.",
@@ -114,7 +113,7 @@ uses: {
 			process: [
 				"1. Check (tool): every mechanical check runs before the review.",
 				"2. Bless the output, or send it back with a note, on the work item page.",
-				"3. Merge (tool, DEC26): merge the package onto main, run the affected tests on the merged result, push the tested commit.",
+				"3. Merge: merge the package onto main, run the affected tests on the merged result, push the tested commit.",
 				"4. Hand forward: each finding goes into a later package's design input.",
 				"5. At a green point, its integration test runs.",
 			]
@@ -130,8 +129,7 @@ uses: {
 			]
 			enablers: [
 				"The \"not rocket science\" rule",
-				"A bless binds to the output's hash (DEC21)",
-				"Stories 10 and 12",
+				"A yes holds for the text that was read: a later change needs a new one",
 			]
 			why: [
 				"Main passes its tests at every moment, and the person blesses what touches the product.",
@@ -155,7 +153,7 @@ uses: {
 			]
 			process: [
 				"1. Name it (agent): a test that looks wrong; a contract that lacks something. It can also be a design input that does not say; a part of the outside world that does not answer as assumed.",
-				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a change request (story 3.2). Also: a test defect -> a finding on the package, with the evidence.",
+				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a change request. Also: a test defect -> a finding on the package, with the evidence.",
 				"3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package.",
 				"4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer.",
 			]
@@ -171,7 +169,7 @@ uses: {
 			]
 			enablers: [
 				"Write a note and go on (practitioner reports on unattended runs)",
-				"Change requests and feed forward (story 3.2, F37)",
+				"Change requests and feed forward",
 			]
 			why: [
 				"An agent alone at night either waits, guesses or works around a test. A note keeps the work moving and the choices with the person.",

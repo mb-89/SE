@@ -136,7 +136,39 @@ func boardModels(t *testing.T, text string, from, to int) map[string]map[string]
 // noName are the lines of the board that name a card, a page or a file which another project has not, and what they say here: each name
 // that is left has its text (TestEachMethodHasItsText).
 var noName = map[string]string{
-	`Method card: Function structure (Methods page)`:                                                                      "Method: function structure",
+	"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a change request (story 3.2). Also: a test defect -> a finding on the package, with the evidence": "2. Route it (agent): a choice for the person -> a question, with the options and a recommendation. Also: a gap in an earlier chapter -> a change request. Also: a test defect -> a finding on the package, with the evidence",
+	"1. Black box: SE's overall function with its boundary flows":                                                     "1. Black box: the overall function of the product with its boundary flows",
+	"Old systems: quack, kern, old SE":                                                                                "Old systems: what the project or its people had before",
+	"Web search and researcher workers: as many in parallel as the configuration allows (C3 allows one today)":        "Web search and researcher workers: as many in parallel as the configuration allows",
+	"1. Write the decision note (SE decision skill): current situation, the problem, what others do, then the matrix": "1. Write the decision note: current situation, the problem, what others do, then the matrix",
+	"7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool (C10) and vetoes nothing. A candidate that can win and is in doubt goes to 5.2": "7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool and vetoes nothing. A candidate that can win and is in doubt goes to 5.2",
+	"SE decision skill: note form, checklist, rules dec-001 to dec-010":                                                        "The form of the note: the situation, the problem, what others do, the matrix, the choice and what would change it",
+	"obs `pugh` fence and engine: marks, gates, vetoes, sensitivity, weak spots. Seeded: the same note gives the same verdict": "The matrix of SE (template pugh) computes the sums from weights and marks: the same note gives the same verdict",
+	"The facet engine (`ch5/i2/facets.py`): best option per facet, fit check, close facets":                                    "For each facet: its best option, whether it fits the others, and which facets are close",
+	"6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire (dec-007)": "6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire",
+	"4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback (dec-007)":                                                                                           "4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback",
+	"Tools: trace count; the trace view's V shows how much of each level reaches the next":                                                                                                                                                  "Tools: `se check --trace` names what reaches the next level and what does not",
+	"quackitect: the example format (`spec/design_output/examples.md`)":                                                                                                                                                                     "The form of an example: what one does, and what one must see",
+	"5. Record: each design change with its reason (`ch5/i2/records.md`); each requirement change on the board":                                                                                                                             "5. Record: each design change with its reason, beside the decision records; each requirement change in chapter 3",
+	"quackitect's examples and their runner; its filter language":                                                                                                                                                                           "Examples that a test can run",
+	"The design changes (`ch5/i2/records.md`, \"Changes after 5.4\")":                                                                                                                                                                       "The design changes since the decision records",
+	"5.5: the interfaces (`ch5/i2/elements/interfaces.md`), the elements, the element DSM":                                                                                                                                                  "5.5: the interfaces, the elements, the element DSM",
+	"quackitect: the wiring (`spec/rationales/modules-stay-local.md`)":                                                                                                                                                                      "The rule that each module states only things about itself",
+	"2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in CUE (DEC-8a)":                                                                                                     "2. Message types (agent): owner, version, fields, errors and examples, written from the readers' side; the schema in the form that the project uses",
+	"`prelim/`: the preliminary packages, their design inputs and the reuse index":                                                                                                                                                          "What exists already: earlier packages, their design inputs and what can be used again",
+	"2. Mark trivial: boilerplate packages that meet the person nowhere and use only fixed contracts (F56.g). They go from the plan to the merge under the plan bless, with no review of their own":                                         "2. Mark trivial: boilerplate packages that meet the person nowhere and use only fixed contracts. They go from the plan to the merge under the plan bless, with no review of their own",
+	"3. Prepare: each card gives its worker what it needs to start at once. That is: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop (F56), so the build starts early": "3. Prepare: each card gives its worker what it needs to start at once. That is: the inputs with their links, the references and what to look for in them, and the open points it inherits. The design input is not written here: a worker writes it in the loop, so the build starts early",
+	"`prelim/plan.yaml`":                         "The plan, as a file that a tool can read",
+	"Tools: the trace (`ch5/i2/fit/trace56.py`)": "Tools: `se check --trace`",
+	"The projection against the deadline (F58.b); the baseline of the progress map": "The projection against the deadline; the baseline of the progress map",
+	"Tools: `ch6/i2/plan67.py`":                "Tools: a check that the order of the plan has no loop",
+	"Flow direction (`ch8/flow-direction.md`)": "The order of the work: what others wait for comes first",
+	"3. Merge (tool, DEC26): merge the package onto main, run the affected tests on the merged result, push the tested commit": "3. Merge: merge the package onto main, run the affected tests on the merged result, push the tested commit",
+	"A bless binds to the output's hash (DEC21)":        "A yes holds for the text that was read: a later change needs a new one",
+	"Change requests and feed forward (story 3.2, F37)": "Change requests and feed forward",
+	"Story 10":          "",
+	"Stories 10 and 12": "",
+	`Method card: Function structure (Methods page)`:                                                                      "Methods: function structure, clustering a structure",
 	`Method cards: Decision model, Prioritization (Methods page)`:                                                         "Methods: decision model, prioritization",
 	`Method cards for the seven finders (quack v3 has them)`:                                                              "The seven finders: the first point above says how each one searches",
 	`Method card: Morphological box (Zwicky; Ritchey's cross-consistency)`:                                                "Method: morphological box",
@@ -154,7 +186,9 @@ func lines(cell string) []string {
 	var out []string
 	for _, s := range strings.Split(cell, "<br>") {
 		l := bare(strings.TrimPrefix(strings.TrimSpace(s), "- "))
-		if here, ok := noName[l]; ok {
+		if here, ok := noName[l]; ok && here == "" {
+			continue // it names only a story of SE
+		} else if ok {
 			l = here
 		}
 		out = append(out, l)

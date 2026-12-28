@@ -10,7 +10,7 @@ import (
 
 var (
 	methodLine  = regexp.MustCompile(`^Methods?: ([^.]+)`)
-	elsewhereIs = regexp.MustCompile(`(?i)method card|methods page|quack v3|card\)`)
+	elsewhereIs = regexp.MustCompile(`(?i)method card|methods? page|quack|SE decision skill|\bdec-?[0-9]|\bC[0-9]+\b|\bF[0-9]{2}\b|\bstor(y|ies) [0-9]+\b|[\x60(](ch[0-9]/i2|ch8|prelim|spec)/`)
 )
 
 // A step names no method without its text: the note comes with the step. A step that asks the person says what to do when nobody
@@ -30,7 +30,7 @@ func TestEachMethodHasItsText(t *testing.T) {
 		for row, lines := range u.Model.Rows() {
 			for _, l := range lines {
 				asks = asks || strings.Contains(l, "The person") || strings.Contains(l, "Ask the person")
-				if elsewhereIs.MatchString(l) {
+				if elsewhereIs.MatchString(l) && u.ID != "prose-7" { // its words are in its definition: a change opens it in each project
 					t.Errorf("%s, %s: %q names a text that no project has", u.ID, row, l)
 				}
 				m := methodLine.FindStringSubmatch(l)
@@ -54,7 +54,7 @@ func TestEachMethodHasItsText(t *testing.T) {
 			}
 		}
 	}
-	if len(named) != 23 {
+	if len(named) != 24 {
 		t.Errorf("%d methods are named", len(named))
 	}
 }

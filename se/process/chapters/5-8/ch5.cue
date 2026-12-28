@@ -38,13 +38,13 @@ uses: {
 				"Measured values, where they exist.",
 			]
 			process: [
-				"1. Write the decision note (SE decision skill): current situation, the problem, what others do, then the matrix.",
+				"1. Write the decision note: current situation, the problem, what others do, then the matrix.",
 				"2. Datum: what exists today, facet by facet: the baseline line's option in each facet of the box. Where nothing exists: the strongest rival.",
 				"3. Facet matrices: a fresh agent per module marks every option of each facet against the datum's option. The agent marks only on the criteria that facet touches (the rest stay 0), each mark with its reason. It gets the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences. A measured value gives its mark by ratio.",
 				"4. Pick per facet: the engine scores each option (weight times mark) and takes the best of each facet. Where the box excludes a pair or a condition is not met, it takes the combination that fits and loses least. The result is the optimal line, with its close facets (a lead no larger than the smallest weight) and ties.",
 				"5. Conflicts and close facets are the only judgments left: each is named with its options and brought to the person.",
 				"6. Check what adding up misses: a line-level matrix of the optimal line, the datum and the lines of 4.4. A fresh agent marks these lines as wholes. The engine computes totals, vetoes, the Pareto front, weak spots and sensitivity. If the optimal line does not lead, an interaction between options hides there: find it and correct the facet marks.",
-				"7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool (C10) and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.",
+				"7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.",
 				"8. Answer the nine checklist items. Note each criterion on which no option differs.",
 				"9. A close call that rests on a guessed mark goes to 5.2, then back here.",
 				"10. The person blesses, or prefers another option. Then the engine names the weight changes that option needs: small changes support the preference; strange ones say it is wrong.",
@@ -63,9 +63,9 @@ uses: {
 				"Gate 5 and the person.",
 			]
 			enablers: [
-				"SE decision skill: note form, checklist, rules dec-001 to dec-010.",
-				"obs `pugh` fence and engine: marks, gates, vetoes, sensitivity, weak spots. Seeded: the same note gives the same verdict.",
-				"The facet engine (`ch5/i2/facets.py`): best option per facet, fit check, close facets.",
+				"The form of the note: the situation, the problem, what others do, the matrix, the choice and what would change it.",
+				"The matrix of SE (template pugh) computes the sums from weights and marks: the same note gives the same verdict.",
+				"For each facet: its best option, whether it fits the others, and which facets are close.",
 				"Fresh scoring agents, one per module, in parallel.",
 				"The person, to bless.",
 			]
@@ -101,7 +101,7 @@ uses: {
 				"3. Before the run, write the experiment. It holds: the claim (a mark, or \"this can be built and does X\"), the prediction, the result that refutes it, the budget.",
 				"4. Build the cheapest run that could refute the claim. The code is thrown away after.",
 				"5. Record the result: survived, refuted, or no answer within the budget.",
-				"6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire (dec-007).",
+				"6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire.",
 			]
 			outputs: [
 				"One record per spike: claim, prediction, refutation, budget, result, the mark or veto it changed.",
@@ -203,7 +203,7 @@ uses: {
 				"1. One record per row of the winner's line that had more than one option: each is an architectural decision. Fixed blocks need no record.",
 				"2. A tool fills each record from the box and the matrix. The record holds: the choice in one line, the rejected options with their reasons, the requirement or criterion that forced it, the evidence.",
 				"3. The agent adds what the tool cannot know: the consequences (what the choice binds from now on). Where the chosen option has a published ancestor, the agent also adds the back-check. It holds: what the original does better, what cost it paid that we have not, what it learned.",
-				"4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback (dec-007).",
+				"4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback.",
 			]
 			outputs: [
 				"Decision entries in the RAID register: choice, rejected options, source requirement, evidence, consequences, back-check, probability and impact, tripwire",
@@ -233,7 +233,7 @@ uses: {
 		name:   "Element structure"
 		inputs: ["5.0", "5.3", "4.1", "5.4"]
 		owns:   ["ch5/element-structure/"]
-		tags: {"methods": true, "structure": true, "function-structure": true, "asks": true}
+		tags: {"methods": true, "structure": true, "clustering": true, "function-structure": true, "asks": true}
 		model: {
 			suppliers: [
 				"5.3: the winner's line through the box, one option per cluster.",
@@ -329,7 +329,7 @@ uses: {
 				"ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks.",
 				"Two paths of the trace: by the functions, and by the shared rules.",
 				"Budgets: technical performance measures (NASA SE handbook).",
-				"Tools: trace count; the trace view's V shows how much of each level reaches the next.",
+				"Tools: `se check --trace` names what reaches the next level and what does not.",
 				"A fresh agent for the walk.",
 			]
 			why: [

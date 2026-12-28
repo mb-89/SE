@@ -22,7 +22,7 @@ uses: {
 		name:   "Applicability matrix"
 		inputs: ["3.0"]
 		owns:   ["ch3/applicability-matrix/"]
-		tags: {"methods": true, "applicability": true, "fmea": true}
+		tags: {"methods": true, "applicability": true, "qualities": true, "fmea": true}
 		model: {
 			suppliers: [
 				"3.0: the goals of the chapter",
@@ -51,7 +51,7 @@ uses: {
 			]
 			enablers: [
 				"Method: applicability matrix",
-				"The list of qualities (ISO/IEC 25010)",
+				"Method: ISO 25010 qualities",
 				"Method: FMEA, for misuse",
 			]
 			why: [
@@ -115,7 +115,7 @@ uses: {
 		name:   "Quality requirements"
 		inputs: ["3.2"]
 		owns:   ["ch3/quality-requirements/"]
-		tags: {"methods": true, "quality-methods": true, "asks": true}
+		tags: {"methods": true, "quality-methods": true, "qualities": true, "asks": true}
 		model: {
 			suppliers: [
 				"3.2: the functions",
@@ -142,6 +142,7 @@ uses: {
 				"6.5 Package verification: the scenario becomes a test",
 			]
 			enablers: [
+				"Method: ISO 25010 qualities",
 				"Method: quality-attribute scenario",
 				"Method: utility tree",
 				"Method: Planguage",

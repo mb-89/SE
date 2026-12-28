@@ -2,7 +2,7 @@
 name: clustering a structure
 description: How groups come out of the flows between functions.
 kind: rule
-tags: [structure]
+tags: [clustering]
 ---
 
 1. Derive the table of dependencies (DSM) from the flows. A tie counts 1 divided by the number of readers of its type.
