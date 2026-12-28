@@ -259,6 +259,43 @@ func TestDataTouchesItsReaders(t *testing.T) {
 	}
 }
 
+// A Go module can stand in a folder of the repository. A file beside it touches the Go tests that name it, by its path or by a line
+// "se: reads", as one in the module does; any other file there touches none, and go is not asked.
+func TestAFileBesideTheModuleTouchesItsReaders(t *testing.T) {
+	x, tree := codeWorld(t, map[string]string{"stories/story-1.md": "one\n", "docs/a.md": "a\n", "docs/b.md": "b\n",
+		"se/go.mod": "module m\n\ngo 1.24\n", "se/r/r_test.go": "package r\n\nimport \"testing\"\n\n// se: reads ../../stories/story-*.md\n\nfunc TestTables(t *testing.T) {}\n",
+		"se/n/n_test.go": "package n\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestNamed(t *testing.T) { t.Log(os.ReadFile(\"../../docs/a.md\")) }\n"})
+	tree.Delete("go.mod")
+	if _, err := x.VCS.(*vcs.Fake).CommitAll("the module in its folder", false); err != nil {
+		t.Fatal(err)
+	}
+	for f, want := range map[string]bool{"stories/story-1.md": true, "stories/story-2.md": true, "docs/a.md": true, "docs/b.md": false, "stories/readme.md": false} {
+		if got, err := goReach(x, []string{f}); got != want || err != nil {
+			t.Errorf("%s: %v %v; want %v", f, got, err, want)
+		}
+	}
+	tree.Delete("se/go.mod")
+	if got, err := goReach(x, []string{"docs/a.md"}); got || err != nil {
+		t.Errorf("with no module: %v %v", got, err)
+	}
+}
+
+// A test that passed runs again when a file changes that it only reads: its pass was one for the file as it was. With the file as it
+// was, the pass holds.
+func TestAPassHoldsForTheFilesThatATestReads(t *testing.T) {
+	x, tree := codeWorld(t, map[string]string{"docs/a.md": "one\n", "r/r_test.go": "package r\n\nimport \"testing\"\n\n// se: reads ../docs/a.md\n\nfunc TestTable(t *testing.T) {}\n"})
+	for _, c := range []struct {
+		text string
+		runs int
+	}{{"two\n", 1}, {"two\n", 0}, {"three\n", 1}, {"two\n", 0}} {
+		_ = tree.Seed("docs/a.md", []byte(c.text))
+		o, err := SelectAsk(x, AskAll(), "HEAD", []string{"docs/a.md"}, "t"+c.text)
+		if err != nil || len(o.Tests)-o.Reused != c.runs {
+			t.Errorf("%q: %d ran, %v; want %d; left %v", c.text, len(o.Tests)-o.Reused, err, c.runs, o.Left)
+		}
+	}
+}
+
 // F29.c by declaration: a contract stops a change only when it uses what changed.
 func TestAContractStopsWhatItUses(t *testing.T) {
 	code := map[string]string{

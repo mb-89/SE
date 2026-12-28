@@ -1064,7 +1064,7 @@ choices: [
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
 	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open or passed.",
-	"answer: `lines` holds a list, one line per entry (se help gate).",
+	"answer: `lines` holds a list, one line per entry (se help review).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",

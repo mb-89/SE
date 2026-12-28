@@ -35,6 +35,8 @@ import (
 	"se/tests/runner"
 )
 
+// se: reads cases/*.json cases/i2/*.json ../../ch6/i2/plan.md ../../ch7/i2/packages
+
 // The types and checks of the case runner (AT1.1), under the names this suite has used since iteration 1.
 type (
 	Case   = runner.Case

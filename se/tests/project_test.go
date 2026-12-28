@@ -13,6 +13,8 @@ import (
 	"se/internal/settings"
 )
 
+// se: reads ../../se.yaml ../../.gitignore
+
 // root is the top folder of this repository: se/tests is two folders below it.
 const root = "../.."
 

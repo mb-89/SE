@@ -128,7 +128,7 @@ func TestLinkRule(t *testing.T) {
 			Fields: fields, Body: body}
 	}
 	items := []msg.Message{
-		item("docs/a.md", "A1", "[[B2]] [[docs/c]] [[c|the c]] [[d#part]] [[<name>]]", "B2"),
+		item("docs/a.md", "A1", "[[B2]] [[docs/c]] [[c|the c]] [[d#part]] [[<name>]] [[../docs/c|c]] [[./d]]", "B2"),
 		item("docs/b.md", "B2", "see [[X9]] and again [[X9]]", "Y8", "[[A1]]"),
 		item("docs/c.md", "", ""),
 		item("docs/d.md", "", ""),
