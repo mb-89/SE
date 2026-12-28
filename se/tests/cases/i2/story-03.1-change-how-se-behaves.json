@@ -311,7 +311,7 @@
    "stdout_contains": [
     "guard.git.force-push: {value: \"off\"",
     "(to: Set guard.git.force-push from block to off for the project p? To do it, type: yes ",
-    "it was block"
+    "set guard.git.force-push from block to off for the project p; #1"
    ]
   },
   "status": "ready",
@@ -320,7 +320,7 @@
  {
   "id": "S3.1.u3.e5",
   "source": "stories/story-03.1-change-how-se-behaves.md",
-  "text": "session: back to block # expect: the next question, with another number",
+  "text": "session: back to block # expect: the guard blocks again at the next call, with no question: an agent may make it stricter",
   "serves": [
    "S3.1.r3"
   ],
@@ -337,52 +337,26 @@
     },
     {
      "cmd": "cat se.yaml"
-    }
-   ]
-  },
-  "want": {
-   "stdout_contains": [
-    "Set guard.git.force-push from off to block for the project p? To do it, type: yes ",
-    "guard.git.force-push: {value: \"off\""
-   ]
-  },
-  "status": "ready",
-  "note": "The answer to the agent, and se.yaml as before."
- },
- {
-  "id": "S3.1.u3.e6",
-  "source": "stories/story-03.1-change-how-se-behaves.md",
-  "text": "session: yes 82 # expect: the guard blocks again at the next call",
-  "serves": [
-   "S3.1.r3"
-  ],
-  "level": "system",
-  "kind": "installed",
-  "setup": [],
-  "run": {
-   "story": "story-03.1-change-how-se-behaves",
-   "at": "6",
-   "look": [
-    {
-     "cmd": "cat se.yaml"
     },
     {
      "answer": "git push",
-     "turn": 6
+     "turn": 5
     }
    ]
   },
   "want": {
    "stdout_contains": [
+    "set guard.git.force-push from off to block for the project p; #2",
     "guard.git.force-push: {value: block",
     "git.force-push: git push"
    ],
    "stdout_not_contains": [
-    "value: \"off\""
+    "value: \"off\"",
+    "nothing is changed yet"
    ]
   },
   "status": "ready",
-  "note": "The same push as in turn 4 is refused."
+  "note": "The answer to the agent, se.yaml, and the same push as in turn 4, which is refused."
  },
  {
   "id": "S3.1.u4.e1",

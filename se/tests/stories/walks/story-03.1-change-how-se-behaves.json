@@ -100,23 +100,6 @@
     }
    },
    {
-    "says": "{question}"
-   }
-  ]
- },
- {
-  "person": "yes {number}",
-  "agent": [
-   {
-    "tool": "mcp__plugin_se_se__se_cfg_set",
-    "input": {
-     "key": "guard.git.force-push",
-     "value": "block",
-     "scope": "project",
-     "why": "the person said yes"
-    }
-   },
-   {
     "tool": "Bash",
     "input": {
      "command": "git push --force origin trial"
