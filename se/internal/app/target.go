@@ -54,23 +54,15 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string) cli.Answe
 		from += "; not green: " + strings.Join(waiting, ", ")
 	}
 	first := ""
-	if cause, fix, ok := state.OnDefault(x.VCS); ok { // the checkpoint would be refused there (C02 error 4)
+	if cause, fix, ok := state.OnDefault(x); ok { // the checkpoint would be refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
 	done := "" // a step done before whose output still holds is marked done, not written again (C42 error 4)
 	if slices.Contains(st.Done, s.ID) {
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
-	return cli.Result(s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) +
-		", then se " + s.ID + done + holdText(s))
-}
-
-// holdText gives what the output of the step must hold, on lines of its own; "" for a step that names nothing.
-func holdText(s state.Step) string {
-	if ls := state.HoldLines(s); len(ls) > 0 {
-		return "\n" + strings.Join(ls, "\n")
-	}
-	return ""
+	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
+	return cli.Result(strings.Join(slices.Concat(lines, s.Do()[1:], state.Way(x, s)), "\n"))
 }
 
 // passed closes the findings of the tests with no pass when the step s ended and its end needs green tests: the test

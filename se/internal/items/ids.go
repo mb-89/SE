@@ -28,7 +28,7 @@ const (
 	FieldTwice = "twice" // an ID in its normal form -> the paths of the items that name it, when they are two or more
 	FieldUsed  = "used"  // with a prefix: those of the IDs, in their normal form, that the working tree uses or used
 	FieldKinds = "kinds" // the letters of the IDs asked for (Letters) that an ID of the project has too, sorted
-	FieldAll   = "all"   // how many items the project holds
+	FieldAll   = "all"   // how many IDs the project holds
 	FieldCount = "count" // with a prefix: how many IDs of the prefix the working tree uses or used
 )
 
@@ -165,11 +165,12 @@ func (x *Index) Kinds(ids []string) []string {
 	return slices.Sorted(maps.Keys(held))
 }
 
-// Items gives how many IDs name an item of the project.
+// Items gives how many IDs the project holds, by the same places as Known: an item of its own, or a part of a page, such as a
+// requirement in the output of a step.
 func (x *Index) Items() int {
 	x.mu.RLock()
 	defer x.mu.RUnlock()
-	return len(x.items)
+	return len(x.ids)
 }
 
 // Used gives those of ids, in their normal form, that the working tree uses or used since the index started, in an item
@@ -196,7 +197,7 @@ func (s *Server) ids(r *msg.Request) ([]msg.Message, error) {
 	case []string: // an ask inside the process
 		asked = l
 	case []any:
-		asked = []string{} // an empty list asks how many items there are
+		asked = []string{} // an empty list asks how many IDs there are
 		for _, v := range l {
 			if id, ok := v.(string); ok {
 				asked = append(asked, id)
@@ -228,7 +229,7 @@ func AskIDs(h sio.Hub, by string, ids []string) (IDs, error) {
 	return AskRecord[IDs](h, by, "se", IDsName, map[string]any{"ids": ids})
 }
 
-// AskItems asks items/ids on the hub h, as the element by, how many items the project holds.
+// AskItems asks items/ids on the hub h, as the element by, how many IDs the project holds.
 func AskItems(h sio.Hub, by string) (int, error) {
 	f, err := AskRecord[IDs](h, by, "se", IDsName, map[string]any{"ids": []string{}})
 	return f.Items, err

@@ -30,6 +30,25 @@ func TestCommandAsPeopleWriteIt(t *testing.T) {
 	}
 }
 
+// The marks around a command go, and the full stop of a sentence. A dot that is a word of the command stays, for it is a folder.
+func TestTheDotsOfACommand(t *testing.T) {
+	for line, want := range map[string]string{
+		"python3 -m unittest discover -s tests -t .": "python3 -m unittest discover -s tests -t .",
+		"./run.sh":            "./run.sh",
+		"pytest .":            "pytest .",
+		"pytest ..":           "pytest ..",
+		"go test ./...":       "go test ./...",
+		"ctest --test-dir ./": "ctest --test-dir ./",
+		"make test.":          "make test",
+		"**make test**":       "make test",
+		"`pytest .`.":         "pytest .",
+	} {
+		if got := commandIn(line); got != want {
+			t.Errorf("%q: %q; want %q", line, got, want)
+		}
+	}
+}
+
 // Items are read in the forms that people and agents use, and each form is checked for its labels.
 func TestItemsInTheirForms(t *testing.T) {
 	h := []msg.Hold{{In: "need.md", Items: &msg.HoldItems{Prefix: "R", Says: "one thing",

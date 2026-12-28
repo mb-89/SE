@@ -220,6 +220,9 @@ func TestRedAndGreen(t *testing.T) {
 		{5, "Ran 0 tests in 0.000s\nNO TESTS RAN", "runs no test"},
 		{2, "/usr/bin/sh: 1: Syntax error: EOF in backquote substitution", "does not run"},
 		{1, "SyntaxError: invalid syntax\nRan 1 test in 0.000s", "wrong reason"},
+		{2, "usage: python3 -m unittest discover [-h] [-v]\npython3 -m unittest discover: error: argument -t: expected one argument", "called wrongly"},
+		{2, "make: *** No rule to make target 'test'.  Stop.", "called wrongly"},
+		{1, "npm error Missing script: \"test\"", "called wrongly"},
 	} {
 		tests(c.exit, c.out)
 		if code, _, errs := run(x, "", "red"); code != 2 || !strings.Contains(errs, c.want) {
@@ -257,6 +260,134 @@ func TestRedAndGreen(t *testing.T) {
 	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")
 	if code, _, errs := run(x, "", "red"); code != 0 {
 		t.Errorf("a repaired test after the build: %q", errs)
+	}
+}
+
+// Red means that a test failed. Where the output names the code that is not there, it is red too. Where SE cannot tell, as in
+// a language that it does not know, the step ends, and the answer and the commit say that SE saw no test.
+func TestRedThatSEDoesNotSee(t *testing.T) {
+	for _, c := range []struct {
+		exit int
+		out  string
+		seen bool
+	}{
+		{1, "Ran 2 tests in 0.001s\nFAILED (failures=2)", true},
+		{2, "ImportError: cannot import name 'dupes'\n1 error during collection", true},
+		{1, "# demo\n./a_test.go:7:9: undefined: Dupes\nFAIL\tdemo [build failed]", true},
+		{101, "error[E0432]: unresolved import `dupes`\nerror: could not compile `demo`", true},
+		{3, "kaputt", false},
+		{1, "", false},
+	} {
+		x, write, tests := small(t)
+		write("docs/need.md", goodNeed)
+		run(x, "", "need")
+		write("docs/shape.md", goodShape)
+		run(x, "", "shape")
+		write("tests/test_dupes.py", goodTest)
+		tests(c.exit, c.out)
+		code, _, errs := run(x, "", "red")
+		if code != 0 || strings.Contains(errs, "saw no test") == c.seen || !c.seen && !strings.Contains(errs, c.out) {
+			t.Errorf("%q: %d %q; want a test seen: %v", c.out, code, errs, c.seen)
+		}
+		log, err := x.VCS.Log("HEAD")
+		if err != nil || len(log) == 0 || strings.Contains(log[0].Trailers.Get("SE-Tests"), "no test seen") == c.seen {
+			t.Errorf("%q: the commit says %+v %v", c.out, log, err)
+		}
+	}
+}
+
+// A step that is marked done runs its tests too: "it holds" is no word against a command that does not run, or against
+// tests that fail after the build.
+func TestAStepMarkedDoneRunsItsTests(t *testing.T) {
+	x, write, tests := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/shape.md", goodShape)
+	run(x, "", "shape")
+	write("tests/test_dupes.py", goodTest)
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+	run(x, "", "red")
+	write("src/dupes.py", goodCode)
+	tests(0, "Ran 2 tests in 0.001s\nOK")
+	run(x, "", "build")
+	done := func(id string) (int, string) {
+		code, _, errs := run(x, "", "step", "done", id, "--reason", "it holds")
+		return code, errs
+	}
+	for _, id := range []string{"red", "build"} { // the code is there now, so the tests of red pass
+		if code, errs := done(id); code != 0 {
+			t.Errorf("%s with green tests: %d %q", id, code, errs)
+		}
+	}
+	tests(2, "usage: python3 -m unittest discover [-h]")
+	for _, id := range []string{"red", "build"} {
+		if code, errs := done(id); code != 2 || !strings.Contains(errs, "called wrongly") {
+			t.Errorf("%s with a wrong command: %d %q", id, code, errs)
+		}
+	}
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=1)")
+	if code, errs := done("build"); code != 2 || !strings.Contains(errs, "the tests fail") {
+		t.Errorf("build with red tests: %d %q", code, errs)
+	}
+}
+
+// A new test command makes each step that runs it out of date, also where the file that names it is no input of the step: the
+// red of the old command says nothing of the new one. Another edit of that file changes nothing for the step.
+func TestANewTestCommandOpensItsSteps(t *testing.T) {
+	x, tree := worldWith(t, true, false)
+	_ = tree.Seed(fivesteps.Path, []byte(`package model
+uses: {
+	c: #Step & {owns: ["c/"], holds: [{in: "c/", lines: [{name: "Test command", says: "the command"}]}]}
+	r: #Step & {owns: ["tests/"], holds: [{in: "tests/", tests: "fail", command: "c/"}]}
+}
+`))
+	p := programs.NewFake()
+	x.Programs = p
+	p.Teach("sh -c make old", sio.Result{Exit: 1, Stdout: "2 failed"})
+	command := func(line string) {
+		t.Helper()
+		_ = tree.Seed("c/c.md", []byte(line))
+		if code, _, errs := run(x, "", "c"); code != 0 {
+			t.Fatal(errs)
+		}
+	}
+	command("Test command: make old\n")
+	_ = tree.Seed("tests/a_test.py", []byte("def test_a(): assert dupes() == 2\n"))
+	if code, _, errs := run(x, "", "r"); code != 0 {
+		t.Fatal(errs)
+	}
+	command("Test command: make old\n\nIt takes a minute.\n")
+	if got := green(t, x); !slices.Equal(got, []string{"c", "r"}) {
+		t.Errorf("a new remark beside the command: green %v", got)
+	}
+	command("Test command: make new\n")
+	if got := green(t, x); !slices.Equal(got, []string{"c"}) {
+		t.Errorf("a new command: green %v; want r to run it", got)
+	}
+}
+
+// What a test run leaves behind opens no step again, and no checkpoint takes it, also where .gitignore does not name it: a
+// project that was there before SE has a .gitignore of its own.
+func TestWhatATestRunLeavesIsNoOutput(t *testing.T) {
+	x, write, tests := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/shape.md", goodShape)
+	run(x, "", "shape")
+	write("tests/test_dupes.py", goodTest)
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+	run(x, "", "red")
+	const left = "tests/__pycache__/test_dupes.cpython-313.pyc"
+	write(left, "x")
+	if got := green(t, x); !slices.Contains(got, "red") {
+		t.Errorf("green %v; want red to stay", got)
+	}
+	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")
+	if code, _, errs := run(x, "", "red"); code != 0 {
+		t.Fatal(errs)
+	}
+	if log, err := x.VCS.Log("HEAD"); err != nil || slices.Contains(log[0].Files, left) {
+		t.Errorf("the checkpoint took %v %v", log[0].Files, err)
 	}
 }
 

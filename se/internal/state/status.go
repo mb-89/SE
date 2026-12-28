@@ -78,7 +78,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 			}
 		}
 	}
-	st.Local = unpushed(x.VCS)
+	st.Local = unpushed(x)
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
@@ -119,16 +119,32 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 	return wstate.Holds(g, c.ID, workStep(s))
 }
 
-// unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
-func unpushed(g sio.VersionControl) string {
+// unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has. Of a pushed work
+// branch it says that the work is not in the branch that it lands in, and how it gets there.
+func unpushed(x sio.IO) string {
+	g := x.VCS
 	branch, err := g.Branch()
-	_, remote, _ := g.DefaultBranch()
+	to, _ := Target(x, "")
+	remote := to.Remote
 	near, nerr := g.Head("HEAD")
 	if err != nil || nerr != nil || remote == "" {
 		return ""
 	}
-	if far, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil && far.ID == near.ID {
-		return ""
+	in := func() bool { // the branch that work lands in has it all
+		ahead, err := g.Unpushed("refs/remotes/"+remote+"/"+to.Branch, "HEAD")
+		return err != nil || len(ahead) == 0
+	}
+	far, err := g.Head("refs/remotes/" + remote + "/" + branch)
+	if err != nil && to.Own(branch) && !Flow(g) {
+		if _, e := g.Head("refs/remotes/" + remote + "/" + to.Branch); e == nil && in() {
+			return "" // it landed, and its branch was never on the remote
+		}
+	}
+	if err == nil && far.ID == near.ID {
+		if !to.Own(branch) || Flow(g) || in() {
+			return ""
+		}
+		return fmt.Sprintf("pushed to %s/%s, and not in %s yet: %s%s lands it there", remote, branch, to.Branch, IntoMain, to.Branch)
 	}
 	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)
 }

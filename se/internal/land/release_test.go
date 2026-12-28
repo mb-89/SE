@@ -175,6 +175,51 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	}
 }
 
+// A clone of one branch has no main of its own: the release takes that of the remote. It takes the remote's too when main here is
+// behind it. Where the two went apart, or nobody has a main, it says how to go on, and nothing moves.
+func TestReleaseTakesTheMainOfTheRemote(t *testing.T) {
+	for name, c := range map[string]struct {
+		do    func(g *vcs.Fake)
+		cause string
+	}{
+		"no main here":     {func(g *vcs.Fake) { g.SetRemoteHEAD("origin", "main"); _ = g.BranchDelete("main") }, ""},
+		"main here behind": {func(*vcs.Fake) {}, ""},
+		"apart": {func(g *vcs.Fake) {
+			_ = g.Checkout("main")
+			_, _ = g.CommitEmpty("mine", nil)
+			_ = g.Checkout("walk")
+		}, "main and origin/main each have commits that the other lacks"},
+	} {
+		x, tree, g, _ := releaseWorld(t)
+		b := far(t, g)
+		if err := g.CheckoutNew("walk"); err != nil {
+			t.Fatal(err)
+		}
+		commit(t, tree, g, "notes/new.txt", "feat: new")
+		if err := g.Push("origin", "walk:refs/heads/main"); err != nil { // somebody else landed it
+			t.Fatal(err)
+		}
+		c.do(g)
+		a, out := release(x, "y\n")
+		if c.cause != "" {
+			if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) || !strings.Contains(a.Note.Remedy, "git merge origin/main") || len(b.Tags) != 0 {
+				t.Errorf("%s: %+v", name, a)
+			}
+			continue
+		}
+		if a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0 on release") {
+			t.Errorf("%s: %+v\n%s", name, a, out)
+			continue
+		}
+		if _, err := g.Show("v0.1.0", "notes/new.txt"); err != nil {
+			t.Errorf("%s: the release lacks the newest work: %v", name, err)
+		}
+		if on, _ := g.Branch(); on != "walk" {
+			t.Errorf("%s: on %s", name, on)
+		}
+	}
+}
+
 // The version comes from the Conventional Commits types since the last tag.
 func TestNextVersion(t *testing.T) {
 	msgs := func(ms ...string) []sio.Commit {

@@ -50,7 +50,7 @@ var (
 	reqPage    = regexp.MustCompile(`(?i)requirement|(?:^|[/_.-])(?:reqs?|srs|specs?|specification)(?:[/_.-]|$)`)
 	usePage    = regexp.MustCompile(`(?i)use[ _-]?cases?(?:[/_.-]|$)`)
 	storyPage  = regexp.MustCompile(`(?i)(?:^|[/_.-])(?:user[ _-]?)?stor(?:y|ies)(?:[/_.-]|$)`)
-	designPage = regexp.MustCompile(`(?i)(?:^|[/_.-])(?:design|architecture)(?:[/_.-]|$)`)
+	designPage = regexp.MustCompile(`(?i)(?:^|[/_.-])(?:design|architecture|work[ _-]?packages?)(?:[/_.-]|$)`)
 	// restName are the names of a column, or of a line below an item, that hold what the item rests on.
 	restName  = regexp.MustCompile(`(?i)^(?:serves|traces(?: to)?|use cases?|stor(?:y|ies)|from|source)$`)
 	restLine  = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?[*_]*(serves|traces(?: to)?|use cases?|stor(?:y|ies)|from|source)[*_]*\s*:[*_]*\s*(.+)$`)

@@ -272,17 +272,24 @@ func TestFlowDoors(t *testing.T) {
 	}
 }
 
-// Without the flow, se push stays the way into the default branch.
+// Without the flow, se push writes the branch that is checked out, and by its name the work goes into the default branch.
 func TestPushWithoutTheFlow(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real git: set SE_REAL=1")
 	}
 	p := newFlowProject(t, false)
-	if code, out, errs := run(p.x, "", "push"); code != 0 || !strings.Contains(out, "to main") || strings.Contains(out, "mcp__flow__push") {
+	main := p.at("main")
+	if code, out, errs := run(p.x, "", "push"); code != 0 || !strings.Contains(out, "to work/12: ") || !strings.Contains(out, "se push --into main") || strings.Contains(out, "mcp__flow__push") {
 		t.Errorf("se push: %d %q %q", code, out, errs)
 	}
-	if out := p.git("--git-dir", p.far, "log", "--format=%s", "main"); !strings.Contains(out, "docs: docs/a.md") {
-		t.Errorf("the remote's main: %s", out)
+	if p.at("work/12") != p.git("rev-parse", "HEAD") || p.at("main") != main {
+		t.Errorf("the remote has work/12 at %s and main at %s; want the work, and main as before", p.at("work/12"), p.at("main"))
+	}
+	if code, out, errs := run(p.x, "", "push", "--into", "main"); code != 0 || !strings.Contains(out, "to main: ") {
+		t.Errorf("se push --into main: %d %q %q", code, out, errs)
+	}
+	if got := p.git("--git-dir", p.far, "log", "-1", "--format=%s", "main"); got != "push work/12 to dev" {
+		t.Errorf("the remote's main: %s", got)
 	}
 }
 

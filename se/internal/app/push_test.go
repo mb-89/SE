@@ -16,14 +16,20 @@ func TestPushHasTwoDoors(t *testing.T) {
 	if _, err := x.VCS.Commit("docs: a", nil, []string{"docs"}); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs := run(x, "", "push") // no check ran yet: the push runs it
+	if code, _, errs := run(x, "", "push"); code != 2 || !strings.Contains(errs, "no remote") || !strings.Contains(errs, "se push --into main") {
+		t.Errorf("se push: %d %q; want a refusal, for the branch has nowhere to go", code, errs)
+	}
+	if _, err := x.VCS.Show("main", "docs/a.md"); err == nil {
+		t.Error("se push moved main, and nobody named it")
+	}
+	code, out, errs := run(x, "", "push", "--into", "main")
 	if code != 0 || !strings.Contains(out, "main") {
-		t.Errorf("se push: %d %q %q; want the work on main", code, out, errs)
+		t.Errorf("se push --into main: %d %q %q; want the work on main", code, out, errs)
 	}
 	if b, err := x.VCS.Show("main", "docs/a.md"); err != nil || string(b) != "# A\n" {
 		t.Errorf("main holds docs/a.md: %q %v", b, err)
 	}
-	if text, isErr := callTool(t, x, "se_push", `{}`); !isErr || !strings.Contains(text, "nothing to push") {
+	if text, isErr := callTool(t, x, "se_push", `{"into": "main"}`); !isErr || !strings.Contains(text, "nothing to push") {
 		t.Errorf("se_push after it: %q; want the same command, with nothing left to push", text)
 	}
 	if code, _, errs := run(x, "", "push", "dev"); code != 2 || !strings.Contains(errs, "remedy: ") {

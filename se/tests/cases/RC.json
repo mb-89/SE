@@ -131,7 +131,7 @@
      "cmd": "se check --all"
     },
     {
-     "cmd": "se push"
+     "cmd": "se push --into main"
     }
    ]
   },
@@ -205,7 +205,7 @@
      "cmd": "se check --all"
     },
     {
-     "cmd": "se push"
+     "cmd": "se push --into main"
     }
    ]
   },

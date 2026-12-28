@@ -578,7 +578,7 @@ func level(in state.Layers, id, reported string) (string, bool) {
 
 // Settings are the settings E6 reads, with their defaults (C04).
 func Settings() map[string]any {
-	m := map[string]any{"rule.all.on": true}
+	m := map[string]any{"rule.all.on": true, state.LandingKey: ""}
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}

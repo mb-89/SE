@@ -56,7 +56,7 @@
      }
     },
     {
-     "cmd": "se push"
+     "cmd": "se push --into main"
     }
    ]
   },

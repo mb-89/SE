@@ -92,6 +92,50 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	return out, nil
 }
 
+// Strange gives the names in the output of a step that nothing has: V9 in a user story, where the chapter before defines V1 to
+// V3. It reads the documents and no code, where F1 can be the name of anything.
+func Strange(holds []msg.Hold, f sio.Files) ([]string, error) {
+	var out []string
+	for _, h := range holds {
+		if h.Tests != "" {
+			continue
+		}
+		text, err := textOf(f, h.In)
+		if err != nil {
+			return nil, err
+		}
+		text = inCode.ReplaceAllString(text, " ")
+		for _, n := range h.Names {
+			from, err := textOf(f, n.From)
+			if err != nil {
+				return nil, err
+			}
+			has := itemIDs(from, n.Prefix)
+			if len(has) == 0 {
+				continue
+			}
+			var no []string
+			for _, m := range regexp.MustCompile(`\b`+n.Prefix+`([0-9]+)\b`).FindAllStringSubmatch(text, -1) {
+				i, _ := strconv.Atoi(m[1])
+				if id := n.Prefix + strconv.Itoa(i); !slices.Contains(has, id) && !slices.Contains(no, id) {
+					no = append(no, id)
+				}
+			}
+			if len(no) > 0 {
+				all := strings.Join(has, ", ")
+				if len(has) > 3 {
+					all = fmt.Sprintf("%d of them, %s to %s", len(has), has[0], has[len(has)-1])
+				}
+				out = append(out, fmt.Sprintf("%s names %s, and %s has %s", h.In, strings.Join(no, ", "), n.From, all))
+			}
+		}
+	}
+	return out, nil
+}
+
+// inCode is what stands as code in a text, on its own lines or between backquotes.
+var inCode = regexp.MustCompile("(?ms)^\\s*```.*?^\\s*```|`[^`\n]*`")
+
 // aBacklogged begins the text of an item that is in the backlog, after the marks of its line.
 var aBacklogged = regexp.MustCompile(`(?i)^[\s:.|*_\]-]*backlogged\s*:`)
 
@@ -263,19 +307,28 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 	return "", "", nil
 }
 
-// commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value.
+// endOfSentence is the full stop after a word. One after a space, a slash or a dot belongs to the command: it names a folder.
+var endOfSentence = regexp.MustCompile("([^\\s./])\\.$")
+
+// commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value with no
+// marks around it and no full stop.
 func commandIn(v string) string {
 	if _, after, ok := strings.Cut(v, "`"); ok {
 		if in, _, ok := strings.Cut(after, "`"); ok && strings.TrimSpace(in) != "" {
 			return strings.TrimSpace(in)
 		}
 	}
-	return strings.Trim(v, "`*. ")
+	return endOfSentence.ReplaceAllString(strings.Trim(v, "`* "), "$1")
 }
 
 // Junk are the names of the folders that a build or a test run makes. They are no output of a step.
 func Junk() []string {
 	return []string{"__pycache__", ".pytest_cache", "node_modules", ".venv", "target", "dist", "coverage"}
+}
+
+// InJunk says whether the file p is in such a folder.
+func InJunk(p string) bool {
+	return slices.ContainsFunc(strings.Split(path.Dir(p), "/"), func(d string) bool { return slices.Contains(Junk(), d) })
 }
 
 // textOf gives the text of the file p, or of every text file below the folder p ("docs/"), joined; "" when missing.
@@ -512,6 +565,9 @@ type Lack struct {
 // concrete is what an example has and words about it have not: a number, a name in code or in quotes, a file.
 var concrete = regexp.MustCompile("[0-9]|`[^`]+`|\"[^\"]+\"|“[^”]+”|\\b[\\w-]+\\.[a-z]{2,4}\\b")
 
+// anID is the name of an item, such as UC9: its digit is no value. In quotes it can be one: "B12".
+var anID = regexp.MustCompile("(^|[^\"`“\\w.-])[A-Z]{1,2}[0-9]+\\b")
+
 // NoExample gives the items of a hold that lack the example their label owes. It sees whether an example stands there, not
 // whether it is a good one.
 func NoExample(h msg.Hold, text string) []Lack {
@@ -524,7 +580,7 @@ func NoExample(h msg.Hold, text string) []Lack {
 			continue
 		}
 		for _, id := range itemIDs(text, h.Items.Prefix) {
-			if concrete.MatchString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels)) {
+			if concrete.MatchString(anID.ReplaceAllString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels), "$1")) {
 				continue
 			}
 			line := 0

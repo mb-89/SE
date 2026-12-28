@@ -342,7 +342,7 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	}
 	r.MissedTests = missed(x)
 	r.SwitchedOff = switchedOff(x, ask.Rules)
-	left, err := leftover(x.VCS)
+	left, err := leftover(x)
 	r.Leftover = left
 	if err != nil {
 		not("the leftover branches", err.Error(), "git branch --merged lists them")
@@ -395,21 +395,29 @@ func learnPort(x sio.IO) (sio.HubPort, error) {
 	return x.Hub.Port(ModuleName)
 }
 
-// leftover gives the branches whose every commit the default branch holds, without the default branch and the one
-// checked out. It removes none (LN2.11).
-func leftover(g sio.VersionControl) ([]string, error) {
+// leftover gives the branches whose every commit the default branch holds, or the branch that work lands in (state.Target),
+// without these two and the one checked out. It removes none (LN2.11).
+func leftover(x sio.IO) ([]string, error) {
+	g := x.VCS
 	def, _, err := g.DefaultBranch()
 	if err != nil {
 		return nil, err
+	}
+	var to struct{ Branch string }
+	if callInto(x, "E2.target", `{}`, &to) != nil || to.Branch == "" {
+		to.Branch = def
 	}
 	cur, _ := g.Branch()
 	bs, err := g.Branches()
 	var out []string
 	for _, b := range bs { // unbatched: git compares one branch with the default branch per call
-		if b == def || b == cur {
+		if b == def || b == to.Branch || b == cur {
 			continue
 		}
-		left, e := g.Unpushed(def, b)
+		left, e := g.Unpushed(to.Branch, b)
+		if to.Branch != def && (e != nil || len(left) > 0) {
+			left, e = g.Unpushed(def, b)
+		}
 		if e == nil && len(left) == 0 {
 			out = append(out, b)
 		}

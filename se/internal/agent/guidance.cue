@@ -9,17 +9,16 @@ in: {
 	step: string | *""
 	// found: steps/resolved holds the step
 	found: bool | *false
-	// model: the step model of the step (PS1.3), each row as its lines
-	model: {[string]: [...string]} | *{}
+	// do: the output of the step, the command that ends it, and what the output must hold (work/state.Do)
+	do: [...string] | *[]
+	// way: how the step is done, the rows of its step model (msg.WayLines)
+	way: [...string] | *[]
 	// guidance and tools: the names of the step's skill and rule notes, and of its tool notes, in order
 	guidance: [...string] | *[]
 	tools: [...string] | *[]
 	// texts: the text of each note, by name
 	texts: {[string]: string} | *{}
 }
-
-// _rows is the order of the step model's rows (PS1.3 C3).
-_rows: ["suppliers", "inputs", "process", "outputs", "customers", "enablers", "why", "skip"]
 
 // #note gives the lines of one note: its name, then its text.
 #note: {
@@ -28,8 +27,6 @@ _rows: ["suppliers", "inputs", "process", "outputs", "customers", "enablers", "w
 	out: [name + ":", for l in strings.Split(strings.TrimRight(text, "\n"), "\n") if text != "" {l}]
 }
 
-_model: [for r in _rows if in.model[r] != _|_ if len(in.model[r]) > 0 {r + ": " + strings.Join(in.model[r], "; ")}]
-
 _texts: {for k, v in in.texts if v != "" {(k): v}}
 
 _guidance: [for n in in.guidance {(#note & {name: n, text: [if _texts[n] != _|_ {_texts[n]}, ""][0]}).out}]
@@ -37,8 +34,9 @@ _tools: [for n in in.tools if _texts[n] != _|_ {(#note & {name: n, text: _texts[
 
 _block: [
 	"SE step context: step " + in.step,
-	if len(_model) > 0 {"Step model:"},
-	for l in _model {l},
+	for l in in.do {l},
+	if len(in.way) > 0 {"How " + in.step + " is done:"},
+	for l in in.way {l},
 	if len(_guidance) > 0 {"Guidance for this step:"},
 	for n in _guidance for l in n {l},
 	if len(in.tools) > 0 {"Tools for this step: " + strings.Join(in.tools, ", ")},

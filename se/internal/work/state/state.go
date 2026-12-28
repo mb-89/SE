@@ -29,6 +29,7 @@ const (
 // Step is what the derivation needs of one step of the process: its static definition (PS1.1).
 type Step struct {
 	ID          string
+	Name        string   // as the person reads it
 	Inputs      []string // the ids of the steps it reads from
 	Owns        []string // its owned paths: files, or folders that end in /
 	DefHash     string   // the hash of its expanded definition (PS1.1); "" for a step with none
@@ -168,7 +169,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		}
 		var mine []string
 		for _, p := range since[cp] {
-			if s.ownerOf(p) != "" {
+			if s.ownerOf(p) != "" && !InJunk(p) { // a test run writes them: they are no output
 				mine = append(mine, p)
 			}
 		}
@@ -315,7 +316,7 @@ func Holds(g Git, commit string, s Step) (bool, error) {
 // InputHash gives the input paths of step s (the owned paths of its input steps) and the hash of its inputs, the
 // value of SE-Inputs: the SHA-256 of the line "definition <def_hash>" when s has one (F43, W3), then one line per
 // input file, "<path> sha256=<hex>" (a folder: each file below it) or "<path> missing". The files are read as they
-// are now, uncommitted edits included. A text counts with LF: Git may write its lines with CRLF on one machine only.
+// are now, uncommitted edits included. The test command that the step runs is a line too, where no input holds it. A text counts with LF: Git may write its lines with CRLF on one machine only.
 // f is InGit in a repository: a file that Git ignores is no input.
 func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, err error) {
 	for _, in := range s.Inputs {
@@ -351,6 +352,15 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 			return nil, "", err
 		}
 		lines = append(lines, got...)
+	}
+	for _, h := range s.Holds { // the test command stands in the output of an earlier step, which need not be an input
+		if h.Tests != "" && OwnerOf(paths, strings.TrimSuffix(h.Command, "/")) == "" && !slices.Contains(paths, h.Command) {
+			text, err := textOf(f, h.Command)
+			if err != nil {
+				return nil, "", err
+			}
+			lines = append(lines, "test command "+commandIn(line(text, "Test command")))
+		}
 	}
 	return paths, sum([]byte(strings.Join(lines, "\n"))), nil
 }

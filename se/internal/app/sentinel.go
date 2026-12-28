@@ -35,6 +35,10 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				branch, _ := v.Value.(string)
 				return branch
 			},
+			Landing: func() string {
+				to, _ := state.Target(x, "")
+				return to.Branch
+			},
 			Adds: func(rd line.Reading) (out []line.Entry) {
 				o, err := uncommitted()
 				if err != nil {
