@@ -38,6 +38,10 @@ func TestALineHidesNoCommand(t *testing.T) {
 		"ls > >(tee se.yaml)",
 		"echo $(( $(git push --no-verify; echo 1) ))", // both: and so does a substitution in a calculation
 		"(( $(rm se.yaml) + 1 ))",
+		"if (( $(ls | wc -l) > 5 )); then rm se.yaml; fi",
+		"for ((i=0;i<3;i++)) do rm se.yaml; done", // no sign stands between the calculation and the body
+		"for ((i=0;i<3;i++)) { git push --no-verify; }",
+		"for a in 1; do :; done; for b in 2; do :; done; a=se.yaml; b=x; echo $a; touch $a $b",
 	} {
 		if a := call(t, x, line); a.Kind != cli.Refusal {
 			t.Errorf("%q: %+v; want a refusal", line, a)
@@ -50,6 +54,11 @@ func TestALineHidesNoCommand(t *testing.T) {
 		"for ((i = 0; i < 3; i++)); do ls; done",
 		"(( (1 + 2) * (3 + 4) ))",
 		"echo $(( (1 + 2) * (3 + 4) ))",
+		"if (( $(git rev-list --count HEAD) > 5 )); then echo many; fi",
+		"while (( i < $(wc -l < f) )); do ((i++)); done",
+		"(( n = $(wc -l < f) + 1 )); echo $n",
+		"((n += $((a*b)) ))",
+		"for ((i=0;i<3;i++)) do echo $i; done",
 		"for F in a b; do cat $F; done; F=c; rm $F",
 		"ls \\\n  -l",
 		"diff <(ls) <(ls -a)",
@@ -69,6 +78,7 @@ func TestTheChatIDStandsBesideAVariable(t *testing.T) {
 		"X='a b'; se note $X; se note $X": "X='a b'; se --chat c1 note $X; se --chat c1 note $X",
 		"[[ -f a ]]&& se state":           "[[ -f a ]]&& se --chat c1 state",
 		"((se state); (ls))":              "((se --chat c1 state); (ls))",
+		"for ((;;)) do se note a; done":   "for ((;;)) do se --chat c1 note a; done",
 		"X='a b'; echo $X se state":       "",
 	} {
 		var in struct{ Command string }
