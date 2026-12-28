@@ -61,7 +61,7 @@ func refusedDev(t *testing.T, x sio.IO, cause, remedy string) {
 func TestPushDevWithNothingToPush(t *testing.T) {
 	x, _, g := world(t)
 	_ = g.Checkout("main")
-	refusedDev(t, x, "on main: no work branch to push", "on the work branch")
+	refusedDev(t, x, "the project has no remote", "git remote add origin") // main lands on main at the remote alone
 	if err := g.CheckoutNew("idle"); err != nil {
 		t.Fatal(err)
 	}

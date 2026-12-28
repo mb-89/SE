@@ -30,7 +30,11 @@ type Landing struct {
 // In a project that se-flow manages the merge of the flow writes the default branch, and the setting does not count. An
 // issue of the flow that names a target of its own would be read here, before the setting.
 func Target(x sio.IO, asked string) (Landing, error) {
-	return TargetIn(x, Read(x, Schema{LandingKey: ""}, ""), asked)
+	var in Layers
+	if x.Files != nil {
+		in = Read(x, Schema{LandingKey: ""}, "")
+	}
+	return TargetIn(x, in, asked)
 }
 
 // TargetIn is Target for a caller that has read the settings already.
