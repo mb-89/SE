@@ -16,6 +16,8 @@ import (
 	"se/tests/runner"
 )
 
+// se: reads ../../../RUNME.cmd ../cases/i2
+
 // Look is one thing that a case looks at: a command of the person in the project's folder, the files of a folder, what
 // the agent says or calls in a turn, what SE gives the agent in a turn, or the answer to the first call that starts with
 // some words. All: a turn of 0 is every turn.

@@ -16,6 +16,8 @@ import (
 	wstate "se/internal/work/state"
 )
 
+// se: reads ../../../.flow/flow.html
+
 // gateIssue is the text of the issue of a gate, whole: with a listed fix, a finding, two open points and a backlog.
 const gateIssue = "testdata/gate-issue.md"
 

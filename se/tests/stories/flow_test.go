@@ -10,6 +10,8 @@ import (
 	"testing"
 )
 
+// se: reads ../../../.mcp.json ../../../.flow/flow.html ../../../.claude/agents/integrator.md
+
 // Story 3.3: a person opens a new session in the cloud and says one sentence. The folder holds the clones of two projects, each
 // with the flow tool of this repository.
 func TestStory33LetTheFlowGoOn(t *testing.T) {

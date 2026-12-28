@@ -19,6 +19,8 @@ import (
 	kit "se/internal/testkit/real"
 )
 
+// se: reads ../../../stories ../../../README.md
+
 // The replay of the learning path (stories/replay.md): an agent plays the person and has only what that person knows; the
 // session with SE is the real agent; another agent judges the screens and the projects against the story. Every run
 // costs model calls, so it belongs to the release tier.

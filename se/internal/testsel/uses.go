@@ -43,7 +43,7 @@ type graph struct {
 	asks   map[int32]bool             // the declarations of the test files
 	in     map[int32]string           // the package that holds the declaration
 	binds  map[int32][]string         // the files that a variable binds, as patterns of the repository
-	reads  map[int32][]string         // the files of other folders whose path stands in a declaration of a test file
+	reads  map[int32][]string         // what a declaration of a test file names in other folders (opened), as names takes it
 }
 
 // pair is a type that satisfies an interface: the method m of the interface leads to the declaration to.
@@ -421,7 +421,7 @@ func (rd *share) read(c *checker, ids *table, ip, dir string, files []parsed, ad
 				if d.kind == "var" || strings.HasPrefix(d.name, "Test") {
 					rd.alone[from] = true
 				}
-				rd.reads[from] = append(rd.reads[from], opened(dir, d.node)...)
+				rd.reads[from] = append(rd.reads[from], opened(dir, d.node, f.reads)...)
 			}
 			rd.decl(ids, ip, from, d, info)
 		}
@@ -477,15 +477,28 @@ func (rd *share) whole(ids *table, n int32, f *types.Func) {
 	}
 }
 
-// opened gives the files that the declaration n of a test in the folder dir names with a path from its own folder:
-// "../agents/se.md", "fix/a.json", or filepath.Join("..", "testdata", "a.json"). The path of a folder is none: nobody
-// knows what the test reads there, and it states it with "se: reads".
-func opened(dir string, n ast.Node) []string {
+// opened gives what the declaration n of a test in the folder dir names with a path from its own folder: a file, as "../agents/se.md",
+// "fix/a.json" or filepath.Join("..", "testdata", "a.json"), and a folder above or beside its own, as "../..", "../cases/" + name or
+// filepath.Join("..", name). Nobody knows what the test reads in a folder, so each file below it counts, and it ends with a slash here. Where
+// the file of the declaration states what it reads ("se: reads"), stated stands in place of its folders.
+func opened(dir string, n ast.Node, stated []string) []string {
 	var out []string
+	folders := false
 	add := func(p string) {
 		if len(p) < 200 && strings.ContainsAny(p, "./") && !strings.ContainsAny(p, " \n:") && !path.IsAbs(p) {
 			if p = path.Join(dir, p); !strings.HasPrefix(p, "..") {
 				out = append(out, p)
+			}
+		}
+	}
+	// below adds the path p as a folder, when it leads out of the folder of the test. A file with that path counts too.
+	below := func(p string) {
+		if p = path.Clean(p); (p == ".." || strings.HasPrefix(p, "../")) && len(p) < 200 && !strings.ContainsAny(p, " \n:") {
+			if p = path.Join(dir, p); p != ".." && !strings.HasPrefix(p, "../") {
+				folders = true
+				if len(stated) == 0 {
+					out = append(out, p+"/")
+				}
 			}
 		}
 	}
@@ -497,28 +510,63 @@ func opened(dir string, n ast.Node) []string {
 		s, err := strconv.Unquote(l.Value)
 		return s, err == nil
 	}
+	part := map[ast.Expr]bool{} // the texts that are only a part of a path
 	ast.Inspect(n, func(n ast.Node) bool {
 		switch n := n.(type) {
 		case *ast.BasicLit:
 			if s, ok := text(n); ok {
 				add(s)
-			}
-		case *ast.CallExpr:
-			if f, ok := n.Fun.(*ast.SelectorExpr); ok && f.Sel.Name == "Join" {
-				var parts []string
-				for _, a := range n.Args {
-					s, ok := text(a)
-					if !ok {
-						return true
-					}
-					parts = append(parts, s)
+				if !part[n] {
+					below(s)
 				}
-				add(path.Join(parts...))
+			}
+		case *ast.BinaryExpr: // "../cases/" + name: the folder of what follows
+			s, ok := text(n.X)
+			if ok && !part[n] {
+				below(s[:strings.LastIndex(s, "/")+1])
+			}
+			part[n.X], part[n.Y] = ok || part[n], true
+		case *ast.CallExpr:
+			f, ok := n.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			if of, ok := f.X.(*ast.Ident); ok && of.Name == "strings" { // it compares or cuts a text, and opens nothing
+				for _, a := range n.Args {
+					part[a] = true
+				}
+			}
+			if f.Sel.Name == "Join" {
+				var parts []string
+				for i, a := range n.Args {
+					s, ok := text(a)
+					if ok && len(parts) == i {
+						parts = append(parts, s)
+					}
+					part[a] = ok || i > 0
+				}
+				if below(path.Join(parts...)); len(parts) == len(n.Args) {
+					add(path.Join(parts...))
+				}
 			}
 		}
 		return true
 	})
+	if folders {
+		for _, p := range stated {
+			out = append(out, p+"/")
+		}
+	}
 	return out
+}
+
+// names says whether the path p that opened gives, as a path of the repository, names the file f or a folder that holds it.
+func names(p, f string) bool {
+	if below, ok := strings.CutSuffix(p, "/"); ok {
+		return below == "." || covers(below, f)
+	}
+	ok, _ := path.Match(p, f)
+	return ok
 }
 
 // decl adds what the declaration d uses.

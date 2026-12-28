@@ -13,7 +13,7 @@ import (
 	"se/internal/io/releases"
 )
 
-// se: reads ../../../RUNME.cmd
+// se: reads ../../../RUNME.cmd ../../../se.yaml ../../../tools/cloud-setup.sh
 
 // RUNME.cmd is the same file in every tool, and its own repository tests it (C14). These tests hold what SE adds: the
 // section runme: of se.yaml, and how SE keeps the file.
