@@ -22,12 +22,12 @@ uses: {
 			]
 		}
 		names: [{prefix: "F", from: "ch3/functional-requirements/"}]
-		skip:  ["most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element"]
-		open: ["whether you confirm the clusters, or the agent does and asks you only where it doubts"]
+		skip:  ["Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements."]
+		person: ["the clusters, which you confirm together with the step"]
 	}, {
 		in: "ch4/function-structure/"
 		items: {prefix: "DR", says: "each design rule that binds every function, if there is one", optional: true}
-		skip:  ["most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element"]
+		skip:  ["Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements."]
 		open: ["where the design rules of chapter 4 stand. Until then here, as DR1, DR2 and so on"]
 	}]
 	"4.2": holds: [{
@@ -70,7 +70,7 @@ uses: {
 			{name: "Miss check", says: "what a second searcher with a fresh context, no example list and the first list in hand found: what is new, and what the first search missed"},
 		]
 		lines: [for f in ["Prior art", "TRIZ", "Analogy", "Trimming", "Heuristics", "SCAMPER", "Probe"] {{name: f, says: "for each cluster the count, or the reason why this finder was skipped"}}]
-		skip_part: [{part: "the search for a cluster", rule: "a cluster with one obvious option that meets every requirement, when nobody proposes a second"}]
+		skip_part: [{part: "the search for a cluster", rule: "Skip the search for a cluster with one obvious option that meets every requirement, when nobody proposes a second. It enters every candidate as a fixed block."}]
 		open: ["whether the result of the miss check is written down. Until then it is"]
 	}]
 	"4.4": holds: [{
@@ -93,7 +93,7 @@ uses: {
 			]
 		}
 		register: [{prefix: "A", says: "each new assumption", optional: true}]
-		skip_part: [{part: "the box", rule: "only one row has more than one option"}]
+		skip_part: [{part: "the box", rule: "No box when only one row has more than one option: the options of that row are the candidates, each with the fixed blocks."}]
 		person: ["the fits that the types cannot decide, and the lines through the box"]
 	}]
 }

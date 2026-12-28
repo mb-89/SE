@@ -43,7 +43,7 @@ uses: {
 			{name: "Assumptions", says: "RAID assumptions confirmed or refuted"},
 			{name: "Learned", says: "What the spike taught about the technology"},
 		]
-		skip: ["the choice holds and no candidate that can win is in doubt", "the close call rests only on weights"]
+		skip: ["Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why."]
 	}]
 	"5.3": holds: [{
 		in: "ch5/synergies/"
@@ -69,7 +69,7 @@ uses: {
 			]
 		}
 		register: [{prefix: "DEC", says: "each decision"}]
-		skip: ["no row of the winner's line had more than one option"]
+		skip: ["When no row of the winner's line had more than one option."]
 		open: [
 			"where the longer fields of a decision stand: the table of the RAID register has no columns for the rejected options, the evidence, the consequences and the back-check. Until then they stand here, below the ID of the entry",
 			"whether you rate each decision, or the agent does",
