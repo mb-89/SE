@@ -175,9 +175,12 @@ pins: {
 	}
 	"4.2": {
 		"decision criterion": "dc6d0fff3c51"
+		"decision model": "8536b9843c07"
+		"prioritization": "dca632d4a616"
 	}
 	"4.4": {
 		"function structure": "1f2d0ab0abca"
+		"morphological analysis": "4e61a2baf2f2"
 	}
 	"4.5": {
 		"gate preparation": "f04b97d03bde"
@@ -216,6 +219,8 @@ pins: {
 		"experiment": "48f184fe2b60"
 	}
 	"5.5": {
+		"clustering a structure": "3bd54ad61ca6"
+		"dsm and dmm": "9d9830ac9215"
 		"function structure": "1f2d0ab0abca"
 		"scoring a structure": "b537e59583d0"
 		"trace view": "103350cd8b53"

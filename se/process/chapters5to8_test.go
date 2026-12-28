@@ -53,7 +53,8 @@ func TestChapters5to8Resolve(t *testing.T) {
 
 var supplierSteps = regexp.MustCompile(`^(\d+\.\d+)(?: and (\d+\.\d+))?[: ]`)
 
-// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines, in their order.
+// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines, in their order. The requirements of chapter 3 with their
+// qualities are the outputs of 3.2 and 3.3.
 func TestSupplierStepsAreInputs5to8(t *testing.T) {
 	n := 0
 	for _, u := range chapters1to7(t) {
@@ -62,11 +63,13 @@ func TestSupplierStepsAreInputs5to8(t *testing.T) {
 		}
 		want := []string{u.ID[:1] + ".0"}
 		for _, s := range u.Model.Suppliers {
-			if m := supplierSteps.FindStringSubmatch(s); m != nil {
-				for _, id := range m[1:] {
-					if id != "" && !slices.Contains(want, id) {
-						want = append(want, id)
-					}
+			m := supplierSteps.FindStringSubmatch(s)
+			if strings.HasPrefix(s, "Chapter 3: the requirements, each") {
+				m = []string{"", "3.2", "3.3"}
+			}
+			for _, id := range m[min(1, len(m)):] {
+				if id != "" && !slices.Contains(want, id) {
+					want = append(want, id)
 				}
 			}
 		}

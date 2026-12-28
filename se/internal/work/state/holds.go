@@ -41,6 +41,12 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			out = append(out, h.In+" says nothing; it must have "+Asks(h))
 			continue
 		}
+		if h.Items != nil && tabled(h.Items.Labels) {
+			text = fromRows(text, h.Items.Labels)
+		}
+		if h.Named != nil && tabled(h.Named.Labels) {
+			text = fromRows(text, h.Named.Labels)
+		}
 		if leftOut(h, text) {
 			continue
 		}
@@ -313,6 +319,9 @@ func AsksEach(h msg.Hold) []string {
 		if i.Results {
 			t += `; "Result: open" for a check that only the person can do, on their own machine: Seen then says what you tried and what the person does`
 		}
+		if tabled(i.Labels) {
+			t += "; or a table with a row for each, its ID first and these as the columns"
+		}
 		parts = append(parts, t)
 	}
 	for _, l := range h.Lines {
@@ -329,6 +338,9 @@ func AsksEach(h msg.Hold) []string {
 		t := "for each, " + namedHeading(n) + ": " + n.Says + "; below it"
 		for i, l := range n.Labels {
 			t += map[bool]string{true: "", false: ";"}[i == 0] + fmt.Sprintf(` a line "%s: ...": %s`, l.Name, l.Says)
+		}
+		if tabled(n.Labels) {
+			t += "; or a table with a row for each, its name first and these as the columns"
 		}
 		parts = append(parts, t)
 	}

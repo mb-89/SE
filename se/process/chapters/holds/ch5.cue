@@ -8,7 +8,7 @@ uses: {
 		sections: [
 			{name: "Facet matrices", says: "every option of every facet marked against the datum's option, with reasons"},
 			{name: "The optimal line", says: "the best option per facet that fits, with its close facets, ties and conflicts"},
-			{name: "Decision note", says: "the line-level matrix, verdict, sensitivity, weak spots, checklist answers"},
+			{name: "Decision note", says: "the line-level matrix, verdict, sensitivity, weak spots, checklist answers: (current situation); (the problem); (what others do); (the totals and the Pareto front); (each veto, with the reason); (each criterion on which no option differs); (when the person prefers another option: the weight changes that option needs)"},
 			{name: "Losing options", says: "Each losing option with its reason"},
 			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2"},
 			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences"},
@@ -20,7 +20,7 @@ uses: {
 			"the result of the matrix, or another option that you prefer",
 		]
 		open: [
-			"what the nine items of the checklist are: no text names them",
+			"what the nine items of the checklist are: no text names them. Until then answer what the note itself asks",
 			"whether a project takes the names of outside tools and of its own files in this step as they stand: the decision skill with its rules, the pugh engine, the facet engine",
 		]
 	}]
@@ -31,9 +31,9 @@ uses: {
 			says:   "One record per spike: claim, prediction, refutation, budget, result, the mark or veto it changed"
 			labels: [
 				{name: "Claim", says: "a mark, or \"this can be built and does X\""},
-				{name: "Prediction", says: "what we expect to see"},
+				{name: "Prediction", says: "what we observe if it is true, with a number where possible"},
 				{name: "Refutation", says: "the result that refutes the claim"},
-				{name: "Budget", says: "the tokens that the spike may cost", short: true},
+				{name: "Budget", says: "the most tokens and time it may cost", short: true},
 				{name: "Result", says: "survived, refuted, or no answer within the budget", short: true, one_of: ["survived", "refuted", "no answer"]},
 				{name: "Changed", says: "the mark or veto it changed", short: true, none: true},
 			]
@@ -43,6 +43,11 @@ uses: {
 			{name: "Assumptions", says: "RAID assumptions confirmed or refuted"},
 			{name: "Learned", says: "What the spike taught about the technology"},
 		]
+		person: [
+			"a call that rests on a weight: a weight is a value, and no spike tests it",
+			"the budget of the spikes",
+			"a choice that is still close with nothing cheap left to test: you decide, with a tripwire",
+		]
 		skip: ["Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why."]
 	}]
 	"5.3": holds: [{
@@ -50,9 +55,11 @@ uses: {
 		sections: [
 			{name: "The declared winner", says: "its line through the box"},
 			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason"},
-			{name: "Findings", says: "Findings for chapters 3 and 4"},
+			{name: "Findings", says: "Findings for chapters 3 and 4: (each flagged to the person); (each recorded in the RAID register, by its ID), or that there is none"},
+			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line, or that none would"},
 		]
-		open: ["of which type a finding for chapters 3 and 4 is in the RAID register"]
+		register: [{prefix: "I", says: "each finding for chapters 3 and 4", optional: true}]
+		open: ["of which type a finding for chapters 3 and 4 is in the RAID register. Until then an issue"]
 	}]
 	"5.4": holds: [{
 		in: "ch5/decision-records/"
@@ -65,14 +72,15 @@ uses: {
 				{name: "Evidence", says: "the evidence: spikes, prior art"},
 				{name: "Consequences", says: "what the choice binds from now on"},
 				{name: "Back-check", says: "where the chosen option has a published ancestor: what the original does better, what cost it paid that we have not, what it learned", none: true},
-				{name: "Tripwire", says: "for a high one, the tripwire and the fallback", none: true},
+				{name: "Tripwire", says: "for a high one, the tripwire and the fallback; none for any other", none: true},
 			]
 		}
-		register: [{prefix: "DEC", says: "each decision"}]
+		register: [{prefix: "DEC", says: "each decision", high: true}]
+		person: ["the rating of each decision: impact if it proves wrong, and how likely that is"]
 		skip: ["When no row of the winner's line had more than one option."]
 		open: [
 			"where the longer fields of a decision stand: the table of the RAID register has no columns for the rejected options, the evidence, the consequences and the back-check. Until then they stand here, below the ID of the entry",
-			"whether you rate each decision, or the agent does",
+			"which rating is a high one. Until then an impact of 4 or 5",
 		]
 	}]
 	"5.5": holds: [{
@@ -93,7 +101,8 @@ uses: {
 		sections: [
 			{name: "Allocation", says: "The allocation (DMM) and the element DSM, derived"},
 			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses"},
-			{name: "Numbers", says: "The numbers per element, with each move and its driver"},
+			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements)"},
+			{name: "Numbers", says: "The numbers per element, with each move and its driver: (the types crossing its edge); (whether each side runs without the other); (its size against one agent's budget)"},
 			{name: "Checked by", says: "the fresh agent that checked the decision DSM"},
 		]
 		names: [{prefix: "FN", from: "ch4/function-structure/"}]
@@ -104,8 +113,8 @@ uses: {
 		in: "ch5/allocation-and-fit/"
 		sections: [
 			{name: "The trace", says: "every requirement reached, through functions or design rules", short: true},
-			{name: "Budgets", says: "Budgets per element"},
-			{name: "The walk", says: "each scenario with its verdict and its carrying decision"},
+			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement)"},
+			{name: "The walk", says: "each scenario with its verdict and its carrying decision: (the worst damage first); (addressed: the path is the evidence, and the decision where one carries it); (at risk: the hinge and the tradeoff, and a RAID risk); (unaddressed: a RAID issue)"},
 			{name: "Risks and issues", says: "RAID risks and issues"},
 			{name: "Fitness tests", says: "Fitness test candidates"},
 			{name: "Walked by", says: "the fresh agent that walked the scenarios and did not build the structure"},

@@ -280,7 +280,7 @@ uses: {
 	}
 	"5.6": #Step & {
 		name:   "Allocation and fit"
-		inputs: ["5.0", "5.5", "5.4"]
+		inputs: ["5.0", "5.5", "5.4", "3.2", "3.3"]
 		owns:   ["ch5/allocation-and-fit/"]
 		model: {
 			suppliers: [

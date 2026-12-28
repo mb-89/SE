@@ -414,6 +414,8 @@ type HoldEntry struct {
 
 	Optional bool `json:"optional,omitzero"`
 
+	High bool `json:"high,omitzero"`
+
 	None bool `json:"none,omitzero"`
 }
 

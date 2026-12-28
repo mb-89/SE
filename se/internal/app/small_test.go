@@ -667,6 +667,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if err := tree.Seed("docs/raid.md", []byte(outputs.Register)); err != nil {
 		t.Fatal(err)
 	}
+	var decides []string // the steps that wait for the person
 	for i, s := range model {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
@@ -709,6 +710,10 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		says := ""
 		if slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Person) > 0 }) { // the person decides here, in their own terminal
 			says = "yes\n"
+			decides = append(decides, s.ID)
+			if _, out, _ := run(x, "", s.ID); strings.Contains(out, "committed") || !strings.Contains(out, s.ID+" waits") {
+				t.Errorf("se %s without the word of the person: %q", s.ID, out)
+			}
 		}
 		if code, out, errs := run(x, says, s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
@@ -723,6 +728,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
 		t.Errorf("at the end: %d %q", code, out)
+	}
+	for _, id := range []string{"4.1", "4.2", "4.4", "5.1", "5.2", "5.4", "5.5"} {
+		if !slices.Contains(decides, id) {
+			t.Errorf("%s does not wait for the person: %v", id, decides)
+		}
 	}
 }
 

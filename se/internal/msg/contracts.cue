@@ -246,6 +246,7 @@ package msg
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	says:   #Text        @go(,type=string)
 	optional?: bool // the output may name none
+	high?: bool // one with an impact of 4 or 5 has a tripwire and a fallback
 	none?: bool // a line "none" says that there is none
 }
 

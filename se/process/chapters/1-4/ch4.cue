@@ -114,14 +114,13 @@ uses: {
 	}
 	"4.3": #Step & {
 		name:   "Option search"
-		inputs: ["4.1", "4.2"]
+		inputs: ["4.1", "4.2", "1.2", "3.2", "3.3"]
 		owns:   ["ch4/option-search/"]
 		model: {
 			suppliers: [
 				"4.1: clusters and typed flows",
 				"4.2: criteria and knock-outs",
 				"The outside world: papers, products, open repositories, catalogs",
-				"Old systems: quack, kern, old SE",
 				"The person: options they know",
 			]
 			inputs: [
@@ -158,7 +157,7 @@ uses: {
 			]
 			enablers: [
 				"Method cards for the seven finders (quack v3 has them)",
-				"Web search and researcher workers: as many in parallel as the configuration allows (C3 allows one today)",
+				"Web search and researcher workers: as many in parallel as the configuration allows",
 				"Validators: each option has a source and flow types; each coverage cell has a count or a reason",
 				"The person, for options they know",
 			]
@@ -172,7 +171,7 @@ uses: {
 	}
 	"4.4": #Step & {
 		name:   "Morphological box"
-		inputs: ["4.1", "4.3", "3.2", "3.3"]
+		inputs: ["4.1", "4.3", "1.2", "3.2", "3.3"]
 		owns:   ["ch4/morphological-box/"]
 		model: {
 			suppliers: [

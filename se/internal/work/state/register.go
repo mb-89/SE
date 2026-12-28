@@ -43,6 +43,9 @@ func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 		}
 		for _, id := range ids {
 			out = append(out, entryFaults(h.In, id, rows)...)
+			if row, ok := rows[id]; ok && r.High && (row[4] == "4" || row[4] == "5") && (row[5] == "" || row[6] == "") {
+				out = append(out, fmt.Sprintf("%s in %s has an impact of %s, and no tripwire or no fallback: se raid change %s --tripwire \"<sign>\" --fallback \"<plan>\"", id, registerPath, row[4], id))
+			}
 		}
 	}
 	return out, nil
