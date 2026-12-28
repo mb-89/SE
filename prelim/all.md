@@ -140,6 +140,16 @@ You see: a warning in the status bar while a measurement is missing, with the to
 
 To take it out: `git revert -m 1 ecf19f815`. Git takes it out with no clash. No test ran after that.
 
+### PUSH1: a push goes to your own branch
+
+You see: "se push" puts your work on your own branch at the remote. It goes into the main branch only when you name that one: "se push --into main".
+
+- **Chosen: a push goes to the branch you are on.** The other way: straight into the main branch. Why: the work of a trial landed there and nobody had asked for it.
+- **Chosen: the checks look at the work as it would be after a merge.** The other way: at the branch alone. Why: a fault that only the merge makes shows early.
+- **Chosen: a setting can name another branch where work lands.** The other way: always the main one. Why: a longer piece of work can have a branch that several people share.
+
+To take it out: `git revert -m 1 2fbbd14eb`. Git takes it out with no clash. No test ran after that.
+
 ## Tests
 
 All on Linux, with the real agent out of reach. None is on Windows.
