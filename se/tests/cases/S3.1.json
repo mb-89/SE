@@ -423,9 +423,9 @@
    "Q5.v"
   ],
   "claims": [
-   "S3.1.r4: never the agent: an agent's se config set is refused",
-   "S3.1.r4: the remedy is the command for the person; no setting changes",
-   "F12.v: an agent's request to change a setting is refused",
+   "S3.1.r4: an agent's se config set of a setting that opens a way into the outside world is refused; every other setting it changes (F11.d)",
+   "S3.1.r4: the remedy is the command that asks the person; no setting changes",
+   "F12.v: an agent's request to change such a setting is refused",
    "Q5.v: the refusal names its cause and a remedy",
    "S3.1.r4: the agent's call reaches se as the harness sends it: through the shell door, which rewrites it to carry the chat ID (CR-11 K3); there is no other route"
   ],
@@ -447,15 +447,15 @@
    }
   ],
   "run": {
-   "cmd": "se config set rule.chk-035.level warning",
+   "cmd": "se config set guard.git.force-push off --reason spike",
    "by": "agent"
   },
   "want": {
    "exit": 2,
    "stderr_contains": [
-    "only the person changes settings"
+    "only the person makes this setting weaker"
    ],
-   "remedy": "/se-config set rule.chk-035.level warning",
+   "remedy": "se cfg set guard.git.force-push off",
    "unchanged": [
     ".se/op.log",
     "{hub}/findings/checks"

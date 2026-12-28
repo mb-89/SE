@@ -58,7 +58,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 | `benchmark/history` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `benchmark/run` | request | request → answer | benchmark | agent, shell | 3 | 0 |
 | `cfg/get` | request | request → settings | settings | agent, pages, shell | 2 | 0 |
-| `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 7 | 3 |
+| `cfg/set` | request (act) | request → settings | settings | agent, pages, shell | 8 | 3 |
+| `cfg/undo` | request | request → answer | settings | agent, shell | 1 | 1 |
 | `checks/run` | request | request → item | checks | shell | 1 | 1 |
 | `checks/verdict` | request | request → verdict | checks | process, work | 1 | 1 |
 | `clock/minute` | value | state | clock | checks, work | 1 | 0 |
@@ -128,7 +129,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
 
 ## Contract tests per instance
 
-### agent (Agent binding): 118 tests
+### agent (Agent binding): 145 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -157,9 +158,14 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a guard off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a component off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the deadline": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Takes the answer of example "a project setting from an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a wall towards the outside, from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
+- `cfg/undo`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the last change of an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no change to take back": its cause, expectation and remedy reach the output unchanged (Q5)
 - `doc/create`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "an agent creates the transport matrix": the fake responder gives it; the caller does not fail
@@ -314,7 +320,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Reads example "se status" (MSG1 `Expects`)
   - Refuses a newer major version: the example message with v: 2; a refusal with Q5
 
-### pages (Pages): 115 tests
+### pages (Pages): 132 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -334,7 +340,8 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a guard off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a component off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the deadline": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Takes the answer of example "a project setting from an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a wall towards the outside, from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
 - `findings/checks`
@@ -485,7 +492,7 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Sends proof for an act: an ask that meets act carries proof (page button)
   - Takes the answer of example "work on F12": the fake responder gives it; the caller does not fail
 
-### shell (Command line): 98 tests
+### shell (Command line): 125 tests
 
 - `benchmark/advice`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
@@ -507,7 +514,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "every key": the fake responder gives it; the caller does not fail
 - `cfg/renew`
   - Sends within assume: the kit checks every ask the instance sends against assume
-  - Sends proof for an act: an ask that meets act carries proof (shell prompt, typed command)
   - Takes the answer of example "no old key": the fake responder gives it; the caller does not fail
 - `cfg/set`
   - Sends within assume: the kit checks every ask the instance sends against assume
@@ -519,9 +525,14 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Takes the answer of example "a guard off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "a component off for the project": the fake responder gives it; the caller does not fail
   - Takes the answer of example "the deadline": the fake responder gives it; the caller does not fail
-  - Passes on the refusal of error case "project scope from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
+  - Takes the answer of example "a project setting from an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "a wall towards the outside, from an agent": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "two matches without --batch": its cause, expectation and remedy reach the output unchanged (Q5)
   - Passes on the refusal of error case "a chat setting from the shell": its cause, expectation and remedy reach the output unchanged (Q5)
+- `cfg/undo`
+  - Sends within assume: the kit checks every ask the instance sends against assume
+  - Takes the answer of example "the last change of an agent": the fake responder gives it; the caller does not fail
+  - Passes on the refusal of error case "no change to take back": its cause, expectation and remedy reach the output unchanged (Q5)
 - `checks/run`
   - Sends within assume: the kit checks every ask the instance sends against assume
   - Takes the answer of example "a link to a file that is not there": the fake responder gives it; the caller does not fail
@@ -1166,7 +1177,6 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `cfg/renew`
   - Answers example "no old key": the answer meets guarantee and the example; the calls are the scripted ones, in order
-  - Refuses an agent (F64): example "no old key" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg renew`. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `cfg/set`
   - Answers example "a chat setting": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
@@ -1176,14 +1186,16 @@ Choices between code that the contracts make (DEC-U34). No person reviews them.
   - Answers example "a guard off for the project": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
   - Answers example "a component off for the project": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
   - Answers example "the deadline": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
-  - Refuses error case "project scope from an agent": a refusal with Q5 that meets the case. Nothing is written
+  - Answers example "a project setting from an agent": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
+  - Refuses error case "a wall towards the outside, from an agent": a refusal with Q5 that meets the case. Nothing is written
   - Refuses error case "two matches without --batch": a refusal with Q5 that meets the case. Nothing is written
   - Refuses error case "a chat setting from the shell": a refusal with Q5 that meets the case. Nothing is written
-  - Refuses an agent (F64): example "a project setting from the shell" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
+  - Refuses an agent (F64): example "twelve chat settings in a batch" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
   - Refuses an agent (F64): example "every guard off for the chat" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
-  - Refuses an agent (F64): example "a guard off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
-  - Refuses an agent (F64): example "a component off for the project" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
-  - Refuses an agent (F64): example "the deadline" with actor agent and no proof. It gives a refusal with Q5. Its remedy names `se cfg set`. Nothing is written
+  - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
+- `cfg/undo`
+  - Answers example "the last change of an agent": the answer meets guarantee and the example; the calls are the scripted ones, in order; writes settings/effective
+  - Refuses error case "no change to take back": a refusal with Q5 that meets the case. Nothing is written
   - Refuses a newer major version: the first example's ask with v: 2; a refusal with Q5 (MSG1 G2)
 - `files/changed`
   - Reads the default: no writer answers; the reader gets the default, marked not provided, and does not fail
