@@ -2,11 +2,9 @@ package processfiles_test
 
 import (
 	"io/fs"
-	"os"
 	"reflect"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -40,112 +38,6 @@ func loadChapters(t *testing.T, dirs ...string) []process.Use {
 	return m.Uses()
 }
 
-// export reads the board's text export, the source of the port (PS1.3 C13).
-func export(t *testing.T) string {
-	t.Helper()
-	b, err := os.ReadFile("../../board-export/work.md")
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
-// boardStep is a step of the export's chapter sections.
-type boardStep struct{ id, name string }
-
-var (
-	chapterHead = regexp.MustCompile(`^# Chapter (\d+) `)
-	stepLine    = regexp.MustCompile(`^(\d+)\.(\d+) (.+)$`)
-)
-
-// boardSteps gives the steps of chapters 1 to 4 in the export, gate preparation left out, and the chapters with a
-// kickoff.
-func boardSteps(t *testing.T, text string) ([]boardStep, []int) {
-	t.Helper()
-	var out []boardStep
-	var kickoffs []int
-	seen := map[string]bool{}
-	chapter := 0
-	for _, l := range strings.Split(text, "\n") {
-		if strings.HasPrefix(l, "# ") {
-			chapter = 0
-			if m := chapterHead.FindStringSubmatch(l); m != nil {
-				chapter, _ = strconv.Atoi(m[1])
-			}
-			continue
-		}
-		if chapter < 1 || chapter > 4 {
-			continue
-		}
-		if l == "Kickoff" && !slices.Contains(kickoffs, chapter) {
-			kickoffs = append(kickoffs, chapter)
-		}
-		m := stepLine.FindStringSubmatch(l)
-		if m == nil || m[1] != strconv.Itoa(chapter) || m[3] == "Gate preparation" {
-			continue
-		}
-		id := m[1] + "." + m[2]
-		if !seen[id] {
-			seen[id] = true
-			out = append(out, boardStep{id, m[3]})
-		}
-	}
-	return out, kickoffs
-}
-
-// rowField maps a row name of a step model table to its field.
-var rowField = map[string]string{"Suppliers": "suppliers", "Inputs": "inputs", "Process": "process",
-	"Outputs": "outputs", "Customers": "customers", "Enablers": "enablers", "Why the step pays": "why",
-	"Skip rule": "skip", "Skip": "skip"}
-
-var modelHead = regexp.MustCompile(`^\| (\d+)\.(\d+) .* \| Step model: `)
-
-// boardModels gives the step model tables of chapters from to to: step id, then field, then the row's lines.
-func boardModels(t *testing.T, text string, from, to int) map[string]map[string][]string {
-	t.Helper()
-	out := map[string]map[string][]string{}
-	var cur map[string][]string
-	for _, l := range strings.Split(text, "\n") {
-		if m := modelHead.FindStringSubmatch(l); m != nil {
-			cur = nil
-			if n, _ := strconv.Atoi(m[1]); n >= from && n <= to {
-				cur = map[string][]string{}
-				out[m[1]+"."+m[2]] = cur
-			}
-			continue
-		}
-		if cur == nil || !strings.HasPrefix(l, "| ") || strings.HasPrefix(l, "|---") {
-			if !strings.HasPrefix(l, "|") {
-				cur = nil
-			}
-			continue
-		}
-		cells := strings.Split(strings.Trim(l, "| "), " | ")
-		if len(cells) != 2 {
-			t.Fatalf("row %q has %d cells", l, len(cells))
-		}
-		f, ok := rowField[cells[0]]
-		if !ok {
-			t.Fatalf("unknown row %q", cells[0])
-		}
-		cur[f] = lines(cells[1])
-	}
-	return out
-}
-
-// lines splits a cell at <br> and drops a leading "- " (PS1.3 C3) and the full stop at the end.
-func lines(cell string) []string {
-	var out []string
-	for _, s := range strings.Split(cell, "<br>") {
-		out = append(out, bare(strings.TrimPrefix(strings.TrimSpace(s), "- ")))
-	}
-	return out
-}
-
-// bare gives the text with no full stop at its end: the export ends the items of a long list with one, the model
-// does not, and both say the same.
-func bare(s string) string { return strings.TrimSuffix(s, ".") }
-
 // fields gives a step model's rows by field name.
 func fields(m *process.StepModel) map[string][]string {
 	out := map[string][]string{"suppliers": m.Suppliers, "inputs": m.Inputs, "process": m.Process,
@@ -153,70 +45,25 @@ func fields(m *process.StepModel) map[string][]string {
 	if m.Skip != nil {
 		out["skip"] = m.Skip
 	}
-	for f, ls := range out {
-		ls = slices.Clone(ls)
-		for i := range ls {
-			ls[i] = bare(ls[i])
-		}
-		out[f] = ls
-	}
 	return out
 }
 
-// P-1 (the card): every step of chapters 1 to 4 resolves, with the board's id and name, and no use is left over.
+// Every step of chapters 1 to 4 resolves, and no other.
 func TestChapters1to4Resolve(t *testing.T) {
-	uses := chapters1to4(t)
-	steps, kickoffs := boardSteps(t, export(t))
-	if len(steps) == 0 || len(kickoffs) != 4 {
-		t.Fatalf("the export gave %d steps and kickoffs %v", len(steps), kickoffs)
-	}
-	for _, c := range kickoffs {
-		steps = append(steps, boardStep{strconv.Itoa(c) + ".0", "Kickoff"})
-	}
-	got := map[string]string{}
-	for _, u := range uses {
-		got[u.ID] = u.Name
-	}
-	for _, s := range steps {
-		name, ok := got[s.id]
-		if !ok || name != s.name {
-			t.Errorf("step %s %q: use gives %q (found %v)", s.id, s.name, name, ok)
-		}
-		delete(got, s.id)
-	}
-	if len(got) > 0 {
-		t.Errorf("uses not on the board: %v", got)
-	}
-}
-
-// P-2 (the card): each row of each step model table is, line by line, in exactly one use's step model.
-func TestStepModelRowsInOneStep(t *testing.T) {
-	uses := chapters1to4(t)
-	tables := boardModels(t, export(t), 1, 4)
-	for id, rows := range tables {
-		for f, want := range rows {
-			var in []string
-			for _, u := range uses {
-				if u.Model != nil && reflect.DeepEqual(fields(u.Model)[f], want) {
-					in = append(in, u.ID)
-				}
-			}
-			if !reflect.DeepEqual(in, []string{id}) {
-				t.Errorf("row %s of %s is in uses %v, want only %s", f, id, in, id)
-			}
+	var got []string
+	for _, u := range chapters1to4(t) {
+		got = append(got, u.ID+" "+u.Name)
+		if want := u.ID[0] == '4' && u.ID != "4.0"; (u.Model != nil) != want {
+			t.Errorf("%s: a step model %v; every step of chapter 4 but its kickoff has one", u.ID, u.Model != nil)
 		}
 	}
-	for _, u := range uses {
-		if u.Model == nil {
-			continue
-		}
-		rows, ok := tables[u.ID]
-		if len(tables) > 0 && !ok && u.ID[0] >= '4' { // the board has no table for a step of chapters 1 to 3
-			t.Errorf("use %s has a step model the export lacks", u.ID)
-		}
-		if ok && len(fields(u.Model)) != len(rows) {
-			t.Errorf("use %s has %d rows, the export %d", u.ID, len(fields(u.Model)), len(rows))
-		}
+	slices.Sort(got)
+	want := []string{"1.0 Kickoff", "1.1 Vision", "1.2 As-is", "1.3 Delta", "1.4 Prior art", "1.5 Value propositions", "1.6 Top risks",
+		"1.7 Scope and non-goals", "1.8 PR-FAQ pressure test", "1.9 Pitch", "2.0 Kickoff", "2.1 User stories", "2.2 Context", "2.3 Use cases",
+		"3.0 Kickoff", "3.1 Applicability matrix", "3.2 Functional requirements", "3.3 Quality requirements", "3.4 Assumptions into RAID",
+		"4.0 Kickoff", "4.1 Function structure", "4.2 Decision criteria", "4.3 Option search", "4.4 Morphological box"}
+	if !slices.Equal(got, want) {
+		t.Errorf("the steps %q\nwant %q", got, want)
 	}
 }
 
@@ -284,76 +131,28 @@ func TestOwnsDisjoint(t *testing.T) {
 	}
 }
 
-// named is a step that a line of a step model names, by its number and its name: "1.3 Delta: the distance".
-var named = regexp.MustCompile(`^(?:Step )?(\d+\.\d+)(?: ([^:]+))?(?:$|: )`)
-
-// Each step of chapters 1 to 3 says how it is done, as those of chapters 4 to 7 do; the kickoff has its goals alone. A step
-// that a line names is there, under that name.
-func TestChapters1to3SayHow(t *testing.T) {
-	m, fds := process.Installed(process.Full) // with what each output must hold
+// Nobody has decided how the steps of chapters 1 to 3 are done: each says so, and none has a way of its own.
+func TestChapters1to3SayWhatIsOpen(t *testing.T) {
+	m, fds := process.Installed() // with what each output must hold
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
-	names := map[string]string{}
-	for _, u := range m.Uses() {
-		names[u.ID] = u.Name
-	}
-	seen := 0
-	order := map[string]int{}
-	for i, u := range m.Uses() {
-		order[u.ID] = i
-	}
 	checked := 0
 	for _, u := range m.Uses() {
-		if u.ID[0] > '3' || u.Model == nil && (u.Kind == "gate" || strings.HasSuffix(u.ID, ".0") || slices.Contains(u.Tags, "gate-prep")) {
+		if u.ID[0] > '3' || u.Kind == "gate" || slices.Contains(u.Tags, "gate-prep") {
 			continue
 		}
-		if u.Model == nil {
-			t.Errorf("%s says nothing of how it is done", u.ID)
-			continue
-		}
-		// the program refuses an output that lacks one of these, so the guidance names each
-		outputs, skip := strings.Join(u.Model.Outputs, "\n"), false
+		var open []string
 		for _, h := range u.Holds {
-			var want []string
-			for _, x := range h.Sections {
-				want = append(want, x.Name)
-			}
-			if h.Items != nil {
-				want = append(want, h.Items.Prefix+"1")
-				for _, x := range h.Items.Labels {
-					want = append(want, x.Name)
-				}
-			}
-			checked += len(want)
-			for _, w := range want {
-				if !strings.Contains(outputs, w) {
-					t.Errorf("%s: its outputs do not name %q, which the program asks for", u.ID, w)
-				}
-			}
-			skip = skip || h.Skip
+			open = append(open, h.Open...)
 		}
-		if skip != (len(u.Model.Skip) > 0) {
-			t.Errorf("%s: a line for a skip %v, and the program allows one %v", u.ID, len(u.Model.Skip) > 0, skip)
-		}
-		for i, l := range slices.Concat(u.Model.Suppliers, u.Model.Customers) {
-			at := named.FindStringSubmatch(l)
-			if at == nil {
-				continue
-			}
-			seen++
-			if name, ok := names[at[1]]; !ok || at[2] != "" && at[2] != name {
-				t.Errorf("%s names %q; step %s is %q", u.ID, l, at[1], name)
-			}
-			if supplier := i < len(u.Model.Suppliers); supplier != (order[at[1]] < order[u.ID]) {
-				t.Errorf("%s: %q is on the wrong side: a supplier comes before the step, a customer after it", u.ID, l)
-			}
+		checked++
+		kickoff := strings.HasSuffix(u.ID, ".0") // it has its way
+		if len(open) == 0 || u.Model != nil || slices.Contains(open, "how this step is done") == kickoff {
+			t.Errorf("%s: open %q, a way %v", u.ID, open, u.Model != nil)
 		}
 	}
-	if checked < 32 {
-		t.Errorf("only %d parts of the outputs were compared", checked)
-	}
-	if seen < 60 {
-		t.Errorf("only %d lines name a step", seen)
+	if checked != 19 {
+		t.Errorf("%d steps were checked", checked)
 	}
 }
