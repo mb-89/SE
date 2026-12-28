@@ -40,7 +40,7 @@ Outcome: no project has to move its documents to use the installed process.
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes | | "A project names where an output stands." |
-| O2 | Which checks show it is done? | yes | | `TestEveryOutputCanMove`, `TestOutputsStandWhereTheProjectSays`, `TestTheStepsFollowThePlaces` (F31.b). |
+| O2 | Which checks show it is done? | yes | | `TestEveryOutputCanMove`, `TestAPlaceThatCannotBe`, `TestOutputsStandWhereTheProjectSays`, `TestTheStepsFollowThePlaces` (F31.b). |
 | O3 | Do the run flags follow the criteria? | yes | | Not trivial: a wrong place could hide a finished step. |
 
 ## Design
