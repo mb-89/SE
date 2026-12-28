@@ -25,6 +25,7 @@ uses: {
 		name:   "Usage in the stories"
 		inputs: ["6.0", "5.5"]
 		owns:   ["ch6/usage-in-the-stories/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"Chapter 2: the stories and use cases (`stories/`, `use-cases/`).",
@@ -281,6 +282,7 @@ uses: {
 		name:   "Work plan"
 		inputs: ["6.0", "6.4", "6.3", "6.6"]
 		owns:   ["ch6/work-plan/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"6.4: the packages",

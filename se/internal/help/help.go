@@ -27,7 +27,7 @@ const (
 type Entry struct {
 	Element string
 	Topic   string
-	Kind    string // command, parameter, guard, error, term, topic or rule
+	Kind    string // command, parameter, guard, error, term, topic, rule or method
 	Text    string
 	See     []string
 	Places  map[string]string // a command's places
@@ -124,6 +124,7 @@ func Ask(p sio.HubPort, ts *templates.Set, ask msg.Message) ([]msg.Message, erro
 		return nil, err
 	}
 	es = append(es, TemplateEntries(ts)...)
+	es = append(es, MethodEntries()...)
 	sv, err := p.Read(SettingsName)
 	if err != nil {
 		return nil, err

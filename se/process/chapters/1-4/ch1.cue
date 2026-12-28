@@ -20,6 +20,7 @@ uses: {
 		name:   "Vision"
 		inputs: ["1.0"]
 		owns:   ["ch1/vision/"]
+		tags: {"methods": true, "ideality": true, "asks": true}
 		model: {
 			suppliers: [
 				"1.0: the goals of the chapter",
@@ -34,7 +35,7 @@ uses: {
 				"2. Write the world as it is once this exists: who does what in another way.",
 				"3. Name the goals. Name the two that conflict, and write the ruling: which one wins, and what a gain in it may cost.",
 				"4. Write the bet: what must be true for this to pay off, and where it does not. Name the result that would show that it failed.",
-				"5. Ask the person wherever you would guess. The vision is theirs.", // not on the board
+				"5. Ask the person wherever you would guess. The vision is theirs. When nobody answers, go on with a proposal that is marked.", // not on the board
 			]
 			outputs: [
 				"Vision: what is different, for whom",
@@ -47,7 +48,7 @@ uses: {
 				"4.2 Decision criteria: the goal system",
 			]
 			enablers: [
-				"Method card: Function analysis and ideality. The ideal result does the job with no system at all.",
+				"Method: function analysis and ideality",
 				"The person: the vision and the ruling",
 			]
 			why: [
@@ -59,6 +60,7 @@ uses: {
 		name:   "As-is"
 		inputs: ["1.1"]
 		owns:   ["ch1/as-is/"]
+		tags: {"methods": true, "rca": true, "ideality": true, "asks": true}
 		model: {
 			suppliers: [
 				"1.1: the vision, and the people it names",
@@ -84,8 +86,8 @@ uses: {
 				"5.1 Pugh matrix: what exists today is the datum",
 			]
 			enablers: [
-				"Method card: RCA on an A3 (5-Whys, Ishikawa diagram)",
-				"Method card: Function analysis and ideality",
+				"Method: RCA on an A3",
+				"Method: function analysis and ideality",
 				"The person: how it is today",
 			]
 			why: [
@@ -98,6 +100,7 @@ uses: {
 		name:   "Delta"
 		inputs: ["1.2"]
 		owns:   ["ch1/delta/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"1.2: today and its root causes",
@@ -133,6 +136,7 @@ uses: {
 		name:   "Prior art"
 		inputs: ["1.3"]
 		owns:   ["ch1/prior-art/"]
+		tags: {"methods": true, "prior-art": true}
 		model: {
 			suppliers: [
 				"1.3: the gap claim",
@@ -162,8 +166,7 @@ uses: {
 			]
 			enablers: [
 				"Web search",
-				"Rule: prior art before solutions",
-				"Rule: old systems are input, not answers",
+				"Method: prior art before solutions",
 			]
 			why: [
 				"A step that frames a solution starts from a live scan of what exists, our old systems included.",
@@ -177,6 +180,7 @@ uses: {
 		name:   "Value propositions"
 		inputs: ["1.4"]
 		owns:   ["ch1/value-propositions/"]
+		tags: {"methods": true, "kano": true, "asks": true}
 		model: {
 			suppliers: [
 				"1.4: what exists, and what we take over",
@@ -205,7 +209,7 @@ uses: {
 				"Each gate after it: met by which step, or not met",
 			]
 			enablers: [
-				"Method card: Kano",
+				"Method: Kano",
 				"The person: which values count",
 			]
 			why: [
@@ -217,6 +221,7 @@ uses: {
 		name:   "Top risks"
 		inputs: ["1.5"]
 		owns:   ["ch1/top-risks/"]
+		tags: {"methods": true, "fmea": true, "asks": true}
 		model: {
 			suppliers: [
 				"1.5: the values and their measures",
@@ -244,7 +249,7 @@ uses: {
 				"The retro: the risks that came true",
 			]
 			enablers: [
-				"Method card: FMEA (occurrence, severity, detection)",
+				"Method: FMEA",
 				"The RAID register, with its own scales",
 				"The person: what they accept",
 			]
@@ -257,6 +262,7 @@ uses: {
 		name:   "Scope and non-goals"
 		inputs: ["1.6"]
 		owns:   ["ch1/scope-and-non-goals/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"1.6: the risks",
@@ -295,6 +301,7 @@ uses: {
 		name:   "PR-FAQ pressure test"
 		inputs: ["1.7"]
 		owns:   ["ch1/pr-faq-pressure-test/"]
+		tags: {"methods": true, "goldfish": true, "asks": true}
 		model: {
 			suppliers: [
 				"1.7: scope and non-goals",
@@ -319,7 +326,7 @@ uses: {
 				"Gate 1: red team and steelman",
 			]
 			enablers: [
-				"Method card: Elephant-goldfish. A fresh reader who sees only the text asks the hard questions.",
+				"Method: elephant-goldfish. The fresh reader asks the hard questions.",
 				"The person",
 			]
 			why: [
@@ -334,6 +341,7 @@ uses: {
 		name:   "Pitch"
 		inputs: ["1.8"]
 		owns:   ["ch1/pitch/"]
+		tags: {"methods": true, "goldfish": true, "asks": true}
 		model: {
 			suppliers: [
 				"1.8: the answers that held",
@@ -357,7 +365,7 @@ uses: {
 				"Each fresh agent that starts a chapter",
 			]
 			enablers: [
-				"Method card: Elephant-goldfish",
+				"Method: elephant-goldfish",
 				"The person: does it say what they mean?",
 			]
 			why: [

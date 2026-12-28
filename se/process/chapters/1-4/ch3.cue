@@ -22,6 +22,7 @@ uses: {
 		name:   "Applicability matrix"
 		inputs: ["3.0"]
 		owns:   ["ch3/applicability-matrix/"]
+		tags: {"methods": true, "applicability": true, "fmea": true}
 		model: {
 			suppliers: [
 				"3.0: the goals of the chapter",
@@ -49,9 +50,9 @@ uses: {
 				"Gate 3: each marked cell has a requirement, and each requirement's cell is marked",
 			]
 			enablers: [
-				"Method card: Applicability matrix",
+				"Method: applicability matrix",
 				"The list of qualities (ISO/IEC 25010)",
-				"Method card: FMEA, for misuse",
+				"Method: FMEA, for misuse",
 			]
 			why: [
 				"Each phase and each quality is checked for gaps. A marked cell with no requirement is one.",
@@ -65,6 +66,7 @@ uses: {
 		name:   "Functional requirements"
 		inputs: ["3.1"]
 		owns:   ["ch3/functional-requirements/"]
+		tags: {"methods": true, "requirement-template": true, "asks": true}
 		model: {
 			suppliers: [
 				"3.1: the marked cells",
@@ -100,8 +102,8 @@ uses: {
 				"7.3 Output and merge: the result of each",
 			]
 			enablers: [
-				"Requirement template: EARS, SOPHIST MASTeR, INCOSE",
-				"Checklist of IEEE 29148: necessary, unambiguous, singular, feasible, verifiable, traceable",
+				"Method: requirement template",
+				"Method: IEEE 29148 checklist",
 				"The person: one example for each requirement",
 			]
 			why: [
@@ -113,6 +115,7 @@ uses: {
 		name:   "Quality requirements"
 		inputs: ["3.2"]
 		owns:   ["ch3/quality-requirements/"]
+		tags: {"methods": true, "quality-methods": true, "asks": true}
 		model: {
 			suppliers: [
 				"3.2: the functions",
@@ -139,9 +142,9 @@ uses: {
 				"6.5 Package verification: the scenario becomes a test",
 			]
 			enablers: [
-				"Method card: Quality-attribute scenario",
-				"Method card: Utility tree",
-				"Method card: Planguage",
+				"Method: quality-attribute scenario",
+				"Method: utility tree",
+				"Method: Planguage",
 			]
 			why: [
 				"A scenario is testable where a bare quality is not.",
@@ -155,6 +158,7 @@ uses: {
 		name:   "Assumptions into RAID"
 		inputs: ["3.3"]
 		owns:   ["ch3/assumptions-into-raid/"]
+		tags: {"methods": true, "experiment": true, "asks": true}
 		model: {
 			suppliers: [
 				"3.3: the numbers that are guesses",
@@ -183,7 +187,7 @@ uses: {
 			]
 			enablers: [
 				"The RAID register, with its own scales",
-				"Method card: Experiment (claim, prediction, refutation, budget)",
+				"Method: experiment",
 				"The person: what they know to be true",
 			]
 			why: [

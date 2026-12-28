@@ -145,6 +145,7 @@ uses: {
 		name:   "When stuck (optional)"
 		inputs: ["7.0", "7.2", "7.3"]
 		owns:   ["ch7/when-stuck/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"7.2 and 7.3: a package that cannot pass",

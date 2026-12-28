@@ -15,6 +15,7 @@ tags: [gate-prep]
    what became of it. A note that you do not know is no `dropped`: ask the person, or give it the answer `retro`, and it stays open for the
    next retro. A note on a gap in a form (`form <name>: ...`) has that answer by itself. An open question goes to the reviewer: name its
    note in the section Handover. Write no words of the person into a report, a note or a point as theirs: write what you did, as yours.
+   List in the section Handover, for the person, each answer of the chapter that is marked "Provisional", with its other answer.
 6. List each point of an earlier gate for this chapter in a section "Points from earlier chapters": done, dropped or open.
    List there too what is done of the backlog, each with its name and its issue or commit: `gate-5 OP1: done, #12`, or `n-12: done, 3f2a91c`.
    SE shows it at this gate once more, and then no more.

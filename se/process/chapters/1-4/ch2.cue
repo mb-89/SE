@@ -22,6 +22,7 @@ uses: {
 		name:   "User stories"
 		inputs: ["2.0"]
 		owns:   ["ch2/user-stories/"]
+		tags: {"methods": true, "story-shape": true, "asks": true}
 		model: {
 			suppliers: [
 				"2.0: the goals of the chapter",
@@ -52,7 +53,7 @@ uses: {
 				"Each gate: a value is met by a story step",
 			]
 			enablers: [
-				"Method card: Story shape (Cockburn's usage narrative)",
+				"Method: story shape",
 				"The person: their own day",
 			]
 			why: [
@@ -99,6 +100,7 @@ uses: {
 		name:   "Use cases"
 		inputs: ["2.2"]
 		owns:   ["ch2/use-cases/"]
+		tags: {"methods": true, "use-case-shape": true}
 		model: {
 			suppliers: [
 				"2.2: the context",
@@ -124,7 +126,7 @@ uses: {
 				"4.1 Function structure: the order of the flows",
 			]
 			enablers: [
-				"Method card: Use case shape (Cockburn)",
+				"Method: use case shape",
 				"A check by hand: list the story steps and tick each one off", // not on the board
 			]
 			why: [

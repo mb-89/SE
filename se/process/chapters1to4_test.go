@@ -133,11 +133,31 @@ func boardModels(t *testing.T, text string, from, to int) map[string]map[string]
 	return out
 }
 
+// noName are the lines of the board that name a card, a page or a file which another project has not, and what they say here: each name
+// that is left has its text (TestEachMethodHasItsText).
+var noName = map[string]string{
+	`Method card: Function structure (Methods page)`:                                                                      "Method: function structure",
+	`Method cards: Decision model, Prioritization (Methods page)`:                                                         "Methods: decision model, prioritization",
+	`Method cards for the seven finders (quack v3 has them)`:                                                              "The seven finders: the first point above says how each one searches",
+	`Method card: Morphological box (Zwicky; Ritchey's cross-consistency)`:                                                "Method: morphological box",
+	`Method card: Experiment (Methods page)`:                                                                              "Method: experiment",
+	`Spike and tracer bullet (quack v3 has a card)`:                                                                       "Method: spike and tracer bullet",
+	`SE decision skill: the record; quack v3 record-adrs: the back-check`:                                                 "A record names its rejected options and its requirement; a second look goes back from the design to the record",
+	"Tools: decision DSM scoring (`ch5/i2/elements/dl55.py`); flow clustering to propose groups; quack's trace view":      "Tools, where the project has them: scoring of the decisions, and clustering of the flows to propose groups",
+	`Method cards: Scoring a structure, DSM and DMM, Function structure, Clustering a structure, Trace view`:              "Methods: scoring a structure, DSM and DMM, function structure, clustering a structure",
+	`ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks; quack v3 evaluate-architecture`: "ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks",
+	`Quack v3 decompose-structure: the two trace paths (functions, design rules)`:                                         "Two paths of the trace: by the functions, and by the shared rules",
+}
+
 // lines splits a cell at <br> and drops a leading "- " (PS1.3 C3) and the full stop at the end.
 func lines(cell string) []string {
 	var out []string
 	for _, s := range strings.Split(cell, "<br>") {
-		out = append(out, bare(strings.TrimPrefix(strings.TrimSpace(s), "- ")))
+		l := bare(strings.TrimPrefix(strings.TrimSpace(s), "- "))
+		if here, ok := noName[l]; ok {
+			l = here
+		}
+		out = append(out, l)
 	}
 	return out
 }

@@ -21,7 +21,7 @@ uses: {
 		name:   "Function structure"
 		inputs: ["4.0", "2.2", "2.3", "3.2", "3.3", "3.4"]
 		owns:   ["ch4/function-structure/"]
-		tags:   {"function-structure": true}
+		tags:   {"function-structure": true, "methods": true, "asks": true}
 		model: {
 			suppliers: [
 				"Chapter 3: requirements",
@@ -55,7 +55,7 @@ uses: {
 				"Chapter 3: the gaps.",
 			]
 			enablers: [
-				"Method card: Function structure (Methods page).",
+				"Method: function structure.",
 				"Tools: DSM derivation and clustering.",
 				"Validators: flow closure, matching types, output differs from input, every F requirement has a function.",
 				"The person, for the clusters.",
@@ -72,7 +72,7 @@ uses: {
 		name:   "Decision criteria"
 		inputs: ["4.0", "1.1", "1.5", "1.6", "3.2", "3.3", "3.4"]
 		owns:   ["ch4/decision-criteria/"]
-		tags:   {"decision-model": true, prioritization: true}
+		tags:   {"decision-model": true, prioritization: true, "methods": true, "decision": true, "asks": true}
 		model: {
 			suppliers: [
 				"Chapter 1: goal system, value propositions",
@@ -105,7 +105,7 @@ uses: {
 				"5.3 Combination search: what \"better\" means",
 			]
 			enablers: [
-				"Method cards: Decision model, Prioritization (Methods page).",
+				"Methods: decision model, prioritization.",
 				"Comparison tool: asks only the pairs not yet implied (10 to 26 questions for 11 criteria), computes the order, flags cycles.",
 				"The person, for every judgment.",
 			]
@@ -118,7 +118,7 @@ uses: {
 		name:   "Option search"
 		inputs: ["4.1", "4.2"]
 		owns:   ["ch4/option-search/"]
-		tags:   {"option-finders": true}
+		tags:   {"option-finders": true, "asks": true}
 		model: {
 			suppliers: [
 				"4.1: clusters and typed flows.",
@@ -160,7 +160,7 @@ uses: {
 				"Gate 4: coverage shows the search was wide.",
 			]
 			enablers: [
-				"Method cards for the seven finders (quack v3 has them).",
+				"The seven finders: the first point above says how each one searches.",
 				"Web search and researcher workers: as many in parallel as the configuration allows (C3 allows one today).",
 				"Validators: each option has a source and flow types; each coverage cell has a count or a reason.",
 				"The person, for options they know.",
@@ -177,7 +177,7 @@ uses: {
 		name:   "Morphological box"
 		inputs: ["4.1", "4.3", "3.2", "3.3"]
 		owns:   ["ch4/morphological-box/"]
-		tags:   {"morphological-box": true}
+		tags:   {"morphological-box": true, "methods": true, "morphology": true, "asks": true}
 		model: {
 			suppliers: [
 				"4.1: clusters, flows, function DSM",
@@ -215,7 +215,7 @@ uses: {
 				"RAID register.",
 			]
 			enablers: [
-				"Method card: Morphological box (Zwicky; Ritchey's cross-consistency).",
+				"Method: morphological box.",
 				"Tools: fit check by flow type; the list of options no line uses.",
 				"Validators: each row is a cluster, each option has a source, each exclusion a reason, each candidate is a consistent line.",
 				"The person, for the fits types cannot decide and for the lines.",

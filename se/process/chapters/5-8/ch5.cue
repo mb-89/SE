@@ -22,6 +22,7 @@ uses: {
 		name:   "Pugh matrix"
 		inputs: ["5.0", "4.2", "4.4", "4.3"]
 		owns:   ["ch5/pugh-matrix/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"4.2: criteria and weights.",
@@ -80,6 +81,7 @@ uses: {
 		name:   "Spikes (optional)"
 		inputs: ["5.0", "5.1", "4.4"]
 		owns:   ["ch5/spikes/"]
+		tags: {"methods": true, "experiment": true, "spike": true, "asks": true}
 		model: {
 			suppliers: [
 				"5.1: the sensitivity report, the marks with their reasons, the feasibility doubts.",
@@ -114,8 +116,8 @@ uses: {
 				"Chapter 7, the package's design input: what the spike taught, not its code.",
 			]
 			enablers: [
-				"Method card: Experiment (Methods page).",
-				"Spike and tracer bullet (quack v3 has a card).",
+				"Method: experiment.",
+				"Method: spike and tracer bullet.",
 				"The engine's sensitivity report; a tool for the marks that flip the winner.",
 				"Workers: as many in parallel as allowed.",
 				"The person, for the value calls.",
@@ -132,6 +134,7 @@ uses: {
 		name:   "Synergies (combination search, then the winner)"
 		inputs: ["5.0", "5.1", "5.2", "4.4"]
 		owns:   ["ch5/synergies/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"5.1: the optimal line, its close facets, the facet marks with reasons.",
@@ -180,6 +183,7 @@ uses: {
 		name:   "Decision records"
 		inputs: ["5.0", "5.3", "5.1", "4.4", "4.3", "5.2"]
 		owns:   ["ch5/decision-records/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"5.3: the declared winner, its line through the box, the combinations tried.",
@@ -214,7 +218,7 @@ uses: {
 			enablers: [
 				"RAID register: the decision type and its scales.",
 				"A tool that drafts the records from the box and the matrix.",
-				"SE decision skill: the record; quack v3 record-adrs: the back-check.",
+				"A record names its rejected options and its requirement; a second look goes back from the design to the record.",
 				"The person, for the ratings.",
 			]
 			why: [
@@ -229,6 +233,7 @@ uses: {
 		name:   "Element structure"
 		inputs: ["5.0", "5.3", "4.1", "5.4"]
 		owns:   ["ch5/element-structure/"]
+		tags: {"methods": true, "structure": true, "function-structure": true, "asks": true}
 		model: {
 			suppliers: [
 				"5.3: the winner's line through the box, one option per cluster.",
@@ -266,8 +271,8 @@ uses: {
 			enablers: [
 				"Drivers (no split without one): tested alone, change rate, hides one decision (Parnas), exchangeable, fits one agent.",
 				"Heuristics: deep elements (Ousterhout), low external complexity (Maier & Rechtin), no loops, depend on the slower element (Martin). There are also the four axes that change on their own: actors (agent or person), process, work, infrastructure.",
-				"Tools: decision DSM scoring (`ch5/i2/elements/dl55.py`); flow clustering to propose groups; quack's trace view.",
-				"Method cards: Scoring a structure, DSM and DMM, Function structure, Clustering a structure, Trace view.",
+				"Tools, where the project has them: scoring of the decisions, and clustering of the flows to propose groups.",
+				"Methods: scoring a structure, DSM and DMM, function structure, clustering a structure.",
 				"A fresh agent, for the dependencies.",
 			]
 			why: [
@@ -282,6 +287,7 @@ uses: {
 		name:   "Allocation and fit"
 		inputs: ["5.0", "5.5", "5.4"]
 		owns:   ["ch5/allocation-and-fit/"]
+		tags: {"asks": true}
 		model: {
 			suppliers: [
 				"5.5: elements, allocation, element DSM, interfaces, the numbers per element.",
@@ -320,8 +326,8 @@ uses: {
 				"RAID review and the person.",
 			]
 			enablers: [
-				"ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks; quack v3 evaluate-architecture.",
-				"Quack v3 decompose-structure: the two trace paths (functions, design rules).",
+				"ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks.",
+				"Two paths of the trace: by the functions, and by the shared rules.",
 				"Budgets: technical performance measures (NASA SE handbook).",
 				"Tools: trace count; the trace view's V shows how much of each level reaches the next.",
 				"A fresh agent for the walk.",
