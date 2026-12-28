@@ -11,6 +11,10 @@
 
 61 candidates are issues of today's SE (label se:package), the other 48 are from before December and have no such label, so closing those empties the list on GitHub but probably not the cockpit.
 
+## Agreed with the dispatcher, 28 December, 17:20
+
+A, then B, then C; D stays open. #2644 closes only when the requirements and the register are on provisional/all. #2903 and #2516 stay open. The 33 forms close by groups, each when the chapters that take their place are on provisional/all; until then their sentence would be untrue. Then one new issue, "provisional/all goes into main", with the count of what it brings. Nothing is closed before an SE is installed that allows it, and nobody goes round the one that refuses.
+
 ## Before you close
 
 - **"Done" means done on provisional/all.** Of the done issues of today's SE only #2553 and #2654 are wholly in main. After the closing no open issue says that the rest still has to go into main.
@@ -28,7 +32,7 @@
 | #2503 | PS1.4 Chapters 5 to 8 in CUE | overtaken | The steps of chapters 5 to 7 stand in SE's process in CUE (se/process/chapters/5-8, test TestChapters5to8Resolve in main), and chapter 8, the one point still open here, is left out for now by a decision of 28 December. | #2515 (closes too); #2601: ready once all candidates close |
 | #2712 | TPL1.34 Gate preparation template | overtaken | By a decision of 28 December the end of a chapter follows the text of the process itself, so this form with its four questions is no longer needed; the headings Pruning and Handover that it rests on went out with 8c6fa69d2 (provisional/canvas-gates). | #2718: still waits for #2643, #2714, #2717; #2985: still waits for #2516 |
 | #2918 | CI1.6 A platform leg runs only when its module or contract changed | overtaken | GitHub no longer tests each change: on provisional/all the check runs no test and the full battery runs for a release only (.github/workflows/check.yml and battery.yml, 33c1ed365), so there is no Windows run left that this could skip. | #2601: ready once all candidates close |
-| #2987 | The first chapters are done with the person | overtaken | Its yes in the chat for each step and its setting process.with-person go out by a decision of 28 December: a step in which the person decides is an ordinary issue; what stays of it is in #2985. | nothing |
+| #2987 | The first chapters are done with the person | overtaken | A step in which the person decides is an ordinary issue, so this needs no way of its own; what is left of it, a stop after each step in the first four chapters, is in #2985. | nothing |
 | #2988 | SE has no web server | overtaken | The web server for forms comes back (branch provisional/web-server, 3fbf4af30, and #2560), so SE will not lose its server for pages. | nothing |
 | #3042 | CK3.7 SE starts a test only when it is wanted | done | Built and standing on the branch provisional/all, not yet in main: se test chooses by what a change uses, a test run by hand in a script is refused, and paid tests need SE_PAID=1; tests TestAChangeTouchesItsUsers, TestATestRunInAScriptIsRefused, TestRealAloneIsNotPaid (11973cd09, with 33c1ed365). | nothing |
 | #3041 | ER1.8 Two promises of the error messages get a test | done | Built and standing on the branch provisional/all, not yet in main: the two tests TestNoNumberIsGivenTwice and TestARemedyThatNeedsAnInstallNamesTheSetupCommand (3de78d327). | nothing |
