@@ -199,6 +199,18 @@ func TestTheNextChapterWaitsForTheFixes(t *testing.T) {
 	write("ch6/gate/r.md", review())
 	ends(t, x, "", "gate-6", "ready for the person")
 	blesses(t, x, "gate-6")
+	// A late change, in a project with the flow tool and a process of its own: the task of the small review comes first, then the list.
+	write("ch6/a/a.md", "the text of the next chapter, and more")
+	ends(t, x, "", "6.1", "gate-6 has passed and stays so, and its chapter changed after the reviewers looked (ch6/a/a.md): se gate-6 gives the task for the small review")
+	_, out, _ := run(x, "", "gate-6")
+	last := 0
+	for _, w := range []string{"its chapter changed after the reviewers looked", "in ch6/a/a.md, which git diff ", "Write into ch6/gate/late.md what changed and what you found", "make these issues now"} {
+		if i := strings.Index(out, w); i < last {
+			t.Errorf("se gate-6 lacks %q, or has it in the wrong place:\n%s", w, out)
+		} else {
+			last = i
+		}
+	}
 	ends(t, x, "", "gate-6", "in its line after:\n- 7.1, after nothing\n- 7.2, after [\"7.1\"]\n- gate-7, after [\"7.1\", \"7.2\"]") // no fix, so no issue of one
 }
 
