@@ -7,6 +7,7 @@ forms: {
 	"1.1": "form/vision"
 	"1.2": "form/as-is"
 	"1.3": "form/delta"
+	"1.4": "form/prior-art"
 	"2.0": "form/kickoff"
 	"3.0": "form/kickoff"
 }

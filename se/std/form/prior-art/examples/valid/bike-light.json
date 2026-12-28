@@ -1,0 +1,35 @@
+{
+  "title": "What exists already",
+  "found": [
+    {
+      "what": "Our light of last year",
+      "good": "bright, cheap",
+      "bad": "riders forgot the switch",
+      "source": "40 returned lights"
+    },
+    {
+      "what": "Hub dynamo",
+      "good": "never empty",
+      "bad": "needs a new wheel",
+      "source": "two shops"
+    },
+    {
+      "what": "Clip-on light with a sensor",
+      "good": "comes on in the dark",
+      "bad": "also burns in the hall",
+      "source": "its test in a magazine"
+    }
+  ],
+  "looked_in": [
+    "shops",
+    "patents",
+    "two forums for riders"
+  ],
+  "not_in": [
+    "car lights: they have power all the time"
+  ],
+  "used": [
+    "We take the sensor, and add a second one for motion.",
+    "We leave out the switch."
+  ]
+}
