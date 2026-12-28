@@ -17,6 +17,10 @@ The person's direction of that morning: do everything provisionally, mark each d
 
 Question for the person: may an agent also switch off a guard that protects the outside (force push, the private words, the amount for paid runs)? Built provisionally: no, in one list that is easy to empty.
 
+**The line of this week is `provisional/all`** (28 December, 11:42 UTC): nothing waits for a yes, and the person says afterwards what they do not like. Each issue is one commit there, in the form that the flow tool reads. `main` stays. By their words, as the dispatcher passed them on, a small commit marked provisional may go into `main` where something works only from there; it is named to the dispatcher first, tested as joined, and never past a guard.
+
+Where the branch is not enough, and `main` would be needed (each is a fault to repair): none found yet.
+
 ## Ready, and waits for one act of the person
 
 | Branch, commit | What it is | Tested | Choices taken | How it goes in |
