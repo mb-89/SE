@@ -9,6 +9,17 @@ import re
 import subprocess
 
 SOURCE = "7ed54e215:board-export/method.md"
+SHEETS = "7ed54e215:board-export/work.md"
+# What the sheet of each chapter says of the origin of its steps.
+ORIGINS = {
+    1: "Steps follow quack v2's state machine (`quackitect@origin/v2:product/spec/ledger/se/machine-systematic.canvas`, \"M1 Frame\"), reordered. Prior art details: branch `concept-research` of SE, `prior-art-ch1.md`.",
+    2: "Steps from quack v3's gate M2 \"inputs\" (`rigor_matrix/rows/M2_*`), with a kickoff.",
+    3: "Steps after quack v3's gate M3 \"requirements\" (`rigor_matrix/rows/M3_*`), with an applicability matrix first.",
+    4: "Steps after quack v3's gate M4 \"candidates\" (`rigor_matrix/rows/M4_*`), with merges.",
+    5: "Steps after quack v3's gate M5 \"architecture\" (`rigor_matrix/rows/M5_*`), with merges and two moves.",
+    6: "Steps after CR-19 (`changes/CR-19.md`), the flow direction (`ch8/flow-direction.md`) and the Last Planner System (Ballard and Howell).",
+    7: "Steps after the flow direction (`ch8/flow-direction.md`), the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the \"not rocket science\" rule.",
+}
 NOTES = pathlib.Path("se/process/guidance/methods")
 HELP = pathlib.Path("se/process/cards")
 WIRES = pathlib.Path("se/process/chapters/cards.cue")
@@ -113,7 +124,8 @@ def main():
     for folder in (NOTES, HELP):
         folder.mkdir(parents=True, exist_ok=True)
         for old in folder.glob("*.md"):
-            old.unlink()
+            if old.name != "glossary.md":  # it moved here from SE's own chapters
+                old.unlink()
     for head, name, homes, _ in CARDS:
         c = card(text, head)
         use = [l for l in c if l.startswith("Use: ")]
@@ -134,6 +146,18 @@ def main():
            "package model", "", "uses: {"]
     for s in sorted(steps, key=order.index):
         out.append(f'\t"{s}": tags: {{"methods": true, ' + ", ".join(f'"{t}": true' for t in steps[s]) + "}")
+    out += ["}", "", "// What to read for each chapter: its steps, each with its cards.", "reads: {"]
+    names = {slug(c[1]): c[1] for c in CARDS}
+    for n in range(1, 8):
+        own = [s for s in sorted(steps, key=order.index) if s.startswith(f"{n}.") and s != f"{n}.0"]
+        if own:
+            out.append(f'\t"{n}": "' + "; ".join(f"{s}: " + ", ".join(names[t] for t in steps[s]) for s in own) + '"')
+    text = subprocess.run(["git", "show", SHEETS], check=True, capture_output=True, text=True, encoding="utf-8").stdout
+    page = [f"---\nname: where the steps come from\ndescription: \"Where the steps of the seven chapters come from\"\nkind: rule\n---\n"]
+    for n, begins in ORIGINS.items():
+        assert text.count(begins) == 1, begins
+        page.append(f"**Chapter {n}**\n{begins}\n")
+    (HELP / "where-the-steps-come-from.md").write_text("\n".join(page), encoding="utf-8", newline="\n")
     WIRES.write_text("\n".join(out + ["}", ""]), encoding="utf-8", newline="\n")
     print(len(CARDS), "cards,", len(steps), "steps")
 

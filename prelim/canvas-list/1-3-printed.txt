@@ -1,0 +1,442 @@
+$ se 1.0
+1.0 Kickoff: run (no inputs): write ch1/kickoff/, then se 1.0
+  ch1/kickoff/ must have a heading "Goals": chapter 1, Vision and value propositions: the goals of the chapter, written down; its gate judges against them. The chapter: Steps side by side run in parallel. The goals of this chapter: (The problem is named, with evidence); (What boat is for and why, not how: vision, goal system, the bet); (Each value proposition answers a need and has a success measure); (Scope and non-goals are clear, and the pitch survives a hostile FAQ). Read the guidance for the whole chapter first, each card with se help <its name>: 1.1: function analysis and ideality; 1.2: function analysis and ideality, rca on an a3; 1.4: prior art before solutions, existing solutions are alternatives, old systems are input; 1.5: kano, a measure needs a case; 1.6: fmea, raid register, prioritization, technical debt. For every chapter: step model; bootstrapping; glossary
+  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own
+  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
+  open, the person decides: which steps of the chapter run side by side: SE has them one after the other
+  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
+How 1.0 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+cynefin:
+**Cynefin** (SyA 12, 20)
+Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
+Use: every kickoff.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+each chapter answers its own question:
+**Each chapter answers its own question**
+The vision says what and why; how belongs to design.
+kickoff:
+**Every chapter starts with a kickoff**
+A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
+no forward assertions:
+**No forward assertions, no history**
+A part describes only itself as it stands: no claims about other parts, no decisions about the method, no account of how it got there.
+one point of truth:
+**One point of truth**
+Each fact lives in one place; everything else refers to it.
+rules pull their weight:
+**Rules pull their weight** (every rule: requirements, process rules, guidance, guards)
+- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches; and it is cheap to follow. One rule that blocks several classes beats several rules.
+- Fields: Guards against (the classes); Cost (low, medium, high); Caught elsewhere? (must be no); Replaces (a rule), or why the deck grows; Review at (the overhaul at which it is due).
+- One in, one out: a new rule replaces one, or states why the deck must grow. Detail before adding.
+- Sunset: at each overhaul, one agent reviews the rules that are due; each must be argued for again. Firing data is input, never the verdict (a rule kept by everyone never fires).
+- Checked: the author fills the fields; a tool refuses empty fields; the gate judges new and changed rules; the overhaul runs the sunset.
+- Every register: the same holds for requirements, RAID entries and backlog lines. A new entry replaces one or states why the register grows; entries use facets; similar entries merge. The retro and the prose scans check it.
+- The rule book is a view: a query over all items of kind rule, never a file.
+Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
+traces point to what is consumed:
+**Traces point to what is consumed**
+A consumer names its sources; a source never names its consumers. So every change happens in one place.
+words and ids:
+**Words and IDs** (the prose scan checks both)
+- Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
+- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+
+$ se 1.1
+1.1 Vision: run (inputs ch1/kickoff/; not green: 1.0): write ch1/vision/, then se 1.1
+  ch1/vision/ must have a heading "Big idea": what it must say is open; a heading "To-be world": what it must say is open; a heading "The bet": what it must say is open; a heading "Goal system": what it must say is open; a line "Kill criterion: ...": in The bet; what it must say is open; a line "Goals: ...": in Goal system; what it must say is open; a line "They conflict: ...": in Goal system; what it must say is open; a line "Ruling: ...": in Goal system; what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+  open, the person decides: whether the big idea, the to-be world and the bet belong to this step
+  open, the person decides: where the result of the function analysis is written
+  open, the person decides: what each of these parts must say, beyond what boat is for and why, not how
+How 1.1 is done:
+function analysis and ideality:
+**Function analysis and ideality** (SyA 05)
+Class each function: useful, insufficient, badly controlled, excessive or harmful. Ideality = useful effects / (costs + harm). The ideal final result does the function with no system at all.
+Use: 1.1, 1.2.
+
+$ se 1.2
+1.2 As-is: run (inputs ch1/vision/; not green: 1.1): write ch1/as-is/, then se 1.2
+  ch1/as-is/ must have a heading "Today": today, without boat
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+  open, the person decides: whether the A3 page of the root cause analysis belongs into the output, or is only a help
+  open, the person decides: where the problem is written down, named and with its evidence
+  open, the person decides: where the result of the function analysis is written
+How 1.2 is done:
+function analysis and ideality:
+**Function analysis and ideality** (SyA 05)
+Class each function: useful, insufficient, badly controlled, excessive or harmful. Ideality = useful effects / (costs + harm). The ideal final result does the function with no system at all.
+Use: 1.1, 1.2.
+rca on an a3:
+**RCA on an A3** (SyA 05, 12)
+Go from symptom to cause to root cause with 5-Whys and an Ishikawa diagram (6M). One A3 page: background, current state, goal, root cause, actions, results, next steps.
+Use: 1.2 As-is; retros.
+
+$ se 1.3
+1.3 Delta: run (inputs ch1/as-is/; not green: 1.2): write ch1/delta/, then se 1.3
+  ch1/delta/ must have a heading "Gap claim": what it must say is open; a heading "Why now": what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+
+$ se 1.4
+1.4 Prior art: run (inputs ch1/delta/; not green: 1.3): write ch1/prior-art/, then se 1.4
+  ch1/prior-art/ must have a heading "Our own": our old systems, from a live scan of what exists; a heading "External": what exists outside, from a live scan, to use or learn from; a line "Worked: ...": in Our own; what it must say is open; a line "Unclear: ...": in Our own; what it must say is open; a line "Failed: ...": in Our own; what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+  open, the person decides: which other steps frame a solution, and so start from a live scan too
+How 1.4 is done:
+existing solutions are alternatives:
+**Existing solutions are alternatives**
+Where an outside framework solves a problem, we use it, or weigh it against building our own by benchmark.
+old systems are input:
+**Old systems are input, not answers**
+Text from quack and SE is weighed like any other source.
+prior art before solutions:
+**Prior art before solutions**
+A step that frames a solution starts from a live scan of what exists, our old systems included.
+
+$ se 1.5
+1.5 Value propositions: run (inputs ch1/prior-art/; not green: 1.4): write ch1/value-propositions/, then se 1.5
+  ch1/value-propositions/ must have for each, a heading with its name: one value proposition; below it a line "Need: ...": the need it answers; a line "boat: ...": what it must say is open; a line "Measure: ...": its success measure, without numbers
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+  open, the person decides: where its class is written down: basic, performance or excitement (Kano)
+How 1.5 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+kano:
+**Kano** (SyA 06, 13)
+Basic features are expected: missing, they dissatisfy. Performance: more is better. Excitement: unasked delight. Size the investment to the class.
+Use: 1.5 value propositions.
+
+$ se 1.6
+1.6 Top risks: run (inputs ch1/value-propositions/; not green: 1.5): write ch1/top-risks/, then se 1.6
+  ch1/top-risks/ must have the ID of each top risk in docs/raid.md, such as R1; se raid add makes the entry, with its probability, its impact and where it comes from
+  open, the person decides: how this step is done
+  open, the person decides: where occurrence, severity and detection of a failure are written down (FMEA)
+  open, the person decides: whether a risk with an impact of 4 or 5 needs a tripwire
+How 1.6 is done:
+fmea:
+**FMEA** (SyA 20)
+For each failure mode, rate occurrence, severity and detection; RPN = O × S × D. Act on the highest, then rate again. Detection matters for guardrails on agents.
+Use: 1.6; 3.1 misuse.
+prioritization:
+**Prioritization: PICK, Wiegers** (SyA 14, 12)
+Size items XS to XL by comparison; place them on value against effort: proceed, investigate, consider, kill. For close calls, Wiegers rates benefit, penalty, cost and risk.
+Use: 3.2; RAID decisions.
+raid register:
+**RAID register**
+One per project, for what touches the outside world: risks, assumptions, issues, dependencies, decisions and debts. Each entry has a type, one statement, a probability, an impact, and where it comes from. A debt also names its repayment when it is taken. The register carries its own scales.
+technical debt:
+**Technical debt** (SyA 22)
+The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.
+Use: chapter 7; RAID debts.
+
+$ se 1.7
+1.7 Scope and non-goals: run (inputs ch1/top-risks/; not green: 1.6): write ch1/scope-and-non-goals/, then se 1.7
+  ch1/scope-and-non-goals/ must have a heading "Scope": what it must say is open; a heading "Non-goals": what it must say is open; a heading "Later, and must slot in": what it must say is open; a heading "Business case": what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+  open, the person decides: whether the business case belongs to this step or to 1.1; until then it is asked here
+  open, the person decides: whether what comes later belongs to this step
+
+$ se 1.8
+1.8 PR-FAQ pressure test: run (inputs ch1/scope-and-non-goals/; not green: 1.7): write ch1/pr-faq-pressure-test/, then se 1.8
+  ch1/pr-faq-pressure-test/ must have a heading "Press release": a draft of the press release; a heading "Hostile FAQ": the hostile questions, each with its answer
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+
+$ se 1.9
+1.9 Pitch: run (inputs ch1/pr-faq-pressure-test/; not green: 1.8): write ch1/pitch/, then se 1.9
+  ch1/pitch/ must have a heading "Pitch": the pitch; it survives the hostile FAQ
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields; until then each is asked of every project
+  open, the person decides: whether the pitch has a form
+
+$ se 2.0
+2.0 Kickoff: run (inputs ch1/gate/; not green: gate-1): write ch2/kickoff/, then se 2.0
+  ch2/kickoff/ must have a heading "Goals": chapter 2, Function and usage: the goals of the chapter, written down; its gate judges against them. The chapter: Stakeholders are part of the context. The goals of this chapter: (Use, not design: what a person does with boat, step by step); (Each value proposition shows up in a story step); (Each use case comes from stories, with its variations and failures); (The context shows who and what boat touches). Read the guidance for the whole chapter first, each card with se help <its name>: 2.1: story shape; 2.2: interface requirements; 2.3: use case shape. For every chapter: step model; bootstrapping; glossary
+  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own
+  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
+  open, the person decides: which steps of the chapter run side by side: SE has them one after the other
+  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
+How 2.0 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+cynefin:
+**Cynefin** (SyA 12, 20)
+Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
+Use: every kickoff.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+each chapter answers its own question:
+**Each chapter answers its own question**
+The vision says what and why; how belongs to design.
+kickoff:
+**Every chapter starts with a kickoff**
+A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
+no forward assertions:
+**No forward assertions, no history**
+A part describes only itself as it stands: no claims about other parts, no decisions about the method, no account of how it got there.
+one point of truth:
+**One point of truth**
+Each fact lives in one place; everything else refers to it.
+rules pull their weight:
+**Rules pull their weight** (every rule: requirements, process rules, guidance, guards)
+- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches; and it is cheap to follow. One rule that blocks several classes beats several rules.
+- Fields: Guards against (the classes); Cost (low, medium, high); Caught elsewhere? (must be no); Replaces (a rule), or why the deck grows; Review at (the overhaul at which it is due).
+- One in, one out: a new rule replaces one, or states why the deck must grow. Detail before adding.
+- Sunset: at each overhaul, one agent reviews the rules that are due; each must be argued for again. Firing data is input, never the verdict (a rule kept by everyone never fires).
+- Checked: the author fills the fields; a tool refuses empty fields; the gate judges new and changed rules; the overhaul runs the sunset.
+- Every register: the same holds for requirements, RAID entries and backlog lines. A new entry replaces one or states why the register grows; entries use facets; similar entries merge. The retro and the prose scans check it.
+- The rule book is a view: a query over all items of kind rule, never a file.
+Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
+traces point to what is consumed:
+**Traces point to what is consumed**
+A consumer names its sources; a source never names its consumers. So every change happens in one place.
+words and ids:
+**Words and IDs** (the prose scan checks both)
+- Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
+- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+
+$ se 2.1
+2.1 User stories: run (inputs ch2/kickoff/; not green: 2.0): write ch2/user-stories/, then se 2.1
+  ch2/user-stories/ must have for each, a heading with its name: one story: one sitting, start to end; use, not design; below it a line "Want: ...": one want, as "As a ___, I want ___, so that ___"; a line "Steps: ...": the steps the user takes, each with what boat does in response; each value proposition has a story step that delivers it, and a mention does not count; a line "Assumes: ...": what it assumes; each assumption goes into the RAID register; the name of each item of ch1/value-propositions/
+  open, the person decides: how this step is done
+  open, the person decides: where it is written down which step delivers which value proposition (story 7, step 3)
+How 2.1 is done:
+story shape:
+**Story shape** (Cockburn's usage narrative)
+One sitting, start to end. Left: one want, as "As a ___, I want ___, so that ___". Right: the steps the user takes, each with what boat does in response. Below: what it assumes.
+
+$ se 2.2
+2.2 Context: run (inputs ch2/user-stories/; not green: 2.1): write ch2/context/, then se 2.2
+  ch2/context/ must have a heading "Context diagram": who and what boat touches: a box for each, with its stories, and what crosses between it and boat, each way; stakeholders are part of the context; a line "People: ...": each person that boat touches, with the stories; a line "Outside interfaces (technical): ...": each technical thing outside that boat touches, with the stories
+  open, the person decides: how this step is done
+  open, the person decides: whether the context diagram must be a drawing
+How 2.2 is done:
+interface requirements:
+**Interface requirements** (ISO/IEC/IEEE 29148, INCOSE, NASA)
+Chapter 2 identifies each outside box in the context diagram. Chapter 3 writes one interface requirement per box, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition. Chapter 6 writes the definitions (the usage in 6.1, the contracts in 6.3), as an interface control document does.
+Sources: [29148 SRS template](https://github.com/G7DAO/idea-submission-guidelines/blob/main/SRS-Template.md), [INCOSE 2010: Writing and managing interface requirements](https://web.mst.edu/%7Elib-circ/files/Special%20Collections/INCOSE2010/Writing%20and%20Managing%20Interface%20Requirements.pdf), [INCOSE 2010: interfaces tutorial](https://web.mst.edu/lib-circ/files/Special%20Collections/INCOSE2010/Everything%20you%20wanted%20to%20know%20avout%20interfaces,%20but%20were%20afraid%20to%20ask.pdf), [NASA IRD outline](https://www.nasa.gov/reference/appendix-l-interface-requirements-document-outline/)
+
+$ se 2.3
+2.3 Use cases: run (inputs ch2/context/; not green: 2.2): write ch2/use-cases/, then se 2.3
+  ch2/use-cases/ must have items "- UC1: ... Main path: ... Variations: ... Failures: ... From: ... Relies on: ... Touches: ...": one goal reached in one sitting, written once, in general form; use, not design; Main path: the main path; Variations: its variations; Failures: its failures; From: the stories it comes from; each story step is in a use case; Relies on: the assumptions it relies on, each by its ID in the RAID register; Touches: the context boxes it uses; each box is touched by a use case, and each touch has a box; the name of each item of ch2/user-stories/
+  open, the person decides: how this step is done
+How 2.3 is done:
+use case shape:
+**Use case shape** (Cockburn)
+A goal reached in one sitting, written once: a main path, its variations and failures, and the stories it comes from.
+"Touches:" names the context boxes it uses. Gate preparation checks that each box is touched by a use case, and each touch has a box. Chapter 3 writes one interface requirement per box.
+
+$ se 3.0
+3.0 Kickoff: run (inputs ch2/gate/; not green: gate-2): write ch3/kickoff/, then se 3.0
+  ch3/kickoff/ must have a heading "Goals": chapter 3, Requirements: the goals of the chapter, written down; its gate judges against them. The chapter: Phases: 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Qualities from ISO/IEC 25010:2023. The goals of this chapter: (Each use case path, variation and failure becomes requirements); (Each value proposition and goal is delivered by named requirements); (Each requirement says what, not how, and can be verified); (Each lifecycle phase and quality is checked for gaps). Read the guidance for the whole chapter first, each card with se help <its name>: 3.1: fmea, applicability matrix, iso 25010 qualities; 3.2: requirement record, requirement template, interface requirements, detail before adding, a measure needs a case, requirements pyramid, ieee 29148 checklist, prioritization; 3.3: iso 25010 qualities, requirement record, requirement template, detail before adding, a measure needs a case, quality-attribute scenario, utility tree, planguage, timing budgets; 3.4: raid register, prioritization, technical debt; 3.5: ieee 29148 checklist. For every chapter: step model; bootstrapping; glossary
+  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own
+  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
+  open, the person decides: which steps of the chapter run side by side: SE has them one after the other
+  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
+How 3.0 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+cynefin:
+**Cynefin** (SyA 12, 20)
+Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
+Use: every kickoff.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+each chapter answers its own question:
+**Each chapter answers its own question**
+The vision says what and why; how belongs to design.
+kickoff:
+**Every chapter starts with a kickoff**
+A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
+no forward assertions:
+**No forward assertions, no history**
+A part describes only itself as it stands: no claims about other parts, no decisions about the method, no account of how it got there.
+one point of truth:
+**One point of truth**
+Each fact lives in one place; everything else refers to it.
+rules pull their weight:
+**Rules pull their weight** (every rule: requirements, process rules, guidance, guards)
+- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches; and it is cheap to follow. One rule that blocks several classes beats several rules.
+- Fields: Guards against (the classes); Cost (low, medium, high); Caught elsewhere? (must be no); Replaces (a rule), or why the deck grows; Review at (the overhaul at which it is due).
+- One in, one out: a new rule replaces one, or states why the deck must grow. Detail before adding.
+- Sunset: at each overhaul, one agent reviews the rules that are due; each must be argued for again. Firing data is input, never the verdict (a rule kept by everyone never fires).
+- Checked: the author fills the fields; a tool refuses empty fields; the gate judges new and changed rules; the overhaul runs the sunset.
+- Every register: the same holds for requirements, RAID entries and backlog lines. A new entry replaces one or states why the register grows; entries use facets; similar entries merge. The retro and the prose scans check it.
+- The rule book is a view: a query over all items of kind rule, never a file.
+Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
+traces point to what is consumed:
+**Traces point to what is consumed**
+A consumer names its sources; a source never names its consumers. So every change happens in one place.
+words and ids:
+**Words and IDs** (the prose scan checks both)
+- Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
+- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+
+$ se 3.1
+3.1 Applicability matrix: run (inputs ch3/kickoff/; not green: 3.0): write ch3/applicability-matrix/, then se 3.1
+  ch3/applicability-matrix/ must have a line "Settled: ...": the phases and the qualities that never apply, each with its reason; none, when each applies; the name of each UC<number> of ch2/use-cases/; a table: Rows: the use cases, and the quality characteristics of ISO/IEC 25010. Columns: the lifecycle phases 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Mark each cell that applies; a marked cell with no requirement is a gap
+  open, the person decides: how this step is done
+How 3.1 is done:
+applicability matrix:
+**Applicability matrix**
+Rows: the use cases, and the quality characteristics of ISO/IEC 25010. Columns: the lifecycle phases 1 to 8. Mark each cell that applies. A marked cell with no requirement is a gap.
+fmea:
+**FMEA** (SyA 20)
+For each failure mode, rate occurrence, severity and detection; RPN = O × S × D. Act on the highest, then rate again. Detection matters for guardrails on agents.
+Use: 1.6; 3.1 misuse.
+iso 25010 qualities:
+**ISO/IEC 25010:2023 qualities and their sub-characteristics** (check against the standard)
+- Functional suitability: completeness, correctness, appropriateness
+- Performance efficiency: time behaviour, resource utilization, capacity
+- Compatibility: co-existence, interoperability
+- Interaction capability: appropriateness recognizability, learnability, operability, user error protection, user engagement, inclusivity, user assistance, self-descriptiveness
+- Reliability: faultlessness, availability, fault tolerance, recoverability
+- Security: confidentiality, integrity, non-repudiation, accountability, authenticity, resistance
+- Maintainability: modularity, reusability, analysability, modifiability, testability
+- Flexibility: adaptability, scalability, installability, replaceability
+- Safety: operational constraint, risk identification, fail safe, hazard warning, safe integration
+
+$ se 3.2
+3.2 Functional requirements: run (inputs ch3/applicability-matrix/; not green: 3.1): write ch3/functional-requirements/, then se 3.2
+  ch3/functional-requirements/ must have items "- F1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one functional requirement; each use case's main path, variations and failures have requirements, and each value proposition and goal is delivered by named requirements; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; Kind: functional; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
+  open, the person decides: how this step is done
+  open, the person decides: whether the place of a requirement in its priority is written down (PICK, Wiegers)
+  open, the person decides: in which step the glossary is written, where alone the terms of the requirements live
+  ch3/functional-requirements/ must have items "- IF1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one interface requirement for each box of the context diagram, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; Kind: interface; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
+  ch3/functional-requirements/ must have items "- C1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one constraint, in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last (none, when there is none); Kind: constraint; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
+How 3.2 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+ieee 29148 checklist:
+**IEEE 29148 checklist** (SyA 04)
+Each: necessary, implementation-free, unambiguous, consistent, complete, singular, feasible, verifiable, traceable. The set: complete, consistent, affordable, bounded. Pitfalls: "all", "and/or", passive voice, "TBD", vague adjectives.
+Use: 3.2, 3.5.
+interface requirements:
+**Interface requirements** (ISO/IEC/IEEE 29148, INCOSE, NASA)
+Chapter 2 identifies each outside box in the context diagram. Chapter 3 writes one interface requirement per box, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition. Chapter 6 writes the definitions (the usage in 6.1, the contracts in 6.3), as an interface control document does.
+Sources: [29148 SRS template](https://github.com/G7DAO/idea-submission-guidelines/blob/main/SRS-Template.md), [INCOSE 2010: Writing and managing interface requirements](https://web.mst.edu/%7Elib-circ/files/Special%20Collections/INCOSE2010/Writing%20and%20Managing%20Interface%20Requirements.pdf), [INCOSE 2010: interfaces tutorial](https://web.mst.edu/lib-circ/files/Special%20Collections/INCOSE2010/Everything%20you%20wanted%20to%20know%20avout%20interfaces,%20but%20were%20afraid%20to%20ask.pdf), [NASA IRD outline](https://www.nasa.gov/reference/appendix-l-interface-requirements-document-outline/)
+prioritization:
+**Prioritization: PICK, Wiegers** (SyA 14, 12)
+Size items XS to XL by comparison; place them on value against effort: proceed, investigate, consider, kill. For close calls, Wiegers rates benefit, penalty, cost and risk.
+Use: 3.2; RAID decisions.
+requirement record:
+**Requirement record**
+- ID: stable, never reused
+- Statement: in the template below
+- Kind: functional, quality, constraint or interface; a quality names its sub-characteristic
+- Phase: the lifecycle phase it applies in
+- Verification: test, analysis, inspection or demonstration; a pass value only where one must be met
+- Why: what we win with it and what breaks without it, readable without the sources
+- From: the use case, value proposition or RAID entry it comes from
+- Adds: what it says that its source does not: a condition, a number, a state or a pass value. Empty means it is a tag, not a requirement. This holds for every refinement, at every level.
+requirement template:
+**Requirement template** (EARS, SOPHIST MASTeR, INCOSE Guide to Writing Requirements)
+[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details].
+- Condition: When <event>; While <state>; If <unwanted event>, then; Where <feature is present>. A requirement without one always applies.
+- Middle part: none when boat acts by itself; "provide <whom> with the ability to" when a person acts; "be able to" when an outside system acts.
+- "shall" binds, "should" is a wish.
+- Structure (as a German statute: § and Absätze): the first sentence is the general rule; facets a, b, c each refine it with one idea in one sentence, with their own verification; exceptions come last ("does not apply when"); terms live only in the glossary. Cited as F4.b. Tests are atomic per facet.
+- Checks: active voice; no vague words (fast, easy, user-friendly) and no escape clauses (if possible, as appropriate); every number has a unit and a source, or is marked as a guess; says what, never how.
+requirements pyramid:
+**Requirements pyramid** (SyA 04)
+Business goals say why; customer requirements what users want; system requirements what we build; subsystem requirements the detail. Each traces one level up; reject one with no source.
+Use: 3.2 From.
+
+$ se 3.3
+3.3 Quality requirements: run (inputs ch3/functional-requirements/; not green: 3.2): write ch3/quality-requirements/, then se 3.3
+  ch3/quality-requirements/ must have items "- Q1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one quality requirement, with its scenario and measure: source, stimulus, artifact, environment, response, response measure; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; Kind: quality, with its sub-characteristic; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement; the name of each UC<number> of ch2/use-cases/, here or in ch3/functional-requirements/; the name of each item of ch1/value-propositions/, here or in ch3/functional-requirements/
+  open, the person decides: how this step is done
+  open, the person decides: in which field of the record the scenario and its measure stand
+  open, the person decides: whether the rating in the utility tree and the levels of Planguage are written down, or are only a help
+How 3.3 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+iso 25010 qualities:
+**ISO/IEC 25010:2023 qualities and their sub-characteristics** (check against the standard)
+- Functional suitability: completeness, correctness, appropriateness
+- Performance efficiency: time behaviour, resource utilization, capacity
+- Compatibility: co-existence, interoperability
+- Interaction capability: appropriateness recognizability, learnability, operability, user error protection, user engagement, inclusivity, user assistance, self-descriptiveness
+- Reliability: faultlessness, availability, fault tolerance, recoverability
+- Security: confidentiality, integrity, non-repudiation, accountability, authenticity, resistance
+- Maintainability: modularity, reusability, analysability, modifiability, testability
+- Flexibility: adaptability, scalability, installability, replaceability
+- Safety: operational constraint, risk identification, fail safe, hazard warning, safe integration
+planguage:
+**Planguage** (SyA 06)
+Tag, scale (what you count), meter (how you measure), minimum, target, outstanding, past (the old value). Fits guessed numbers better than one value.
+Use: 3.3.
+quality-attribute scenario:
+**Quality-attribute scenario** (SyA 06)
+Source, stimulus, artifact, environment, response, response measure. A scenario is testable where a bare quality is not, and becomes a test in chapter 6.
+Use: 3.3.
+requirement record:
+**Requirement record**
+- ID: stable, never reused
+- Statement: in the template below
+- Kind: functional, quality, constraint or interface; a quality names its sub-characteristic
+- Phase: the lifecycle phase it applies in
+- Verification: test, analysis, inspection or demonstration; a pass value only where one must be met
+- Why: what we win with it and what breaks without it, readable without the sources
+- From: the use case, value proposition or RAID entry it comes from
+- Adds: what it says that its source does not: a condition, a number, a state or a pass value. Empty means it is a tag, not a requirement. This holds for every refinement, at every level.
+requirement template:
+**Requirement template** (EARS, SOPHIST MASTeR, INCOSE Guide to Writing Requirements)
+[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details].
+- Condition: When <event>; While <state>; If <unwanted event>, then; Where <feature is present>. A requirement without one always applies.
+- Middle part: none when boat acts by itself; "provide <whom> with the ability to" when a person acts; "be able to" when an outside system acts.
+- "shall" binds, "should" is a wish.
+- Structure (as a German statute: § and Absätze): the first sentence is the general rule; facets a, b, c each refine it with one idea in one sentence, with their own verification; exceptions come last ("does not apply when"); terms live only in the glossary. Cited as F4.b. Tests are atomic per facet.
+- Checks: active voice; no vague words (fast, easy, user-friendly) and no escape clauses (if possible, as appropriate); every number has a unit and a source, or is marked as a guess; says what, never how.
+timing budgets:
+**Timing budgets**
+A budget is written in seconds on the reference machine, the cloud box, where a fixed reference task takes about 2 s. On another machine, the budget scales with the reference task's time there, timed just before in the same run. No machine factor is stored (CR-4). Model and network waits are logged but never budgeted. Tests never read the clock: the times are recorded and the retro reads them.
+utility tree:
+**Utility tree** (SyA 06, 08)
+Utility → quality → facet → scenario. Rate each leaf for importance and risk (high, medium, low). High-high leaves drive the architecture and get tactics and tests.
+Use: 3.3, 4.1.
+
+$ se 3.4
+3.4 Assumptions into RAID: run (inputs ch3/quality-requirements/; not green: 3.3): write ch3/assumptions-into-raid/, then se 3.4
+  ch3/assumptions-into-raid/ must have the ID of each assumption in docs/raid.md, such as A1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each dependency in docs/raid.md, such as DEP1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each issue in docs/raid.md, such as I1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each risk in docs/raid.md, such as R1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each decision in docs/raid.md, such as DEC1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each debt in docs/raid.md, such as D1; se raid add makes the entry, with its probability, its impact and where it comes from
+  open, the person decides: how this step is done
+  open, the person decides: whether this step brings only assumptions into the register, as its name says, or each entry of the chapter
+How 3.4 is done:
+prioritization:
+**Prioritization: PICK, Wiegers** (SyA 14, 12)
+Size items XS to XL by comparison; place them on value against effort: proceed, investigate, consider, kill. For close calls, Wiegers rates benefit, penalty, cost and risk.
+Use: 3.2; RAID decisions.
+raid register:
+**RAID register**
+One per project, for what touches the outside world: risks, assumptions, issues, dependencies, decisions and debts. Each entry has a type, one statement, a probability, an impact, and where it comes from. A debt also names its repayment when it is taken. The register carries its own scales.
+technical debt:
+**Technical debt** (SyA 22)
+The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.
+Use: chapter 7; RAID debts.
+
