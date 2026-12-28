@@ -1,12 +1,14 @@
 package testsel
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
 	wstate "se/internal/work/state"
 )
@@ -22,8 +24,8 @@ const (
 	commandOutput = resultsDir + "command.output.txt" // what it printed when it failed last
 )
 
-// Command gives the test command that the project declares: the setting, else the line "Test command:" that a step of the
-// process names, once the code of that step is there. "" for none.
+// Command gives the test command that the project declares: the setting, else the line "Test command:" of the step that builds the
+// code, once that code is there, or of an earlier step while it has none. "" for none.
 func Command(x sio.IO) string {
 	v, _ := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
 	if v.Value != nil {
@@ -38,14 +40,19 @@ func Command(x sio.IO) string {
 	if err != nil { // se state says why
 		return ""
 	}
+	known := "" // the command of an earlier step: code that is there before its own step names one is not taken with no test
 	for _, s := range model {
-		want, command, err := wstate.TestCommand(s.Holds, x.Files)
-		if err != nil || want != "pass" || command == "" {
+		_, command, err := wstate.TestCommand(s.Holds, x.Files)
+		if err != nil {
+			continue
+		}
+		known = cmp.Or(known, command)
+		if !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) || known == "" {
 			continue
 		}
 		for _, h := range s.Holds {
 			if h.In != "" && wstate.Files(x.Files, h.In) > 0 {
-				return command
+				return cmp.Or(command, known)
 			}
 		}
 	}
