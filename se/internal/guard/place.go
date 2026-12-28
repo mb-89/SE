@@ -150,7 +150,7 @@ func (e *Element) Foreign(a *msg.Action, at Place) *msg.Verdict {
 			}
 		}
 	}
-	if x := e.sends(a, at); x != nil {
+	if x := cmp.Or(e.lists(a, at), e.sends(a, at)); x != nil {
 		v := e.refusal(*x, at)
 		v.Override = ""
 		return v

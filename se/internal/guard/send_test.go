@@ -25,7 +25,7 @@ func sending(t *testing.T, address string, mark bool) (sio.IO, *files.Fake, *vcs
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se", Install: "/home/p/.se", Home: "/home"})
 	_ = tree.Seed("README.md", []byte("Jane Roe stands in an old file.\n"))
 	if mark { // the rule on a push to main refuses some of these lines too: off, so that this one speaks
-		_ = tree.Seed("se.yaml", []byte(level("process", "git.push-dev", "off")))
+		_ = tree.Seed("se.yaml", []byte(level("process", "git.push-dev", "off", "files.outside", "off")))
 	}
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -291,5 +291,21 @@ func TestATextFromElsewhereIsNotSent(t *testing.T) {
 	refusedSend(t, "a here-document", call(t, x, strings.Replace(doc, "WORDS", "ask Jane Roe", 1)), "private-term")
 	if a := call(t, x, strings.Replace(doc, "WORDS", "a fault", 1)); a.Kind != cli.Done {
 		t.Errorf("a here-document with nothing private: %+v", a)
+	}
+}
+
+// F54.d: a line of the private list lets a find pass, so only the person writes one, in each project.
+func TestAnAgentWritesNoPrivateList(t *testing.T) {
+	for _, mark := range []bool{false, true} {
+		x, _, _ := sending(t, public, mark)
+		const list = "/home/p/.se/private.local"
+		for _, line := range []string{"echo off:secret >> " + list, "rm " + list, "cp a.txt ~/.se/private.local", "mv a " + list} {
+			refusedSend(t, fmt.Sprintf("SE project %v, %s", mark, line), call(t, x, line), "the person changes the list")
+		}
+		a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Write", Cwd: "/w/proj", Chat: "c1", Args: `{"file_path":"` + list + `","content":"x"}`})
+		refusedSend(t, fmt.Sprintf("SE project %v, the write tool", mark), a, "the person changes the list")
+		if a := call(t, x, "cat "+list); a.Kind != cli.Done {
+			t.Errorf("SE project %v, a read: %+v", mark, a)
+		}
 	}
 }

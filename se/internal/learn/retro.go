@@ -763,6 +763,14 @@ func store(x sio.IO, r retro.Report, now time.Time, clean func(string) string) (
 	return out, nil
 }
 
+// PrivateLists gives the paths at which a list of the private check can stand: the one of the setting and the default one.
+func PrivateLists(x sio.IO) []string {
+	home := cmp.Or(x.Home, sio.Home(x.Env))
+	at, _ := setting(x, private.KeyList)
+	where, _ := at.(string)
+	return []string{private.Config{List: where}.Where(home), private.Config{}.Where(home)}
+}
+
 // PrivateList gives the list of the private check: the public list, with the person's own at the path of the setting.
 func PrivateList(x sio.IO) (*private.List, error) {
 	at, _ := setting(x, private.KeyList)

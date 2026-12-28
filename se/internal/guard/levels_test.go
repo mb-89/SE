@@ -31,7 +31,7 @@ func TestTheShippedLevels(t *testing.T) {
 	}
 	want := map[string]string{"git.force-push": "block", "git.no-verify": "block", "git.hooks-path": "block", "git.push-release": "block",
 		"git.push-dev": "block, with the flow off", "git.flow-merge": "off, with the flow block", "acts.reserved": "block", "card.direct-write": "block",
-		"settings.agent-change": "block"}
+		"settings.agent-change": "block", "private.send": "block"}
 	walls := slices.Collect(maps.Keys(want))
 	for _, r := range []string{"git.dev-branch", "git.handover", "templates.home", "files.outside", "files.link-outside", "tests.direct", "shell.nested",
 		"shell.inline-code", "shell.ps-expanding", "shell.here-string", "shell.long-text", "shell.wrong-shell", "shell.old-shell", "shell.unparsed",

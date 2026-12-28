@@ -65,6 +65,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 				return cause, remedy
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
+			Lists: func() []string { return learn.PrivateLists(x) },
 			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
 }
@@ -90,7 +91,7 @@ func Foreign(x sio.IO) func(a *msg.Action) *msg.Verdict {
 	return func(a *msg.Action) *msg.Verdict {
 		y := x
 		y.Dir = a.Cwd
-		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Private: func() (*private.List, error) {
+		return e.Foreign(a, guard.Place{IO: y, Repo: repo(y), Lists: func() []string { return []string{private.Config{}.Where(sio.Home(y.Env))} }, Private: func() (*private.List, error) {
 			return private.LoadFrom(y, private.Config{}) // the person's own list: a project that is not SE's names none
 		}})
 	}

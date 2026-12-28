@@ -76,6 +76,8 @@ type Place struct {
 	// a call sends is not read (send.go).
 	Private func() (*private.List, error)
 	Repo    func(dir string) sio.VersionControl
+	// Lists gives the paths of the private lists: only the person writes one, for a line in it lets a find pass.
+	Lists func() []string
 }
 
 func (p Place) landing() string {
@@ -388,6 +390,9 @@ func (e *Element) verdicts(a *msg.Action, runs []shell.Run, at Place) []*msg.Ver
 	}
 	for _, x := range e.read(a, at) {
 		add(x)
+	}
+	if x := e.lists(a, at); x != nil {
+		add(*x)
 	}
 	if x := e.sends(a, at); x != nil {
 		add(*x)

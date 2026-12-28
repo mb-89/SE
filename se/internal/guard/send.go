@@ -32,6 +32,36 @@ func quietly(args []string) []string {
 	return slices.DeleteFunc(slices.Clone(args), func(a string) bool { return strings.HasPrefix(a, private.TextMark) })
 }
 
+// lists gives the entry of the rule private.send for a write of a private list, or nil.
+func (e *Element) lists(a *msg.Action, at Place) *line.Entry {
+	if at.Lists == nil {
+		return nil
+	}
+	var writes []string
+	switch {
+	case (a.Tool == "bash" || a.Tool == "pwsh") && len(a.Args) > 0:
+		text := a.Args[0]
+		if a.Tool == "pwsh" {
+			text = line.FromPwsh(text)
+		}
+		writes = line.Read(text, at.Env, func(string) (string, bool) { return "", false }, nil, nil).Targets
+	case slices.Contains(writeTools(), a.Tool):
+		writes = a.Paths
+	}
+	if len(writes) == 0 {
+		return nil
+	}
+	lists := at.Lists()
+	for _, t := range writes {
+		p := path.Clean(at.Path(t))
+		if slices.ContainsFunc(lists, func(l string) bool { return strings.EqualFold(p, path.Clean(l)) || strings.EqualFold(p, path.Dir(path.Clean(l))) }) {
+			return &line.Entry{Rule: private.RuleSend, Cause: "a write of the private list " + t + ", which says what may leave this computer",
+				Remedy: "the person changes the list: tell them the line that you propose, in the chat and with no private word"}
+		}
+	}
+	return nil
+}
+
 // sends gives the entry of the rule private.send that the action meets at the place, or nil.
 func (e *Element) sends(a *msg.Action, at Place) *line.Entry {
 	if at.Private == nil || at.Files == nil {
