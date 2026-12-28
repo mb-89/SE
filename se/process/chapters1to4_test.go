@@ -211,7 +211,7 @@ func TestStepModelRowsInOneStep(t *testing.T) {
 			continue
 		}
 		rows, ok := tables[u.ID]
-		if len(tables) > 0 && !ok {
+		if len(tables) > 0 && !ok && u.ID[0] >= '4' { // the board has no table for a step of chapters 1 to 3
 			t.Errorf("use %s has a step model the export lacks", u.ID)
 		}
 		if ok && len(fields(u.Model)) != len(rows) {
@@ -281,5 +281,40 @@ func TestOwnsDisjoint(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// named is a step that a line of a step model names, by its number and its name: "1.3 Delta: the distance".
+var named = regexp.MustCompile(`^(?:Step )?(\d+\.\d+)(?: ([^:]+))?(?:$|: )`)
+
+// Each step of chapters 1 to 3 says how it is done, as those of chapters 4 to 7 do; the kickoff has its goals alone. A step
+// that a line names is there, under that name.
+func TestChapters1to3SayHow(t *testing.T) {
+	names := map[string]string{}
+	for _, u := range chapters1to7(t) {
+		names[u.ID] = u.Name
+	}
+	seen := 0
+	for _, u := range chapters1to4(t) {
+		if u.ID[0] == '4' || strings.HasSuffix(u.ID, ".0") {
+			continue
+		}
+		if u.Model == nil {
+			t.Errorf("%s says nothing of how it is done", u.ID)
+			continue
+		}
+		for _, l := range slices.Concat(u.Model.Suppliers, u.Model.Customers) {
+			m := named.FindStringSubmatch(l)
+			if m == nil {
+				continue
+			}
+			seen++
+			if name, ok := names[m[1]]; !ok || m[2] != "" && m[2] != name {
+				t.Errorf("%s names %q; step %s is %q", u.ID, l, m[1], name)
+			}
+		}
+	}
+	if seen < 40 {
+		t.Errorf("only %d lines name a step", seen)
 	}
 }
