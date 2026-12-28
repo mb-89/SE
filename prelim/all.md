@@ -163,7 +163,7 @@ You see: a command that hides a forbidden one behind odd brackets or in a loop i
 - **Chosen: the name in a loop stands for each value that it can have.** The other way: only the last one. Why: one of them may be the forbidden place. A few harmless lines are refused with it.
 - **Chosen: the reading of PowerShell lines stays out.** The other way: coming along. Why: this piece only brings back what the old guard could do.
 
-To take it out: `git revert -m 1 ab257fbdd`. Git finds 4 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 ab257fbdd`. Git finds 5 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK1: an agent knows what comes next, and how it is done
 
@@ -224,7 +224,7 @@ You see: Git itself judges a commit, a merge and a push of an agent, where they 
 - **Chosen: the y at a prompt of SE is yours: a release and a setting for the whole project do not take it from an agent.** The other way: any y. Why: it was built before you said that agents may change every setting, and the piece on settings changes that part next.
 - **Chosen: no test starts a paid session of an agent unless SE_PAID=1 asks for it.** The other way: each real test. Why: paid agents run in a release and in an overhaul alone.
 
-To take it out: `git revert -m 1 11a666ec3`. Git finds 24 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 11a666ec3`. Git finds 38 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2516: you say yes at the end of a chapter
 
@@ -239,7 +239,7 @@ You see: at the end of each chapter you get a short text and say yes in the chat
 - **Chosen: after a changed requirement you are asked again, also when a second agent found nothing wrong.** The other way: your old yes that stands. Why: the shorter way is not built yet.
 - **Chosen: when the review that counts is gone from the history, you are asked.** The other way: an older yes of yours that still counts. Why: it was for another text.
 
-To take it out: `git revert -m 1 ef6e73d61`. Git finds 11 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 ef6e73d61`. Git finds 13 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK5: a passed test run counts for your requirements
 
@@ -294,7 +294,7 @@ You see: an agent changes a setting without asking. It says what it was before, 
 - **Chosen: the short list has 14 entries: seven that open a way to the outside, five that guard your own yes, and two about pushes to main that leave it with the next piece.** The other way: the two leaving it now. Why: the hooks of Git do not yet judge a push to main by its open errors.
 - **Chosen: what you decided about settings and guards stands beside the new words.** The other way: the new words taking their place. Why: only you change a requirement.
 
-To take it out: `git revert -m 1 0764149d2`. Git finds 3 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 0764149d2`. Git finds 8 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK6: a setting in the wrong place is named
 
@@ -303,7 +303,7 @@ You see: a setting that stands in the wrong place of the file no longer fails in
 - **Chosen: the answer says so only for a setting with the same name.** The other way: listing every wrong line each time. Why: the list of findings has them all already.
 - **Chosen: texts of SE name the newer command for settings.** The other way: the older one, which still works. Why: only the newer one says how a change is taken back.
 
-To take it out: `git revert 3d258674a`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert 3d258674a`. Git finds 1 file that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### QRESULT1: each number that you asked for is measured
 
@@ -339,6 +339,16 @@ You see: a use case that you change counts as changed. Before, SE asked for ever
 
 To take it out: `git revert 0a876549c`. Git takes it out with no clash. No test ran after that.
 
+### CALLER1: a command from inside a session of an agent counts as the agent's
+
+You see: a command from inside a session of an agent counts as the agent's. A setting that it changed there no longer stands as yours, and such a shell can answer no question that is for you.
+
+- **Chosen: a shell with only the mark that Claude Code sets counts as the agent's, but for the terminal of an editor.** The other way: the person's everywhere. Why: a session sets the mark in all that it starts, and editors set it in your own terminal.
+- **Chosen: a note from such a shell is taken under the name of its session.** The other way: a refusal. Why: a note does no harm and would be lost.
+- **Chosen: the text of your open notes is not shown to such a shell.** The other way: shown as before. Why: the notes are private.
+
+To take it out: `git revert -m 1 31e1004d9`. Git takes it out with no clash. No test ran after that.
+
 ## Tests
 
 All on Linux, with the real agent out of reach. None on Windows.
@@ -351,6 +361,7 @@ All on Linux, with the real agent out of reach. None on Windows.
 - **#3030, by the session that joined it:** 2091 chosen, 1868 passed, 1 failed, 222 did not run. The one is repaired.
 - **The gate to WALK6 on top of #3030:** 2168 chosen, 2034 passed, 3 failed, 131 did not run. The three asked for the state before the settings; they are corrected and pass. The last commit of the gate has a run of its own: 84 chosen, 83 passed, 1 did not run.
 - **QRESULT1, WALK7, WALK8 and WALK9, on the joined state:** 852 chosen, 842 passed, none failed, 10 did not run. The new words beside the old requirements have a run of their own: 3 chosen, 3 passed.
+- **CALLER1, on the joined state:** the 149 tests that its change names: 138 passed, none failed, 11 did not run. With the real programs 50 of the named tests ran: 49 passed, 1 failed. That one failed before too: it expects the settings of before, and the next piece about the guards mends it.
 - **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
 What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
