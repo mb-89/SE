@@ -224,7 +224,7 @@ func (a archive) load(ref string, std fs.FS) (*Template, []string) {
 // The states of a document's version of its template.
 const (
 	VersionCurrent = "current" // the version of now, or nothing to say: no version, or a template SE does not know
-	VersionOld     = "old"     // the template has a newer version, and the archive has the one of the document
+	VersionOld     = "old"     // the template has a newer version, and SE or the archive has the one of the document
 	VersionMissing = "missing" // neither SE nor the archive has it
 )
 
@@ -250,7 +250,7 @@ func (s *Service) Standing(ref string) Version {
 	v := Version{State: VersionMissing, Now: ref0(mod, name) + "@" + now}
 	set, edited := archive{s.Files}.find(ref0(mod, name) + "@" + version)
 	v.Edited = edited
-	if set != nil {
+	if set != nil || mod == Module && older(name, version, s.Std) != nil {
 		v.State = VersionOld
 		if newerThan(version, now) {
 			v.State = VersionCurrent // written by a newer SE: there is nothing to move to
