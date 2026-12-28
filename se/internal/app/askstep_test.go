@@ -88,7 +88,7 @@ func TestAStepWaitsForTheWordOfThePerson(t *testing.T) {
 }
 
 // serves: F64.a, F61.d
-// The yes to the gate takes a step that has no word yet, and its text names the step. In a terminal of their own the person answers y.
+// The yes to the gate is no word on a step that still waits: its text names the step and how to answer, and the step waits on. In a terminal of their own the person answers y.
 func TestTheGateNamesAStepWithNoWord(t *testing.T) {
 	x, write := gates(t, nil, false)
 	write(fivesteps.Path, asking)
@@ -105,11 +105,11 @@ func TestTheGateNamesAStepWithNoWord(t *testing.T) {
 	write("ch5/gate-prep/p.md", "handed over")
 	ends(t, x, "", "5.3", "committed")
 	write("ch5/gate/r.md", review("passed"))
-	ends(t, x, "", "gate-5", "You have not said your word yet to: 5.1 Pugh matrix. Your yes takes them as they stand.")
+	ends(t, x, "", "gate-5", "These steps still wait for your own word: 5.1 Pugh matrix. Your yes here does not answer them; ask the agent for the question of each, which se 5.1 gives.")
 	p.Headless = false
 	ends(t, x, "y\n", "gate-5", "gate-5 is blessed by kim")
 	st, err := state.ReadStatus(x)
-	if err != nil || !st.Is("5.1", "green") || st.Gate["gate-5"] != "passed" {
+	if err != nil || st.Is("5.1", "green") || !slices.Contains(st.HandIn, "5.1") || st.Gate["gate-5"] != "passed" {
 		t.Errorf("after the gate: %+v %v", st, err)
 	}
 	write("ch5/a/a.md", "# Winner\n\nThe switch beats the sensor.\n")

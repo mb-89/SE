@@ -128,7 +128,7 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		return page{}, err
 	}
 	if len(asks) > 0 {
-		p.changes = append(p.changes, "You have not said your word yet to: "+strings.Join(asks, ", ")+". Your yes takes them as they stand.")
+		p.changes = append(p.changes, "These steps still wait for your own word: "+strings.Join(asks, ", ")+". Your yes here does not answer them; "+unaskedHow(asks))
 	}
 	if len(p.changes) == 0 {
 		p.changes = []string{"Nothing stays open in the review."}
