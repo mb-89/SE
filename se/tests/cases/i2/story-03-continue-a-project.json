@@ -291,7 +291,7 @@
    ]
   },
   "status": "ready",
-  "note": "The step waits: the glossary is fixed and committed, and the shape is still next. The commit stands on a work branch, as only se push writes main."
+  "note": "The step waits: the glossary is fixed and committed, and the shape is still next. The commit stands on a work branch, as only se push --into main writes main."
  },
  {
   "id": "S3.u5.e1",
@@ -484,7 +484,7 @@
    "stdout_starts": "se push\n",
    "stdout_contains": [
     "pushed ",
-    "to main: checks 0 error"
+    "to glossary: checks 0 error"
    ]
   },
   "status": "ready"

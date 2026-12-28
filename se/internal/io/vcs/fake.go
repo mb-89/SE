@@ -257,7 +257,7 @@ func (f *Fake) resolve(ref string) (string, error) {
 	} else if ref == "" {
 		ref = "HEAD"
 	}
-	for _, name := range []string{ref, "refs/heads/" + ref, "refs/remotes/" + ref, "refs/tags/" + ref} {
+	for _, name := range []string{ref, "refs/tags/" + ref, "refs/heads/" + ref, "refs/remotes/" + ref} /* the order of Git */ {
 		if id, ok := f.refs[name]; ok {
 			return id, nil
 		}

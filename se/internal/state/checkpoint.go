@@ -113,7 +113,7 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		if derived != "" {
 			a = a.Warn(derived, undo+"; a push stops for it")
 		}
-		return warnDefault(x.VCS, a)
+		return warnDefault(x, a)
 	}
 	if len(lacks) > 0 {
 		a := cli.Result(fmt.Sprintf("committed %.6s: the output of step %s (%s); the step is NOT done", id, step.ID, n) + notMine(model, left))
@@ -348,7 +348,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 		cause, fix := u.Said()
 		return refuse(cli.Refuse(errid.LandHalfWay, cause, fix+", then "+again))
 	}
-	if cause, fix, ok := OnDefault(x.VCS); ok && !isDefault(x.VCS) { // a commit on no branch gets lost
+	if cause, fix, ok := OnDefault(x); ok && !isDefault(x) { // a commit on no branch gets lost
 		return refuse(cli.Refuse(errid.VcBranchDefault, cause, fix+", then "+again))
 	}
 	model, err := Model(x.Files, x.VCS)
@@ -380,27 +380,28 @@ func noStep(model []Step, id string) cli.Answer {
 // here.
 const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
 
-// isDefault says whether the default branch is checked out: a checkpoint goes on there, and the answer warns (F51.a).
-func isDefault(g sio.VersionControl) bool {
-	cur, err := g.Branch()
-	def, _, no := g.DefaultBranch()
-	return err == nil && no == nil && cur == def
+// isDefault says whether the default branch, or the one that work lands in, is checked out: a checkpoint goes on there, and the answer warns (F51.a).
+func isDefault(x sio.IO) bool {
+	cur, err := x.VCS.Branch()
+	to, no := Target(x, "")
+	return err == nil && no == nil && !to.Own(cur)
 }
 
 // warnDefault gives the answer of a checkpoint, with the warning where it stands on the default branch.
-func warnDefault(g sio.VersionControl, a cli.Answer) cli.Answer {
-	if cause, fix, ok := OnDefault(g); ok {
+func warnDefault(x sio.IO, a cli.Answer) cli.Answer {
+	if cause, fix, ok := OnDefault(x); ok {
 		return a.Warn(cause, fix+"; the commit comes along")
 	}
 	return a
 }
 
 // OnDefault gives the cause of the objection to an E2 commit that is not on a work branch (C02 error 4): only E8
-// writes the default branch, or the merge of the flow in a project that se-flow manages. On the default branch the commit goes on
+// writes the default branch and the one that work lands in (Target), or the merge of the flow in a project that se-flow manages. On the default branch the commit goes on
 // and the answer warns. With no branch checked out, or with no default branch known, it is refused, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
-func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+func OnDefault(x sio.IO) (cause, fix string, ok bool) {
+	g := x.VCS
 	const work = "switch to a work branch (git checkout -b <name>)"
 	if _, err := g.Head("HEAD"); err != nil {
 		return "", "", false // no commit yet, or no repository
@@ -409,18 +410,18 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	if err != nil {
 		return "no branch is checked out (" + vcs.Line(err) + ")", work, true
 	}
-	def, remote, err := g.DefaultBranch()
+	land, err := Target(x, "")
 	switch {
 	case err != nil:
 		return vcs.Line(err), NameDefault, true
-	case remote == "" && cur == def:
+	case land.Remote == "" && cur == land.Default && cur == land.Branch:
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
-	case cur == def:
-		by, to := "se push", work
+	case !land.Own(cur):
+		by, to := IntoMain+cur, work
 		if Flow(g) {
 			by, to = "the merge of the flow", ToCard
 		}
-		return def + " is the default branch; only " + by + " writes it", to, true
+		return land.Said(cur) + "; only " + by + " writes it", to, true
 	}
 	return "", "", false
 }
@@ -468,5 +469,5 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	return warnDefault(x.VCS, cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id)))
+	return warnDefault(x, cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id)))
 }

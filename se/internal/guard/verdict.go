@@ -63,12 +63,21 @@ type Place struct {
 	sio.IO
 	// Release gives the release branch; nil: none.
 	Release func() string
+	// Landing gives the branch that work lands in; nil: the default branch.
+	Landing func() string
 	// Handover gives the cause why a commit now adds a handover file (HND1); "" when it adds none.
 	Handover func() string
 	// Home gives the cause and the remedy when the commit of the shell line rd takes a file which SE derived (PS2.4), or "".
 	Home func(rd line.Reading) (cause, remedy string)
 	// Flow says whether se-flow manages the project; nil: it does not.
 	Flow func() bool
+}
+
+func (p Place) landing() string {
+	if p.Landing == nil {
+		return ""
+	}
+	return p.Landing()
 }
 
 func (p Place) flow() bool { return p.Flow != nil && p.Flow() }

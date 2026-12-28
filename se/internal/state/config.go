@@ -138,7 +138,7 @@ func set(x sio.IO, schema Schema, chat, by, source, op string, args []string) cl
 	write, trailers := schema.set, sio.Trailers(nil)
 	var warn, fix string // the commit stands on the default branch here, and se push takes none from there
 	if project {
-		warn, fix, _ = OnDefault(x.VCS)
+		warn, fix, _ = OnDefault(x)
 		scope, p, done = "project", projectFile, "set for the project; committed"
 		write = schema.setProject
 		trailers = sio.Trailers{{Key: "SE-Setting", Value: key + "=" + text}, {Key: "SE-Reason", Value: reason}}
@@ -402,7 +402,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 	}
 	lines, own := machinery(x)
 	lines = append(lines, shell...)
-	if cause, fix, ok := OnDefault(x.VCS); ok { // the guard tells it only with the commit, and se push takes none from there
+	if cause, fix, ok := OnDefault(x); ok { // the guard tells it only with the commit, and se push takes none from there
 		lines = append(lines, cause+": before the first commit, "+fix)
 	}
 	var st Status

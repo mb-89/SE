@@ -149,7 +149,7 @@
    }
   ],
   "run": {
-   "cmd": "se push"
+   "cmd": "se push --into main"
   },
   "want": {
    "exit": 0,
@@ -514,7 +514,7 @@
      "by": "agent"
     },
     {
-     "cmd": "se push",
+     "cmd": "se push --into main",
      "by": "agent"
     },
     {
