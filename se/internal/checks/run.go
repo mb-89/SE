@@ -78,6 +78,7 @@ type rests struct {
 	kinds []string // the letters of the IDs that no item has
 	twice string   // its own ID, in the normal form
 	links []string // the paths that it links to
+	docs  []string // the documents that it read for what they define
 	suite string   // the I/O module that holds it
 	none  bool     // whether the project holds any item
 	uses  bool     // the contract uses that the code serves

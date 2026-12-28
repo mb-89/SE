@@ -206,11 +206,97 @@ func TestAnIDThatNeverWasIsAMissingLink(t *testing.T) {
 		g.SetCut(c.cut)
 		r := newRun(withIndex(t, x))
 		var free []string
-		for _, u := range unneeded(r.graph()) {
+		g := r.graph()
+		for _, u := range unneeded(g) {
 			free = append(free, u.Node.ID)
 		}
-		if got := strings.Join(free, " "); got != c.free || !strings.Contains(strings.Join(r.doubts(), "\n"), c.says) || c.says == "" && len(r.doubts()) > 0 {
-			t.Errorf("%s: %q, want %q; %q", name, got, c.free, r.doubts())
+		doubts := r.doubts(g)
+		if got := strings.Join(free, " "); got != c.free || !strings.Contains(strings.Join(doubts, "\n"), c.says) || c.says == "" && len(doubts) > 0 {
+			t.Errorf("%s: %q, want %q; %q", name, got, c.free, doubts)
+		}
+	}
+}
+
+// What the owner of the findings names follows the files: a requirement that goes from a document of a small project, and one that comes back.
+func TestTheOwnerFollowsADocument(t *testing.T) {
+	const need = "# Need\n\n- R1: It counts. Check: run it and see 3.\n"
+	w := newOwned(t, map[string]string{"se.yaml": "project: {}\nprocess:\n  size: small\n", "docs/need.md": need + "- R4: It stops. Check: run it and see 0.\n",
+		"modules.yaml": "format: modules/1\nmodule: []\n", "docs/D4.md": design("D4", "R4"), "fee.py": "# serves: D4\n", "tests/test_a.py": "# serves: R1\ndef test_a():\n    pass\n"})
+	free := func() string {
+		t.Helper()
+		if _, err := Looks(w.x); err != nil { // the look at what changed is done
+			t.Fatal(err)
+		}
+		p, _ := w.x.Hub.Port(Instance)
+		v, err := p.Read(TraceName)
+		if err != nil || len(v.Messages) != 1 {
+			t.Fatal(v, err)
+		}
+		return strings.Join(v.Messages[0].(*msg.Trace).Orphans, " ")
+	}
+	if got := free(); got != "" {
+		t.Errorf("at the start: %s", got)
+	}
+	w.edit("docs/need.md", need)
+	if got := free(); got != "D4 fee.py" {
+		t.Errorf("R4 went: %q", got)
+	}
+	w.edit("docs/need.md", need+"- R4: It stops. Check: run it and see 0.\n")
+	if got := free(); got != "" {
+		t.Errorf("and came back: %s", got)
+	}
+}
+
+// A page of requirements with another name or another form, a record of a decision, and an ID that only another branch had: nothing of it is
+// offered for removal.
+func TestWhatIsNotGone(t *testing.T) {
+	const list = "- R1: one\n- R4: the exit opens\n"
+	x := ruleWorld(t, map[string]string{"docs/requirements.md": list, "docs/design/D4.md": design("D4", "R4"), "fee.py": "# serves: R1\n",
+		"docs/DEC-1.md": "---\nid: DEC-1\nkind: decision\nserves: [R4]\n---\n"})
+	tree := x.Files.(*files.Fake)
+	for name, c := range map[string]struct{ page, text, free, says string }{
+		"another name":  {"docs/product.md", "# Product\n\n" + list, "", "R4: it stands in docs/product.md, where SE reads no requirement"},
+		"another form":  {"docs/requirements.txt", list, "", "R1: it stands in docs/requirements.txt"},
+		"a list of two": {"docs/plan.txt", "The exit, R4, is out.\n", "D4 fee.py", ""},
+	} {
+		tree.Delete("docs/requirements.md")
+		_ = tree.Seed(c.page, []byte(c.text))
+		r := newRun(withIndex(t, x))
+		g := r.graph()
+		var free []string
+		for _, u := range unneeded(g) {
+			free = append(free, u.Node.ID)
+		}
+		if got := strings.Join(free, " "); got != c.free || !strings.Contains(strings.Join(r.doubts(g), "\n"), c.says) {
+			t.Errorf("%s: %q, want %q; %q", name, got, c.free, r.doubts(g))
+		}
+		tree.Delete(c.page)
+	}
+}
+
+// The answer of the history holds for the branch that has it.
+func TestTheHistoryOfAnotherBranch(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/requirements.md": "- R1: one\n"})
+	g, tree := x.VCS.(*vcs.Fake), x.Files.(*files.Fake)
+	r := newRun(x)
+	if err := g.CheckoutNew("a"); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{"- R1: one\n- R8: eight\n", "- R1: one\n"} {
+		_ = tree.Seed("docs/requirements.md", []byte(text))
+		if _, err := g.Commit("change", nil, []string{"docs/requirements.md"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, c := range []struct {
+		branch string
+		was    bool
+	}{{"a", true}, {"main", false}, {"a", true}} {
+		if err := g.Checkout(c.branch); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.everWas("R8"); got != c.was {
+			t.Errorf("on %s: %v", c.branch, got)
 		}
 	}
 }

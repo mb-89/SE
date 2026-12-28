@@ -222,9 +222,18 @@ func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) 
 		if len(dirty) > 1 {
 			stay = fmt.Sprintf("%d files stay", len(dirty))
 		}
-		a.Result += "; " + stay + " uncommitted: " + testsel.Brief(dirty)
+		a.Result = onFirst(a.Result, "; "+stay+" uncommitted: "+testsel.Brief(dirty))
 	}
 	return a
+}
+
+// onFirst adds more to the first line of an answer: the lines below it are about other things.
+func onFirst(result, more string) string {
+	first, rest, below := strings.Cut(result, "\n")
+	if below {
+		rest = "\n" + rest
+	}
+	return first + more + rest
 }
 
 // heads gives the branch by its full name: a tag can have the same short one, and Git takes the tag then.
@@ -312,8 +321,8 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 		if err := x.VCS.FastForward(to.main, id); err != nil {
 			return stuck(to.main, err, "se push")
 		}
-		a.Result = fmt.Sprintf("merged %.6s into %s", id, to.main) +
-			strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main)) + "; no remote, so nothing is pushed"
+		a.Result = onFirst(fmt.Sprintf("merged %.6s into %s", id, to.main)+
+			strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main)), "; no remote, so nothing is pushed")
 		return a
 	}
 	if no := to.publish(x, id); no != nil {

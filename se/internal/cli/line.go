@@ -756,7 +756,9 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		}
 		list := fs[k.letter]
 		if k.letter == "S" {
-			list = specification(fs)
+			list = slices.DeleteFunc(specification(fs), func(x msg.Finding) bool { // it is to go, so it needs no link
+				return slices.ContainsFunc(free, func(id string) bool { return strings.HasPrefix(x.Cause, id+" ") })
+			})
 		}
 		more := k.more
 		if more == "" {

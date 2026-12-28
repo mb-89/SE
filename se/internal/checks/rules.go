@@ -251,7 +251,7 @@ func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
 
 // document gives the text of a document that the findings of the file in work rest on; "" for one that is not there.
 func (t *checkRun) document(p string) string {
-	t.rests.links = append(t.rests.links, p)
+	t.rests.links, t.rests.docs = append(t.rests.links, p), append(t.rests.docs, p)
 	text, _ := t.read(p)
 	return string(text)
 }

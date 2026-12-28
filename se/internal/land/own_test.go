@@ -352,7 +352,8 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 
 // F37.d: a push says what the work deletes, on the own branch and on the way to the dev branch. It stops nothing.
 func TestPushNamesWhatItDeletes(t *testing.T) {
-	for into, want := range map[string]string{"": "\nthis work deletes 1 thing: a.md; se check --trace says what each was for", "main": "\nthis work deletes 1 thing: a.md; se check --trace says what each was for"} {
+	const want = "\nthis work deletes 1 thing: a.md"
+	for _, into := range []string{"", "main"} {
 		x, tree, g := world(t)
 		far(t, g)
 		if a := PushWork(x, schema(), ""); a.Kind != cli.Done || strings.Contains(a.Result, "deletes") {

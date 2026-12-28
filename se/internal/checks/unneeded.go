@@ -1,6 +1,8 @@
 package checks
 
 import (
+	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -21,9 +23,37 @@ type Unneeded struct {
 	Whole bool     // its file holds nothing else, so the file can go
 }
 
-// gone gives those of ids that were deleted: they are nowhere, and a page of the history once defined them.
+// gone gives those of ids that were deleted: they are nowhere, a page of the history once defined them, and no text of the project begins a line
+// with them. A page that got another name or another form still has its requirements, though SE does not read them there.
 func (t *checkRun) gone(ids []string) []string {
-	return slices.DeleteFunc(t.nowhere(ids), func(id string) bool { return !t.everWas(id) })
+	return slices.DeleteFunc(t.nowhere(ids), func(id string) bool {
+		t.rests.git = true
+		if !t.everWas(id) {
+			return true
+		}
+		at := t.standsIn(id)
+		if at != "" {
+			t.rests.docs = append(t.rests.docs, at)
+			t.ever.doubt(id, "it stands in "+at+", where SE reads no requirement; put it on a page of requirements, or take it out there too")
+		}
+		return at != ""
+	})
+}
+
+// textFiles are the endings of the files that can hold a list of requirements.
+func textFiles() []string { return []string{".md", ".txt", ".rst", ".adoc", ".org", ".csv"} }
+
+// standsIn gives the first text file with a line, a row or a heading that begins with the ID; "" for none.
+func (t *checkRun) standsIn(id string) string {
+	line := regexp.MustCompile(`(?m)^[\s>|#*+-]*(?:[0-9]+[.)]\s+)?[*_` + "`" + `"]*` + regexp.QuoteMeta(id) + `(?:[^\w.-]|[.-](?:\W|$)|$)`)
+	for _, p := range t.tree() {
+		if slices.Contains(textFiles(), path.Ext(p)) {
+			if b, err := t.read(p); err == nil && line.Match(b) {
+				return p
+			}
+		}
+	}
+	return ""
 }
 
 // nowhere gives those of ids that name an item that is not there: they have the form of an ID, the index knows no such item,
@@ -96,9 +126,16 @@ func (n Node) names() []string {
 	return out
 }
 
+// records are the kinds of the items that say what happened or was decided. They stay when what they are about goes.
+func records() []string {
+	return []string{"change-request", "change", "decision", "risk", "assumption", "bug", "note", "issue", "spike", "review", "lesson", "retro", "kickoff"}
+}
+
 // canGo says whether a thing of the kind can be one that nothing needs: a design item, code or a test. A story, a use case
 // and a requirement are what a person wants, a plan has more than its list, and an item of no kind can be one of these.
-func canGo(kind string) bool { return kind != "" && kind != kindPlan && stage(kind) >= stage(items.KindDesign) }
+func canGo(kind string) bool {
+	return kind != "" && kind != kindPlan && !slices.Contains(records(), kind) && stage(kind) >= stage(items.KindDesign)
+}
 
 // unneeded gives what nothing needs any more, in the order of the graph: it names something, and all that it names is gone
 // or is in the list itself. So the list grows down the chain from what is gone; two items that name only each other are

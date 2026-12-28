@@ -13,7 +13,7 @@ import (
 
 // F37.d: SE says what the work deletes, and what each was for. What moved is not deleted, and what never had a link says so.
 func TestTheWorkSaysWhatItDeletes(t *testing.T) {
-	start := map[string]string{"docs/requirements.md": "- R4: the exit opens\n", "docs/design/D4.md": design("D4", "R4"), "exit.py": "# serves: D4\n", "notes.txt": "a note\n",
+	start := map[string]string{"docs/requirements.md": "- R4: the exit opens\n", "docs/design/D4.md": design("D4", "R4"), "exit.py": "# serves: D4\n", "notes.txt": "a note\n", "empty.txt": "",
 		"docs/design.md": "# Design\n\n- D7: a pump (serves R4)\n- D8: a tank (serves R4)\n", "tests/test_a.py": "# serves: R4\ndef test_a():\n    pass\n\n\n# serves: R4\ndef test_b():\n    pass\n"}
 	for name, c := range map[string]struct {
 		now  map[string]string // "" for a file that goes
@@ -24,8 +24,12 @@ func TestTheWorkSaysWhatItDeletes(t *testing.T) {
 		"a file with no link": {map[string]string{"notes.txt": ""}, "notes.txt, and no link said what for"},
 		"a row, and one that moved to another page": {map[string]string{"docs/design.md": "# Design\n", "more/design.md": "# Design\n\n- D8: a tank (serves R4)\n"},
 			"D7 a pump (docs/design.md:3), for R4"},
-		"a file that moved":  {map[string]string{"notes.txt": "", "docs/notes.txt": "a note\n"}, ""},
-		"one test of a file": {map[string]string{"tests/test_a.py": "# serves: R4\ndef test_a():\n    pass\n"}, "tests/test_a.py::test_b, for R4"},
+		"a file that moved":                   {map[string]string{"notes.txt": "", "docs/notes.txt": "a note\n"}, ""},
+		"code with another name and a change": {map[string]string{"exit.py": "", "way_out.py": "# serves: D4\nx = 2\n"}, ""},
+		"a requirement":                       {map[string]string{"docs/requirements.md": "Nothing.\n"}, "R4 the exit opens (docs/requirements.md:1), still named by D7, D8, D4, tests/test_a.py::test_a, tests/test_a.py::test_b"},
+		"a row that tells of it":              {map[string]string{"docs/design/D4.md": "", "log.md": "| ID | What |\n|---|---|\n| D4 | removed |\n"}, "D4 (docs/design/D4.md), for R4"},
+		"an empty file is no place":           {map[string]string{"empty.txt": "", "other.txt": " "}, "empty.txt, and no link said what for"},
+		"one test of a file":                  {map[string]string{"tests/test_a.py": "# serves: R4\ndef test_a():\n    pass\n"}, "tests/test_a.py::test_b, for R4"},
 	} {
 		x := ruleWorld(t, start)
 		x.Calls["E7.holds"] = func(sio.IO, json.RawMessage) (any, error) { return map[string]string{}, nil }

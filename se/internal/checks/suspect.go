@@ -294,7 +294,7 @@ func traceCheck(x sio.IO, args []string) cli.Answer {
 		}
 	}
 	if len(names) == 0 {
-		lines = append(append(append(append(lines, free...), t.doubts()...), removedLines(x)...), strange...)
+		lines = append(append(append(append(lines, free...), t.doubts(g)...), removedLines(x)...), strange...)
 		if state.Mode(x) == "SE" {
 			said, err := AgentFits(x)
 			if err != nil {

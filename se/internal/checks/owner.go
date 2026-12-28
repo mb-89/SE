@@ -574,7 +574,9 @@ func traceOf(g *graph, open []Look, bare []string) *msg.Trace {
 		}
 	}
 	for _, l := range open {
-		tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
+		if !slices.Contains(tr.Orphans, l.At.ID) { // it is to go, so nobody looks at it again, and S counts it once
+			tr.Suspects[l.On.ID] = append(tr.Suspects[l.On.ID], l.At.ID)
+		}
 	}
 	return tr
 }
@@ -675,6 +677,7 @@ func (o *Owner) pull() error {
 			}
 		}
 		o.due[p] = o.due[p]
+		o.dueWhere(func(f followed) bool { return slices.Contains(f.rests.docs, p) }) // what it defines can be another now
 	}
 	if len(ch.IDs) > 0 && o.project.some != nil { // the first item of the project came, or the last one went
 		n, err := items.AskItems(o.x.Hub, ModuleName)
@@ -719,12 +722,13 @@ func (o *Owner) sum(p string) [sha256.Size]byte {
 	return sha256.Sum256(b)
 }
 
-// history gives the head commit when findings rest on the history, else the one noted last.
+// history gives the head commit, and where the clone is cut, when findings rest on the history, else the one noted last.
 func (o *Owner) history() string {
 	for _, f := range o.files {
 		if f.rests.git {
 			id, _ := o.x.VCS.Tip("HEAD")
-			return id
+			cut, _ := o.x.VCS.Cut()
+			return strings.TrimSpace(id + " " + cut)
 		}
 	}
 	return o.head
