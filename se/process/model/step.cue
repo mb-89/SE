@@ -60,7 +60,7 @@ package model
 	// The items of another output that are known by their names, each named here at least once; by is the first label of such an item.
 	titles?: [...close({by!: string & !="", from!: string & !="", also?: string & !=""})]
 	// A Markdown table with these rows and columns, by the start of their names, and with a mark in one of its cells.
-	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""]})
+	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""], settled?: string & !=""})
 	// The entries of the RAID register, docs/raid.md, that the output names by their IDs: at least one for each prefix that is not optional. Each entry
 	// that it names stands there with a probability, an impact and where it comes from.
 	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !="", optional?: bool, high?: bool, none?: bool})]
@@ -93,7 +93,9 @@ package model
 // item known by its name, a table with two columns stands for it. one_of: it has one of these words, or one that begins so. none: "none"
 // is an answer.
 #Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool,
-	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool})
+	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool,
+	// fresh: somebody with a fresh context did it, and this is all that they get. A line "Fresh context: yes, ..." below the heading says so.
+	fresh?: string & !=""})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({

@@ -77,6 +77,9 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				out = append(out, fmt.Sprintf("%s says the same below %q as below %q: %s", h.In, s.Name, first, s.Says))
 			default:
 				seen[squeeze(body)] = s.Name
+				if lack := notFresh(h.In, s, body); lack != "" {
+					out = append(out, lack)
+				}
 			}
 		}
 		for _, l := range h.Lines {
@@ -339,7 +342,7 @@ func Asks(h msg.Hold) string { return strings.Join(AsksEach(h), "; ") }
 func AsksEach(h msg.Hold) []string {
 	var parts []string
 	for _, s := range h.Sections {
-		parts = append(parts, fmt.Sprintf(`a heading %q: %s`, s.Name, orNone(s)))
+		parts = append(parts, fmt.Sprintf(`a heading %q: %s%s`, s.Name, orNone(s), freshSays(s)))
 	}
 	if h.Files != nil {
 		parts = append(parts, asksFiles(h))
@@ -1094,6 +1097,16 @@ func FilesBelow(f sio.Files, p string) []string {
 // copied block, which shows that nobody answered the second heading.
 const shortSay = 12
 
+// paragraph gives the text after "<name>:" up to the next empty line, so that a list below the name counts too; "" for no name.
+func paragraph(text, name string) string {
+	at := regexp.MustCompile(`(?im)^[\s>#*-]*` + regexp.QuoteMeta(name) + `\**\s*:`).FindStringIndex(text)
+	if name == "" || at == nil {
+		return ""
+	}
+	out, _, _ := strings.Cut(strings.TrimLeft(text[at[1]:], " \t\n"), "\n\n")
+	return out
+}
+
 // besideLines gives the text below a heading without the lines that the hold asks for by name: each can stand below any heading.
 func besideLines(body string, lines []msg.Named) string {
 	for _, l := range lines {
@@ -1223,8 +1236,9 @@ func tableFaults(h msg.Hold, body string) []string {
 		first = append(first, r[0])
 		marked = marked || strings.Join(r[1:], "") != ""
 	}
+	never := " " + squeeze(paragraph(body, h.Table.Settled)) + " " // the rows that never apply may be left out
 	for _, n := range h.Table.Rows {
-		if !begins(first, n) {
+		if !begins(first, n) && !strings.Contains(never, " "+squeeze(n)+" ") {
 			noRow = append(noRow, n)
 		}
 	}

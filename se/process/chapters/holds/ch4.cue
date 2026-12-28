@@ -84,7 +84,7 @@ uses: {
 		sections: [
 			{name: "Pruned options", says: "each with its reason", none: true},
 			{name: "Coverage", says: "cluster × finder, with the count or the skip reason: (gate 4 asks that each cluster has options from prior art, and that trimming was tried, so a skip of these two does not pass there)"},
-			{name: "Miss check", says: "what a second searcher with a fresh context, no example list and the first list in hand found: what is new, and what the first search missed"},
+			{name: "Miss check", says: "what a second searcher with a fresh context, no example list and the first list in hand found: what is new, and what the first search missed", fresh: "the clusters of 4.1, the criteria of 4.2 and the first list of options, with no example list"},
 		]
 		lines: [for f in ["Prior art", "TRIZ", "Analogy", "Trimming", "Heuristics", "SCAMPER", "Probe"] {{name: f, says: "for each cluster the count, or the reason why this finder was skipped"}}]
 		skip_part: [{part: "the search for a cluster", rule: "Skip the search for a cluster with one obvious option that meets every requirement, when nobody proposes a second. It enters every candidate as a fixed block."}]
