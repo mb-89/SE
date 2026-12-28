@@ -126,7 +126,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		first = "first " + fix + " (" + cause + "); "
 	}
 	done := ""                                     // a step done before whose output still holds is marked done, not written again (C42 error 4)
-	if slices.Contains(st.Done, s.ID) && !s.Gate { // only the person passes a gate
+	if slices.Contains(st.Done, s.ID) && !s.Gate && len(st.Missing[s.ID]) == 0 { // only the person passes a gate
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}

@@ -57,6 +57,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			switch first, twice := seen[squeeze(body)]; {
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
+			case s.None && isNone(body):
 			case s.Short && !tells(body), !s.Short && !says(body), squeeze(body) == squeeze(s.Says):
 				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
 			case twice:

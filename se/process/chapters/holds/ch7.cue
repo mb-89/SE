@@ -10,8 +10,8 @@ uses: {
 			{name: "Change", says: "the change that the package makes"},
 			{name: "Tests", says: "Its tests, red"},
 			{name: "Plan", says: "its plan"},
-			{name: "Open points", says: "the open points and decisions, each with a proposal; or that there is none", none: true},
-			{name: "Handed on", says: "the findings of earlier packages that were handed to it; or that there is none", none: true},
+			{name: "Open points", says: "the open points and decisions, each with a proposal; or none", none: true},
+			{name: "Handed on", says: "the findings of earlier packages that were handed to it; or none", none: true},
 			{name: "Checks", says: "every mechanical check that ran before anyone reviews"},
 		]}
 		names:  [{prefix: "W", from: "ch6/work-plan/", one: true, done: "ch7/output-and-merge/", last: "ch7/when-stuck/#Parked packages"}]
@@ -23,8 +23,8 @@ uses: {
 		items: {prefix: "W", says: "The output on the work item page", labels: [
 			{name: "Code", says: "The package's code with its tests green"},
 			{name: "Result", says: "the result per goal with evidence"},
-			{name: "Deviations", says: "the deviations; or that there is none", none: true},
-			{name: "Checks handed on", says: "the checks handed to later packages; or that there is none", none: true},
+			{name: "Deviations", says: "the deviations; or none", none: true},
+			{name: "Checks handed on", says: "the checks handed to later packages; or none", none: true},
 			{name: "Learnings", says: "the learnings"},
 		]}
 		names: [{prefix: "W", from: "ch6/work-plan/", after: "ch7/design-input/", done: "ch7/output-and-merge/", last: "ch7/when-stuck/#Parked packages"}]
@@ -41,7 +41,7 @@ uses: {
 			{name: "Checks", says: "every mechanical check that ran before the review"},
 			{name: "Merge", says: "its commit on main, with the affected tests that ran on the merged result"},
 			{name: "Handed forward", says: "The findings handed forward"},
-			{name: "Goes into", says: "for each finding, the later package whose design input takes it, by its number; or that there is no finding", none: true},
+			{name: "Goes into", says: "for each finding, the later package whose design input takes it, by its number; or none", none: true},
 		]}
 		sections: [{name: "Green points", says: "The green points reached"}]
 		names:    [{prefix: "W", from: "ch6/work-plan/", after: "ch7/build/", done: "ch7/output-and-merge/", last: "ch7/when-stuck/#Parked packages"}]
@@ -53,9 +53,9 @@ uses: {
 		sections: [
 			{name: "Trouble", says: "a test that looks wrong; a contract that lacks something; a design input that does not say; or a part of the outside world that does not answer as assumed"},
 			{name: "Tried", says: "the package, its failure and what the worker tried"},
-			{name: "Questions for the person", says: "each choice for the person, with the options and a recommendation; or that there is none"},
-			{name: "Change requests", says: "each gap in an earlier chapter; or that there is none"},
-			{name: "Findings", says: "each test defect, as a finding on the package, with the evidence; or that there is none"},
+			{name: "Questions for the person", says: "each choice for the person, with the options and a recommendation; or none", none: true},
+			{name: "Change requests", says: "each gap in an earlier chapter; or none", none: true},
+			{name: "Findings", says: "each test defect, as a finding on the package, with the evidence; or none", none: true},
 			{name: "Parked packages", says: "the package and what waits on it, by their numbers, and no other package"},
 		]
 		skip: ["When nothing is stuck."]

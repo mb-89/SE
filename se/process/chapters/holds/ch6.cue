@@ -11,7 +11,7 @@ uses: {
 			{name: "Where it runs", says: "for each block: shell, session, cloud or page"},
 			{name: "Places", says: "for each command, the places that it declares"},
 			{name: "Outside interfaces", says: "The outside interfaces: commands, agent tools, page actions"},
-			{name: "Requirement changes", says: "each change of a requirement; or that there is none"},
+			{name: "Requirement changes", says: "each change of a requirement; or none", none: true},
 			{name: "Design changes", says: "The design changes with their reasons; new spikes"},
 		]
 		titles: [{by: "Want", from: "ch2/user-stories/"}]
@@ -45,7 +45,7 @@ uses: {
 		sections: [
 			{name: "Ports", says: "The ports per element and the wiring file"},
 			{name: "Each port", says: "for each element, the types it sends and reads; for each hub subject, its one writer"},
-			{name: "Shared stores", says: "each shared store, with the contract of what stands in it; or that there is none"},
+			{name: "Shared stores", says: "each shared store, with the contract of what stands in it; or none", none: true},
 			{name: "Contract tests", says: "The contract tests per element"},
 			{name: "Report", says: "The tool report"},
 			{name: "Checked", says: "both sides agree, no contract runs past the hub, and each outside thing has one I/O module"},
@@ -71,7 +71,7 @@ uses: {
 		]}
 		sections: [
 			{name: "Enabler packages and spikes", says: "The enabler packages and spikes"},
-			{name: "Assumptions", says: "each assumption that a design rests on, with its spike; or that there is none"},
+			{name: "Assumptions", says: "each assumption that a design rests on, with its spike; or none", none: true},
 		]
 		open: ["Does this step read the findings of the consistency check?"]
 	}]
@@ -80,7 +80,7 @@ uses: {
 		sections: [
 			{name: "Per package", says: "Per package: the sentences and contract tests it must pass, on its card"},
 			{name: "Across packages", says: "The sentences that span unordered packages"},
-			{name: "In a story", says: "the sentences that a story acceptance test already checks, each with its story: they are not tested again; or that there is none"},
+			{name: "In a story", says: "the sentences that a story acceptance test already checks, each with its story: they are not tested again; or none", none: true},
 		]
 		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
 		names: [{prefix: "W", from: "ch6/work-packages/"}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
@@ -90,7 +90,7 @@ uses: {
 		in: "ch6/integration-tests/"
 		sections: [
 			{name: "Tests", says: "The integration tests, each naming the words it serves and the packages it needs"},
-			{name: "Judged", says: "for each test that no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute; or that there is none"},
+			{name: "Judged", says: "for each test that no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute; or none", none: true},
 			{name: "Read", says: "The change requests from the read"},
 			{name: "Reader", says: "who read each test against its words, and did not write the tests"},
 		]
@@ -108,7 +108,7 @@ uses: {
 			{name: "Green points", says: "The green points: the only milestones"},
 			{name: "Each green point", says: "each integration test with the last package that it needs"},
 			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts"},
-			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or that there is none"},
+			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none", none: true},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]
 		names:  [{prefix: "W", from: "ch6/work-packages/"}]
