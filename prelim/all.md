@@ -60,7 +60,7 @@ You see: nothing in the use of SE; the page of the contracts is written from the
 - **Chosen: the errors that stood there before are kept in a list that only gets shorter.** The other way: repairing all of them now. Why: the one source shows errors that the copy hid. With your no, they are repaired first, and this waits for that.
 - **Chosen: a name that the old plan does not know is a warning.** The other way: an error. Why: the plan is older than the names. With your no, the plan is brought up to date first.
 
-To take it out: `git revert -m 1 42a50ec9b`. Take #2516 and #2903 out first: they changed the same contracts.
+To take it out: `git revert -m 1 42a50ec9b`. Git finds 5 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2907: an agent gives a project without SE only files that its people can use
 
@@ -78,7 +78,7 @@ You see: the command "se tool call-listener start"; it does nothing until you st
 - **Chosen: the frame of the tool (#2626) comes along.** The other way: waiting for its own yes. Why: the tool does not work without it. With your no, both go.
 - **Chosen: the tool ends by itself at a loud echo of 5 seconds.** The other way: going on. Why: such an echo does not end by itself. With your no, you end it by hand.
 
-To take it out: `git revert -m 1 b77a1d03f`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 b77a1d03f`. Git finds 2 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2618: the install brings the programs that SE needs, PowerShell 7 on Windows too
 
@@ -95,7 +95,7 @@ You see: "/se:status S" lists what is missing, and a test that names no requirem
 
 - **Chosen: the rule keeps the number chk-100.** The other way: a later number. Why: the design that you saw shows it. With your no, the three rules after it each move up by one number.
 
-To take it out: `git revert -m 1 18caceed4`. The numbers of the three rules after it (chk-101 to chk-103) move up by one, and five generated files are made again. WALK3 and WALK4 rest on it: take them out first.
+To take it out: `git revert -m 1 18caceed4`. Git finds 12 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2916: a test that makes a link to a file is an error
 
@@ -104,7 +104,7 @@ You see: a new error, chk-101, for tests that make such links, because Windows d
 - **Chosen: a link that was there before is only a warning.** The other way: an error that stops the push. Why: a project with old links can go on, and their number can only fall. With your no, each old link stops the push.
 - **Chosen: the rule has the number chk-101.** The other way: chk-100. Why: two other issues took the same number, and #2524 came first. With your no, the numbers are given out anew.
 
-To take it out: `git revert -m 1 8f85193f3`. The numbers chk-102 and chk-103 move up by one, and four generated files are made again.
+To take it out: `git revert -m 1 8f85193f3`. Git finds 5 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2903: a look back at the work stays out of version control
 
@@ -114,7 +114,7 @@ You see: a push stops at a new report of a look back; such a report holds measur
 - **Chosen: a draft that is not in Git stops only the commit that takes it.** The other way: each commit. Why: your own draft in the folder would stop every commit of an agent. With your no, each commit stops.
 - **Chosen: the rule has the number chk-102.** The other way: chk-100. Why: two other issues come before it. With your no, the numbers are given out anew.
 
-To take it out: `git revert -m 1 9c74ed44f`. The number chk-103 moves up by one, and the generated files are made again. One line in the list of folders is shared with #2610. PUSH1 changed the same guard in two files. #2516 changed two of its lists.
+To take it out: `git revert -m 1 9c74ed44f`. Git finds 14 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2620: a warning on a system that nobody tested SE on
 
@@ -124,7 +124,7 @@ You see: one more in the count of the status bar; the list of the findings names
 - **Chosen: only Ubuntu 24.04 and 26.04 count as tested.** The other way: Windows too. Why: not all tests pass on Windows yet. With your no, Windows goes on the list, and its warning goes.
 - **Chosen: the rule has the number chk-103.** The other way: chk-100. Why: three other issues come before it. With your no, the numbers are given out anew.
 
-To take it out: `git revert -m 1 3df2ad670`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 3df2ad670`. Git finds 4 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2610: an agent keeps its small scripts and what they gave, in the project
 
@@ -132,7 +132,7 @@ You see: a folder docs/scripts/ with a folder for each branch, so you find later
 
 - **Chosen: SE runs no test in that folder.** The other way: treating the scripts as code of the project. Why: an old script could stop every push. With your no, the scripts have to stay in order like all other code.
 
-To take it out: `git revert -m 1 68eec4410`. Two files clash, a test that PUSH1 changed and a list of folders that #2516 changed.
+To take it out: `git revert -m 1 68eec4410`. Git finds 2 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2917: a measurement that did not run is a warning, and a release waits for it
 
@@ -153,7 +153,7 @@ You see: a push sends only the branch you are on. Work goes into the main branch
 - **Chosen: a project can name another branch that its work goes into, for a time.** The other way: main always. Why: a long piece of work can then stay out of main.
 - **Chosen: the very first push of a new project still sends main.** The other way: a refusal. Why: the server is empty then, and a new project begins on main.
 
-To take it out: `git revert -m 1 14245fe69`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 14245fe69`. Git finds 7 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2730: no hidden command gets past the guard
 
@@ -163,7 +163,7 @@ You see: a command that hides a forbidden one behind odd brackets or in a loop i
 - **Chosen: the name in a loop stands for each value that it can have.** The other way: only the last one. Why: one of them may be the forbidden place. A few harmless lines are refused with it.
 - **Chosen: the reading of PowerShell lines stays out.** The other way: coming along. Why: this piece only brings back what the old guard could do.
 
-To take it out: `git revert -m 1 ab257fbdd`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 ab257fbdd`. Git finds 4 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK1: an agent knows what comes next, and how it is done
 
@@ -173,7 +173,7 @@ You see: an agent knows at the start of a session, and after each step, what com
 - **Chosen: you do not get that long text at the terminal unasked, but with "se 4.1 -h".** The other way: showing it to everybody. Why: it is a page for each step.
 - **Chosen: a step that wants something written says so with its name.** The other way: its number alone. Why: "4.1" says nothing to a reader.
 
-To take it out: `git revert fba055aad`. Take #2516, WALK4 and WALK2 out first: they build on it.
+To take it out: `git revert fba055aad`. Git finds 8 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK2: your test command as you wrote it, and red that means red
 
@@ -185,7 +185,7 @@ You see: a step that runs tests takes your test command as you wrote it, and "th
 - **Chosen: a new test command opens the steps that run it once more.** The other way: leaving them green. Why: the red of the old command says nothing of the new one. A project in chapter 6 or 7 sees these two steps open once after the update.
 - **Chosen: files that a test run leaves behind, such as the caches of Python, belong to no step.** The other way: opening the step again. Why: a project that was there before SE has them in no ignore list.
 
-To take it out: `git revert 428bc8c74`. Take WALK4 and #2516 out first: they changed the end of a step too.
+To take it out: `git revert 428bc8c74`. Git finds 2 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK3: the release finds your requirements and your main branch
 
@@ -196,7 +196,7 @@ You see: "se release" goes through for a project that has its requirements in th
 - **Chosen: an empty code file needs no such line.** The other way: being named with the others. Why: it does nothing that somebody could have asked for.
 - **Chosen: the release takes the main branch as the remote has it, when that is newer.** The other way: the one on this computer. Why: else it would lack the newest work, or find no main branch at all.
 
-To take it out: `git revert 36498c104`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert 36498c104`. Git finds 2 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK4: names that nothing has, and texts that still hold
 
@@ -208,7 +208,23 @@ You see: SE tells you when a text names an item that does not exist, and after a
 - **Chosen: a step whose text stands, and where only something before it changed, offers both ways: it still holds, or change it.** The other way: "write it". Why: the text is there already.
 - **Chosen: the list of the work packages is where a package stands.** The other way: the first page that names one. Why: the check of links said that a package serves nothing, though its list names what it serves.
 
-To take it out: `git revert eb6ec872c`. Take #2516 out first: both changed the text of the next step.
+To take it out: `git revert eb6ec872c`. Git finds 2 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+
+### #3030: Git itself judges what an agent commits, merges and pushes
+
+You see: Git itself judges a commit, a merge and a push of an agent, where they happen, so a forbidden one does not slip through in another form, and a harmless line is no longer refused for its words.
+
+- **Chosen: the hooks of Git judge the act.** The other way: SE reading each line for it. Why: a line can be written in endless ways, and the act is always the same.
+- **Chosen: the branch that work lands in is kept by these hooks too.** The other way: the main branch alone. Why: the piece on pushes gave that branch the same protection.
+- **Chosen: a repository with hooks of its own keeps them, and there SE judges the words of the line as before.** The other way: taking the place of those hooks. Why: they are yours.
+- **Chosen: the hook lets Git LFS do its part after the check.** The other way: leaving that out. Why: the large files of a push would stay on your computer.
+- **Chosen: a call waits for its check, and a line that is too long to read is refused.** The other way: being let through. Why: a forbidden command could hide in it.
+- **Chosen: a line in a commit message that looks like a record of SE is refused.** The other way: being taken as one. Why: it would say something that nobody did.
+- **Chosen: the look at what rests on a changed text runs beside your work, and says so while it is not done.** The other way: holding up each question. Why: on a long history it can take minutes.
+- **Chosen: the y at a prompt of SE is yours: a release and a setting for the whole project do not take it from an agent.** The other way: any y. Why: it was built before you said that agents may change every setting, and the piece on settings changes that part next.
+- **Chosen: no test starts a paid session of an agent unless SE_PAID=1 asks for it.** The other way: each real test. Why: paid agents run in a release and in an overhaul alone.
+
+To take it out: `git revert -m 1 11a666ec3`. Git finds 22 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### #2516: you say yes at the end of a chapter
 
@@ -221,15 +237,72 @@ You see: at the end of each chapter you get a short text and say yes in the chat
 - **Chosen: a note that nobody can judge stays open for the next look back at the work.** The other way: a stop of the chapter. Why: a note must not hold up a chapter.
 - **Chosen: a chapter whose review failed comes to you only when you ask for it.** The other way: never. Why: you can decide to live with a fault.
 - **Chosen: after a changed requirement you are asked again, also when a second agent found nothing wrong.** The other way: your old yes that stands. Why: the shorter way is not built yet.
+- **Chosen: when the review that counts is gone from the history, you are asked.** The other way: an older yes of yours that still counts. Why: it was for another text.
 
-To take it out: `git revert -m 1 7f17872d2`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 ef6e73d61`. Git finds 7 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
-## What waits for #3030
+### WALK5: a passed test run counts for your requirements
 
-#3030, the hooks of Git, is joined but not on this branch: it waits for your word. Until then two things are open:
+You see: when a step has run your tests and they passed, SE counts each requirement with a test as shown, until the code changes.
 
-- **A plain `git push` to the branch that `landing.branch` names.** Only SE's own guard on the line of a command stops it. A line in an odd form can get past that guard.
-- **A command line with tens of thousands of words.** The guard can need too long for it, and then the line passes with no check. #3030 refuses such a line.
+- **Chosen: one pass of your test command counts for every test.** The other way: asking you to run each test file once more. Why: the chapter says that this command runs them all.
+- **Chosen: a run in which SE saw no test counts for none.** The other way: taking the good end of the command. Why: a command can end well and test nothing.
+
+To take it out: `git revert b9bb97e33`. Git takes it out with no clash. No test ran after that.
+
+### #2644: the form of a risk
+
+You see: a wrong line in the list of risks is named with its place and what to do, also when somebody typed it by hand.
+
+- **Chosen: an entry has a type, a text, how likely, how bad, the sign that it comes true, a plan, a source, a test and a state.** The other way: the longer draft with title, owner and dates. Why: nothing reads more than these.
+- **Chosen: a risk that is bad (4 or 5) needs the sign that it comes true, also when you accepted it.** The other way: a warning. Why: the release names such risks.
+- **Chosen: a wrong entry from before is only a warning at a push, and it stops a release.** The other way: stopping both. Why: a new check must not stop work that nobody touched.
+- **Chosen: a list whose first lines are damaged is an error as well.** The other way: silence. Why: the list was then not read at all.
+
+To take it out: `git revert -m 1 53f2896b4`. Git takes it out with no clash. No test ran after that.
+
+### #2515: the lists of what a chapter must show
+
+You see: at the end of a chapter SE names each thing that the chapter must show, so nobody makes the list up.
+
+- **Chosen: OP1: six lines of chapters 6 and 7 say your thought in words for any project.** The other way: the words of the board. Why: another project cannot answer them, for they name inner parts of SE.
+- **Chosen: the gate asks for a verdict on each line too.** The other way: asking only once, at the preparation. Why: the one who reviews must judge the same things.
+
+To take it out: `git revert -m 1 8b5feda8d`. Git finds 4 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+
+### GUIDE1: how to do each step of chapters 1 to 3
+
+You see: the agent knows how to work out your vision, your stories and your requirements with you, step by step, as it does for the later chapters.
+
+- **Chosen: OP1: 32 lines of the guidance are not on your board and are marked so.** The other way: only your own lines. Why: without them the agent learns what SE asks for only when SE refuses its work.
+- **Chosen: the guidance names method cards that SE does not bring along.** The other way: leaving the names out. Why: the later chapters do the same, and an agent mostly knows the methods.
+
+To take it out: `git revert -m 1 8bfc06788`. Git takes it out with no clash. No test ran after that.
+
+### GUARD1: the agent sets what the work needs, and you can take it back
+
+You see: an agent changes a setting without asking, says what it was before, and "se cfg undo" with the number brings it back.
+
+- **Chosen: an agent changes every setting except a short list that opens a way to the outside or could forge your yes.** The other way: asking you each time. Why: you want no settings stopped for agents.
+- **Chosen: an agent must give a reason for a project setting and for a guard.** The other way: no reason. Why: you can judge it later.
+- **Chosen: a setting of the short list becomes weaker only by your yes with a number, and an agent may make it stricter.** The other way: a free hand there too. Why: these settings guard pushes, releases and your yes.
+- **Chosen: a setting of the short list that somebody weakened by hand in a file waits for your yes.** The other way: holding at once. Why: SE cannot see who wrote the file.
+- **Chosen: in a shell, the old command for settings refuses the short list for everybody and names the new one.** The other way: asking there. Why: SE cannot tell you from an agent there.
+- **Chosen: the test command and the rules about the shell are free for agents.** The other way: being on the short list. Why: they open no way to the outside.
+- **Chosen: a project setting that you type in a terminal is set with no extra question.** The other way: asking y or n. Why: you can undo it.
+- **Chosen: a message that an agent sends into the chat to change a setting is refused.** The other way: a warning. Why: it would count as your own word.
+- **Chosen: the short list has 14 entries: seven that open a way to the outside, five that guard your own yes, and two about pushes to main that leave it with the next piece.** The other way: the two leaving it now. Why: the hooks of Git do not yet judge a push to main by its open errors.
+
+To take it out: `git revert -m 1 0764149d2`. Git finds 1 file that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+
+### WALK6: a setting in the wrong place is named
+
+You see: a setting that stands in the wrong place of the file no longer fails in silence: when somebody asks for that setting, SE says that the value has no effect, and where it belongs.
+
+- **Chosen: the answer says so only for a setting with the same name.** The other way: listing every wrong line each time. Why: the list of findings has them all already.
+- **Chosen: texts of SE name the newer command for settings.** The other way: the older one, which still works. Why: only the newer one says how a change is taken back.
+
+To take it out: `git revert 3d258674a`. Git takes it out with no clash. No test ran after that.
 
 ## Tests
 
@@ -239,7 +312,9 @@ All on Linux, with the real agent out of reach. None on Windows.
 - **#2524 to #2917:** 1954 chosen, 1783 passed, none failed, 171 did not run.
 - **#3029 and the limit of #3042:** 20 chosen, 5 passed, none failed, 15 did not run. With the real programs, 3 of these ran and passed.
 - **PUSH1 to WALK4, on the joined state:** 1837 chosen, 1754 passed, none failed, 83 did not run. 29 more had passed before on the same files. A first run had shown 62 failed tests from six causes; all six are repaired.
-- **The gate (#2516), on the joined state:** 2061 chosen, 1909 passed, 3 failed, 149 did not run. Two of the three asked for an old text; they are corrected and pass. The third is the giant command line of the section above; it passes when the computer has nothing else to do.
+- **The gate (#2516), on the joined state:** 2061 chosen, 1909 passed, 3 failed, 149 did not run. Two of the three asked for an old text; they are corrected and pass. The third is a giant command line that the guard was too slow for; #3030 mends it.
+- **#3030, by the session that joined it:** 2091 chosen, 1868 passed, 1 failed, 222 did not run. The one is repaired.
+- **The gate to WALK6 on top of #3030:** 2168 chosen, 2034 passed, 3 failed, 131 did not run. The three asked for the state before the settings; they are corrected and pass. The last commit of the gate has a run of its own: 84 chosen, 83 passed, 1 did not run.
 - **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
 What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
