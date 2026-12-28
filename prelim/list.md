@@ -155,8 +155,12 @@ What breaks stands in `prelim/readers/walk-ends.md`, by weight, each with its pl
 
 ## The yes of the person without the flow: what is left
 
-Found by a reader of the code on 28 December. All three were there before, and none is tried. The rest of that list is repaired on `provisional/ends-rest-3` and `ends-rest-4`.
+Found by a reader of the code on 28 December. None is tried; 1 to 3 were there before that day. The rest of that list is repaired on `provisional/ends-rest-3`, `ends-rest-4` and `ends-rest-5`.
 
 1. **A rating of 5.4 can change after the yes, and nobody hears of it.** The ratings stand in `docs/raid.md`, which 5.4 does not own, so a later change opens no step. Left: the register belongs to all steps, so each entry would need its owner. That is a design question.
 2. **A yes at a gate is lost when Git has no name for the person.** SE asks first and then says that the name is missing. Nothing passes; they set the name and answer again. Left: it costs one answer and takes nothing wrongly.
 3. **A step that an older SE marked done without asking counts as if it had their yes.** The commit does not say whether anybody was asked. Left: to tell them apart, each end would have to record the yes, and old ends still would not.
+4. **A yes that lies outside a shallow clone is not seen.** SE looks through the history that is there. Where it was cut off, a skip or a "none" after a yes asks nobody at the step. While the gate of the chapter waits, it still names both.
+5. **At a gate that never ended, a report that plain Git committed is not taken at once.** SE tells the agent to write what is there already. Nothing passes by it. Any change of the report helps.
+6. **Case B of R2 in the reader's list,** on files that several steps share. Not tried and not repaired.
+7. **A squash with no word of the ends, on a branch that had the yes and then the skip or the "none",** shows only the later text. SE cannot know of the yes. While the gate waits, it names the skip and the "none".
