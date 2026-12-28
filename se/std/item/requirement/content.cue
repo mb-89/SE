@@ -2,7 +2,7 @@
 // holds each field of the requirement record (the method card), and it is provisional: the person has not seen the fields yet.
 // It does not build on se-std/item, for a requirement has no title: its text says what it is.
 
-template: {name: "item/requirement", version: "1.0.0", ancestry: [], home: "front-matter"}
+template: {name: "item/requirement", version: "1.1.0", ancestry: [], home: "front-matter"}
 
 #Text: string & =~"\\S"
 // The phases of the life cycle in which it applies, each in quotes where it is a bare number.
@@ -40,6 +40,9 @@ template: {name: "item/requirement", version: "1.0.0", ancestry: [], home: "fron
 			"Why"!: #Said
 			// What it says that its source does not: a condition, a number, a state or a pass value.
 			"Adds"!: #Said
+			// What the person decided after a day that the heading names, and the words that stood in the text before. SE reads none
+			// of them as text of the requirement.
+			[=~"^Decided since \\S"]: #Said
 			// Changes that nobody decided yet. SE reads none of them as text of the requirement.
 			"Proposed, not decided"?: #Said
 		})
