@@ -1,0 +1,8 @@
+[
+  {"fault": "nothing about today",
+   "patch": [{"op": "remove", "path": "/today"}],
+   "errors": [{"path": "/today", "rule": "doc-103", "says": ""}]},
+  {"fault": "an empty answer",
+   "patch": [{"op": "replace", "path": "/today", "value": ""}],
+   "errors": [{"path": "/today", "rule": "doc-101", "says": ""}]}
+]

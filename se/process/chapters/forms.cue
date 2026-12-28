@@ -5,6 +5,7 @@ package model
 forms: {
 	"1.0": "form/kickoff"
 	"1.1": "form/vision"
+	"1.2": "form/as-is"
 	"2.0": "form/kickoff"
 	"3.0": "form/kickoff"
 }
