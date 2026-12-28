@@ -69,7 +69,7 @@ words and ids:
 - Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
 $ se 7.1
 7.1 Design input: run (inputs ch7/kickoff/, ch6/work-plan/, ch6/contracts-between-elements/, ch6/package-verification/; not green: 7.0, 6.7, 6.3, 6.5): write ch7/design-input/, then se 7.1
-  ch7/design-input/ must have items "- W1: ... Change: ... Tests: ... Plan: ... Open points: ... Handed on: ... Checks: ...": A blessed design input on the work item page; Change: the change that the package makes; Tests: Its tests, red; Plan: its plan; Open points: the open points and decisions, each with a proposal; or none; Handed on: the findings of earlier packages that were handed to it; or none; Checks: every mechanical check that ran before anyone reviews; an item for each W<number> of ch6/work-plan/: the next one is due while no other is under way, and others can stand here while earlier ones are built; only the person puts one into the backlog, so propose it to them, and after their yes its text in ch6/work-plan/ begins with "Backlogged: " and why; one that ch7/when-stuck/ names below "Parked packages" waits, and the others go on
+  ch7/design-input/ must have a file W<number>.md for each one of ch6/work-packages/: A blessed design input on the work item page. The next one is due while no other is under way, and others can stand here while earlier ones are built. One that ch7/when-stuck/ names below "Parked packages" waits, and the others go on. One that is not done now stands in ch6/work-plan/ below "Backlog", as "W3: <why>": only the person puts it there, so propose it to them. Each file has a heading "Change": the change that the package makes; a heading "Tests": Its tests, red; a heading "Plan": its plan; a heading "Open points": the open points and decisions, each with a proposal; or none; a heading "Handed on": the findings of earlier packages that were handed to it; or none; a heading "Checks": every mechanical check that ran before anyone reviews
   the person decides: the design input of each package that touches the product: bless it. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan
   the issue of each one waits for them, and only one that these lines give to an agent or to the plan says bless: no; without the flow tell them what they decide, go on with the next one that does not wait for it, and stop when none is left
   open, the person decides: Until you say something else, the tests are only named here, each with what it proves, and written first in the build, where they are red. Do they have to be there before the bless?
@@ -84,7 +84,7 @@ why: Written just before the work, the design input takes in what the packages b
 skip: Never.
 $ se 7.2
 7.2 Build: run (inputs ch7/kickoff/, ch7/design-input/; not green: 7.0, 7.1): write ch7/build/ (and src/ and the programs and project files of your language at the top), then se 7.2
-  ch7/build/ must have items "- W1: ... Code: ... Result: ... Deviations: ... Checks handed on: ... Learnings: ...": The output on the work item page; Code: The package's code with its tests green; Result: the result per goal with evidence; Deviations: the deviations; or none; Checks handed on: the checks handed to later packages; or none; Learnings: the learnings; a line "Test command: ...": the one command that runs the tests of the packages that are built, from the top folder: SE needs it to run them; an item for each W<number> of ch6/work-plan/ that is in ch7/design-input/; one that ch7/when-stuck/ names below "Parked packages" waits, and the others go on
+  ch7/build/ must have a file W<number>.md for each one of ch6/work-packages/: The output on the work item page. It is due when it has one in ch7/design-input/. One that ch7/when-stuck/ names below "Parked packages" waits, and the others go on. One that is not done now stands in ch6/work-plan/ below "Backlog", as "W3: <why>": only the person puts it there, so propose it to them. Each file has a heading "Code": The package's code with its tests green; a heading "Result": the result per goal with evidence; a heading "Deviations": the deviations; or none; a heading "Checks handed on": the checks handed to later packages; or none; a heading "Learnings": the learnings; a line "Test command: ...": the one command that runs the tests of the packages that are built, from the top folder: SE needs it to run them
   open, the person decides: Where may SE ask for the command that runs the tests?
   src/ must have its content
   se 7.2 runs the test command; every test must pass
@@ -99,7 +99,7 @@ why: One small package at a time leaves no half-built work when a context ends, 
 skip: Never.
 $ se 7.3
 7.3 Output and merge: run (inputs ch7/kickoff/, ch7/build/ (and src/ and the programs and project files of your language at the top); not green: 7.0, 7.2): write ch7/output-and-merge/, then se 7.3
-  ch7/output-and-merge/ must have a heading "Green points": The green points reached; items "- W1: ... Checks: ... Merge: ... Handed forward: ... Goes into: ...": The package merged into main; Checks: every mechanical check that ran before the review; Merge: the commit that brings it to main, as Git names it, with the affected tests that ran on the merged result; Handed forward: The findings handed forward; or none; Goes into: for each finding, the later package whose design input takes it, by its number; or none; an item for each W<number> of ch6/work-plan/ that is in ch7/build/; one that ch7/when-stuck/ names below "Parked packages" waits, and the others go on
+  ch7/output-and-merge/ must have a heading "Green points": The green points reached; or none; a file W<number>.md for each one of ch6/work-packages/: The package merged into main. It is due when it has one in ch7/build/. One that ch7/when-stuck/ names below "Parked packages" waits, and the others go on. One that is not done now stands in ch6/work-plan/ below "Backlog", as "W3: <why>": only the person puts it there, so propose it to them. Each file has a heading "Checks": every mechanical check that ran before the review; a heading "Merge": the commit that brings it to main, as Git names it, with the affected tests that ran on the merged result; a heading "Handed forward": The findings handed forward; or none; a heading "Goes into": for each finding, the later package whose design input takes it, by its number; or none
   the person decides: the output of each package, but for a trivial one, which goes under the bless of the plan: bless it, or send it back with a note
   the issue of each one waits for them, and only one that these lines give to an agent or to the plan says bless: no; without the flow tell them what they decide, go on with the next one that does not wait for it, and stop when none is left
   open, the person decides: Who blesses the output of an enabler, a spike or a tool?
@@ -127,22 +127,22 @@ enablers: Write a note and go on (practitioner reports on unattended runs); Chan
 why: An agent alone at night either waits, guesses or works around a test. A note keeps the work moving and the choices with the person.
 skip: When nothing is stuck.
 
-== The plan has W1, W2 and W3. W1 goes through 7.1, 7.2 and 7.3, and its three outputs name W2, which nobody began.
+== The files W1.md, W2.md and W3.md stand in ch6/work-packages/. W1 goes through 7.1, 7.2 and 7.3, and its three files name W2, which nobody began.
 $ se 7.1
-committed f55c5b: step 7.1 (2 files)
+committed 05cfc6: step 7.1 (2 files)
 $ se 7.2
-committed bf9732: step 7.2 (1 file)
+committed f4efa8: step 7.2 (2 files)
 $ se 7.3
-committed 7d878d: step 7.3 (2 files)
+committed c13cc7: step 7.3 (3 files)
 
 == W1 is done.
 $ se 7.1
 7.1 Design input: run (inputs ch7/kickoff/, ch6/work-plan/, ch6/contracts-between-elements/, ch6/package-verification/; not green: 7.0, 6.7, 6.3, 6.5): write ch7/design-input/, then se 7.1
-  ch7/design-input/ must have items "- W1: ... Change: ... Tests: ... Plan: ... Open points: ... Handed on: ... Checks: ...": A blessed design input on the work item page; Change: the change that the package makes; Tests: Its tests, red; Plan: its plan; Open points: the open points and decisions, each with a proposal; or none; Handed on: the findings of earlier packages that were handed to it; or none; Checks: every mechanical check that ran before anyone reviews; an item for each W<number> of ch6/work-plan/: the next one is due while no other is under way, and others can stand here while earlier ones are built; only the person puts one into the backlog, so propose it to them, and after their yes its text in ch6/work-plan/ begins with "Backlogged: " and why; one that ch7/when-stuck/ names below "Parked packages" waits, and the others go on
+  ch7/design-input/ must have a file W<number>.md for each one of ch6/work-packages/: A blessed design input on the work item page. The next one is due while no other is under way, and others can stand here while earlier ones are built. One that ch7/when-stuck/ names below "Parked packages" waits, and the others go on. One that is not done now stands in ch6/work-plan/ below "Backlog", as "W3: <why>": only the person puts it there, so propose it to them. Each file has a heading "Change": the change that the package makes; a heading "Tests": Its tests, red; a heading "Plan": its plan; a heading "Open points": the open points and decisions, each with a proposal; or none; a heading "Handed on": the findings of earlier packages that were handed to it; or none; a heading "Checks": every mechanical check that ran before anyone reviews
   the person decides: the design input of each package that touches the product: bless it. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan
   the issue of each one waits for them, and only one that these lines give to an agent or to the plan says bless: no; without the flow tell them what they decide, go on with the next one that does not wait for it, and stop when none is left
   open, the person decides: Until you say something else, the tests are only named here, each with what it proves, and written first in the build, where they are red. Do they have to be there before the bless?
-  now: ch7/design-input/ has no item W2 of ch6/work-plan/: write a line that begins with W2 and has "Change: ..." and the rest
+  now: ch7/design-input/ has no file for the next one, W2.md: A blessed design input on the work item page; also open: W3
 How 7.1 is done:
 suppliers: 6.7: the plan and the package's card; 6.3: the contracts it uses and offers; 6.5: the sentences and contract tests it must pass; Earlier packages: the findings handed forward
 inputs: The package's card; The findings handed to it
