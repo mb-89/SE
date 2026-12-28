@@ -319,7 +319,7 @@ func AsksEach(h msg.Hold) []string {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+orThere(n.From, n.Also))
 	}
 	if n := h.Named; n != nil {
-		t := "for each, a heading with its name: " + n.Says + "; below it"
+		t := "for each, " + namedHeading(n) + ": " + n.Says + "; below it"
 		for i, l := range n.Labels {
 			t += map[bool]string{true: "", false: ";"}[i == 0] + fmt.Sprintf(` a line "%s: ...": %s`, l.Name, l.Says)
 		}
