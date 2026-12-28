@@ -12,7 +12,7 @@ import (
 // F61.i: the preparation of a gate ends only when each step of the chapter gave its output. SE names every missing one at once.
 func TestAMissingOutputBlocksTheGate(t *testing.T) {
 	x, write := gates(t, nil, true)
-	write("process/steps.cue", strings.Replace(threeGates, `owns: ["ch3/notes/"]}`, `owns: ["ch3/notes/"], holds: [{in: "ch3/notes/", sections: [{name: "Why", says: "the reason"}], skip: true}]}`, 1))
+	write("process/steps.cue", strings.Replace(threeGates, `owns: ["ch3/notes/"]}`, `owns: ["ch3/notes/"], holds: [{in: "ch3/notes/", sections: [{name: "Why", says: "the reason"}], skip: ["one person works on it"]}]}`, 1))
 	write("ch3/gate-prep/p.md", "The chapter is handed over.\n")
 	refuses(t, x, "", "3.5", "these steps of the chapter are not done: ", "3.1 has no output in ch3/notes/", "3.2 has no output in ch3/reqs/")
 	write("ch3/reqs/r.md", "- F1: It counts the photos.\n")

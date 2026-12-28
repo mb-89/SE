@@ -13,6 +13,7 @@ import (
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // The outputs of the small process for a small tool, one per step, as a person or an agent writes them.
@@ -700,7 +701,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		}
 		if s.Gate {
 			st, err := state.ReadStatus(x)
-			if err != nil || st.Gate[s.ID] != "open" || !slices.Equal(st.HandIn, []string{s.ID}) {
+			if err != nil || st.Gate[s.ID] != "open" || !slices.Contains(st.HandIn, s.ID) || slices.ContainsFunc(st.HandIn, func(id string) bool { return id != s.ID && st.Waits[id] != wstate.WaitsForWord }) {
 				t.Fatalf("%s passed with no bless of the person: %q, for the person %v, %v", s.ID, st.Gate[s.ID], st.HandIn, err)
 			}
 			if after := model[min(i+1, len(model)-1)].ID; st.Next == nil || st.Next.ID != after { // the work goes on meanwhile
