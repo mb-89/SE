@@ -1,12 +1,14 @@
 # Change request: SE warns, and is no wall
 
-Bottom line: a guard warns by default, an agent changes settings by itself, and the retro shows both. SE stops only what goes into the outside world, or a yes that the person did not give.
+Bottom line: a guard warns by default, an agent changes settings by itself, and the retro shows both. SE stops only what goes into the outside world, or a yes that the person did not give. Main is not the outside world: only an open error or critical finding stops a push there. The release is strict.
 
 **Whose word.** The person typed on 28 December, 11:20 UTC, in the session of the dispatcher, as the integrator passed it on:
 
 > "I really don't want any settings to be stopped for agents. Like the idea is there are settings that a retro can find out that an agent did it. But we have to get away from the blocking. The agent needs to be able to do everything. It just needs to be found retroactively. [...] We don't really block. I guess, like very seldomly, usually the only place we block is when something goes into the outside world. Everywhere else we just warn. [...] piggybacking on the next command or on the next feedback, so we don't waste turns on it. And then the retro can show us how good an agent reacts to warnings. Or errors for that matter."
 
 And: "Your only limit is if you decide something, you mark it provisional."
+
+And on main, the same day, as the dispatcher quotes them: "pushing onto main, is a problem if it has errors or criticals. That's the level. [...] You can push anything on main because main is dev, except if it has errors or criticals. And only what goes on release has to be cleaned up."
 
 All else here is the work of an agent. Each decision of an agent is marked **provisional**, with the other answer beside it. No original is changed: this file says what would change. The places in the code are in `refusals.md`.
 
@@ -17,7 +19,7 @@ All else here is the work of an agent. Each decision of an agent is marked **pro
 | Part | Now | Then |
 | --- | --- | --- |
 | Sentence | Guards. SE shall stop each action that a guard blocks: | Guards. SE shall warn at each action that a guard names, and stop only what goes into the outside world or takes the place of the person: |
-| a | a. Wall: a guard refuses by default. | a. Warn: a guard warns by default. The action goes on, and the agent gets the cause and the remedy with the answer of that action. A wall is the exception: SE refuses a push, a release, a merge into the default branch, a write to GitHub, private words or a secret that go out, and money for a paid run, where their rule says no. It also refuses what takes such a check away, and a yes that the person did not give. |
+| a | a. Wall: a guard refuses by default. | a. Warn: a guard warns by default. The action goes on, and the agent gets the cause and the remedy with the answer of that action. A wall is the exception: SE refuses a push, a release, a write to GitHub, private words or a secret that go out, and money for a paid run, where their rule says no. A push into the default branch is refused only for an open error or critical finding (F26). It also refuses what takes such a check away, and a yes that the person did not give. |
 | b | b. Level: the error level of each guard is a setting (F11.e). | b. Level: the level of each guard (off, warn, block) is a setting (F11.e). A person or an agent changes it (F11.d). For the level of a wall only the person makes it lower. |
 | c | c. Override: only a person overrides one guard, or every guard at once. | c. Override: a warning needs none. Only a person overrides a wall, one or all at once. |
 | d | d. Log: SE logs each override: who, when, which guard and why. The retro reads the log (F22). | d. Log: SE logs each warning, each refusal and each override: who, when, which guard and what for. For an override also why. The retro reads the log (F22). |
@@ -87,7 +89,7 @@ An agent changes each setting, for the chat and for the project, with one except
 
 **Provisional, as the integrator ordered it.** Other answer, by the word "I really don't want any settings to be stopped for agents": no exception, and an agent lowers these too, with the record and a line in the status bar.
 
-An agent may make these stricter. To make one weaker, or to switch it off, it needs the yes of the person: the question with a number that `settings-by-word` built, or their own command.
+The two settings on main, `guard.git.push-dev` and `guard.git.flow-merge`, are not on this list any more: main is dev. An agent may make these stricter. To make one weaker, or to switch it off, it needs the yes of the person: the question with a number that `settings-by-word` built, or their own command.
 
 | Setting | What it opens |
 | --- | --- |
@@ -95,8 +97,6 @@ An agent may make these stricter. To make one weaker, or to switch it off, it ne
 | `guard.git.no-verify` | a push without its checks |
 | `guard.git.hooks-path` | the hooks themselves |
 | `guard.git.push-release` | a release or a tag by hand |
-| `guard.git.push-dev` | a push to main past `se push` |
-| `guard.git.flow-merge` | a merge into main past the flow |
 | `guard.card.direct-write` | a card on GitHub around its checks |
 | `guard.acts.reserved` | the yes of the person, given by an agent |
 | `guard.settings.agent-change` | a call that counts as typed by the person |
@@ -106,11 +106,37 @@ An agent may make these stricter. To make one weaker, or to switch it off, it ne
 | from the branches: `guard.git.record` (#3030), `guard.steps.decided` and `guard.shell.own-terminal` (#2985), the check of a push for private words (#2902) | records of a yes; private words |
 
 - `se cfg set guard.* off --batch` by an agent changes all guards but these, and names those that it left.
-- **Left open on purpose, provisional:** an agent may lower the level of a check, such as "a test failed" (`rule.chk-034.level`). Then `se push` lets a red test through, so this too opens a wall. I leave it free, for the person named settings first. What holds: the push names in its answer and in its commit each check that is off or lower; a release lists each project setting that differs from the default (Q9). Other answer: such a level belongs into the exception.
+- **The level of a check, provisional (P2):** an agent may lower the level of any check, such as "a test failed" (`rule.chk-034.level`), for its own work and for a push to its own branch. For a push into main and for a release the level counts that stood before an agent changed it, unless the person changed it. The answer names the check and who lowered it. Other answer: the lower level counts everywhere, and the push names each check that is off or lower.
 
 ### What stays the person's own
 
-The yes on an issue, a plan or a gate; the release; the merge into main. An agent never writes such a yes, also not after a yes in the chat, unless SE itself found the words of the person (#2985).
+The yes on an issue, a plan or a gate; the release. A merge into main is not on this list: it goes in without the yes, and its commit says "provisional" (part 2a). An agent never writes such a yes, also not after a yes in the chat, unless SE itself found the words of the person (#2985).
+
+## 2a. What goes into main
+
+The person: main is dev. So one rule holds at each way in alike: `se push`, a plain `git push`, and the merge of the flow.
+
+- **Refused only with an open finding of the level error or critical** in the joined state: the branch merged with the newest main. The answer gives the counts and the names (F26.a as it stands).
+- **Warnings never stop it.** The answer counts them.
+- **No refusal because an agent does it, or because no yes is there.** A merge without a yes says "provisional" in its commit, with the issue. No record says "blessed" without the person: `SE-Blessed` stands only where they gave it.
+- **The release stays strict** and is started by a person: every check, and each open warning is looked at.
+- **Still refused:** a forced push, and a push past the hook (R1 to R3). They take history or the check itself away.
+
+What each place does then: R5, R6 and R16 in `refusals.md`.
+
+Requirements that tie the merge to the yes:
+
+| Place | Now | Then |
+| --- | --- | --- |
+| F56.c | c. Output bless: SE shows the output with the evidence of its own test run and each deviation from the frozen input. While that test run fails, SE refuses the bless and says why. On the bless, SE merges the work into the dev branch (C1.b). | c. Output bless: SE shows the output with the evidence of its own test run and each deviation from the frozen input. While that test run fails, SE refuses the bless and says why. Work may be in the dev branch before the bless (F26.a decides that); then its commit says "provisional". The bless accepts it, and takes that word away. |
+| F56.g | "A trivial package meets the person nowhere [...] and SE merges it when SE's own test run passes" | stays; it is no longer the one case that merges with no bless of its own |
+| F61, part d | d. Verdict: the verdict is a reserved act (F64). | stays. A gate with no yes is open, and what stands on it is provisional; it goes into main all the same |
+| F61, part i | i. Process followed: the review checks that every step of the chapter produced every output its step model names. The review also checks that each finder, check or round a step requires ran or names its skip reason. A missing or partial output fails the gate; it is never a pass with open points. | stays: it says when a gate passes, not what goes into main |
+| F26.a | a. Refuse: while an error or critical finding is open, SE refuses to push work to it, and names the count of each. | stays as it is. It is the whole rule |
+| F26.e | e. Agent: an agent pushes only through SE's push tool. SE refuses the agent's raw `git push` and names the tool. | e. Agent: an agent pushes through SE's push tool. A raw `git push` gets the name of the tool as a warning, and the hook of Git looks for errors and criticals there too (d). **Provisional.** Other answer: a raw push stays refused |
+| the stories and use cases that say "the merge follows the bless" (story 12, UC16), and the cases on R6 | "merge after your bless" | "it goes into main when no error or critical finding is open; your bless takes the word provisional away" |
+
+**Other answer, provisional:** in a project of the flow the merge waits for the yes, as today.
 
 ## 3. How a warning travels
 
@@ -194,7 +220,7 @@ The value proposition for guardrails says "walls are few" and "lenient while wor
 | DEC-U28 | "A guard refuses the risky forms before they run"; "reminders did not hold [...]; a check that refuses the command holds" | the guard warns. This decision had a reason from experience: reminders did not hold. The retro now measures it. If the warnings of the shell are ignored often, that is the first thing to look at |
 | DEC-U42 | an agent that starts a second Claude can pass a typed command as the person's: accepted | stays. It matters only for the yes of the person now |
 | DEC-U60 | "A check refuses a commit that adds such a file" (an archive, or over 1 MB) | a warning at the commit, a stop at the push |
-| DEC-U10 | "The agent's raw `git push` is refused and names `se push`" | stays: a push goes outside. Today a plain push of a work branch passes |
+| DEC-U10 | "The agent's raw `git push` is refused and names `se push`" | falls: a push of a branch or of main is checked for errors and criticals at each way in, and passes without them. The remedy still names `se push` |
 | DEC22 | "a project setting is a reserved act on the page or the CLI" | falls. "a chat message never counts as a person" stays for a yes; #2985 changes it for words that SE finds itself |
 | DEC6 | "severity, changed only by the person" | falls |
 | DEC-3d | "No cage: SE warns and does not interrupt, except for the block list" | fits. The block list is part A of `refusals.md` |
@@ -275,7 +301,7 @@ Unit tests that hold a refusal which becomes a warning stand in these files. Eac
 | No. | Decision | Other answer |
 | --- | --- | --- |
 | P1 | Settings that open a wall towards the outside need the yes of the person | no exception |
-| P2 | The level of a check stays free, though a lower one lets more through a push | it belongs into the exception |
+| P2 | An agent lowers the level of any check for its own work and its own branch. For a push into main and for a release the level from before counts, unless the person changed it | the lower level counts everywhere, and the push names it |
 | P3 | A write to GitHub around the flow refuses | it warns |
 | P4 | An agent does not read the private notes of the person | it warns |
 | P5 | A step that lacks something is committed and stays not done | nothing is committed, as today |
@@ -286,3 +312,4 @@ Unit tests that hold a refusal which becomes a warning stand in these files. Eac
 | P10 | "Heeded" is judged over 10 turns | until the end of the session |
 | P11 | The gate still waits for the notes, and the build for the yes to the plan | they go on, with a warning |
 | P12 | Before a write outside SE keeps a copy of the old file | the warning alone |
+| P13 | Work without the yes goes into main and says "provisional" in its commit. The person said that main is dev; that this holds in a project of the flow too is the reading of an agent | in a project of the flow the merge waits for the yes |

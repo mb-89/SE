@@ -1,10 +1,12 @@
 # Where SE refuses an agent, and what comes in its place
 
+**Corrected on 28 December, 11:44 UTC:** main is dev. The person, as the dispatcher quotes them: "You can push anything on main because main is dev, except if it has errors or criticals. And only what goes on release has to be cleaned up." So R5, R6 and R16 look at open findings alone, and not at who pushes or whether a yes is there.
+
 Bottom line: 20 places keep refusing, because something would go into the outside world or would count as the yes of the person. 32 places warn from now on. All other refusals are no judgement: SE cannot do what was asked.
 
 Read in the code at `33c1ed365` (the package `provisional/all-decided`), on 28 December. Nothing was run. The base is the word of the person of 28 December, 11:20 UTC, as the integrator passed it on: "We don't really block. [...] usually the only place we block is when something goes into the outside world. Everywhere else we just warn."
 
-**How to read it.** Each place has an ID for the builder. "Outside" says whether the place guards the outside world: a push, a release, a merge into main, a write to GitHub, a secret or a private word that goes out, money for a paid run. "Doubt" marks a choice of an agent. Each such choice is **provisional**, with the other answer beside it.
+**How to read it.** Each place has an ID for the builder. "Outside" says whether the place guards the outside world: a push, a release, a write to GitHub, a secret or a private word that goes out, money for a paid run. "Doubt" marks a choice of an agent. Each such choice is **provisional**, with the other answer beside it.
 
 ## Start here: what the builder does first
 
@@ -22,8 +24,8 @@ Read in the code at `33c1ed365` (the package `provisional/all-decided`), on 28 D
 | R2 | same, `git.no-verify` | `git push --no-verify` | yes, takes the check of a push away | an error or a secret goes out unseen |
 | R3 | same, `git.hooks-path` | another hooks folder, for one command or for good | yes, the same | the same, for each later push |
 | R4 | same, `git.push-release` | a push of the release branch or of a tag by hand | yes, a release | a release that nobody said yes to |
-| R5 | same, `git.push-dev` | a push of the default branch by hand, in a project without the flow | yes, a push to main | unchecked work in main |
-| R6 | same, `git.flow-merge` | in a project of the flow: a push to main, `gh pr merge`, the merge call of the API or of a GitHub tool | yes, a merge into main | work in main without the yes of the person |
+| R5 | same, `git.push-dev` | a push of the default branch by hand, **only while an open finding of the level error or critical stands in the joined state**; the answer gives the counts and the names. Today: always, in a project without the flow | a push; main itself is dev | broken work in main |
+| R6 | same, `git.flow-merge` | in a project of the flow: a push to main, `gh pr merge`, the merge call of the API or of a GitHub tool, **only with an open error or critical finding, as R5**. A merge without a yes says "provisional" in its commit, and no record says "blessed". Today: always | a merge; main itself is dev | broken work in main. **Provisional.** Other answer: the merge waits for the yes |
 | R7 | same, `card.direct-write` | the text of a card written to GitHub around its checks | yes, a write to GitHub | a broken card on GitHub. **Doubt, provisional:** it can be undone there. Other answer: warn |
 | R8 | same, `acts.reserved`, the acts `work/bless`, `plan/bless`, `gate/verdict` | an agent gives the yes on an issue, a plan or a gate | the yes of the person | a yes that they did not give |
 | R9 | same, the act `release/confirm`; `land/release.go`, no terminal | an agent confirms a release | yes, a release | the same |
@@ -33,13 +35,13 @@ Read in the code at `33c1ed365` (the package `provisional/all-decided`), on 28 D
 | R13 | `agent/typed/senders.go`, `Sender` | a message or a timer that sends a line `/se:…`, which SE would take as typed by the person | only for an act of R8 or R9 | a forged yes. For each other command it warns (W30). **Provisional.** Other answer: warn always |
 | R14 | `land/dev.go` and `land/work.go`, `se push` (chk-048) | a push with an open error, a red test, a handover, or a page made from an item | yes, a push | broken or private work on GitHub |
 | R15 | `land/card.go` (chk-056) | in a project of the flow: `se push` from a branch that is no card's | yes, a push | work on GitHub that no card names |
-| R16 | `land/dev.go` (vc-011), `se push` on the default branch | a push to main with no work branch | yes, a push | unchecked work in main |
+| R16 | `land/dev.go` (vc-011), `se push` on the default branch | a push to main with no work branch, **only with an open error or critical finding, as R5**. Today: always | a push; main itself is dev | broken work in main |
 | R17 | `land/release.go` (chk-052, chk-064, chk-078, chk-079) | a release with changes that are not committed, with an open finding, or with a red or unfinished suite | yes, a release | a broken release |
 | R18 | `private/private.go` (vc-034, vc-032) | a raw note that leaves the machine; any text, while the list of private words does not read | yes, a private word | private words on GitHub, which nobody gets back |
 | R19 | `.claude/settings.json` of the repository SE, not SE itself | `flow.html bless`, `send-back`, `park` and `urgent` by an agent | the yes of the person | a yes that they did not give |
 | R20 | `learn/notes/collect.go` (lrn-007) | an agent reads the list of the open notes of the person | yes, private words go to the provider of the model | words that nobody gets back. The integrator decided this on 28 December, provisional. Other answer: warn. It was W31 |
 
-**A push passes only what R14 says.** An error in a file stops no edit, no commit and no step. It stops the push. That is today's way, and it stays.
+**A push passes only what R14 says, at each way in alike:** `se push`, a plain `git push`, the merge of the flow. Warnings never stop it. An error in a file stops no edit, no commit and no step. It stops the push. That is today's way, and it stays.
 
 ## B. Warns from now on (32)
 
@@ -79,7 +81,7 @@ The warning comes with the answer of the same call. "Undo" says how the loss is 
 | W21 | `state/config.go` (cfg-006), `se config set` and `reset` | the same as W19, in the older command | the same |
 | W22 | `cli/confirm.go` (cli-009, cli-010) and `guard/rung.go`, the acts `cfg/set`, `cfg/renew` | a reserved act with no terminal | nothing, for these are no reserved acts any more. The y in a terminal stays for R8 and R9 |
 | W23 | the same two places, the act `doc/trust` | an agent trusts the code of a template module | the code of a stranger runs on the machine: **see part C.** **Doubt, provisional.** Other answer: the person says yes |
-| W24 | `state/checkpoint.go` and `vc/checkpoint.go` (vc-011) | `se <step>` on the default branch | the commit stands on main here. `se push` says so, and the commit moves to a branch by hand |
+| W24 | `state/checkpoint.go` and `vc/checkpoint.go` (vc-011) | `se <step>` on the default branch | nothing: main is dev. The commit stands on main here, and the push looks at its findings |
 | W25 | `state/config.go` (vc-011), `se config set --project` on the default branch | the same | the same |
 | W26 | `state/checkpoint.go` (cfg-042) | the end of a step whose output lacks something | nothing, if it is built so: SE commits the output, the step **stays not done**, and the answer names what is missing |
 | W27 | same (cfg-043) | the end of a step whose tests do not do what the step needs | the same. The commit gets no line that the tests passed |
@@ -112,7 +114,7 @@ The survey looked for walls and found these gaps. The build of "warn, not wall" 
 | --- | --- | --- |
 | Private words and secrets | `private` cleans the report of a retro and refuses a raw note. No rule looks at `git push`, `gh issue create`, or a commit message | #2902, after #3030. It weighs more now |
 | Money for a paid run | nothing in SE. Only SE's own tests ask for `SE_PAID=1`. `se bench --agent` and `se showcase` start an agent with no question | open. It waits for the word of the person on paid agents |
-| A plain `git push` of a work branch | R1, R2 and R3 look at it. No check for errors, handovers or red tests | open. The hook of Git in #3030 (`se/internal/guard/hook.sh`) is the place. It looks at main, the release branch, tags and a forced push so far |
+| A plain `git push` of a work branch | R1, R2 and R3 look at it. No check for errors, handovers or red tests | open. The hook of Git in #3030 (`se/internal/guard/hook.sh`) is the place, and since the correction it has to give R5 and R6 too. It looks at main, the release branch, tags and a forced push so far |
 | No verdict | a call passes when SE gives no answer in time or is down (DEC-U84), a push too | open, and it stays as today. Other answer: the hook of Git refuses a push when SE does not answer |
 
 ## E. No judgement: SE cannot do what was asked
@@ -145,7 +147,8 @@ A builder meets these when the branches join.
 | --- | --- | --- |
 | `3030-on-package` | `git.record`: records of SE, such as `SE-Step` or `SE-Fits`, written by hand into a commit | refuse for a line that says a yes of the person (`SE-Blessed`, `SE-Blessed-By`), warn for all else. **Provisional** |
 | `3030-on-package` | the hook of Git for a commit: `git.dev-branch` | warn, as W1 |
-| `3030-on-package` | the hook for a push: `git.push-dev`, `git.force-push`, `git.push-release`; a write to `.git/hooks/`, a word that hides the marks of the session, `git send-pack` | refuse: R1 to R5 |
+| `3030-on-package` | the hook for a push: `git.force-push`, `git.push-release`; a write to `.git/hooks/`, a word that hides the marks of the session, `git send-pack` | refuse: R1 to R4 |
+| `3030-on-package` | the same hook, `git.push-dev` | refuse only with an open error or critical finding: R5 |
 | `3030-on-package` | `git commit --no-verify` | warn: a commit goes nowhere outside |
 | `3030-on-package` | "a call without a verdict is refused" in three cases | warn, but for an act of part A: **provisional** |
 | `3030-on-package` | cfg-053 `settings.changed` | falls away: the change is recorded, by W16 |
