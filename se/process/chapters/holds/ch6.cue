@@ -8,9 +8,9 @@ uses: {
 		sections: [
 			{name: "Usage", says: "Each story with its usage: the acceptance tests"},
 			{name: "Rows", says: "for each row of each story: the command, agent tool or page action, and the expected result"},
-			{name: "Where it runs", says: "for each block: shell, session, cloud or page"},
-			{name: "Places", says: "for each command, the places that it declares"},
-			{name: "Outside interfaces", says: "The outside interfaces: commands, agent tools, page actions"},
+			{name: "Where it runs", says: "for each block: shell, session, cloud or page", short: true},
+			{name: "Places", says: "for each command, the places that it declares", short: true},
+			{name: "Outside interfaces", says: "The outside interfaces: commands, agent tools, page actions", short: true},
 			{name: "Requirement changes", says: "each change of a requirement; or none", none: true},
 			{name: "Design changes", says: "The design changes with their reasons; new spikes", none: true},
 		]
@@ -70,8 +70,8 @@ uses: {
 			{name: "Card", says: "what its worker needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits"},
 		]}
 		sections: [
-			{name: "Enabler packages and spikes", says: "The enabler packages and spikes", none: true},
-			{name: "Assumptions", says: "each assumption that a design rests on, with its spike; or none", none: true},
+			{name: "Enabler packages and spikes", says: "The enabler packages and spikes", short: true, none: true},
+			{name: "Assumptions", says: "each assumption that a design rests on, with its spike; or none", short: true, none: true},
 			{name: "Elements without a package", says: "each element that no package builds, by its number, and why; or none", none: true},
 		]
 		names: [{prefix: "E", from: "ch5/element-structure/"}]
@@ -79,9 +79,9 @@ uses: {
 	"6.5": holds: [{
 		in: "ch6/package-verification/"
 		sections: [
-			{name: "Per package", says: "Per package: the sentences and contract tests it must pass, on its card"},
-			{name: "Across packages", says: "The sentences that span unordered packages", none: true},
-			{name: "In a story", says: "the sentences that a story acceptance test already checks, each with its story: they are not tested again; or none", none: true},
+			{name: "Per package", says: "Per package: the sentences and contract tests it must pass, on its card", short: true},
+			{name: "Across packages", says: "The sentences that span unordered packages", short: true, none: true},
+			{name: "In a story", says: "the sentences that a story acceptance test already checks, each with its story: they are not tested again; or none", short: true, none: true},
 		]
 		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
 		names: [{prefix: "W", from: "ch6/work-packages/", files: true}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
@@ -103,8 +103,8 @@ uses: {
 		sections: [
 			{name: "Streams", says: "The packages in streams, scheduled: (each package by its number, in the order of the plan, with its reviewer and the packages that it waits for); (why they stand in this order, where there are two or more: enabler packages and spikes first, then risky packages, then the longest remaining chain)", short: true},
 			{name: "Backlog", says: "each package that is not done now, on a line of its own: \"W3: <why>\". Only the person puts one there, so propose it to them", short: true, none: true},
-			{name: "Green points", says: "The green points: the only milestones: (each integration test with the last package that it needs)", none: true},
-			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts", none: true},
+			{name: "Green points", says: "The green points: the only milestones: (each integration test with the last package that it needs)", short: true, none: true},
+			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts", short: true, none: true},
 			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none", none: true},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]

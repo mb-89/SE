@@ -42,7 +42,7 @@ uses: {
 		}
 		sections: [
 			{name: "Matrix", says: "Changed marks and vetoes in the 5.1 matrix", none: true},
-			{name: "Assumptions", says: "RAID assumptions confirmed or refuted", none: true},
+			{name: "Assumptions", says: "RAID assumptions confirmed or refuted", short: true, none: true},
 			{name: "Learned", says: "What the spike taught about the technology"},
 		]
 		person: [
@@ -56,7 +56,7 @@ uses: {
 	"5.3": holds: [{
 		in: "ch5/synergies/"
 		sections: [
-			{name: "The declared winner", says: "its line through the box"},
+			{name: "The declared winner", says: "its line through the box", short: true},
 			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason: (where there is none, what was searched)"},
 			{name: "Findings", says: "Findings for chapters 3 and 4: (each flagged to the person); (each recorded in the RAID register, by its ID)", none: true},
 			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line; none, when none would", none: true, fresh: "the box, the option descriptions, the criteria and the combination"},
@@ -99,7 +99,7 @@ uses: {
 			says:   "Elements with their black boxes and their cases"
 			labels: [
 				{name: "Does", says: "what it does"},
-				{name: "Crossing flows", says: "its crossing flows (the interfaces)"},
+				{name: "Crossing flows", says: "its crossing flows (the interfaces)", short: true},
 				{name: "Make", says: "make, reuse, buy or integrate", short: true, one_of: ["make", "reuse", "buy", "integrate"]},
 				{name: "Drivers", says: "its drivers: tested alone, change rate, hides one decision, exchangeable, fits one agent"},
 				{name: "Value", says: "its value proposition", short: true},
@@ -108,8 +108,8 @@ uses: {
 			]
 		}
 		sections: [
-			{name: "Allocation", says: "The allocation (DMM) and the element DSM, derived"},
-			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses", none: true, none_if: {prefix: "E", from: "ch5/element-structure/"}},
+			{name: "Allocation", says: "The allocation (DMM) and the element DSM, derived", short: true},
+			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses", short: true, none: true, none_if: {prefix: "E", from: "ch5/element-structure/"}},
 			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements). With one element, \"None, there is one element.\" is enough"},
 			{name: "Numbers", says: "The numbers per element, with each move and its driver: (the types crossing its edge); (whether each side runs without the other); (its size against one agent's budget)"},
 			{name: "Checked by", says: "the fresh agent that checked the decision DSM", fresh: "the decision records of 5.4 and the decision DSM"},
@@ -126,7 +126,7 @@ uses: {
 		in: "ch5/allocation-and-fit/"
 		sections: [
 			{name: "The trace", says: "every requirement reached, through functions or design rules", short: true},
-			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement); none only where no quality has a number", none: true},
+			{name: "Budgets", says: "Budgets per element: (each quality with a number, split over the elements on its path); (the parts add up to the requirement); none only where no quality has a number", short: true, none: true},
 			{name: "The walk", says: "each scenario with its verdict and its carrying decision: (the worst damage first); (addressed: the path is the evidence, and the decision where one carries it); (at risk: the hinge and the tradeoff, and a RAID risk); (unaddressed: a RAID issue); (the numbers from 5.5 beside it, with the target: no loops, no untyped crossing flow, no decision shared by two elements)"},
 			{name: "Risks and issues", says: "RAID risks and issues", none: true},
 			{name: "Fitness tests", says: "Fitness test candidates", none: true},

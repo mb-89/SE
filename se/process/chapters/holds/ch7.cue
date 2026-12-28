@@ -41,7 +41,7 @@ uses: {
 			{name: "Handed forward", says: "The findings handed forward", none: true},
 			{name: "Goes into", says: "for each finding, the later package whose design input takes it, by its number; or none", short: true, none: true},
 		]}
-		sections: [{name: "Green points", says: "The green points reached", none: true}]
+		sections: [{name: "Green points", says: "The green points reached", short: true, none: true}]
 		person: ["the output of each package, but for a trivial one, which goes under the bless of the plan: bless it, or send it back with a note"]
 		open: ["who blesses the output of an enabler, a spike or a tool. Until then you", "what becomes of a finding when no later package fits, or none is left. Until then it stays here, with the word none, and nobody takes it up"]
 	}]
