@@ -197,9 +197,10 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 // askHere asks the person for their word on a step that holds something they decide (hold.person), in a project without issues: in a terminal of
 // their own, as at a gate. With issues SE only says so, and the issue of the step waits for them. nil: the step goes on to its end.
 func askHere(x sio.IO, s state.Step, t cli.Term) *cli.Answer {
-	var asks []string
-	for _, h := range s.Holds {
-		asks = append(asks, h.Person...)
+	asks, err := wstate.Decides(s.Holds, x.Files)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
+		return &a
 	}
 	remotes, err := x.VCS.Remotes()
 	if err != nil {

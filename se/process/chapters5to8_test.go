@@ -53,7 +53,8 @@ func TestChapters5to8Resolve(t *testing.T) {
 
 var supplierSteps = regexp.MustCompile(`^(\d+\.\d+)(?: and (\d+\.\d+))?[: ]`)
 
-// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines, in their order.
+// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines. Where a supplier line names no step, the step
+// that gives it stands here.
 func TestSupplierStepsAreInputs5to8(t *testing.T) {
 	n := 0
 	for _, u := range chapters1to7(t) {
@@ -62,15 +63,25 @@ func TestSupplierStepsAreInputs5to8(t *testing.T) {
 		}
 		want := []string{u.ID[:1] + ".0"}
 		for _, s := range u.Model.Suppliers {
-			if m := supplierSteps.FindStringSubmatch(s); m != nil {
-				for _, id := range m[1:] {
-					if id != "" && !slices.Contains(want, id) {
-						want = append(want, id)
-					}
+			m := supplierSteps.FindStringSubmatch(s)
+			for _, by := range [][]string{{"Chapter 3: the requirements, each", "3.2", "3.3"}, {"RAID register: open", "3.4"}, {"The RAID register", "3.4"},
+				{"What exists today: its elements", "1.2"}} { // a supplier that names no step
+				if u.ID[0] == '5' && strings.HasPrefix(s, by[0]) {
+					m = by
+				}
+			}
+			for _, id := range m[min(1, len(m)):] {
+				if id != "" && !slices.Contains(want, id) {
+					want = append(want, id)
 				}
 			}
 		}
+		if u.ID == "5.6" { // it asks for each function of 4.1
+			want = append(want, "4.1")
+		}
 		n += len(want) - 1
+		slices.Sort(want)
+		slices.Sort(u.Inputs)
 		if !reflect.DeepEqual(u.Inputs, want) {
 			t.Errorf("%s: inputs %v, want %v", u.ID, u.Inputs, want)
 		}

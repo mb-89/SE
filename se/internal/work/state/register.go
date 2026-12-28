@@ -43,9 +43,19 @@ func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 		}
 		for _, id := range ids {
 			out = append(out, entryFaults(h.In, id, rows)...)
+			if row, ok := rows[id]; ok && r.High && high(row) && (row[5] == "" || row[6] == "") {
+				out = append(out, fmt.Sprintf("%s in %s has the probability %s and the impact %s, and no tripwire or no fallback: se raid change %s --tripwire \"<sign>\" --fallback \"<plan>\"", id, registerPath, row[3], row[4], id))
+			}
 		}
 	}
 	return out, nil
+}
+
+// high says whether the entry has an impact of 4 or more, or a probability times impact of 9 or more.
+func high(row []string) bool {
+	p, _ := strconv.Atoi(row[3])
+	i, _ := strconv.Atoi(row[4])
+	return i >= 4 || p*i >= 9
 }
 
 // noEntry is a line that says that there is no such entry.

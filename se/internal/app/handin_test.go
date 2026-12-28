@@ -232,6 +232,12 @@ func TestAStepWhereThePersonDecides(t *testing.T) {
 		refuses(t, x, "yes\n", "5.1", "nothing committed: the person decides here: Which light is it?")
 		delete(x.Env, "SE_CHAT")
 		ends(t, x, "yes\n", "5.1", "committed")
+		// Where the question hangs on a line of the output, a line that says none asks nobody.
+		write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", lines: [{name: "Changed line", says: "it", none: true}], person: ["Is it the right line?"], person_if: "Changed line"}], `, 1))
+		write("ch5/a/a.md", "the text\n\nChanged line: the second one\n")
+		ends(t, x, "", "5.1", "- Is it the right line?\n\nyes ends the step, and anything else leaves it open: 5.1 waits")
+		write("ch5/a/a.md", "the text\n\nChanged line: none\n")
+		ends(t, x, "", "5.1", "committed")
 	}
 }
 
