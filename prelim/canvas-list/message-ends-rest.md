@@ -1,6 +1,6 @@
 # The message for one piece: ENDS1
 
-One message, for the commit that brings the piece in: `provisional/ends-rest` b33c14347, `ends-rest-2` 4ee0bf542 and `ends-rest-3` ef8bb0f4b, which holds the two before it. The ID is a proposal: take another where it is given already.
+One message, for the commit that brings the piece in: `provisional/ends-rest` b33c14347, `ends-rest-2` 4ee0bf542 and `ends-rest-3` ef8bb0f4b and `ends-rest-4` e6da6bb66, which holds the three before it. The ID is a proposal: take another where it is given already.
 
 ```
 Provisional ENDS1
@@ -15,7 +15,7 @@ Provisional decisions:
 What it does not do:
 - It is no yes of yours. The gate still waits for you.
 - SE refuses a step that is left out without its rule or a reason. It still asks you where the output says anything more than that it is left out.
-- An agent cannot take back in this way what you said yes to: SE asks you again where the step has ended before, or where the gate of the chapter has passed.
+- An agent cannot take back what you said yes to by leaving the step out, or by writing "none" where SE would ask you. SE asks you again when an earlier end of the step can have your yes, and when the gate of the chapter has passed.
 - With the flow, as in SE itself, nothing changes: the issue of the step waits for you, also when the step is left out.
 
 One place to look at: 5.2 may be left out "when the close call rests only on weights". A weight is a value, and 5.2 says that you decide on it. So there you hear of it at gate 5, and not in 5.2.
