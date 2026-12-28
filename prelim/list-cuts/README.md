@@ -12,6 +12,5 @@ Each file is the message of one empty commit on `provisional/all`. They go in as
 | GUIDE1 | with chapters 1 to 3 | CH1, CH2, CH3 |
 | PS2.8 | with chapter 3 | the same ID again, without the warning sign that a bad risk needed |
 | QRESULT1 | with chapter 7 | CH7: the proof of the requirements belongs to chapter 8 |
-| GUARD1 | with the new short list | the same ID again |
 
 See the rows as the page gets them: `SEFLOW=<clone> REPO=<this repository> node rows.js <ref> full`.
