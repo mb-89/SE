@@ -32,17 +32,16 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
-- After the answer, work to the end without another question. Do not ask the person to approve the text you wrote:
-  the questions came first, and at the end the person sees the result. There are two exceptions: a decision that nobody
-  foresaw and that is hard to undo, and a new requirement with no example.
+- Some steps need the person: they decide, choose or bless there. `se <step>` says so, and gives you a text with a number.
+  Send it word for word as the end of your message, and run `se <step>` again after their answer: SE finds it in the chat itself.
+  Never write that answer for them. The work goes on behind it meanwhile, and SE marks it as provisional.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
   example of your own and go on. "Yes" to your proposal makes it the person's.
 - The person's words hold as they say them. What the person leaves to you, take as you proposed it.
 - A step: `se <step>` tells you what to write, and `se <step>` again ends it: it checks the output and commits it.
   Its answer names the next step and what that step must hold, so you need no `se state` in between.
-- You may write the outputs of several steps in one go and end them in order: `se need && se shape && se red`.
-  The code comes last: the tests must be red first.
+- The code comes last: the tests must be red first.
 - A README of the project has the line `The documents: [docs/manifest.md](docs/manifest.md)`. SE keeps that list itself.
 - Keep each output as short as the work: one sentence where one is enough, and each fact once. A tool of one evening
   has a page per document at most.
@@ -50,7 +49,8 @@ When the person gives you a problem or tells you to do something, in an SE proje
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
 - A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
   message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
-  say that they gave it. Go on with the next chapter meanwhile: SE marks that work "on a provisional gate".
+  say that they gave it. A fresh agent starts each chapter, also while the gate waits: SE marks
+  its work "on a provisional gate". It reads the guidance for the whole chapter first.
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 

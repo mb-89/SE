@@ -1,23 +1,32 @@
-// Chapter 7, Implementation: the steps to the gate (the board, PS1.4). Steps 7.1 and on carry the board's
-// step models, row by row. Gate preparation and the gate come with the gate steps (PS5.1).
+// Chapter 7, Implementation: the steps to the gate, each with its step model, row by row. Gate preparation and the gate come with
+// the gate steps (PS5.1).
 package model
 
 uses: [=~"^7\\."]: tags: "chapter-7": true
 
-// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. A line
-// that speaks of SE itself says the same for any project, and what only SE has, such as an ID in
-// brackets, is left out. Gate preparation and the gate ask for each.
+// What an agent reads of the chapter before its first step: where the steps come from, the steps in short, and what is not here.
+sheet: "7": [
+	"Steps after the flow direction, the implementation and integration processes of ISO/IEC/IEEE 15288 (6.4.7, 6.4.8) and the \"not rocket science\" rule. The parallel work follows the plan of 6.7, on two fronts. The enabler packages and spikes go first, through the same design input and output reviews as every package. The tests and the tools decide what is done, not the agent.",
+	"7.1 Design input: the design front writes the next package's design input and its tests, as late as possible; a review blesses it on the work item page.",
+	"7.2 Build: the build front makes the package's tests green and writes its output.",
+	"7.3 Output and merge: the person blesses the output, and SE merges it into main. Findings move forward into later packages.",
+	"7.4 When stuck (optional): a question for the person, a change request or a parked item. The work goes on with the next ready package.",
+	"7.5 Gate preparation, then Gate 7.",
+	"Not here: new interfaces or integration tests (a change request goes back to chapter 6); the proof that SE meets its requirements (chapter 8).",
+]
+
+// What the gate of the chapter passes on. Gate preparation and the gate ask for each. "(tool)" says that a tool checks it.
 passes: "7": [
 	"every step above has its inputs and its outputs",
 	"every package of the plan is merged into main, or backlogged with its reason",
 	"each spike held or failed; a failed one is a change request",
-	"every green point is green: its integration test passes on main",
-	"every test passes on main",
-	"what the design allows in one part only is used in no other part; no code that traces to nothing",
-	"no open error or critical finding; every note has a disposition",
-	"every parked item and question is answered by the person, or carried on as a named gap",
+	"every green point is green: its integration test passes on main (tool)",
+	"every test passes on main (tool)",
+	"no block-list use outside its module; no code region that traces to nothing (tools)",
+	"no open error or critical finding (tool); every note has a disposition",
+	"every parked item and question is answered by the person, or carried to chapter 8 as a named gap",
 	"the prose review read all prose outputs together; each break is a finding at its rule's severity",
-	"no test or contract changed since gate 6 except through a change request",
+	"no test or contract changed during the work except through a change request (tool: diff against the gate 6 tag)",
 ]
 
 uses: {

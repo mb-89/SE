@@ -231,12 +231,6 @@ pins: {
 		"traces point to what is consumed": "65835ebadf2d"
 		"words and ids": "7133d40f74d2"
 	}
-	"6.3": {
-		"chk-029": "9a777dcf2f38"
-		"iface check": "9c7c6f9a98ca"
-		"iface list": "5e64b5c1c323"
-		"interfaces": "b9788f03389c"
-	}
 	"6.7": {
 		"walking skeleton": "6119de340aa6"
 	}

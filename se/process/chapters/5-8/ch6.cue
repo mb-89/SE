@@ -1,22 +1,36 @@
-// Chapter 6, Interfaces, integration tests and plan: the steps to the gate (the board, PS1.4). Steps 6.1 and on carry the board's
-// step models, row by row. Gate preparation and the gate come with the gate steps (PS5.1).
+// Chapter 6, Interfaces, integration tests and plan: the steps to the gate, each with its step model, row by row. Gate
+// preparation and the gate come with the gate steps (PS5.1).
 package model
 
 uses: [=~"^6\\."]: tags: "chapter-6": true
 
-// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. A line
-// that speaks of SE itself says the same for any project, and what only SE has, such as an ID in
-// brackets, is left out. Gate preparation and the gate ask for each.
+// What an agent reads of the chapter before its first step: where the steps come from, the steps in short, and what is not here.
+sheet: [=~"^[0-9]+$"]: [string & !="", ...string & !=""]
+sheet: "6": [
+	"Steps after CR-19, the flow direction and the Last Planner System (Ballard and Howell). From the outside in: usage first, then the contracts between elements, then the work packages, then their tests; the inside must meet the outside. Each check sits at the lowest level that can make it, so nothing is tested twice. Element design is not here: each package gets its design input just before its work (chapter 7).",
+	"6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result. These are the acceptance tests, and they define the outside interfaces.",
+	"6.2 Consistency check: once, before the contracts and the packages. Tools first, then a fresh reader checks what the walk changed against the rest. Each finding is fed forward.",
+	"6.3 Contracts between elements: the 5.5 interfaces, brought up to date. They come before the cut, because a contract can change the shape of a package.",
+	"6.4 Work packages: the work cut into packages, drafted locally and published when done. Enabler packages and spikes are packages too.",
+	"6.5 Package verification: each verification sentence one package can check goes to that package, with its contract tests. The tests are written in its design input (chapter 7).",
+	"6.6 Integration tests: only what no single package and no story acceptance test covers.",
+	"6.7 Work plan: streams; a tool schedules the packages, enablers and spikes first, then risky ones. Each integration test is attached to the last package it needs: a green point, the only milestones. No waves.",
+	"6.8 Red for the right reason: every test of this chapter fails for the right reason, and each want can fail.",
+	"6.9 Gate preparation, then Gate 6. Then the parallel work starts (chapter 7).",
+	"No stand-ins: the contracts replace them.",
+]
+
+// What the gate of the chapter passes on. Gate preparation and the gate ask for each. "(tool)" says that a tool checks it.
 passes: "6": [
 	"every step above has its inputs and its outputs",
-	"each story row has its usage and expected result, and runs as a test",
+	"each story row has its usage and expected result, and runs through the runner (tool)",
 	"the consistency check ran, tools first; each finding is fed forward or has its reason",
-	"each kind of message between the parts has one owner, a version and examples; both sides agree, and no part reaches another past the ways they agreed on",
+	"each message type has one owner, a version and examples; both sides agree, and no contract runs past the hub (tool)",
 	"each package names its element, its files, what it serves and its contracts",
-	"each verification sentence sits at one level: a package, a story acceptance test or an integration test; none at two",
-	"each package is in the plan with its stream and reviewer (no estimate). Each integration test has a green point. The person blessed the plan",
-	"every test is red for the right reason",
-	"every note has a disposition; the checks of the trace, the test cases, the risks, the reuse and the plan find nothing open",
+	"each verification sentence sits at one level: a package, a story acceptance test or an integration test; none at two (tool)",
+	"each package is in the plan with its stream and reviewer (no estimate); each integration test has a green point; the person blessed the plan",
+	"every test is red for the right reason (tool)",
+	"every note has a disposition; trace, cases, RAID, reuse and plan exit 0 (tools)",
 ]
 
 uses: {
@@ -43,7 +57,7 @@ uses: {
 				"2. Fence: each block names where it runs: shell, session, cloud or page.",
 				"3. Earn its keep: a command only where it has a mechanical part; each command declares its places; no interface for hyper-specific needs.",
 				"4. Lean: a warning or another small reaction is not a row.",
-				"5. Record: each design change with its reason (`ch5/i2/records.md`); each requirement change on the board.",
+				"5. Record: each design change with its reason (`ch5/i2/records.md`); each requirement change.",
 			]
 			outputs: [
 				"Each story with its usage: the acceptance tests",
@@ -76,7 +90,6 @@ uses: {
 		model: {
 			suppliers: [
 				"6.1: what the walk changed",
-				"The exported board (`board-export/`)",
 				"The repository: records, design inputs, plan",
 			]
 			inputs: [
@@ -85,9 +98,9 @@ uses: {
 			]
 			process: [
 				"1. Tools first: trace, cases, RAID, reuse and plan; each error is fixed.",
-				"2. Read (a fresh reader with the export and the repository, not one session's memory): the new work against itself and against the rest of the system.",
+				"2. Read (a fresh reader with the repository, not one session's memory): the new work against itself and against the rest of the system.",
 				"3. Each new synergy: is it used? Each conflict: resolve it, or name why not.",
-				"4. Feed forward: each finding goes into the board and the design inputs.",
+				"4. Feed forward: each finding goes into the design inputs.",
 			]
 			outputs: [
 				"The findings, each fed forward or with its reason",
@@ -302,7 +315,7 @@ uses: {
 			outputs: [
 				"The packages in streams, scheduled",
 				"The green points: the only milestones",
-				"The projection against the deadline (F58.b); the baseline of the progress map",
+				"The projection against the deadline; the baseline of the progress map",
 			]
 			customers: [
 				"Chapter 7: the queue follows the plan",

@@ -4,48 +4,109 @@ package model
 
 uses: {
 	"6.1": holds: [{
-		in:       "ch6/usage-in-the-stories/"
-		sections: [{name: "Usage", says: "each story with the exact command or action and the expected result"}]
-		names:    [{prefix: "S", from: "ch2/user-stories/"}]
+		in: "ch6/usage-in-the-stories/"
+		sections: [
+			{name: "Usage", says: "Each story with its usage: the acceptance tests"},
+			{name: "Rows", says: "for each row of each story: the command, agent tool or page action, and the expected result"},
+			{name: "Where it runs", says: "for each block: shell, session, cloud or page"},
+			{name: "Outside interfaces", says: "The outside interfaces: commands, agent tools, page actions"},
+			{name: "Design changes", says: "The design changes with their reasons; new spikes"},
+		]
+		names: [{prefix: "S", from: "ch2/user-stories/"}]
+		skip:   ["A change inside one element starts at 6.3"]
+		person: ["the usage of each story row, as a user would like to use it, and its expected result"]
 	}]
 	"6.2": holds: [{
-		in:       "ch6/consistency-check/"
-		sections: [{name: "Findings", says: "what did not fit together, and what was changed"}]
+		in: "ch6/consistency-check/"
+		sections: [
+			{name: "Findings", says: "The findings, each fed forward or with its reason"},
+			{name: "Synergies and conflicts", says: "each new synergy: is it used; each conflict: resolved, or why not"},
+			{name: "Tools", says: "The tools at exit 0"},
+			{name: "Reader", says: "the fresh reader, who worked with the repository and not from the memory of one session"},
+		]
+		skip: ["6.1 changed nothing"]
+		open: ["What does the fresh reader get beside the repository, so that they see the whole design?", "Where does a finding go beside the design inputs?"]
 	}]
-	"6.3": tags: interfaces: true // the notes on contracts
 	"6.3": holds: [{
-		in:       "ch6/contracts-between-elements/"
-		sections: [{name: "Contracts", says: "each call between two elements: its input, its output, its errors, with an example"}]
-		names:    [{prefix: "E", from: "ch5/element-structure/"}]
-		skip:     ["a change adds no crossing flow, no store and no message type"]
+		in: "ch6/contracts-between-elements/"
+		items: {prefix: "CT", says: "One contract per message type, with its examples", labels: [
+			{name: "Message", says: "the type of the message", short: true},
+			{name: "Owner", says: "the element that owns it", short: true},
+			{name: "Version", says: "its version", short: true},
+			{name: "Fields", says: "its fields, written from the readers' side"},
+			{name: "Errors", says: "its errors"},
+			{name: "Examples", says: "its examples"},
+		]}
+		sections: [
+			{name: "Ports", says: "The ports per element and the wiring file"},
+			{name: "Contract tests", says: "The contract tests per element"},
+			{name: "Report", says: "The tool report"},
+			{name: "Checked", says: "both sides agree, no contract runs past the hub, and each outside thing has one I/O module"},
+		]
+		names: [{prefix: "E", from: "ch5/element-structure/"}]
+		skip:  ["a change adds no crossing flow, no store and no message type"]
+		open: ["Does the hub between the elements hold for every project, or only where the design has one?", "Where does a change inside one element start when it adds no flow, no store and no message type?"]
 	}]
 	"6.4": holds: [{
-		in:    "ch6/work-packages/"
-		items: {prefix: "W", says: "one package of work", labels: [{name: "Element", says: "the element it builds", short: true}, {name: "Serves", says: "the requirements it makes true", short: true}]}
-		names: [{prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "E", from: "ch5/element-structure/"}]
+		in: "ch6/work-packages/"
+		items: {prefix: "W", says: "The packages, each with its prepared card and no design input", labels: [
+			{name: "Does", says: "the one thing it does, as one process sentence"},
+			{name: "Output", says: "its one output"},
+			{name: "Element", says: "the element it builds", short: true},
+			{name: "Files", says: "the files it owns", short: true},
+			{name: "Serves", says: "what it serves", short: true},
+			{name: "Contracts", says: "the contracts it offers and uses", short: true},
+			{name: "Tests", says: "its tests", short: true},
+			{name: "Reviewer", says: "its reviewer", short: true},
+			{name: "Trivial", says: "yes for boilerplate that meets the person nowhere and uses only fixed contracts, else no", short: true},
+			{name: "Card", says: "what its worker needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits"},
+		]}
+		sections: [{name: "Enabler packages and spikes", says: "The enabler packages and spikes"}]
+		names: [{prefix: "E", from: "ch5/element-structure/"}]
+		open:  ["Does this step read the findings of the consistency check?"]
 	}]
 	"6.5": holds: [{
-		in:       "ch6/package-verification/"
-		lines:    [{name: "Test command", says: "the one command that runs all tests from the top folder"}]
-		sections: [{name: "Checks", says: "each package with the checks it must pass"}]
-		names:    [{prefix: "W", from: "ch6/work-packages/"}]
+		in: "ch6/package-verification/"
+		sections: [
+			{name: "Per package", says: "Per package: the sentences and contract tests it must pass, on its card"},
+			{name: "Across packages", says: "The sentences that span unordered packages"},
+		]
+		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
+		names: [{prefix: "W", from: "ch6/work-packages/"}]
+		open:  ["Where may SE ask for the command that runs the tests?"]
 	}]
 	"6.6": holds: [{
-		in:       "ch6/integration-tests/"
-		sections: [{name: "Tests", says: "each test that needs more than one package, and what it shows"}]
-		skip:     ["every sentence sits with a package or a story acceptance test"]
+		in: "ch6/integration-tests/"
+		sections: [
+			{name: "Tests", says: "The integration tests, each naming the words it serves and the packages it needs"},
+			{name: "Judged", says: "for each test that no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute; or that there is none"},
+			{name: "Read", says: "The change requests from the read"},
+			{name: "Reader", says: "who read each test against its words, and did not write the tests"},
+		]
+		skip: ["every sentence sits with a package or a story acceptance test"]
 	}]
 	"6.7": holds: [{
-		in:       "ch6/work-plan/"
-		sections: [{name: "Order", says: "the packages in their order, with what each waits for"}]
-		names:    [{prefix: "W", from: "ch6/work-packages/"}]
+		in: "ch6/work-plan/"
+		sections: [
+			{name: "Streams", says: "The packages in streams, scheduled"},
+			{name: "Order", says: "enabler packages and spikes first, then risky packages, then the longest remaining chain, each with what it waits for"},
+			{name: "Green points", says: "The green points: the only milestones"},
+			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
+		]
+		names:  [{prefix: "W", from: "ch6/work-packages/"}]
+		person: ["the plan: the packages in their streams, their order and the green points"]
+		open: ["From what is the first projection made, when there are no estimates and nothing is measured yet?", "How many workers are there when nobody says it?"]
 	}]
 	"6.8": holds: [{
-		in:       "ch6/red-for-the-right-reason/"
-		sections: [{name: "Red", says: "each test with the reason why it fails now"}]
+		in: "ch6/red-for-the-right-reason/"
+		sections: [
+			{name: "Red", says: "Every test red, each with its reason"},
+			{name: "Can fail", says: "for each test, that it does not pass before the build and does not hold if nothing is done"},
+			{name: "Fixed", says: "The tests that failed for a wrong reason, fixed"},
+		]
+		open: ["Do the contract tests that a tool makes count as tests written in this chapter?"]
 	}, {
 		in:      "tests/"
-		names:   [{prefix: "F", from: "ch3/functional-requirements/"}]
 		tests:   "fail"
 		command: "ch6/package-verification/"
 	}]

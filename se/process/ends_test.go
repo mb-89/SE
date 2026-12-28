@@ -27,6 +27,9 @@ func rest(text string, words []string) (out []string) {
 // nothingLeftOut begins the skip row of a step that is always done.
 var nothingLeftOut = regexp.MustCompile(`^(No skip\b|Never\.)`)
 
+// onceChanged is the skip row of a step that is due as soon as another one changed something.
+var onceChanged = regexp.MustCompile(`^Never, once (\S+) changed something\.$`)
+
 // What a step says that it gives is asked for at its end, each part of it: the words of its outputs are the words of what it
 // must hold, or a question that the person has still to answer. It is left out only under the words of its own skip row.
 func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
@@ -61,6 +64,7 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 					}
 				}
 				row := strings.Join(u.Model.Skip, " ")
+				row = onceChanged.ReplaceAllString(row, "Only when $1 changed nothing.") // the same rule, said as the condition that lets the step go
 				for _, s := range skips {
 					if !strings.Contains(row, s) {
 						t.Errorf("%s can be left out when %q, and its skip row says %q", u.ID, s, row)
