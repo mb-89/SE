@@ -221,6 +221,9 @@ func publish(g sio.VersionControl, remote, branch, id, far string) (cause string
 	case ferr == nil && now == id: // the remote took it, and only its answer was lost
 		return "", false
 	case ferr == nil && now != far:
+		if in, herr := holds(g, now, id); herr == nil && in { // it took it too, and somebody pushed on top since
+			return "", false
+		}
 		return branch + " of " + remote + " moved on meanwhile", true
 	}
 	return vcs.Line(err), false

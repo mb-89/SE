@@ -401,6 +401,31 @@ func TestPushWhoseAnswerIsLost(t *testing.T) {
 	}
 }
 
+// The same, and somebody pushed on top before SE asked again: the work is in main, so the push is done, and nothing is to be merged
+// once more.
+func TestPushWhoseAnswerIsLostUnderAnotherPush(t *testing.T) {
+	x, _, g := world(t)
+	b := far(t, g)
+	pushes := 0
+	x.VCS = late{Fake: g, after: func() error {
+		pushes++
+		machine(t, g)("c.md", "c\n")
+		return errors.New("fatal: the remote end hung up unexpectedly")
+	}}
+	a := Into(x, schema(), "main")
+	if a.Kind != cli.Done || pushes != 1 || !strings.HasPrefix(a.Result, "pushed ") || strings.Contains(a.Result, "times") {
+		t.Fatalf("%d pushes, %+v", pushes, a)
+	}
+	for _, p := range []string{"c.md", "notes/a.md"} {
+		if _, err := g.Show(b.Refs["main"], p); err != nil {
+			t.Errorf("the remote's main lacks %s", p)
+		}
+	}
+	if _, err := g.Show("main", "notes/a.md"); err != nil {
+		t.Error("main here lacks the work that landed")
+	}
+}
+
 // A remote that does not answer stops the push at its start: nothing is merged that could get out later, when the person
 // has taken it back.
 func TestPushWithTheRemoteAway(t *testing.T) {
