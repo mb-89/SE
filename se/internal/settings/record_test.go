@@ -566,6 +566,17 @@ func TestAWallByHandWaits(t *testing.T) {
 			holds("after the person's own set", "", "off", 0)
 		})
 	}
+	t.Run("only the value in the person's own entry", func(t *testing.T) {
+		x, edit, holds := waits(t)
+		edit(ProjectFile, strings.Replace(x.file(ProjectFile), "value: block", "value: \"off\"", 1))
+		holds("the words are theirs, the value is not", "", "block", 1)
+		x.agentSets(t, "s-1", FromSession, "tests.quiet", "9") // another setting is no matter of the wall that waits
+		x.agentSets(t, "s-1", FromProject, "tests.quiet", "8")
+		if _, err := x.undo("agent", map[string]any{}); err != nil {
+			t.Error(err)
+		}
+		holds("after other changes", "", "block", 1)
+	})
 	t.Run("the entry is gone", func(t *testing.T) {
 		x, edit, holds := waits(t)
 		x.h.GivenMessages("registry/manifests", &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",

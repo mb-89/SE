@@ -291,7 +291,11 @@ func (o *Service) held(r *msg.Request, was, now []file, cs []change) error {
 		params[p.Key] = p
 	}
 	var rs []record
-	b.held = nil // as the files say it
+	for _, c := range cs { // what these changes write counts as the file says it; a wall that waits beside them waits on
+		if m := b.held[yesPlace(c.In)]; m != nil {
+			delete(m, c.Key)
+		}
+	}
 	for _, chat := range append([]string{""}, slices.Sorted(maps.Keys(join(a.chats, b.chats)))...) {
 		before := map[string]any{}
 		ss, _ := a.in(chat)

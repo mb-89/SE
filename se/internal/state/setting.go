@@ -99,7 +99,7 @@ func (s Layers) Get(key string) (Value, error) {
 	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
 			v, err := s.schema.value(key, text, l.whys[key])
-			if yes, ok := s.agreed[key]; ok && err == nil && settings.Opens(yes, settings.Entry{Value: v, By: l.entries[key].By, At: l.entries[key].At, Why: l.entries[key].Why}) {
+			if yes, ok := s.agreed[key]; ok && err == nil && settings.Opens(yes, settings.Entry{Value: v, By: l.entries[key].By, At: l.entries[key].At, Why: l.entries[key].Why}, true) {
 				v = settings.AgreedValue(yes)
 			}
 			if err == nil {
@@ -108,7 +108,7 @@ func (s Layers) Get(key string) (Value, error) {
 			errs = append(errs, fmt.Errorf("%s: %w", l.path, err))
 		}
 	}
-	if yes, ok := s.agreed[key]; ok && settings.Opens(yes, settings.Entry{Value: def}) { // its entry is gone
+	if yes, ok := s.agreed[key]; ok && settings.Opens(yes, settings.Entry{Value: def}, false) { // its entry is gone
 		return Value{settings.AgreedValue(yes), "project"}, errors.Join(errs...)
 	}
 	return Value{def, "default"}, errors.Join(errs...)

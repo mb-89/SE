@@ -610,4 +610,9 @@ func TestReadKeepsAWallWithNoYes(t *testing.T) {
 	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "stable" {
 		t.Errorf("with no entry: %v", v)
 	}
+	_ = tree.Seed(".se/sessions/walls.json", []byte(`{"":{"release.branch":{"value":"release","default":true}}}`)) // nobody ever set it
+	_ = tree.Seed("se.yaml", entry("x"))
+	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "release" {
+		t.Errorf("a first entry by hand: %v", v)
+	}
 }

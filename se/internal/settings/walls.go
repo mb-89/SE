@@ -6,6 +6,7 @@ package settings
 // of an agent, not a fraud: the file lies where the agent works.
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -74,7 +75,15 @@ func readYeses(f sio.Files) (yeses, bool) {
 	if err != nil {
 		return y, !errors.Is(err, sio.ErrNotFound)
 	}
-	_ = json.Unmarshal(b, &y)
+	d := json.NewDecoder(bytes.NewReader(b))
+	d.UseNumber()
+	_ = d.Decode(&y)
+	for _, as := range y {
+		for k, a := range as {
+			a.Value = number(a.Value)
+			as[k] = a
+		}
+	}
 	return y, true
 }
 
@@ -82,9 +91,12 @@ func readYeses(f sio.Files) (yeses, bool) {
 func (e Entry) said() string { return fmt.Sprintf("%v|%s|%s|%s", plain(e.Value), e.By, e.At, e.Why) }
 
 // hasYes says whether the entry e carries the person's yes: a command of theirs wrote it, here or on another machine, or it had
-// one before.
+// one before. The words of a command belong to its value: with another value beside them they say nothing.
 func (a agreed) hasYes(e Entry) bool {
-	return e.By == "person" && e.At != "" || slices.Contains(a.Said, e.said())
+	if slices.Contains(a.Said, e.said()) {
+		return true
+	}
+	return e.By == "person" && e.At != "" && !slices.ContainsFunc(a.Said, func(s string) bool { return strings.Contains(s, "|"+e.At+"|") })
 }
 
 // at gives the value with a yes at the place, "" for the project; a chat with none of its own has the project's.
@@ -184,7 +196,7 @@ func (w waiting) refusal() *msg.Refusal {
 		file, want = ChatFile(w.place), fmt.Sprintf(`/se:cfg set %s %v --why "<why>" in that chat`, w.key, w.value)
 	}
 	return msg.Refuse(errid.SettingsNotInForce, fmt.Sprintf("%s would be %v after a change of %s by hand, which opens a way into the outside world", w.key, w.value, file),
-		"only the person makes such a setting weaker", "if you want it, type "+want+"; else take the change back. Until then the value before holds")
+		"only the person makes such a setting weaker", "if you want it, type "+want+"; else take the change back"+map[bool]string{true: ", or delete " + file + " when that chat has ended"}[w.place != ""]+". Until then the value before holds")
 }
 
 // keep writes the values with a yes as l has them. The caller holds yesMu.
@@ -214,18 +226,17 @@ func Agreed(f sio.Files, chat string) map[string]any {
 	out := map[string]any{}
 	for _, place := range []string{"", chat} {
 		for k, a := range y[place] {
-			if out[k] = a; a.Default && place == "" {
-				delete(out, k)
-			}
+			out[k] = a
 		}
 	}
 	return out
 }
 
-// Opens says whether the entry e of a settings file makes a wall weaker than a value of Agreed with no yes for it.
-func Opens(yes any, e Entry) bool {
+// Opens says whether the entry e of a settings file makes a wall weaker than a value of Agreed with no yes for it. set is false for
+// the default, where no file has an entry.
+func Opens(yes any, e Entry, set bool) bool {
 	a, ok := yes.(agreed)
-	return ok && weaker(a.Value, e.Value) && !a.hasYes(e)
+	return ok && weaker(a.Value, e.Value) && (set && !a.hasYes(e) || !set && !a.Default)
 }
 
 // AgreedValue is the value of an entry of Agreed.
