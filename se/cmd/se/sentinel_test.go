@@ -192,7 +192,7 @@ func TestAKeyWithItsOwnReaderIsNoFinding(t *testing.T) {
 }
 
 // PS3.8: the daemon gives the sentinel the files, the harness and the environment of the workspace: a write of the
-// settings and a write outside the repository are refused, and se gets the chat ID.
+// settings and a write outside the repository get a warning, and se gets the chat ID.
 func TestHookJudgesWrites(t *testing.T) {
 	br, _ := live(t)
 	for _, c := range []struct {
@@ -202,11 +202,13 @@ func TestHookJudgesWrites(t *testing.T) {
 		{toolCall("Write", map[string]any{"file_path": "se.yaml", "content": "x"}), "settings.files"},
 		{toolCall("Edit", map[string]any{"file_path": "/etc/hosts"}), "files.outside"},
 		{bash("echo x > ~/x"), "files.outside"},
-		{bash("se hook prompt"), "settings.agent-change"},
 	} {
-		if d, reason, _ := decision(t, br.Route("claude", c.ev, noHeader)); d != "deny" || !strings.HasPrefix(reason, c.rule+": ") {
-			t.Errorf("%s: decision %q, reason %q; want a deny by %s", c.ev, d, reason, c.rule)
+		if got := string(br.Route("claude", c.ev, noHeader)); strings.Contains(got, `"deny"`) || !strings.Contains(got, "sentinel rule "+c.rule+" warns") {
+			t.Errorf("%s: %s; want a warning by %s, and the call goes on (F51.a)", c.ev, got, c.rule)
 		}
+	}
+	if d, reason, _ := decision(t, br.Route("claude", bash("se hook prompt"), noHeader)); d != "deny" || !strings.HasPrefix(reason, "settings.agent-change: ") {
+		t.Errorf("a hook that the agent calls: decision %q, reason %q; want a deny", d, reason)
 	}
 	for _, ev := range [][]byte{toolCall("Read", map[string]any{"file_path": "/etc/hosts"}), toolCall("Write", map[string]any{"file_path": "a.md"})} {
 		if got := string(br.Route("claude", ev, noHeader)); got != "{}" {

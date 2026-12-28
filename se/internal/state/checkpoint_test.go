@@ -154,17 +154,33 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 	}
 }
 
-// PS2.4 (F44.c): the checkpoint of a step takes no page that SE derived; nothing is committed until the page is gone.
-func TestCheckpointTakesNoDerivedPage(t *testing.T) {
+// PS2.4 (F44.c, F51.a): the checkpoint of a step warns of a page that SE derived, with the item to edit; se push stops for it.
+func TestCheckpointWarnsOfADerivedPage(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed("ch6/goals.md", templates.Stamp("a.md", "docs/a.md", "note@1", []byte("# Goals\n")))
 	before, _ := g.Head("HEAD")
 	a := CommitStep(x, "kickoff")
-	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "ch6/goals.md (from docs/a.md)") || !strings.Contains(a.Note.Remedy, "se kickoff") {
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "ch6/goals.md (from docs/a.md)") ||
+		!strings.Contains(a.Warnings[0].Remedy, "a push stops for it") {
 		t.Fatalf("%+v", a)
 	}
-	if after, _ := g.Head("HEAD"); after.ID != before.ID {
-		t.Fatal("it committed")
+	if after, _ := g.Head("HEAD"); after.ID == before.ID {
+		t.Fatal("it committed nothing")
+	}
+}
+
+// F51.a: a checkpoint on the default branch goes on and warns, as does a step marked done there.
+func TestCheckpointOnTheDefaultBranchWarns(t *testing.T) {
+	x, tree, g := project(t, "main")
+	if err := g.AddRemote("origin", "/o"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("ch6/goals.md", []byte("# Goals\n"))
+	if a := CommitStep(x, "kickoff"); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "main is the default branch") {
+		t.Errorf("se kickoff: %+v", a)
+	}
+	if a := StepCmd(x, []string{"done", "kickoff", "--reason", "r"}); a.Kind != cli.Done || len(a.Warnings) != 1 {
+		t.Errorf("se step done: %+v", a)
 	}
 }
 

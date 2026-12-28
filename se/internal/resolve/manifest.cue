@@ -113,18 +113,18 @@ import (
 	core?:   bool
 }
 
-// #Rule is a sentinel rule. A rule without level has block (manifest.go).
+// #Rule is a sentinel rule. A rule without level has warn (manifest.go): a wall says level: block.
 #Rule: {
 	name!: #Key & !~"^guard\\."      @remedy("write name as words joined by dots, like git.force-push; leave out guard., the setting key adds it")
 	help!: #Text                     @remedy("give help a text")
-	level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for block")
+	level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for warn")
 	match?:  [...#Pattern]
 	writes?: [...#Pattern]
 	expectation!: #Text @remedy("give expectation a text")
 	remedy!:      #Text @remedy("give remedy a text")
 	// What the rule has instead in a project that se-flow manages (state.Flow).
 	flow?: {
-		level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for block")
+		level?: "block" | "off" | "warn" @remedy("give level off, warn or block, or leave it out for warn")
 		expectation!: #Text @remedy("give expectation a text")
 		remedy!:      #Text @remedy("give remedy a text")
 	}

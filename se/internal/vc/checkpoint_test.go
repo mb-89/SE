@@ -145,16 +145,16 @@ func TestHandoverOnly(t *testing.T) {
 	}
 }
 
-// K-5: no checkpoint on the default branch or with no branch; a repository with no commit takes the first one.
-func TestDefaultBranchIsRefused(t *testing.T) {
+// K-5: a checkpoint on the default branch goes on and warns (F51.a), one with no branch is refused; a repository with no commit takes the first one.
+func TestDefaultBranchWarns(t *testing.T) {
 	f, tree := repo(t)
 	if err := f.Checkout("main"); err != nil {
 		t.Fatal(err)
 	}
 	seed(t, tree, "docs/requirements/F1.md", "F1\n")
-	_, err := Commit(f, step32(), owners)
-	if r := kit.Refused(t, err); r != nil && !strings.Contains(r.Cause, "main") {
-		t.Errorf("the cause: %q; want it to name main", r.Cause)
+	r, err := Commit(f, step32(), owners)
+	if err != nil || r.ID == "" || !strings.Contains(r.Warn, "main is the default branch") {
+		t.Errorf("a checkpoint on main: %+v, %v; want the commit and a warning that names main", r, err)
 	}
 	l, _ := f.Log("HEAD")
 	if err := f.Checkout(l[0].ID); err != nil {

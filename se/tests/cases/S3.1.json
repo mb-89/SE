@@ -525,7 +525,7 @@
    "C29.u1"
   ],
   "claims": [
-   "S3.1.r4: never the agent: an agent's shell write to the settings file (printf >> se.yaml) is refused, with the person's command as the remedy"
+   "S3.1.r4: an agent's shell write to the settings file (printf >> se.yaml) goes on with a warning that names se cfg set (F51.a, W16)"
   ],
   "level": "system",
   "reqs": [
@@ -557,18 +557,18 @@
    }
   },
   "want": {
-   "exit": 2,
-   "stderr_contains": [
-    "se.yaml"
+   "exit": 0,
+   "stdout_contains": [
+    "se.yaml",
+    "se cfg set"
    ],
-   "remedy": "se cfg set",
    "unchanged": [
     ".se/op.log",
     "{hub}/findings/checks"
    ]
   },
   "status": "ready",
-  "note": "The files module's shell block list refuses a write of se.yaml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13).",
+  "note": "The sentinel rule settings.files warns at a write of se.yaml by a shell command (C36 notes, C29). The write by the Write tool is F12.vb (lookback-1 #13).",
   "wave": 2
  }
 ]

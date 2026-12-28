@@ -46,7 +46,6 @@ const cockpit = "in the cockpit (" + api.Cockpit + "), "
 func Acts() []Act {
 	return []Act{
 		{"cfg/set", "se cfg set in a terminal"},
-		{"doc/trust", "se trust in a terminal"},
 		{"work/backlog", cockpit + `press "Backlog" on the item`},
 		{"work/unbacklog", cockpit + `press "Work on it" on the item`},
 		{"work/bless", cockpit + `press "Bless" on the item`},

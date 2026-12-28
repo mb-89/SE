@@ -142,7 +142,7 @@ func Params(manifests, install sio.Value) ([]Param, error) {
 			}
 			def := text(r["level"])
 			if def == "" {
-				def = "block"
+				def = resolve.LevelWarn
 			}
 			flow, _ := r["flow"].(map[string]any)
 			add(Param{Key: "guard." + name, Schema: levelSchema(def), Guard: true, Module: text(it.Fields["element"]), InFlow: text(flow["level"])})

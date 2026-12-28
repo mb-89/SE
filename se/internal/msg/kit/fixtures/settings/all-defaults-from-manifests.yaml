@@ -29,13 +29,13 @@
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.files.outside
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.git.dev-branch
   source: default
@@ -59,7 +59,7 @@
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.git.hooks-path
   source: default
@@ -89,7 +89,7 @@
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.settings.agent-change
   source: default
@@ -101,67 +101,67 @@
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.here-string
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.inline-code
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.long-text
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.nested
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.old-shell
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.ps-expanding
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.unparsed
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.shell.wrong-shell
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.templates.home
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.tests.direct
   source: default
   type: settings
   v: 1
-  value: block
+  value: warn
 - by: se
   key: guard.tools.replaced
   source: default

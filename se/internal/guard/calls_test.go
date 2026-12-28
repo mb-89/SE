@@ -2,6 +2,7 @@ package guard_test
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -36,7 +37,7 @@ func Guard(t *testing.T, x sio.IO, ev sio.Event) cli.Answer {
 func TestGuardWriteTarget(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
 	tree.Link("/v", "/w")
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
@@ -118,13 +119,29 @@ func TestGuardFollowsFolders(t *testing.T) {
 }
 
 // level gives an se.yaml that sets rules of the module: each rule and its level.
+// Each rule that only warns as SE ships it is at block here, so that the tests see what it finds; TestTheShippedLevels has the levels.
 func level(module string, set ...string) string {
-	out := "components:\n  se:\n    config:\n      " + module + ":\n"
+	at := map[string]string{}
+	of := map[string][]string{"checks": {"files.outside", "files.link-outside", "tests.direct"}, "settings": {"settings.files"}, "sedoc": {"templates.home"},
+		"process": {"git.handover", "shell.nested", "shell.inline-code", "shell.ps-expanding", "shell.here-string", "shell.long-text", "shell.wrong-shell", "shell.old-shell", "shell.unparsed"}}
 	for i := 0; i < len(set); i += 2 {
-		out += "        guard." + set[i] + ": {value: \"" + set[i+1] + "\", why: a test}\n"
+		at[set[i]] = set[i+1]
+		if !slices.Contains(of[module], set[i]) {
+			of[module] = append(of[module], set[i])
+		}
+	}
+	out := "components:\n  se:\n    config:\n"
+	for _, m := range slices.Sorted(maps.Keys(of)) {
+		out += "      " + m + ":\n"
+		for _, r := range of[m] {
+			out += "        guard." + r + ": {value: \"" + cmp.Or(at[r], "block") + "\", why: a test}\n"
+		}
 	}
 	return out
 }
+
+// strict is an se.yaml with every rule that warns at block.
+func strict() []byte { return []byte(level("process")) }
 
 // nested gives an se.yaml with the rules shell.nested, shell.inline-code and shell.long-text off. They refuse a line of
 // sh -c, and a quoted script of more than one line, by themselves (TestNestedShellIsRefusedFirst); off, the line inside is judged.
@@ -158,7 +175,7 @@ func TestGuardForeign(t *testing.T) {
 			g.Init("main")
 		}
 		if place.marker {
-			_ = tree.Seed("se.yaml", []byte("{}\n"))
+			_ = tree.Seed("se.yaml", strict())
 		}
 		x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
 			Env: map[string]string{"HOME": "/home/p"}, Dir: "/w/proj"}
@@ -197,7 +214,7 @@ func TestGuardUnread(t *testing.T) {
 	for _, se := range []bool{true, false} {
 		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
 		if se {
-			_ = tree.Seed("se.yaml", []byte("{}\n"))
+			_ = tree.Seed("se.yaml", strict())
 		}
 		g := vcs.NewFake(tree)
 		g.Init("main")
@@ -223,7 +240,7 @@ func TestGuardUnread(t *testing.T) {
 // settings is no refusal and logs nothing, so the retro counts no false refusal.
 func TestGuardLogsRefusalsWithRule(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}), Env: map[string]string{}}
@@ -243,7 +260,7 @@ func TestGuardLogsRefusalsWithRule(t *testing.T) {
 // with it.
 func TestGuardWritingPrograms(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("main")
 	x := sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Clock: clock.NewFake(time.Time{}),
@@ -668,7 +685,7 @@ func TestRawPushRefused(t *testing.T) {
 // The default branch is the one se push finds: origin/HEAD first, then init.defaultBranch, then main or master.
 func TestGuardPushDevDefault(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	g := vcs.NewFake(tree)
 	g.Init("trunk")
 	if _, err := g.CommitAll("first", true); err != nil {
@@ -870,7 +887,7 @@ func TestGuardPushTag(t *testing.T) {
 // .se/, and a commit with no handover in it pass.
 func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	_ = tree.Seed("HANDOVER.md", []byte("old\n"))
 	g := vcs.NewFake(tree)
 	g.Init("main")
@@ -905,7 +922,7 @@ func TestGuardRefusesACommitThatAddsAHandover(t *testing.T) {
 // line does not add stays out of the commit, so it stops none.
 func TestGuardRefusesACommitOfADerivedPage(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_ = tree.Seed("se.yaml", []byte("{}\n"))
+	_ = tree.Seed("se.yaml", strict())
 	_ = tree.Seed("old.html", []byte("<html><head></head></html>"))
 	g := vcs.NewFake(tree)
 	g.Init("main")

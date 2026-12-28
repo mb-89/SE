@@ -24,11 +24,7 @@ func served(t *testing.T, given string) *fakehub.Hub {
 	if given != "" {
 		h.Given(SettingsName, given)
 	}
-	e, err := New(h.Port(), session)
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	stop, err := e.Serve()
+	stop, err := NewFrom(h.Port(), session, strictManifests(t)).Serve()
 	if err != nil {
 		t.Fatalf("Serve: %v", err)
 	}
@@ -162,7 +158,7 @@ func TestContractSettingsReadsTheDefault(t *testing.T) {
 		t.Fatalf("InForce on the default: %v", err)
 	}
 	for g, want := range map[string]string{"git.force-push": "block", "git.no-verify": "block",
-		"git.hooks-path": "block", "shell.nested": "block", "tests.direct": "block"} {
+		"git.hooks-path": "block", "shell.nested": "warn", "tests.direct": "warn"} {
 		if s := sw["guard."+g]; s == nil || s.Value != want {
 			t.Errorf("guard.%s in the default: %+v; want %s", g, s, want)
 		}

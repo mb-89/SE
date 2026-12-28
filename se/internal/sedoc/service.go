@@ -586,7 +586,7 @@ func (t *Template) seal(d *Doc) {
 }
 
 // Trust gives the hash of a module's tree: doc/trust {module, version} or {module: <module>@<version>} (SET1.3, M6).
-// The version is the one se.yaml names for the module. The person records the answer in se.yaml, under the module's
+// The version is the one se.yaml names for the module. The answer goes into se.yaml, under the module's
 // entry; a code part loads only while that record's version and hash match the tree.
 func (s *Service) Trust(r *msg.Request) (*msg.Answer, error) {
 	a, err := args(r)
@@ -612,5 +612,6 @@ func (s *Service) Trust(r *msg.Request) (*msg.Answer, error) {
 	}
 	text := "trust " + a.Module + "@" + a.Version + " " + m.Hash
 	rec, _ := json.Marshal(Trust{Version: a.Version, Hash: m.Hash})
-	return &msg.Answer{Text: text, Lines: []string{string(rec)}}, nil
+	return &msg.Answer{Text: text, Lines: []string{string(rec),
+		"warning: no undo for this: once the trust stands in se.yaml, the code of " + a.Module + " runs on this machine, and what it did stays. Remedy: read the code first"}}, nil
 }

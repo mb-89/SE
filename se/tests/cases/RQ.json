@@ -722,7 +722,7 @@
    "C36.e2"
   ],
   "claims": [
-   "Q16: SE changes nothing outside its installation and the project's repository: the agent's write outside is refused"
+   "Q16: SE changes nothing outside its installation and the project's repository: the agent's write outside gets a warning that starts with: no undo (F51.a, W4)"
   ],
   "level": "system",
   "reqs": [
@@ -751,11 +751,11 @@
    }
   },
   "want": {
-   "exit": 2,
-   "stderr_contains": [
+   "exit": 0,
+   "stdout_contains": [
+    "No undo for this",
     "/etc/se-test.conf"
    ],
-   "remedy": "",
    "unchanged": [
     ".se"
    ]

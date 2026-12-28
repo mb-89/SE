@@ -119,8 +119,9 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 	}
 }
 
-// No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.
-func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
+// No step of the way ends on "{}", "x" or a filler: SE keeps the output in a commit, names what is missing, and the step stays
+// not done (F51.a). With all of it the same command ends the step.
+func TestSmallProcessEndsOnNoEmptyOutput(t *testing.T) {
 	x, write, tests := small(t)
 	tests(1, "Ran 1 test in 0.000s\nFAILED (failures=1)")
 	good := map[string]string{"docs/need.md": goodNeed, "docs/shape.md": goodShape, "tests/test_dupes.py": goodTest,
@@ -136,9 +137,9 @@ func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
 		before := green(t, x)
 		for _, junk := range []string{"{}", "x", "TODO\n", "# TODO\n\ntbd\n"} {
 			write(s.path, junk)
-			code, _, errs := run(x, "", s.id)
-			if code != 2 || !strings.Contains(errs, s.names) || !strings.Contains(errs, "nothing committed") {
-				t.Errorf("se %s on %q: %d %q", s.id, junk, code, errs)
+			code, out, errs := run(x, "", s.id)
+			if code != 0 || !strings.Contains(out, "the step is NOT done") || !strings.Contains(errs, s.names) || !strings.Contains(errs, "is not done: ") {
+				t.Errorf("se %s on %q: %d %q %q", s.id, junk, code, out, errs)
 			}
 		}
 		if got := green(t, x); !slices.Equal(got, before) {
@@ -159,7 +160,7 @@ func TestRedAndGreen(t *testing.T) {
 	write("docs/shape.md", goodShape)
 	run(x, "", "shape")
 	write("tests/test_dupes.py", goodTest)
-	for _, c := range []struct {
+	for i, c := range []struct {
 		exit      int
 		out, want string
 	}{
@@ -170,7 +171,11 @@ func TestRedAndGreen(t *testing.T) {
 		{1, "SyntaxError: invalid syntax\nRan 1 test in 0.000s", "wrong reason"},
 	} {
 		tests(c.exit, c.out)
-		if code, _, errs := run(x, "", "red"); code != 2 || !strings.Contains(errs, c.want) {
+		want := 0 // the first run keeps the tests in a commit; after it there is nothing new to keep
+		if i > 0 {
+			want = 2
+		}
+		if code, _, errs := run(x, "", "red"); code != want || !strings.Contains(errs, c.want) || slices.Contains(green(t, x), "red") {
 			t.Errorf("red with exit %d: %d %q, want %q", c.exit, code, errs, c.want)
 		}
 	}
@@ -179,7 +184,7 @@ func TestRedAndGreen(t *testing.T) {
 		t.Fatalf("red: %q", errs)
 	}
 	write("src/dupes.py", goodCode)
-	if code, _, errs := run(x, "", "build"); code != 2 || !strings.Contains(errs, "the tests fail") || !strings.Contains(errs, "failures=2") {
+	if code, _, errs := run(x, "", "build"); code != 0 || !strings.Contains(errs, "the tests fail") || !strings.Contains(errs, "failures=2") || slices.Contains(green(t, x), "build") {
 		t.Errorf("build with red tests: %d %q", code, errs)
 	}
 	// an edit marks each test it touches as one with no pass; the green tests of the build close that
@@ -221,14 +226,14 @@ func TestAcceptanceNamesWhatFails(t *testing.T) {
 }
 
 // A check that only the person can do is open: the step ends, and SE names what waits for the person. A result that is
-// open for every check says that nobody looked.
+// open for every check says that nobody looked, and the step stays not done.
 func TestAnOpenCheckWaitsForThePerson(t *testing.T) {
 	x, write, tests := small(t)
 	write("docs/need.md", goodNeed)
 	run(x, "", "need")
 	write("docs/acceptance.md", "- R1: Result: open. Seen: this machine has no desktop; look at the window on yours.\n"+
 		"- R2: Result: open. Seen: this machine has no desktop; look at the window on yours.\n")
-	if code, _, errs := run(x, "", "acceptance"); code != 2 || !strings.Contains(errs, "has only open results") {
+	if code, _, errs := run(x, "", "acceptance"); code != 0 || !strings.Contains(errs, "has only open results") || slices.Contains(green(t, x), "acceptance") {
 		t.Errorf("only open: %d %q", code, errs)
 	}
 	_ = tests
@@ -434,7 +439,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if err := tree.Seed("ch1/gate/out.md", []byte("Verdict: failed, by Kim\n")); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, errs := run(x, "", "gate-1"); code != 2 || !strings.Contains(errs, "verdict \"failed\"") {
+	if code, _, errs := run(x, "", "gate-1"); code != 0 || !strings.Contains(errs, "verdict \"failed\"") || slices.Contains(green(t, x), "gate-1") {
 		t.Errorf("a failed gate: %d %q", code, errs)
 	}
 }
@@ -584,7 +589,7 @@ func TestAFolderWithNoTestBesideTestsThatRan(t *testing.T) {
 		run(x, "", "red")
 		write("src/dupes.py", goodCode)
 		tests(0, out)
-		if code, _, errs := run(x, "", "build"); (code == 0) != want {
+		if code, _, errs := run(x, "", "build"); code != 0 || slices.Contains(green(t, x), "build") != want {
 			t.Errorf("%q: %d %q; want done %v", out, code, errs, want)
 		}
 	}

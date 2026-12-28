@@ -26,6 +26,8 @@ const Version = releases.This
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
 // step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3).
+// A step whose output lacks something keeps its work all the same: the commit names the step as unfinished, with no SE-Step:,
+// so the step stays not done, and the answer says what is missing (F51.a). A later run with all of it ends the step.
 func CommitStep(x sio.IO, stepID string) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
@@ -44,29 +46,40 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		}
 	}
 	changed = mine
-	if cause, remedy := templates.Home(x.Files, changed); cause != "" { // PS2.4
-		return cli.Refuse(errid.DocDerived, cause, remedy+"; then run se "+stepID)
-	}
+	var lacks []cli.Note                              // what keeps the step from its end
+	derived, undo := templates.Home(x.Files, changed) // PS2.4: the push stops for it
 	if !slices.ContainsFunc(changed, step.owned) {
 		held, err := held(x.VCS, step)
 		switch {
 		case err != nil:
 			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
-		case held:
+		case !held:
+			return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
+		case !unfinished(x.VCS, step.ID): // else its output is committed, and the step did not end yet
 			return cli.Refuse(errid.StateStepHeld, "nothing to commit: the output of step "+step.ID+" is committed already",
 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
 		}
-		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 	}
-	if a := says(x, step); a != nil {
-		return *a
+	for _, check := range []func(sio.IO, Step) *cli.Answer{says, lead} {
+		switch a := check(x, step); {
+		case a == nil:
+		case a.Kind != cli.Refusal:
+			return *a
+		default:
+			lacks = append(lacks, a.Note)
+		}
 	}
-	if a := lead(x, step); a != nil {
-		return *a
+	var ran sio.Trailers
+	if len(lacks) == 0 { // a run of the tests takes its time
+		var a *cli.Answer
+		if ran, a = runTests(x, step); a != nil && a.Kind != cli.Refusal {
+			return *a
+		} else if a != nil {
+			lacks = append(lacks, a.Note)
+		}
 	}
-	ran, a := runTests(x, step)
-	if a != nil {
-		return *a
+	if len(lacks) > 0 && len(changed) == 0 { // nothing new to keep
+		return cli.Answer{Kind: cli.Refusal, Note: lacks[0]}
 	}
 	_, hash, err := Inputs(wstate.InGit(x.VCS, x.Files), model, step)
 	if err != nil {
@@ -79,7 +92,16 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if page != "" && !slices.Contains(changed, page) {
 		changed, left = append(changed, page), slices.DeleteFunc(left, func(p string) bool { return p == page })
 	}
-	id, err := x.VCS.Commit("step "+step.ID, append(trailers(step.ID, hash), ran...), changed)
+	message, marks := "step "+step.ID, append(trailers(step.ID, hash), ran...)
+	if len(lacks) > 0 {
+		message, marks = "step "+step.ID+" (not done)", sio.Trailers{{Key: trailerOpen, Value: step.ID}, {Key: "SE-Version", Value: Version}}
+	}
+	var id string
+	if len(changed) == 0 {
+		id, err = x.VCS.CommitEmpty(message, marks)
+	} else {
+		id, err = x.VCS.Commit(message, marks, changed)
+	}
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se "+step.ID+" again")
 	}
@@ -87,7 +109,20 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	if len(changed) == 1 {
 		n = "1 file"
 	}
-	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
+	said := func(a cli.Answer) cli.Answer {
+		if derived != "" {
+			a = a.Warn(derived, undo+"; a push stops for it")
+		}
+		return warnDefault(x.VCS, a)
+	}
+	if len(lacks) > 0 {
+		a := cli.Result(fmt.Sprintf("committed %.6s: the output of step %s (%s); the step is NOT done", id, step.ID, n) + notMine(model, left))
+		for _, l := range lacks {
+			a = a.Warn(l.Cause, l.Remedy)
+		}
+		return said(a)
+	}
+	done := said(cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n")))
 	if open := wstate.Open(step.Holds, x.Files); len(open) > 0 { // the person sees the result: the agent cannot
 		done = done.Warn("for the person to check: "+strings.Join(open, ", "),
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
@@ -97,6 +132,26 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 			"tell the person that "+strings.Join(step.Owns, ", ")+" waits for them")
 	}
 	return done
+}
+
+// trailerOpen names a step whose output is committed and lacks something.
+const trailerOpen = "SE-Unfinished"
+
+// unfinished says whether the last checkpoint of the step kept its output and did not end it.
+func unfinished(g sio.VersionControl, id string) bool {
+	log, err := g.Log("HEAD")
+	if err != nil {
+		return false
+	}
+	for _, c := range log {
+		switch id {
+		case c.Trailers.Get(trailerOpen):
+			return true
+		case c.Trailers.Get("SE-Step"):
+			return false
+		}
+	}
+	return false
 }
 
 // notMine names the changed files that a checkpoint left, with what commits them: their own step, or git.
@@ -123,7 +178,7 @@ func notMine(model []Step, left []string) string {
 	return "; left as they are: " + strings.Join(out, "; ")
 }
 
-// says refuses the end of a step whose output does not say what the step must hold: the refusal names each thing that
+// says gives the refusal of the end of a step whose output does not say what the step must hold: the refusal names each thing that
 // is missing. nil: the output says it.
 func says(x sio.IO, step Step) *cli.Answer {
 	missing, err := wstate.Missing(step.Holds, x.Files)
@@ -134,7 +189,7 @@ func says(x sio.IO, step Step) *cli.Answer {
 	if len(missing) == 0 {
 		return nil
 	}
-	a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+strings.Join(missing, "; "),
+	a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done: "+strings.Join(missing, "; "),
 		"write what is missing, then se "+step.ID)
 
 	return &a
@@ -147,7 +202,7 @@ const testLines = 12
 // build must pass. It gives the trailer that records the run, or the refusal.
 func runTests(x sio.IO, step Step) (sio.Trailers, *cli.Answer) {
 	refuse := func(cause, remedy string) (sio.Trailers, *cli.Answer) {
-		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
+		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done: "+cause, remedy+", then se "+step.ID)
 		return nil, &a
 	}
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
@@ -293,7 +348,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 		cause, fix := u.Said()
 		return refuse(cli.Refuse(errid.LandHalfWay, cause, fix+", then "+again))
 	}
-	if cause, fix, ok := OnDefault(x.VCS); ok {
+	if cause, fix, ok := OnDefault(x.VCS); ok && !isDefault(x.VCS) { // a commit on no branch gets lost
 		return refuse(cli.Refuse(errid.VcBranchDefault, cause, fix+", then "+again))
 	}
 	model, err := Model(x.Files, x.VCS)
@@ -325,9 +380,24 @@ func noStep(model []Step, id string) cli.Answer {
 // here.
 const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
 
-// OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
-// writes the default branch, or the merge of the flow in a project that se-flow manages. A commit with no branch checked out, or with no default branch known, is refused as
-// well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
+// isDefault says whether the default branch is checked out: a checkpoint goes on there, and the answer warns (F51.a).
+func isDefault(g sio.VersionControl) bool {
+	cur, err := g.Branch()
+	def, _, no := g.DefaultBranch()
+	return err == nil && no == nil && cur == def
+}
+
+// warnDefault gives the answer of a checkpoint, with the warning where it stands on the default branch.
+func warnDefault(g sio.VersionControl, a cli.Answer) cli.Answer {
+	if cause, fix, ok := OnDefault(g); ok {
+		return a.Warn(cause, fix+"; the commit comes along")
+	}
+	return a
+}
+
+// OnDefault gives the cause of the objection to an E2 commit that is not on a work branch (C02 error 4): only E8
+// writes the default branch, or the merge of the flow in a project that se-flow manages. On the default branch the commit goes on
+// and the answer warns. With no branch checked out, or with no default branch known, it is refused, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
 func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
@@ -398,5 +468,5 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "checkpoint commit failed ("+err.Error()+")", "run se step done "+id+" again")
 	}
-	return cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id))
+	return warnDefault(x.VCS, cli.Result(fmt.Sprintf("committed %.6s: step %s marked done (no files)", c, id)))
 }

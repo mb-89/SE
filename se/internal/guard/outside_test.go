@@ -49,7 +49,7 @@ func guardWrite(t *testing.T, x sio.IO, tool, p string) cli.Answer {
 // refuses a write to its settings as its own guard does. A folder in no repository passes when the harness names it
 // as a working folder of the session; /etc stays refused.
 func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
-	x, _ := outsideWorld(t, "{}\n")
+	x, _ := outsideWorld(t, string(strict()))
 	for _, c := range []struct{ p, want string }{
 		{"/w/flow/src/commands/a.go", "allow"},
 		{"/w/flow/se.yaml", "allow"}, // no SE project: its se.yaml is a file like any other
@@ -78,34 +78,42 @@ func TestGuardOutsideJudgedByItsRepository(t *testing.T) {
 	}
 }
 
+// told is kind, and names the warning on the settings of an SE project.
+func told(a cli.Answer) string {
+	if a.Kind == cli.Done && len(a.Warnings) == 1 && strings.Contains(a.Warnings[0].Cause, "settings.files warns") && strings.Contains(a.Warnings[0].Cause, "in the SE project /w/other") {
+		return "warn C04"
+	}
+	return kind(a)
+}
+
 // The repository of the target judges a write, also when the call's own folder is no SE project (a foreign repository,
-// or none): the settings of an SE project stay the person's. All other calls there pass, and SE writes nothing (C13).
+// or none): a write of the settings of an SE project gets its warning (W16). All other calls there pass, and SE writes nothing (C13).
 func TestGuardFromAForeignFolder(t *testing.T) {
 	for _, repo := range []bool{true, false} {
-		x, tree := outsideWorld(t, "{}\n")
+		x, tree := outsideWorld(t, string(strict()))
 		tree.Delete("se.yaml")
 		if !repo {
 			x.VCS = vcs.NewFake(tree)
 		}
 		for _, c := range []struct{ p, want string }{
-			{"/w/other/se.yaml", "refuse C04"},
-			{"/w/other/.se/sessions/c1.yaml", "refuse C04"},
+			{"/w/other/se.yaml", "warn C04"},
+			{"/w/other/.se/sessions/c1.yaml", "warn C04"},
 			{"/w/other/notes/a.md", "allow"},
 			{"/w/flow/se.yaml", "allow"},
 			{"/w/proj/se.yaml", "allow"}, // the folder's own: it is no SE project
-			{"../other/se.yaml", "refuse C04"},
+			{"../other/se.yaml", "warn C04"},
 			{"/etc/hosts", "allow"},
 		} {
 			for _, tool := range []string{"Write", "Bash"} {
-				if got := kind(guardWrite(t, x, tool, c.p)); got != c.want {
+				if got := told(guardWrite(t, x, tool, c.p)); got != c.want {
 					t.Errorf("repo %v: %s %s: %s, want %s", repo, tool, c.p, got, c.want)
 				}
 			}
 		}
-		for line, want := range map[string]string{"cp x ../other/se.yaml": "refuse C04", "cd /w/other && cp /tmp/x se.yaml": "refuse C04",
+		for line, want := range map[string]string{"cp x ../other/se.yaml": "warn C04", "cd /w/other && cp /tmp/x se.yaml": "warn C04",
 			"git push -f": "allow", "gh issue close 7": "allow", "se hook prompt": "allow"} {
 			args, _ := json.Marshal(map[string]string{"command": line})
-			if got := kind(Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})); got != want {
+			if got := told(Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: string(args)})); got != want {
 				t.Errorf("repo %v: %s: %s, want %s", repo, line, got, want)
 			}
 		}
@@ -116,7 +124,7 @@ func TestGuardFromAForeignFolder(t *testing.T) {
 }
 
 // #2943: the rule is the sentinel rule files.outside; its level guard.files.outside in se.yaml switches it: off lets
-// every write through (logged), warn lets it through with a warning. A level that is no level is block. A refusal of
+// every write through (logged), warn lets it through with a warning. A level that is no level leaves the rule its own, warn. A refusal of
 // the lists (the project's settings) stays whatever the level.
 func TestGuardOutsideLevel(t *testing.T) {
 	setting := func(v string) string { return level("checks", "files.outside", v) }
@@ -144,21 +152,23 @@ func TestGuardOutsideLevel(t *testing.T) {
 		t.Errorf("warn: the log has no warning: %q", log)
 	}
 
-	for _, v := range []string{"block", "loud"} {
-		x, _ = outsideWorld(t, setting(v))
-		if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
-			t.Errorf("%s: %+v", v, a)
-		}
+	x, _ = outsideWorld(t, setting("block"))
+	if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
+		t.Errorf("block: %+v", a)
+	}
+	x, _ = outsideWorld(t, setting("loud")) // no level: the rule keeps its own, and the owner finds the value
+	if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "allow" || len(a.Warnings) != 1 {
+		t.Errorf("loud: %+v", a)
 	}
 	x, _ = outsideWorld(t, "guard.files.outside: \"off\"\n") // a module's key at the top of se.yaml does not apply
-	if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "refuse Q16" {
+	if a := guardWrite(t, x, "Write", "/etc/hosts"); kind(a) != "allow" || len(a.Warnings) != 1 {
 		t.Errorf("a key at the top: %+v", a)
 	}
 }
 
 // #2943: the chat layer sets the level for one chat.
 func TestGuardOutsideLevelOfTheChat(t *testing.T) {
-	x, tree := outsideWorld(t, "{}\n")
+	x, tree := outsideWorld(t, string(strict()))
 	if err := tree.Seed(".se/sessions/c1.yaml", []byte("guard.files.outside: {value: \"off\", why: a test}\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +185,7 @@ func TestGuardOutsideLevelOfTheChat(t *testing.T) {
 }
 
 // #2943: the checks manifest declares files.outside, so guard.files.outside is a setting with the levels off, warn
-// and block, default block.
+// and block, default warn.
 func TestOutsideIsASentinelRule(t *testing.T) {
 	fsys, root := resolve.Builtin()
 	ms, err := resolve.Load(fsys, root)
@@ -185,7 +195,7 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 	for _, m := range ms {
 		for _, r := range m.Sentinel {
 			if r.Name == guard.Outside {
-				if m.Element != "checks" || r.Level != "block" || len(r.Match) > 0 {
+				if m.Element != "checks" || r.Level != "warn" || len(r.Match) > 0 {
 					t.Errorf("rule %+v of %s", r, m.Element)
 				}
 				return
@@ -197,7 +207,7 @@ func TestOutsideIsASentinelRule(t *testing.T) {
 
 // F64: through the hook, an agent that closes an issue by hand is refused, and the refusal says where the person does it.
 func TestAgentIsToldWhereToCloseAnIssue(t *testing.T) {
-	x, _ := outsideWorld(t, "{}\n")
+	x, _ := outsideWorld(t, string(strict()))
 	a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Args: `{"command": "for n in 7 8; do gh issue close $n; done"}`})
 	if a.Kind == cli.Done || a.Note.Remedy != `the person does it: on the page of the issue on GitHub, press "Close issue"` {
 		t.Errorf("%+v; want a refusal that names the place", a)
@@ -207,7 +217,7 @@ func TestAgentIsToldWhereToCloseAnIssue(t *testing.T) {
 // A session in the folder above the project, as with several repositories, works there too: a line that also works in the
 // project may write in that folder, and in no other one outside.
 func TestGuardFromTheFolderAboveTheProject(t *testing.T) {
-	x, _ := outsideWorld(t, "{}\n")
+	x, _ := outsideWorld(t, string(strict()))
 	x.Dir = "/w"
 	for line, want := range map[string]string{"cd proj && ls > ../list.txt": "allow", "cd proj && ls > /etc/list": "refuse Q16", "cd proj && echo x > se.yaml": "refuse C04"} {
 		args, _ := json.Marshal(map[string]string{"command": line})

@@ -95,7 +95,7 @@ func TestGuardFlowWithNoDefaultBranch(t *testing.T) {
 func alone(t *testing.T) sio.IO {
 	t.Helper()
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/w/proj", Temp: "/tmp/se"})
-	_, _ = tree.Seed("se.yaml", []byte("{}\n")), tree.Seed(state.FlowTool, []byte("the tool"))
+	_, _ = tree.Seed("se.yaml", strict()), tree.Seed(state.FlowTool, []byte("the tool"))
 	g := vcs.NewFake(tree)
 	g.Init("work/12")
 	if _, err := g.CommitAll("first", true); err != nil {

@@ -107,7 +107,9 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	}
 	if !p.project() { // the rules of SE judge no call of a foreign project (C13); an SE project it writes to guards itself
 		if p.Foreign != nil {
-			if v := p.Foreign(a); v != nil {
+			if v := p.Foreign(a); v != nil && v.Allow {
+				return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
+			} else if v != nil {
 				return ad.Answer(refusal(ev, v))
 			}
 		}

@@ -222,6 +222,9 @@ func TestTrustAnswersTheHash(t *testing.T) {
 	if err != nil || a.Text != "trust acme@v1.0.0 "+m.Hash {
 		t.Fatalf("%+v %v", a, err)
 	}
+	if len(a.Lines) != 2 || !strings.HasPrefix(a.Lines[1], "warning: no undo for this: ") { // an agent may trust, and what the code did stays
+		t.Errorf("lines %q; want the warning in the second", a.Lines)
+	}
 	_, err = s.Trust(req(TrustName, map[string]any{"module": "acme@v2.0.0"}))
 	if r := refusal(t, err, "doc-109"); r.Remedy != "se trust acme@v1.0.0" {
 		t.Fatalf("%+v", r)

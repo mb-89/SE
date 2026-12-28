@@ -90,7 +90,7 @@ commands:
         default: html
   - name: trust
     purpose: trust the code of a template module, by its version and content hash
-    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. The person records it in se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. Only the person trusts code; an agent cannot.
+    help: Gives the hash of the module's tree at the version that se.yaml names for it, as <module>@<version>. Write it into se.yaml under the module's entry as trust (version and hash). A code part of the module loads only while both match the tree. A change of the tree at the same version lapses the trust. The code then runs on this machine, and nobody can undo what it did.
     places:
       shell: prints the version and the hash to record
     request: doc/trust
@@ -100,8 +100,6 @@ commands:
         help: the module and its version, such as acme@v1.0.0
         positional: true
         required: true
-    reserved: # M7: only the person trusts code (PS3.5)
-      - module: "*"
 
 # The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
 sentinel:

@@ -686,9 +686,7 @@ package msg
 #requests: "doc/trust": {
 	asks:     "request"
 	answers:  "answer"
-	does:     "gives the SHA-256 of a template module's tree at the version se.yaml names, for the person to record as the module's trust; a code part loads only while version and hash match (SET1.3)"
-	reserved: true
-	act:      {} // M7: only the person trusts code (F64)
+	does:     "gives the SHA-256 of a template module's tree at the version se.yaml names, to record as the module's trust; a code part loads only while version and hash match (SET1.3)"
 	assume: args: close({module: #Text, version?: #Text}) // module may be <module>@<version>
 	guarantee: #Answer & {text: =~"^trust ", lines: [string]}
 }

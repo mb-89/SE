@@ -1,0 +1,116 @@
+package guard_test
+
+import (
+	"encoding/json"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+
+	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/resolve"
+	"se/internal/settings"
+)
+
+// F51.a: a rule warns. The walls refuse, and there is no other one: what they stop goes into the outside world, takes a check on the
+// way there away, or stands for the person. A new wall is a change of this list, and of the requirement.
+func TestTheShippedLevels(t *testing.T) {
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, m := range ms {
+		for _, r := range m.Sentinel {
+			if got[r.Name] = r.Level; r.Flow != nil && r.Flow.Level != "" {
+				got[r.Name] += ", with the flow " + r.Flow.Level
+			}
+		}
+	}
+	want := map[string]string{"git.force-push": "block", "git.no-verify": "block", "git.hooks-path": "block", "git.push-release": "block",
+		"git.push-dev": "block, with the flow off", "git.flow-merge": "off, with the flow block", "acts.reserved": "block", "card.direct-write": "block",
+		"settings.agent-change": "block"}
+	walls := slices.Collect(maps.Keys(want))
+	for _, r := range []string{"git.dev-branch", "git.handover", "templates.home", "files.outside", "files.link-outside", "tests.direct", "shell.nested",
+		"shell.inline-code", "shell.ps-expanding", "shell.here-string", "shell.long-text", "shell.wrong-shell", "shell.old-shell", "shell.unparsed",
+		"tools.replaced", "settings.files", "no-example"} {
+		want[r] = "warn"
+	}
+	if !maps.Equal(got, want) {
+		t.Errorf("the levels are\n%v\nwant\n%v", got, want)
+	}
+	for _, r := range walls { // an agent switches no wall off
+		if !slices.Contains(settings.Walls(), "guard."+r) {
+			t.Errorf("guard.%s is a wall, and the settings do not hold it", r)
+		}
+	}
+}
+
+// Each thing that only warns runs, and the answer of the same call says what, with the remedy. Where the loss cannot be undone,
+// the first words say so.
+func TestAWarningLetsTheCallRun(t *testing.T) {
+	x := door(t, nil)
+	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("project:\n"))
+	for line, want := range map[string]string{
+		"echo x > /etc/a":            "No undo for this: Git holds no copy of a file outside the project. sentinel rule files.outside warns",
+		"ln -s /etc/passwd p2":       "No undo for this: Git holds no copy of a file outside the project. sentinel rule files.link-outside warns",
+		"echo x > .se/sessions/a.md": "No undo for this: Git ignores .se/sessions/ and holds no copy. sentinel rule settings.files warns",
+		"echo x > se.yaml":           "sentinel rule settings.files warns",
+		"go test ./...":              "sentinel rule tests.direct warns",
+		`bash -c "ls"`:               "sentinel rule shell.nested warns",
+		`python -c "print(1)"`:       "sentinel rule shell.inline-code warns",
+		"git commit -m 'a\nb'":       "sentinel rule shell.long-text warns",
+		"echo 'open":                 "sentinel rule shell.unparsed warns",
+		"$X y":                       "sentinel rule shell.unparsed warns",
+	} {
+		a := call(t, x, line)
+		if a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.HasPrefix(a.Warnings[0].Cause, want) || a.Warnings[0].Remedy == "" {
+			t.Errorf("%q: %+v; want it to run with %q", line, a, want)
+		}
+	}
+	args, _ := json.Marshal(map[string]string{"command": "powershell -File a.ps1"})
+	if a := Guard(t, x, sio.Event{Kind: "pre-tool", Name: "Bash", Cwd: "/w/proj", Chat: "c1", Args: string(args)}); a.Kind != cli.Done || len(a.Warnings) == 0 {
+		t.Errorf("the old shell: %+v", a)
+	}
+}
+
+// A line that the guard cannot read warns, but it refuses one with a word of what the walls look for: they do not see it. The walls see
+// into a shell inside a shell, so that one is judged by them.
+func TestALineThatNobodyReadsHidesNoWall(t *testing.T) {
+	x := door(t, nil)
+	_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("project:\n"))
+	for _, line := range []string{"echo 'open; git push -f", "$X push --no-verify", "$G pr merge 7; gh pr merge 7 'x", "gh issue close 7 'open", "echo 'x; gh api repos/a/b/pulls/7/merge",
+		"echo 'x; git config core.hooksPath y", "$(cat p) x 'se hook prompt", "eval $X; echo 'git push"} {
+		if a := call(t, x, line); a.Kind != cli.Refusal {
+			t.Errorf("%q: %+v; want a refusal", line, a)
+		}
+	}
+	for _, line := range []string{`bash -c "git push --force origin work"`, `bash -c "se hook prompt"`, `eval "git push --no-verify"`} {
+		if a := call(t, x, line); a.Kind != cli.Refusal || strings.HasPrefix(a.Note.Cause, "shell.") {
+			t.Errorf("%q: %+v; want a refusal by the wall", line, a)
+		}
+	}
+	for _, line := range []string{"echo 'open", "$X ls", "pushd 'a", "echo 'ghost close"} {
+		if a := call(t, x, line); a.Kind != cli.Done {
+			t.Errorf("%q: %+v; want it to run", line, a)
+		}
+	}
+}
+
+// A value that is no level leaves the rule its own level, and the answer names the value.
+func TestAValueThatIsNoLevel(t *testing.T) {
+	x := door(t, nil)
+	set := func(module, rule string) {
+		_ = x.Files.(*files.Fake).Seed("se.yaml", []byte("components: {se: {config: {"+module+": {guard."+rule+": {value: loud, why: x}}}}}\n"))
+	}
+	set("process", "git.force-push")
+	if a := call(t, x, "git push -f origin work"); a.Kind != cli.Refusal {
+		t.Errorf("a wall: %+v", a)
+	}
+	set("checks", "tests.direct")
+	if a := call(t, x, "go test ./..."); a.Kind != cli.Done || len(a.Warnings) == 0 {
+		t.Errorf("a rule that warns: %+v", a)
+	}
+}

@@ -13,6 +13,7 @@ package guard
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -93,6 +94,7 @@ const (
 	home     = "templates.home"
 	replaced = "tools.replaced"
 	direct   = "tests.direct"
+	written  = "settings.files"
 )
 
 // Join gives the sentinel rules of the manifests ms by name, the commands they match and the paths they guard, in the
@@ -182,6 +184,13 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		}
 		name := v.Guard
 		level, s := e.level(name, sw, at)
+		if s != nil && !slices.Contains(resolve.Levels(), fmt.Sprint(s.Value)) {
+			v.Cause += fmt.Sprintf(" (guard.%s is set to %v, which is no level: the rule keeps its own, %s)", name, s.Value, level)
+		}
+		if name == unparsed && level == resolve.LevelWarn && hides(a) {
+			level = resolve.LevelBlock
+			v.Cause += "; and it holds a word of a push, a merge, a close or a hook, which the rules on the outside world must see"
+		}
 		switch level {
 		case resolve.LevelOff:
 			from := "default, by se"
@@ -193,8 +202,8 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 			offs = append(offs, &msg.Verdict{Allow: true, Guard: name, Reason: "sentinel rule " + name + " is off (" + from + ")"})
 		case resolve.LevelWarn:
 			v.Allow = true
-			v.Reason = fmt.Sprintf("sentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
-				name, v.Cause, v.Expectation, v.Remedy)
+			v.Reason = fmt.Sprintf("%ssentinel rule %s warns and lets the action through: %s. Expected: %s. Remedy: %s.",
+				lasting(name, v.Cause), name, v.Cause, v.Expectation, v.Remedy)
 			warns = append(warns, v)
 		default:
 			blocks = append(blocks, v)
@@ -221,20 +230,42 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 	return []msg.Message{offs[0]}, nil
 }
 
+// unparsed is the rule of a line that the guard cannot read.
+const unparsed = "shell.unparsed"
+
+// outward are the words of what the rules on the outside world look for: a push, a merge or a close on GitHub, the hooks of Git, and
+// the hook of SE, by which an agent's words count as the person's.
+var outward = regexp.MustCompile(`\bpush\b|\bgh\b(?s:.)*\b(merge|close)\b|/merges?\b|core\.hooksPath|\bse(\.exe)?['"]?[ -]+hook\b`)
+
+// hides says whether a line that nobody can read holds a word of a rule that keeps the outside world.
+func hides(a *msg.Action) bool { return outward.MatchString(strings.Join(a.Args, " ")) }
+
+// lasting gives the first words of a warning after which the loss cannot be undone; "" for any other.
+func lasting(rule, cause string) string {
+	switch {
+	case rule == Outside, rule == link:
+		return "No undo for this: Git holds no copy of a file outside the project. "
+	case rule == written && strings.Contains(cause, ".se/sessions/"):
+		return "No undo for this: Git ignores .se/sessions/ and holds no copy. "
+	}
+	return ""
+}
+
 // level gives the level of the rule name: the setting guard.<name>, else the default of its manifest at the place. A
-// value that is no level is block (fail closed, DEC-7d).
+// value that is no level leaves the default.
 func (e *Element) level(name string, sw map[string]*msg.Settings, at Place) (string, *msg.Settings) {
 	s := sw["guard."+name]
 	if f := e.rules[name].Flow; f != nil && f.Level != "" && (s == nil || s.Source == settings.FromDefault) && at.flow() {
 		return f.Level, nil
 	}
+	own := cmp.Or(e.rules[name].Level, resolve.LevelWarn)
 	if s == nil {
-		return cmp.Or(e.rules[name].Level, resolve.LevelBlock), nil
+		return own, nil
 	}
 	if v, ok := s.Value.(string); ok && slices.Contains(resolve.Levels(), v) {
 		return v, s
 	}
-	return resolve.LevelBlock, s
+	return own, s
 }
 
 // refusal gives the verdict of the entry x that the action meets at the place.

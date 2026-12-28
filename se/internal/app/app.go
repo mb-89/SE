@@ -144,7 +144,7 @@ func manifestSettings() map[string]any {
 			out[p.Key] = p.Default()
 		}
 		for _, r := range m.Sentinel {
-			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelBlock)
+			out["guard."+r.Name] = cmp.Or(r.Level, resolve.LevelWarn)
 		}
 	}
 	return out

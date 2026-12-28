@@ -26,6 +26,8 @@ parameters:
     schema: '*"small" | "full"'
     help: the installed process - small keeps the chain from the need to the acceptance in five steps, full has the chapters with their gates
 sentinel:
+  # The walls say level: block: what they stop goes into the outside world, or takes a check on the way there away. Any
+  # other rule warns, which is the level of a rule with none.
   - name: git.force-push
     help: A force push is refused so that no worker loses another's work.
     level: block
@@ -59,6 +61,7 @@ sentinel:
     flow: {expectation: git runs the tracked hooks of the project, remedy: *flow}
   - name: git.push-release
     help: The release branch and the tags move only through se release, which checks everything first and asks the person. A tag that you push yourself in your own terminal passes.
+    level: block
     match:
       - {pattern: "git push {release}", cause: push to release by hand}
       - {pattern: "git push {tag}", cause: push of a tag by hand}
@@ -154,10 +157,11 @@ sentinel:
     remedy: the person does it
   - name: card.direct-write
     help: "A card that fails a check must not leave the box: its body goes to GitHub only through se-flow (node flow.html new or push), which checks it first (TR1)."
+    level: block
     expectation: "a card's body goes to GitHub only through se-flow (node flow.html new or push), which writes nothing while a check fails (TR1)"
     remedy: "write the card to a file and run node flow.html push CARD FILE (a new card: node flow.html new KIND FILE); get flow.html from {cockpit}"
   - name: shell.unparsed
-    help: "The guard cannot see what the line runs."
+    help: "The guard cannot see what the line runs. It warns, and refuses a line with the words of a push, a merge, a close or a hook, for the rules on the outside world would not see it."
     expectation: "a command line the guard can read (DEC-U28 rule 5)"
     remedy: "write the script to a file in the session's scratch folder and run it by its path (python -I x.py, pwsh -NoProfile -File x.ps1, bash x.sh); put long text in a file or on standard input (git commit -F msg.txt, gh issue create --body-file b.md)"
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that

@@ -26,6 +26,20 @@ func manifests(t *testing.T) []*resolve.Manifest {
 	return ms
 }
 
+// strictManifests are the built-in manifests with every rule that only warns at block, so that the tests see what it finds;
+// TestTheShippedLevels has the levels as SE ships them.
+func strictManifests(t *testing.T) []*resolve.Manifest {
+	ms := manifests(t)
+	for _, m := range ms {
+		for i, r := range m.Sentinel {
+			if r.Level == resolve.LevelWarn && r.Name != "git.dev-branch" && r.Name != "tools.replaced" {
+				m.Sentinel[i].Level = resolve.LevelBlock
+			}
+		}
+	}
+	return ms
+}
+
 // registered gives the sentinel rule name of the built-in manifests.
 func registered(t *testing.T, name string) resolve.Rule {
 	t.Helper()
@@ -127,6 +141,7 @@ short: sam
 sentinel:
   - name: sample.no-delete
     help: The sample never deletes an item.
+    level: block
     match:
       - {pattern: rm -r *, cause: rm -r removes a folder}
     expectation: items stay
@@ -231,7 +246,7 @@ func TestAPatternThatDoesNotHold(t *testing.T) {
 		line  string
 		allow bool
 	}{{"pytest -q", true}, {"go test ./...", false}, {"pytest -q && git push -f origin main", false}, {"pytest -q; go test ./...", false}} {
-		e := NewFrom(h.Port(), Instance, manifests(t)).Unless(func(rule, match string) string {
+		e := NewFrom(h.Port(), Instance, strictManifests(t)).Unless(func(rule, match string) string {
 			if rule == "tests.direct" && match == "pytest" {
 				return "se test cannot run the python tests here"
 			}
@@ -273,9 +288,8 @@ func TestAPatternThatDoesNotHoldInAPlace(t *testing.T) {
 		{"pytest", "bash py.sh && git push -f origin main", push},
 	} {
 		h := fakehub.New(t, Instance)
-		h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
 		asked := map[string]int{}
-		e := NewFrom(h.Port(), Instance, manifests(t)).Unless(func(rule, match string) string {
+		e := NewFrom(h.Port(), Instance, strictManifests(t)).Unless(func(rule, match string) string {
 			asked[rule+" "+match]++
 			if rule == direct && match == c.no {
 				return "se test cannot run these tests here"
@@ -403,7 +417,6 @@ func TestSwitchesThatCannotBeRead(t *testing.T) {
 			}},
 	} {
 		h := fakehub.New(t, Instance)
-		h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
 		e, err := New(h.Port(), session)
 		if err != nil {
 			t.Fatal(err)
