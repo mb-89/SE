@@ -108,7 +108,7 @@ func TestTheIssueOfAGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the report of the reviewers is in ch5/gate/; it lists no fix and leaves 1 point open |",
+	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nafter: [\"5.1\", \"5.2\"]\nestimate_min: 15\n---\n# gate-5 ", "| the report of the reviewers is in ch5/gate/; it lists no fix and leaves 1 point open |",
 		`| CH1 | impact M, difficulty L, OP1: who pays \| when? To chapter 6 | settle it before this gate | settle it there |`, "| OP1 | Keep it backlogged, or work on it: F12 Cold start | no customer asks | decision | `keep it backlogged` or `work on it` | keep it backlogged |  |",
 		"\n## Result\n\n**What it is.** The end of chapter 5.\n\n**What changes for you.**\n\n- Fresh reviewers list nothing to repair.\n\n**What you decide.** Is this right? Your yes passes chapter 5. It fails when it very likely misses its goals, or is too incomplete to judge: then send it back, and it is done again. Nothing after it starts before it has passed.\n\n**What stays open.** who pays | when? It goes to chapter 6.\n\n**In the backlog.** Keep each backlogged, or work on it?\n\n- F12 Cold start: no customer asks.\n\nOutcome: chapter 5 is passed.\n",
 		"Bottom line: Bless says: passed. Send back, with your reason: failed, and the issue is worked again. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
@@ -138,7 +138,11 @@ func TestTheListedFixesAreAnIssue(t *testing.T) {
 		ends(t, x, "", "5.2", "committed")
 		write("ch5/gate/r.md", fixing("name the unit of the light, ch5/a/a.md"))
 		if !flow {
+			write(fivesteps.Path, strings.Replace(twoGates, `"6.1": #Step & {inputs: ["5.1"]`, `"6.1": #Step & {inputs: ["gate-5"]`, 1))
 			ends(t, x, "yes\n", "gate-5", "make the listed fixes before the next chapter, with no review of their own: name the unit of the light, ch5/a/a.md")
+			for _, id := range []string{"gate-5", "6.1"} { // no issue holds them, so the gate and the next chapter name them
+				ends(t, x, "", id, "the listed fixes of gate-5 come before the next chapter, with no review of their own: name the unit of the light, ch5/a/a.md")
+			}
 			continue
 		}
 		ends(t, x, "", "gate-5", `after their bless the listed fixes are one ordinary issue, with no review and no bless of its own; it blocks the next chapter too: name the unit`)
@@ -157,25 +161,35 @@ func TestTheListedFixesAreAnIssue(t *testing.T) {
 // gate has passed, and SE then names them in their order: the listed fixes first, and the next chapter waits for the gate and for them.
 func TestTheNextChapterWaitsForTheFixes(t *testing.T) {
 	x, write := gates(t, nil, true)
+	write(fivesteps.Path, strings.Replace(twoGates, `"6.1": #Step & {inputs: ["5.1"]`, `"6.0": #Step & {inputs: ["gate-5"], owns: ["ch6/kickoff/"]}
+	"6.1": #Step & {inputs: ["6.0", "5.1"]`, 1))
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "", "5.1", "in its line after:\n- 5.1, after nothing\n- 5.2, after [\"5.1\"]\n- gate-5, after [\"5.1\", \"5.2\"]") // the first chapter
 	write("ch5/a/a.md", "the text of the chapter")
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "handed over")
 	ends(t, x, "", "5.2", "committed")
 	write("ch5/gate/r.md", fixing("name the unit of the light, ch5/a/a.md"))
+	ends(t, x, "", "gate-5", "take over the rows that the issue has under Versions, and add one\n") // the flow tool refuses a second report without them
 	ends(t, x, "", "gate-5", "make no issue of the next chapter before it has passed: se gate-5 then names them in their order")
 	blesses(t, x, "gate-5")
 	ends(t, x, "", "gate-5", `make these issues now where they are missing, in this order, each with this in its line after:
 - fixes of gate-5, with its text in .se/issues/fixes-gate-5.md, after nothing
-- 6.1, after ["fixes of gate-5"]
-- 6.2, after ["6.1"]
-- gate-6, after ["6.1", "6.2"]`)
-	// Only the issue of the fixes goes in with no bless.
+- 6.0, after ["fixes of gate-5"]
+- 6.1, after ["6.0"]
+- 6.2, after ["6.0", "6.1"]
+- gate-6, after ["6.0", "6.1", "6.2"]`)
+	// Only the issue of the fixes goes in with no bless, and is worked with no person.
 	for p, want := range map[string]bool{".se/issues/fixes-gate-5.md": true, ".se/issues/gate-5.md": false} {
 		b, err := x.Files.Read(p)
-		if err != nil || strings.Contains(string(b), "\nbless: no\n") != want || strings.Contains(string(b), "\nbless:") != want || !strings.Contains(string(b), "name the unit of the light") {
+		if err != nil || strings.Contains(string(b), "\nwith_person: false\nbless: no\n") != want || strings.Contains(string(b), "\nbless:") != want || strings.Contains(string(b), "\nwith_person:") != want || !strings.Contains(string(b), "name the unit of the light") {
 			t.Errorf("%s: %v, want bless: no %v:\n%s", p, err, want, b)
 		}
 	}
+	write("ch6/kickoff/k.md", "the goals")
+	ends(t, x, "", "6.0", "committed")
 	write("ch6/a/a.md", "the text of the next chapter")
 	ends(t, x, "", "6.1", "committed")
 	write("ch6/gate-prep/p.md", "handed over")
@@ -310,6 +324,12 @@ func TestNothingStartsBehindAGate(t *testing.T) {
 	overTheGate(t, x, write)
 	if st, err := state.ReadStatus(x); err != nil || st.Next == nil || st.Next.ID != "gate-5" {
 		t.Errorf("the next step is %+v, %v", st.Next, err)
+	}
+	for _, id := range []string{"6.1", "6.2", "7.1"} { // before anything is written, SE says it first, and nothing on what to write
+		code, out, errs := run(x, "", id)
+		if code != 2 || out != "" || !strings.Contains(errs, "gate-5 has not passed, and nothing after a gate starts before it: "+id+" waits; remedy: se gate-5 says what it waits for") {
+			t.Errorf("se %s behind an open gate: %d %q %q", id, code, out, errs)
+		}
 	}
 	write("ch6/a/a.md", "the next chapter")
 	write("ch7/a/a.md", "and the one after it")

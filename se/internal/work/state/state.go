@@ -67,6 +67,7 @@ func OwnerOf(owns []string, p string) string {
 type Git interface {
 	Trailed(ref, key string) (cs []sio.Commit, from []string, err error)
 	Head(ref string) (sio.Commit, error)
+	Show(ref, p string) ([]byte, error)
 	Tree
 }
 
@@ -86,11 +87,12 @@ type States struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint
 	Missing   map[string][]string // what the output of a step with a checkpoint does not say
 	Early     []Early
-	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
-	Blessed   map[string]Bless  // the bless that counts for each gate
-	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
-	Next      string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
-	Strange   []string          // SE-Step trailers that name no step of the model, in the order of the log
+	Waits     map[string]string   // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
+	Blessed   map[string]Bless    // the bless that counts for each gate
+	Since     map[string][]string // the files that differ now from those of the commit of its bless, for each gate that passed
+	Gate      map[string]string   // the state of each gate: GateNotReady, GateOpen or GatePassed
+	Next      string              // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
+	Strange   []string            // SE-Step trailers that name no step of the model, in the order of the log
 }
 
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
@@ -99,7 +101,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Since: map[string][]string{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -206,7 +208,14 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
-	st.judge(steps, all, ids, done)
+	if err := st.judge(steps, all, ids, g, f, done, func(commit string, read []Step) ([]string, error) {
+		if ps, ok := since[commit]; ok {
+			return ps, nil
+		}
+		return sinceCommit(g, read, commit, head.ID, tree)
+	}); err != nil {
+		return st, fmt.Errorf("the bless of a gate could not be read: %w", err)
+	}
 	return st, st.derive(steps, f, done)
 }
 
@@ -434,7 +443,7 @@ func InputHash(steps []Step, s Step, f sio.Files) (paths []string, hash string, 
 			lines = append(lines, "test command "+commandIn(line(text, "Test command")))
 		}
 	}
-	if s.DefHash != "" {
+	if s.DefHash != "" && !s.Judged() { // the bless of a gate is on its report and its preparation, and a new version of its rounds changes neither
 		lines = append([]string{"definition " + s.DefHash}, lines...)
 	}
 	return paths, sum([]byte(strings.Join(lines, "\n"))), err

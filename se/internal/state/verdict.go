@@ -1,9 +1,7 @@
 package state
 
 import (
-	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -57,18 +55,3 @@ func BlessStep(x sio.IO, id string) cli.Answer {
 
 // NoIssue stands in place of the issue in a bless that the person gave in a terminal.
 const NoIssue = "none"
-
-// LastPassed gives the commit with the newest bless of the person on the gate; "" for none. From there a later review reads what changed (F37.e).
-func LastPassed(x sio.IO, gate Step) (string, error) {
-	if _, err := x.VCS.Head("HEAD"); errors.Is(err, sio.ErrNotFound) {
-		return "", nil
-	}
-	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
-	for _, c := range vc.Marks(cs) {
-		id := c.Trailers.Get(vc.TrailerStep)
-		if _, ok := wstate.BlessIn(c); ok && (id == gate.ID || slices.Contains(gate.RenamedFrom, id)) {
-			return c.ID, err
-		}
-	}
-	return "", err
-}
