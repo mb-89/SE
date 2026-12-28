@@ -188,11 +188,14 @@ func RaidProblems(b []byte) ([]Problem, error) {
 		id, kind := r.entry[0], r.entry[1]
 		name := "the entry " + cmp.Or(id, "with no ID")
 		if prefix(kind) == "" {
-			add(r.line, name+" has the type "+strconv.Quote(kind)+", which the register does not have", "use risk, assumption, issue or dependency")
+			add(r.line, name+" has the type "+strconv.Quote(kind)+", which the register does not have", "use "+strings.Join(kinds, ", "))
 			r.entry[0], r.entry[1] = "", "issue" // the type with no rule of its own: the other cells are read all the same
-		} else if num, ok := strings.CutPrefix(id, prefix(kind)); !ok || !allDigits(num) {
+		} else if _, ok := numberOf(id, kind); !ok {
 			add(r.line, name+" is no "+prefix(kind)+" and a number, as the ID of a "+kind+" is", "give it the next free ID that starts with "+prefix(kind))
 			r.entry[0] = ""
+		}
+		if kind == "debt" && r.entry[2] != "" && !repays(r.entry[2]) {
+			add(r.line, name+" is a debt and does not name its repayment", "write \"Repayment: <how and when>\" into the column entry")
 		}
 		if at := first[id]; id != "" && at > 0 {
 			add(r.line, fmt.Sprintf("the ID %s stands on line %d too", id, at), "give one of the two the next free ID")
