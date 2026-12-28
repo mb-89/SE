@@ -28,16 +28,10 @@ const (
 	TrailerBlessed = "SE-Blessed" // "<login> <time>"
 	// TrailerBlessedBy says who gave the bless: ByPerson, or a session that wrote it down. A line that is not there says nothing.
 	TrailerBlessedBy = "SE-Blessed-By"
-	// TrailerAsItIs stands in a checkpoint of a gate whose review failed and that goes to the person all the same.
-	TrailerAsItIs = "SE-As-It-Is"
 )
 
-// The words of TrailerBlessedBy that count for a gate: the person pressed or answered themselves, or SE found the words that they
-// typed in a session.
-const (
-	ByPerson = "person"
-	ByWords  = "words"
-)
+// ByPerson is the word of TrailerBlessedBy that counts for a gate: the person pressed or answered themselves.
+const ByPerson = "person"
 
 // recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can be written
 // as \n, for printf.

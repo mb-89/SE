@@ -103,19 +103,19 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	if _, err := x.VCS.Show("HEAD", report); err != nil || len(open) != 0 {
 		t.Errorf("the report is not in the commit (%v), or notes are left: %v", err, open)
 	}
-	write("ch5/gate/r.md", review("passed"))
+	write("ch5/gate/r.md", review())
 	refuses(t, x, "", "gate-5", "has no row in its table \"Open points\" for the open questions n-2")
-	write("ch5/gate/r.md", "The question n-2 is still open.\n"+review("passed", "who pays (n-21)?", "backlog"))
+	write("ch5/gate/r.md", "The question n-2 is still open.\n"+review("who pays (n-21)?", "backlog"))
 	refuses(t, x, "", "gate-5", "has no row in its table \"Open points\" for the open questions n-2")
-	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", ""))
-	if code, _, errs := run(x, "", "gate-5"); code != 2 || !strings.Contains(errs, "OP1 of ch5/gate/ has no place to go") {
+	write("ch5/gate/r.md", review("who pays (n-2)?", ""))
+	if code, _, errs := run(x, "", "gate-5"); code != 2 || !strings.Contains(errs, "OP1 of ch5/gate/ has no where") {
 		t.Fatalf("an open point with no place: %d %q", code, errs)
 	}
-	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", "backlog"))
+	write("ch5/gate/r.md", review("who pays (n-2)?", "backlog"))
 	ends(t, x, "", "gate-5", "gate-5: ready for the person, as an issue")
 }
 
-// The notes of a second preparation, after a failed gate, join the report; the settled ones stay in it.
+// The notes of a second preparation, before the gate too, join the report; the settled ones stay in it.
 func TestASecondPreparationKeepsTheFirstNotes(t *testing.T) {
 	open := map[string]string{}
 	x, write := gates(t, open, true)
@@ -133,27 +133,14 @@ func TestASecondPreparationKeepsTheFirstNotes(t *testing.T) {
 	if b, _ := x.Files.Read(report); strings.Count(string(b), "disposition: applied\nby: terminal\nreason: it is in") != 2 {
 		t.Errorf("the report lost an entry:\n%s", b)
 	}
-	// After "passed with fixes" the repair is no new preparation, and a note that came since is for the next gate. After "failed" it is one.
-	again := func(time, says string) {
-		t.Helper()
-		write("ch5/gate/r.md", time+" "+review("passed with fixes")+"\nFix: name the unit\n")
-		if says == "failed" {
-			write("ch5/gate/r.md", time+" "+review("failed"))
-		}
-		ends(t, x, "", "gate-5", "committed")
-		open["n-3"] = "a late word"
-		write("ch5/a/a.md", "the text of the chapter, repaired "+time)
-		ends(t, x, "", "5.1", "committed")
-		write("ch5/gate-prep/p.md", "handed over, "+time)
-	}
-	again("the third time", "with fixes")
-	ends(t, x, "", "5.2", "committed")
-	if len(open) != 1 {
-		t.Errorf("the note was taken with nobody asked: %v", open)
-	}
-	write("ch5/gate/r.md", review("passed with fixes")+"\nFix: name the unit. Done: a.md:1\n")
+	// A note that came after the gate passed is asked for when the chapter is prepared once more.
+	write("ch5/gate/r.md", review())
 	ends(t, x, "", "gate-5", "as an issue")
-	again("the fourth time", "failed")
+	blesses(t, x, "gate-5")
+	open["n-3"] = "a late word"
+	write("ch5/a/a.md", "the text of the chapter, and more")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "handed over with more")
 	refuses(t, x, "", "5.2", "1 note open before gate-5: n-3: a late word")
 }
 
@@ -184,7 +171,7 @@ func TestTheWordsOfThePersonStayInTheNotesReport(t *testing.T) {
 	ends(t, x, "", "5.2", "2 notes settled")
 }
 
-// F61.e: a point of gate 5 for chapter 6 comes back at the preparation of gate 6, with its state; one for chapter 7 does not.
+// F61.e: a point of gate 5 for chapter 6 comes back at the preparation of gate 6, with its state in any words; one for chapter 7 does not.
 func TestPointsForALaterChapter(t *testing.T) {
 	x, write := gates(t, nil, true)
 	write("ch5/a/a.md", "the text of the chapter")
@@ -192,24 +179,24 @@ func TestPointsForALaterChapter(t *testing.T) {
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
 	for _, to := range []string{"chapter 4", "chapter 5", "chapter 9"} { // nobody would ask for it again
-		write("ch5/gate/r.md", review("passed", "test the cold start", "chapter 6", "name the unit", to))
+		write("ch5/gate/r.md", review("test the cold start", "chapter 6", "name the unit", to))
 		refuses(t, x, "", "gate-5", "OP2 of ch5/gate/ goes to "+to+", which is no later chapter with a gate")
 	}
-	write("ch5/gate/r.md", review("passed", "name the unit", "chapter 7", "test the cold start", "chapter 6"))
+	write("ch5/gate/r.md", review("name the unit", "chapter 7", "test the cold start", "chapter 6"))
 	ends(t, x, "", "gate-5", "as an issue")
 	blesses(t, x, "gate-5")
 	write("ch6/a/a.md", "the next chapter")
 	ends(t, x, "", "6.1", "committed")
-	write("ch6/gate-prep/p.md", "handed over; gate-5 OP2 is known")
-	refuses(t, x, "", "6.2", "says nothing of these points for chapter 6: gate-5 OP2", "done, dropped or open")
+	write("ch6/gate-prep/p.md", "handed over; it knows gate-5 OP2")
+	refuses(t, x, "", "6.2", "says nothing of these points for chapter 6: gate-5 OP2", "with its state")
 	if _, _, errs := run(x, "", "6.2"); strings.Contains(errs, "OP1") {
 		t.Errorf("it asks for the point of chapter 7: %q", errs)
 	}
-	write("ch6/gate-prep/p.md", "Points from earlier chapters\n- gate-5 OP2: open, the chamber is not here yet")
+	write("ch6/gate-prep/p.md", "Points from earlier chapters\n- gate-5 OP2: in part, the chamber is not here yet")
 	ends(t, x, "", "6.2", "committed")
-	write("ch6/gate/r.md", review("passed"))
+	write("ch6/gate/r.md", review())
 	refuses(t, x, "", "gate-6", "has no row in its table \"Open points\" for these points, which the preparation leaves open: gate-5 OP2")
-	write("ch6/gate/r.md", review("passed", "test the cold start (gate-5 OP2)", "chapter 7"))
+	write("ch6/gate/r.md", review("test the cold start (gate-5 OP2)", "chapter 7"))
 	ends(t, x, "", "gate-6", "as an issue")
 	write("ch6/a/a.md", "the next chapter, with a test")
 	ends(t, x, "", "6.1", "committed")
@@ -250,8 +237,6 @@ func TestAnAgentClosesANoteWithItsReason(t *testing.T) {
 
 	open["n-2"] = "a second word" // typed by the person, in their own terminal
 	delete(x.Env, "SE_CHAT")
-	write("ch5/gate/r.md", review("failed"))
-	ends(t, x, "", "gate-5", "committed")
 	write("ch5/gate-prep/p.md", "handed over again")
 	refuses(t, x, "", "5.2", "n-2: a second word")
 	b, _ = x.Files.Read(report)
@@ -262,30 +247,45 @@ func TestAnAgentClosesANoteWithItsReason(t *testing.T) {
 	}
 }
 
-// A note on a gap in a form waits for the next retro and is no question at a gate, and so does a note that somebody left to the retro.
-// Both stay open, and the next gate does not ask for them again. A note that does not read stops nothing.
+// Before the gate opens every note has one of four answers: applied, dropped, backlogged or open point. A note on a gap in a form is one too. A
+// note that does not read stops nothing.
 // serves: F61.g
-func TestANoteLeftToTheRetroStaysOpen(t *testing.T) {
-	open := map[string]string{"n-1": "form form/context: it has no place for the climate", "n-2": "the examples took long", "n-3": "form a team"}
+func TestEachNoteHasOneOfFourAnswers(t *testing.T) {
+	open := map[string]string{"n-1": "form form/context: it has no place for the climate", "n-2": "the examples took long"}
 	x, write := gates(t, open, true)
 	const report = "docs/gates/notes-5.2.md"
 	write("ch5/a/a.md", "the text of the chapter")
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
-	refuses(t, x, "", "5.2", "2 notes open before gate-5: n-2: the examples took long; n-3: form a team")
+	refuses(t, x, "", "5.2", "2 notes open before gate-5: n-1: form form/context: it has no place for the climate; n-2: the examples took long")
 	b, _ := x.Files.Read(report)
-	filled := strings.Replace(string(b), "## n-2\n\ndisposition:", "## n-2\n\ndisposition: retro", 1)
-	write(report, strings.Replace(filled, "## n-3\n\ndisposition:", "## n-3\n\ndisposition: applied\nreason: it is there", 1))
-	ends(t, x, "", "5.2", "2 notes left open for the next retro\n1 note settled, 0 open questions for gate-5")
-	if len(open) != 2 || open["n-1"] == "" || open["n-2"] == "" {
-		t.Fatalf("open: %v; want the two for the retro", open)
+	for _, gone := range []string{"retro", "learning"} {
+		if strings.Contains(string(b), "- "+gone+" (") {
+			t.Errorf("the draft offers %s:\n%s", gone, b)
+		}
+		filled := strings.Replace(string(b), "## n-1\n\ndisposition:", "## n-1\n\ndisposition: "+gone, 1)
+		write(report, strings.Replace(filled, "## n-2\n\ndisposition:", "## n-2\n\ndisposition: applied\nreason: it is there", 1))
+		refuses(t, x, "", "5.2", `has the disposition "`+gone+`", not one of applied, dropped, backlogged, open point`)
 	}
+	filled := strings.Replace(string(b), "## n-1\n\ndisposition:", "## n-1\n\ndisposition: dropped\nreason: no climate here", 1)
+	write(report, strings.Replace(filled, "## n-2\n\ndisposition:", "## n-2\n\ndisposition: applied\nreason: it is there", 1))
 	open["n-4"] = unreadable
-	write("ch6/a/a.md", "the next chapter")
-	ends(t, x, "", "6.1", "committed")
-	write("ch6/gate-prep/p.md", "the chapter is handed over")
-	code, out, errs := run(x, "", "6.2")
-	if code != 0 || !strings.Contains(out, "2 notes left open for the next retro") || !strings.Contains(errs, "1 note cannot be read and waits for the next retro: n-4") || len(open) != 3 {
-		t.Errorf("the second gate: %d %q %q, open %v", code, out, errs, open)
+	code, out, errs := run(x, "", "5.2")
+	if code != 0 || !strings.Contains(out, "2 notes settled, 0 open questions for gate-5") || !strings.Contains(errs, "1 note cannot be read") || len(open) != 1 {
+		t.Errorf("%d %q %q, open %v", code, out, errs, open)
 	}
+}
+
+// serves: F61.a
+// The trace of the chapter is checked at the end of its preparation, and an error stops it.
+func TestATraceErrorStopsThePreparation(t *testing.T) {
+	x, write := gates(t, nil, true)
+	write("se.yaml", "rule.chk-030.level: error\n")
+	write("ch5/a/a.md", "the text of the chapter, see [the need](gone.md)")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "the chapter is handed over")
+	refuses(t, x, "", "5.2", "SE's checks of the chapter find: chk-030 in ch5/a/a.md")
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	ends(t, x, "", "5.2", "committed")
 }

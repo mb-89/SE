@@ -180,8 +180,8 @@ func TestChapters1to3SayHow(t *testing.T) {
 			}
 			skip = skip || len(h.Skip) > 0
 		}
-		if skip != (len(u.Model.Skip) > 0) {
-			t.Errorf("%s: a line for a skip %v, and the program allows one %v", u.ID, len(u.Model.Skip) > 0, skip)
+		if may := len(u.Model.Skip) > 0 && !nothingLeftOut.MatchString(u.Model.Skip[0]); skip != may {
+			t.Errorf("%s: a line for a skip %v, and the program allows one %v", u.ID, may, skip)
 		}
 		for i, l := range slices.Concat(u.Model.Suppliers, u.Model.Customers) {
 			at := named.FindStringSubmatch(l)

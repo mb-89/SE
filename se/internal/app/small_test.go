@@ -670,13 +670,14 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		}
 		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
 			code, out, _ := run(x, "", s.ID)
-			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context, and give it only this:")
+			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context for round 1, and give it only this:")
 			n := strings.TrimPrefix(s.ID, "gate-")
-			for _, w := range []string{"Review " + s.ID, "ch" + n + "/gate-prep/", "round 1 understand", "round 8 verdict", "Write the report into ch" + n + "/gate/"} {
+			for _, w := range []string{"Review " + s.ID, "ch" + n + "/gate-prep/", "\n1 Understandable and in form\n", "\n8 Verdict, by the person\n", "Write your report into ch" + n + "/gate/round-1.md",
+				"start a second reviewer with a fresh context", "Write your report into ch" + n + "/gate/report.md"} {
 				ok = ok && strings.Contains(brief, w)
 			}
 			for m := '1'; m <= '7'; m++ {
-				ok = ok && (string(m) == n || !strings.Contains(brief, "ch"+string(m)+"/"))
+				ok = ok && (string(m) == n || !strings.Contains(strings.ReplaceAll(brief, "in ch1/vision/", ""), "ch"+string(m)+"/")) // the vision is for round 3
 			}
 			if code != 0 || !ok {
 				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
@@ -701,11 +702,8 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		}
 		if s.Gate {
 			st, err := state.ReadStatus(x)
-			if err != nil || st.Gate[s.ID] != "open" || !slices.Equal(st.HandIn, []string{s.ID}) {
-				t.Fatalf("%s passed with no bless of the person: %q, for the person %v, %v", s.ID, st.Gate[s.ID], st.HandIn, err)
-			}
-			if after := model[min(i+1, len(model)-1)].ID; st.Next == nil || st.Next.ID != after { // the work goes on meanwhile
-				t.Fatalf("while %s waits for the person the next step is %+v; want %s", s.ID, st.Next, after)
+			if err != nil || st.Gate[s.ID] != "open" || st.Next == nil || st.Next.ID != s.ID { // nothing after it starts meanwhile
+				t.Fatalf("%s passed with no bless of the person, or does not hold: %q, next %+v, %v", s.ID, st.Gate[s.ID], st.Next, err)
 			}
 			blesses(t, x, s.ID)
 		}
@@ -736,10 +734,14 @@ func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
 		return brief(x, model[slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })], false)
 	}
 	text := of("gate-7")
-	for _, w := range []string{"ch7/kickoff/", "src/", "main.py", "go.mod", `a heading "Understand"`, `a heading "Rating"`, `"Verdict: passed, by <who>"`} {
+	for _, w := range []string{"ch7/kickoff/", "src/", "main.py", "go.mod", `a heading "Understandable and in form"`, `a heading "Rate every finding"`, `a heading "Listed fixes"`, `a heading "Open points"`} {
 		if !strings.Contains(text, w) {
 			t.Errorf("the brief of gate-7 has no %s:\n%s", w, text)
 		}
+	}
+	first, second, _ := strings.Cut(text, "start a second reviewer") // each has its rounds, and only these
+	if strings.Contains(first, "2 Verify") || strings.Contains(first, `a heading "Red team"`) || strings.Contains(second, "1 Understandable") {
+		t.Errorf("the rounds of the two reviewers are mixed:\n%s", text)
 	}
 	for _, w := range []string{"notes.txt", "*.py", "Cargo.toml", "in place of the last one"} {
 		if strings.Contains(text, w) {
@@ -749,11 +751,11 @@ func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
 	if text := of("gate-6"); strings.Contains(text, "main.py") {
 		t.Errorf("the brief of gate-6 has the program:\n%s", text)
 	}
-	if err := tree.Seed("ch7/gate/r.md", []byte("Verdict: failed, by Kim\n")); err != nil {
+	if err := tree.Seed("ch7/gate/r.md", []byte("The last review.\n")); err != nil {
 		t.Fatal(err)
 	}
-	if text := of("gate-7"); !strings.Contains(text, "Write the report into ch7/gate/, in place of the last one") {
-		t.Errorf("the brief says nothing of the last report:\n%s", text)
+	if text := of("gate-7"); !strings.Contains(text, "Write your report into ch7/gate/report.md, in place of an older one") {
+		t.Errorf("the brief says nothing of an older report:\n%s", text)
 	}
 }
 

@@ -9,7 +9,6 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
 	"strings"
 
@@ -36,17 +35,8 @@ const OpenPoint = "open point"
 // Backlogged is the disposition of a note that goes into the backlog: each gate shows it there.
 const Backlogged = "backlogged"
 
-// ForRetro is the disposition of a note that no gate settles: it stays open, and the next retro takes it.
-const ForRetro = "retro"
-
 // ByField is the line of an entry that says who gave the answer. SE alone writes it (Signed).
 const ByField = "by"
-
-var ofForm = regexp.MustCompile(`^form \S+: \S`)
-
-// OfForm says whether the note names a gap in the form of a step: "form <name>: <what it lacks>". Such a note is ForRetro, and nobody
-// is asked.
-func OfForm(text string) bool { return ofForm.MatchString(text) }
 
 // Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, those it may
 // have, and the values its field state takes (none: it has no state).
@@ -59,19 +49,25 @@ type Disposition struct {
 }
 
 // Dispositions gives the dispositions table (LN1.4, the person's change at bless: "keep the possible dispositions
-// dynamic"). A row added or removed here changes no other code. Every note gets one; only one that is ForRetro stays open.
+// dynamic"). A row added or removed here changes no other code. Every note gets one.
 func Dispositions() []Disposition {
 	return []Disposition{
-		{Name: "learning", Says: "a learning (DEC-U29)", Needs: []string{"wrong", "fix", "owner", "place", "state"},
+		{Name: learning, Says: "a learning (DEC-U29)", Needs: []string{"wrong", "fix", "owner", "place", "state"},
 			States: []string{"done", "proposed"}},
 		{Name: "applied", Says: "done already", Needs: []string{"reason"}},
 		{Name: "dropped", Says: "not worth doing", Needs: []string{"reason"}},
 		{Name: Backlogged, Says: "parked in the backlog: each gate shows it (DEC-U74)", Needs: []string{"reason"}},
-		{Name: ForRetro, Says: "it stays open, and the next retro reads it", Optional: []string{"reason"}},
 		{Name: OpenPoint, Says: "what this work cannot settle; needs is decision, mechanism, access or design, criticality is high, medium or low, " +
 			"goes_to is an issue (#12), a later chapter (chapter 6), backlog or person", Needs: []string{"point", "problem", "needs", "why_not", "proposal", "criticality"},
 			Optional: []string{"goes_to"}},
 	}
+}
+
+const learning = "learning"
+
+// AtGate gives the dispositions that a note can have before a gate: applied, dropped, backlogged, or open point.
+func AtGate() []Disposition {
+	return slices.DeleteFunc(Dispositions(), func(d Disposition) bool { return d.Name == learning })
 }
 
 // Entry is the entry of one note in the report: its disposition and the fields the disposition needs.
@@ -144,9 +140,6 @@ func Draft(pkg string, notes []*msg.Note) (r Report, ok bool) {
 	}
 	return r, true
 }
-
-// Check is CheckWith on the dispositions table.
-func Check(r Report, notes []*msg.Note) []msg.Finding { return CheckWith(r, notes, Dispositions()) }
 
 // CheckWith gives a finding of RuleIncomplete for each note with no entry, each entry for no note or a second entry
 // for a note, and each entry whose disposition is not in table or whose fields do not meet its row. A report that
@@ -240,7 +233,11 @@ func (r Report) Render() string {
 	var b strings.Builder
 	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
-	for _, d := range Dispositions() {
+	table := Dispositions()
+	if r.At != "" {
+		table = AtGate()
+	}
+	for _, d := range table {
 		b.WriteString("- " + d.Name + " (" + d.Says + "): " + cmp.Or(strings.Join(d.Needs, ", "), "no field"))
 		if len(d.Optional) > 0 {
 			b.WriteString("; it may have " + strings.Join(d.Optional, ", "))
@@ -275,9 +272,10 @@ func (r Report) With(file []byte, ids []string) ([]byte, error) {
 		}
 		return []byte(r.Render()), nil
 	}
-	head, body, ok := strings.Cut(string(file), "\n---\n")
+	page, ok := keep.Cut(file)
+	head, body := page.Open+strings.TrimRight(page.Head, "\r\n"), page.Body
 	var f front
-	if !ok || yaml.Unmarshal([]byte(strings.TrimPrefix(head, "---\n")), &f) != nil {
+	if !ok || yaml.Unmarshal([]byte(page.Head), &f) != nil {
 		return nil, parseRefusal(0, "has no front matter")
 	}
 	lines := strings.Split(head, "\n")
@@ -309,7 +307,7 @@ func (r Report) With(file []byte, ids []string) ([]byte, error) {
 		}
 		body += "\n" + strings.TrimSuffix(text, "\n")
 	}
-	return []byte(strings.Join(lines, "\n") + "\n---\n" + body), nil
+	return []byte(strings.Join(lines, "\n") + "\n" + page.Close + body), nil
 }
 
 // Signed gives the file of a report with the line "by: <who>" in the entry of each of the notes ids, in place of any that stands there.
@@ -416,7 +414,7 @@ func (rp Reporter) File(r Report, notes []*msg.Note, issue int) ([]msg.Finding, 
 	if len(notes) == 0 && len(r.Entries) == 0 {
 		return nil, nil
 	}
-	if fs := Check(r, notes); len(fs) > 0 {
+	if fs := CheckWith(r, notes, Dispositions()); len(fs) > 0 {
 		return fs, nil
 	}
 	body, err := rp.put(r)
@@ -482,7 +480,7 @@ func reportBody(file string) string {
 	return body + "\n"
 }
 
-// close deletes every reported note but those for the retro from the notes artifact and from notes/local, then from notes/open: no note
+// close deletes every reported note from the notes artifact and from notes/local, then from notes/open: no note
 // is left (LN1.4). A session with no artifact tools does not stop the local delete.
 func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	session := map[string]string{}
@@ -491,9 +489,6 @@ func (rp Reporter) close(r Report, notes []*msg.Note) error {
 	}
 	var done []string
 	for _, e := range r.Entries {
-		if e.Disposition == ForRetro {
-			continue
-		}
 		del := &msg.Note{Op: "delete", ID: e.Note, Session: session[e.Note]}
 		if _, err := rp.Port.Call(ArtifactName, del); err != nil {
 			if !msg.Is(err, errid.AgentArtifactNone) {
