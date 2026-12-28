@@ -1,0 +1,18 @@
+{
+  "title": "The bike light on the day it comes out",
+  "announcement": "The light that you never switch on. Screw it on once. It shines when you ride in the dark. It tells you one week before it needs a plug.",
+  "hard_questions": [
+    {
+      "question": "Why not a brighter light?",
+      "answer": "The brightest light does not help in a drawer."
+    },
+    {
+      "question": "What if the battery is empty?",
+      "answer": "It blinks one week before. It can still run empty (R1)."
+    },
+    {
+      "question": "When do we stop?",
+      "answer": "When testers do not charge it."
+    }
+  ]
+}
