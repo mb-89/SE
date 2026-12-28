@@ -28,9 +28,9 @@ package model
 // What the sheet of a chapter says before its steps, keyed by its number.
 intros: [=~"^[0-9]+$"]: string & !=""
 intros: {
-	"1": "Steps side by side run in parallel. Steps follow quack v2's state machine (`quackitect@origin/v2:product/spec/ledger/se/machine-systematic.canvas`, \"M1 Frame\"), reordered. Prior art details: branch `concept-research` of SE, `prior-art-ch1.md`."
-	"2": "Steps from quack v3's gate M2 \"inputs\" (`rigor_matrix/rows/M2_*`), with a kickoff. Stakeholders are part of the context."
-	"3": "Steps after quack v3's gate M3 \"requirements\" (`rigor_matrix/rows/M3_*`), with an applicability matrix first. Phases: 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Qualities from ISO/IEC 25010:2023."
+	"1": "Steps side by side run in parallel. Steps follow quack v2's state machine (`quackitect@origin/v2:product/spec/ledger/se/machine-systematic.canvas`, \"M1 Frame\"), reordered. Prior art details: branch `concept-research` of SE, `prior-art-ch1.md`"
+	"2": "Steps from quack v3's gate M2 \"inputs\" (`rigor_matrix/rows/M2_*`), with a kickoff. Stakeholders are part of the context"
+	"3": "Steps after quack v3's gate M3 \"requirements\" (`rigor_matrix/rows/M3_*`), with an applicability matrix first. Phases: 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Qualities from ISO/IEC 25010:2023"
 }
 
 // The goals of each chapter, keyed by its number.
