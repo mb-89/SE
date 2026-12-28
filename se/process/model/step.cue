@@ -26,11 +26,12 @@ package model
 	// What the outputs must say. The step is green only when they say it; else a finding names what is missing.
 	// "{}" and "x" say nothing.
 	holds: [...#Hold]
-	// The step model of the board (PS1.3): how to do the step. Its rows are the use's values, not its definition.
+	// The step model (PS1.3): how to do the step. Its rows are the use's values, not its definition.
 	model?: #StepModel
 }
 
-// #Hold is one thing that the output of a step must say (the type Hold of contracts.cue).
+// #Hold is one thing that the output of a step must say (the type Hold of contracts.cue). "{project}" in a text of a hold is the name
+// of the project.
 #Hold: close({
 	// An owned file, or an owned folder: every text file in it counts.
 	in!: string & !=""
@@ -40,14 +41,30 @@ package model
 	lines?: [...#Named]
 	// The items the output defines, such as R1 and R2: each starts a line and has each label ("Check: ...") with
 	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
-	// only the person can do.
-	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool})
-	// The items of another file or folder that this output names, each at least once: the trace.
-	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
-	// The step may be left out: a line "Skipped: <why>" stands for the output (the skip row of the step model). A hold whose
-	// items answer those of names may be left out only where there is none to answer; then it needs no line.
-	skip?: bool
-	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
+	// only the person can do. one_of: each item has one of these words. optional: there may be no such item.
+	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
+	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too.
+	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !=""})]
+	// Items that are known by their names, not by an ID: each a heading or a list item with a name, and each of the labels below it.
+	// number is the word that stands with a number before the name of each, as in "Story 7".
+	named?: close({says!: string & !="", number?: string & !="", labels!: [#Named, ...#Named]})
+	// The items of another output that are known by their names, each named here at least once; by is the first label of such an item.
+	titles?: [...close({by!: string & !="", from!: string & !="", also?: string & !=""})]
+	// A Markdown table with these rows and columns, by the start of their names, and with a mark in one of its cells.
+	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""]})
+	// The entries of the RAID register, docs/raid.md, that the output names by their IDs: at least one for each prefix that is not optional. Each entry
+	// that it names stands there with a probability, an impact and where it comes from.
+	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !="", optional?: bool, none?: bool})]
+	// The rules that let the output go, each as the condition that must hold. A line "Skipped: ..." stands for the output only
+	// when it holds the words of one of them, and why it holds here. No rule: the output cannot be left out.
+	skip?: [string & !="", ...string & !=""]
+	// The items answer those of names: where there is none to answer, nothing is asked.
+	if_any?: bool
+	// What the person decides in this step.
+	person?: [string & !="", ...string & !=""]
+	// A question on the process itself that the person has not answered: SE shows it and asks for nothing.
+	open?: [string & !="", ...string & !=""]
+	// A report of findings, with its listed fixes and its open points. The person gives the verdict on it.
 	verdict?: bool
 	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that
 	// names it, in a line "Test command: ...".
@@ -55,8 +72,12 @@ package model
 	command?: string & !=""
 })
 
-// #Named is a part with a name. short: an id, a name or a number is enough for its value.
-#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool})
+// #Named is a part with a name. short: an id, a name or a number is enough for its value. facets: it names each facet a, b, c that
+// its item has. register: each ID in it stands in the RAID register, whole. table: in an
+// item known by its name, a table with two columns stands for it. one_of: it has one of these words, or one that begins so. none: "none"
+// is an answer.
+#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool,
+	one_of?: [string & !="", ...string & !=""], none?: bool})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({
