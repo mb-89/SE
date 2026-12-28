@@ -148,7 +148,7 @@
  {
   "id": "S3.1.u2.e3",
   "source": "stories/story-03.1-change-how-se-behaves.md",
-  "text": "session: /se:cfg set rule.chk-001.level warning --project # expect: refused: \"a project setting is set in the shell or on the cockpit's settings view\"",
+  "text": "session: /se:cfg set rule.chk-001.level warning --project # expect: refused: \"a project setting needs its reason\"",
   "serves": [
    "S3.1.r2"
   ],
@@ -158,6 +158,30 @@
   "run": {
    "args": {
     "case": "S3.1.u2.e3"
+   },
+   "call": "pending"
+  },
+  "want": {
+   "result": {
+    "written": true
+   }
+  },
+  "status": "ready",
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
+ },
+ {
+  "id": "S3.1.u2.e4",
+  "source": "stories/story-03.1-change-how-se-behaves.md",
+  "text": "session: /se:cfg undo # expect: the last change that an agent made is taken back, and the answer names it",
+  "serves": [
+   "S3.1.r2"
+  ],
+  "level": "system",
+  "kind": "api",
+  "setup": [],
+  "run": {
+   "args": {
+    "case": "S3.1.u2.e4"
    },
    "call": "pending"
   },
@@ -433,7 +457,7 @@
  {
   "id": "S3.1.u5.e2",
   "source": "stories/story-03.1-change-how-se-behaves.md",
-  "text": "session: /se:cfg set guard.* off --batch --why \"spike, thrown away tomorrow\" # expect: when the agent calls it: refused, and the person is told",
+  "text": "session: /se:cfg set guard.* off --batch --why \"spike, thrown away tomorrow\" # expect: when the agent calls it: the guards go off but those that need your yes, and the answer names what it left",
   "serves": [
    "S3.1.r5"
   ],
