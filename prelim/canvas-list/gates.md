@@ -224,3 +224,9 @@ Canvas: work.md from line 509. SE: `se/process/chapters/5-8/ch7.cue` from line 1
 - "SE pushes at every gate" (F4.b, w336): whether SE does so.
 - The steps themselves, and what each has to hold: `prelim/canvas-steps.md` on `provisional/overview`.
 - Whether the program behaves as its texts say, beyond what `prelim/round/2516-trial.md` on `provisional/2516-more` tried.
+
+## Known gaps after the port
+
+- **A send back on the issue of a gate leaves no sign in Git.** Until the new preparation is there, `se next` still says that the gate waits for your verdict, and the work behind it goes on as if you had said nothing. A "no" in the chat or in your own terminal has no such gap: SE writes it down, and the next step is the new preparation.
+- **SE sees a listed fix as made when its place changed.** It does not see whether the change is the right one.
+- **The report has a part on the change, or it is refused.** After a late change SE asks for one such part, not for one from each of the two reviewers.
