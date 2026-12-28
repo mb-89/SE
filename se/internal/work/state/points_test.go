@@ -22,7 +22,7 @@ func TestAPassingReviewSettlesItsPoints(t *testing.T) {
 	for what, c := range map[string]struct{ points, verdict, says string }{
 		"nowhere":            {point(""), "passed", "OP2 of ch6/gate/ has no place to go: name an issue, a later chapter or backlog"},
 		"nowhere, fixes":     {point(""), "passed with fixes", "OP2 of ch6/gate/ has no place to go"},
-		"the person":         {point("person"), "passed", "ask the person, and write what they say"},
+		"the person":         {point("person"), "passed", "write a place of your own choice as its Disposition"},
 		"an issue":           {point("#12"), "passed", ""},
 		"a later chapter":    {point("chapter 7"), "passed", ""},
 		"nowhere, failed":    {point(""), "failed", ""},
