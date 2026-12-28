@@ -71,6 +71,8 @@ type Service struct {
 	// Words holds what the person typed in each chat. An agent's set applies only when they ask for exactly it. nil: no
 	// set of an agent applies.
 	Words *Words
+	// InRepo says whether the project lies in a repository; nil: it does. In none SE keeps no record: it writes nothing there (C13).
+	InRepo func() bool
 	// Top is the real top folder of the project, for the words of a person.
 	Top string
 
@@ -192,12 +194,15 @@ func (o *Service) Follow() error {
 	if now == o.last {
 		return nil
 	}
-	o.notice(files)
+	kept := o.InRepo == nil || o.InRepo()
+	if kept {
+		o.notice(files)
+	}
 	l, err := o.layers(files)
 	if err != nil {
 		return err
 	}
-	if len(files) > 0 {
+	if len(files) > 0 && kept {
 		o.yesMu.Lock()
 		o.keep(&l)
 		o.yesMu.Unlock()
