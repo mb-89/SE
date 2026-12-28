@@ -29,11 +29,10 @@ const Version = releases.This
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
 // step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3).
-func CommitStep(x sio.IO, stepID string) cli.Answer { return CommitAsked(x, stepID, nil) }
-
-// CommitAsked is CommitStep that calls ask once SE takes the output and its tests, before anything is written: what the person decides in the step
-// is for an output that ends it. An answer of ask ends the step here, with nothing committed; nil goes on.
-func CommitAsked(x sio.IO, stepID string, ask func() *cli.Answer) cli.Answer {
+//
+// It calls each of ask once it takes the output and its tests, before anything is written: what the person decides in the step is for an
+// output that ends it. An answer of ask ends the step here, with nothing committed; nil goes on.
+func CommitStep(x sio.IO, stepID string, ask ...func() *cli.Answer) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
@@ -86,8 +85,8 @@ func CommitAsked(x sio.IO, stepID string, ask func() *cli.Answer) cli.Answer {
 	if a != nil {
 		return *a
 	}
-	if ask != nil {
-		if a := ask(); a != nil {
+	for _, q := range ask {
+		if a := q(); a != nil {
 			return *a
 		}
 	}

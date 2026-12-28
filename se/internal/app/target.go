@@ -61,7 +61,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy)
 		}
 		waits := false
-		a := state.CommitAsked(x, s.ID, func() *cli.Answer {
+		a := state.CommitStep(x, s.ID, func() *cli.Answer {
 			a := askHere(x, s, t)
 			waits = a != nil
 			return a
