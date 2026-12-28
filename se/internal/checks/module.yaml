@@ -18,7 +18,7 @@ parameters:
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
   - key: landing.branch
     schema: 'string | *""'
-    help: the branch that work lands in, such as iteration/2, for a project that keeps its default branch as it is for a while; empty means the default branch. se push checks your branch against it and writes your own branch; se push --into <branch> lands the work. se release still takes the default branch. Only the project's value counts, never a chat's; in a project that se-flow manages it does not count
+    help: the branch that work lands in, such as iteration/2, for a project that keeps its default branch as it is for a while; empty means the default branch. Your own branch is checked against it before each push, and the work lands there with se push --into <branch>. A release still takes the default branch. Only the project's value counts, never a chat's; in a project that se-flow manages it does not count
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)

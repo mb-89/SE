@@ -2,7 +2,7 @@ package state
 
 import (
 	"cmp"
-	"errors"
+	"slices"
 
 	sio "se/internal/io"
 )
@@ -30,6 +30,11 @@ type Landing struct {
 // In a project that se-flow manages the merge of the flow writes the default branch, and the setting does not count. An
 // issue of the flow that names a target of its own would be read here, before the setting.
 func Target(x sio.IO, asked string) (Landing, error) {
+	return TargetIn(x, Read(x, Schema{LandingKey: ""}, ""), asked)
+}
+
+// TargetIn is Target for a caller that has read the settings already.
+func TargetIn(x sio.IO, in Layers, asked string) (Landing, error) {
 	def, remote, err := x.VCS.DefaultBranch()
 	if err != nil {
 		return Landing{}, err
@@ -42,10 +47,8 @@ func Target(x sio.IO, asked string) (Landing, error) {
 		to.Branch = asked
 		return to, nil
 	}
-	if x.Files == nil {
-		return to, nil
-	}
-	v, _ := Read(x, Schema{LandingKey: ""}, "").Get(LandingKey)
+	in.ls = slices.DeleteFunc(slices.Clone(in.ls), func(l layer) bool { return l.scope != "project" })
+	v, _ := in.Get(LandingKey)
 	if set, _ := v.Value.(string); set != "" && set != def && !Flow(x.VCS) {
 		to.Branch = set
 	}
@@ -61,16 +64,4 @@ func (l Landing) Said(b string) string {
 		return b + " is the default branch"
 	}
 	return b + " is the branch that work lands in (" + LandingKey + ")"
-}
-
-// There says whether the repository has the branch b, here or as the remote was last read.
-func (l Landing) There(g sio.VersionControl, b string) (bool, error) {
-	_, err := g.Tip("refs/heads/" + b)
-	if errors.Is(err, sio.ErrNotFound) && l.Remote != "" {
-		_, err = g.Tip("refs/remotes/" + l.Remote + "/" + b)
-	}
-	if errors.Is(err, sio.ErrNotFound) {
-		return false, nil
-	}
-	return err == nil, err
 }

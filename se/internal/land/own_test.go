@@ -1,6 +1,7 @@
 package land
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -10,6 +11,7 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/vcs"
 	"se/internal/state"
+	"se/internal/testkit/faults"
 )
 
 // at gives the commit of the branch b, here or of a remote; "" where it is not there.
@@ -56,6 +58,9 @@ func TestPushMovesTheOwnBranchAlone(t *testing.T) {
 	}
 	if on, _ := g.Branch(); on != "work" {
 		t.Errorf("on %s; want work", on)
+	}
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "nothing to push\n") || !strings.Contains(a.Result, "main has the work too") {
+		t.Errorf("after the landing: %+v; want nothing to push, and nothing to land", a)
 	}
 }
 
@@ -122,9 +127,104 @@ func TestPushOnTheDefaultBranch(t *testing.T) {
 		!strings.Contains(a.Note.Remedy, "git switch -c <name>") || !strings.Contains(a.Note.Remedy, "se push --into main") || b.Refs["main"] != was {
 		t.Errorf("a plain push: %+v, remote %v; want vc-011 with both ways on", a, b.Refs)
 	}
-	if a := PushWork(x, schema(), "main"); a.Kind != cli.Done || b.Refs["main"] != tipOf(g, "main") {
-		t.Errorf("by name: %+v", a)
+	// By its name it goes, with the checks and the record of any landing.
+	put(t, tree, g, "docs/handover.md", "# Handover\n")
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "handover") || b.Refs["main"] != was {
+		t.Errorf("by name, with a handover: %+v; want a refusal", a)
 	}
+	if err := tree.Remove("docs/handover.md", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.CommitAll("no handover", false); err != nil {
+		t.Fatal(err)
+	}
+	a = PushWork(x, schema(), "main")
+	if c, _ := g.Head("main"); a.Kind != cli.Done || b.Refs["main"] != c.ID || c.Trailers.Get("SE-Push-Dev") != "1" {
+		t.Errorf("by name: %+v, main %+v", a, c)
+	}
+	if on, _ := g.Branch(); on != "main" {
+		t.Errorf("on %s; want main", on)
+	}
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "nothing to push\n") {
+		t.Errorf("after it: %+v", a)
+	}
+}
+
+// A branch that landed and went on being pushed: its copy on the remote follows with no second check, for the branch that
+// work lands in has each commit. A branch that the remote never had needs none.
+func TestPushAfterTheLanding(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	put(t, tree, g, "notes/b.md", "More.\n")
+	if a := PushWork(x, schema(), "main"); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "origin/main has it already") || b.Refs["work"] != tipOf(g, "work") {
+		t.Errorf("%+v, remote %v; want the own branch to follow", a, b.Refs)
+	}
+	delete(b.Refs, "work")
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "nothing to push") {
+		t.Errorf("gone on the remote: %+v; want no word that the remote holds it", a)
+	}
+}
+
+// A tag with the name of the branch takes nothing past the checks: the branch is what is checked and pushed.
+func TestPushBesideATagOfTheName(t *testing.T) {
+	for _, into := range []string{"", "main"} {
+		x, tree, g := world(t)
+		b := far(t, g)
+		if err := g.Tag("work", "a tag"); err != nil {
+			t.Fatal(err)
+		}
+		put(t, tree, g, "ch6/contracts.json", noUsers)
+		if a := PushWork(x, schema(), into); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "chk-029") || b.Refs["work"] != "" {
+			t.Errorf("into %q: %+v, remote %v; want the error of the branch", into, a, b.Refs)
+		}
+	}
+}
+
+// A push of the own branch that is ended at any call, or in which any call fails: the next one finishes it. The default branch
+// never moves, neither here nor on the remote.
+func TestTheOwnBranchThroughFaults(t *testing.T) {
+	did := func(main string) func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+		return func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+			b, _ := x.Files.Read("a.md")
+			on, _ := g.Branch()
+			far, _ := g.Tip("refs/remotes/origin/work")
+			if a.Kind != cli.Done || on != "work" || string(b) != "changed\n" || far != tipOf(g, "work") || tipOf(g, "main") != main {
+				return fmt.Errorf("%+v, on %q, a.md %q, origin/work %s, main %s", a, on, b, far, tipOf(g, "main"))
+			}
+			if far, _ := g.Tip("refs/remotes/origin/main"); far != main {
+				return fmt.Errorf("origin/main moved to %s", far)
+			}
+			return nil
+		}
+	}
+	main := ""
+	start := func() (sio.IO, *vcs.Fake) {
+		x, tree, g := world(t)
+		far(t, g)
+		main = tipOf(g, "main")
+		_ = tree.Seed("a.md", []byte("changed\n"))
+		return x, g
+	}
+	run := func(x sio.IO) cli.Answer { return Push(x, schema()) }
+	eachEnd(t, start, run, func(x sio.IO, g *vcs.Fake, a cli.Answer) error { return did(main)(x, g, a) })
+	faults.Command(t, func() (sio.IO, func(cli.Answer) error) {
+		x, g := start()
+		return x, func(a cli.Answer) error { return did(main)(x, g, a) }
+	}, run)
+	faults.Each(t, func(d *faults.Doors) { // no fault lets an error through
+		x, tree, g := world(t)
+		b := far(t, g)
+		put(t, tree, g, "ch6/contracts.json", noUsers)
+		if a := Push(d.Wrap(x), schema()); a.Kind == cli.Done || b.Refs["work"] != "" {
+			t.Errorf("%s fails, and the push goes through: %+v", d.Last, a)
+		}
+	})
 }
 
 // A landing goes only into a branch that is there, and not into the release branch.
@@ -132,8 +232,13 @@ func TestLandingByAWrongName(t *testing.T) {
 	x, _, g := world(t)
 	b := far(t, g)
 	was := b.Refs["main"]
-	if a := PushWork(x, schema(), "mian"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no branch mian") || !strings.Contains(a.Note.Remedy, "name main") {
+	if a := PushWork(x, schema(), "mian"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no branch mian") || !strings.HasSuffix(a.Note.Remedy, "se push --into main") {
 		t.Errorf("a slip: %+v", a)
+	}
+	for _, name := range []string{"origin/main", "refs/heads/main", "HEAD", "-x", "main~0"} {
+		if a := PushWork(x, schema(), name); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no branch "+name) || strings.Contains(a.Note.Remedy, "git branch") {
+			t.Errorf("%q: %+v; want a refusal that proposes no branch of this name", name, a)
+		}
 	}
 	if a := PushWork(x, schema(), "release"); a.Kind != cli.Refusal || a.Note.Remedy != "se release" {
 		t.Errorf("the release branch: %+v", a)
@@ -202,7 +307,7 @@ func TestTheSettingNamesNoBranch(t *testing.T) {
 	x, tree, g := world(t)
 	b := far(t, g)
 	put(t, tree, g, "se.yaml", landing("iteration/3"))
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "no branch iteration/3") || len(b.Refs) != 1 {
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "landing.branch in se.yaml names iteration/3") || len(b.Refs) != 1 {
 		t.Errorf("%+v, remote %v", a, b.Refs)
 	}
 	if _, err := checks.Whole(x, "", nil); err != nil { // the checks go on from the default branch

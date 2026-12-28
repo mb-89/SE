@@ -25,7 +25,7 @@ import (
 
 // Settings are the settings E8 reads, with their defaults (C04).
 func Settings() map[string]any {
-	return map[string]any{releaseBranch: "release", state.LandingKey: ""}
+	return map[string]any{releaseBranch: "release"}
 }
 
 // releaseBranch is the setting of the release branch.

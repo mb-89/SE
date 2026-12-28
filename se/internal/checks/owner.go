@@ -242,7 +242,9 @@ func (o *Owner) look() error {
 	if !o.se || o.merges.Now() { // the push looks at its merge itself
 		return nil
 	}
-	base, err := settled(o.x)
+	t := newRun(o.x)
+	t.project = o.project // the settings that the owner has read
+	base, err := settled(o.x, t.layers(""))
 	if err != nil {
 		return err
 	}

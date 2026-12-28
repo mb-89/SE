@@ -149,7 +149,7 @@
    }
   ],
   "run": {
-   "cmd": "se push"
+   "cmd": "se push --into main"
   },
   "want": {
    "exit": 0,

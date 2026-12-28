@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -65,10 +66,18 @@ func Into(x sio.IO, schema state.Schema, branch string) cli.Answer {
 	}), again)
 }
 
+// pushWords are the two forms of the command.
+var pushWords = regexp.MustCompile(`se push( --into)?`)
+
 // naming gives the answer of a landing: each remedy that ends in se push says the whole command.
 func naming(a cli.Answer, again string) cli.Answer {
 	full := func(s string) string {
-		return strings.ReplaceAll(strings.ReplaceAll(s, again, "se push"), "se push", again)
+		return pushWords.ReplaceAllStringFunc(s, func(m string) string {
+			if m == "se push" {
+				return again
+			}
+			return m // it names its branch
+		})
 	}
 	a.Note.Remedy = full(a.Note.Remedy)
 	for _, ns := range [][]cli.Note{a.Each, a.Warnings} {
@@ -78,6 +87,9 @@ func naming(a cli.Answer, again string) cli.Answer {
 	}
 	return a
 }
+
+// branchName is a name that Git takes for a branch, and no path to a commit such as main~1.
+var branchName = regexp.MustCompile(`^[^-\s~^:?*\[\\][^\s~^:?*\[\\]*$`)
 
 // branches gives the branch that is checked out and where work lands, or the refusal of a push that knows neither.
 func branches(x sio.IO, asked, again string) (work string, to state.Landing, no *cli.Answer) {
@@ -92,31 +104,40 @@ func branches(x sio.IO, asked, again string) (work string, to state.Landing, no 
 	if to, err = state.Target(x, asked); err != nil {
 		return refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault)
 	}
+	if !branchName.MatchString(to.Branch) || strings.HasPrefix(to.Branch, "refs/") || to.Branch == "HEAD" || to.Remote != "" && strings.HasPrefix(to.Branch, to.Remote+"/") {
+		a := noTarget(x, to, asked == "", again)
+		return "", to, &a
+	}
 	return work, to, nil
 }
 
 // land merges the work branch into to.Branch and pushes that.
 func land(x sio.IO, schema state.Schema, work string, into state.Landing) cli.Answer {
 	main, remote := into.Branch, into.Remote
-	if work == main {
-		return cli.Refuse(errid.VcBranchDefault, "on "+main+": no work branch to push", "se push on the work branch")
-	}
 	base, far, apart, err := level(x.VCS, main, remote)
+	if work == main { // its own commits land as those of any branch do, on what the remote has
+		if remote == "" {
+			return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+		}
+		base = far
+	}
 	if err == nil && apart { // the work branch may join them already
-		apart, err = holds(x.VCS, work, far)
+		apart, err = holds(x.VCS, heads(work), far)
 		apart = !apart
 	}
 	switch {
 	case err != nil:
 		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se push")
 	case base == "":
-		return noTarget(x, into, "se push")
+		return noTarget(x, into, false, state.IntoMain+main)
 	case apart:
 		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
 			"git merge "+remote+"/"+main+", then se push")
 	}
-	if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
-		return stuck(main, err, "se push")
+	if work != main {
+		if err := x.VCS.FastForward(main, base); err != nil { // before the work: nothing may hold the branch at the end
+			return stuck(main, err, "se push")
+		}
 	}
 	to := target{main: main, remote: remote, far: far, base: base, into: main}
 	onMain, none, no := to.leave(x.VCS, work)
@@ -133,18 +154,27 @@ func land(x sio.IO, schema state.Schema, work string, into state.Landing) cli.An
 	return aside(x, work, base, func(untracked []string) cli.Answer { return pushDev(x, schema, work, to, onMain, untracked) })
 }
 
-// noTarget refuses a landing in a branch that is nowhere: a name with a slip makes no new one.
-func noTarget(x sio.IO, into state.Landing, again string) cli.Answer {
-	where := "this repository has no branch " + into.Branch
-	if into.Remote != "" {
-		where += ", and " + into.Remote + " has none"
+// noTarget refuses a landing in a branch that is nowhere: a name with a slip makes no new one. set says that the name comes
+// from the setting.
+func noTarget(x sio.IO, into state.Landing, set bool, again string) cli.Answer {
+	where := "there is no branch " + into.Branch
+	if set {
+		where = state.LandingKey + " in se.yaml names " + into.Branch + ", and there is no such branch"
 	}
+	short := strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(into.Branch), "refs/heads/"), into.Remote+"/")
 	bs, _ := x.VCS.Branches()
-	fix := "git branch " + into.Branch + " " + into.Default + " makes it"
-	if near := cli.Near(into.Branch, bs); len(near) > 0 {
-		fix = "name " + strings.Join(near, " or ") + "; or " + fix
+	near := cli.Near(short, bs)
+	if len(near) == 0 {
+		near = []string{into.Default}
 	}
-	return cli.Refuse(errid.VcRefUnknown, where, fix+", then "+again)
+	fix := state.IntoMain + strings.Join(near, " or "+state.IntoMain)
+	if set {
+		fix = "write " + strings.Join(near, " or ") + " there, commit, then " + again
+	}
+	if short == into.Branch && branchName.MatchString(short) && short != "HEAD" && len(cli.Near(short, bs)) == 0 {
+		fix = "git branch " + short + " " + into.Default + " makes a new one, then " + again + "; or " + fix
+	}
+	return cli.Refuse(errid.VcRefUnknown, where, fix)
 }
 
 // leave gives the commits of the dev branch at to.base, and sets to.from to the commit where work leaves them. none: work
@@ -155,7 +185,7 @@ func (to *target) leave(g sio.VersionControl, work string) (onMain []sio.Commit,
 	if err != nil {
 		return stop(cli.Fail(errid.VcGit, "cannot read "+to.main+" ("+vcs.Line(err)+")", "se push again"))
 	}
-	mine, err := g.Log(work)
+	mine, err := g.Log(heads(work))
 	if err != nil {
 		return stop(cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again"))
 	}
@@ -196,6 +226,9 @@ func aside(x sio.IO, work, base string, do func(untracked []string) cli.Answer) 
 	}
 	return a
 }
+
+// heads gives the branch by its full name: a tag can have the same short one, and Git takes the tag then.
+func heads(branch string) string { return "refs/heads/" + branch }
 
 // mergeMessage is the message of the merge commit of a push.
 func mergeMessage(work string) string { return "push " + work + " to dev" }
@@ -292,7 +325,7 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 // files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
 	main, base := to.main, to.base
-	id, conflicts, err := x.VCS.Merge(work, mergeMessage(work), trailers)
+	id, conflicts, err := x.VCS.Merge(heads(work), mergeMessage(work), trailers)
 	switch {
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot merge "+work+" ("+vcs.Line(err)+")", "se push again"), ""
@@ -358,7 +391,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 		return cli.RefuseAll(errid.LandPushBlocked, "stop the push", "fix each one below, commit, then se push", stop).Log(details...), ""
 	}
 	a := cli.Result(line(id, main, r, said) + own.line)
-	if said, err := checks.AgentFits(x); err != nil {
+	if said, err := checks.AgentFits(asked); err != nil {
 		return cli.Fail(errid.VcGit, "cannot read who closed the looks ("+vcs.Line(err)+")", "se push again"), ""
 	} else if said != "" {
 		a = a.Warn(said, "read them; change what does not fit")

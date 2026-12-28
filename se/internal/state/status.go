@@ -130,11 +130,18 @@ func unpushed(x sio.IO) string {
 	if err != nil || nerr != nil || remote == "" {
 		return ""
 	}
-	if far, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil && far.ID == near.ID {
-		if !to.Own(branch) || Flow(g) {
-			return ""
+	in := func() bool { // the branch that work lands in has it all
+		ahead, err := g.Unpushed("refs/remotes/"+remote+"/"+to.Branch, "HEAD")
+		return err != nil || len(ahead) == 0
+	}
+	far, err := g.Head("refs/remotes/" + remote + "/" + branch)
+	if err != nil && to.Own(branch) && !Flow(g) {
+		if _, e := g.Head("refs/remotes/" + remote + "/" + to.Branch); e == nil && in() {
+			return "" // it landed, and its branch was never on the remote
 		}
-		if ahead, err := g.Unpushed("refs/remotes/"+remote+"/"+to.Branch, branch); err != nil || len(ahead) == 0 {
+	}
+	if err == nil && far.ID == near.ID {
+		if !to.Own(branch) || Flow(g) || in() {
 			return ""
 		}
 		return fmt.Sprintf("pushed to %s/%s, and not in %s yet: %s%s lands it there", remote, branch, to.Branch, IntoMain, to.Branch)

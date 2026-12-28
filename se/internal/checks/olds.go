@@ -152,7 +152,7 @@ func (t *checkRun) past() (*checkRun, error) {
 		t.headID = head
 	}
 	if t.pushedAt != t.headID {
-		rev, sure, err := lastPush(t.x)
+		rev, sure, err := lastPush(t.x, t.layers(t.chat))
 		if err != nil {
 			return nil, err
 		}
