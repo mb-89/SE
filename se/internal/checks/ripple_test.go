@@ -158,9 +158,10 @@ func TestTraceOfAFacet(t *testing.T) {
 // comes before it, and F2 is a row of a table and no requirement (F31.e).
 func TestAQuestionIsNoRequirement(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
-		"prelim/round/1-result.md": "---\nid: X1\nkind: work-item\n---\n\n## Closing questions\n\n| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | Where did your time go? |  | b. Work. |\n| F2 | What was unclear? |  | None. |\n",
-		"requirements/F1.md":       "---\nid: F1\ntemplate: se-std/item/requirement\nkind: requirement\ntype: functional\nfrom: [UC1]\n---\n\nSE shall start.\n",
-		"src/a.go":                 "// serves: F1\npackage src\n",
+		"prelim/round/1-result.md":  "---\nid: X1\nkind: work-item\n---\n\n## Closing questions\n\n| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | Where did your time go? |  | b. Work. |\n| F2 | What was unclear? |  | None. |\n",
+		"prelim/design-input/X2.md": "# X2 A design input\n\n| ID | Question |\n|---|---|\n| F1 | Is it one thing? |\n",
+		"requirements/F1.md":        "---\nid: F1\ntemplate: se-std/item/requirement\nkind: requirement\ntype: functional\nfrom: [UC1]\n---\n\nSE shall start.\n",
+		"src/a.go":                  "// serves: F1\npackage src\n",
 	})
 	if a := Trace(x, []string{"F1"}); !strings.HasPrefix(a.Result, "F1 SE shall start. (requirement, requirements/F1.md:9)") {
 		t.Errorf("F1 is %s", a.Result)
