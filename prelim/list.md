@@ -97,10 +97,10 @@ By weight:
 
 1. **Repaired on `provisional/newcomer`:** 1.4 refused "Worked: none" of a project with no old system, and said that the line is missing.
 2. **Repaired on `provisional/newcomer`: the person did not see a criterion that is not met.** The report said "the problem is agreed: no". The text for the person names the listed fix and the open points, and not this "no". They would bless without knowing it.
-3. **1.1, 1.3 and 1.7 do not say what to write** (now question E2 in `prelim/canvas-questions/1-3.md`). Each heading says "what it must say is open" (big idea, bet, goal system, gap claim, why now, scope, business case). An agent can only guess, and SE takes any guess. These are open questions of the person already; this is what they cost.
-4. **1.5 asks for a line with the name of the project,** such as "timer: ...", and says that its meaning is open. A newcomer does not see that it is what the project does for the need.
+3. **Repaired on `provisional/walk-rest`: 1.1, 1.3 and 1.7 did not say what to write** (now question E2 in `prelim/canvas-questions/1-3.md`). Each heading says "what it must say is open" (big idea, bet, goal system, gap claim, why now, scope, business case). An agent can only guess, and SE takes any guess. These are open questions of the person already; this is what they cost.
+4. **Repaired there too: 1.5 asked for a line with the name of the project,** such as "timer: ...", and says that its meaning is open. A newcomer does not see that it is what the project does for the need.
 5. **Repaired there too: a listed fix showed its place as "s"** for `ch1/scope-and-non-goals/s.md`: a short file name says nothing without its folder.
-6. **Nothing asks to go back to 1.3 when 1.4 finds that the gap is not there.** 1.3 claims a gap, and the search of 1.4 found three tools that nearly fill it.
+6. **Repaired there too: nothing asked to go back to 1.3 when 1.4 finds that the gap is not there.** 1.3 claims a gap, and the search of 1.4 found three tools that nearly fill it.
 7. **Repaired there too: 1.10 called steps "out of date" that `se state` calls "unknown",** and told to end each one. After `se step done 1.5` alone the other four were green.
 
 What went well: each end came after one try but for 1.4; one late change cost one `se step done`; the text for the person at gate 1 was short and clear.
@@ -113,9 +113,9 @@ Repaired on `provisional/newcomer`: "none" and "There is none." were refused whe
 
 Left, by weight:
 
-1. **No step of chapters 6 and 7 reads 5.6.** 5.6 says that its fitness tests go to chapter 6 and its budgets to the design inputs of chapter 7. Nobody opens it, and a change of it makes nothing out of date.
-2. **SE takes "no fresh agent was there" as an answer.** 4.3, 5.1, 5.5, 5.6, 6.2 ask who marked, checked or walked with a fresh context. The honest sentence "the writer alone" passes, and the reviewers of the gate have to see it.
-3. **The matrix of 3.1 asks twice.** A quality that "Settled" says never applies still needs its empty row.
-4. **6.7 asks three times for one order:** "Streams", "Each package" and "Order", and twice for the green points. With one package each says the same.
+1. **Repaired by the worker of chapters 6 and 7: no step of theirs read 5.6.** 5.6 says that its fitness tests go to chapter 6 and its budgets to the design inputs of chapter 7. Nobody opens it, and a change of it makes nothing out of date.
+2. **Repaired on `provisional/walk-rest`: SE took "no fresh agent was there" as an answer.** 4.3, 5.1, 5.5, 5.6, 6.2 ask who marked, checked or walked with a fresh context. The honest sentence "the writer alone" passes, and the reviewers of the gate have to see it.
+3. **Repaired there too: the matrix of 3.1 asked twice.** A quality that "Settled" says never applies still needs its empty row.
+4. **Repaired there too: 6.7 asked three times for one order:** "Streams", "Each package" and "Order", and twice for the green points. With one package each says the same.
 5. **The timer has 28 lines of code, and 55 files with about 5030 words beside it.** Most of chapters 4 and 5 says that there is one part and nothing to choose. The rules of the canvas let only 4.1, the box, 5.2 and 5.4 go.
 6. **Gate 6 asks in its list for "the person blessed the plan"** as evidence with a link. A project without the flow tool has no place that shows it.
