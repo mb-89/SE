@@ -75,14 +75,53 @@ func issueID(x sio.IO, s state.Step, ref, evidence string) (string, error) {
 		if taken { // never a name of before
 			n = max(n, number(last, s.ID)+1)
 		}
-		if id = s.ID; n > 1 {
-			id += "." + strconv.Itoa(n)
+		if id = nameOf(s.ID, n); last == "" && ref != "" { // a new clone: the branch of the open issue is on the remote
+			if id, err = waiting(x, s, ref, n, there); err != nil {
+				return "", err
+			}
 		}
 	}
 	if l := id + " " + evidence + "\n"; !strings.Contains("\n"+string(b), "\n"+l) {
 		return id, x.Files.Write(namesPath, append(b, l...), process.ModuleName)
 	}
 	return id, nil
+}
+
+// nameOf gives the n-th name of the gate, counted from 1.
+func nameOf(gate string, n int) string {
+	if n < 2 {
+		return gate
+	}
+	return gate + "." + strconv.Itoa(n)
+}
+
+// waiting gives the name whose branch is on the remote, holds a report of the gate that the default branch does not have, and is a part of this
+// branch: its issue waits. Else the n-th name.
+func waiting(x sio.IO, s state.Step, ref string, n int, there brought) (string, error) {
+	remote, _, _ := strings.Cut(ref, "/")
+	for k := n; k > 0; k-- { // unbatched: few names, and only in a clone that knows none
+		branch := "work/" + nameOf(s.ID, k)
+		if x.VCS.Fetch(remote, branch) != nil {
+			continue
+		}
+		own, err := x.VCS.Log("HEAD.." + remote + "/" + branch)
+		if err != nil || len(own) > 0 {
+			continue
+		}
+		cs, _, err := x.VCS.Trailed(remote+"/"+branch, vc.TrailerStep)
+		if err != nil {
+			return "", err
+		}
+		for _, c := range vc.Marks(cs) {
+			if t := c.Trailers; t.Get(vc.TrailerStep) == s.ID {
+				if !there.has(t.Get(vc.TrailerInputs) + " " + t.Get(vc.TrailerOutput)) {
+					return nameOf(s.ID, k), nil
+				}
+				break
+			}
+		}
+	}
+	return nameOf(s.ID, n), nil
 }
 
 // number gives the number in the name of an issue of the gate, 1 for its first.

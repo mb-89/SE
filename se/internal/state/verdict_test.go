@@ -452,8 +452,12 @@ func tipOf(t *testing.T, x sio.IO) string {
 func TestAChecksOnlyCheckpointNamesWhatItCarries(t *testing.T) {
 	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
 	const word = "\n\n## Open points\n\nnone\n\nVerdict: "
-	for name, whole := range map[string]bool{"a small review": false, "a failed review, and a whole one": true} {
+	for name, whole := range map[string]bool{"a small review": false, "a failed review, and a whole one": true, "the same, in the words of the old report": true} {
 		x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+		second := []byte("The second." + word + "passed, by Rae\n")
+		if strings.HasPrefix(name, "the same") {
+			second, _ = tree.Read("ch1/gate/r.md")
+		}
 		squash(t, x, tree, g, "work", "gate-1", all...)
 		model, err := Model(x.Files, x.VCS)
 		if err != nil {
@@ -468,7 +472,7 @@ func TestAChecksOnlyCheckpointNamesWhatItCarries(t *testing.T) {
 		if whole {
 			end(t, x, tree, "gate-1", "ch1/gate/r.md", "The first."+word+"failed, by Rae\n")
 			change("two")
-			end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second."+word+"passed, by Rae\n")
+			end(t, x, tree, "gate-1", "ch1/gate/r.md", string(second))
 		} else {
 			r, ok, err := ReviewOf(x, model, gate, items)
 			if err != nil || !ok {

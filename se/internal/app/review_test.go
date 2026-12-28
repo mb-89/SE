@@ -218,6 +218,9 @@ func TestASmallReviewLetsTheBlessStand(t *testing.T) {
 		if st, _ := state.ReadStatus(x); st.Blessed["gate-3"].By != "kim" {
 			t.Errorf("whose yes: %+v", st.Blessed["gate-3"])
 		}
+		write("ch3/gate/r.md", report("passed", "One more word on the list.\n")) // the report is touched up, and nothing else
+		ends(t, x, "", "gate-3", "the yes of the person stands")
+		is(t, x, what+", with a word more in the report", "gate-3", "passed")
 	}
 	report := change(t, x, write, "gate-3", "3.2", "ch3/reqs/r.md", fmt.Sprintf(reqs, "prints"))
 	write("ch3/gate/r.md", report("passed with fixes", "Fix: name the unit of F1"))
@@ -265,6 +268,18 @@ func TestASmallReviewLetsTheBlessStand(t *testing.T) {
 			t.Errorf("%s: %d %q %q", name, code, out, errs)
 		}
 	}
+	// a merge brought another report: the gate gives the task for the whole chapter, and refuses nothing in a circle
+	x, write = threePassed(t)
+	write("ch3/gate/r.md", "The review of another card.\n\n## Open points\n\nnone\n\nVerdict: passed, by somebody\n")
+	if _, err := x.VCS.Commit("Merge of another card", nil, []string{"ch3/gate/r.md"}); err != nil {
+		t.Fatal(err)
+	}
+	write("ch3/gate-prep/p.md", "Handed over after the merge.\n")
+	ends(t, x, "", "3.5", "committed")
+	ends(t, x, "", "gate-3", "Review gate-3. Read only these files of the chapter: ")
+	ends(t, x, "", "gate-3", `Begin it with the line "Read: `)
+
+	x, write = threePassed(t)
 	report = change(t, x, write, "gate-5", "5.6", "ch5/fit/f.md", "It starts in 3 seconds.\n")
 	write("ch5/gate/r.md", report("passed with fixes", "Fix: use one hub"))
 	ends(t, x, "", "gate-5", "committed")
@@ -486,5 +501,40 @@ func TestTheIssueNamesWhatNoFixNames(t *testing.T) {
 	b, err := x.Files.Read(issuePath("gate-3"))
 	if text := string(b); err != nil || !strings.Contains(text, "| CH1 | F2 changed after the review, and no fix names it |") || strings.Contains(text, "F1 changed after") || strings.Contains(text, "ch3/notes") {
 		t.Errorf("the issue: %v\n%s", err, text)
+	}
+}
+
+// serves: F61.d
+// The report of a whole review names the text that it read. When the chapter changed since, SE says so to the agent and to the person.
+func TestAReportOnAnOlderText(t *testing.T) {
+	x, write := gates(t, nil, false)
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "handed over")
+	ends(t, x, "", "5.2", "committed")
+	handed := func() string {
+		t.Helper()
+		c, err := state.Handed(x, gateStep(t, x, "gate-5"))
+		if err != nil || c == "" {
+			t.Fatal(c, err)
+		}
+		return "Read: " + c
+	}
+	read := handed()
+	const older = "The chapter changed after the second agent read it. Nobody reviewed that."
+	for _, changed := range []bool{true, false} {
+		if changed {
+			write("ch5/a/a.md", "the text of the chapter, and more")
+			ends(t, x, "", "5.1", "committed")
+			write("ch5/gate-prep/p.md", "handed over again")
+			ends(t, x, "", "5.2", "committed")
+		} else {
+			read = handed()
+		}
+		write("ch5/gate/r.md", read+"\n\n"+review("passed"))
+		code, out, errs := run(x, "", "gate-5")
+		if code != 0 || strings.Contains(out, older) != changed || strings.Contains(errs, "is on an older text") != changed {
+			t.Errorf("changed %v: %d %q %q", changed, code, out, errs)
+		}
 	}
 }

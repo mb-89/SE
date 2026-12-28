@@ -119,6 +119,9 @@ func Base(g sio.VersionControl, gate Step, chapter ...Step) (string, bool, error
 		if gate.isOf(c) && adrift(c, gate, marks[i+1:]) {
 			return "", false, nil
 		}
+		if gate.isOf(c) && lostWord(c, gate, marks[i+1:]) { // its text was judged, and only the yes below it is left
+			return c.ID, !later[c.ID], nil
+		}
 		if gate.isOf(c) && !wstate.ChecksOnly(c) && c.Trailers.Get(trailerReason) == "" {
 			return c.ID, !later[c.ID], nil
 		}
@@ -138,9 +141,18 @@ func (s Step) isOf(c sio.Commit) bool {
 // adrift says whether the checkpoint c of the gate rests on commits (wstate.StandsOn) of which none is among the older ones.
 func adrift(c sio.Commit, gate Step, older []sio.Commit) bool {
 	on := wstate.StandsOn(c)
-	return len(on) > 0 && !slices.ContainsFunc(older, func(o sio.Commit) bool {
-		return gate.isOf(o) && slices.ContainsFunc(on, func(id string) bool { return strings.HasPrefix(o.ID, id) })
-	})
+	return len(on) > 0 && !slices.ContainsFunc(on, func(id string) bool { return gate.has(older, id) })
+}
+
+// lostWord says whether the review that the checkpoint c carries on is gone, as after a squash, and the yes that it was measured from is there.
+func lostWord(c sio.Commit, gate Step, older []sio.Commit) bool {
+	on := wstate.StandsOn(c)
+	return len(on) == 2 && !gate.has(older, on[0]) && gate.has(older, on[1])
+}
+
+// has says whether one of the checkpoints of the step is the commit.
+func (s Step) has(marks []sio.Commit, id string) bool {
+	return slices.ContainsFunc(marks, func(o sio.Commit) bool { return s.isOf(o) && strings.HasPrefix(o.ID, id) })
 }
 
 // explained says whether the report of the gate that is committed is the one at its newest checkpoint: a squash by hand can bring another
@@ -280,7 +292,7 @@ func StandsAfter(x sio.IO, model []Step, gate Step, trace Items, report string) 
 			continue
 		case adrift(c, gate, marks[i+1:]):
 			return no, false, nil
-		case wstate.ChecksOnly(c):
+		case wstate.ChecksOnly(c) && !lostWord(c, gate, marks[i+1:]):
 			continue
 		}
 		p, err := saidAt(x.VCS, gate, c.ID)
@@ -301,6 +313,20 @@ func StandsAfter(x sio.IO, model []Step, gate Step, trace Items, report string) 
 			read = ""
 			continue
 		}
+		since := cmp.Or(wstate.ReviewedSince(c), c.ID)
+		if wstate.ChecksOnly(c) {
+			since = wstate.StandsOn(c)[1]
+		}
+		if n := again(c, gate, marks[i+1:], parts); n >= 0 && read == "" { // the same review, with other words in its report
+			r, err := reviewSince(x, model, gate, trace, c.ID)
+			if err != nil || len(r.Paths) > 0 {
+				return no, false, err
+			}
+			_, r.Why, _ = strings.Cut(c.Trailers.Get(wstate.TrailerReview), ", ")
+			r.Why, _, _ = strings.Cut(r.Why, "; by ")
+			r.Size, r.Base, r.To = SizeDelta, parts[n][1], parts[n][2]
+			return Late{Gate: gate, Review: r, Since: since, By: cmp.Or(said.By, "the reviewer")}, true, nil
+		}
 		n := slices.IndexFunc(parts, func(m []string) bool { return strings.HasPrefix(c.ID, m[1]) })
 		if n < 0 || !strings.HasPrefix(read, parts[n][2]) {
 			return no, false, nil
@@ -310,12 +336,56 @@ func StandsAfter(x sio.IO, model []Step, gate Step, trace Items, report string) 
 			return no, false, err
 		}
 		r.To = read
-		late = Late{Gate: gate, Review: r, Since: cmp.Or(wstate.ReviewedSince(c), c.ID), By: cmp.Or(said.By, "the reviewer")}
+		late = Late{Gate: gate, Review: r, Since: since, By: cmp.Or(said.By, "the reviewer")}
 		if late.Since == c.ID {
 			return late, true, nil
 		}
 	}
 	return no, false, nil // that commit is gone
+}
+
+// again gives the part that the small review at the checkpoint c was on, when the report still has it; -1 for none.
+func again(c sio.Commit, gate Step, older []sio.Commit, parts [][]string) int {
+	if wstate.ReviewedSince(c) == "" {
+		return -1
+	}
+	to := "" // the preparation that it read, or one that logged its fixes
+	for _, o := range older {
+		if to = o.ID; gate.prepares(o) {
+			break
+		}
+	}
+	return slices.IndexFunc(parts, func(m []string) bool { return strings.HasPrefix(to, m[2]) && gate.has(older, m[1]) })
+}
+
+var readForm = regexp.MustCompile(`(?m)^[-*\s]*Read: ([0-9a-f]{7})\b`)
+
+// ReadOlder says whether the report of the gate is on an older text than the newest preparation handed over, as its line "Read:" says. After
+// "passed with fixes" a new preparation is the way, and after a small review or SE's own checks the line is of an older review.
+func ReadOlder(x sio.IO, gate Step, report string) (bool, error) {
+	m := readForm.FindStringSubmatch(report)
+	if m == nil || partForm.MatchString(report) || wstate.SaidIn(report).Word == wstate.WithFixes {
+		return false, nil
+	}
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	for _, c := range vc.Marks(cs) {
+		if gate.isOf(c) && wstate.ChecksOnly(c) {
+			return false, err
+		}
+		if gate.prepares(c) {
+			return !strings.HasPrefix(c.ID, m[1]), err
+		}
+	}
+	return false, err
+}
+
+// Handed gives the newest checkpoint of the preparation of the gate, in short; "" for none.
+func Handed(x sio.IO, gate Step) (string, error) {
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if i := slices.IndexFunc(vc.Marks(cs), gate.prepares); i >= 0 {
+		return short(vc.Marks(cs)[i].ID), err
+	}
+	return "", err
 }
 
 // refused says whether the author did not make the fix.
@@ -327,7 +397,7 @@ var notDone = regexp.MustCompile(`(?i)\bnot done\s*:`)
 func onlyFixes(x sio.IO, model []Step, gate Step, trace Items, commit string, fixes []string) (bool, error) {
 	r, err := reviewSince(x, model, gate, trace, commit)
 	return !slices.ContainsFunc(r.Edits, func(e Edit) bool {
-		return reviewed(e.Kind) && !slices.ContainsFunc(fixes, func(f string) bool { return wordIn(f, e.ID) })
+		return reviewed(e.Kind) && !slices.ContainsFunc(fixes, func(f string) bool { return wordIn(f, e.ID) || e.Path != "" && placeIn(f, e.Path) })
 	}), err
 }
 
@@ -396,6 +466,11 @@ func NotInFixes(x sio.IO, model []Step, gate Step) ([]string, error) {
 // wordIn says whether the text names the ID or the file as a word: F1 is not in F12.
 func wordIn(text, name string) bool {
 	return regexp.MustCompile(`(?:^|[^\w/-])` + regexp.QuoteMeta(name) + `(?:[^\w/-]|$)`).MatchString(text)
+}
+
+// placeIn says whether the text names a line of the file: ch3/reqs/r.md:3.
+func placeIn(text, file string) bool {
+	return regexp.MustCompile(`(?:^|[^\w/-])` + regexp.QuoteMeta(file) + `:[0-9]`).MatchString(text)
 }
 
 // ChapterSteps gives the steps of the chapter that the gate closes, without the gate and its preparation, whose text is

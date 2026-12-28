@@ -9,3 +9,5 @@ tags: [review]
 2. Ask what the change breaks in the rest of the chapter. Write one finding per line, with its place and a repair.
 3. Write "no finding" when the change is sound.
 4. When the change overturns a decision of the gate, write "failed" and ask for the review of the whole chapter.
+5. A small repair goes on a line `Fix: ...` with the item or the place that it changes, such as F1 or `ch3/reqs/r.md:3`. What no fix names is
+   no fix, and the person is asked again.

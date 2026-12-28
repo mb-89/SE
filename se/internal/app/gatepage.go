@@ -115,6 +115,11 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if n := len(more); n > 0 {
 		p.changes = append(p.changes, count(n, "text")+" changed after the review, and no fix names it. Nobody reviewed that.")
 	}
+	if older, err := state.ReadOlder(x, s, report); err != nil {
+		return page{}, err
+	} else if older {
+		p.changes = append([]string{"The chapter changed after the second agent read it. Nobody reviewed that."}, p.changes...)
+	}
 	if nothing > 0 {
 		p.changes = append(p.changes, "The review says nothing of "+strconv.Itoa(nothing)+" of the "+count(len(asked), "thing")+" that this chapter has to show.")
 	}

@@ -61,7 +61,7 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (late []state.Late, re
 			return refuse("its report cannot be read ("+err.Error()+")", "check "+state.Places(s))
 		}
 		if !hasPart(report, r.Part()) {
-			return refuse(state.Places(s)+" has no part \""+r.Part()+"\" on the change alone: "+r.Why, "write it with the findings on the change")
+			return refuse(state.Places(s)+" has no part \""+r.Part()+"\" on the change alone: "+r.Why, "the text changed since the reviewer got it, or the heading is missing: give the reviewer the new task, which se "+s.ID+" shows, and let them write it")
 		}
 	}
 	if !prepares {
@@ -96,11 +96,19 @@ func changedAgain(x sio.IO) ([]string, error) {
 		return nil, err
 	}
 	var out []string
+	report := func(from []sio.Commit, yes sio.Trailers) bool { // whether the checkpoint of the report that the yes was for is there
+		return slices.ContainsFunc(from, func(c sio.Commit) bool {
+			return c.Trailers.Get(vc.TrailerStep) == yes.Get(vc.TrailerStep) && c.Trailers.Get(vc.TrailerOutput) == yes.Get(vc.TrailerOutput)
+		})
+	}
+	marks := vc.Marks(cs)
 	var yes sio.Trailers // the last yes of the person to a gate, and what it was for
-	for _, c := range vc.Marks(cs) {
+	for i, c := range marks {
 		t := c.Trailers
 		if b, ok := wstate.BlessIn(c); ok && b.Own() && yes == nil {
-			yes = t
+			if yes = t; !report(marks[i+1:], t) { // a squash holds both in one
+				break
+			}
 			continue
 		}
 		if yes != nil && t.Get(vc.TrailerStep) == yes.Get(vc.TrailerStep) && t.Get(vc.TrailerOutput) == yes.Get(vc.TrailerOutput) {

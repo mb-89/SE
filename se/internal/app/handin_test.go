@@ -254,6 +254,11 @@ func TestAMergeWithNoYesAsksAgain(t *testing.T) {
 			t.Errorf("the gate is %q, %v", st.Gate["gate-5"], err)
 		}
 	}
+	far.Refs["work/gate-5.3"] = tip("HEAD") // a new clone keeps no list of names: the branch of the open issue says it
+	if err := x.Files.Write(namesPath, nil, "process"); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "", "gate-5", ":work/gate-5.3, then")
 	blesses(t, x, "gate-5")
 
 	// A squash by hand loses the checkpoints. Each name is used up all the same, and none comes twice.

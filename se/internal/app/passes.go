@@ -77,7 +77,7 @@ var bare = regexp.MustCompile(`(?i)^(?:yes|no|met|not met|partly|n/a|pass|passed
 // as items and each is a verdict: with an own sentence nobody knows which item it is for. "" for an item with no answer.
 func answersTo(list, lines []string) []string {
 	for i, l := range lines {
-		lines[i] = strings.TrimSpace(marks.ReplaceAllString(number1.ReplaceAllString(marks.ReplaceAllString(l, ""), ""), ""))
+		lines[i] = strings.TrimSpace(unmarked(number1.ReplaceAllString(unmarked(l), "")))
 	}
 	at := make([]int, len(lines)) // the item that the line repeats, counted from 1; 0 for none
 	out, found := make([]string, len(list)), false
@@ -103,10 +103,16 @@ func answersTo(list, lines []string) []string {
 }
 
 var (
-	marks   = regexp.MustCompile("[*_`]+")
+	markIn  = regexp.MustCompile("(^|[\\s(\"])[*_`]+")
+	markOut = regexp.MustCompile("[*_`]+($|[\\s:;.,)\"])")
 	number1 = regexp.MustCompile(`^\(?[0-9]+[.),:]+\s*`)
 	bracket = regexp.MustCompile(`\s*\([^()]*\)$`)
 )
+
+// unmarked takes the signs of a format away at the ends of words, and leaves those inside a name, such as run_all.sh.
+func unmarked(s string) string {
+	return markOut.ReplaceAllString(markIn.ReplaceAllString(s, "$1"), "$1")
+}
 
 // wordsOf finds an item in a line, in any case and spacing, with a bracket at its end or without.
 func wordsOf(item string, begins bool) *regexp.Regexp {
@@ -119,7 +125,7 @@ func wordsOf(item string, begins bool) *regexp.Regexp {
 	if end != "" {
 		last = `(?:\s*` + strings.Join(quoted(strings.Fields(end)), `\s+`) + `)?`
 	}
-	return regexp.MustCompile(`(?i)` + start + `[("]*` + strings.Join(quoted(strings.Fields(marks.ReplaceAllString(item, ""))), `\s+`) + last + `[)"]*[\s:,.;-]*`)
+	return regexp.MustCompile(`(?i)` + start + `[("]*` + strings.Join(quoted(strings.Fields(unmarked(item))), `\s+`) + last + `[)"]*[\s:,.;-]*`)
 }
 
 func quoted(words []string) []string {

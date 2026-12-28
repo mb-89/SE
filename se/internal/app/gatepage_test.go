@@ -101,6 +101,7 @@ func TestTheListOfAGateFindsItsAnswers(t *testing.T) {
 		"no bracket":     {[]string{"one: yes", "**Two**: no", "3. `three`; with more: yes"}, []string{"yes", "no", "yes"}},
 		"below the item": {[]string{"one", "yes, in a.md", "two (tool)", "no", "three; with more"}, []string{"yes, in a.md", "no", ""}},
 		"said before":    {[]string{"OP1 said that one is true in part", "two (tool): yes", "one: no"}, []string{"no", "yes", ""}},
+		"names":          {[]string{"**one**: yes, in `run_all_tests.sh` and [it](../my_risk_list.md)", "_two_: no"}, []string{"yes, in run_all_tests.sh and [it](../my_risk_list.md)", "no", ""}},
 		"a table":        {[]string{"1, one, yes", "2, two (tool), no", "3, three; with more, yes"}, []string{"yes", "no", "yes"}},
 	} {
 		if got := answersTo(list, c.lines); !slices.Equal(got, c.want) {
