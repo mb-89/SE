@@ -1,6 +1,7 @@
 package line
 
 import (
+	"cmp"
 	"path"
 	"regexp"
 	"slices"
@@ -24,6 +25,7 @@ type Ran struct {
 // branch, also for a ref that the guard cannot read, and Tags each tag. Unread is another word that the guard cannot read, "" for none.
 type Push struct {
 	Remote    string
+	Names     []string // the names that the refs get there
 	Refs      []string
 	All, Tags bool
 	Unread    string
@@ -31,7 +33,7 @@ type Push struct {
 
 // Pushed reads the command as a git push; false: it is none, or it sends nothing (--delete, --dry-run).
 func (r Ran) Pushed() (Push, bool) {
-	if path.Base(r.Args[0]) != "git" {
+	if program(r.Args[0]) != "git" {
 		return Push{}, false
 	}
 	sub, rest, configs := gitSub(r.Args[1:])
@@ -60,9 +62,14 @@ func (r Ran) Pushed() (Push, bool) {
 				return Push{}, false
 			}
 		case src == "" || strings.Contains(src, "*"): // the matching branches, or a pattern
-			p.All = true
+			tags := strings.HasPrefix(src, "refs/tags/") || strings.HasPrefix("refs/tags/", strings.TrimRight(src, "*")) && src != ""
+			p.Tags = p.Tags || tags
+			p.All = p.All || !strings.HasPrefix(src, "refs/tags/")
 		default:
 			p.Refs = append(p.Refs, src)
+			if name := cmp.Or(dst, src); isKnown(name) && name != "HEAD" {
+				p.Names = append(p.Names, strings.TrimPrefix(strings.TrimPrefix(name, "refs/heads/"), "refs/tags/"))
+			}
 		}
 	}
 	if len(plain) == 0 && !p.All && !c.has("tags") {
@@ -76,12 +83,12 @@ func (r Ran) Pushed() (Push, bool) {
 	}
 	for _, w := range append([]string{p.Remote}, configs...) {
 		if !isKnown(w) {
-			p.Unread = shown(w)
+			p.Unread = "a variable in the remote or in a setting" // the word can hold a token
 		}
 	}
 	for _, s := range configs { // the address that a setting of this call gives is not that of the remote
 		if k := strings.ToLower(s); strings.HasPrefix(k, "remote.") || strings.HasPrefix(k, "url.") {
-			p.Unread = "-c " + shown(s)
+			p.Unread = "a setting of an address (-c)"
 		}
 	}
 	return p, true
@@ -89,10 +96,13 @@ func (r Ran) Pushed() (Push, bool) {
 
 // Makes says whether the command makes a commit or moves a branch or a tag: what a push after it sends is not there yet.
 func (r Ran) Makes() bool {
-	if path.Base(r.Args[0]) != "git" {
+	if program(r.Args[0]) != "git" {
 		return false
 	}
 	sub, rest, _ := gitSub(r.Args[1:])
+	if sub == "branch" && slices.ContainsFunc(rest, func(w string) bool { return oneOf("-m -M --move", w) }) { // the commits stay
+		return false
+	}
 	return oneOf("commit am rebase commit-tree update-ref fast-import filter-branch", sub) || len(landed(sub, rest)) > 0 && sub != "push" && sub != "fetch" ||
 		sub == "tag" && gitWritesIn(r.Args)
 }
@@ -205,11 +215,43 @@ func hostOf(u string) string {
 	return strings.ToLower(at)
 }
 
+// program gives the name of the program of a word, with no folder and no .exe.
+func program(w string) string {
+	return strings.TrimSuffix(strings.ToLower(path.Base(strings.ReplaceAll(w, `\`, "/"))), ".exe")
+}
+
+// Creates says whether the command makes a repository on the host and pushes the history of the folder dir there (gh repo create
+// --push), with the branch that is checked out.
+func (r Ran) Creates() (dir, host string, ok bool) {
+	if len(r.Args) < 3 || program(r.Args[0]) != "gh" || r.Args[1] != "repo" || !oneOf("create new", r.Args[2]) {
+		return "", "", false
+	}
+	dir = "."
+	for i, w := range r.Args {
+		name, v, eq := strings.Cut(w, "=")
+		switch {
+		case name == "--push" && v != "false":
+			ok = true
+		case (name == "--source" || name == "-s") && eq:
+			dir = v
+		case (name == "--source" || name == "-s") && i+1 < len(r.Args):
+			dir = r.Args[i+1]
+		}
+	}
+	return dir, r.Host, ok
+}
+
+// flags gives the short and long options of a command of gh that take no value, though they take one in another.
+func flags(group, verb string) string {
+	return map[string]string{"pr create": "-d -f -w", "pr new": "-d -f -w", "pr review": "-c --comment -a -r", "pr merge": "-d -s -m -r", "pr close": "-d",
+		"issue create": "-w", "release create": "-d", "release new": "-d", "release edit": "-d", "gist create": "-w"}[group+" "+verb]
+}
+
 // Says gives the texts that the command sends, and the host that it names ("" for that of the repository). false: it is no
 // command of gh, of se-flow, or of curl and wget to GitHub that sends a text.
 func (r Ran) Says() (host string, texts []Said, ok bool) {
 	args := r.Args
-	if path.Base(args[0]) == "node" && len(args) > 2 && flowTool.MatchString(args[1]) {
+	if program(args[0]) == "node" && len(args) > 2 && flowTool.MatchString(args[1]) {
 		for _, w := range args[2:] { // a card's file, or a text: the guard reads the file when there is one
 			_, v, eq := strings.Cut(w, "=")
 			if !eq || !strings.HasPrefix(w, "--") {
@@ -219,10 +261,10 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 		}
 		return "", texts, true
 	}
-	if p := path.Base(args[0]); p == "curl" || p == "wget" {
+	if p := program(args[0]); p == "curl" || p == "wget" {
 		return posted(p, args[1:])
 	}
-	if path.Base(args[0]) != "gh" || len(args) < 2 {
+	if program(args[0]) != "gh" || len(args) < 2 {
 		return "", nil, false
 	}
 	host = r.Host
@@ -230,6 +272,7 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 	if !api && (len(args) < 3 || !writes(args[1], args[2])) {
 		return "", nil, false
 	}
+	words := 0
 	release := args[1] == "release"
 	if release && oneOf("create new upload", args[2]) {
 		texts = assets(args[3:])
@@ -237,9 +280,20 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 	for i := 2; i < len(args); i++ {
 		name, v, eq := strings.Cut(args[i], "=")
 		if !strings.HasPrefix(name, "-") {
-			if args[1] == "gist" && i > 2 { // each word is a file that it sends
-				texts = append(texts, Said{Name: "file", File: args[i]})
+			if args[1] == "gist" && i > 2 { // each word is a file that it sends, but the first of an edit, which names the gist
+				if words++; args[2] != "edit" || words > 1 {
+					texts = append(texts, Said{Name: "file", File: args[i]})
+				}
 			}
+			continue
+		}
+		if !api && oneOf(flags(args[1], args[2]), name) {
+			continue
+		}
+		if !api && len(name) > 2 && name[1] != '-' && oneOf(flags(args[1], args[2]), name[:2]) { // -db x is -d -b x
+			args = slices.Clone(args)
+			args[i] = "-" + args[i][2:]
+			i--
 			continue
 		}
 		if len(name) > 2 && name[1] != '-' { // -fbody=x, -Rowner/repo
@@ -253,6 +307,10 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			return v
 		}
 		switch {
+		case args[1] == "gist" && oneOf("-f --filename", name): // the name that standard input gets there
+			texts = append(texts, Said{Name: "the name of the file", Text: value()})
+		case args[1] == "gist" && oneOf("-a --add", name):
+			texts = append(texts, Said{Name: "file", File: value()})
 		case name == "--hostname":
 			host = value()
 		case name == "-R" || name == "--repo":
@@ -271,9 +329,12 @@ func (r Ran) Says() (host string, texts []Said, ok bool) {
 			}
 		case ghFiles()[name] != "" && (!api || name == "--input"):
 			texts = append(texts, Said{Name: ghFiles()[name], File: value()})
-		case ghTexts()[name] != "" && !api && !(release && name == "-d"): // -d makes the release a draft
+		case ghTexts()[name] != "" && !api:
 			texts = append(texts, Said{Name: ghTexts()[name], Text: value()})
 		}
+	}
+	if args[1] == "gist" && args[2] != "edit" && words == 0 {
+		texts = append(texts, Said{Name: "standard input", File: "-"})
 	}
 	return host, texts, true
 }

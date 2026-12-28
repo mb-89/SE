@@ -66,7 +66,7 @@ func Sentinel(port sio.HubPort, at func(cwd string) (sio.IO, func())) (*guard.El
 			},
 			Private: sync.OnceValues(func() (*private.List, error) { return learn.PrivateList(x) }), Repo: repo(x),
 			Lists: func() []string { return learn.PrivateLists(x) },
-			Flow: sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
+			Flow:  sync.OnceValue(func() bool { return state.Flow(x.VCS) })}, done
 	}), nil
 }
 

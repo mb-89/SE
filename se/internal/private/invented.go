@@ -28,10 +28,16 @@ var (
 	localNet = regexp.MustCompile(`\.(?:local|intranet|internal|private|corp|home|lan)$`)
 )
 
+// nobody matches the name of an address of an office, and of no person. madeUp matches a value that stands for one.
+var (
+	nobody = regexp.MustCompile(`(?i)^(?:abuse|admin|contact|hello|info|no-?reply|postmaster|security|support|webmaster)$`)
+	madeUp = regexp.MustCompile(`(?i)^(?:admin|change_?me|dummy|example|password|postgres|root|secret|test|xxx+)[0-9!]*$|^(?:your|my|some)[_-]|[_-]here$`)
+)
+
 // realEmail counts an address that a person can have.
 func realEmail(g []string, soft bool) bool {
 	local, domain := g[1], strings.ToLower(g[2])
-	if soft || len(local) == 1 || strings.HasPrefix(local, "-") || reserved.MatchString(domain) {
+	if soft || len(local) == 1 || nobody.MatchString(local) || strings.HasPrefix(local, "-") || reserved.MatchString(domain) {
 		return false
 	}
 	end, known := publicsuffix.PublicSuffix(domain)
@@ -88,7 +94,7 @@ const longToken = 20
 func realValue(group int) judge {
 	return func(g []string, soft bool) bool {
 		v := g[group]
-		if codePlace.MatchString(v) || codeCall.MatchString(v) || codeName.MatchString(v) {
+		if madeUp.MatchString(v) || codePlace.MatchString(v) || codeCall.MatchString(v) || codeName.MatchString(v) {
 			return false
 		}
 		if len(v) >= longToken {
@@ -96,6 +102,16 @@ func realValue(group int) judge {
 		}
 		return !soft
 	}
+}
+
+// realHeader is realValue for a field. A field that is called key alone, as in the cache of a build, holds a secret only when its value
+// is a long random one.
+func realHeader(g []string, soft bool) bool {
+	field := strings.ToLower(g[0])
+	if g[1] == "" && strings.HasPrefix(field, "key") && len(g[2]) < longToken {
+		return false
+	}
+	return realValue(2)(g, soft)
 }
 
 // random says whether the signs of s can be random: it holds enough different ones, it repeats no piece from its start to its

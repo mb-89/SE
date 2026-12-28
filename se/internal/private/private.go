@@ -170,6 +170,7 @@ func (l *List) scrub(text string, counts func(pattern, []string) bool) (string, 
 	var out strings.Builder
 	var hits []Hit
 	at := 0
+	line, from, runes, seen := 1, 0, 0, 0 // the line that holds the byte seen, its start, and the signs from there to seen
 	for _, s := range spans {
 		if s.start < at {
 			at = max(at, s.end) // overlaps a removed match
@@ -177,9 +178,13 @@ func (l *List) scrub(text string, counts func(pattern, []string) bool) (string, 
 		}
 		out.WriteString(text[at:s.start])
 		out.WriteString("<" + s.label + ">")
-		line := strings.Count(text[:s.start], "\n") + 1
-		col := len([]rune(text[strings.LastIndex(text[:s.start], "\n")+1:s.start])) + 1
-		hits = append(hits, Hit{Line: line, Column: col, Label: s.label})
+		between := text[seen:s.start] // each sign is read once: a line can be long and full of hits
+		if n := strings.Count(between, "\n"); n > 0 {
+			line, from, runes = line+n, seen+strings.LastIndex(between, "\n")+1, 0
+			between = text[from:s.start]
+		}
+		runes, seen = runes+utf8.RuneCountInString(between), s.start
+		hits = append(hits, Hit{Line: line, Column: runes + 1, Label: s.label})
 		at = s.end
 	}
 	out.WriteString(text[at:])

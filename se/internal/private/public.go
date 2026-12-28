@@ -14,8 +14,8 @@ func placeholderStarts() []string { return []string{"{", "%", "$", "*", "..."} }
 
 // genericUsers and genericMachines are the generic names a profile path or a UNC path may hold.
 func genericUsers() []string {
-	return []string{"all", "default", "example", "me", "name", "public", "runner", "shared", "user", "username", "you",
-		"yourname"}
+	return []string{"all", "app", "circleci", "codespace", "debian", "default", "ec2-user", "example", "gitpod", "jenkins", "linuxbrew",
+		"me", "name", "node", "public", "runner", "shared", "ubuntu", "user", "username", "vagrant", "vscode", "you", "yourname"}
 }
 
 func genericMachines() []string {
@@ -69,16 +69,20 @@ var (
 // goes: in a header, after a flag, an assignment, or in a URL.
 var (
 	tokenForm = regexp.MustCompile(`\b(?:gh[oprsu]_\w{10,}|github_pat_\w{10,}|glpat-[\w-]{10,}|xox[a-z]-[\w-]{10,}|npm_[A-Za-z0-9]{20,}|hf_[A-Za-z0-9]{20,}|` +
-		`(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*)`)
+		`(?:AKIA|ASIA)[A-Z0-9]{16}|AIza[\w-]{30,}|eyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*|[sr]k_live_\w{16,}|xapp-[\w-]{16,}|SG\.[\w-]{16,}\.[\w-]{16,}|GOCSPX-[\w-]{16,}|ya29\.[\w-]{20,}|dop_v1_\w{20,}|pypi-[\w-]{20,})`)
 	skToken    = regexp.MustCompile(`\bsk-[\w-]{16,}`)
-	keyBlock   = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----|[\s\S]*)`)
+	keyBlock   = regexp.MustCompile(`-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|[\s\S]*)`)
 	authHeader = regexp.MustCompile(`(?i)\bauthorization["']?\s*[:=]\s*["']?(?:(?:bearer|basic|token|digest)\s+)?(` + value + `{6,})`)
 	bearer     = regexp.MustCompile(`(?i)\bbearer\s+([\w.~+/=-]{12,})`)
-	keyHeader  = regexp.MustCompile(`(?i)(?:key|token|secret|password)["']?:\s*["']?(` + value + `{12,})`)
-	assigned   = regexp.MustCompile(`(?i)(?:password|passwd|secret|token|api[_-]?key|access[_-]?key)["']?=["']?([^\s"'&;|<\x60]{6,})`)
-	flagged    = regexp.MustCompile(`(?i)--?(?:password|passwd|token|secret|api-?key)\s+["']?([^\s"'<\x60-]` + value + `{5,})`)
-	urlLogin   = regexp.MustCompile(`://[^\s/:@"']*:([^\s/@"'<\x60]{3,})@`)
-	userLogin  = regexp.MustCompile(`(?:^|\s)(?:-u|--user)[\s=]+["']?[^\s:"']+:(` + value + `{4,})`)
+	keyHeader  = regexp.MustCompile(`(?i)([\w-]*)(?:key|token|secret|password)["']?:\s*["']?(` + value + `{12,})`)
+	// quoted is a value in quotes that code or data assigns, with blanks around the sign; bare is a long one with no quotes.
+	quoted    = regexp.MustCompile(`(?i)(?:pass|passwd|password|pwd|secret|token|api[_-]?key|access[_-]?key)["']?\s*(?::=|[:=])\s*["'](` + value + `{8,})["']`)
+	bare      = regexp.MustCompile(`(?i)(?:pass|passwd|password|pwd|secret|token|api[_-]?key|access[_-]?key)["']?\s*(?::=|=)\s*(` + value + `{20,})`)
+	worded    = regexp.MustCompile(`(?i)password["']?:\s+(` + value + `{8,})`)
+	assigned  = regexp.MustCompile(`(?i)(?:password|passwd|secret|token|api[_-]?key|access[_-]?key)["']?=["']?([^\s"'&;|<\x60]{6,})`)
+	flagged   = regexp.MustCompile(`(?i)--?(?:password|passwd|token|secret|api-?key)\s+["']?([^\s"'<\x60-]` + value + `{5,})`)
+	urlLogin  = regexp.MustCompile(`://[^\s/:@"']*:([^\s/@"'<\x60]{3,})@`)
+	userLogin = regexp.MustCompile(`(?:^|\s)(?:-u|--user)[\s=]+["']?[^\s:"']+:(` + value + `{4,})`)
 )
 
 // value is a sign of a secret's value. A back-tick ends it, and so does the label of what is gone already.
@@ -104,7 +108,10 @@ func publicPatterns() []pattern {
 		{label: LabelSecret, re: skToken, accept: withDigit(0), real: realKey},
 		{label: LabelSecret, re: authHeader, group: 1, accept: notPlaceholder(1, []string{"bearer", "basic", "digest"}), real: realValue(1)},
 		{label: LabelSecret, re: bearer, group: 1, accept: withDigit(1), real: realValue(1)},
-		{label: LabelSecret, re: keyHeader, group: 1, accept: withDigit(1), real: realValue(1)},
+		{label: LabelSecret, re: keyHeader, group: 2, accept: withDigit(2), real: realHeader},
+		{label: LabelSecret, re: quoted, group: 1, accept: withDigit(1), real: realValue(1)},
+		{label: LabelSecret, re: bare, group: 1, accept: withDigit(1), real: realValue(1)},
+		{label: LabelSecret, re: worded, group: 1, accept: withDigit(1), real: realValue(1)},
 		{label: LabelSecret, re: assigned, group: 1, accept: notPlaceholder(1, nil), real: realValue(1)},
 		{label: LabelSecret, re: flagged, before: letters(), group: 1, accept: notPlaceholder(1, nil), real: realValue(1)},
 		{label: LabelSecret, re: urlLogin, group: 1, accept: notPlaceholder(1, nil), real: realValue(1)},

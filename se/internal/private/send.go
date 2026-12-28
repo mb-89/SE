@@ -99,6 +99,7 @@ func (l *List) Send(address string, texts []Text) error {
 			} else if h.Line > 1 {
 				at = fmt.Sprintf("%s line %d", at, h.Line)
 			}
+			at, _ = l.scrub(at, func(pattern, []string) bool { return true }) // the name of a file can hold a find, too
 			hits = append(hits, fmt.Sprintf("%s column %d: %s", at, h.Column, h.Label))
 		}
 	}

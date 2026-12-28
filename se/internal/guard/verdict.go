@@ -461,7 +461,11 @@ func (e *Element) switches(chat string) (map[string]*msg.Settings, error) {
 // (" (warn)" or none), the tool and its arguments. The verdict does not wait on the log: a line the log refuses is
 // lost, and log/append marks the gap.
 func (e *Element) log(kind, rule, mark string, a *msg.Action) {
-	text := strings.Join(append([]string{rule + mark, a.Tool}, quietly(a.Args)...), " ")
+	args := quietly(a.Args)
+	if rule == private.RuleSend { // the call holds what must not go anywhere
+		args = nil
+	}
+	text := strings.Join(append([]string{rule + mark, a.Tool}, args...), " ")
 	_, _ = e.port.Call(LogName, &msg.Log{Session: e.session, Kind: kind, Text: text})
 }
 

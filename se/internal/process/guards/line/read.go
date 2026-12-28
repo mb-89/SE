@@ -249,7 +249,7 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			}
 		}
 		gitAt, moved := gitFolder(at, args)
-		if len(args) > 1 && oneOf("git gh node curl wget", path.Base(args[0])) {
+		if len(args) > 1 && oneOf("git gh node curl wget", program(args[0])) {
 			rd.Ran = append(rd.Ran, Ran{Args: args, Dir: gitAt, Astray: gitAt == unknownDir, Host: vars["GH_HOST"], Line: line})
 		}
 		if len(args) > 0 && path.Base(args[0]) == "git" {

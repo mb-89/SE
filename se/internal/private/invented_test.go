@@ -124,3 +124,31 @@ func TestEachKindOfSecretStops(t *testing.T) {
 		}
 	}
 }
+
+// The forms of an assignment in code and data, and the values that stand for a secret and are none.
+func TestAssignedSecretsStop(t *testing.T) {
+	const mixed = "q7Zt2LmXv9KcR4sWb1NyE8uHd3PfJ6Ga5TkQ"
+	for _, line := range []string{`password = "S3cr3tPassw0rd9x"`, `apiKey := "` + mixed + `"`, `API_KEY = '` + mixed + `'`, `const token = "` + mixed + `"`,
+		"aws_secret_access_key = " + mixed, `{"password": "hunter22"}`, "password: Hunter22xx", "DB_PASS=" + mixed, "sk_live_" + mixed, "xapp-" + "1-" + mixed,
+		"SG." + mixed[:22] + "." + mixed, "GOCSPX-" + mixed[:28], "ya29." + mixed, "dop_v1_" + mixed, "pypi-" + mixed,
+		"-----BEGIN PGP PRIVATE " + "KEY BLOCK-----\n" + mixed + mixed[:20] + "\n"} {
+		if !stops(Public(), "src/a.go", line) {
+			t.Errorf("%q goes out", line)
+		}
+	}
+	for _, line := range []string{"WORKDIR /home/node/app", "/home/ubuntu/x", "/home/vscode/y", "key: npm-cache-v2-node20", `"key": "chapter-12-section"`, "POSTGRES_PASSWORD=postgres",
+		"postgres://postgres:postgres@localhost:5432/db", "PASSWORD=changeme", "--token YOUR_TOKEN_HERE", "security@github.com", `password = os.Getenv("DB_PASSWORD_2")`, `token := readToken(path, 20)`} {
+		if stops(Public(), "src/a.go", line) {
+			t.Errorf("%q stops a send", line)
+		}
+	}
+}
+
+// A long line full of finds costs no more than its length.
+func TestManyFindsInOneLine(t *testing.T) {
+	text := strings.Repeat("a.b@corp.net,", 20000) + "\nx\n  j.roe@corp.net"
+	_, hits := Public().Scrub(text)
+	if last := hits[len(hits)-1]; len(hits) != 20001 || last.Line != 3 || last.Column != 3 || hits[2].Column != 27 {
+		t.Errorf("%d hits, the third %+v, the last %+v", len(hits), hits[2], last)
+	}
+}

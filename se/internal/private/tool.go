@@ -32,7 +32,7 @@ func SendsTexts(tool string, input json.RawMessage) bool {
 		return false
 	}
 	name := tool[strings.LastIndex(tool, "__")+2:]
-	if server == "flow" || strings.Contains(strings.ToLower(server), "github") {
+	if strings.Contains(strings.ToLower(server), "flow") || strings.Contains(strings.ToLower(server), "github") {
 		return !reads.MatchString(name)
 	}
 	if name == "delete_file" { // a server for other files has one too

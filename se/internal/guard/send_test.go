@@ -196,7 +196,7 @@ func TestCommitAndPushInOneLine(t *testing.T) {
 	refusedSend(t, "a folder", call(t, x, `cd "$(mktemp -d)" && git push origin work`), "git -C")
 	refusedSend(t, "an address of the call", call(t, x, "git -c remote.origin.pushurl=https://github.com/o/r push origin work"), "no setting of an address")
 	commit(t, tree, g, "big.md", strings.Repeat("a line of text\n", 80000), "big")
-	refusedSend(t, "a big push", call(t, x, "git push origin work"), "more than 1 MB", "se push")
+	refusedSend(t, "a big push", call(t, x, "git push origin work"), "more than 512 KB", "se push")
 
 	x, _, _ = sending(t, "/w/far.git", false)
 	if a := call(t, x, "git commit -qam more && git push origin work"); a.Kind != cli.Done {
@@ -306,6 +306,71 @@ func TestAnAgentWritesNoPrivateList(t *testing.T) {
 		refusedSend(t, fmt.Sprintf("SE project %v, the write tool", mark), a, "the person changes the list")
 		if a := call(t, x, "cat "+list); a.Kind != cli.Done {
 			t.Errorf("SE project %v, a read: %+v", mark, a)
+		}
+	}
+}
+
+// The finds of the second reader: a text goes out in each of these forms, and the sound ones of the same form pass. NAME is the
+// private word, or a sound one.
+func TestTheFormsThatAgentsUse(t *testing.T) {
+	x, tree, _ := sending(t, public, false)
+	_ = tree.Seed("secret.md", []byte("ask Jane Roe\n"))
+	_ = tree.Seed("body.md", []byte("fine\n"))
+	for _, line := range []string{
+		`gh pr review 3 --comment --body "NAME"`, `gh pr review 3 -c -b "NAME"`, `gh pr create -d --body "NAME" --title x`, `gh pr create -d -t "NAME" -b x`,
+		`gh pr create -db "NAME" -t x`, `gh pr merge 3 -s -d -b "NAME"`, `gh.exe issue comment 7 -b "NAME"`,
+		"gh issue comment 5 -F - <<'EOF'\nNAME\nEOF", `echo "NAME" | gh issue comment 5 -F -`, "cat <<'EOF' | gh issue comment 5 -F -\nNAME `code`\nEOF",
+		"cat > body.md <<'EOF'\nNAME, use `code` and $HOME\nEOF\ngh pr create --title x --body-file body.md",
+		"cat > new.md <<'EOF'\nNAME\nEOF\nnode .flow/flow.html push 7 new.md",
+		"gh pr create --title x --body \"$(cat <<'EOF'\nNAME: use `code` here, and $(date).\nEOF\n)\"",
+		`gh gist create -d "NAME" body.md`, `gh gist edit abc123 -a body.md -d "NAME"`,
+	} {
+		refusedSend(t, line, call(t, x, strings.ReplaceAll(line, "NAME", "Jane Roe")), "private-term")
+		if a := call(t, x, strings.ReplaceAll(line, "NAME", "a fault")); a.Kind != cli.Done {
+			t.Errorf("%s, with nothing private: %+v", line, a.Note)
+		}
+	}
+	for _, line := range []string{
+		"cat secret.md | gh issue comment 5 --body-file -", "gh issue comment 5 -F - < secret.md", "cat secret.md | gh api repos/o/r/issues --input -",
+		"cat secret.md | curl -d @- https://api.github.com/repos/o/r/issues", "cat secret.md | gh gist create -", "cat secret.md | gh gist create",
+		"cp secret.md body.md && gh pr create --title x --body-file body.md", "cat secret.md > body.md; gh pr create --title x --body-file body.md",
+		"cp secret.md new.md; node .flow/flow.html push 7 new.md", "gh pr create --title x --body \"$(cat <<EOF\n$TEXT\nEOF\n)\"",
+	} {
+		refusedSend(t, line, call(t, x, line), "the guard cannot read")
+	}
+	refusedSend(t, "PowerShell", Guard(t, x, sio.Event{Kind: "pre-tool", Name: "PowerShell", Cwd: "/w/proj", Chat: "c1", Args: `{"command":"gh issue create -t x -b \"Jane Roe\""}`}), "private-term")
+	refusedSend(t, "a server of se-flow", Guard(t, x, sio.Event{Kind: "pre-tool", Name: "mcp__plugin_x_flow__push", Cwd: "/w/proj", Chat: "c1", Args: `{"file":"secret.md"}`}), "private-term")
+}
+
+// F54.d: what a push takes along beside its commits: the history to a new repository, the tags of a pattern, and the names.
+func TestAPushTakesMoreThanItsBranch(t *testing.T) {
+	x, tree, g := sending(t, public, false)
+	refusedSend(t, "a new repository", call(t, x, "gh repo create o/new --public --source=. --push"), "README.md line 1")
+	commit(t, tree, g, "a.md", "fine\n", "Fix")
+	if err := g.Tag("v1", "for Jane Roe"); err != nil {
+		t.Fatal(err)
+	}
+	for _, line := range []string{"git push origin 'refs/tags/*'", "git push origin 'refs/*:refs/*'", "git push origin v1", "git push origin 'HEAD:refs/heads/for-Jane Roe'"} {
+		refusedSend(t, line, call(t, x, line), "private-term")
+	}
+	for _, line := range []string{"git push origin work", "git checkout -b feat && git push -u origin feat", "git branch -M feat && git push -u origin feat", "git switch -c feat && git push -u origin HEAD"} {
+		if a := call(t, x, line); a.Kind != cli.Done {
+			t.Errorf("%s: %+v; it sends nothing private", line, a.Note)
+		}
+	}
+}
+
+// A refusal tells no token of an address and no private word of a path.
+func TestARefusalTellsNothingPrivate(t *testing.T) {
+	const token = "ghp_" + "q7Zt2LmXv9KcR4sWb1NyE8uHd3PfJ6Ga5TkQ"
+	x, tree, g := sending(t, "https://x-access-token:"+token+"@github.com/o/r.git", false)
+	commit(t, tree, g, "clients/Jane Roe.md", "ask Jane Roe\n", "a client")
+	for _, line := range []string{`gh issue comment 7 --body "$TEXT"`, "git push origin work", "git -c url.https://u:" + token + "@github.com/.insteadOf=gh: push origin work",
+		"git push https://u:" + token + "@github.com/o/r work"} {
+		a := call(t, x, line)
+		refusedSend(t, line, a)
+		if strings.Contains(a.Note.Cause+a.Note.Remedy, token[:12]) {
+			t.Errorf("%s: the refusal tells the token: %+v", line, a.Note)
 		}
 	}
 }

@@ -54,7 +54,7 @@ func (r *Real) Outgoing(remote, ref string, most int, wanted func(string) bool) 
 		sent = append(sent, sio.Sent{Commit: sio.Commit{ID: "tag " + name, Author: f[1], Message: strings.TrimSpace(f[2])}})
 	}
 	// Each option undoes a setting of the person that changes what git writes. --cc shows of a merge what no parent has.
-	args := []string{"log", "--format=" + sentFormat, "-p", "--cc", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
+	args := []string{"log", "--text", "--format=" + sentFormat, "-p", "--cc", "-U0", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
 		"--src-prefix=a/", "--dst-prefix=b/", "--submodule=short"}
 	if len(known) > 0 {
 		args = append(args, "--not")
@@ -78,14 +78,19 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 	if err != nil {
 		return nil, nil, err
 	}
-	at := map[string][]string{}
+	at, from := map[string][]string{}, map[string]string{}
 	for _, l := range lines(out) {
 		name, address, _ := strings.Cut(l, "\t")
 		if address, ok := strings.CutSuffix(address, " (push)"); ok {
 			at[name] = append(at[name], address)
+		} else if address, ok := strings.CutSuffix(address, " (fetch)"); ok {
+			from[name] = address
 		}
 	}
 	if len(at[remote]) > 0 {
+		if !slices.Equal(at[remote], []string{from[remote]}) { // what the branches hold here is of another place
+			return at[remote], nil, nil
+		}
 		return at[remote], []string{remote}, nil
 	}
 	out, err = r.git("", "ls-remote", "--get-url", "--", remote)
@@ -104,7 +109,7 @@ func (r *Real) pushAddresses(remote string) (addresses, known []string, err erro
 // gitMost is git for an answer of at most so many bytes: more gives sio.ErrTooMuch, and git ends.
 func (r *Real) gitMost(most int, args ...string) (string, error) {
 	o := &capped{most: most}
-	out, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false"}, "", args...)
+	out, err := r.gitTo(o, nil, []string{"-c", "core.quotePath=false", "-c", "log.showRoot=true"}, "", args...)
 	if o.full {
 		return "", sio.ErrTooMuch
 	}
@@ -135,6 +140,9 @@ func sentOf(log string) []sio.Sent {
 			switch {
 			case strings.HasPrefix(l, "diff --"):
 				path, parents = "", 0
+				if _, b, ok := strings.Cut(l, " b/"); ok { // a new file with no line has no other head
+					s.Adds = append(s.Adds, sio.Added{Path: strings.TrimSuffix(b, `"`)})
+				}
 			case parents == 0 && strings.HasPrefix(l, "+++ "):
 				path = pathOf(l[len("+++ "):])
 			case parents == 0 || len(l) < parents || strings.HasPrefix(l, `\`):
@@ -151,9 +159,26 @@ func sentOf(log string) []sio.Sent {
 				next = line
 			}
 		}
+		s.Adds = slices.DeleteFunc(s.Adds, func(a sio.Added) bool { // the other lines of the file name it already
+			return a.Line == 0 && slices.ContainsFunc(s.Adds, func(b sio.Added) bool { return b.Line > 0 && b.Path == a.Path })
+		})
+		for i := range s.Adds {
+			s.Adds[i].Text = plain(s.Adds[i].Text)
+		}
 		out = append(out, s)
 	}
 	return out
+}
+
+// plain gives the words of a text of a file: those of UTF-16, as Windows writes it, and none of a file that is no text.
+func plain(s string) string {
+	switch n := strings.Count(s, "\x00"); {
+	case n == 0:
+		return s
+	case 5*n > 2*len(s):
+		return strings.ReplaceAll(s, "\x00", "")
+	}
+	return ""
 }
 
 // pathOf gives the path of a head line of a patch: b/a.md, or "b/a\tb.md" where the name has a sign that git escapes.

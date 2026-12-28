@@ -15,6 +15,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
+	"se/internal/private"
 	"se/internal/state"
 	"se/internal/templates"
 	"se/internal/testsel"
@@ -247,7 +248,7 @@ type target struct{ main, remote, far, base, from, into string }
 
 // publish pushes the commit id to the remote's dev branch, or answers why it is not there.
 func (to target) publish(x sio.IO, id string) *cli.Answer {
-	if no := kept(x, to.remote, id, "se push"); no != nil {
+	if no := kept(x, to.remote, id, "se push", private.Text{At: "the name of the branch", Body: to.main}); no != nil {
 		return no
 	}
 	cause, moved := publish(x.VCS, to.remote, to.main, id, to.far)
