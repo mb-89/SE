@@ -13,6 +13,7 @@ import (
 	"se/internal/process"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/golden"
+	wstate "se/internal/work/state"
 )
 
 // gateIssue is the text of the issue of a gate, whole: with fixes, a finding, two open points and a backlog.
@@ -33,7 +34,7 @@ func TestTheTextOfAGate(t *testing.T) {
 	write("ch5/gate-prep/p.md", "the chapter is handed over")
 	ends(t, x, "", "5.2", "committed")
 	const fix = "Fix: name the unit of the light"
-	report := "The review by kim.lee@corp.org.\n\n## Verify\n\n- each risk is in the register (RAID): yes, two risks\n- The light has a unit: no, it says 5\n\n## Rating\n\n- The light is late at dusk, impact L, difficulty L: say so in the text.\n\n" +
+	report := "The review by kim.lee@corp.org.\n\nIn short: a light at the door that a person sees at dusk (F1, F2.a), as `ch5/a/a.md` says.\n\n## Verify\n\n- each risk is in the register (RAID): yes, two risks\n- The light has a unit: no, it says 5\n\n## Rating\n\n- The light is late at dusk, impact L, difficulty L: say so in the text.\n\n" +
 		review("passed with fixes", "The colour of the case", "backlog", "Who pays the licence of the map?", "chapter 6")
 	write("ch5/gate/r.md", report+fix+"\n")
 	ends(t, x, "", "gate-5", "committed")
@@ -62,6 +63,38 @@ func TestTheTextOfAGate(t *testing.T) {
 	}
 	if bytes.Contains(got, []byte("corp.org")) {
 		t.Error("the text holds a mail address")
+	}
+	short, _, _ := strings.Cut(string(got), "\n\nOutcome:")
+	_, short, _ = strings.Cut(short, "## Result\n\n")
+	if n := len(strings.Fields(short)); n > 120 || codeForm.MatchString(short) || strings.Contains(short, "/") {
+		t.Errorf("the short text has %d words, at most 120, and no path: %s", n, short)
+	}
+}
+
+// serves: F61.d
+// The person reads a sentence of an agent without the IDs and paths that stand beside it, and each number in its right form.
+func TestTheWordsForThePerson(t *testing.T) {
+	for in, want := range map[string]string{
+		"The light is late (F4, ch5/a/a.md:3) at dusk":       "The light is late at dusk",
+		"see `ch1/vision/vision.md:12` and ch1/need/":        "see vision and need",
+		"the [register](../a/a.md) has two risks (one high)": "the register has two risks (one high)",
+		"gate-5 OP1: who pays":                               "who pays",
+		"yes and/or no, by https://a.org/b.html":             "yes and/or no, by https://a.org/b.html",
+		"Python 3.11 and 2.5 mm":                             "Python 3.11 and 2.5 mm",
+	} {
+		if got := forPerson(in); got != want {
+			t.Errorf("%q gives %q, want %q", in, got, want)
+		}
+	}
+	fixes := func(fs ...string) string { return fixesSay(wstate.Said{Fixes: fs}) }
+	for got, want := range map[string]string{
+		fixes("a. Done: x", "b. Done: y"):             "asked for 2 fixes. All are done, says the author.",
+		fixes("a. Not done: no time"):                 "asked for 1 fix. It is not done: no time.",
+		fixes("a. Not done: no time", "b", "Done: c"): "asked for 3 fixes. One of them is not done: no time.",
+	} {
+		if !strings.HasSuffix(got, want) {
+			t.Errorf("%q, want %q", got, want)
+		}
 	}
 }
 

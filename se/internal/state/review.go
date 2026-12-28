@@ -452,9 +452,12 @@ func NotInFixes(x sio.IO, model []Step, gate Step) ([]string, error) {
 			continue
 		}
 		_, es, err := changedSince(x, model, gate, c.ID)
-		var out []string
+		var out, owns []string
+		for _, s := range ChapterSteps(model, gate) {
+			owns = append(owns, s.Owns...)
+		}
 		for _, e := range es {
-			if !slices.Contains(out, e.ID) && !slices.ContainsFunc(now.Fixes, func(f string) bool { return wordIn(f, e.ID) }) {
+			if !slices.Contains(out, e.ID) && !slices.ContainsFunc(now.Fixes, func(f string) bool { return wordIn(f, e.ID) || placeOf(f, e.Path, owns) }) {
 				out = append(out, e.ID)
 			}
 		}
@@ -466,6 +469,19 @@ func NotInFixes(x sio.IO, model []Step, gate Step) ([]string, error) {
 // wordIn says whether the text names the ID or the file as a word: F1 is not in F12.
 func wordIn(text, name string) bool {
 	return regexp.MustCompile(`(?:^|[^\w/-])` + regexp.QuoteMeta(name) + `(?:[^\w/-]|$)`).MatchString(text)
+}
+
+// placeOf says whether the text names the file, or a folder that has it: ch1/vision/ names what is in it. A folder above the outputs of the steps,
+// which are owns, names none of them.
+func placeOf(text, file string, owns []string) bool {
+	for p := file; p != "" && wstate.OwnerOf(owns, p) != ""; {
+		if wordIn(text, p) || wordIn(text, strings.TrimSuffix(p, "/")) {
+			return true
+		}
+		i := strings.LastIndex(strings.TrimSuffix(p, "/"), "/")
+		p = p[:i+1]
+	}
+	return false
 }
 
 // placeIn says whether the text names a line of the file: ch3/reqs/r.md:3.

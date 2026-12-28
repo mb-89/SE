@@ -76,6 +76,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		}
 		if s.Gate && a.Kind == cli.Done {
 			if text, err := outputOf(x, s); err == nil {
+				if wstate.SaidIn(text).Short == "" {
+					a = a.Warn("the report of "+s.ID+" does not say to the person what the chapter says, so their text only says that it ends", "ask the reviewer for the line "+wstate.ShortSay+", then se "+s.ID)
+				}
 				if older, err := state.ReadOlder(x, s, text); err == nil && older {
 					a = a.Warn("the report of "+s.ID+" is on an older text: the chapter changed after the reviewer read it", "let a fresh reviewer read it: se "+s.ID+" gives the task; or go on, and the text for the person says so")
 				}

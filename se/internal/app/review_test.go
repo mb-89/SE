@@ -502,6 +502,14 @@ func TestTheIssueNamesWhatNoFixNames(t *testing.T) {
 	if text := string(b); err != nil || !strings.Contains(text, "| CH1 | F2 changed after the review, and no fix names it |") || strings.Contains(text, "F1 changed after") || strings.Contains(text, "ch3/notes") {
 		t.Errorf("the issue: %v\n%s", err, text)
 	}
+	for place, named := range map[string]bool{"the units in ch3/reqs/r.md": true, "the units in ch3/reqs/": true, "the units in ch3/reqs, all": true, "all of ch3/": false} {
+		write("ch3/gate/r.md", strings.ReplaceAll(fmt.Sprintf(review, ". Done: r.md:3", ". Not done: everybody works on it"), "F1 has no unit", place))
+		model, _ := state.Model(x.Files, x.VCS)
+		more, err := state.NotInFixes(x, model, gateStep(t, x, "gate-3"))
+		if err != nil || (len(more) == 0) != named {
+			t.Errorf("a fix of %s: %v, %v", place, more, err)
+		}
+	}
 }
 
 // serves: F61.d

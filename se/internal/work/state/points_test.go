@@ -20,19 +20,21 @@ func TestAPassingReviewSettlesItsPoints(t *testing.T) {
 	}
 	high := strings.Replace(point("#12"), "medium", "high", 1)
 	for what, c := range map[string]struct{ points, verdict, says string }{
-		"nowhere":            {point(""), "passed", "OP2 of ch6/gate/ has no place to go: name an issue, a later chapter or backlog"},
-		"nowhere, fixes":     {point(""), "passed with fixes", "OP2 of ch6/gate/ has no place to go"},
-		"the person":         {point("person"), "passed", "write a place of your own choice as its Disposition"},
-		"an issue":           {point("#12"), "passed", ""},
-		"a later chapter":    {point("chapter 7"), "passed", ""},
-		"nowhere, failed":    {point(""), "failed", ""},
-		"no level, failed":   {strings.Replace(point(""), "Criticality: medium. ", "", 1), "failed", "OP2 of ch6/gate/ does not say how much it matters"},
-		"a wrong place":      {point("later"), "passed", `goes to "later"`},
-		"high":               {high, "passed", "OP2 of ch6/gate/ is high: repair the chapter first"},
-		"high, fixes":        {high, "passed with fixes", "OP2 of ch6/gate/ is high"},
-		"high, failed":       {high, "failed", ""},
-		"none":               {"none\n", "passed", ""},
-		"neither of the two": {"All is well.\n", "passed", "does not say none"},
+		"nowhere":              {point(""), "passed", "OP2 of ch6/gate/ has no place to go: name an issue, a later chapter or backlog"},
+		"nowhere, fixes":       {point(""), "passed with fixes", "OP2 of ch6/gate/ has no place to go"},
+		"the person":           {point("person"), "passed", "write a place of your own choice as its Disposition"},
+		"to be repaired now":   {point("now"), "passed", "after the repair take the row out"},
+		"now, in a failed one": {point("now"), "failed", ""},
+		"an issue":             {point("#12"), "passed", ""},
+		"a later chapter":      {point("chapter 7"), "passed", ""},
+		"nowhere, failed":      {point(""), "failed", ""},
+		"no level, failed":     {strings.Replace(point(""), "Criticality: medium. ", "", 1), "failed", "OP2 of ch6/gate/ does not say how much it matters"},
+		"a wrong place":        {point("later"), "passed", `goes to "later"`},
+		"high":                 {high, "passed", "OP2 of ch6/gate/ is high: repair the chapter first"},
+		"high, fixes":          {high, "passed with fixes", "OP2 of ch6/gate/ is high"},
+		"high, failed":         {high, "failed", ""},
+		"none":                 {"none\n", "passed", ""},
+		"neither of the two":   {"All is well.\n", "passed", "does not say none"},
 	} {
 		f := files.NewFake(files.Rules{})
 		_ = f.Seed(in+"r.md", []byte("# Review\n\n## Open points\n\n"+c.points+"\n## Verdict\n\nVerdict: "+c.verdict+", by the reviewer\nFix: one\n"))

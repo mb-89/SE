@@ -20,17 +20,34 @@ import (
 
 // gateAsk is the question of a gate: its number, which begins with the chapter, so that no two gates of a project share one, and the mark
 // of the evidence.
-type gateAsk struct{ id, chapter, number, mark string }
+type gateAsk struct{ id, chapter, number, mark, where string }
 
 func askOf(s state.Step, evidence string) gateAsk {
 	h := fnv.New32a()
 	_, _ = h.Write([]byte(s.ID + "\n" + evidence))
-	return gateAsk{s.ID, chapterName(s), chapterOf(s) + strconv.Itoa(10+int(h.Sum32()%90)), fmt.Sprintf("%08x", h.Sum32())}
+	return gateAsk{s.ID, chapterName(s), chapterOf(s) + strconv.Itoa(10+int(h.Sum32()%90)), fmt.Sprintf("%08x", h.Sum32()), state.Places(s)}
 }
 
-// line is the end of the text for the chat.
+// line is the end of the text for the chat: where the rest is, with the mark of what the yes is for, and the yes.
 func (q gateAsk) line() string {
-	return fmt.Sprintf("To pass %s (text %s), type: yes %s. That is your yes to this text and to nothing else.", q.chapter, q.mark, q.number)
+	return fmt.Sprintf("All the rest is in %s (text %s).\n\nTo pass %s, type: yes %s", q.where, q.mark, q.chapter, q.number)
+}
+
+// typed is that end for a person whom SE cannot hear in the chat.
+func (q gateAsk) typed() string {
+	return fmt.Sprintf("All the rest is in %s.\n\nTo pass %s, open a terminal of your own in the folder of the project, type: se %s, and answer y", q.where, q.chapter, q.id)
+}
+
+// unheard says why SE cannot see what the person types in this chat; "" when it can.
+func unheard(x sio.IO) string {
+	chat := x.Harness.Caller(x.Env).Chat
+	if chat == "" {
+		return "SE does not know which chat this is"
+	}
+	if _, err := x.Harness.Transcript(chat); err != nil {
+		return "SE cannot read the record of this chat (" + err.Error() + ")"
+	}
+	return ""
 }
 
 var (
@@ -54,7 +71,7 @@ func chatYes(x sio.IO, opening string, q gateAsk) (ok bool, doubt string) {
 	}
 	entries, err := x.Harness.Transcript(chat)
 	if err != nil {
-		return false, "SE cannot read the record of this chat (" + err.Error() + "), so a yes in it is not seen"
+		return false, unheard(x)
 	}
 	asked, unasked, other := false, false, false
 	for _, m := range harness.Messages(entries, chat) {
@@ -62,7 +79,7 @@ func chatYes(x sio.IO, opening string, q gateAsk) (ok bool, doubt string) {
 		if m.Who == harness.Agent {
 			at := strings.Index(text, plain(opening))
 			switch {
-			case at >= 0 && strings.HasSuffix(text, plain(q.line())):
+			case at >= 0 && strings.HasSuffix(strings.TrimRight(text, " ."), plain(q.line())):
 				asked, other = true, false
 				if !ok {
 					doubt = ""
