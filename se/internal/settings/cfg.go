@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -153,7 +154,24 @@ func (o *Service) get(r *msg.Request) ([]msg.Message, error) {
 	if len(out) == 0 {
 		return nil, o.noKey(l.es, ss, query, nil)
 	}
+	if len(out) == 1 && out[0].Key == query && out[0].Source != FromProject && out[0].Source != FromSession {
+		s := *out[0]
+		s.Note, out = l.misplaced(query), []*msg.Settings{&s}
+	}
 	return messages(out), nil
+}
+
+// misplaced says of a setting at its default that a file has a value with its name that SE does not use, such as size: full in the
+// wrong place of se.yaml; "" for none.
+func (l layers) misplaced(key string) string {
+	name := regexp.MustCompile(`\b` + regexp.QuoteMeta(key[strings.LastIndex(key, ".")+1:]) + `\b`)
+	_, probs := l.effective()
+	for _, p := range probs {
+		if name.MatchString(p.Cause) {
+			return "a value that has no effect: " + p.Cause + "; remedy: " + p.Remedy
+		}
+	}
+	return ""
 }
 
 // agentsWhy stands for the reason of an agent's set until the person's words are found. No file gets it.

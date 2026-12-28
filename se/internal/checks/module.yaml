@@ -535,7 +535,7 @@ errors:
   - id: chk-079
     name: testsel.stopped
     description: The tests could not run, so nobody knows whether they pass.
-    remedy: make them run as the line says, or name your own test command with se config set tests.command
+    remedy: make them run as the line says, or name your own test command with se cfg set tests.command
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-080

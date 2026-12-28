@@ -27,7 +27,7 @@ What goes well:
 
 | # | Step | Command and what came back | Cause | What mends it | Stops or disturbs |
 | --- | --- | --- | --- | --- | --- |
-| 1 | before 1.0 | `se cfg set process.size full --project`: refused, "a reserved act of a person, and stdin is no terminal" (cli-009) | `process.size` is the person's | `provisional/warn-not-wall`. Today the person types it in a terminal and answers y, or writes `process.size: full` in `se.yaml` | **stops** |
+| 1 | before 1.0 | `se cfg set process.size full --project`: refused, "a reserved act of a person, and stdin is no terminal" (cli-009) | `process.size` is the person's | **Mended** by GUARD1 on this branch: an agent sets it, with its reason | **stops** |
 | 2 | each step | The start of a session says only "SE step context: step 2.0". A prompt "go on with the project" gets nothing. No command and no output. From chapter 4 on the "how" comes with it, still with no command | the answer of the hook at the start | **Mended** by WALK1 on this branch | **stops** an agent that does not know SE |
 | 3 | 1.0 | `se -h` lists no step: not `se 1.0`, not `se need`. `se help 1.0` and `se help kickoff` find nothing. Only the answer of the step before names the next command | the steps are commands that the list hides | **Mended** by WALK1 on this branch | disturbs |
 | 4 | each step | `se next` says "next: 1.1: out of date (no checkpoint yet)". It names neither the step nor its command nor its output; `se 1.1` does | the text of `se next` | **Mended** by WALK1 on this branch | disturbs |
@@ -39,7 +39,7 @@ What goes well:
 | 10 | 2.1 | a story that names `V9` is taken, though there is no V9. So is `UC9` in chapter 3 | the check asks for each name that exists, not for one that does not | **Mended** by WALK4 on this branch | disturbs |
 | 11 | 3.2 | a check with no example gives a warning, and the step ends. With "UC9" in the text not even that: the digit counts as an example | rule chk-001 | **Mended** by WALK4 on this branch | disturbs |
 | 12 | 1.8 after 1.7 | the answer says "write ch1/pr-faq-pressure-test/", though the text is there and only its input changed. `se 1.8` then names `se step done` | the text after a step | **Mended** by WALK4 on this branch | disturbs |
-| 13 | before 1.0 | a setting in the wrong place in `se.yaml` changes nothing. The only sign is `W 1`; `se cfg get` says "small (default)" with no word of it | cfg-001 is a warning in the status only | new, small: `se cfg get` says it too | disturbs |
+| 13 | before 1.0 | a setting in the wrong place in `se.yaml` changes nothing. The only sign is `W 1`; `se cfg get` says "small (default)" with no word of it | cfg-001 is a warning in the status only | **Mended** by WALK6 on this branch | disturbs |
 | 14 | 4.1 to 7.5 | An agent gets the "how" of a step (method, tools, why) at the start of a session, and with the person's next prompt after the step changed. An agent that goes through several steps in one turn gets it for the first one only. The answer of `se 4.0` shows the headings of 4.1 and no "how", and neither does `se 4.1` | `Guide.Context` in `se/internal/agent/guidance.go`: only a start and a prompt | **Mended** by WALK1 on this branch | **stops** good work in a long turn |
 | 15 | 4.1 | `se explain` says "loaded for this step: nothing for 4.1", right after the session start gave the whole "how". It also takes `4.1` as input and answers for 4.0 | the command `explain` | **Mended** by WALK1 on this branch | disturbs |
 | 16 | 6.5, 7.2 | "Test command: python3 -m unittest discover -s tests -t ." runs as `... -t`. 7.2 is refused, however right the code is | `commandIn` in `se/internal/work/state/holds.go` cuts dots off both ends | **Mended** by WALK2 on this branch | **stops** 7.2 |
@@ -50,9 +50,9 @@ What goes well:
 | 21 | release | in a clone that has only the branch `walk`: "cannot read main (main: not found); remedy: se release again". The remedy does not help | `release/merge.go` reads a local `main` | **Mended** by WALK3 on this branch | **stops** the release there |
 | 22 | gate-7 | the gate was passed while 7.1 was out of date | a gate asks only whether its own output is there | **Mended** by PS5.2 on this branch | no stop, and that is the fault |
 | 23 | 7.3 | each `F` needs a result, no `Q` does. The speed of `Q1` was never measured, and all is green | `holds.cue`, 7.3 names only `F` | the template worker | no stop, and that is the fault |
-| 24 | 7.2, 7.3 | `se 7.2` runs the tests, and `se check --trace` still says "F1 not run". `se test` then says "NO TEST RAN: no file changed" | the test run of a step keeps no result | new | disturbs |
+| 24 | 7.2, 7.3 | `se 7.2` runs the tests, and `se check --trace` still says "F1 not run". `se test` then says "NO TEST RAN: no file changed" | the test run of a step keeps no result | **Mended** by WALK5 on this branch | disturbs |
 | 25 | 7.1 | `se check --trace` says "W1: no requirement", though the package names F4 in 6.4 | not looked up: W1 stands in two files | **Mended** by WALK4 on this branch | disturbs |
-| 26 | push | the warning names `se config set ... --reason`; the command is `se cfg set ... --why` now | an old text | new, small | disturbs |
+| 26 | push | the warning names `se config set ... --reason`; the command is `se cfg set ... --why` now | an old text | **Mended** by WALK6 on this branch | disturbs |
 | 27 | 6.8 | once the tests really ran, Python left `tests/__pycache__`, and `se next` named 6.8 again. The wrong command of 16 had hidden this. A new project gets an ignore list for it, one with commits of its own does not | the changed files of a step count each file | **Mended** by WALK2 on this branch | **stops** 6.8 |
 ## Places that assume the default branch, or a remote with that name
 

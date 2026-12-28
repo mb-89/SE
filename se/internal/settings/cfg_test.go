@@ -168,6 +168,18 @@ func TestContractCfgRefusesNewer(t *testing.T) {
 	kit.Refused(t, err)
 }
 
+// A value in the wrong place of se.yaml changes nothing: who asks for the setting hears of it, with the way out.
+func TestGetTellsOfAValueInTheWrongPlace(t *testing.T) {
+	x, _ := serving(t, map[string]string{ProjectFile: "tests:\n  much:\n    quiet: 9\n"})
+	ss, err := x.ask("s-1", GetName, map[string]any{"query": "tests.quiet"})
+	if err != nil || len(ss) != 1 || !strings.Contains(ss[0].Note, "a value that has no effect: ") || !strings.Contains(ss[0].Note, "tests.much.quiet") {
+		t.Fatalf("%+v, %v; want a note on the value of se.yaml", ss, err)
+	}
+	if ss, err = x.ask("s-1", GetName, map[string]any{"query": "finding.level"}); err != nil || len(ss) != 1 || ss[0].Note != "" {
+		t.Errorf("another setting: %+v, %v; want no note", ss, err)
+	}
+}
+
 // F11.f: cfg get * shows a chat value and a project value, each with its source and who set it.
 func TestGetStarShowsScopeAndSetter(t *testing.T) {
 	x, _ := serving(t, map[string]string{ProjectFile: ""})
