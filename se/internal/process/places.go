@@ -22,7 +22,7 @@ const OutputsKey = "process.outputs"
 
 // records are the places in docs/ where SE keeps what it writes itself: no output of a step.
 func records() []string {
-	return []string{"docs/changes/", "docs/decisions/", "docs/manifest.md", "docs/raid.md", "docs/retros/", "docs/scripts/"}
+	return []string{"docs/changes/", "docs/decisions/", "docs/manifest.md", "docs/raid.md", "docs/retros/", "docs/scripts/", "raid/"}
 }
 
 // InstalledFor gives the installed process as the project of f and g has it, with its places for the outputs. A

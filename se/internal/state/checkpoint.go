@@ -459,6 +459,9 @@ func OnDefault(x sio.IO) (cause, fix string, ok bool) {
 // RaidPath is the RAID register: the steps ask for entries in it, so the step in which it changed commits it.
 const RaidPath = "docs/raid.md"
 
+// raidEntry is the file of an entry, in a register that has one for each.
+var raidEntry = regexp.MustCompile(`^raid/[A-Z]+[0-9]+\.md$`)
+
 // GateNotes is the folder of the notes that the preparation of a gate settles (PS5.3), one file per preparation.
 const GateNotes = "docs/gates/"
 
@@ -467,7 +470,7 @@ const GateNotes = "docs/gates/"
 // file outside the step's owned paths stays uncommitted, also one in a path an element owns (process/, .gitignore): it
 // may be the person's own file. The project settings file is never one: only se config commits it (C04).
 func elementOnly(model []Step, p string) bool {
-	if p != "AGENTS.md" && p != RaidPath && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
+	if p != "AGENTS.md" && p != RaidPath && !raidEntry.MatchString(p) && p != ".gitignore" && p != ".se/corrections.yaml" && p != manifestPath && !strings.HasPrefix(p, "docs/decisions/") &&
 		!strings.HasPrefix(p, GateNotes) && // the notes that the preparation of a gate settles (PS5.3)
 		!strings.HasPrefix(p, ".se/frozen/") && // the template versions of the documents (PS2.3)
 		!strings.HasPrefix(p, changesDir+"/") { // the change records of se change add (C34)

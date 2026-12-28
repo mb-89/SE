@@ -331,7 +331,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, "the name of each item of "+orThere(n.From, n.Also))
 	}
 	for _, r := range h.Register {
-		parts = append(parts, fmt.Sprintf("the ID of %s in %s, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, registerPath, r.Prefix))
+		parts = append(parts, fmt.Sprintf("the ID of %s in the RAID register, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, r.Prefix))
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "its content")

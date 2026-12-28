@@ -135,7 +135,7 @@ func TestCheckpointLeavesOtherFiles(t *testing.T) {
 		_ = tree.Seed(p, []byte("x\n"))
 	}
 	a := CommitStep(x, "kickoff")
-	if a.Kind != cli.Done || !strings.Contains(a.Result, "(6 files); left as they are: git commits cli/main.go, docs/my notes.md, process/notes.txt; "+
+	if a.Kind != cli.Done || !strings.Contains(a.Result, "(7 files); left as they are: git commits cli/main.go, docs/my notes.md, process/notes.txt; "+
 		"se 6.2 commits ch6/designs/a.md, ch6/designs/b.md") {
 		t.Fatalf("got %+v", a)
 	}
