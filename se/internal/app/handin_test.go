@@ -209,6 +209,65 @@ func overTheGate(t *testing.T, x sio.IO, write func(p, text string)) {
 	ends(t, x, "", "gate-5", "committed")
 }
 
+// serves: F61.d
+// A merge with GitHub's own button leaves no yes and no difference. SE says so and names no hand-in that the flow tool would refuse. After a
+// new preparation, for which its own checks are enough, the hand-in has a new name.
+func TestAMergeWithNoYesAsksAgain(t *testing.T) {
+	x, write := gates(t, nil, true)
+	g := x.VCS.(*vcs.Fake)
+	far := g.InitBare("https://github.com/o/r.git")
+	tip := func(ref string) string {
+		t.Helper()
+		id, err := g.Tip(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	far.Refs["main"] = tip("main")
+	overTheGate(t, x, write)
+	ends(t, x, "", "gate-5", ":work/gate-5, then new step .se/issues/gate-5.md")
+	byHand := func(branch, next string) {
+		t.Helper()
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, conflicts, err := g.Merge(branch, "Merge pull request #7", nil); err != nil || len(conflicts) > 0 {
+			t.Fatal(conflicts, err)
+		}
+		far.Refs["main"] = tip("main")
+		if err := g.CheckoutNew(next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n, branch := range []string{"work/5", "work/6"} {
+		byHand(branch, fmt.Sprintf("work/%d", 6+n))
+		code, out, errs := run(x, "", "gate-5")
+		if code != 0 || strings.Contains(out, "hand it in") || !strings.Contains(out, "origin/main has all of it already, with no yes on record") || !strings.Contains(errs, "end it with se 5.2") {
+			t.Errorf("after merge %d by hand: %d %q %q", n+1, code, out, errs)
+		}
+		write("ch5/gate-prep/p.md", fmt.Sprintf("handed over again: merge %d by hand gave no yes", n+1))
+		ends(t, x, "", "5.2", "no new review")
+		ends(t, x, "", "gate-5", fmt.Sprintf(":work/gate-5.%d, then new step", n+2))
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" {
+			t.Errorf("the gate is %q, %v", st.Gate["gate-5"], err)
+		}
+	}
+	blesses(t, x, "gate-5")
+}
+
+// serves: F61.d
+// With the remote out of reach the hand-in stands, and SE says that the name is a guess.
+func TestAHandInWithTheRemoteOutOfReach(t *testing.T) {
+	x, write := gates(t, nil, true)
+	g := x.VCS.(*vcs.Fake)
+	g.SetConfig("branch.main.remote", "origin")
+	overTheGate(t, x, write)
+	if code, out, errs := run(x, "", "gate-5"); code != 0 || !strings.Contains(out, "hand it in") || !strings.Contains(errs, "the remote was not reached") {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
+}
+
 // serves: F61.d, F53.d
 // A gate whose review failed comes to the person only when it is asked for as it is, and that passes nothing. Its text says that the
 // review failed. With their yes nothing is lost: a point with no place goes to the backlog. After a second failed review SE asks.

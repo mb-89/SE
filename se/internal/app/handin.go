@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"slices"
@@ -29,20 +30,85 @@ func ownTerminal(x sio.IO, t cli.Term) bool {
 // issuePath is the file with the text of the issue. It stays on this machine.
 func issuePath(id string) string { return ".se/issues/" + id + ".md" }
 
-// issueID gives the ID of the next issue of the gate: its name, and after a bless the name with a number, as gate-6.2. The flow
-// tool gives each ID, and each branch work/<ID>, to one issue only.
-func issueID(x sio.IO, gate string) (string, error) {
+// issueID gives the ID of the next issue of the gate s: its name, and a name with a number once that is used up, as gate-6.2. The flow tool
+// gives each ID, and each branch work/<ID>, to one issue only. A name is used up by a bless, and by each report of the gate that the default
+// branch has at ref ("" for none): its issue may have been merged by hand, with no yes. A gap in the numbers does no harm.
+func issueID(x sio.IO, s state.Step, ref string) (string, error) {
 	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if err != nil {
+		return "", err
+	}
 	blessed := map[string]bool{}
 	for _, c := range vc.Marks(cs) {
-		if b, ok := wstate.BlessIn(c); ok && c.Trailers.Get(vc.TrailerStep) == gate {
+		if b, ok := wstate.BlessIn(c); ok && c.Trailers.Get(vc.TrailerStep) == s.ID {
 			blessed[b.Issue] = true
 		}
 	}
-	if len(blessed) == 0 {
-		return gate, err
+	used := len(blessed)
+	if ref != "" {
+		if cs, _, err = x.VCS.Trailed(ref, vc.TrailerStep); err != nil {
+			return "", err
+		}
+		there := map[string]bool{}
+		for _, c := range vc.Marks(cs) {
+			if t := c.Trailers; t.Get(vc.TrailerStep) == s.ID {
+				there[t.Get(vc.TrailerInputs)+" "+t.Get(vc.TrailerOutput)] = true
+			}
+		}
+		if len(there) == 0 { // a squash by hand can lose the checkpoints, and has the report
+			files, err := x.VCS.Files(ref)
+			if err != nil {
+				return "", err
+			}
+			if slices.ContainsFunc(files, func(p string) bool { return wstate.OwnerOf(s.Owns, p) != "" }) {
+				there[""] = true
+			}
+		}
+		used = max(used, len(there))
 	}
-	return gate + "." + strconv.Itoa(len(blessed)+1), err
+	if used == 0 {
+		return s.ID, nil
+	}
+	return s.ID + "." + strconv.Itoa(used+1), nil
+}
+
+// onRemote gives the default branch as the remote has it now, "" where there is none; unseen says why the last known state counts.
+func onRemote(x sio.IO) (ref string, unseen error) {
+	def, remote, err := x.VCS.DefaultBranch()
+	if err != nil || remote == "" {
+		return "", nil
+	}
+	unseen = x.VCS.Fetch(remote, def)
+	if ref = remote + "/" + def; !known(x, ref) {
+		return "", unseen
+	}
+	return ref, unseen
+}
+
+func known(x sio.IO, ref string) bool { _, err := x.VCS.Tip(ref); return err == nil }
+
+// different says whether the work since ref changes a file there. After a merge by hand, or a rebase, each text is there already, and the
+// flow tool takes no such branch.
+func different(x sio.IO, ref string) (bool, error) {
+	cs, err := x.VCS.Log(ref + "..HEAD")
+	if err != nil {
+		return false, err
+	}
+	seen := map[string]bool{}
+	for _, c := range cs { // unbatched: the files of one branch, and the first that differs ends it
+		for _, p := range c.Files {
+			if seen[p] {
+				continue
+			}
+			seen[p] = true
+			mine, no := x.VCS.Show("HEAD", p)
+			there, none := x.VCS.Show(ref, p)
+			if (no == nil) != (none == nil) || !bytes.Equal(mine, there) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // handIn brings the gate s to the person: as an issue where one can carry their yes, else with the text for the chat and their yes in a
@@ -59,7 +125,17 @@ func handIn(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if none := wstate.NoIssue(x.Files, remotes); none != "" {
 		return blessHere(x, s, p, none, t)
 	}
-	id, err := issueID(x, s.ID)
+	ref, unseen := onRemote(x)
+	if ref != "" {
+		if new, err := different(x, ref); err != nil {
+			return cli.Fail(errid.VcGit, "cannot compare the branch with "+ref+" ("+err.Error()+")", "se "+s.ID+" again")
+		} else if !new {
+			prep := strings.Join(s.Inputs, ", ")
+			return cli.Result(s.ID+": ready for the person, and "+ref+" has all of it already, with no yes on record: a merge by hand gives none. The flow tool takes no branch without a difference.").
+				Warn("no issue can be handed in for "+s.ID+" now", "write into the gate preparation why it is handed in again, end it with se "+prep+", and run se "+s.ID+" again: SE's own checks are enough, and the issue gets a new name")
+		}
+	}
+	id, err := issueID(x, s, ref)
 	if err == nil {
 		err = x.Files.Write(issuePath(id), []byte(p.issue(id, s.ID, cmp.Or(s.Name, "The gate of the chapter"), x.Clock.Now())), process.ModuleName)
 	}
@@ -70,9 +146,13 @@ func handIn(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the branch ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + issuePath(id) + "\n" +
+	done := cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + issuePath(id) + "\n" +
 		"hand it in: git push origin " + branch + ":work/" + id + ", then new step " + issuePath(id) + " with the flow tool\n" +
 		toIssues(p.points) + "only their own press on Bless on that issue passes " + s.ID + ", and no yes that an agent writes down; it comes back with the merge of the branch; a send back is work on this branch")
+	if unseen != nil {
+		done = done.Warn("the remote was not reached ("+unseen.Error()+"), so the name "+id+" follows from what this clone knew before", "when the flow tool says that the name is used up, run se "+s.ID+" again with the remote in reach")
+	}
+	return done
 }
 
 // standsOn names the work that is done behind the gate, for the person who says no: nothing of it is undone. "" for none.
