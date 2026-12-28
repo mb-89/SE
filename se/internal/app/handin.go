@@ -40,10 +40,15 @@ func handIn(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if none := wstate.NoIssue(x.Files, remotes); none != "" {
 		return blessHere(x, s, p, none, t)
 	}
-	if err := x.Files.Write(issuePath(s.ID), []byte(p.issue(s.ID, s.ID, cmp.Or(s.Name, "The gate of the chapter"), x.Clock.Now())), process.ModuleName); err != nil {
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the process ("+err.Error()+")", "se "+s.ID+" again")
+	}
+	if err := x.Files.Write(issuePath(s.ID), []byte(p.issue(s.ID, afterOf(model, s), s.ID, cmp.Or(s.Name, "The gate of the chapter"), x.Clock.Now())), process.ModuleName); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write the text of the issue of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 	}
 	return cli.Result(s.ID + ": ready for the person, as an issue; its text is in " + issuePath(s.ID) + "\n" +
+		"take over the rows that the issue has under Versions, and add one\n" +
 		state.HandIn + "\n" +
 		"it is one issue: the issues of the steps of its chapter block it, the preparation last, and it blocks the first issue of the next chapter\n" +
 		"make no issue of the next chapter before it has passed: se " + s.ID + " then names them in their order\n" +
@@ -73,50 +78,74 @@ func nextIssues(x sio.IO, s state.Step, model []state.Step) (string, error) {
 		return "", err
 	}
 	var out, first []string
-	row := func(name string, after []string) {
-		if name += ", after nothing"; len(after) > 0 {
-			name = strings.TrimSuffix(name, "nothing") + `["` + strings.Join(after, `", "`) + `"]`
-		}
-		out = append(out, name)
-	}
 	if fixes := "fixes of " + s.ID; len(said.Fixes) > 0 {
 		if err := x.Files.Write(issuePath("fixes-"+s.ID), []byte(fixesIssue(fixes, said.Fixes, x.Clock.Now())), process.ModuleName); err != nil {
 			return "", err
 		}
-		row(fixes+", with its text in "+issuePath("fixes-"+s.ID), nil)
+		out = append(out, fixes+", with its text in "+issuePath("fixes-"+s.ID)+", after nothing")
 		first = []string{fixes}
 	}
 	i := slices.IndexFunc(model, func(m state.Step) bool { return m.ID == s.ID })
-	if j := slices.IndexFunc(model[i+1:], func(m state.Step) bool { return m.Gate }); j >= 0 {
-		next := model[i+1+j]
-		chapter := state.ChapterSteps(model, next)
-		var all []string
-		for _, m := range model {
-			prep := slices.Contains(next.Inputs, m.ID)
-			if !prep && !slices.ContainsFunc(chapter, func(c state.Step) bool { return c.ID == m.ID }) {
-				continue
-			}
-			after := slices.DeleteFunc(slices.Clone(m.Inputs), func(in string) bool { return !slices.Contains(all, in) })
-			if prep {
-				after = all
-			} else if len(after) == 0 {
-				after = first
-			}
-			row(m.Label(), after)
-			all = append(all, m.ID)
-		}
-		row(next.Label(), all)
-	}
+	out = append(out, issuesTo(model[i+1:], first)...)
 	if len(out) == 0 {
 		return "", nil
 	}
-	return "\nmake these issues now where they are missing, in this order, each with this in its line after:\n- " + strings.Join(out, "\n- "), nil
+	return makeThese + strings.Join(out, "\n- "), nil
 }
 
-// fixesIssue is the text of the issue with the listed fixes of a gate: a step of the flow tool that goes in by its green checks. No other issue
-// that SE writes says so, for the person asked for no second review of these alone.
+const makeThese = "\nmake these issues now where they are missing, in this order, each with this in its line after:\n- "
+
+// issuesTo names the issues of the steps up to the next gate of the model, in their order, each with what it waits for: the steps of its chapter that
+// it reads from, or first where it reads from none. The gate and its preparation wait for all before them. None without a gate.
+func issuesTo(model []state.Step, first []string) []string {
+	j := slices.IndexFunc(model, func(m state.Step) bool { return m.Gate })
+	if j < 0 {
+		return nil
+	}
+	var out, all []string
+	for _, m := range model[:j+1] {
+		if !m.Gate && !readsFrom(model, model[j], m.ID, map[string]bool{}) {
+			continue
+		}
+		after := slices.DeleteFunc(slices.Clone(m.Inputs), func(in string) bool { return !slices.Contains(all, in) })
+		if m.Gate || slices.Contains(model[j].Inputs, m.ID) {
+			after = all
+		} else if len(after) == 0 {
+			after = first
+		}
+		out = append(out, m.Label()+", after "+cmp.Or(listOf(after), "nothing"))
+		all = append(all, m.ID)
+	}
+	return out
+}
+
+// listOf gives the names as the flow tool reads a list: ["1.1", "1.2"]; "" for none.
+func listOf(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return `["` + strings.Join(names, `", "`) + `"]`
+}
+
+// afterOf gives the line after of the issue of the gate s: the steps that it waits for, as issuesTo names them.
+func afterOf(model []state.Step, s state.Step) string {
+	var all []string
+	for _, m := range model {
+		if m.Gate && m.ID != s.ID {
+			all = nil // the steps before another gate are of an earlier chapter
+		} else if !m.Gate && readsFrom(model, s, m.ID, map[string]bool{}) {
+			all = append(all, m.ID)
+		} else if m.ID == s.ID {
+			break
+		}
+	}
+	return listOf(all)
+}
+
+// fixesIssue is the text of the issue with the listed fixes of a gate: a step of the flow tool that an agent works alone and that goes in by its
+// green checks. No other issue that SE writes says so, for the person asked for no second review of these alone.
 func fixesIssue(name string, fixes []string, day time.Time) string {
-	return "---\ntemplate: step\nstep: " + name + "\nbless: no\nestimate_min: 5\n---\n# " + strings.ReplaceAll(name, " ", "-") + " The listed fixes of the gate\n\n- " +
+	return "---\ntemplate: step\nstep: " + name + "\nwith_person: false\nbless: no\nestimate_min: 5\n---\n# " + strings.ReplaceAll(name, " ", "-") + " The listed fixes of the gate\n\n- " +
 		strings.Join(fixes, "\n- ") + "\n\n## Versions\n\n| Version | Date | Event | By | What changed |\n| --- | --- | --- | --- | --- |\n| v1 | " +
 		day.Format("2006-01-02") + " | Card |  | the fixes that the reviewers list |\n"
 }

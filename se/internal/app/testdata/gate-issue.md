@@ -2,6 +2,7 @@
 template: step
 id: gate-5
 step: gate-5
+after: ["5.1", "5.2"]
 estimate_min: 15
 ---
 # gate-5 The gate of the chapter

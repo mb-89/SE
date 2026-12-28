@@ -113,6 +113,13 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
 	lines = append(lines, state.Way(x, s)...)
+	if s.ID == model[0].ID {
+		if remotes, err := x.VCS.Remotes(); err == nil && wstate.NoIssue(x.Files, remotes) == "" {
+			if rows := issuesTo(model, nil); len(rows) > 0 {
+				lines = append(lines, strings.TrimPrefix(makeThese, "\n")+strings.Join(rows, "\n- "))
+			}
+		}
+	}
 	if b := brief(x, s, len(waiting) > 0); b != "" { // it goes to the reviewer as it is, so it comes last
 		return cli.Result(strings.Join(lines, "\n") + b)
 	}
