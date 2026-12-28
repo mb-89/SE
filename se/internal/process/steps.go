@@ -143,6 +143,9 @@ func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 
 // installedGuidance resolves the installed process as the project of f and g has it, with the installed guidance.
 func installedGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
+	if outputsSet(f) == "" {
+		return InstalledGuidance(SizeOf(f, g))
+	}
 	m, fs := InstalledFor(f, g)
 	if hasError(fs) {
 		return &Resolution{}, fs
