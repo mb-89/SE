@@ -115,7 +115,7 @@
  {
   "id": "S3.u2.e4",
   "source": "stories/story-03-continue-a-project.md",
-  "text": "shell: se help gate # expect: no exact entry: lists the entries that match, one line each",
+  "text": "shell: se help review # expect: no exact entry: lists the entries that match, one line each",
   "serves": [
    "S3.r2"
   ],
@@ -126,13 +126,13 @@
    "story": "story-03-continue-a-project",
    "look": [
     {
-     "cmd": "se help gate"
+     "cmd": "se help review"
     }
    ]
   },
   "want": {
    "stdout_contains": [
-    "no exact help entry for \"gate\"",
+    "no exact help entry for \"review\"",
     "gate review (term): "
    ]
   },
