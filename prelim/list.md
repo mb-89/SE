@@ -119,3 +119,9 @@ Left, by weight:
 4. **Repaired there too: 6.7 asked three times for one order:** "Streams", "Each package" and "Order", and twice for the green points. With one package each says the same.
 5. **The timer has 28 lines of code, and 55 files with about 5030 words beside it.** Most of chapters 4 and 5 says that there is one part and nothing to choose. The rules of the canvas let only 4.1, the box, 5.2 and 5.4 go.
 6. **Gate 6 asks in its list for "the person blessed the plan"** as evidence with a link. A project without the flow tool has no place that shows it.
+
+### The fresh reader over chapters 4 to 7 (`prelim/readers/ch4-7-fresh.md`): what became of the points on 4 and 5
+
+Checked against the canvas and the code. M2, M3, M8, M9, M10 and L6 are true and repaired in the text on `provisional/walk-rest`; the glossary has no more numbers of SE's own requirements.
+
+- **L1 is true and left:** 4.2 and 4.3 name 5.3 as a customer, and 5.3 names neither as a supplier; 4.4 gives 5.5 the seams, and 5.5 does not read it. The canvas has it so in its own rows. It is question 11 in `prelim/canvas-questions/4-5.md`.

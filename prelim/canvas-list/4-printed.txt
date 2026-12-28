@@ -1,55 +1,53 @@
-What SE prints for each step of chapter 4, on provisional/canvas-4-5, with outputs of a test in place of a real project.
-
 $ se 4.0
 4.0 Kickoff: run (inputs ch3/gate/): write ch4/kickoff/, then se 4.0
   ch4/kickoff/ must have a heading "Goals": chapter 4, Candidates: the goals of the chapter, written down; its gate judges against them. The chapter: 4.1 Function structure: functions as transformations of typed flows, each serving an F requirement or enabling another function. The function DSM follows from the flows; its clusters are the rows of 4.4. 4.2 Decision criteria: the value propositions, filled up to 11 with rated requirement groups, ordered by pairwise comparison and weighted before any candidate exists. 4.3 Option search: the heavy research step. For each function cluster, the finders search for options: prior art and benchmarks, TRIZ, analogy, trimming (not doing it at all), heuristics, SCAMPER, probes. Each finder runs or is skipped with a named reason. 4.4 Morphological box: one row per function cluster, its options in the cells. It marks which options do not fit together. Each candidate is a consistent line through the box, chosen with judgment, with one card: how it works, its seams, what it leans on. Gate 4 approves the candidate set, never a winner. The Pugh matrix (5.1) evaluates it. The goals of this chapter: (Real alternatives: outside frameworks, and the option of not building a part, sit in the box beside our own designs); (No favourite built in: no function names a technology, and the criteria and weights stand before the first candidate); (Each candidate is judged on what the value propositions need, through the requirements); (Lean: options and candidates only at the grade of detail that shows feasibility). Read the guidance for the whole chapter first, each card with se help <its name>: 4.1: utility tree, function structure, clustering a structure, scoring a structure; 4.2: decision criterion, decision model, prioritization; 4.4: function structure, morphological analysis. For every chapter: step model; bootstrapping; glossary
-  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own
-  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
-  open, the person decides: which steps of the chapter run side by side: SE has them one after the other
-  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
+  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own. Until then it takes them
+  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin). Until then nobody asks for it
+  open, the person decides: which steps of the chapter run side by side: until then SE has them one after the other
+  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter. Until then it stops nobody
 The cards for 4.0:
 a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
 architecture content spine:
-**Architecture content spine** (SyA 01)
+**Architecture content spine**
 Context; functional partitioning with qualities; static partitioning with interfaces; allocation; element descriptions; decision rationales; governance rules.
 Use: the checklist for chapter 4.
 cynefin:
-**Cynefin** (SyA 12, 20)
+**Cynefin**
 Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
 Use: every kickoff.
 decision model:
-**Decision model** (SyA 01, 02)
+**Decision model**
 Collect criteria, keep the vital few (at most 11), weight them, make variants, rate, sum, discuss the top ones, select. Record it with the requirement it serves. Set-based: keep several good-enough concepts open until the facts arrive.
 Use: chapters 4, 5.
 detail before adding:
 **Detail before adding**
 Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
 dsm and dmm:
-**DSM and DMM** (SyA 01, 03)
+**DSM and DMM**
 DMM: functions and qualities against elements, for allocation. DSM: dependencies between elements; sequence it to find loops, cluster it to find modules. Later it measures conformance.
 Use: chapters 4, 7, 8.
 each chapter answers its own question:
 **Each chapter answers its own question**
 The vision says what and why; how belongs to design.
 frame:
-**FRAME** (SyA 02)
+**FRAME**
 Feasibility (does it work?), References (what exists?), Alternatives (always several), Models (what do we draw or simulate?), Elements (what are the parts?). Then rate and decide.
 Use: chapter 4.
 function tree and element tree:
-**Function tree, element tree** (SyA 01)
+**Function tree, element tree**
 Function tree: solution-neutral "verb noun" functions, what the system does. Element tree: parts and interfaces, what it is. High cohesion, low coupling, volatile apart from stable.
 Use: chapter 4.
 governance rules:
-**Governance rules** (SyA 01)
+**Governance rules**
 State the architecture's rules from day one, each with how it is enforced: by review, by a change board, or best by a tool. Without them the architecture drifts.
 Use: chapter 4.
 kickoff:
 **Every chapter starts with a kickoff**
 A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
 morphological analysis:
-**Morphological analysis** (SyA 01, 02)
+**Morphological analysis**
 A matrix of functions against options, filled from references first. One line through it is one solution variant.
 Use: chapter 4.
 no forward assertions:
@@ -72,7 +70,7 @@ traces point to what is consumed:
 **Traces point to what is consumed**
 A consumer names its sources; a source never names its consumers. So every change happens in one place.
 views and arc42:
-**Views and arc42** (SyA 21)
+**Views and arc42**
 Pick the fewest views the readers need (stakeholder/view matrix). arc42 has 12 sections, among them decisions, a quality tree, risks and debt. "Views are for communication, not backup."
 Use: chapters 4, 9.
 words and ids:
@@ -84,18 +82,20 @@ words and ids:
 
 $ se 4.1
 4.1 Function structure: run (inputs ch4/kickoff/, ch2/context/, ch2/use-cases/, ch3/functional-requirements/, ch3/quality-requirements/, ch3/assumptions-into-raid/): write ch4/function-structure/, then se 4.1
-  ch4/function-structure/ must have a heading "Function structure": functions, typed flows, stores: (this project's overall function with its boundary flows); (each flow with its id, name, kind, type and format, unit where it has one, producer and consumers); (each store, for state sits in stores); a heading "Function DSM": derived, never drawn by hand; a heading "Clusters": each cluster with its functions, one or two levels: (the share of ties inside groups); (modularity Q); (the types crossing groups); a heading "Gaps": missing or changed requirements; a heading "Renames count": functions that only restate one requirement; items "- FN1: ... In: ... Out: ... Serves: ...": each function: it turns an input flow into an output flow (verb plus noun), and names no technology; In: the input flow and its type; Out: the output flow and its type; Serves: the requirement that it serves, or the function that it enables; or a table with a row for each, its ID first and these as the columns; the name of each F<number> of ch3/functional-requirements/; or a line "Skipped: Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements. Here: ...", which says why that is so here
+  ch4/function-structure/ must have a heading "Function structure": functions, typed flows, stores: (this project's overall function with its boundary flows); (each flow with its id, name, kind, type and format, unit where it has one, producer and consumers); (each store, for state sits in stores); a heading "Function DSM": derived, never drawn by hand; a heading "Clusters": each cluster with its functions, one or two levels: (the share of ties inside groups); (modularity Q); (the types crossing groups); a heading "Gaps": missing or changed requirements; or none; a heading "Renames count": functions that only restate one requirement; or none; items "- FN1: ... In: ... Out: ... Serves: ...": each function: it turns an input flow into an output flow (verb plus noun), and names no technology; In: the input flow and its type; Out: the output flow and its type; Serves: the requirement that it serves, or the function that it enables; or a table with a row for each, its ID first and these as the columns; the name of each F<number> of ch3/functional-requirements/; or a line "Skipped: Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements. Here: ...", which says why that is so here
   the person decides: the clusters, which you confirm together with the step
+  the issue of 4.1 waits for them and never says bless: no; without the flow tell them what they decide, and wait
   open, the person decides: which kinds a flow can have: the step names an artifact and a signal, its card also a store and a control. Until then those of the step
-  ch4/function-structure/ must have items "- DR1: ... Owner: ... Version: ... Contract tests: ...": each design rule: a type that about a third of the functions or more write or read (none, when there is none); Owner: who owns it; Version: its version; Contract tests: the tests that hold it; or a table with a row for each, its ID first and these as the columns; or a line "Skipped: Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements. Here: ...", which says why that is so here
-  open, the person decides: where the design rules of chapter 4 stand, to which 5.6 also sends a requirement that binds every function. Until then here, as DR1, DR2 and so on
+  open, the person decides: by which tool the DSM and the clusters are derived, where the project has none. Until there is one, by hand
+  ch4/function-structure/ must have items "- DR1: ... Owner: ... Version: ... Contract tests: ...": each design rule: a type that about a third of the functions or more write or read, or a requirement that binds every function (none, when there is none); Owner: who owns it; none for a requirement; Version: its version; none for a requirement; Contract tests: the tests that hold it; none for a requirement, which has its own verification; or a table with a row for each, its ID first and these as the columns; or a line "Skipped: Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements. Here: ...", which says why that is so here
+  open, the person decides: where the design rules of chapter 4 stand, to which 5.6 also sends a requirement that binds every function, such as a limit of cost or time. Until then here, as DR1, DR2 and so on. A rule that 5.6 adds here puts out of date what reads 4.1, such as 4.3, 4.4 and 5.5: where one still holds, se step done says so
 How 4.1 is done:
 suppliers: Chapter 3: requirements; Chapter 2: context diagram, use cases; RAID register: assumptions; The person: answers
 inputs: F requirements: what the functions must do; IF requirements and the context: the boundary flows; Use cases: the order of the flows
 process: 1. Black box: this project's overall function with its boundary flows.; 2. Open the box: each function turns an input flow into an output flow (verb plus noun). Each flow has a type: an artifact or a signal, with its format. State sits in stores.; 3. Join the functions where an output's type matches an input's type.; 4. Derive the function DSM from the joins, by tool, and cluster it. Confirm or move each function. One or two levels.; 5. Close the flows: each flow has a producer and a consumer. Gaps go back to chapter 3.
 outputs: Function structure: functions, typed flows, stores; Function DSM (derived, never drawn by hand); Clusters; Gaps: missing or changed requirements; Renames count: functions that only restate one requirement
 customers: 4.3 Option search: options per cluster; 4.4 Morphological box: clusters as rows; flow types show which options fit together; 5.5 Element structure: crossing flows and shared stores become interfaces; Chapter 3: the gaps
-enablers: Method card: Function structure (Methods page); Tools: DSM derivation and clustering; Validators: flow closure, matching types, output differs from input, every F requirement has a function; The person, for the clusters
+enablers: Method card: Function structure; Tools: DSM derivation and clustering; Validators: flow closure, matching types, output differs from input, every F requirement has a function; The person, for the clusters
 why: Requirements say what a person gets, not what passes inside this project. Only the typed flows give the interfaces (5.5) and the clusters (4.4). The step also finds functions no requirement names, and gaps in the requirements.
 skip: Skip 4.1 when most functions only restate one requirement, every function has a requirement, flow closure finds no gap, and the system is likely one element. Then the box rows are the requirements.
 clustering a structure:
@@ -125,26 +125,28 @@ Modularity is change impact: a change to one element has minimal impact on the o
 Known bias: one agent writes the dependencies (hence 2).
 Use: 4.1 (proposing groups), 5.5, retro.
 utility tree:
-**Utility tree** (SyA 06, 08)
+**Utility tree**
 Utility → quality → facet → scenario. Rate each leaf for importance and risk (high, medium, low). High-high leaves drive the architecture and get tactics and tests.
 Use: 3.3, 4.1.
 
 
 $ se 4.2
 4.2 Decision criteria: run (inputs ch4/kickoff/, ch1/vision/, ch1/value-propositions/, ch1/top-risks/, ch3/functional-requirements/, ch3/quality-requirements/, ch3/assumptions-into-raid/): write ch4/decision-criteria/, then se 4.2
-  ch4/decision-criteria/ must have a heading "Order": The order, each place with its reason: (at most 11 criteria); a heading "Left out": Groups left out, with their ratings; a heading "Findings": Findings: cycles, unjudged pairs, a criterion that lost every pair; for each, a heading with its name: Criteria table: name, definition, how judged, source, requirement ids, ratings, weight; below it a line "Definition: ...": what it means for a candidate to be better here, in one sentence; a line "How judged: ...": what the marker looks at, before and after a measurement exists (a proxy is named as one); a line "Source: ...": the value proposition or requirement group it comes from; a line "Requirement ids: ...": the ids it holds; each requirement sits in one criterion only; a line "Ratings: ...": importance and difficulty, H, M or L, with the RAID entry they come from; none for a value proposition; a line "Weight: ...": the weight that its band gives, fixed before the first candidate; or a table with a row for each, its name first and these as the columns
+  ch4/decision-criteria/ must have a heading "Order": The order, each place with its reason: (at most 11 criteria); a heading "Left out": Groups left out, with their ratings; or none; a heading "Findings": Findings: cycles, unjudged pairs, a criterion that lost every pair; or none; for each, a heading with its name: Criteria table: name, definition, how judged, source, requirement ids, ratings, weight; below it a line "Definition: ...": what it means for a candidate to be better here, in one sentence; a line "How judged: ...": what the marker looks at, before and after a measurement exists (a proxy is named as one); a line "Source: ...": the value proposition or requirement group it comes from; a line "Requirement ids: ...": the ids it holds; each requirement sits in one criterion only; a line "Ratings: ...": importance and difficulty, H, M or L, with the RAID entry they come from; none for a value proposition; a line "Weight: ...": the weight that its band gives, fixed before the first candidate; or a table with a row for each, its name first and these as the columns
   the person decides: every judgment between two criteria: the agent proposes the order, with a reason per place
   the person decides: whether the function that rates the groups keeps its weights
+  the issue of 4.2 waits for them and never says bless: no; without the flow tell them what they decide, and wait
   open, the person decides: whether this step can ever be left out: it has no rule for it. Until then it is always done
   open, the person decides: who draws the two lines through the order that give the three bands. Until then the agent draws them, and you may move them
   open, the person decides: how the function works that rates the groups. Until then the scale of this step: H, M or L for importance and for difficulty
+  open, the person decides: by which tool the pairs are compared and the groups are rated, where the project has none. Until there is one, by hand
 How 4.2 is done:
 suppliers: Chapter 1: goal system, value propositions; Chapter 3: requirements; RAID register; The person: the judgments
 inputs: Value propositions with their measures: the seed; Requirements with their From trace: the groups; RAID register: impact and probability per source
 process: 1. Seed: each value proposition is one criterion, with the requirements that trace to it. The vision is the same for every candidate: no criterion.; 2. Fill up to 11: group the other requirements by their shared source (a risk, a dependency, a use case). A rating function gives each group its importance and difficulty, H/M/L, from data already collected (for a RAID source: its probability and impact). The person can change the function's weights. Take (H,H), then (H,M) and (M,H).; 3. Each criterion gets a definition and how it is judged.; 4. Order by pairwise judgments. The agent proposes, with a reason per place; the person decides.; 5. Weight: two lines through the order give three bands; the band gives the weight.; No requirement is scored alone: 5.6 checks the winner against every requirement.; All before any candidate exists.
 outputs: Criteria table: name, definition, how judged, source, requirement ids, ratings, weight; The order, each place with its reason; Groups left out, with their ratings; Findings: cycles, unjudged pairs, a criterion that lost every pair
 customers: 5.1 Pugh matrix: criteria and weights; 5.3 Combination search: what "better" means
-enablers: Method cards: Decision model, Prioritization (Methods page); Comparison tool: asks only the pairs not yet implied (10 to 26 questions for 11 criteria), computes the order, flags cycles; The person, for every judgment
+enablers: Method cards: Decision model, Prioritization; Comparison tool: asks only the pairs not yet implied (10 to 26 questions for 11 criteria), computes the order, flags cycles; The person, for every judgment
 why: Nobody can score every option on every requirement. The criteria are the few that tell candidates apart, fixed before any candidate exists, so nobody can tune them to make a favourite win. Requirements give no weights.
 decision criterion:
 **Template: decision criterion** (4.2, 5.1)
@@ -157,21 +159,22 @@ decision criterion:
 - Weight: fixed before the first candidate.
 A criterion without a definition or a way of judging is a finding.
 decision model:
-**Decision model** (SyA 01, 02)
+**Decision model**
 Collect criteria, keep the vital few (at most 11), weight them, make variants, rate, sum, discuss the top ones, select. Record it with the requirement it serves. Set-based: keep several good-enough concepts open until the facts arrive.
 Use: chapters 4, 5.
 prioritization:
-**Prioritization: PICK, Wiegers** (SyA 14, 12)
+**Prioritization: PICK, Wiegers**
 Size items XS to XL by comparison; place them on value against effort: proceed, investigate, consider, kill. For close calls, Wiegers rates benefit, penalty, cost and risk.
 Use: 3.2; RAID decisions.
 
 
 $ se 4.3
 4.3 Option search: run (inputs ch4/function-structure/, ch4/decision-criteria/, ch1/as-is/, ch3/functional-requirements/, ch3/quality-requirements/): write ch4/option-search/, then se 4.3
-  ch4/option-search/ must have a heading "Pruned options": each with its reason; a heading "Coverage": cluster × finder, with the count or the skip reason: (gate 4 asks that each cluster has options from prior art, and that trimming was tried, so a skip of these two does not pass there); a heading "Miss check": what a second searcher with a fresh context, no example list and the first list in hand found: what is new, and what the first search missed; items "- O1: ... Cluster: ... Source: ... In: ... Out: ... Evidence: ...": Option list per cluster: name, what it does, source, flow types in and out, evidence; Cluster: the cluster of 4.1 that it is an option for; Source: where it comes from, with its link and the date it was seen; In: its flow types in; none where it takes nothing in, as with not doing it at all; Out: its flow types out, or none; Evidence: shipped, shown, described, or only an idea; or a table with a row for each, its ID first and these as the columns; a line "Prior art: ...": for each cluster the count, or the reason why this finder was skipped; a line "TRIZ: ...": for each cluster the count, or the reason why this finder was skipped; a line "Analogy: ...": for each cluster the count, or the reason why this finder was skipped; a line "Trimming: ...": for each cluster the count, or the reason why this finder was skipped; a line "Heuristics: ...": for each cluster the count, or the reason why this finder was skipped; a line "SCAMPER: ...": for each cluster the count, or the reason why this finder was skipped; a line "Probe: ...": for each cluster the count, or the reason why this finder was skipped; the search for a cluster can go with a line "Skipped: Skip the search for a cluster with one obvious option that meets every requirement, when nobody proposes a second. It enters every candidate as a fixed block. Here: ...", which says why that is so here
+  ch4/option-search/ must have a heading "Pruned options": each with its reason; or none; a heading "Coverage": cluster × finder, with the count or the skip reason: (gate 4 asks that each cluster has options from prior art, and that trimming was tried); a heading "Miss check": what a second searcher with a fresh context, no example list and the first list in hand found: what is new, and what the first search missed, with a line "Fresh context: yes, <what it got>": a subagent did it, that got only the clusters of 4.1, the criteria of 4.2 and the first list of options, with no example list; items "- O1: ... Cluster: ... Source: ... In: ... Out: ... Evidence: ...": Option list per cluster: name, what it does, source, flow types in and out, evidence; Cluster: the cluster of 4.1 that it is an option for; Source: where it comes from, with its link and the date it was seen; In: its flow types in; none where it takes nothing in, as with not doing it at all; Out: its flow types out, or none; Evidence: shipped, shown, described, or only an idea; or a table with a row for each, its ID first and these as the columns; a line "Prior art: ...": for each cluster the count, or the reason why this finder was skipped; a line "TRIZ: ...": for each cluster the count, or the reason why this finder was skipped; a line "Analogy: ...": for each cluster the count, or the reason why this finder was skipped; a line "Trimming: ...": for each cluster the count, or the reason why this finder was skipped; a line "Heuristics: ...": for each cluster the count, or the reason why this finder was skipped; a line "SCAMPER: ...": for each cluster the count, or the reason why this finder was skipped; a line "Probe: ...": for each cluster the count, or the reason why this finder was skipped; the search for a cluster can go with a line "Skipped: Skip the search for a cluster with one obvious option that meets every requirement, when nobody proposes a second. It enters every candidate as a fixed block. Here: ...", which says why that is so here
   open, the person decides: whether the result of the miss check is written down. Until then it is
   open, the person decides: what the cards for the seven finders say: the step names them, and nobody has given them. Until then its own lines are all there is
   open, the person decides: what the knock-outs of 4.2 are, which the step names among its suppliers: 4.2 gives none. Until then a requirement prunes an option
+  open, the person decides: whether gate 4 takes a cluster whose search was let go by the rule of this step, for its list asks for options from prior art and for trimming in each cluster. Until then it does: the cluster stands in the coverage with the rule and the reason
 How 4.3 is done:
 suppliers: 4.1: clusters and typed flows; 4.2: criteria and knock-outs; The outside world: papers, products, open repositories, catalogs; The person: options they know
 inputs: Clusters with their flow types: what an option must take in and give out; Criteria: what makes an option worth a cell; Requirements: what prunes an option; What exists today: the baseline and its parts
@@ -185,8 +188,10 @@ skip: Skip the search for a cluster with one obvious option that meets every req
 
 $ se 4.4
 4.4 Morphological box: run (inputs ch4/function-structure/, ch4/option-search/, ch1/as-is/, ch3/functional-requirements/, ch3/quality-requirements/): write ch4/morphological-box/, then se 4.4
-  ch4/morphological-box/ must have a heading "The box": rows, options, fixed blocks: (the clusters of 4.1 as rows); (the options of 4.3 as cells); (a cluster with one option is a fixed block, not a row); a heading "Excluded pairs": each with its reason (tool or person): (the cross-consistency check: each pair of rows that exchange a flow); (each condition under which a pair fits); a heading "Unused options": Options no line uses; a heading "New RAID assumptions": each by its ID in the RAID register, or that there is none; items "- CD1: ... Line: ... How it works: ... Seams: ... Leans on: ... Doubts: ...": Candidates: each a line through the box, with how it works, its seams, what it leans on and its feasibility doubts; Line: its option in each row; what exists today is one line; How it works: how it works as a whole; Seams: the seams between its options; Leans on: what it leans on; Doubts: its feasibility doubts: an option that is only described or an idea, a seam that was never built; or a table with a row for each, its ID first and these as the columns; the ID of each new assumption in docs/raid.md, such as A1; se raid add makes the entry, with its probability, its impact and where it comes from (none, when there is none); the box can go with a line "Skipped: No box when only one row has more than one option: the options of that row are the candidates, each with the fixed blocks. Here: ...", which says why that is so here
+  ch4/morphological-box/ must have a heading "The box": rows, options, fixed blocks: (the clusters of 4.1 as rows); (the options of 4.3 as cells); (a cluster with one option is a fixed block, not a row); a heading "Excluded pairs": each with its reason (tool or person): (the cross-consistency check: each pair of rows that exchange a flow); (each condition under which a pair fits); or none; a heading "Unused options": Options no line uses; or none; a heading "New RAID assumptions": each by its ID in the RAID register; or none; items "- CD1: ... Line: ... How it works: ... Seams: ... Leans on: ... Doubts: ...": Candidates: each a line through the box, with how it works, its seams, what it leans on and its feasibility doubts; Line: its option in each row; what exists today is one line; How it works: how it works as a whole; Seams: the seams between its options; or none; Leans on: what it leans on; Doubts: its feasibility doubts: an option that is only described or an idea, a seam that was never built; or none; or a table with a row for each, its ID first and these as the columns; the ID of each new assumption in docs/raid.md, such as A1; se raid add makes the entry, with its probability, its impact and where it comes from (none, when there is none); the box can go with a line "Skipped: No box when only one row has more than one option: the options of that row are the candidates, each with the fixed blocks. Here: ...", which says why that is so here
   the person decides: the fits that the types cannot decide, and the lines through the box
+  the issue of 4.4 waits for them and never says bless: no; without the flow tell them what they decide, and wait
+  open, the person decides: by which tool the fits are checked, where the project has none. Until there is one, by hand
 How 4.4 is done:
 suppliers: 4.1: clusters, flows, function DSM; 4.3: options with their flow types; Chapter 3: requirements; What exists today; The person: fit judgments
 inputs: Clusters: the rows; Options: the cells; Flows between clusters: which rows must fit; Flow types of each option: in and out; The baseline as a line
@@ -202,7 +207,7 @@ A function turns an input flow into an output flow: verb plus noun, and the outp
 A flow record: id, name, kind (artifact, signal, store, control), type, unit where it has one, producer, consumers. Checks: no untyped flow; types match at each join; levels balance.
 The function DSM (also the N² chart) is derived from the joins, never drawn. Clustering it gives the clusters, one or two levels. With the allocation (a DMM), the element DSM follows: DSM(elements) = DMMᵀ · DSM(functions) · DMM. A flow between two box rows also marks which options fit together: a type mismatch rules the pair out. Use: 4.1, 4.4, 5.5.
 morphological analysis:
-**Morphological analysis** (SyA 01, 02)
+**Morphological analysis**
 A matrix of functions against options, filled from references first. One line through it is one solution variant.
 Use: chapter 4.
 
@@ -284,6 +289,8 @@ the review of a late change:
 A later iteration reviews only what changed since the last passed gate, and what that change touches. A change that touches no requirement, interface, budget or decision needs the tools only. A change that overturns the gate's decision needs a full review.
 gate 4:
 Gate 4 approves the candidate set, never a winner. The Pugh matrix (5.1) evaluates it.
+
+How SE takes it: a cluster whose search was let go by the rule of 4.3 passes with that rule and its reason, until the person says otherwise.
 open, the person decides: how many reviewers a gate has: one for round 1 and one for the rounds after it, or one for each round. Until then it is the first
 open, the person decides: who sees that the listed fixes were made. Until then they are one ordinary issue, and the next chapter waits for it
 open, the person decides: who writes the short text that you read. Until then a reviewer writes its first sentence, and SE the rest
@@ -303,6 +310,8 @@ Fill: the explanation, and each finding with where. Work that cannot be understo
 
 gate 4
 Gate 4 approves the candidate set, never a winner. The Pugh matrix (5.1) evaluates it.
+
+How SE takes it: a cluster whose search was let go by the rule of 4.3 passes with that rule and its reason, until the person says otherwise.
 
 SE takes the report only with all of this:
 - a heading "Understandable and in form": the explanation, and each finding with where
@@ -365,6 +374,8 @@ The person gives the verdict. The report gives none.
 
 gate 4
 Gate 4 approves the candidate set, never a winner. The Pugh matrix (5.1) evaluates it.
+
+How SE takes it: a cluster whose search was let go by the rule of 4.3 passes with that rule and its reason, until the person says otherwise.
 
 SE takes the report only with all of this:
 - a heading "Verify: built it right": one line per criterion, with its verdict, for each of these: (every step above has its outputs); (each function serves a requirement or enables another function, each F requirement has a function, and no function names a technology); (each flow is typed, has a producer and a consumer, and joins matching types); (each criterion traces to a value proposition or a requirement group, with its weight fixed before the candidates); (each cluster has options from prior art, and trimming was tried); (each excluded pair in the box has a reason, and each candidate is a consistent line through it); (the set has two or more candidates, or says why not)
