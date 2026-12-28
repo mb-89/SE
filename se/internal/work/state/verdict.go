@@ -269,6 +269,11 @@ func (st *States) ask(steps []Step, marks []sio.Commit, ids map[string]string, d
 		st.HandIn = append(st.HandIn, s.ID)
 		st.Waits[s.ID] = WaitsForWord
 	}
+	at := map[string]int{} // in the order of the process, so that the earliest question comes first
+	for i, s := range steps {
+		at[s.ID] = i
+	}
+	slices.SortStableFunc(st.HandIn, func(a, b string) int { return at[a] - at[b] })
 }
 
 // WaitsForWord is what a step waits for in which the person decides.
