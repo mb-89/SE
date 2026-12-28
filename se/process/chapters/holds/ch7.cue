@@ -15,7 +15,7 @@ uses: {
 			{name: "Checks", says: "every mechanical check that ran before anyone reviews"},
 		]}
 		names:  [{prefix: "W", from: "ch6/work-plan/", one: true, done: "ch7/output-and-merge/", last: "ch7/when-stuck/#Parked packages"}]
-		person: ["the design input of each package that touches the product: bless it on the work item page. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan"]
+		person: ["the design input of each package that touches the product: bless it. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan"]
 		open: ["Until you say something else, the tests are only named here, each with what it proves, and written first in the build, where they are red. Do they have to be there before the bless?"]
 	}]
 	"7.2": holds: [{
