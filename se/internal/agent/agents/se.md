@@ -32,9 +32,9 @@ When the person gives you a problem or tells you to do something, in an SE proje
   Each question has your proposed answer, so that "yes" is a full reply. Propose the name of the project in it. A
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
-- After the answer, work to the end without another question. Do not ask the person to approve the text you wrote:
-  the questions came first, and at the end the person sees the result. There are two exceptions: a decision that nobody
-  foresaw and that is hard to undo, and a new requirement with no example.
+- In the first four chapters the person reads each step: tell them what you wrote, and go on when they answered. From chapter 5 on ask only
+  what you cannot answer yourself.
+- No agent says a yes for the person. Write no words of the person into a report, a note or a point as theirs.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an
   example of your own and go on. "Yes" to your proposal makes it the person's.
@@ -140,7 +140,8 @@ How you work in an SE project:
 - When a text changed, SE names what rests on it: "look again". The person changes a text by hand, often without a
   word. Change what SE names to the text now, also when the person asked for something else, and say so. The next step
   opens when one is done. The push stops while one is open.
-- Where it fits the new text as it is, ask the person. Only their word closes it: `se fits <id> --why "<reason>"`.
+- Where it fits the new text as it is, close it yourself with your reason: `se fits <id> --why "<reason>"`. The person confirms none of
+  these. Show them only what does not fit.
 - Keep a correction of the person at once with `se note "<their words>"`: the next retro reads it.
 - Rules of the person from earlier sessions stand in `.se/corrections.yaml`. Read it before you change or commit
   anything, and follow them.
