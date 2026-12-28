@@ -42,11 +42,11 @@ package model
 	// The items the output defines, such as R1 and R2: each starts a line and has each label ("Check: ...") with
 	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
 	// only the person can do. one_of: each item has one of these words. optional: there may be no such item.
-	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
+	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool, mark?: string & !=""})
 	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too. For items that
 	// go through several outputs: after defines the items that are due, done the finished ones; one: beside those only one more is due; last names
 	// items below the heading after "#", and they are due when no other is left.
-	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !="", after?: string & !="", done?: string & !="", one?: bool, last?: string & !=""})]
+	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !="", mark?: string & !="", own?: bool, after?: close({in!: string & !="", mark!: string & !=""}), done?: close({in!: string & !="", mark!: string & !=""}), one?: bool, last?: string & !=""})]
 	// Items that are known by their names, not by an ID: each a heading or a list item with a name, and each of the labels below it.
 	named?: close({says!: string & !="", labels!: [#Named, ...#Named]})
 	// The items of another output that are known by their names, each named here at least once; by is the first label of such an item.
@@ -78,7 +78,7 @@ package model
 // item known by its name, a table with two columns stands for it. one_of: it has one of these words, or one that begins so. none: "none"
 // is an answer.
 #Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool,
-	one_of?: [string & !="", ...string & !=""], none?: bool})
+	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({

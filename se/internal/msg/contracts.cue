@@ -199,6 +199,7 @@ package msg
 	table?: bool // in an item known by its name, a table with two columns stands for it
 	one_of?: [...#Text] @go(OneOf,type=[]string) // it has one of these words, or one that begins so
 	none?: bool // "none" is an answer
+	commit?: bool // it names a commit that Git has
 }
 
 #HoldTable: {
@@ -225,6 +226,7 @@ package msg
 	results?: bool                          // each item has "Result: pass"; "Result: fail" stops the step
 	one_of?:   [...#Text] @go(OneOf,type=[]string) // each item has one of these words
 	optional?: bool                         // there may be no such item
+	mark?:     #Text      @go(,type=string)  // the label that makes a line with an ID an item: another line that begins with the ID is a mention
 }
 
 #HoldEntry: {
@@ -234,13 +236,20 @@ package msg
 	none?: bool // a line "none" says that there is none
 }
 
+#HoldOut: {
+	in:   #Text @go(,type=string)
+	mark: #Text @go(,type=string) // the mark of its items
+}
+
 #HoldRef: {
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	from:   #Text        @go(,type=string)
 	also?:  #Text        @go(,type=string) // another output that may name it instead
-	// Items that go through several outputs one after the other: each output defines the item, and a mention of it counts for nothing.
-	after?: #Text        @go(,type=string) // only the items that this output defines are due
-	done?:  #Text        @go(,type=string) // the output that defines the items that are finished
+	mark?:  #Text        @go(,type=string) // the mark of the items of from (#HoldItems): another line that begins with an ID is a mention
+	own?:   bool // the output has an item of its own for each, and a word about it is none
+	// Items that go through several outputs one after the other.
+	after?: #HoldOut     @go(,type=*HoldOut) // only the items that this output has are due
+	done?:  #HoldOut     @go(,type=*HoldOut) // the output that has the items that are finished
 	one?:   bool // beside the finished items only one more is due
 	last?:  #Text        @go(,type=string) // the items that this output names below the heading after "#" are set aside: due when no other is left
 }

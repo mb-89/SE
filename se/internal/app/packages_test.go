@@ -10,15 +10,15 @@ import (
 
 // byPackage is a process that goes through the packages of its plan, as chapter 7 does.
 const byPackage = `package model
-_go: {prefix: "W", from: "ch6/plan/", done: "ch7/merge/", last: "ch7/stuck/#Parked"}
+_go: {prefix: "W", from: "ch6/plan/", mark: "Stream", own: true, done: {in: "ch7/merge/", mark: "Merge"}, last: "ch7/stuck/#Parked"}
 uses: {
 	"6.7": #Step & {owns: ["ch6/plan/"]}
 	"7.1": #Step & {name: "Design input", inputs: ["6.7"], owns: ["ch7/design/"], holds: [{in: "ch7/design/"
-		items: {prefix: "W", says: "the design input", labels: [{name: "Change", says: "the change"}]}, names: [_go & {one: true}]}]}
+		items: {prefix: "W", mark: "Change", says: "the design input", labels: [{name: "Change", says: "the change"}]}, names: [_go & {one: true}]}]}
 	"7.2": #Step & {name: "Build", inputs: ["7.1"], owns: ["ch7/build/"], holds: [{in: "ch7/build/"
-		items: {prefix: "W", says: "the output", labels: [{name: "Checks handed on", says: "the checks for later packages"}]}, names: [_go & {after: "ch7/design/"}]}]}
+		items: {prefix: "W", mark: "Code", says: "the output", labels: [{name: "Code", says: "the code"}, {name: "Checks handed on", says: "the checks for later packages"}]}, names: [_go & {after: {in: "ch7/design/", mark: "Change"}}]}]}
 	"7.3": #Step & {name: "Merge", inputs: ["7.2"], owns: ["ch7/merge/"], holds: [{in: "ch7/merge/"
-		items: {prefix: "W", says: "the merge", labels: [{name: "Handed forward", says: "the findings"}]}, names: [_go & {after: "ch7/build/"}]}]}
+		items: {prefix: "W", mark: "Merge", says: "the merge", labels: [{name: "Merge", says: "the commit", commit: true}, {name: "Handed forward", says: "the findings"}]}, names: [_go & {after: {in: "ch7/build/", mark: "Code"}}]}]}
 	"7.4": #Step & {name: "When stuck", inputs: ["7.2", "7.3"], owns: ["ch7/stuck/"], holds: [{in: "ch7/stuck/", sections: [{name: "Parked", says: "the packages"}], skip: ["When nothing is stuck."]}]}
 	"7.5": #Step & {inputs: ["7.1", "7.2", "7.3", "7.4"], owns: ["ch7/gate-prep/"]}
 }
@@ -50,20 +50,29 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 	}
 	design := func(w string) {
 		t.Helper()
-		write("ch7/design/"+w+".md", "- "+w+": It reads the lines. Change: a reader for each line of the file, which W1, W2 and W4 need.\n")
+		write("ch7/design/"+w+".md", "- "+w+": It reads the lines. Change: a reader for each line of the file, which the others need:\nW1, W2 and W4.\n")
 		ends(t, x, "", "7.1", "committed")
 	}
 	build := func(w string) {
 		t.Helper()
-		write("ch7/build/"+w+".md", "- "+w+": It reads all lines, and its tests are green. Checks handed on: W1, W2 and W4 look at an empty file.\n")
+		write("ch7/build/"+w+".md", "- "+w+": It reads all lines. Code: src/"+w+".py, and its tests are green.\n  Checks handed on:\n  - W1: an empty file\n  - W2: an empty file\n  - W4: an empty file\n")
 		ends(t, x, "", "7.2", "committed")
 	}
 	merge := func(w string) {
 		t.Helper()
-		write("ch7/merge/"+w+".md", "- "+w+": It is merged with the commit abc1234. Handed forward: W1, W2 and W4 get an empty line at the end.\n")
+		write("ch7/merge/"+w+".md", "- "+w+": It is on main. Merge: not merged yet, it waits. Handed forward: an empty line.\n")
+		refuses(t, x, "", "7.3", `"Merge:" names no commit`)
+		write("ch7/merge/"+w+".md", "- "+w+": It is on main. Merge: 0123456789ab, with ten tests. Handed forward: an empty line.\n")
+		refuses(t, x, "", "7.3", "names the commit 0123456789ab, and Git does not know it here")
+		c, err := x.VCS.Head("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := c.ID
+		write("ch7/merge/"+w+".md", "- "+w+": It is on main. Merge: "+at+", with ten tests on the merged result. Handed forward:\n- W1, W2 and W4 get an empty line at the end.\n")
 		ends(t, x, "", "7.3", "committed")
 	}
-	write("ch6/plan/plan.md", "- W1: The reader of the lines.\n- W2: The page for the lines.\n- W3: Backlogged: nobody asks for it.\n- W4: The list of the lines.\n")
+	write("ch6/plan/plan.md", "- W1: The reader of the lines. Stream: a.\n- W2: The page for the lines. Stream: a.\n- W3: Backlogged: nobody asks for it. Stream: a.\n- W4: The list of the lines. Stream: b.\n")
 	ends(t, x, "", "6.7", "committed")
 	next("the plan stands", "7.1", "")
 	design("W1")
@@ -87,7 +96,7 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 	ends(t, x, "", "7.4", "committed")
 	next("all are merged", "7.5", "")
 
-	write("ch6/plan/plan.md", "- W1: The reader of the lines.\n- W2: Backlogged: the page comes next year.\n- W3: Backlogged:\n- W4: The list of the lines.\n")
+	write("ch6/plan/plan.md", "- W1: The reader of the lines. Stream: a.\n- W2: Backlogged: the page comes next year. Stream: a.\n- W3: Backlogged: Stream: a. Waits for: W1.\n- W4: The list of the lines. Stream: b.\n")
 	ends(t, x, "", "6.7", "committed")
 	next("W3 is put away with no reason", "7.1", "now: ch6/plan/ puts W3 into the backlog with no reason")
 }

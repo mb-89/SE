@@ -348,6 +348,8 @@ type Named struct {
 	OneOf []string `json:"one_of,omitzero"`
 
 	None bool `json:"none,omitzero"`
+
+	Commit bool `json:"commit,omitzero"`
 }
 
 type HoldTable struct {
@@ -384,6 +386,8 @@ type HoldItems struct {
 	OneOf []string `json:"one_of,omitzero"`
 
 	Optional bool `json:"optional,omitzero"`
+
+	Mark string `json:"mark,omitzero"`
 }
 
 type HoldEntry struct {
@@ -396,6 +400,12 @@ type HoldEntry struct {
 	None bool `json:"none,omitzero"`
 }
 
+type HoldOut struct {
+	In string `json:"in"`
+
+	Mark string `json:"mark"`
+}
+
 type HoldRef struct {
 	Prefix string `json:"prefix"`
 
@@ -403,10 +413,14 @@ type HoldRef struct {
 
 	Also string `json:"also,omitzero"`
 
-	// Items that go through several outputs one after the other: each output defines the item, and a mention of it counts for nothing.
-	After string `json:"after,omitzero"`
+	Mark string `json:"mark,omitzero"`
 
-	Done string `json:"done,omitzero"`
+	Own bool `json:"own,omitzero"`
+
+	// Items that go through several outputs one after the other.
+	After *HoldOut `json:"after,omitzero"`
+
+	Done *HoldOut `json:"done,omitzero"`
 
 	One bool `json:"one,omitzero"`
 

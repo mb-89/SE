@@ -56,7 +56,7 @@ uses: {
 	}]
 	"6.4": holds: [{
 		in: "ch6/work-packages/"
-		items: {prefix: "W", says: "The packages, each with its prepared card and no design input", labels: [
+		items: {prefix: "W", mark: "Does", says: "The packages, each with its prepared card and no design input", labels: [
 			{name: "Does", says: "the one thing it does, as one process sentence"},
 			{name: "Output", says: "its one output"},
 			{name: "Element", says: "the element it builds", short: true},
@@ -79,11 +79,11 @@ uses: {
 		in: "ch6/package-verification/"
 		sections: [
 			{name: "Per package", says: "Per package: the sentences and contract tests it must pass, on its card"},
-			{name: "Across packages", says: "The sentences that span unordered packages"},
+			{name: "Across packages", says: "The sentences that span unordered packages", none: true},
 			{name: "In a story", says: "the sentences that a story acceptance test already checks, each with its story: they are not tested again; or none", none: true},
 		]
 		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
-		names: [{prefix: "W", from: "ch6/work-packages/"}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
+		names: [{prefix: "W", from: "ch6/work-packages/", mark: "Does"}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
 		open: ["Do the sentences and contract tests of a package stand here, or on its card in the work packages?", "Where may SE ask for the command that runs the tests?"]
 	}]
 	"6.6": holds: [{
@@ -91,14 +91,14 @@ uses: {
 		sections: [
 			{name: "Tests", says: "The integration tests, each naming the words it serves and the packages it needs"},
 			{name: "Judged", says: "for each test that no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute; or none", none: true},
-			{name: "Read", says: "The change requests from the read"},
+			{name: "Read", says: "The change requests from the read", none: true},
 			{name: "Reader", says: "who read each test against its words, and did not write the tests"},
 		]
 		skip: ["When every sentence sits with a package or a story acceptance test."]
 	}]
 	"6.7": holds: [{
 		in: "ch6/work-plan/"
-		items: {prefix: "W", says: "The packages in streams, scheduled", labels: [
+		items: {prefix: "W", mark: "Stream", says: "The packages in streams, scheduled", labels: [
 			{name: "Stream", says: "its stream", short: true},
 			{name: "Reviewer", says: "its reviewer", short: true},
 			{name: "Waits for", says: "the packages that it needs, such as W1; or nothing", short: true},
@@ -111,10 +111,10 @@ uses: {
 			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none", none: true},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]
-		names:  [{prefix: "W", from: "ch6/work-packages/"}]
+		names:  [{prefix: "W", from: "ch6/work-packages/", mark: "Does", own: true}]
 		lines: [{name: "Deadline", says: "the deadline that the person gave; or that they gave none"}]
 		person: [
-			"the plan: the packages in their streams, their order, their reviewers, the green points and the projection against the deadline",
+			"the plan: the packages in their streams, their order, their reviewers, the hand-offs between the streams, the green points and the projection against the deadline",
 			"the packages below \"Trivial packages\": they go from the plan to the merge under this bless, with no review of their own. Name each of them to the person, or say that there is none",
 		]
 		open: ["From what is the first projection made, when there are no estimates and nothing is measured yet?", "Where does the projection stand, when it rests on measured times? A requirement of SE says that no measured time goes into the repository.", "How many workers are there when nobody says it?", "What is the projection made against when you gave no deadline?"]
@@ -124,7 +124,7 @@ uses: {
 		sections: [
 			{name: "Red", says: "Every test red, each with its reason"},
 			{name: "Can fail", says: "for each test, that it does not pass before the build and does not hold if nothing is done"},
-			{name: "Fixed", says: "The tests that failed for a wrong reason, fixed"},
+			{name: "Fixed", says: "The tests that failed for a wrong reason, fixed", none: true},
 		]
 	}, {
 		in:      "tests/"
