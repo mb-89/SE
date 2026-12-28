@@ -20,6 +20,7 @@ type Fault struct {
 // Answer is the answer of next/get. Exactly one holds: Broken, Next or Done.
 type Answer struct {
 	Next   string   // the earliest out-of-date step
+	Do     []string // what to do for Next: its output, its command and what the output must hold
 	Reason string   // why Next is out of date; "" when the reason is not known
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
@@ -75,6 +76,9 @@ func Next(st state.States, steps []state.Step) Answer {
 	a.Next, a.Reason = st.Next, reason(st, st.Next)
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
+		if s.ID == st.Next {
+			a.Do = state.Do(s.ID, s.Name, s.Owns, s.Holds)
+		}
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
 			a.Then = append(a.Then, s.ID)
 		}
@@ -185,7 +189,7 @@ func (a Answer) Text() string {
 		if a.Reason != "" {
 			l += " (" + a.Reason + ")"
 		}
-		lines = append(lines, l)
+		lines = append(append(lines, l), a.Do...)
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}

@@ -283,6 +283,14 @@ help:
     kind: topic
     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
     see: [next]
+  - topic: kickoff
+    kind: term
+    text: "A kickoff is the first step of a chapter, such as se 2.0. It writes down what the chapter must reach, so that the gate at its end can judge it. se next gives the step to work on."
+    see: [next]
+  - topic: gate
+    kind: term
+    text: "A gate is the last step of a chapter, such as gate-1. A review reads the chapter and gives a verdict. The preparation before it, such as se 1.10, lists what the chapter must show and where it stands."
+    see: [next]
   - topic: gate review
     kind: term
     text: At a gate, you review the outputs of the steps before it and bless them, or send them back with a note.

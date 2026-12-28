@@ -222,7 +222,8 @@ func (l Line) under(prefix []string) []resolve.Tool {
 
 // Usage is se -h: how to call se, and each shell command with its purpose.
 func (l Line) Usage() string {
-	return table("usage: se <command> [inputs]; se <command> -h gives its usage\ncommands:", l.Tools.In(resolve.PlaceShell))
+	return table("usage: se <command> [inputs]; se <command> -h gives its usage\ncommands:", l.Tools.In(resolve.PlaceShell)) +
+		"steps: each step of the process is a command too, such as se 1.0. se next gives the next one, and se <step> -h says how it is done\n"
 }
 
 // table gives a head line and one row per tool, its name and its purpose, in two columns.

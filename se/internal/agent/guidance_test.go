@@ -14,7 +14,9 @@ import (
 func steps() []msg.Message {
 	step := func(id, skill, rule, tool, row string) *msg.Step {
 		return &msg.Step{Type: "step", V: msg.Version("step"), ID: id, Kind: "step",
-			Guidance: []string{skill, rule}, Tools: []string{tool}, Parameters: map[string]any{},
+			Name: "Name of " + id, Parameters: map[string]any{}, Owns: []string{"ch" + id + "/"},
+			Holds:    []msg.Hold{{In: "ch" + id + "/", Sections: []msg.Named{{Name: "Head " + id, Says: "what " + id + " says"}}}},
+			Guidance: []string{skill, rule}, Tools: []string{tool},
 			Templates: map[string]string{},
 			Model: map[string][]string{"suppliers": {row + " supplier"}, "process": {"1. " + row + " first.", "2. " +
 				row + " second."}, "why": {row + " why"}},
@@ -48,7 +50,8 @@ func TestStepContextOnlyItsStep(t *testing.T) {
 	if err != nil || step != "6.1" {
 		t.Fatalf("step %q, err %v", step, err)
 	}
-	want := []string{"SE step context: step 6.1", "Step model:", "suppliers: six supplier",
+	want := []string{"SE step context: step 6.1", "6.1 Name of 6.1: write ch6.1/, then se 6.1",
+		`  ch6.1/ must have a heading "Head 6.1": what 6.1 says`, "How 6.1 is done:", "suppliers: six supplier",
 		"process: 1. six first.; 2. six second.", "why: six why", "Guidance for this step:", "interfaces:",
 		"Text of interfaces.", "Its second line.", "chk-029:", "Text of chk-029.", "Tools for this step: iface check",
 		"iface check:", "Text of iface check."}

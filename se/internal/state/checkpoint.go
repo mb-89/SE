@@ -13,6 +13,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -209,7 +211,8 @@ func lastLines(s string, n int) string {
 	return strings.Join(ls[max(0, len(ls)-n):], "\n")
 }
 
-// after gives what follows a checkpoint: the next step with what its output must hold, and the growth notice.
+// after gives what follows a checkpoint: the next step with what its output must hold, for an agent also how it is done, and
+// the growth notice.
 func after(x sio.IO) []string {
 	st, err := ReadStatus(x)
 	if err != nil {
@@ -225,7 +228,13 @@ func after(x sio.IO) []string {
 	if st.Next == nil {
 		return append(out, "every step is green: the work is done"+changeLine(st))
 	}
-	return append(append(out, "next: "+st.Next.Label()+": write "+Places(*st.Next)+", then se "+st.Next.ID), HoldLines(*st.Next)...)
+	do := st.Next.Do()
+	do[0] = "next: " + do[0]
+	out = append(out, do...)
+	if c := x.Harness.Caller(x.Env); c.By == "agent" || c.Within { // it can go on in the same turn, and no hook tells it the way then
+		out = append(out, Way(x, *st.Next)...)
+	}
+	return out
 }
 
 // changeLine says where a change of finished work comes in: at the first step it touches.
@@ -236,27 +245,27 @@ func changeLine(st Status) string {
 	return "; a change starts at the first step it touches: change " + Places(st.Model[0]) + ", then se " + st.Model[0].ID
 }
 
-// Places names the owned paths of a step for a reader: a long list, as that of the code, by its first path.
-func Places(s Step) string {
-	if len(s.Owns) <= 3 {
-		return strings.Join(s.Owns, ", ")
-	}
-	return s.Owns[0] + " (and " + s.Owns[1] + " and the programs and project files of your language at the top)"
-}
+// Places names the owned paths of the step for a reader.
+func Places(s Step) string { return wstate.Places(s.Owns) }
 
-// HoldLines gives what the output of the step must hold, a line per thing.
-func HoldLines(s Step) []string {
-	var out []string
-	for _, h := range s.Holds {
-		out = append(out, "  "+h.In+" must have "+wstate.Asks(h))
-		switch h.Tests {
-		case "fail":
-			out = append(out, "  se "+s.ID+" runs the test command; the tests must fail now, as the code is not there")
-		case "pass":
-			out = append(out, "  se "+s.ID+" runs the test command; every test must pass")
+// Do gives what to do for the step: its output, its command and what the output must hold.
+func (s Step) Do() []string { return wstate.Do(s.ID, s.Name, s.Owns, s.Holds) }
+
+// Way gives how the step is done: its step model, then the notes that the step loads. None: the process says no way.
+func Way(x sio.IO, s Step) []string {
+	out := msg.WayLines(s.Model)
+	if r, _ := process.ProjectGuidance(x.Files, x.VCS); r != nil {
+		u, _ := r.Use(s.ID)
+		for _, n := range u.Notes {
+			if n.Text != "" {
+				out = append(append(out, n.Name+":"), strings.Split(strings.TrimRight(n.Text, "\n"), "\n")...)
+			}
 		}
 	}
-	return out
+	if len(out) == 0 {
+		return nil
+	}
+	return append([]string{"How " + s.ID + " is done:"}, out...)
 }
 
 // shownLeft is how many files of one owner the answer of a checkpoint names.

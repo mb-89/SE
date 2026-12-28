@@ -29,10 +29,10 @@ func TestStepTextsNameTheStep(t *testing.T) {
 	if err := x.VCS.(*vcs.Fake).CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, _ := run(x, "", "6.1", "--help"); code != 0 || !strings.HasSuffix(out, ", then se 6.1\n") {
+	if code, out, _ := run(x, "", "6.1", "--help"); code != 0 || !strings.Contains(out, ", then se 6.1\n") {
 		t.Fatalf("se 6.1 --help: %d %q", code, out)
 	}
-	if code, out, _ := run(x, "", "kickoff"); code != 0 || !strings.HasSuffix(out, ", then se kickoff\n") {
+	if code, out, _ := run(x, "", "kickoff"); code != 0 || !strings.Contains(out, ", then se kickoff\n") {
 		t.Fatalf("se kickoff: %d %q", code, out)
 	}
 }

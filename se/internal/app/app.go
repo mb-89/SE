@@ -63,7 +63,7 @@ func commands() map[string]command {
 		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
 		"config":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
 		"correct":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
-		"explain":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
+		"explain":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Explain(x, args...) },
 		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
 		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
@@ -374,7 +374,9 @@ func usage(x sio.IO, name string) cli.Answer {
 	model, _ := state.Model(x.Files, x.VCS) // old found name in the model
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
 	s := model[i]
-	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se " + name)
+	do := s.Do()
+	do[0] = "step " + do[0]
+	return cli.Result("usage: se " + name + "\n" + strings.Join(append(do, state.Way(x, s)...), "\n"))
 }
 
 // results name the kind of an answer in the op log.

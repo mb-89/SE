@@ -1,0 +1,62 @@
+package app
+
+import (
+	"strings"
+	"testing"
+
+	"se/internal/testkit/fivesteps"
+)
+
+// twoSteps is a process whose second step says how it is done.
+const twoSteps = `package model
+uses: {
+	a: #Step & {name: "Look", owns: ["a/"], holds: [{in: "a/", sections: [{name: "Seen", says: "what you saw"}]}]}
+	b: #Step & {name: "Think", inputs: ["a"], owns: ["b/"], holds: [{in: "b/", sections: [{name: "Thought", says: "what you think"}]}]
+		model: {suppliers: ["step a"], inputs: ["what you saw"], process: ["1. Read it.", "2. Sleep on it."], outputs: ["a thought"],
+			customers: ["you"], enablers: ["a bed"], why: ["Haste misleads."]}
+	}
+}
+`
+
+// An agent that goes through several steps in one turn gets the way of each: the answer that ends a step names the next
+// one with its output and its command, and says how it is done. A person at the terminal gets no such page unasked, and
+// se <step>, also with -h, gives it to both.
+func TestAnAgentGetsTheWayOfEachStep(t *testing.T) {
+	const do, how, last = "b Think: write b/, then se b", "How b is done:", "why: Haste misleads."
+	for _, by := range []string{"agent", "person"} {
+		x, tree := worldWith(t, true, false)
+		_ = tree.Seed(fivesteps.Path, []byte(twoSteps))
+		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+			t.Fatal(err)
+		}
+		if by == "agent" {
+			x.Env["SE_CHAT"] = "c1"
+		}
+		if code, out, errs := run(x, "", "a"); code != 0 || strings.Contains(out, "How a") {
+			t.Errorf("%s, a step that says no way: %d %q %q", by, code, out, errs)
+		}
+		_ = tree.Seed("a/look.md", []byte("# Look\n\n## Seen\n\nA door that stands open.\n"))
+		code, out, errs := run(x, "", "a")
+		if code != 0 || !strings.Contains(out, "next: "+do) || !strings.Contains(out, `b/ must have a heading "Thought"`) {
+			t.Errorf("%s, the end of a: %d %q %q", by, code, out, errs)
+		}
+		if strings.Contains(out, how) != (by == "agent") || strings.Contains(out, last) != (by == "agent") {
+			t.Errorf("%s, the way of b with the end of a: %q", by, out)
+		}
+		for _, args := range [][]string{{"b"}, {"b", "-h"}} {
+			if code, out, errs := run(x, "", args...); code != 0 || !strings.Contains(out, how) || !strings.Contains(out, "process: 1. Read it.; 2. Sleep on it.") ||
+				!strings.Contains(out, `b/ must have a heading "Thought"`) {
+				t.Errorf("%s, se %v: %d %q %q", by, args, code, out, errs)
+			}
+		}
+		if code, out, errs := run(x, "", "explain"); code != 0 || !strings.Contains(out, "the way of b") {
+			t.Errorf("%s, se explain: %d %q %q", by, code, out, errs)
+		}
+		if code, out, errs := run(x, "", "explain", "a"); code != 0 || !strings.Contains(out, "nothing for a") {
+			t.Errorf("%s, se explain a: %d %q %q", by, code, out, errs)
+		}
+		if code, _, errs := run(x, "", "explain", "z"); code != 2 || !strings.Contains(errs, "no step z") {
+			t.Errorf("%s, se explain z: %d %q", by, code, errs)
+		}
+	}
+}

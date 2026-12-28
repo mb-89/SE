@@ -29,6 +29,7 @@ const (
 // Step is what the derivation needs of one step of the process: its static definition (PS1.1).
 type Step struct {
 	ID          string
+	Name        string   // as the person reads it
 	Inputs      []string // the ids of the steps it reads from
 	Owns        []string // its owned paths: files, or folders that end in /
 	DefHash     string   // the hash of its expanded definition (PS1.1); "" for a step with none

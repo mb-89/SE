@@ -226,6 +226,8 @@ type Step struct {
 
 	ID string `json:"id"`
 
+	Name string `json:"name,omitzero"`
+
 	Kind string `json:"kind"`
 
 	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
