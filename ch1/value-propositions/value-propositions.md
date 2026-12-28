@@ -66,4 +66,4 @@ SE: we judge ourselves against high quality standards, and we trace and test aga
 
 Measure: at each release, every quality requirement has a check that passed.
 
-An agent wrote this eighth value in commit 280ab2b08, which says "Proposal, not blessed by the owner".
+An agent wrote this eighth value in commit 280ab2b08, which says "Proposal, not blessed by the owner". That commit gives the sentence after "SE:" as the owner's words of 22 December; the need and the measure are the agent's.

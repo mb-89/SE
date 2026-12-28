@@ -1,6 +1,6 @@
 # Gates
 
-Gates 1 to 6 passed in iteration 2. Gate 7 is not yet reviewed.
+Gates 1 to 6 are marked as passed, in iteration 2. Gate 7 is not yet reviewed.
 
 Each gate had a review that proposed a verdict. Agents wrote and committed every record. Git holds no message of the person with a verdict: it holds only what an agent wrote down as their verdict.
 
@@ -10,7 +10,7 @@ Each gate had a review that proposed a verdict. Agents wrote and committed every
 | 2 | passed | 2026-12-11, `c2a10294b` | "Verdict (the person): passed. The listed fixes are in." |
 | 3 | passed | 2026-12-12, `4bad1f7b5` | "Verdict: passed", on a page named "the person's answers". It does not say who gave the verdict. |
 | 4 | passed | 2026-12-12, `189f31da8` | "Verdict, by the person: passed." It is the second round; of the first, the record says "by the person: failed". |
-| 5 | passed | 2026-12-13, `07da8fffe` | "Verdict, by the person: passed." It is the second round; after the first, the record says "passes once the findings are fixed". |
+| 5 | passed | 2026-12-13, `07da8fffe` | "Verdict, by the person: passed." It is the second round; of the first, the record says "by the person: passes once the findings are fixed". |
 | 6 | passed | 2026-12-13, `13a45955c` | "Verdict (the person): passed. The person blessed the rewritten IT23, IT28 and IT35 and the fixes of this gate" |
 | 7 | not yet reviewed | | |
 
