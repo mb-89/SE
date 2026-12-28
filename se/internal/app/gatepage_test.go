@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"se/internal/msg"
+	"se/internal/process"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/golden"
 )
@@ -39,8 +40,13 @@ func TestTheTextOfAGate(t *testing.T) {
 	write("ch5/a/a.md", "the text of the chapter, with the unit")
 	ends(t, x, "", "5.1", "committed")
 	write("ch5/gate-prep/p.md", "The chapter is handed over with the unit.\n\n## Passes when\n\n- Each risk is in the register (RAID): [the register](../a/a.md)\n- the light has a unit, see a.md\n")
-	ends(t, x, "", "5.2", "committed")
+	if _, _, errs := run(x, "", "5.2"); !strings.Contains(errs, `ch5/gate-prep/ does not show 1 of the 3 lines of "Passes when": every step has its outputs; remedy: answer each in the section "Passes when"`) {
+		t.Errorf("a line that the preparation leaves out: %q", errs)
+	}
 	write("ch5/gate/r.md", report+fix+". Done: a.md:1\n")
+	if _, _, errs := run(x, "", "gate-5"); !strings.Contains(errs, `ch5/gate/ gives no verdict on 1 of the 3 lines of "Passes when": every step has its outputs`) {
+		t.Errorf("a line that the review leaves out: %q", errs)
+	}
 	ends(t, x, "", "gate-5", "ready for the person, as an issue")
 	got, err := x.Files.Read(issuePath("gate-5"))
 	if err != nil {
@@ -98,5 +104,23 @@ func TestTheListOfAGateFindsItsAnswers(t *testing.T) {
 	}
 	if l := passList([]msg.Hold{{Sections: []msg.Named{{Name: "Verify", Says: "one line per item of the Passes-when list, with its verdict"}}}}); l != nil {
 		t.Errorf("a process with no list: %q", l)
+	}
+}
+
+// serves: F61.b
+// The installed process writes its lists in the form that passList reads.
+func TestTheInstalledListsAreRead(t *testing.T) {
+	m, fs := process.Installed(process.Full)
+	if len(fs) > 0 {
+		t.Fatal(fs)
+	}
+	for _, u := range m.Uses() {
+		for _, h := range u.Holds {
+			for _, s := range h.Sections {
+				if s.Name == verifyPart && strings.Contains(s.Says, "each of these") && len(passList(u.Holds)) < 3 {
+					t.Errorf("%s: %q gives the list %q", u.ID, s.Says, passList(u.Holds))
+				}
+			}
+		}
 	}
 }

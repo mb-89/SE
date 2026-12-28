@@ -2,6 +2,7 @@ package app
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	sio "se/internal/io"
@@ -92,6 +93,35 @@ func quoted(words []string) []string {
 		words[i] = regexp.QuoteMeta(w)
 	}
 	return words
+}
+
+// unanswered names the lines of the list that the output of the step leaves open: a gate whose report gives no verdict on them, or a gate
+// preparation that does not show them. It stops nothing: SE names them to the agent, and the text of the gate names them to the person.
+func unanswered(x sio.IO, s state.Step, model []state.Step) (cause, remedy string) {
+	g, part, lack := s, verifyPart, "gives no verdict on"
+	if !s.Gate {
+		var ok bool
+		if g, ok = gateOf(model, s); !ok {
+			return "", ""
+		}
+		part, lack = passesPart, "does not show"
+	}
+	list := passList(g.Holds)
+	text, err := outputOf(x, s)
+	if len(list) == 0 || err != nil {
+		return "", ""
+	}
+	var open []string
+	for i, a := range answersTo(list, wstate.Listed(text, part)) {
+		if a == "" {
+			open = append(open, list[i])
+		}
+	}
+	if len(open) == 0 {
+		return "", ""
+	}
+	return state.Places(s) + " " + lack + " " + strconv.Itoa(len(open)) + " of the " + count(len(list), "line") + ` of "Passes when": ` + strings.Join(open, "; "),
+		`answer each in the section "` + part + `", on a line of its own that begins with its words, then se ` + s.ID
 }
 
 // says gives the item with its answer on one line.

@@ -70,6 +70,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
 			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
 		}
+		if cause, remedy := unanswered(x, s, model); cause != "" && a.Kind == cli.Done {
+			a = a.Warn(cause, remedy)
+		}
 		now, err := state.ReadStatus(x)
 		if a.Kind == cli.Done && err == nil && slices.Contains(now.HandIn, s.ID) {
 			v := handIn(x, s, t)
