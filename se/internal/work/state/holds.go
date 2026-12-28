@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -9,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+
+	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
 	"se/internal/keep"
@@ -63,7 +66,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 		}
 		for _, l := range h.Lines {
-			if len(words(line(text, l.Name))) == 0 && len(words(inside(text, l.Name))) == 0 {
+			if v := cmp.Or(line(text, l.Name), inside(text, l.Name)); len(words(v)) == 0 && !(l.None && isNone(v)) {
 				out = append(out, fmt.Sprintf(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says))
 			}
 		}
@@ -113,10 +116,16 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
+			also := ""
+			if n.Also != "" {
+				if also, err = textOf(f, n.Also); err != nil {
+					return nil, err
+				}
+			}
 			own := h.IfAny && answers(h) // a result of its own: a word about it in another one is none
 			var lack []string
 			for _, id := range itemIDs(from, n.Prefix) {
-				there := names(text, id)
+				there := names(text+also, id)
 				if own {
 					there = slices.Contains(idsIn(holds, h, text), id)
 				}
@@ -128,7 +137,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				out = append(out, fmt.Sprintf(`%s has no result of its own for %s of %s; write a line such as "- %s: ..." for each: %s`, h.In,
 					strings.Join(lack, ", "), n.From, lack[0], h.Items.Says))
 			} else if len(lack) > 0 {
-				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", h.In,
+				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", orIn(h.In, n.Also),
 					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))
 			}
 		}
@@ -306,7 +315,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
 	}
 	for _, n := range h.Names {
-		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
+		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+orThere(n.From, n.Also))
 	}
 	if n := h.Named; n != nil {
 		t := "for each, a heading with its name: " + n.Says + "; below it"
@@ -319,7 +328,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, "a table: "+h.Table.Says)
 	}
 	for _, n := range h.Titles {
-		parts = append(parts, "the name of each item of "+n.From)
+		parts = append(parts, "the name of each item of "+orThere(n.From, n.Also))
 	}
 	for _, r := range h.Register {
 		parts = append(parts, fmt.Sprintf("the ID of %s in %s, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, registerPath, r.Prefix))
@@ -411,9 +420,11 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 			switch value := label(body, l.Name, i.Labels); {
 			case labelAt(body, l.Name) < 0:
 				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
-			case l.Register && strings.EqualFold(strings.Trim(value, " \t\r\n.*"), "none"): // it rests on nothing
+			case l.None && isNone(value):
 			case l.Short && !tells(value), !l.Short && !says(value):
 				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
+			case !oneOf(l, value):
+				out = append(out, fmt.Sprintf(`%s of %s: "%s:" has none of %s: %s`, id, h.In, l.Name, strings.Join(l.OneOf, ", "), l.Says))
 			case l.Facets:
 				if lack := unnamedFacets(lead, value); len(lack) > 0 {
 					out = append(out, fmt.Sprintf(`%s of %s: "%s:" does not name the facet %s; write "%s: ..." for it: %s`, id, h.In, l.Name, strings.Join(lack, ", "), lack[0], l.Says))
@@ -520,7 +531,7 @@ func textOf(f sio.Files, p string) (string, error) {
 		if slices.Contains(b, 0) {
 			return "", nil // no text
 		}
-		return strings.ReplaceAll(string(b), "\r\n", "\n"), nil
+		return asItem(strings.ReplaceAll(string(b), "\r\n", "\n")), nil
 	}
 	names, lerr := f.List(strings.TrimSuffix(p, "/"))
 	if lerr != nil {
@@ -919,14 +930,93 @@ func Files(f sio.Files, p string) int {
 	return n
 }
 
+// isNone says whether the value is "none".
+func isNone(value string) bool {
+	return strings.EqualFold(strings.Trim(value, " \t\r\n.*"), "none")
+}
+
+// oneOf says whether the value has one of the words that the label asks for, or a word that begins so.
+func oneOf(l msg.Named, value string) bool {
+	return len(l.OneOf) == 0 || slices.ContainsFunc(l.OneOf, func(w string) bool {
+		return regexp.MustCompile(`(?i)(^|[^\pL\pN])` + regexp.QuoteMeta(w) + `\pL*($|[^\pN])`).MatchString(value)
+	})
+}
+
+// orIn and orThere name an output and the other one that may answer in its place.
+func orIn(in, also string) string {
+	if also == "" {
+		return in
+	}
+	return in + " or " + also
+}
+
+func orThere(from, also string) string {
+	if also == "" {
+		return from
+	}
+	return from + ", here or in " + also
+}
+
+// oneWord is a heading of one word in the file of an item: the name of a label.
+var oneWord = regexp.MustCompile(`(?m)^#{2,6}[ \t]+(\pL+)[ \t]*$`)
+
+// beginsWithID finds the lines that begin with an ID.
+var beginsWithID = regexp.MustCompile(`(?m)^[ \t>#*|+-]*[A-Z]+[0-9]+\b`)
+
+// asItem gives the text of a file that is one item, with its ID and its short fields in the front matter, as an item in a text has
+// them. Any other text stays.
+func asItem(text string) string {
+	head, body, ok := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
+	var f struct {
+		ID, Type                string
+		Phases, From, Qualities []string
+	}
+	if !ok || !strings.HasPrefix(text, "---\n") || yaml.Unmarshal([]byte(head), &f) != nil || f.Type == "" {
+		return text
+	}
+	if m := entryID.FindString(f.ID); m == "" || m != f.ID || slices.Contains(itemIDs(body, strings.TrimRight(m, "0123456789")), m) {
+		return text
+	}
+	body = beginsWithID.ReplaceAllString(body, "· $0") // the file defines one item: a line that begins with another ID is a mention
+	out := "- " + f.ID + ": " + oneWord.ReplaceAllString(strings.TrimSpace(body), "$1:")
+	fields := "\nKind: " + strings.Join(append([]string{f.Type}, f.Qualities...), "; ") + "\nPhase: " + strings.Join(f.Phases, ", ") + "\nFrom: " + strings.Join(f.From, ", ") + "\n"
+	if i := regexp.MustCompile(`(?m)^#`).FindStringIndex(out); i != nil { // what stands below another heading is no part of the item
+		return out[:i[0]] + fields + "\n" + out[i[0]:]
+	}
+	return out + fields
+}
+
 // facetAt begins a facet of an item: a line "a. Start: ...", also in a list.
 var facetAt = regexp.MustCompile(`(?m)^[\s>*-]*([a-z])[.):]\s`)
 
-// unnamedFacets gives the facets of the lead of an item that the value of a label does not name, as "a." or in "b, c. Test".
+// facetList is what names facets in a verification: "a.", "b, c. Test", "a to c:", "b and c:".
+var facetList = regexp.MustCompile(`(?m)(?:^|[^\pL\pN])([a-z](?:\s*(?:,|to|and|–|-)\s*[a-z])*)\s*[.:)]`)
+
+// unnamedFacets gives the facets of the lead of an item that the value of a label does not name. A value that begins with no facet is
+// one for all of them, as "Test per facet" is. A facet in the backlog needs none.
 func unnamedFacets(lead, value string) (lack []string) {
-	for _, m := range facetAt.FindAllStringSubmatch(lead, -1) {
-		if !regexp.MustCompile(`(^|[^\pL\pN])` + m[1] + `\s*[.,:)]`).MatchString(value) {
-			lack = append(lack, m[1])
+	value = strings.TrimLeft(value, " \t\r\n*->")
+	lists := facetList.FindAllStringSubmatchIndex(value, -1)
+	if len(lists) == 0 || lists[0][2] != 0 {
+		return nil
+	}
+	named := map[string]bool{}
+	for _, l := range lists {
+		letters := regexp.MustCompile(`\b([a-z])\b|\bto\b|–|-`).FindAllString(value[l[2]:l[3]], -1)
+		for i, w := range letters {
+			switch {
+			case len(w) == 1 && w != "-":
+				named[w] = true
+			case i > 0 && i+1 < len(letters):
+				for c := letters[i-1][0]; c <= letters[i+1][0]; c++ {
+					named[string(c)] = true
+				}
+			}
+		}
+	}
+	for _, m := range facetAt.FindAllStringSubmatchIndex(lead, -1) {
+		if name := lead[m[2]:m[3]]; !named[name] && !strings.HasPrefix(lead[m[1]:], "Backlogged:") {
+			lack = append(lack, name)
 		}
 	}
 	return lack

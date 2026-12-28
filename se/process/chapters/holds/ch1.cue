@@ -6,7 +6,7 @@ package model
 #Open: ["how this step is done"]
 
 // #OpenFields is #Open for a step whose fields come from one project.
-#OpenFields: [#Open[0], "whether every project fills each of these fields"]
+#OpenFields: [#Open[0], "whether every project fills each of these fields; until then each is asked of every project"]
 
 // #Meaning stands for a field that has a name, and of which nobody has said what it must hold.
 #Meaning: "what it must say is open"
@@ -21,19 +21,19 @@ uses: {
 			{name: "Goal system", says: #Meaning},
 		]
 		lines: [
-			{name: "Kill criterion", says: #Meaning},
-			{name: "Goals", says: #Meaning},
-			{name: "They conflict", says: #Meaning},
-			{name: "Ruling", says: #Meaning},
+			{name: "Kill criterion", says: "in The bet; " + #Meaning},
+			{name: "Goals", says: "in Goal system; " + #Meaning},
+			{name: "They conflict", says: "in Goal system; " + #Meaning},
+			{name: "Ruling", says: "in Goal system; " + #Meaning},
 		]
-		open: [#OpenFields[0], #OpenFields[1], "whether the big idea and the to-be world belong to this step", "what each of these parts must say, beyond what {project} is for and why, not how"]
+		open: [#OpenFields[0], #OpenFields[1], "whether the big idea, the to-be world and the bet belong to this step", "where the result of the function analysis is written", "what each of these parts must say, beyond what {project} is for and why, not how"]
 	}]
 	"1.2": holds: [{
 		in: "ch1/as-is/"
 		sections: [
 			{name: "Today", says: "today, without {project}"},
 		]
-		open: [#OpenFields[0], #OpenFields[1], "whether the A3 page of the root cause analysis belongs into the output, or is only a help", "where the problem is written down, named and with its evidence"]
+		open: [#OpenFields[0], #OpenFields[1], "whether the A3 page of the root cause analysis belongs into the output, or is only a help", "where the problem is written down, named and with its evidence", "where the result of the function analysis is written"]
 	}]
 	"1.3": holds: [{
 		in: "ch1/delta/"
@@ -50,11 +50,11 @@ uses: {
 			{name: "External", says: "what exists outside, from a live scan, to use or learn from"},
 		]
 		lines: [
-			{name: "Worked", says: #Meaning},
-			{name: "Unclear", says: #Meaning},
-			{name: "Failed", says: #Meaning},
+			{name: "Worked", says: "in Our own; " + #Meaning},
+			{name: "Unclear", says: "in Our own; " + #Meaning},
+			{name: "Failed", says: "in Our own; " + #Meaning},
 		]
-		open: [#OpenFields[0], #OpenFields[1], "whether other steps too start from a live scan, and weigh what exists outside against building our own"]
+		open: [#OpenFields[0], #OpenFields[1], "which other steps frame a solution, and so start from a live scan too"]
 	}]
 	"1.5": holds: [{
 		in: "ch1/value-propositions/"
@@ -81,7 +81,7 @@ uses: {
 			{name: "Later, and must slot in", says: #Meaning},
 			{name: "Business case", says: #Meaning},
 		]
-		open: [#OpenFields[0], #OpenFields[1], "whether the business case belongs to this step or to 1.1"]
+		open: [#OpenFields[0], #OpenFields[1], "whether the business case belongs to this step or to 1.1; until then it is asked here", "whether what comes later belongs to this step"]
 	}]
 	"1.8": holds: [{
 		in: "ch1/pr-faq-pressure-test/"

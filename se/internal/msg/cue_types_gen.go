@@ -344,6 +344,10 @@ type Named struct {
 	Register bool `json:"register,omitzero"`
 
 	Table bool `json:"table,omitzero"`
+
+	OneOf []string `json:"one_of,omitzero"`
+
+	None bool `json:"none,omitzero"`
 }
 
 type HoldTable struct {
@@ -364,6 +368,8 @@ type HoldTitle struct {
 	By string `json:"by"`
 
 	From string `json:"from"`
+
+	Also string `json:"also,omitzero"`
 }
 
 type HoldItems struct {
@@ -384,12 +390,16 @@ type HoldEntry struct {
 	Prefix string `json:"prefix"`
 
 	Says string `json:"says"`
+
+	Optional bool `json:"optional,omitzero"`
 }
 
 type HoldRef struct {
 	Prefix string `json:"prefix"`
 
 	From string `json:"from"`
+
+	Also string `json:"also,omitzero"`
 }
 
 type Trace struct {

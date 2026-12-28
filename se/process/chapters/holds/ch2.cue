@@ -9,13 +9,12 @@ uses: {
 			says: "one story: one sitting, start to end; use, not design"
 			labels: [
 				{name: "Want", says: "one want, as \"As a ___, I want ___, so that ___\""},
-				{name: "Steps", says: "the steps the user takes, each with what {project} does in response", table: true},
-				{name: "Assumes", says: "what it assumes", short: true},
+				{name: "Steps", says: "the steps the user takes, each with what {project} does in response; each value proposition has a story step that delivers it, and a mention does not count", table: true},
+				{name: "Assumes", says: "what it assumes; each assumption goes into the RAID register", short: true, none: true},
 			]
 		}
-		sections: [{name: "Value propositions", says: "each value proposition with the step that delivers it, cited by its place (story 7, step 3); a mention does not count", short: true}]
 		titles: [{by: "Need", from: "ch1/value-propositions/"}]
-		open: #Open
+		open: [#Open[0], "where it is written down which step delivers which value proposition (story 7, step 3)"]
 	}]
 	"2.2": holds: [{
 		in: "ch2/context/"
@@ -38,11 +37,11 @@ uses: {
 				{name: "Variations", says: "its variations"},
 				{name: "Failures", says: "its failures"},
 				{name: "From", says: "the stories it comes from; each story step is in a use case", short: true},
-				{name: "Relies on", says: "the assumptions it relies on, each by its ID in the RAID register", short: true, register: true},
+				{name: "Relies on", says: "the assumptions it relies on, each by its ID in the RAID register", short: true, register: true, none: true},
 				{name: "Touches", says: "the context boxes it uses; each box is touched by a use case, and each touch has a box", short: true},
 			]
 		}
 		titles: [{by: "Want", from: "ch2/user-stories/"}]
-		open: [#Open[0], "whether a use case names the steps of its stories, or only the stories"]
+		open: #Open
 	}]
 }

@@ -124,6 +124,7 @@ func namedFaults(h msg.Hold, text string) (out []string) {
 		for _, l := range labels {
 			switch value := label(it.text, l.Name, labels); {
 			case l.Table && labelAt(it.text, l.Name) < 0 && slices.ContainsFunc(strings.Split(it.text, "\n"), func(s string) bool { return len(rowCells(s)) >= 2 }):
+			case l.None && isNone(value):
 			case labelAt(it.text, l.Name) < 0:
 				out = append(out, fmt.Sprintf(`%q of %s has no "%s: ...": %s`, name, h.In, l.Name, l.Says))
 			case l.Short && !tells(value), !l.Short && !says(value):
@@ -140,6 +141,13 @@ func untitled(h msg.Hold, n msg.HoldTitle, text string, f sio.Files) ([]string, 
 	if err != nil {
 		return nil, err
 	}
+	if n.Also != "" {
+		also, err := textOf(f, n.Also)
+		if err != nil {
+			return nil, err
+		}
+		text += "\n" + also
+	}
 	in := " " + squeeze(text) + " "
 	var lack []string
 	for _, it := range namedItems(withLabels(from, []msg.Named{{Name: n.By}}), n.By) {
@@ -151,5 +159,5 @@ func untitled(h msg.Hold, n msg.HoldTitle, text string, f sio.Files) ([]string, 
 	if len(lack) == 0 {
 		return nil, nil
 	}
-	return []string{fmt.Sprintf("%s does not name %s of %s: each there needs its answer here", h.In, strings.Join(lack, ", "), n.From)}, nil
+	return []string{fmt.Sprintf("%s does not name %s of %s: each there needs its answer here", orIn(h.In, n.Also), strings.Join(lack, ", "), n.From)}, nil
 }

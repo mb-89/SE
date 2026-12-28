@@ -38,23 +38,28 @@ func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 				ids = append(ids, m)
 			}
 		}
-		if len(ids) == 0 {
+		if len(ids) == 0 && !r.Optional {
 			out = append(out, fmt.Sprintf("%s names no entry of %s: write the ID of %s, such as %s1; se raid add makes the entry", h.In, registerPath, r.Says, r.Prefix))
 		}
 		for _, id := range ids {
-			row, ok := rows[id]
-			if !ok {
-				out = append(out, fmt.Sprintf("%s names %s, and %s has no such entry: add it with se raid add", h.In, id, registerPath))
-				continue
-			}
-			for _, c := range registerFields {
-				if row[c.column] == "" || c.column == 7 && madeBy.MatchString(row[c.column]) {
-					out = append(out, fmt.Sprintf("%s in %s has no %s: se raid change %s %s", id, registerPath, c.name, id, c.option))
-				}
-			}
+			out = append(out, entryFaults(h.In, id, rows)...)
 		}
 	}
 	return out, nil
+}
+
+// entryFaults gives what the register lacks of the entry id, which where names.
+func entryFaults(where, id string, rows map[string][]string) (out []string) {
+	row, ok := rows[id]
+	if !ok {
+		return []string{fmt.Sprintf("%s names %s, and %s has no such entry: add it with se raid add", where, id, registerPath)}
+	}
+	for _, c := range registerFields {
+		if row[c.column] == "" || c.column == 7 && madeBy.MatchString(row[c.column]) {
+			out = append(out, fmt.Sprintf("%s in %s has no %s: se raid change %s %s", id, registerPath, c.name, id, c.option))
+		}
+	}
+	return out
 }
 
 // registerRows gives the entries of the register by their IDs, each as its cells; no register: none.
@@ -90,9 +95,7 @@ func unregistered(holds []msg.Hold, h msg.Hold, text string, f sio.Files) (out [
 				continue
 			}
 			for _, r := range entryID.FindAllString(label(itemIn(holds, h, text, id), l.Name, h.Items.Labels), -1) {
-				if _, ok := rows[r]; !ok {
-					out = append(out, fmt.Sprintf(`%s of %s: "%s:" names %s, and %s has no such entry: add it with se raid add`, id, h.In, l.Name, r, registerPath))
-				}
+				out = append(out, entryFaults(fmt.Sprintf(`%s of %s: "%s:"`, id, h.In, l.Name), r, rows)...)
 			}
 		}
 	}
