@@ -361,7 +361,7 @@ type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
-	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	// person's own shell in the session. SE cannot tell which, so By is "agent" there.
 	Within bool
 }
 

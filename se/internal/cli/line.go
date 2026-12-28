@@ -134,12 +134,16 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if l.Caller != nil {
 		caller = l.Caller()
 	}
+	session := caller.Chat
+	if t.Request == "notes/add" && caller.By == "agent" { // a note tells the session that it is from
+		session = cmp.Or(session, "agent")
+	}
 	var ms []msg.Message
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
-			Proof: proof, Session: caller.Chat})
+			Proof: proof, Session: session})
 		return err
 	})
 	if err != nil {

@@ -184,16 +184,27 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
-// withinVar is set in each program that a Claude Code session starts.
+// withinVar is set in each program that a Claude Code session starts, and in the terminal of an editor with its extension, where the person
+// types (code.claude.com/docs/en/env-vars).
 const withinVar = "CLAUDECODE"
 
-// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
-// session started with no chat says so (Within).
+// caller gives who made a CLI call: a call with the chat variable is the agent's, and so is one that a session started with no chat
+// (Within): the hook that names the chat is not installed in every session. Any other is the person's.
 func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person", Within: env[sessionVar] != "" || env[withinVar] != ""}
+	if env[sessionVar] != "" || env[withinVar] != "" && !editor(env) {
+		return sio.Caller{By: "agent", Within: true}
+	}
+	return sio.Caller{By: "person"}
+}
+
+// editor says whether the variables are those of a terminal in an editor that has an extension of Claude Code: VS Code and the
+// programs made from it, or one of JetBrains. A tmux in it has a TERM_PROGRAM of its own, and keeps the other variables of VS Code.
+func editor(env map[string]string) bool {
+	return env["TERM_PROGRAM"] == "vscode" || strings.HasPrefix(env["TERMINAL_EMULATOR"], "JetBrains") ||
+		env["VSCODE_INJECTION"]+env["VSCODE_IPC_HOOK_CLI"]+env["VSCODE_GIT_IPC_HANDLE"] != ""
 }
 
 // sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.

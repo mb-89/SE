@@ -8,6 +8,7 @@ import (
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/testkit/fakehub"
 )
@@ -67,6 +68,9 @@ func TestPipedInputIsRefused(t *testing.T) {
 	for name, l := range map[string]cli.Line{
 		"a pipe":   {Stdin: strings.NewReader("y\n"), Terminal: piped},
 		"no stdin": {Terminal: terminal},
+		"a terminal of a session": {Stdin: strings.NewReader("y\n"), Terminal: terminal, Caller: func() sio.Caller {
+			return harness.NewFake(nil).Caller(map[string]string{"CLAUDECODE": "1"})
+		}},
 		"no check": {Stdin: strings.NewReader("y\n")},
 	} {
 		h := fakehub.New(t, "shell")

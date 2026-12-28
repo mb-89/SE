@@ -121,18 +121,22 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 			}
 		}
 	})
-	t.Run("caller: a call that a session started with no chat is within it: a guard sees the person, a record the agent", func(t *testing.T) {
+	t.Run("caller: a call that a session started with no chat is the agent's, for a guard and for a record", func(t *testing.T) {
 		h := make(t).h
-		for _, env := range []map[string]string{{"CLAUDECODE": "1"}, {"CLAUDE_CODE_SESSION_ID": "s-1"}, {"SE_CHAT": "", "CLAUDECODE": "1"}} {
-			if c := h.Caller(env); c != (sio.Caller{By: "person", Within: true}) || c.Said() != "agent" {
+		for _, env := range []map[string]string{{"CLAUDECODE": "1"}, {"CLAUDE_CODE_SESSION_ID": "s-1"}, {"SE_CHAT": "", "CLAUDECODE": "1"},
+			{"TERM_PROGRAM": "vscode", "CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1"}} {
+			if c := h.Caller(env); c != (sio.Caller{By: "agent", Within: true}) || c.Said() != "agent" {
 				t.Errorf("%v: %+v, said by %s", env, c, c.Said())
 			}
 		}
 		if c := h.Caller(map[string]string{"SE_CHAT": "c-1", "CLAUDECODE": "1"}); c != (sio.Caller{Chat: "c-1", By: "agent"}) || c.Said() != "agent" {
 			t.Errorf("with a chat: %+v", c)
 		}
-		if c := h.Caller(map[string]string{"TERM": "xterm"}); c.Said() != "person" {
-			t.Errorf("a plain terminal: %+v", c)
+		for _, env := range []map[string]string{{"TERM": "xterm"}, {"TERM_PROGRAM": "vscode", "CLAUDECODE": "1"},
+			{"TERMINAL_EMULATOR": "JetBrains-JediTerm", "CLAUDECODE": "1"}, {"TERM_PROGRAM": "tmux", "VSCODE_GIT_IPC_HANDLE": "/run/x.sock", "CLAUDECODE": "1"}} {
+			if c := h.Caller(env); c != (sio.Caller{By: "person"}) || c.Said() != "person" {
+				t.Errorf("a terminal of the person: %v: %+v", env, c)
+			}
 		}
 	})
 	t.Run("starter: the session that started a program, as Claude Code names it to the MCP server", func(t *testing.T) {

@@ -155,6 +155,7 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
+	delete(x.Env, "SE_CHAT") // the yes is the person's
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
 	}
@@ -345,5 +346,32 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o.Tests[0].Result = "pass"
 	if a := refuseRelease(nil, o); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// The y in a shell of a session releases nothing, also where no hook of SE names the chat. That of the person does, in the terminal of an
+// editor too.
+//
+// serves: F15.e, F64.a
+func TestAnAgentReleasesNothing(t *testing.T) {
+	for name, c := range map[string]struct {
+		env    map[string]string
+		person bool
+	}{
+		"CLAUDECODE alone": {map[string]string{"CLAUDECODE": "1"}, false},
+		"the session":      {map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}, false},
+		"both":             {map[string]string{"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s"}, false},
+		"with its chat":    {map[string]string{"SE_CHAT": "c1"}, false},
+		"the person":       {map[string]string{"TERM": "xterm"}, true},
+		"an editor":        {map[string]string{"TERM_PROGRAM": "vscode", "CLAUDECODE": "1"}, true},
+	} {
+		x, tree, g, _ := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		x.Env = c.env
+		a, said := release(x, "y\n")
+		tags, err := g.Tags()
+		if err != nil || (len(tags) == 1) != c.person || strings.Contains(said, "Push and tag?") != c.person {
+			t.Errorf("%s: %+v, tags %v, asked %q; want a release: %v", name, a, tags, said, c.person)
+		}
 	}
 }

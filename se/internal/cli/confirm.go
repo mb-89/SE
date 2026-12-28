@@ -27,6 +27,11 @@ func (l Line) proof(t resolve.Tool, args map[string]any, stderr io.Writer) (stri
 			"a person answers y at the y/N prompt of se in a terminal (F64.b)",
 			"run it yourself in a terminal and answer y, or act on the SE page; piped input cannot answer")
 	}
+	if l.Caller != nil && l.Caller().By == "agent" { // an agent can give a program a terminal too (script)
+		return "", msg.Refuse(errid.CliTerminal, "se "+t.Name+" is a reserved act of a person, and a session of an agent started this command",
+			"a person answers y at the y/N prompt of se in a terminal of their own (F64.b)",
+			"run it yourself in a terminal that no session started, or act on the SE page")
+	}
 	if !(Term{In: l.Stdin, Out: stderr}).Confirm("se: " + t.Name + " is a reserved act: " + t.Purpose + ". Go on?") {
 		fmtNewline(stderr)
 		return "", msg.Refuse(errid.CliDeclined, "the person did not confirm se "+t.Name,

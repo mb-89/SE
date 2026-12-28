@@ -577,3 +577,17 @@ func TestOldPlaceNotRead(t *testing.T) {
 		t.Errorf("read %v; want the default release", v.Value)
 	}
 }
+
+// se config set from a shell of a session with no chat is the agent's: it changes nothing.
+//
+// serves: F64.a
+func TestConfigOfAShellOfASession(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	for _, mark := range []string{"CLAUDECODE", "CLAUDE_CODE_SESSION_ID"} {
+		x.Env = map[string]string{mark: "1"}
+		if a := Config(x, schema, []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"}); a.Kind != cli.Refusal {
+			b, _ := tree.Read("se.yaml")
+			t.Errorf("%s: %+v; se.yaml: %s", mark, a, b)
+		}
+	}
+}

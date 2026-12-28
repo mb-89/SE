@@ -171,7 +171,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err := x.VCS.FastForward(branch, tip); err != nil { // the release branch is prepared, also for a no (F15)
 		return stuck(branch, err, "se release")
 	}
-	if t.In == nil { // an agent or a pipe: the yes is a person's
+	if t.In == nil || x.Harness.Caller(x.Env).By == "agent" { // an agent or a pipe: the yes is a person's
 		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
 		return a
 	}
