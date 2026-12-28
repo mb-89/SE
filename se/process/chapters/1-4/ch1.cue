@@ -4,6 +4,14 @@ package model
 
 uses: [=~"^1\\."]: tags: "chapter-1": true
 
+// What the gate of the chapter passes on, line by line from the board. Gate preparation and the gate ask for each.
+passes: "1": [
+	"every step above has its outputs",
+	"the problem is agreed; it may stay unsolved here",
+	"each value proposition has a success measure, without numbers",
+	"each risk is in the RAID register",
+]
+
 uses: {
 	"1.0": #Kickoff & {with: chapter: 1}
 	"1.1": #Step & {name: "Vision", inputs: ["1.0"], owns: ["ch1/vision/"]}
