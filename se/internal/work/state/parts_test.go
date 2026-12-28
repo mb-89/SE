@@ -36,6 +36,42 @@ func TestARuleLetsAPartGo(t *testing.T) {
 	}
 }
 
+// serves: F61.i
+// The headings that go with a part are not asked for when the rule lets it go. Without the rule each is asked for, and the rest always is.
+func TestHeadingsGoWithTheirPart(t *testing.T) {
+	hold := []msg.Hold{{In: "b/", Sections: []msg.Named{{Name: "The box", Says: "rows"}, {Name: "Excluded pairs", Says: "each pair"}, {Name: "New assumptions", Says: "each one", None: true}}, Lines: []msg.Named{{Name: "Changed", Says: "it", None: true}},
+		SkipPart: []msg.HoldPart{{Part: "the box", Sections: []string{"The box", "Excluded pairs"}, Rule: "No box when only one row has more than one option."}}}}
+	for text, want := range map[string]string{
+		"Skipped: No box when only one row has more than one option. Here: there is one cluster.\n\n## New assumptions\n\nThere is none.\n\nChanged: none\n": "",
+		"Skipped: No box when only one row has more than one option. Here: there is one cluster.\n\nChanged: none\n":                                         `b/ has no heading "New assumptions"`,
+		"Changed: none\n\n## New assumptions\n\nNone.\n": `b/ has no heading "The box": rows; b/ has no heading "Excluded pairs"`,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("b/b.md", []byte(text))
+		got, err := Missing(hold, f)
+		if all := strings.Join(got, "; "); err != nil || want == "" && all != "" || !strings.HasPrefix(all, want) {
+			t.Errorf("%q: %q, %v; want %q", text, all, err, want)
+		}
+	}
+}
+
+// serves: F61.i
+// A short true sentence may stand below two headings. A block that is copied below a second one says nothing there.
+func TestTheSameBelowTwoHeadings(t *testing.T) {
+	hold := []msg.Hold{{In: "e/", Sections: []msg.Named{{Name: "Interfaces", Says: "each pair"}, {Name: "Groupings", Says: "each one"}}}}
+	for body, want := range map[string]string{
+		"None, there is one element.": "",
+		"The light has two lamps and one switch, and each of them hangs on the same wire that comes from the door of the house.": `says the same below "Groupings" as below "Interfaces"`,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("e/e.md", []byte("## Interfaces\n\n"+body+"\n\n## Groupings\n\n"+body+"\n"))
+		got, err := Missing(hold, f)
+		if all := strings.Join(got, "; "); err != nil || want == "" && all != "" || !strings.Contains(all, want) {
+			t.Errorf("%q: %q, %v; want %q", body, all, err, want)
+		}
+	}
+}
+
 // A requirement reaches the structure through its functions, or through a design rule. SE refuses a line that ties it straight to an element.
 func TestNoPathJumpsToAnElement(t *testing.T) {
 	hold := []msg.Hold{{In: "ch5/fit/", Names: []msg.HoldRef{{Prefix: "F", From: "ch3/f/"}, {Prefix: "Q", From: "ch3/q/"}, {Prefix: "E", From: "ch5/e/"}},

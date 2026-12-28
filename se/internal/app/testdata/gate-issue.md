@@ -15,11 +15,15 @@ estimate_min: 15
 
 ## Result
 
-**What it is.** The end of chapter 5. A light at the door that a person sees at dusk, as a says.
+**Not met.** The chapter has to show this, and got no clear yes from the reviewers:
+
+- The light has a unit: no, it says 5.
+
+**What it is.** The end of chapter 5. A light at the door that a person sees at dusk, as a.md in a says.
 
 **What changes for you.**
 
-- Fresh reviewers list one fix: name the unit of the light, a.
+- Fresh reviewers list one fix: name the unit of the light, a.md in a.
 
 **What you decide.** Is this right? Your yes passes chapter 5, once the listed fixes are made, with no second review. It fails when it very likely misses its goals, or is too incomplete to judge: then send it back, and it is done again. Nothing after it starts before it has passed.
 
@@ -58,4 +62,4 @@ Outcome: chapter 5 is passed, once the listed fixes are made.
 | --- | --- | --- | --- | --- | --- | --- |
 | OP1 | Keep it backlogged, or work on it: F12 Cold start | no customer asks | decision | `keep it backlogged` or `work on it` | keep it backlogged |  |
 
-Bottom line: Bless says: passed, once the listed fixes are made. Send back, with your reason: failed, and the issue is worked again. A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.
+Bottom line: Not met: 1 of the 3 things that chapter 5 has to show. Bless says: passed, once the listed fixes are made. Send back, with your reason: failed, and the issue is worked again. A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.

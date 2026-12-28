@@ -9,6 +9,21 @@ import (
 )
 
 // serves: F61.i
+// A line that says none is an answer only where the process takes it. Elsewhere SE says that none is no answer, and not that the line is missing.
+func TestALineThatSaysNone(t *testing.T) {
+	for none, want := range map[bool]string{true: "", false: `o/ says none, which is no answer here, in the line "Worked: ..."`} {
+		f := files.NewFake(files.Rules{})
+		if err := f.Seed("o/a.md", []byte("There is no old system of ours.\n\nWorked: none\n")); err != nil {
+			t.Fatal(err)
+		}
+		lack, err := Missing([]msg.Hold{{In: "o/", Lines: []msg.Named{{Name: "Worked", Says: "what worked", None: none}}}}, f)
+		if got := strings.Join(lack, "; "); err != nil || want == "" && got != "" || !strings.Contains(got, want) {
+			t.Errorf("none is an answer %v: %q, %v; want %q", none, got, err, want)
+		}
+	}
+}
+
+// serves: F61.i
 // Where the process asks for items with fields, a table with a column for each field says the same as a list. What a cell leaves out is missing, as in
 // a list, and another step that has to name each of them finds the names in the first column.
 func TestATableSaysWhatAListSays(t *testing.T) {

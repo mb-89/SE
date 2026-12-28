@@ -39,6 +39,14 @@ func passList(holds []msg.Hold) []string {
 // passItem is a line of the list with what the reviewer says of it, and where the preparation shows it; "" for what nobody wrote.
 type passItem struct{ item, verdict, shown string }
 
+var (
+	isMet  = regexp.MustCompile(`(?i)^(?:yes|met|pass|passed|ok|done)\b`)
+	halfly = regexp.MustCompile(`(?i)^\w+\W+(?:but|except|partly|only|not)\b`)
+)
+
+// met says whether the reviewer gives a clear yes to the item. Every other word goes to the person as it stands.
+func (a passItem) met() bool { return isMet.MatchString(a.verdict) && !halfly.MatchString(a.verdict) }
+
 // passItems pairs the list of the gate s with its answers in the report and in the preparation.
 func passItems(x sio.IO, s state.Step, report string) ([]passItem, error) {
 	list := passList(s.Holds)

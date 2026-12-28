@@ -208,6 +208,7 @@ package msg
 
 #HoldPart: {
 	part: #Text @go(,type=string) // the part that the rule lets go
+	sections?: [...#Text] @go(,type=[]string) // the headings that go with it
 	rule: #Text @go(,type=string)
 }
 

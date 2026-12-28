@@ -55,7 +55,8 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if leftOut(h, text) {
 			continue
 		}
-		if beganSkip.MatchString(text) && !partsOut(h, text) {
+		gone, byRules := partsOut(h, text)
+		if !byRules {
 			out = append(out, noRule(h))
 		}
 		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register)+len(h.Titles) == 0 && h.Items == nil && h.Files == nil && h.Named == nil && h.Table == nil && !h.Verdict
@@ -66,12 +67,13 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		for _, s := range h.Sections {
 			body, ok := section(text, s.Name)
 			switch first, twice := seen[squeeze(body)]; {
+			case !ok && slices.Contains(gone, s.Name):
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
-			case s.None && isNone(body):
+			case s.None && isNone(besideLines(body, h.Lines)):
 			case s.Short && !tells(body), !s.Short && !says(body), squeeze(body) == squeeze(s.Says):
 				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
-			case twice:
+			case twice && len(words(body)) > shortSay:
 				out = append(out, fmt.Sprintf("%s says the same below %q as below %q: %s", h.In, s.Name, first, s.Says))
 			default:
 				seen[squeeze(body)] = s.Name
@@ -79,7 +81,11 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 		for _, l := range h.Lines {
 			if v := cmp.Or(line(text, l.Name), inside(text, l.Name)); len(words(v)) == 0 && !(l.None && isNone(v)) {
-				out = append(out, fmt.Sprintf(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says))
+				lacks := "has no line"
+				if isNone(v) {
+					lacks = "says none, which is no answer here, in the line"
+				}
+				out = append(out, fmt.Sprintf(`%s %s "%s: ...": %s`, h.In, lacks, l.Name, l.Says))
 			}
 		}
 		if h.Files != nil {
@@ -1005,10 +1011,22 @@ func FilesBelow(f sio.Files, p string) []string {
 	return out
 }
 
-// isNone says whether the value is "none".
-func isNone(value string) bool {
-	return strings.EqualFold(strings.Trim(value, " \t\r\n.*"), "none")
+// shortSay is how many words a true answer may have that stands below two headings, such as "Nothing changed, there is one part." A longer one is a
+// copied block, which shows that nobody answered the second heading.
+const shortSay = 12
+
+// besideLines gives the text below a heading without the lines that the hold asks for by name: each can stand below any heading.
+func besideLines(body string, lines []msg.Named) string {
+	for _, l := range lines {
+		body = regexp.MustCompile(`(?im)^[\s>#*-]*`+regexp.QuoteMeta(l.Name)+`\**[ \t]*:.*$`).ReplaceAllString(body, "")
+	}
+	return body
 }
+
+// isNone says whether the value is "none", or the sentence "There is none."
+func isNone(value string) bool { return saysNone.MatchString(value) }
+
+var saysNone = regexp.MustCompile(`(?i)^[\s.*]*(?:there (?:is|are) )?none[\s.*]*$`)
 
 // oneOf says whether the value has one of the words that the label asks for, or a word that begins so.
 func oneOf(l msg.Named, value string) bool {

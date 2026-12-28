@@ -16,6 +16,14 @@ import (
 // This file is the check of a gate that the process was followed (PS5.5): each step of the chapter gave its output or says why
 // it was skipped (F61.i), and nothing stays that no requirement needs (F61.h).
 
+// doneAgain gives the command for each step that marks it done with its output as it is.
+func doneAgain(ids []string) (out []string) {
+	for _, id := range ids {
+		out = append(out, "se step done "+id+` --reason "<why>"`)
+	}
+	return out
+}
+
 // followed refuses the end of the preparation s of the gate g while a step of the chapter is not done, or while something in
 // the chapter is needed by nothing and the preparation text does not say why it stays. It names all of them at once.
 // unseen says that the trace could not be read, so that the second question has no answer.
@@ -29,11 +37,22 @@ func followed(x sio.IO, s, g state.Step, model []state.Step, text string) (unsee
 		return refuse("the states of the steps cannot be read ("+err.Error()+")", "se state")
 	}
 	steps := state.ChapterSteps(model, g)
-	var lack []string
+	var lack, again []string
+	rests := slices.ContainsFunc(steps, func(c state.Step) bool { return !c.Repeatable && !st.Is(c.ID, "green") && !st.Is(c.ID, "unknown") })
 	for _, c := range steps {
+		if rests && st.Is(c.ID, "unknown") {
+			continue // it only waits for one that is named
+		}
 		if !c.Repeatable && !st.Is(c.ID, "green") {
+			if slices.Contains(st.Done, c.ID) && len(st.Missing[c.ID]) == 0 && st.Waits[c.ID] == "" {
+				again = append(again, c.ID)
+			}
 			lack = append(lack, c.ID+" "+lacks(st, c))
 		}
+	}
+	if len(again) > 0 && len(again) == len(lack) { // each has its output, and only what it reads changed: one command can end them all
+		return refuse("what these steps of the chapter rest on changed: "+strings.Join(again, ", "),
+			"read each again; where all still hold: "+strings.Join(doneAgain(again), " && ")+"; else change it and end it with se and its name")
 	}
 	if len(lack) > 0 {
 		return refuse("these steps of the chapter are not done: "+strings.Join(lack, "; "), "end each with se and its name")
