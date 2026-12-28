@@ -17,6 +17,7 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/items/values"
 	"se/internal/msg"
 )
 
@@ -298,7 +299,7 @@ func LinkFindings(items []msg.Message) []msg.Finding {
 		}
 		seen := map[string]bool{}
 		for _, t := range linksOf(it) {
-			name := linkName(t)
+			name := linkName(values.FromTop(it.Path, t))
 			if name == "" || seen[name] || found(name) {
 				continue
 			}
