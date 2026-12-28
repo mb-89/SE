@@ -671,6 +671,12 @@ errors:
     remedy: take the file out with git rm --cached
     level: error
     expects: a retro report and its times stay out of the repository (F57.h)
+  - id: chk-103
+    name: system.untested
+    description: The tests of SE ran on certain systems only. On another one, or another version of one, SE says so once in each project, and work goes on. A release does not wait for it.
+    remedy: go on; report what does not work to the SE maintainers
+    level: warning
+    expects: the release of SE was tested on this system
 help:
   - topic: finding
     kind: term

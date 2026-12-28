@@ -192,7 +192,7 @@ func TestListFirstLine(t *testing.T) {
 	run(x, "", "install")
 	a, _ := run(x, "", "list")
 	first, _, _ := strings.Cut(a.Result, "\n")
-	if !strings.HasPrefix(first, "se 7.4.0 (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: linux") {
+	if !strings.HasPrefix(first, "se 7.4.0 (apm.lock ") || !strings.HasSuffix(first, ".; claude); tested on: "+strings.Join(TestedOn(), ", ")) {
 		t.Fatalf("%q", first)
 	}
 }
@@ -364,7 +364,7 @@ func TestNoHarness(t *testing.T) {
 	if _, err := x.Files.Read("/h/.claude/skills/se/.claude-plugin/plugin.json"); err == nil {
 		t.Fatal("registered in claude")
 	}
-	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "..; no harness); tested on: linux") {
+	if a, _ := run(x, "", "list"); !strings.Contains(a.Result, "..; no harness); tested on: "+strings.Join(TestedOn(), ", ")) {
 		t.Fatalf("list: %+v", a)
 	}
 }

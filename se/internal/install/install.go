@@ -50,10 +50,6 @@ const (
 	repair   = "RUNME setup repair"
 )
 
-// TestedOn gives the operating systems the suites of the installed release ran on (C01 use 4): SE is built and
-// tested on Linux (C44).
-func TestedOn() []string { return []string{"linux"} }
-
 // Found lists the harnesses that answer `<name> --version` on this machine.
 func Found(p sio.Programs) []string {
 	var out []string

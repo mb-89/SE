@@ -389,7 +389,7 @@ func Start(x sio.IO, schema Schema, ev sio.Event) cli.Answer {
 		details = append(details, learn.TranscriptDetail(ev.Transcript))
 	}
 	found, _ := learn.Log(x, "hook", "session start", "ok", details...)
-	found = append(found, osSuite(x)...)
+	found = slices.Concat(found, osSuite(x), install.Untested(x))
 	a := cli.Result(strings.Join(lines, "\n")).Report(append(append(found, st.Found...), own)...)
 	if err != nil {
 		a = a.Warn("cannot read the state ("+err.Error()+")", "check "+ModelPath+", then se state")
@@ -464,7 +464,7 @@ func machinery(x sio.IO) ([]string, api.Finding) {
 // machineryRule is SE's rule of its own machinery not in force (C05 chk-043).
 const machineryRule = string(errid.SetupBroken)
 
-// osSuite runs the OS door's suite (E7) on an operating system the installed release was not tested on and gives
+// osSuite runs the OS door's suite (E7) on an operating system of which the installed release was tested on no version, and gives
 // its finding chk-044 (C25 use 4, F40); none on a tested one, when its result is kept (E6 keeps the finding), or
 // when it cannot run. The work goes on either way.
 func osSuite(x sio.IO) []api.Finding {
@@ -473,7 +473,8 @@ func osSuite(x sio.IO) []api.Finding {
 	}
 	tested := install.TestedOn()
 	name, _, err := x.OS.Name()
-	if err != nil || slices.Contains(tested, name) || osSuiteKept(x, name) {
+	// Another version of a tested system gets the warning alone (install.Untested): the suite installs a package, and the start waits for it.
+	if err != nil || slices.ContainsFunc(tested, func(s string) bool { return strings.HasPrefix(s, name+" ") }) || osSuiteKept(x, name) {
 		return nil
 	}
 	args, _ := json.Marshal(map[string][]string{"tested_on": tested})

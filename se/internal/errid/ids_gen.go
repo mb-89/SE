@@ -701,6 +701,8 @@ const (
 	StepOutputSays known = "prc-001"
 	// StepOutputTemplate: Each output of a step has the step's template, so that SE can check it.
 	StepOutputTemplate known = "prc-007"
+	// SystemUntested: The tests of SE ran on certain systems only. On another one, or another version of one, SE says so once in each project, and work goes on. A release does not wait for it.
+	SystemUntested known = "chk-103"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
 	TemplatesFrozenEdited known = "itm-010"
 	// TestAffected: Each test that a change reaches passes on its inputs now. A finding names the test that has no pass since the change.
@@ -906,6 +908,7 @@ func Rules() []Entry {
 		{ID: TraceTestNotRequirement, Name: "trace.test-not-requirement", Level: "warning", Expects: "each test names the requirement it verifies"},
 		{ID: TestLink, Name: "test.link", Level: "error", Expects: "no test makes a link"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
+		{ID: SystemUntested, Name: "system.untested", Level: "warning", Expects: "the release of SE was tested on this system"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},

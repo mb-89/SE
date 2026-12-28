@@ -150,7 +150,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	open := slices.DeleteFunc(o.Findings, func(f checks.Finding) bool {
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
-		return f.Severity == "info" || own
+		untested := f.Rule == string(errid.SystemUntested)      // the full tests of this release run on this system now
+		return f.Severity == "info" || own || untested
 	})
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {

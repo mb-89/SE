@@ -1,0 +1,5 @@
+# The systems that the tests of this release passed on: "<os> <version>", one in each line. Whoever prepares a release writes a line for
+# each system whose full battery was green. SE warns on any other one.
+# Windows goes by the number that its command ver prints, such as "windows 10.0.26100". Fewer parts cover more: "windows 10.0" is each build of it.
+linux Ubuntu 24.04
+linux Ubuntu 26.04
