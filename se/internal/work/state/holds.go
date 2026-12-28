@@ -449,12 +449,17 @@ func noRule(h msg.Hold) string {
 // leftOut says whether the output is left out by a rule of the hold: a paragraph "Skipped: ..." has the words of the rule and
 // more, which say why it holds here.
 func leftOut(h msg.Hold, text string) bool {
+	return byRule(h.Skip, skipPara(text))
+}
+
+// skipPara gives the paragraph after the first "Skipped:" of the text, "" for none.
+func skipPara(text string) string {
 	at := beganSkip.FindStringIndex(text)
 	if at == nil {
-		return false
+		return ""
 	}
 	para, _, _ := strings.Cut(strings.TrimSpace(text[at[1]:]), "\n\n")
-	return byRule(h.Skip, para)
+	return para
 }
 
 // itemFaults gives the faults of the items a hold defines, without those of the backlog in later.
@@ -531,9 +536,9 @@ func faultsOf(h msg.Hold, id, body string) (out []string) {
 }
 
 // SavedFaults gives what the items of the output of h lack, in the words of the end of the step, by the file that defines the item. It
-// reads the output as the step does: all of it, where the first definition of an item counts and any later line with its ID is a
-// mention. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for it, and an output
-// that is left out, have none. A line counts from the start of the part of the file that is the output.
+// reads the output as the step does: all of it, where an item stands at the line that has its labels (definedAt) and any other
+// line with its ID is a mention. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for it,
+// and an output that is left out, have none. A line counts from the start of the part of the file that is the output.
 func SavedFaults(holds []msg.Hold, h msg.Hold, f sio.Files) (map[string][]Lack, error) {
 	if h.Items == nil || !h.Items.Saved {
 		return nil, nil
@@ -542,33 +547,28 @@ func SavedFaults(holds []msg.Hold, h msg.Hold, f sio.Files) (map[string][]Lack, 
 	if err != nil {
 		return nil, err
 	}
-	text := joined(parts)
+	starts := make([]int, len(parts)) // the line of the output on which each file begins
+	for i := 1; i < len(parts); i++ {
+		starts[i] = starts[i-1] + strings.Count(parts[i-1].text, "\n") + 2 // and fileEnd
+	}
+	text, from := itemText(h, joined(parts))
 	if leftOut(h, text) {
 		return nil, nil
 	}
 	out := map[string][]Lack{}
 	for _, l := range eachFault(holds, h, text, nil) {
-		at := slices.IndexFunc(parts, func(p part) bool { return slices.Contains(itemIDs(p.text, h.Items.Prefix), l.ID) })
-		if at < 0 {
-			continue // no file defines it alone: the end of the step still says it
+		stands := from[strings.Count(text[:definedAt(holds, h, text, l.ID).text], "\n")]
+		at := len(parts) - 1
+		for at > 0 && starts[at] > stands {
+			at--
 		}
 		l.Line = 1 // a file that is one item
 		if !parts[at].item {
-			l.Line = lineOf(parts[at].text, h.Items.Prefix, l.ID)
+			l.Line += stands - starts[at]
 		}
 		out[parts[at].path] = append(out[parts[at].path], l)
 	}
 	return out, nil
-}
-
-// lineOf gives the line on which the item id begins, from 1; 0 for none.
-func lineOf(text, prefix, id string) int {
-	for _, m := range itemStart(prefix).FindAllStringSubmatchIndex(text, -1) {
-		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) == id {
-			return 1 + strings.Count(text[:m[2]], "\n")
-		}
-	}
-	return 0
 }
 
 // resultOpen is the result of a check that only the person can do.
@@ -596,6 +596,7 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 		if err != nil {
 			continue
 		}
+		text, _ = itemText(h, text)
 		for _, id := range openIn(holds, h, text) {
 			out = append(out, id+" of "+h.In)
 		}
@@ -915,12 +916,44 @@ func idsIn(holds []msg.Hold, h msg.Hold, text string) []string {
 
 // itemIn gives the text of the item id of the hold h in the text of its output. An item of another hold ends it too.
 func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
-	others := beside(holds, h)
-	if len(others) == 0 {
-		return item(text, h.Items.Prefix, id)
+	return definedAt(holds, h, text, id).body
+}
+
+// stand is where an item stands in the text of its output: the place behind its id, and its text.
+type stand struct {
+	text int
+	body string
+}
+
+// definedAt finds the item id of the hold h among the lines that begin with its ID: the one with the most of its labels, the first of these. An
+// output can name its items before it says what they are, as an allocation above the elements does. With no label anywhere the first counts.
+func definedAt(holds []msg.Hold, h msg.Hold, text, id string) (out stand) {
+	most := -1
+	for _, s := range standsOf(holds, h, text, id) {
+		n := 0
+		for _, l := range h.Items.Labels {
+			if labelAt(s.body, l.Name) >= 0 {
+				n++
+			}
+		}
+		if h.Items.Results && labelAt(s.body, "Result") >= 0 {
+			n++
+		}
+		if n > most {
+			out, most = s, n
+		}
 	}
-	all := begins(text, append(others, h.Items.Prefix))
-	if !h.IfAny || !answers(h) { // the items of h begin as in any output
+	return out
+}
+
+// standsOf gives each place where a line begins with the ID of the item, in their order.
+func standsOf(holds []msg.Hold, h msg.Hold, text, id string) (out []stand) {
+	others := beside(holds, h)
+	var all []begun
+	if len(others) > 0 {
+		all = begins(text, append(others, h.Items.Prefix))
+	}
+	if len(others) == 0 || !h.IfAny || !answers(h) { // the items of h begin as in any output
 		for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
 			n, _ := strconv.Atoi(text[m[2]:m[3]])
 			all = append(all, begun{h.Items.Prefix, h.Items.Prefix + strconv.Itoa(n), m[0], m[3]})
@@ -936,9 +969,9 @@ func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
 		if i+1 < len(all) {
 			end = max(b.text, all[i+1].line)
 		}
-		return toHeading(text[b.text:end])
+		out = append(out, stand{b.text, toHeading(text[b.text:end])})
 	}
-	return ""
+	return out
 }
 
 // facetBefore ends with the mark of a facet at the start of a line: "d. ".
@@ -1042,15 +1075,17 @@ func NoExample(h msg.Hold, text string) []Lack {
 		return nil
 	}
 	var out []Lack
+	text, from := itemText(h, text)
 	for _, l := range h.Items.Labels {
 		if !l.Example {
 			continue
 		}
 		for _, id := range itemIDs(text, h.Items.Prefix) {
-			if concrete.MatchString(anID.ReplaceAllString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels), "$1")) {
+			at := definedAt([]msg.Hold{h}, h, text, id)
+			if concrete.MatchString(anID.ReplaceAllString(label(at.body, l.Name, h.Items.Labels), "$1")) {
 				continue
 			}
-			out = append(out, Lack{ID: id, Line: lineOf(text, h.Items.Prefix, id)})
+			out = append(out, Lack{ID: id, Line: 1 + from[strings.Count(text[:at.text], "\n")]})
 		}
 	}
 	return out

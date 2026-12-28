@@ -15,15 +15,37 @@ func tabled(labels []msg.Named) bool {
 // fromRows gives the text with each row of a table whose columns are the labels as an item with these labels, so that both forms are read as one.
 // The first cell is the ID or the name of the item. Any other table stays.
 func fromRows(text string, labels []msg.Named) string {
+	out, _ := rowsIn(text, labels)
+	return out
+}
+
+// itemText is the text of the output of h with its items in the one form that the rest reads (fromRows), and for each line there the line of the
+// text that it is from, counted from 0.
+func itemText(h msg.Hold, text string) (string, []int) {
+	if h.Items != nil && tabled(h.Items.Labels) {
+		return rowsIn(text, h.Items.Labels)
+	}
+	return rowsIn(text, nil)
+}
+
+// rowsIn is fromRows, with the line of the text that each line is from.
+func rowsIn(text string, labels []msg.Named) (string, []int) {
 	plain := func(s string) string {
 		return strings.ToLower(strings.Join(strings.Fields(strings.ReplaceAll(s, "*", "")), " "))
 	}
 	lines := strings.Split(text, "\n")
 	var out []string
+	var from []int
+	add := func(line int, l string) {
+		out = append(out, l)
+		for range strings.Count(l, "\n") + 1 {
+			from = append(from, line)
+		}
+	}
 	for i := 0; i < len(lines); i++ {
 		head := rowCells(lines[i])
 		if len(head) < 2 || i+1 == len(lines) || !tableRule.MatchString(lines[i+1]) {
-			out = append(out, lines[i])
+			add(i, lines[i])
 			continue
 		}
 		names, found := make([]string, len(head)), 0 // the label of each column
@@ -35,8 +57,8 @@ func fromRows(text string, labels []msg.Named) string {
 				}
 			}
 		}
-		if found < min(2, len(labels)) {
-			out = append(out, lines[i])
+		if len(labels) == 0 || found < min(2, len(labels)) {
+			add(i, lines[i])
 			continue
 		}
 		for i += 2; i < len(lines); i++ {
@@ -60,8 +82,8 @@ func fromRows(text string, labels []msg.Named) string {
 					more += "\n  " + head[c] + ": " + cells[c]
 				}
 			}
-			out = append(out, "- "+first+more+rest, "")
+			add(i, "- "+first+more+rest+"\n")
 		}
 	}
-	return strings.Join(out, "\n")
+	return strings.Join(out, "\n"), from
 }
