@@ -58,10 +58,10 @@ type Resolution struct {
 	uses  map[string]Resolved
 }
 
-// InstalledGuidance resolves the installed process of the size with the installed guidance and pins (se/process/guidance/,
+// InstalledGuidance resolves the installed process with the installed guidance and pins (se/process/guidance/,
 // se/process/pins.cue).
-func InstalledGuidance(size string) (*Resolution, []msg.Finding) {
-	m, fs := Installed(size)
+func InstalledGuidance() (*Resolution, []msg.Finding) {
+	m, fs := Installed()
 	r, more := Resolve(m, processfiles.Guidance)
 	r.call("")
 	return r, append(fs, more...)

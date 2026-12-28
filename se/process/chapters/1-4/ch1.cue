@@ -1,4 +1,4 @@
-// Chapter 1, Vision and value propositions: the steps to the first gate (PS1.3).
+// Chapter 1, Vision and value propositions: the steps to the first gate.
 // Gate preparation 1.10 and gate 1 come with the gate steps (PS5.1).
 // What the output of each step must say, and what is open, stands in chapters/holds/.
 package model

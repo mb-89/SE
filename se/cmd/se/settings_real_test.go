@@ -51,7 +51,7 @@ func TestRealTheChaptersAreTheProcess(t *testing.T) {
 	if got := r.run("next"); !strings.Contains(got, "need") {
 		t.Fatalf("se next of a new project: %q; want the step need", got)
 	}
-	y := "project:\n  name: proj\ncomponents: {se: {config: {process: {process.size: full}}}}\n"
+	y := "project:\n  name: proj\n"
 	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte(y), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -108,10 +108,10 @@ func TestRealAShellOfASessionIsTheAgents(t *testing.T) {
 		{"person", []string{"CLAUDECODE=1", "TERM_PROGRAM=vscode"}},
 	} {
 		r.env = append(slices.Clone(plain), c.env...)
-		size := []string{"full", "small"}[i%2]
-		out := run(c.by, "cfg", "set", "process.size", size, "--project", "--why", "a test")
+		place := []string{"2.1 = stories/", "2.1 = tales/"}[i%2]
+		out := run(c.by, "cfg", "set", "process.outputs", place, "--project", "--why", "a test")
 		b, _ := os.ReadFile(filepath.Join(r.proj, "se.yaml"))
-		if !strings.Contains(string(b), "by: "+c.by) || !strings.Contains(string(b), size) {
+		if !strings.Contains(string(b), "by: "+c.by) || !strings.Contains(string(b), place) {
 			t.Errorf("%v: %s\nse.yaml: %s\nwant by: %s", c.env, out, b, c.by)
 		}
 		if out := run(c.by, "note", fmt.Sprintf("a note %d", i)); !strings.Contains(out, "noted ") {
