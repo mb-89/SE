@@ -71,6 +71,11 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
 			case s.None && isNone(besideLines(body, h.Lines)):
+				if several, err := severalOf(s.NoneIf, f); err != nil {
+					return nil, err
+				} else if several != "" {
+					out = append(out, fmt.Sprintf("%s says none below %q, and %s: %s", h.In, s.Name, several, s.Says))
+				}
 			case s.Short && !tells(body), !s.Short && !says(body), squeeze(body) == squeeze(s.Says):
 				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
 			case twice && len(words(body)) > shortSay:
@@ -507,7 +512,7 @@ func faultsOf(h msg.Hold, id, body string) (out []string) {
 		case labelAt(body, l.Name) < 0:
 			out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
 		case l.None && isNone(value):
-		case l.Short && !tells(value), !l.Short && !says(value):
+		case l.Two && len(words(value)) < 2, !l.Two && l.Short && !tells(value), !l.Two && !l.Short && !says(value):
 			out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
 		case !oneOf(l, value):
 			out = append(out, fmt.Sprintf(`%s of %s: "%s:" has none of %s: %s`, id, h.In, l.Name, strings.Join(l.OneOf, ", "), l.Says))
@@ -1105,6 +1110,19 @@ func paragraph(text, name string) string {
 	}
 	out, _, _ := strings.Cut(strings.TrimLeft(text[at[1]:], " \t\n"), "\n\n")
 	return out
+}
+
+// severalOf names the items of r where the project has two or more of them; "" for less, and for no r.
+func severalOf(r *msg.HoldRef, f sio.Files) (string, error) {
+	if r == nil {
+		return "", nil
+	}
+	text, err := textOf(f, r.From)
+	ids := itemIDs(text, r.Prefix)
+	if err != nil || len(ids) < 2 {
+		return "", err
+	}
+	return r.From + " has " + strings.Join(ids, ", "), nil
 }
 
 // besideLines gives the text below a heading without the lines that the hold asks for by name: each can stand below any heading.

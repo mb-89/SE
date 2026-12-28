@@ -93,7 +93,9 @@ package model
 // item known by its name, a table with two columns stands for it. one_of: it has one of these words, or one that begins so. none: "none"
 // is an answer.
 #Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool,
-	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool,
+	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool, two?: bool,
+	// none_if: none is an answer only while the output from defines less than two items of the prefix.
+	none_if?: close({prefix!: =~"^[A-Z]+$", from!: string & !=""}),
 	// fresh: somebody with a fresh context did it, and this is all that they get. A line "Fresh context: yes, ..." below the heading says so.
 	fresh?: string & !=""})
 

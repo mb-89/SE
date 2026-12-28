@@ -204,6 +204,8 @@ package msg
 	one_of?: [...#Text] @go(OneOf,type=[]string) // it has one of these words, or one that begins so
 	none?: bool // "none" is an answer
 	commit?: bool // it names a commit that Git has
+	two?: bool // it says two things, such as a flow and its type: one word is not enough
+	none_if?: #HoldRef @go(NoneIf,type=*HoldRef) // none is an answer only while from defines less than two items of the prefix
 	fresh?: #Text @go(,type=string) // somebody with a fresh context did it, and got only this: a line "Fresh context: yes, ..." says so
 }
 

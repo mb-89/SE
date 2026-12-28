@@ -359,6 +359,10 @@ type Named struct {
 
 	Commit bool `json:"commit,omitzero"`
 
+	Two bool `json:"two,omitzero"`
+
+	NoneIf *HoldRef `json:"none_if,omitzero"`
+
 	Fresh string `json:"fresh,omitzero"`
 }
 
