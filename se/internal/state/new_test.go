@@ -100,3 +100,25 @@ func TestStateInSomebodyElsesProject(t *testing.T) {
 		t.Errorf("an empty folder: %+v", a)
 	}
 }
+
+// A clone can stand in a folder of any name: the project has the name of its repository on the remote, whatever form the address has.
+func TestNewTakesTheNameOfTheRemote(t *testing.T) {
+	for url, want := range map[string]string{
+		"https://github.com/kim/pump.git": "pump", "git@github.com:kim/pump.git": "pump", "git@host:pump": "pump", "https://host/kim/pump/": "pump",
+		`C:\repos\pump.git`: "pump", "/srv/git/late.fees.git": "late.fees", "": "c", "/srv/.git": "c",
+	} {
+		tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
+		g := vcs.NewFake(tree)
+		_ = g.Init("main")
+		if url != "" {
+			_ = g.AddRemote("mine", "/other/name.git")
+			_ = g.AddRemote("origin", url)
+		}
+		if a := New(sio.IO{Files: tree, VCS: g, Dir: "/w/c", Env: map[string]string{}}, nil); a.Kind != cli.Done {
+			t.Errorf("%q: %+v", url, a)
+		}
+		if b, _ := tree.Read("se.yaml"); !strings.Contains(string(b), "  name: "+want+"\n") {
+			t.Errorf("%q: %s; want the name %s", url, b, want)
+		}
+	}
+}
