@@ -10,8 +10,10 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/learn"
 	"se/internal/state"
 	"se/internal/testsel"
+	"se/internal/vc"
 	wstate "se/internal/work/state"
 )
 
@@ -45,6 +47,8 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (late []state.Late, re
 	switch {
 	case err != nil:
 		return refuse("the change since the last review of "+g.ID+" cannot be read ("+err.Error()+")", "check the files that the cause names")
+	case !ok && !prepares: // the fixes of a review are logged, or it is the first
+		return smallReview(x, s, model), nil
 	case !ok:
 		return nil, nil
 	case prepares && r.Size == state.SizeTools:
@@ -57,13 +61,71 @@ func reviewed(x sio.IO, s state.Step, model []state.Step) (late []state.Late, re
 			return refuse("its report cannot be read ("+err.Error()+")", "check "+state.Places(s))
 		}
 		if !hasPart(report, r.Part()) {
-			return refuse(state.Places(s)+" has no part \""+r.Part()+"\" on the change alone: "+r.Why, "write it with the findings on the change")
+			return refuse(state.Places(s)+" has no part \""+r.Part()+"\" on the change alone: "+r.Why, "the text changed since the reviewer got it, or the heading is missing: give the reviewer the new task, which se "+s.ID+" shows, and let them write it")
 		}
 	}
 	if !prepares {
-		return nil, nil
+		return smallReview(x, s, model), nil
 	}
 	return []state.Late{{Gate: g, Review: r}}, nil
+}
+
+// smallReview gives the review of the change alone that the report of the gate g ends, so that an older yes stands; none for another
+// report. An error is no reason to refuse the report: then the person is asked again.
+func smallReview(x sio.IO, g state.Step, model []state.Step) []state.Late {
+	report, err := outputOf(x, g)
+	if err != nil {
+		return nil
+	}
+	l, ok, err := state.StandsAfter(x, model, g, checks.Items, report)
+	if err != nil || !ok || !hasPart(report, l.Part()) {
+		return nil
+	}
+	return []state.Late{l}
+}
+
+// changedAgain gives a line for each change of a passed chapter that a second agent found right since the last yes of the person to any
+// gate, for the text of the next one.
+func changedAgain(x sio.IO) ([]string, error) {
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if err != nil {
+		return nil, err
+	}
+	st, err := state.ReadStatus(x)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	report := func(from []sio.Commit, yes sio.Trailers) bool { // whether the checkpoint of the report that the yes was for is there
+		return slices.ContainsFunc(from, func(c sio.Commit) bool {
+			return c.Trailers.Get(vc.TrailerStep) == yes.Get(vc.TrailerStep) && c.Trailers.Get(vc.TrailerOutput) == yes.Get(vc.TrailerOutput)
+		})
+	}
+	marks := vc.Marks(cs)
+	var yes sio.Trailers // the last yes of the person to a gate, and what it was for
+	for i, c := range marks {
+		t := c.Trailers
+		if b, ok := wstate.BlessIn(c); ok && b.Own() && yes == nil {
+			if yes = t; !report(marks[i+1:], t) { // a squash holds both in one
+				break
+			}
+			continue
+		}
+		if yes != nil && t.Get(vc.TrailerStep) == yes.Get(vc.TrailerStep) && t.Get(vc.TrailerOutput) == yes.Get(vc.TrailerOutput) {
+			break // what came before this report stood in the text that they read
+		}
+		if wstate.ReviewedSince(c) == "" || st.Gate[c.Trailers.Get(vc.TrailerStep)] != wstate.GatePassed {
+			continue
+		}
+		_, what, _ := strings.Cut(c.Trailers.Get(wstate.TrailerReview), ", ")
+		if what, err = learn.Scrubbed(x, what); err != nil {
+			return nil, err
+		}
+		if l := "After your yes to " + c.Trailers.Get(vc.TrailerStep) + ": " + what; !slices.Contains(out, l) {
+			out = append(out, l)
+		}
+	}
+	return out, nil
 }
 
 // hasPart says whether the report has the heading with a text below it.

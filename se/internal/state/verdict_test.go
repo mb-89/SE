@@ -380,37 +380,149 @@ func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 	}
 }
 
-// serves: F61.d
-// The checks of SE carry on what was said last, and name it. A squash of the card keeps only the newest checkpoint of the gate: then an older
-// yes does not count for a chapter that failed and was repaired since, also when the new report has the words of the old one.
-func TestAChecksOnlyCheckpointNamesWhatItCarries(t *testing.T) {
-	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
+// serves: F61.f, F61.d
+// Two small reviews, one after the other, keep the yes also when the flow tool squashes their branch. When the commit with the yes is gone,
+// the person is asked, and no new review.
+func TestTheYesAfterSmallReviewsOutlivesASquash(t *testing.T) {
 	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
-	first, err := tree.Read("ch1/gate/r.md")
+	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
+	squash(t, x, tree, g, "work", "gate-1", all...)
+	small := func(n string) Late {
+		t.Helper()
+		model, err := Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		base, ok, err := Base(x.VCS, model[2])
+		if err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, "+n)
+		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over, "+n)
+		report := "The review " + n + ".\n\n## " + Review{Base: base, To: tipOf(t, x)}.Part() + "\n\nNo finding on this.\n\n## Open points\n\nnone\n\nVerdict: passed, by another reviewer\n"
+		l, ok, err := StandsAfter(x, model, model[2], func(sio.IO) ([]Item, error) { return nil, nil }, report)
+		if err != nil || !ok {
+			t.Fatalf("%s: %+v %v %v", n, l, ok, err)
+		}
+		if err := tree.Seed("ch1/gate/r.md", []byte(report)); err != nil {
+			t.Fatal(err)
+		}
+		if a := CommitStep(x, "gate-1", l); a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", n, a)
+		}
+		stands(t, x, n, wstate.GatePassed, "2.1", "")
+		return l
+	}
+	first, second := small("one"), small("two")
+	if first.Since != second.Since {
+		t.Errorf("the second is measured from the yes too: %q, %q", first.Since, second.Since)
+	}
+	squash(t, x, tree, g, "after-work", "", all[:3]...)
+	stands(t, x, "squashed", wstate.GatePassed, "2.1", "")
+	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" {
+		t.Errorf("whose yes: %+v", st.Blessed["gate-1"])
+	}
+
+	second.Since = strings.Repeat("0", len(second.Since)) // as after a rebase
+	end(t, x, tree, "1.1", "ch1/a/a.md", "the text of the chapter, three")
+	end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over, three")
+	_ = tree.Seed("ch1/gate/r.md", []byte("The review three.\n\n## Open points\n\nnone\n\nVerdict: passed, by another reviewer\n"))
+	if a := CommitStep(x, "gate-1", second); a.Kind != cli.Done {
+		t.Fatalf("%+v", a)
+	}
+	stands(t, x, "the yes is gone", wstate.GateOpen, "2.1", "")
+	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
+		t.Errorf("for the person: %v, waits %v", st.HandIn, st.Waits)
+	}
+}
+
+// tipOf gives the newest commit.
+func tipOf(t *testing.T, x sio.IO) string {
+	t.Helper()
+	c, err := x.VCS.Head("HEAD")
 	if err != nil {
 		t.Fatal(err)
 	}
-	squash(t, x, tree, g, "work", "gate-1", all...)
-	change := func(text string) {
-		end(t, x, tree, "1.1", "ch1/a/a.md", text)
-		end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over: "+text)
+	return c.ID
+}
+
+// serves: F61.f, F61.d
+// The checks of SE carry on what was said last, and name it: so a squash of the card, which keeps only the newest checkpoint of the gate, neither
+// loses a yes nor hides a review that the person never answered.
+func TestAChecksOnlyCheckpointNamesWhatItCarries(t *testing.T) {
+	all := []string{"ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path}
+	const word = "\n\n## Open points\n\nnone\n\nVerdict: "
+	for name, whole := range map[string]bool{"a small review": false, "a failed review, and a whole one": true, "the same, in the words of the old report": true} {
+		x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+		second := []byte("The second." + word + "passed, by Rae\n")
+		if strings.HasPrefix(name, "the same") {
+			second, _ = tree.Read("ch1/gate/r.md")
+		}
+		squash(t, x, tree, g, "work", "gate-1", all...)
+		model, err := Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gate, items := model[2], func(sio.IO) ([]Item, error) { return nil, nil }
+		change := func(text string) {
+			end(t, x, tree, "1.1", "ch1/a/a.md", text)
+			end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over: "+text)
+		}
+		change("one")
+		if whole {
+			end(t, x, tree, "gate-1", "ch1/gate/r.md", "The first."+word+"failed, by Rae\n")
+			change("two")
+			end(t, x, tree, "gate-1", "ch1/gate/r.md", string(second))
+		} else {
+			r, ok, err := ReviewOf(x, model, gate, items)
+			if err != nil || !ok {
+				t.Fatal(ok, err)
+			}
+			report := "The first.\n\n## " + r.Part() + "\n\nNo finding on this." + word + "passed, by Rae\n"
+			l, ok, err := StandsAfter(x, model, gate, items, report)
+			if err != nil || !ok {
+				t.Fatal(ok, err)
+			}
+			_ = tree.Seed("ch1/gate/r.md", []byte(report))
+			if a := CommitStep(x, "gate-1", l); a.Kind != cli.Done {
+				t.Fatal(a)
+			}
+		}
+		change("another layout")
+		if _, no := (Late{Gate: gate, Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil {
+			t.Fatal(no)
+		}
+		want := wstate.GatePassed
+		if whole {
+			want = wstate.GateOpen
+		}
+		stands(t, x, name, want, "2.1", "")
+		squash(t, x, tree, g, "after-work", "", all[:3]...)
+		stands(t, x, name+", squashed", want, "2.1", "")
+		if _, ok, err := ReviewOf(x, model, gate, items); err != nil || ok == whole { // the review that was carried on is gone: the whole chapter
+			t.Errorf("%s: a next change gets a small review: %v, %v", name, ok, err)
+		}
 	}
-	change("one")
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", "The second.\n\n## Open points\n\nnone\n\nVerdict: failed, by Rae\n")
-	change("two")
-	end(t, x, tree, "gate-1", "ch1/gate/r.md", string(first))
-	change("another layout")
+}
+
+// serves: F61.f
+// A squash by hand brings a report that no checkpoint names: nobody knows what it says of the change, so the whole chapter is reviewed.
+func TestAReportThatNoCheckpointNames(t *testing.T) {
+	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+	bless(t, x, "gate-1")
 	model, err := Model(x.Files, x.VCS)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, no := (Late{Gate: model[2], Review: Review{Size: SizeTools, Why: "nothing was touched"}}).Carry(x, model); no != nil {
-		t.Fatal(no)
+	items := func(sio.IO) ([]Item, error) { return nil, nil }
+	if _, ok, err := ReviewOf(x, model, model[2], items); err != nil || !ok {
+		t.Fatal(ok, err)
 	}
-	stands(t, x, "on the card", wstate.GateOpen, "2.1", "")
-	squash(t, x, tree, g, "after-work", "", all[:3]...)
-	stands(t, x, "squashed", wstate.GateOpen, "2.1", "")
-	if st, _ := ReadStatus(x); !slices.Equal(st.HandIn, []string{"gate-1"}) {
-		t.Errorf("for the person: %v, waits %v", st.HandIn, st.Waits)
+	_ = tree.Seed("ch1/gate/r.md", []byte("Another review, squashed by hand.\n\n## Open points\n\nnone\n\nVerdict: passed, by Rae\n"))
+	if _, err := g.Commit("Squash of a card (#7)", nil, []string{"ch1/gate/r.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if r, ok, err := ReviewOf(x, model, model[2], items); err != nil || ok {
+		t.Errorf("a small review from %q, %v", r.Base, err)
 	}
 }

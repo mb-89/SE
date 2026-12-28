@@ -27,19 +27,41 @@ const (
 // gate it says that SE's checks were enough, so what was said of the gate before counts on.
 const TrailerReview = "SE-Review"
 
-// carriesForm ends the TrailerReview of a gate for which SE's own checks were enough: the checkpoint whose word it carries on. A squash
-// keeps only the newest checkpoint of each step, so it has to name it.
-var carriesForm = regexp.MustCompile(`; carries ([0-9a-f]{7,64})$`)
+// sinceForm is the TrailerReview of a gate whose change a second agent reviewed alone and found right: an older yes stands. It names the
+// commit that the change was measured from.
+var sinceForm = regexp.MustCompile(`^review of the change only since ([0-9a-f]{7,64}), `)
 
-// CarriesOn gives that end.
-func CarriesOn(word string) string { return "; carries " + word }
-
-// StandsOn gives the commit whose word a checkpoint of a gate carries on; "" for one of an older SE, which names none.
-func StandsOn(c sio.Commit) string {
-	if m := carriesForm.FindStringSubmatch(c.Trailers.Get(TrailerReview)); m != nil {
+// ReviewedSince gives the commit from which the small review of the checkpoint was measured; "" for a checkpoint with none.
+func ReviewedSince(c sio.Commit) string {
+	if m := sinceForm.FindStringSubmatch(c.Trailers.Get(TrailerReview)); m != nil {
 		return m[1]
 	}
 	return ""
+}
+
+// carriesForm ends the TrailerReview of a gate for which SE's own checks were enough: the checkpoint whose word it carries on, and the one
+// from which that was measured, when it was a small review itself. A squash keeps only the newest checkpoint of each step, so it has to
+// name both.
+var carriesForm = regexp.MustCompile(`; carries ([0-9a-f]{7,64})(?: ([0-9a-f]{7,64}))?$`)
+
+// CarriesOn gives that end; root is "" for none.
+func CarriesOn(word, root string) string { return strings.TrimRight("; carries "+word+" "+root, " ") }
+
+// StandsOn gives the commits that a checkpoint of a gate with a TrailerReview rests on, the first that is there counts; none for one of an
+// older SE, which names none.
+func StandsOn(c sio.Commit) []string {
+	if since := ReviewedSince(c); since != "" {
+		return []string{since}
+	}
+	if m := carriesForm.FindStringSubmatch(c.Trailers.Get(TrailerReview)); m != nil {
+		return slices.DeleteFunc(m[1:], func(id string) bool { return id == "" })
+	}
+	return nil
+}
+
+// ChecksOnly says whether the checkpoint only carries on what was said of the gate before: SE's own checks were enough.
+func ChecksOnly(c sio.Commit) bool {
+	return c.Trailers.Get(TrailerReview) != "" && ReviewedSince(c) == ""
 }
 
 // Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
@@ -110,6 +132,9 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 			}
 			if v.Word != Failed && !p.Settled() {
 				to := "name an issue, a later chapter or backlog as its Disposition, or ask the person"
+				if p.Disposition == "now" {
+					to = "it says now: after the repair take the row out, or let the review say failed"
+				}
 				if p.Disposition == "person" {
 					to = "write a place of your own choice as its Disposition: an issue, a later chapter or backlog; ask the person first where you can. The gate shows them the place"
 				}
@@ -124,12 +149,13 @@ func PointFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
 }
 
 // pointsSay tells what stands below the heading "Open points" of a review.
-const pointsSay = `what the review leaves open, in the table "| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |" with "Criticality: high", "medium" or "low" in Problem, or the word none`
+const pointsSay = `what the review leaves open, in the table "| ID | Point | Problem | Needs | Why not you | Proposal | Disposition |" with the IDs OP1, OP2 and so on, "Criticality: high", "medium" or "low" in Problem, and where the point goes in Disposition ("now" for a repair, when the review says failed); or the word none`
 
 // Said is what the reviewer says in the line "Verdict:" of a report: the word, who, and the fixes.
 type Said struct {
 	Word, By string
 	Fixes    []string
+	Short    string // what the chapter says, in one or two sentences for the person; "" in a report without the line
 }
 
 // verdictForm is the value of a line "Verdict:".
@@ -161,6 +187,20 @@ func (v Said) Unanswered() []string {
 	return slices.DeleteFunc(slices.Clone(v.Fixes), answered.MatchString)
 }
 
+// notDone begins the reason of a fix that the author did not make.
+const notDone = "Not done:"
+
+// Refused gives the reason of each fix that the author did not make.
+func (v Said) Refused() []string {
+	var out []string
+	for _, f := range v.Fixes {
+		if _, why, ok := strings.Cut(f, notDone); ok {
+			out = append(out, strings.TrimSpace(why))
+		}
+	}
+	return out
+}
+
 // Words gives the verdict for the person, with each fix and what became of it.
 func (v Said) Words() string {
 	return strings.Join(append([]string{v.Word}, v.Fixes...), "; ")
@@ -168,6 +208,12 @@ func (v Said) Words() string {
 
 // LogFixes says how the author logs the fixes of a review. Nobody reviews them again: the person comes next.
 const LogFixes = `write behind each line "Fix:" of the report "Done: <proof>" or "Not done: <reason>"`
+
+// ShortLine begins the line of a report that says to the person what the chapter says.
+const ShortLine = "In short"
+
+// ShortSay says how that line is.
+const ShortSay = `"In short: ..." with one or two sentences for the person: what the chapter says and what they agree to with their yes, in plain words, with no ID and no path`
 
 // SaidIn gives what a report says; no word for one that says nothing.
 func SaidIn(text string) Said { v, _ := proposal(text); return v }
@@ -177,7 +223,7 @@ func proposal(text string) (Said, bool) {
 	if m == nil || len(words(m[2])) == 0 {
 		return Said{}, false
 	}
-	v := Said{Word: strings.ToLower(m[1]), By: m[2]}
+	v := Said{Word: strings.ToLower(m[1]), By: m[2], Short: line(text, ShortLine)}
 	if v.Word == WithFixes {
 		for _, m := range fixLine.FindAllStringSubmatch(text, -1) {
 			v.Fixes = append(v.Fixes, m[1])
@@ -224,6 +270,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			continue
 		}
 		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
+		since := ""                             // what the checkpoints met so far rest on: a small review found the change right: the checkpoints of the gate down to this commit are about that change
 		var b Bless
 		blessed, noted, asItIs := false, false, false // noted: a bless that is not the person's own. asItIs: it goes to the person though its review failed
 		for i, c := range marks {
@@ -231,6 +278,10 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			if id != s.ID && !slices.Contains(s.Inputs, id) || carried && id != s.ID {
 				continue
 			}
+			if since != "" && !strings.HasPrefix(c.ID, since) {
+				continue
+			}
+			since = ""
 			said, ok := BlessIn(c)
 			if ok = ok && id == s.ID; ok && !said.Own() {
 				ok, noted = false, newer == "" && !carried
@@ -244,8 +295,15 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			review = c.Trailers.Get(TrailerReview)
 			if id == s.ID && review != "" {
 				carried = true
-				if on := StandsOn(c); on != "" && !slices.ContainsFunc(marks[i+1:], func(o sio.Commit) bool { return o.ID == on && ids[o.Trailers.Get(vc.TrailerStep)] == s.ID }) {
-					newer, review = s.ID, "" // what it carries on is gone, and an older yes is for something else: the person is asked
+				on := StandsOn(c)
+				if i := slices.IndexFunc(on, func(id string) bool {
+					return slices.ContainsFunc(marks[i+1:], func(o sio.Commit) bool {
+						return strings.HasPrefix(o.ID, id) && ids[o.Trailers.Get(vc.TrailerStep)] == s.ID
+					})
+				}); i >= 0 {
+					since = on[i]
+				} else if len(on) > 0 { // what it rests on is gone, and with it the yes
+					newer, review = s.ID, ""
 					break
 				}
 				continue
@@ -308,8 +366,11 @@ var (
 
 // RatedFindings gives each finding in the section "Rating" of a report on one line: a row of its list or table, or a paragraph. The lines
 // "Fix:" and "Verdict:" are none.
-func RatedFindings(text string) []string {
-	body, _ := section(text, ratingHead)
+func RatedFindings(text string) []string { return Listed(text, ratingHead) }
+
+// Listed is RatedFindings for the section with the heading.
+func Listed(text, heading string) []string {
+	body, _ := section(text, heading)
 	var out []string
 	open := false // the last finding can go on
 	ls := strings.Split(body, "\n")

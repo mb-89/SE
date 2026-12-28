@@ -246,7 +246,10 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 }
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
-func Asks(h msg.Hold) string {
+func Asks(h msg.Hold) string { return strings.Join(AsksEach(h), "; ") }
+
+// AsksEach is Asks as a list, for a reader who has to check one after the other.
+func AsksEach(h msg.Hold) []string {
 	var parts []string
 	for _, s := range h.Sections {
 		parts = append(parts, fmt.Sprintf(`a heading %q: %s`, s.Name, s.Says))
@@ -272,7 +275,7 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, fmt.Sprintf(`a line "%s: ...": %s`, l.Name, l.Says))
 	}
 	if h.Verdict {
-		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines)
+		parts = append(parts, fmt.Sprintf("a heading %q: %s", msg.PointsHeading, pointsSay), "a line "+verdictLines, "a line "+ShortSay)
 	}
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
@@ -281,12 +284,12 @@ func Asks(h msg.Hold) string {
 		parts = append(parts, "its content")
 	}
 	if h.Skip && answers(h) {
-		return "for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")
+		return []string{"for each " + h.Items.Prefix + "<number> of " + h.Names[0].From + " that is not in the backlog: " + strings.Join(parts, "; ")}
 	}
 	if h.Skip {
-		return strings.Join(parts, "; ") + `; or a line "Skipped: ..." with the reason`
+		parts = append(parts, `or a line "Skipped: ..." with the reason`)
 	}
-	return strings.Join(parts, "; ")
+	return parts
 }
 
 // ItemText is an item that an output defines, with its text.

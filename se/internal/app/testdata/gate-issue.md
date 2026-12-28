@@ -14,15 +14,17 @@ estimate_min: 15
 
 ## Result
 
-**What it is.** The end of chapter 5. A second agent read the chapter and asked for 1 fix. The author says what became of each.
+**What it is.** The end of chapter 5. A light at the door that a person sees at dusk, as a says.
 
 **What changes for you.**
 
-- What stays open and matters most (medium): The colour of the case. It goes to the backlog.
-- 1 more point below.
-- 1 text changed after the review, and no fix names it. Nobody reviewed that.
+- A second agent read it and asked for 1 fix. It is done, says the author.
+- 1 text changed after the review, and no fix names it.
+- The review leaves out 1 of the 3 things that the chapter has to show.
 
-**What you decide.** Your yes passes chapter 5. One question on the backlog is below.
+**What you decide.** Is this right? Your yes passes chapter 5. 1 thing of the backlog stays out; name it to bring it back.
+
+**What stays open.** 2 points. The most important: The colour of the case. It goes to the backlog.
 
 Outcome: chapter 5 is passed.
 
@@ -35,10 +37,11 @@ Outcome: chapter 5 is passed.
 
 - Verdict: passed with fixes, by the reviewer
 - Fix: name the unit of the light. Done: a.md:1
+- Each risk is in the register (RAID): yes, two risks (shown by: [the register](../a/a.md))
+- The light has a unit: no, it says 5 (shown by: see a.md)
+- Every step has its outputs: the review says nothing of it
 - The light is late at dusk, impact L, difficulty L: say so in the text.
 - The review.
-- OP1, medium: this
-- OP2, medium: this
 - Changed after the review, and named by no fix: ch5/a/a.md
 
 ### Choices

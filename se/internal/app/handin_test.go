@@ -3,12 +3,14 @@ package app
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	sio "se/internal/io"
+	"se/internal/io/harness"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/msg"
@@ -112,8 +114,8 @@ func TestTheIssueOfAGate(t *testing.T) {
 	}
 	for _, w := range []string{"---\ntemplate: step\nid: gate-5\nstep: gate-5\nestimate_min: 15\n---\n# gate-5 ", "| the reviewer says passed; the report is in ch5/gate/ |",
 		`| CH1 | medium, OP1: who pays \| when? To chapter 6 | settle it before this gate |`, "| OP1 | Is the backlog as you want it? It holds 1: F12 Cold start (no customer asks) | What stays there is out of the work. To bring one back, name it | decision | `it stays` or `into the work` | it stays |  |",
-		"\n## Result\n\n**What it is.** The end of chapter 5. A second agent read the chapter and says: passed.\n\n**What changes for you.**\n\n- What stays open and matters most (medium): who pays | when? It goes to chapter 6.\n\n**What you decide.** Your yes passes chapter 5. One question on the backlog is below.\n\nOutcome: chapter 5 is passed.\n",
-		"\n### Report\n\n- Verdict: passed, by the reviewer\n- OP1, medium: this\n",
+		"\n## Result\n\n**What it is.** The end of chapter 5.\n\n**What changes for you.**\n\n- A second agent read it and found nothing that has to change first.\n\n**What you decide.** Is this right? Your yes passes chapter 5. 1 thing of the backlog stays out; name it to bring it back.\n\n**What stays open.** who pays | when? It goes to chapter 6.\n\nOutcome: chapter 5 is passed.\n",
+		"\n### Report\n\n- Verdict: passed, by the reviewer\n",
 		"Bottom line: the reviewer says passed. A small fix can wait: bless with the line \"forward to #12: the fix\""} {
 		if !strings.Contains(string(b), w) {
 			t.Errorf("the text lacks %q:\n%s", w, b)
@@ -151,7 +153,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 		write("ch5/gate-prep/p.md", "the chapter is handed over "+n)
 		ends(t, x, "", "5.2", "committed")
 		write("ch5/gate/r.md", n+" "+review("passed"))
-		ends(t, x, "", "gate-5", "A second agent read the chapter and says: passed.")
+		ends(t, x, "", "gate-5", "A second agent read it and found nothing that has to change first.")
 	}
 	gate := func(when, want string) {
 		t.Helper()
@@ -161,6 +163,11 @@ func TestAGateWithoutIssues(t *testing.T) {
 	}
 	handOver("one")
 	x.Env["SE_CHAT"] = "c1"
+	if code, out, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "a yes in this chat is not seen: SE cannot read the record of this chat") ||
+		!strings.Contains(out, "To pass chapter 5, open a terminal of your own in the folder of the project, type: se gate-5, and answer y") || strings.Contains(out, "type: yes") {
+		t.Errorf("a chat that SE cannot read: %d %q %q", code, out, errs)
+	}
+	x.Harness.(*harness.Fake).Chats["c1"] = []string{}
 	if code, _, errs := run(x, "y\n", "gate-5"); code != 0 || !strings.Contains(errs, "in the chat, or se gate-5 in a terminal of their own") {
 		t.Errorf("an agent: %d %q", code, errs)
 	}
@@ -185,7 +192,7 @@ func TestAGateWithoutIssues(t *testing.T) {
 	gate("a pipe", "open")
 	p.Headless = false
 	write("docs/f12.md", "---\nid: F12\ntitle: Cold start\nstate: backlogged\n---\nIt starts below zero.\n")
-	ends(t, x, "n\n", "gate-5", "Is the backlog as you want it? It holds 1: F12 Cold start (no reason given). What stays there is out of the work. To bring one back, name it. Your yes leaves them there.\n\nBless this gate? [y/N] no bless: gate-5 waits")
+	ends(t, x, "n\n", "gate-5", "1 thing of the backlog stays out; name it to bring it back.\n\n**What stays open.** Nothing.\n\nAll the rest is in ch5/gate/.\n- in the backlog: F12 Cold start (no reason given)\n\nBless this gate? [y/N] no bless: gate-5 waits")
 	gate("a no", "open")
 	g.NoIdentity()
 	if code, _, errs := run(x, "y\n", "gate-5"); code != 2 || !strings.Contains(errs, "Git has no name of you") {
@@ -215,6 +222,116 @@ func overTheGate(t *testing.T, x sio.IO, write func(p, text string)) {
 	ends(t, x, "", "5.2", "committed")
 	write("ch5/gate/r.md", review("passed"))
 	ends(t, x, "", "gate-5", "committed")
+}
+
+// serves: F61.d
+// A merge with GitHub's own button leaves no yes and no difference. SE says so and names no hand-in that the flow tool would refuse. After a
+// new preparation, for which its own checks are enough, the hand-in has a new name.
+func TestAMergeWithNoYesAsksAgain(t *testing.T) {
+	x, write := gates(t, nil, true)
+	g := x.VCS.(*vcs.Fake)
+	far := g.InitBare("https://github.com/o/r.git")
+	tip := func(ref string) string {
+		t.Helper()
+		id, err := g.Tip(ref)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	far.Refs["main"] = tip("main")
+	overTheGate(t, x, write)
+	ends(t, x, "", "gate-5", ":work/gate-5, then new step .se/issues/gate-5.md")
+	byHand := func(branch, next string) {
+		t.Helper()
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		if _, conflicts, err := g.Merge(branch, "Merge pull request #7", nil); err != nil || len(conflicts) > 0 {
+			t.Fatal(conflicts, err)
+		}
+		far.Refs["main"] = tip("main")
+		if err := g.CheckoutNew(next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for n, branch := range []string{"work/5", "work/6"} {
+		byHand(branch, fmt.Sprintf("work/%d", 6+n))
+		code, out, errs := run(x, "", "gate-5")
+		if code != 0 || strings.Contains(out, "hand it in") || !strings.Contains(out, "origin/main has all of it already, with no yes on record") || !strings.Contains(errs, "end it with se 5.2") {
+			t.Errorf("after merge %d by hand: %d %q %q", n+1, code, out, errs)
+		}
+		write("ch5/gate-prep/p.md", fmt.Sprintf("handed over again: merge %d by hand gave no yes", n+1))
+		ends(t, x, "", "5.2", "no new review")
+		ends(t, x, "", "gate-5", fmt.Sprintf(":work/gate-5.%d, then new step", n+2))
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "open" {
+			t.Errorf("the gate is %q, %v", st.Gate["gate-5"], err)
+		}
+	}
+	far.Refs["work/gate-5.3"] = tip("HEAD") // a new clone keeps no list of names: the branch of the open issue says it
+	if err := x.Files.Write(namesPath, nil, "process"); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "", "gate-5", ":work/gate-5.3, then")
+	blesses(t, x, "gate-5")
+
+	// A squash by hand loses the checkpoints. Each name is used up all the same, and none comes twice.
+	squash := func(n int, next string) {
+		t.Helper()
+		text := map[string][]byte{}
+		for _, p := range []string{"ch5/a/a.md", "ch5/gate-prep/p.md", "ch5/gate/r.md", fivesteps.Path, ".flow/flow.html"} {
+			text[p], _ = x.Files.Read(p)
+		}
+		if err := g.Checkout("main"); err != nil {
+			t.Fatal(err)
+		}
+		for p, b := range text {
+			write(p, string(b))
+		}
+		if _, err := g.Commit(fmt.Sprintf("Squash (#%d)", n), nil, slices.Sorted(maps.Keys(text))); err != nil {
+			t.Fatal(err)
+		}
+		far.Refs["main"] = tip("main")
+		if err := g.CheckoutNew(next); err != nil {
+			t.Fatal(err)
+		}
+	}
+	x, write = gates(t, nil, true)
+	g = x.VCS.(*vcs.Fake)
+	far = g.InitBare("https://github.com/o/r.git")
+	far.Refs["main"] = tip("main")
+	names := map[string]bool{}
+	for n, next := range []string{"work/6", "work/7", "work/8"} {
+		text := fmt.Sprintf("version %d", n)
+		write("ch5/a/a.md", text)
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", text)
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", text+" "+review("passed"))
+		_, out, _ := run(x, "", "gate-5")
+		_, id, _ := strings.Cut(out, ":work/")
+		id, _, _ = strings.Cut(id, ",")
+		if id == "" || names[id] {
+			t.Errorf("hand-in %d has the name %q; before: %v", n, id, names)
+		}
+		names[id] = true
+		ends(t, x, "", "gate-5", ":work/"+id+",") // it waits, and asks for the same name
+		write("ch5/gate/r.md", text+", sent back. "+review("passed"))
+		ends(t, x, "", "gate-5", ":work/"+id+",")
+		squash(n, next)
+	}
+}
+
+// serves: F61.d
+// With the remote out of reach the hand-in stands, and SE says that the name is a guess.
+func TestAHandInWithTheRemoteOutOfReach(t *testing.T) {
+	x, write := gates(t, nil, true)
+	g := x.VCS.(*vcs.Fake)
+	g.SetConfig("branch.main.remote", "origin")
+	overTheGate(t, x, write)
+	if code, out, errs := run(x, "", "gate-5"); code != 0 || !strings.Contains(out, "hand it in") || !strings.Contains(errs, "the remote was not reached") {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
 }
 
 // serves: F61.d, F53.d
@@ -263,7 +380,7 @@ func TestAGateAsItIs(t *testing.T) {
 			b, _ := x.Files.Read(".se/issues/gate-5.md")
 			text = string(b)
 		}
-		for _, w := range []string{"**What it is.** The review failed: it cannot start in the cold.", "SE does not know whether you asked for it", "To the backlog"} {
+		for _, w := range []string{"**What it is.** The review failed: it cannot start in the cold.", "SE does not know whether you asked for it", "It goes to the backlog"} {
 			if code != 0 || !strings.Contains(text, w) {
 				t.Errorf("flow %v, as it is: %d %q; no %q in:\n%s", flow, code, errs, w, text)
 			}
@@ -284,7 +401,7 @@ func TestAGateAsItIs(t *testing.T) {
 		ends(t, x, "", "6.2", "committed")
 		write("ch6/gate/r.md", review("passed"))
 		_, out, _ = run(x, "", "gate-6")
-		if b, _ := x.Files.Read(".se/issues/gate-6.md"); !strings.Contains(out+string(b), "It holds 1: gate-5 OP1 it cannot start in the cold") {
+		if b, _ := x.Files.Read(".se/issues/gate-6.md"); !strings.Contains(out+string(b), ": gate-5 OP1 it cannot start in the cold") {
 			t.Errorf("flow %v: the point is lost:\n%s%s", flow, out, b)
 		}
 	}
@@ -379,7 +496,7 @@ func TestWhereNoIssueCarriesTheYes(t *testing.T) {
 		overTheGate(t, x, write)
 		x.Env["SE_CHAT"] = "c1"
 		code, out, errs := run(x, "", "gate-5")
-		if hands := strings.Contains(out, "hand it in"); code != 0 || hands != (c.why == "") || !strings.Contains(out, c.why) || hands == strings.Contains(out, "**What you decide.** Your yes passes chapter 5.") {
+		if hands := strings.Contains(out, "hand it in"); code != 0 || hands != (c.why == "") || !strings.Contains(out, c.why) || hands == strings.Contains(out, "**What you decide.** Is this right? Your yes passes chapter 5.") {
 			t.Errorf("%s, an agent: %d %q %q", name, code, out, errs)
 		}
 		if st, err := state.ReadStatus(x); err != nil || !st.Flow && (st.Next == nil || st.Next.ID != "6.1") {
