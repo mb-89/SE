@@ -9,6 +9,7 @@ uses: {
 			{name: "Usage", says: "Each story with its usage: the acceptance tests"},
 			{name: "Rows", says: "for each row of each story: the command, agent tool or page action, and the expected result"},
 			{name: "Where it runs", says: "for each block: shell, session, cloud or page"},
+			{name: "Places", says: "for each command, the places that it declares"},
 			{name: "Outside interfaces", says: "The outside interfaces: commands, agent tools, page actions"},
 			{name: "Requirement changes", says: "each change of a requirement; or that there is none"},
 			{name: "Design changes", says: "The design changes with their reasons; new spikes"},
@@ -44,6 +45,7 @@ uses: {
 		sections: [
 			{name: "Ports", says: "The ports per element and the wiring file"},
 			{name: "Each port", says: "for each element, the types it sends and reads; for each hub subject, its one writer"},
+			{name: "Shared stores", says: "each shared store, with the contract of what stands in it; or that there is none"},
 			{name: "Contract tests", says: "The contract tests per element"},
 			{name: "Report", says: "The tool report"},
 			{name: "Checked", says: "both sides agree, no contract runs past the hub, and each outside thing has one I/O module"},
@@ -63,11 +65,14 @@ uses: {
 			{name: "Contracts", says: "the contracts it offers and uses", short: true},
 			{name: "Tests", says: "its tests", short: true},
 			{name: "Reviewer", says: "its reviewer", short: true},
-			{name: "Kind", says: "a package, an enabler, a spike or a tool", short: true},
+			{name: "Kind", says: "a package, an enabler, which is also a tool that the iteration needs, or a spike", short: true},
 			{name: "Trivial", says: "yes for boilerplate that meets the person nowhere and uses only fixed contracts, else no", short: true},
 			{name: "Card", says: "what its worker needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits"},
 		]}
-		sections: [{name: "Enabler packages and spikes", says: "The enabler packages and spikes"}]
+		sections: [
+			{name: "Enabler packages and spikes", says: "The enabler packages and spikes"},
+			{name: "Assumptions", says: "each assumption that a design rests on, with its spike; or that there is none"},
+		]
 		open: ["Does this step read the findings of the consistency check?"]
 	}]
 	"6.5": holds: [{
@@ -75,9 +80,10 @@ uses: {
 		sections: [
 			{name: "Per package", says: "Per package: the sentences and contract tests it must pass, on its card"},
 			{name: "Across packages", says: "The sentences that span unordered packages"},
+			{name: "In a story", says: "the sentences that a story acceptance test already checks, each with its story: they are not tested again; or that there is none"},
 		]
 		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
-		names: [{prefix: "W", from: "ch6/work-packages/"}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
+		names: [{prefix: "W", from: "ch6/work-packages/"}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
 		open: ["Do the sentences and contract tests of a package stand here, or on its card in the work packages?", "Where may SE ask for the command that runs the tests?"]
 	}]
 	"6.6": holds: [{
@@ -102,11 +108,16 @@ uses: {
 			{name: "Green points", says: "The green points: the only milestones"},
 			{name: "Each green point", says: "each integration test with the last package that it needs"},
 			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts"},
+			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or that there is none"},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]
 		names:  [{prefix: "W", from: "ch6/work-packages/"}]
-		person: ["the plan: the packages in their streams, their order, their reviewers and the green points"]
-		open: ["From what is the first projection made, when there are no estimates and nothing is measured yet?", "Where does the projection stand, when it rests on measured times and no measured time goes into the repository?", "How many workers are there when nobody says it?"]
+		lines: [{name: "Deadline", says: "the deadline that the person gave; or that they gave none"}]
+		person: [
+			"the plan: the packages in their streams, their order, their reviewers, the green points and the projection against the deadline",
+			"the packages below \"Trivial packages\": they go from the plan to the merge under this bless, with no review of their own. Name each of them to the person, or say that there is none",
+		]
+		open: ["From what is the first projection made, when there are no estimates and nothing is measured yet?", "Where does the projection stand, when it rests on measured times? A requirement of SE says that no measured time goes into the repository.", "How many workers are there when nobody says it?", "What is the projection made against when you gave no deadline?"]
 	}]
 	"6.8": holds: [{
 		in: "ch6/red-for-the-right-reason/"

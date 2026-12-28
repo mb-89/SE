@@ -34,7 +34,9 @@ When the person gives you a problem or tells you to do something, in an SE proje
   new project keeps its code in `src/` and its tests in `tests/`: a command that you propose starts the program there.
   Say that you start when the person answers. Ask nothing that the person has said, or that you can see for yourself.
 - Some steps need the person: they decide, choose or bless there. `se <step>` says so. With the flow the step has an issue of its own, which
-  waits for them, and that issue never says `bless: no`. Without the flow tell them what they decide, and wait. Never write that answer for them.
+  waits for them, and that issue never says `bless: no`. Without the flow tell them what they decide, and wait. In chapter 7 do not wait:
+  go on with the next package that does not need the answer, and stop when none is left. There an issue says `bless: no` only where the
+  step gives the bless to an agent or to the plan. Never write that answer for them.
 - No agent says a yes for the person. Write no words of the person into a report, a note or a point as theirs.
 - A requirement needs an example from the person: what one does, and what one must see. When the person adds or changes a
   requirement and gives none, ask for it before you go on with the steps, with your proposed example. Never make up an

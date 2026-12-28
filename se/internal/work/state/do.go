@@ -55,7 +55,12 @@ func HoldLines(id string, holds []msg.Hold) []string {
 			out = append(out, "  the person decides: "+q)
 		}
 		if len(h.Person) > 0 {
-			out = append(out, "  the issue of "+id+" waits for them and never says bless: no; without the flow tell them what they decide, and wait")
+			if OneByOne(holds) {
+				out = append(out, "  the issue of each one waits for them, and only one that these lines give to an agent or to the plan says bless: no; "+
+					"without the flow tell them what they decide, go on with the next one that does not wait for it, and stop when none is left")
+			} else {
+				out = append(out, "  the issue of "+id+" waits for them and never says bless: no; without the flow tell them what they decide, and wait")
+			}
 		}
 		for _, o := range h.Open {
 			out = append(out, "  open, the person decides: "+o)

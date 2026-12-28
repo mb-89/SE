@@ -401,6 +401,9 @@ type HoldRef struct {
 
 	Also string `json:"also,omitzero"`
 
+	// Items that go through several outputs one after the other: each output defines the item, and a mention of it counts for nothing.
+	After string `json:"after,omitzero"`
+
 	Done string `json:"done,omitzero"`
 
 	One bool `json:"one,omitzero"`

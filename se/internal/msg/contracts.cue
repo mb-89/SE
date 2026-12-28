@@ -237,9 +237,11 @@ package msg
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	from:   #Text        @go(,type=string)
 	also?:  #Text        @go(,type=string) // another output that may name it instead
-	done?:  #Text        @go(,type=string) // the output that names the items that are finished
-	one?:   bool // one after the other: beside the finished ones, only one more is due
-	last?:  #Text        @go(,type=string) // the items that this output names are set aside: they are due when no other is left
+	// Items that go through several outputs one after the other: each output defines the item, and a mention of it counts for nothing.
+	after?: #Text        @go(,type=string) // only the items that this output defines are due
+	done?:  #Text        @go(,type=string) // the output that defines the items that are finished
+	one?:   bool // beside the finished items only one more is due
+	last?:  #Text        @go(,type=string) // the items that this output names below the heading after "#" are set aside: due when no other is left
 }
 
 #Trace: {

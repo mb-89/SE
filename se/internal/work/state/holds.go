@@ -127,9 +127,14 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				return nil, err
 			}
 			own := h.IfAny && answers(h) // a result of its own: a word about it in another one is none
+			has := func(id string) bool { return names(text+also, id) }
+			if stepwise(n) { // a mention is no answer: the item stands here itself
+				here := itemIDs(text, n.Prefix)
+				has = func(id string) bool { return slices.Contains(here, id) }
+			}
 			var lack []string
 			for _, id := range due {
-				there := names(text+also, id)
+				there := has(id)
 				if own {
 					there = slices.Contains(idsIn(holds, h, text), id)
 				}
@@ -137,12 +142,18 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 					lack = append(lack, id)
 				}
 			}
-			if len(one) > 0 && !slices.ContainsFunc(one, func(id string) bool { return names(text+also, id) }) {
+			if len(one) > 0 && !slices.ContainsFunc(one, has) {
 				lack = append(lack, one[0])
+			}
+			if bare := noReason(from, n.Prefix, later); stepwise(n) && len(bare) > 0 {
+				out = append(out, fmt.Sprintf(`%s puts %s into the backlog with no reason; write "Backlogged: " and why`, n.From, strings.Join(bare, ", ")))
 			}
 			if len(lack) > 0 && own {
 				out = append(out, fmt.Sprintf(`%s has no result of its own for %s of %s; write a line such as "- %s: ..." for each: %s`, h.In,
 					strings.Join(lack, ", "), n.From, lack[0], h.Items.Says))
+			} else if len(lack) > 0 && stepwise(n) {
+				out = append(out, fmt.Sprintf("%s has no item %s of %s: write it as a line of its own that begins with %s; a word about it in another item is none", h.In,
+					strings.Join(lack, ", "), n.From, lack[0]))
 			} else if len(lack) > 0 {
 				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", orIn(h.In, n.Also),
 					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))
@@ -152,10 +163,10 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	return out, nil
 }
 
-// dueOf gives the items of the ref n that the output has to name now, and those of which it has to name one. from is the text that defines them.
+// dueOf gives the items of the ref n that the output has to have now, and those of which it has to have one. from is the text that defines them.
 func dueOf(n msg.HoldRef, from string, later map[string]bool, f sio.Files) (due, one []string, err error) {
 	ids := slices.DeleteFunc(itemIDs(from, n.Prefix), func(id string) bool { return later[id] })
-	if n.Done == "" && n.Last == "" {
+	if !stepwise(n) {
 		return ids, nil, nil
 	}
 	read := func(p string) (text string) {
@@ -164,11 +175,20 @@ func dueOf(n msg.HoldRef, from string, later map[string]bool, f sio.Files) (due,
 		}
 		return text
 	}
-	finished, aside := read(n.Done), read(n.Last)
+	if n.After != "" {
+		there := itemIDs(read(n.After), n.Prefix)
+		ids = slices.DeleteFunc(ids, func(id string) bool { return !slices.Contains(there, id) })
+	}
+	finished := itemIDs(read(n.Done), n.Prefix)
+	place, heading := PlaceOf(n.Last)
+	aside := read(place)
+	if heading != "" {
+		aside, _ = section(aside, heading)
+	}
 	var open, set []string
 	for _, id := range ids {
 		switch {
-		case names(finished, id):
+		case slices.Contains(finished, id):
 			due = append(due, id)
 		case names(aside, id):
 			set = append(set, id)
@@ -185,11 +205,23 @@ func dueOf(n msg.HoldRef, from string, later map[string]bool, f sio.Files) (due,
 	return due, open, err
 }
 
+// stepwise says whether the items of the ref go through several outputs one after the other.
+func stepwise(n msg.HoldRef) bool { return n.After != "" || n.Done != "" || n.One || n.Last != "" }
+
 // OneByOne says whether the output of the step grows item by item: it is not done again, it goes on with the next.
 func OneByOne(holds []msg.Hold) bool {
-	return slices.ContainsFunc(holds, func(h msg.Hold) bool {
-		return slices.ContainsFunc(h.Names, func(n msg.HoldRef) bool { return n.One || n.Last != "" })
-	})
+	return slices.ContainsFunc(holds, func(h msg.Hold) bool { return slices.ContainsFunc(h.Names, stepwise) })
+}
+
+// noReason gives the items in the backlog of the text with no reason beside the word.
+func noReason(text, prefix string, later map[string]bool) (out []string) {
+	for _, id := range itemIDs(text, prefix) {
+		body := item(text, prefix, id)
+		if at := aBacklogged.FindStringIndex(body); later[id] && at != nil && !says(body[at[1]:]) {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 // answers says whether the items of a hold are the answers to items of the same names in another output, as a result is to a
@@ -363,11 +395,18 @@ func Asks(h msg.Hold) string {
 	}
 	for _, n := range h.Names {
 		each := "the name of each " + n.Prefix + "<number> of " + orThere(n.From, n.Also)
+		if stepwise(n) {
+			each = "an item for each " + n.Prefix + "<number> of " + n.From
+		}
 		if n.One {
-			each += ", one after the other: the next one when the last one is in " + n.Done
+			each += ", one after the other: the next one when the last one is in " + n.Done + "; one that is not done now goes into the backlog: begin its text in " + n.From + ` with "Backlogged: " and why`
+		}
+		if n.After != "" {
+			each += " that is in " + n.After
 		}
 		if n.Last != "" {
-			each += "; one that " + n.Last + " names waits, and the others go on"
+			place, heading := PlaceOf(n.Last)
+			each += fmt.Sprintf("; one that %s names below %q waits, and the others go on", place, heading)
 		}
 		parts = append(parts, each)
 	}

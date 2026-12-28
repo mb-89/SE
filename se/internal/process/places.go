@@ -182,7 +182,10 @@ func (m *Model) place(set string) (out []msg.Finding) {
 			h.Names = slices.Clone(h.Names)
 			for k := range h.Names {
 				n := &h.Names[k]
-				n.From, n.Also, n.Done, n.Last = put(n.From), put(n.Also), put(n.Done), put(n.Last)
+				n.From, n.Also, n.Done, n.After = put(n.From), put(n.Also), put(n.Done), put(n.After)
+				if at, heading, ok := strings.Cut(n.Last, "#"); ok {
+					n.Last = put(at) + "#" + heading
+				}
 			}
 			h.Titles = slices.Clone(h.Titles)
 			for k := range h.Titles {
