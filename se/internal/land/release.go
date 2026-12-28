@@ -73,9 +73,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	if err != nil {
 		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out a branch, then se release")
 	}
-	dev, err := x.VCS.Head(main)
-	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
+	dev, no := newest(x.VCS, main, remote, start)
+	if no != nil {
+		return *no
 	}
 	base, far, apart, err := level(x.VCS, branch, remote)
 	switch {
@@ -85,7 +85,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
 			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start))
 	}
-	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
+	tip := cmp.Or(base, dev) // no release branch yet: it starts from the dev branch
 	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
 	if err := mark(x, way); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
@@ -94,12 +94,12 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandCheckout, "cannot check out "+branch+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+branch+" also holds out of the way, then se release")
 	}
-	merged, err := holds(x.VCS, tip, dev.ID)
+	merged, err := holds(x.VCS, tip, dev)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
 	}
 	if !merged {
-		id, conflicts, err := x.VCS.Merge(main, way.Making, nil)
+		id, conflicts, err := x.VCS.Merge(dev, way.Making, nil)
 		switch {
 		case err != nil:
 			return cli.Fail(errid.VcGit, "cannot merge "+main+" into "+branch+" ("+vcs.Line(err)+")", "se release again")
@@ -217,6 +217,23 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
 	}
 	return a
+}
+
+// newest gives the commit of the branch main that a release takes: that of the remote, unless this repository has more. A clone
+// of one branch has no main of its own.
+func newest(g sio.VersionControl, main, remote, start string) (string, *cli.Answer) {
+	refuse := func(a cli.Answer) (string, *cli.Answer) { return "", &a }
+	id, _, apart, err := level(g, main, remote)
+	switch {
+	case err != nil:
+		return refuse(cli.Refuse(errid.LandRemoteSilent, "cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se release"))
+	case apart:
+		return refuse(cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
+			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", main, remote, main, start)))
+	case id == "":
+		return refuse(cli.Refuse(errid.VcRefUnknown, "there is no branch "+main+" to release, neither here nor on the remote", state.IntoMain+main+" on the branch with the work, then se release"))
+	}
+	return id, nil
 }
 
 // NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own
