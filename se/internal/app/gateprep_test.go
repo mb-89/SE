@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/log"
 	"se/internal/msg"
+	"se/internal/state"
 )
 
 // unreadable is the text of a note that the store cannot give.
@@ -108,8 +109,11 @@ func TestOpenNotesBlockTheGate(t *testing.T) {
 	write("ch5/gate/r.md", "The question n-2 is still open.\n"+review("passed", "who pays (n-21)?", "backlog"))
 	refuses(t, x, "", "gate-5", "has no row in its table \"Open points\" for the open questions n-2")
 	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", ""))
-	if code, _, errs := run(x, "", "gate-5"); code != 2 || !strings.Contains(errs, "OP1 of ch5/gate/ has no place to go") {
+	if code, _, errs := run(x, "", "gate-5"); code != 0 || !strings.Contains(errs, "step gate-5 is not done: OP1 of ch5/gate/ has no place to go") {
 		t.Fatalf("an open point with no place: %d %q", code, errs)
+	}
+	if st, err := state.ReadStatus(x); err != nil || slices.Contains(st.Done, "gate-5") || slices.Contains(st.HandIn, "gate-5") { // the report is kept, and nobody is asked for a yes to it
+		t.Fatalf("the gate went on with an open point that has no place: %+v %v", st, err)
 	}
 	write("ch5/gate/r.md", review("passed", "who pays (n-2)?", "backlog"))
 	ends(t, x, "", "gate-5", "gate-5: ready for the person, as an issue")

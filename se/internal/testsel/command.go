@@ -75,6 +75,9 @@ func CommandBefore(x sio.IO, base string) (command, by string, err error) {
 		return command, "", nil
 	}
 	was := strings.TrimSpace(fmt.Sprint(l.Was))
+	if was == "" && l.By != "agent" { // the project's own line, written into the file
+		return command, "", nil
+	}
 	if was == "" {
 		return command, "; " + l.Said(), nil
 	}
