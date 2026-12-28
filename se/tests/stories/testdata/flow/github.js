@@ -5,6 +5,7 @@
 //   as <session>    the next session is this one of sessions.js
 //   dies <session>  that session has ended, and nobody hears of it
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const https = require('https');
 const path = require('path');
@@ -15,19 +16,23 @@ const load = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8');
 const save = (hub) => fs.writeFileSync(file, JSON.stringify(hub));
 const now = () => new Date().toISOString();
 const OWNER = { author_association: 'OWNER', user: { login: 'person' } };
+const blob = (at) => { const b = fs.readFileSync(at); return crypto.createHash('sha1').update(`blob ${b.length}\0`).update(b).digest('hex'); };
 const named = (labels) => labels.split(' ').map((name) => ({ name }));
 
 function made() {
   const state = JSON.parse(load('state.json'));
-  const body = load('work-item.md');
+  const plain = load('work-item.md');
+  const sum = (text) => crypto.createHash('sha256').update(text).digest('hex');
+  // One text for all issues, but the first ones that the tool names say what they do. A yes is for the text of its issue.
+  const text = (i) => (i.outcome ? plain.replace(/^Outcome: .*$/m, () => `Outcome: ${i.outcome}.`) : plain);
   const hub = { writes: [], repos: {}, me: 'session_of_this_chat', archived: [], started: 0 };
   for (const [name, { looks, issues }] of Object.entries(state.repos)) {
     const url = `https://api.github.com/repos/${name}`;
-    const yes = (n) => ({ ...OWNER, id: n, created_at: '2026-12-20T00:00:00Z', body: state.yes });
+    const yes = (i) => ({ ...OWNER, id: i.number, created_at: '2026-12-20T00:00:00Z', body: state.yes.replace(sum(plain), sum(text(i))) });
     hub.repos[name.toLowerCase()] = {
       url, looks,
-      comments: Object.fromEntries(issues.filter((i) => i.labels.includes('se:wait-output')).map((i) => [i.number, [yes(i.number)]])),
-      issues: issues.map((i) => ({ ...OWNER, number: i.number, title: i.title, body, state: 'open', labels: named(i.labels), created_at: '2026-12-20T00:00:00Z', updated_at: i.updated, repository_url: url, waits_on: i.waits_on || [] })),
+      comments: Object.fromEntries(issues.filter((i) => i.labels.includes('se:wait-output')).map((i) => [i.number, [yes(i)]])),
+      issues: issues.map((i) => ({ ...OWNER, number: i.number, title: i.title, body: text(i), state: 'open', labels: named(i.labels), created_at: '2026-12-20T00:00:00Z', updated_at: i.updated, repository_url: url, waits_on: i.waits_on || [] })),
     };
   }
   return hub;
@@ -67,6 +72,8 @@ function answer(method, url, body) {
     return { ...rest, comments: (repo.comments[i.number] || []).length, issue_dependencies_summary: { blocked_by: on.length, total_blocked_by: on.length, blocking: repo.issues.filter((x) => x.waits_on.includes(i.number)).length } };
   };
   if (!p) return { default_branch: 'main' };
+  // The folder of the flow tool on the main branch: each project of the story holds the copy of this repository, so its tool is not old.
+  if (p === 'contents/.flow') return [{ name: 'flow.html', type: 'file', sha: blob(path.join(__dirname, '../../../../../.flow/flow.html')) }];
   if (p === 'issues') {
     const [labels, page] = [url.searchParams.get('labels').split(','), Number(url.searchParams.get('page') || 1)];
     return repo.issues.filter((i) => i.state === 'open' && labels.every((name) => i.labels.some((l) => l.name === name))).slice((page - 1) * 100, page * 100).map(shown);
