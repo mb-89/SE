@@ -303,6 +303,8 @@ type Hold struct {
 
 	Items *HoldItems `json:"items,omitzero"`
 
+	Files *HoldFiles `json:"files,omitzero"`
+
 	Names []HoldRef `json:"names,omitzero"`
 
 	Named *HoldNamed `json:"named,omitzero"`
@@ -354,6 +356,8 @@ type Named struct {
 	OneOf []string `json:"one_of,omitzero"`
 
 	None bool `json:"none,omitzero"`
+
+	Commit bool `json:"commit,omitzero"`
 }
 
 type HoldPart struct {
@@ -421,12 +425,41 @@ type HoldEntry struct {
 	None bool `json:"none,omitzero"`
 }
 
+// Items with a file each, which go through several outputs one after the other. An item is there when its file is, whatever a text says.
+type HoldFiles struct {
+	Prefix string `json:"prefix"`
+
+	Says string `json:"says"`
+
+	Parts []Named `json:"parts"`
+
+	Of string `json:"of,omitzero"`
+
+	After string `json:"after,omitzero"`
+
+	Done string `json:"done,omitzero"`
+
+	One bool `json:"one,omitzero"`
+
+	Later string `json:"later,omitzero"`
+
+	Order string `json:"order,omitzero"`
+
+	Last string `json:"last,omitzero"`
+}
+
 type HoldRef struct {
 	Prefix string `json:"prefix"`
 
 	From string `json:"from"`
 
 	Also string `json:"also,omitzero"`
+
+	Files bool `json:"files,omitzero"`
+
+	Below string `json:"below,omitzero"`
+
+	Later string `json:"later,omitzero"`
 }
 
 type Trace struct {

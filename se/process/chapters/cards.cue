@@ -39,5 +39,6 @@ reads: {
 	"3": "3.1: fmea, applicability matrix, iso 25010 qualities; 3.2: requirement record, requirement template, interface requirements, detail before adding, a measure needs a case, requirements pyramid, ieee 29148 checklist, prioritization; 3.3: iso 25010 qualities, requirement record, requirement template, detail before adding, a measure needs a case, quality-attribute scenario, utility tree, planguage, timing budgets; 3.4: raid register, prioritization, technical debt; 3.5: ieee 29148 checklist"
 	"4": "4.1: utility tree, function structure, clustering a structure, scoring a structure; 4.2: decision criterion, decision model, prioritization; 4.4: function structure, morphological analysis"
 	"5": "5.1: decision criterion; 5.2: experiment; 5.5: function structure, scoring a structure, dsm and dmm, clustering a structure, trace view; 5.6: trace view"
-	"6": "6.7: walking skeleton"
+	"6": "6.1: interface requirements; 6.3: interface requirements; 6.7: walking skeleton"
+	"7": "those that come with this kickoff"
 }

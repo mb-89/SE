@@ -14,6 +14,7 @@ import (
 	"se/internal/testkit/outputs"
 	"se/internal/testkit/ownsteps"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // The outputs of a process of a project's own (testkit/ownsteps) for a small tool, one per step, as a person or an agent writes them.
@@ -695,13 +696,12 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		}
 		exit := 0
 		for n, h := range s.Holds { // a folder can hold the answers to several
-			path := h.In
-			if strings.HasSuffix(path, "/") {
-				path += "out" + strings.Repeat("-more", n) + ".md"
-			}
-			if err := tree.Seed(path, []byte(outputs.Text(h))); err != nil {
-				t.Fatal(err)
-			}
+			head, _ := x.VCS.Head("")
+			outputs.Write(h, "out"+strings.Repeat("-more", n)+".md", func(p, text string) {
+				if err := tree.Seed(p, []byte(strings.ReplaceAll(text, outputs.Commit, head.ID))); err != nil {
+					t.Fatal(err)
+				}
+			})
 			if h.Tests == "fail" {
 				exit = 1
 			}
@@ -711,7 +711,9 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Person) > 0 }) { // the person decides here, in their own terminal
 			says = "yes\n"
 			decides = append(decides, s.ID)
-			if _, out, _ := run(x, "", s.ID); strings.Contains(out, "committed") || !strings.Contains(out, s.ID+" waits") {
+			if wstate.OneByOne(s.Holds) { // the packages go on while one waits for an answer
+				says = ""
+			} else if _, out, _ := run(x, "", s.ID); strings.Contains(out, "committed") || !strings.Contains(out, s.ID+" waits") {
 				t.Errorf("se %s without the word of the person: %q", s.ID, out)
 			}
 		}

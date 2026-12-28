@@ -14,6 +14,30 @@ const Register = "---\nformat: raid/1\n---\n\n# RAID register\n\n" +
 	"| A1 | assumption | Each photo is a file | 1 | 3 |  |  | story 1 |  |\n" +
 	"| DEC1 | decision | Equal photos are found by their hash | 1 | 2 |  |  | F1 |  |\n"
 
+// Commit is the name of a commit in the outputs: who has a Git puts a real one there.
+const Commit = "abc1234"
+
+// Write gives the files of the output of a hold, each to seed: its text in the file name, and a file for the first item where each has one.
+func Write(h msg.Hold, name string, seed func(p, text string)) {
+	p := h.In
+	if strings.HasSuffix(p, "/") {
+		p += name
+	}
+	seed(p, Text(h))
+	if h.Files == nil {
+		return
+	}
+	var b strings.Builder
+	for i, s := range h.Files.Parts {
+		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.")
+		if s.Commit {
+			b.WriteString(" The commit is " + Commit + ".")
+		}
+		b.WriteString("\n\n")
+	}
+	seed(h.In+h.Files.Prefix+"1.md", b.String())
+}
+
 // Text gives a text that says what a hold asks for.
 func Text(h msg.Hold) string {
 	var b strings.Builder
@@ -21,7 +45,13 @@ func Text(h msg.Hold) string {
 		if h.Through != nil && s.Name == h.Through.Section { // it stands below, with its lines
 			continue
 		}
-		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n\n")
+		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n")
+		for _, n := range h.Names {
+			if s.Name == n.Below {
+				b.WriteString("This is " + n.Prefix + "1.\n")
+			}
+		}
+		b.WriteString("\n")
 		if _, list, ok := strings.Cut(s.Says, ": ("); ok && strings.HasSuffix(list, ")") { // the list of a chapter: each line has its answer
 			for _, l := range strings.Split(strings.TrimSuffix(list, ")"), "); (") {
 				b.WriteString("- " + l + ": yes, in albums.md\n")

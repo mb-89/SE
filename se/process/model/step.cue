@@ -43,8 +43,16 @@ package model
 	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
 	// only the person can do. one_of: each item has one of these words. optional: there may be no such item.
 	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
-	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too.
-	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !=""})]
+	// The items that have a file each in this folder, such as W3.md. An item is there when its file is, whatever a text says. parts: the headings of
+	// each file. of: the folder whose files say which items there are. after: only those with a file there are due. done: those with a file there are
+	// finished; one: beside them only one more is due. later: the items in the backlog, on lines "W3: <why>" below the heading after "#". order: the text
+	// that names the items in their order. last: those
+	// named below the heading after "#" are due when no other is left.
+	files?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", parts!: [...#Named], of?: string & !="", after?: string & !="", done?: string & !="", one?: bool, later?: string & !="", order?: string & !="", last?: string & !=""})
+	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too. files: each has a file of its
+	// own in the folder from. below: the heading below which it is named; later: the one below which
+	// a line "W3: <why>" puts it into the backlog instead.
+	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !="", files?: bool, below?: string & !="", later?: string & !=""})]
 	// Items that are known by their names, not by an ID: each a heading or a list item with a name, and each of the labels below it.
 	// number is the word that stands with a number before the name of each, as in "Story 7".
 	named?: close({says!: string & !="", number?: string & !="", labels!: [#Named, ...#Named]})
@@ -84,7 +92,7 @@ package model
 // item known by its name, a table with two columns stands for it. one_of: it has one of these words, or one that begins so. none: "none"
 // is an answer.
 #Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool,
-	one_of?: [string & !="", ...string & !=""], none?: bool})
+	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({
