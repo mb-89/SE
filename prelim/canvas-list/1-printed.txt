@@ -1,0 +1,160 @@
+$ se 1.0
+1.0 Kickoff: run (no inputs): write ch1/kickoff/, then se 1.0
+  ch1/kickoff/ must have a heading "Goals": the goals of the chapter, written down; its gate judges against them. The chapter: Steps side by side run in parallel. Steps follow quack v2's state machine (`quackitect@origin/v2:product/spec/ledger/se/machine-systematic.canvas`, "M1 Frame"), reordered. Prior art details: branch `concept-research` of SE, `prior-art-ch1.md`. The goals of this chapter: (The problem is named, with evidence); (What boat is for and why, not how: vision, goal system, the bet); (Each value proposition answers a need and has a success measure); (Scope and non-goals are clear, and the pitch survives a hostile FAQ)
+  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own
+  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
+  open, the person decides: which steps of the chapter run side by side: SE has them one after the other
+  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
+How 1.0 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+cynefin:
+**Cynefin** (SyA 12, 20)
+Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
+Use: every kickoff.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+each chapter answers its own question:
+**Each chapter answers its own question**
+The vision says what and why; how belongs to design.
+kickoff:
+**Every chapter starts with a kickoff**
+A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
+no forward assertions:
+**No forward assertions, no history**
+A part describes only itself as it stands: no claims about other parts, no decisions about the method, no account of how it got there.
+one point of truth:
+**One point of truth**
+Each fact lives in one place; everything else refers to it.
+rules pull their weight:
+**Rules pull their weight** (every rule: requirements, process rules, guidance, guards)
+- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches; and it is cheap to follow. One rule that blocks several classes beats several rules.
+- Fields: Guards against (the classes); Cost (low, medium, high); Caught elsewhere? (must be no); Replaces (a rule), or why the deck grows; Review at (the overhaul at which it is due).
+- One in, one out: a new rule replaces one, or states why the deck must grow. Detail before adding.
+- Sunset: at each overhaul, one agent reviews the rules that are due; each must be argued for again. Firing data is input, never the verdict (a rule kept by everyone never fires).
+- Checked: the author fills the fields; a tool refuses empty fields; the gate judges new and changed rules; the overhaul runs the sunset.
+- Every register: the same holds for requirements, RAID entries and backlog lines. A new entry replaces one or states why the register grows; entries use facets; similar entries merge. The retro and the prose scans check it.
+- The rule book is a view: a query over all items of kind rule, never a file.
+Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
+traces point to what is consumed:
+**Traces point to what is consumed**
+A consumer names its sources; a source never names its consumers. So every change happens in one place.
+words and ids:
+**Words and IDs** (the prose scan checks both)
+- Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
+- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+
+$ se 1.1
+1.1 Vision: run (inputs ch1/kickoff/; not green: 1.0): write ch1/vision/, then se 1.1
+  ch1/vision/ must have a heading "Big idea": what it must say is open; a heading "To-be world": what it must say is open; a heading "The bet": what it must say is open; a heading "Goal system": what it must say is open; a line "Kill criterion: ...": what it must say is open; a line "Goals: ...": what it must say is open; a line "They conflict: ...": what it must say is open; a line "Ruling: ...": what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+  open, the person decides: whether the big idea and the to-be world belong to this step
+  open, the person decides: what each of these parts must say, beyond what boat is for and why, not how
+How 1.1 is done:
+function analysis and ideality:
+**Function analysis and ideality** (SyA 05)
+Class each function: useful, insufficient, badly controlled, excessive or harmful. Ideality = useful effects / (costs + harm). The ideal final result does the function with no system at all.
+Use: 1.1, 1.2.
+
+$ se 1.2
+1.2 As-is: run (inputs ch1/vision/; not green: 1.1): write ch1/as-is/, then se 1.2
+  ch1/as-is/ must have a heading "Today": today, without boat
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+  open, the person decides: whether the A3 page of the root cause analysis belongs into the output, or is only a help
+  open, the person decides: where the problem is written down, named and with its evidence
+How 1.2 is done:
+function analysis and ideality:
+**Function analysis and ideality** (SyA 05)
+Class each function: useful, insufficient, badly controlled, excessive or harmful. Ideality = useful effects / (costs + harm). The ideal final result does the function with no system at all.
+Use: 1.1, 1.2.
+rca on an a3:
+**RCA on an A3** (SyA 05, 12)
+Go from symptom to cause to root cause with 5-Whys and an Ishikawa diagram (6M). One A3 page: background, current state, goal, root cause, actions, results, next steps.
+Use: 1.2 As-is; retros.
+
+$ se 1.3
+1.3 Delta: run (inputs ch1/as-is/; not green: 1.2): write ch1/delta/, then se 1.3
+  ch1/delta/ must have a heading "Gap claim": what it must say is open; a heading "Why now": what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+
+$ se 1.4
+1.4 Prior art: run (inputs ch1/delta/; not green: 1.3): write ch1/prior-art/, then se 1.4
+  ch1/prior-art/ must have a heading "Our own": our old systems, from a live scan of what exists; a heading "External": what exists outside, from a live scan, to use or learn from; a line "Worked: ...": what it must say is open; a line "Unclear: ...": what it must say is open; a line "Failed: ...": what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+  open, the person decides: whether other steps too start from a live scan, and weigh what exists outside against building our own
+How 1.4 is done:
+existing solutions are alternatives:
+**Existing solutions are alternatives**
+Where an outside framework solves a problem, we use it, or weigh it against building our own by benchmark.
+old systems are input:
+**Old systems are input, not answers**
+Text from quack and SE is weighed like any other source.
+prior art before solutions:
+**Prior art before solutions**
+A step that frames a solution starts from a live scan of what exists, our old systems included.
+
+$ se 1.5
+1.5 Value propositions: run (inputs ch1/prior-art/; not green: 1.4): write ch1/value-propositions/, then se 1.5
+  ch1/value-propositions/ must have for each, a heading with its name: one value proposition; below it a line "Need: ...": the need it answers; a line "boat: ...": what it must say is open; a line "Measure: ...": its success measure, without numbers
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+  open, the person decides: where its class is written down: basic, performance or excitement (Kano)
+How 1.5 is done:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+kano:
+**Kano** (SyA 06, 13)
+Basic features are expected: missing, they dissatisfy. Performance: more is better. Excitement: unasked delight. Size the investment to the class.
+Use: 1.5 value propositions.
+
+$ se 1.6
+1.6 Top risks: run (inputs ch1/value-propositions/; not green: 1.5): write ch1/top-risks/, then se 1.6
+  ch1/top-risks/ must have the ID of each top risk in docs/raid.md, such as R1; se raid add makes the entry, with its probability, its impact and where it comes from
+  open, the person decides: how this step is done
+  open, the person decides: where occurrence, severity and detection of a failure are written down (FMEA)
+  open, the person decides: whether a risk with an impact of 4 or 5 needs a tripwire: the command se raid add asks for one
+How 1.6 is done:
+fmea:
+**FMEA** (SyA 20)
+For each failure mode, rate occurrence, severity and detection; RPN = O × S × D. Act on the highest, then rate again. Detection matters for guardrails on agents.
+Use: 1.6; 3.1 misuse.
+prioritization:
+**Prioritization: PICK, Wiegers** (SyA 14, 12)
+Size items XS to XL by comparison; place them on value against effort: proceed, investigate, consider, kill. For close calls, Wiegers rates benefit, penalty, cost and risk.
+Use: 3.2; RAID decisions.
+raid register:
+**RAID register**
+One per project, for what touches the outside world: risks, assumptions, issues, dependencies, decisions and debts. Each entry has a type, one statement, a probability, an impact, and where it comes from. A debt also names its repayment when it is taken. The register carries its own scales.
+technical debt:
+**Technical debt** (SyA 22)
+The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.
+Use: chapter 7; RAID debts.
+
+$ se 1.7
+1.7 Scope and non-goals: run (inputs ch1/top-risks/; not green: 1.6): write ch1/scope-and-non-goals/, then se 1.7
+  ch1/scope-and-non-goals/ must have a heading "Scope": what it must say is open; a heading "Non-goals": what it must say is open; a heading "Later, and must slot in": what it must say is open; a heading "Business case": what it must say is open
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+  open, the person decides: whether the business case belongs to this step or to 1.1
+
+$ se 1.8
+1.8 PR-FAQ pressure test: run (inputs ch1/scope-and-non-goals/; not green: 1.7): write ch1/pr-faq-pressure-test/, then se 1.8
+  ch1/pr-faq-pressure-test/ must have a heading "Press release": a draft of the press release; a heading "Hostile FAQ": the hostile questions, each with its answer
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+
+$ se 1.9
+1.9 Pitch: run (inputs ch1/pr-faq-pressure-test/; not green: 1.8): write ch1/pitch/, then se 1.9
+  ch1/pitch/ must have a heading "Pitch": the pitch; it survives the hostile FAQ
+  open, the person decides: how this step is done
+  open, the person decides: whether every project fills each of these fields
+  open, the person decides: whether the pitch has a form
+

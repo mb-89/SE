@@ -40,11 +40,11 @@ CARDS = [
     ("Requirement record", "requirement record", ["3.2", "3.3"], "its words"),
     ("Requirement template", "requirement template", ["3.2", "3.3"], "its words"),
     ("Interface requirements", "interface requirements", ["2.2", "3.2"], "its words"),
-    ("Detail before adding", "detail before adding", ["3.2", "3.3"], "its words"),
-    ("A measure needs a case", "a measure needs a case", ["3.2", "3.3"], "its words"),
+    ("Detail before adding", "detail before adding", [*KICKOFFS, "3.2", "3.3"], "every chapter; its words name requirements"),
+    ("A measure needs a case", "a measure needs a case", [*KICKOFFS, "1.5", "3.2", "3.3"], "every chapter; its words name measures and requirements"),
     ("Requirements pyramid", "requirements pyramid", ["3.2"], "Use"),
     ("IEEE 29148 checklist", "ieee 29148 checklist", ["3.2", "3.5"], "Use"),
-    ("Prioritization: PICK, Wiegers", "prioritization", ["3.2"], "Use"),
+    ("Prioritization: PICK, Wiegers", "prioritization", ["3.2", "1.6", "3.4"], "Use; decisions of the register"),
     ("Quality-attribute scenario", "quality-attribute scenario", ["3.3"], "Use"),
     ("Utility tree", "utility tree", ["3.3", "4.1"], "Use"),
     ("Planguage", "planguage", ["3.3"], "Use"),
@@ -67,7 +67,7 @@ CARDS = [
     ("Risk-based testing", "risk-based testing", ["6.0"], "Use, a whole chapter"),
     ("Test design, Right-BICEP", "test design", ["6.0"], "Use, a whole chapter"),
     ("Walking skeleton", "walking skeleton", ["6.7", "7.0"], "Use"),
-    ("Technical debt", "technical debt", ["7.0"], "Use, a whole chapter"),
+    ("Technical debt", "technical debt", ["7.0", "1.6", "3.4"], "Use, a whole chapter; debts of the register"),
     ("Architecture review", "architecture review", ["7.0"], "Use; it also says every gate: the gates place it"),
     ("Bootstrapping: templates later", "bootstrapping", [], "how the board was used"),
     ("Diagrams", "diagrams", [], "how the board was drawn"),
@@ -91,6 +91,14 @@ def card(lines, head):
     return lines[at[0]:end]
 
 
+# Where the page says SE for the thing that is built, SE prints the name of the project.
+BUILT = [
+    ("Story shape", "each with what SE does in response", 1),
+    ("Requirement template", "[Condition,] SE shall", 1),
+    ("Requirement template", "none when SE acts by itself", 1),
+]
+
+
 def slug(name):
     return re.sub(r"[^a-z0-9]+", "-", name)
 
@@ -109,11 +117,16 @@ def main():
     for head, name, homes, _ in CARDS:
         c = card(text, head)
         use = [l for l in c if l.startswith("Use: ")]
+        body = "\n".join(c)
+        for h, words, n in BUILT:
+            if h == head:
+                assert body.count(words) == n, words
+                body = body.replace(words, re.sub(r"\bSE\b", "{project}", words))
         description = " ".join([c[0].replace("**", ""), *use])
         tag = f"tags: [{slug(name)}]\n" if homes else ""
         front = f"---\nname: {name}\ndescription: {json.dumps(description, ensure_ascii=False)}\nkind: rule\n{tag}---\n\n"
         folder = NOTES if homes else HELP
-        (folder / (slug(name) + ".md")).write_text(front + "\n".join(c) + "\n", encoding="utf-8", newline="\n")
+        (folder / (slug(name) + ".md")).write_text(front + body + "\n", encoding="utf-8", newline="\n")
         for s in homes:
             steps.setdefault(s, []).append(slug(name))
     order = [f"{a}.{b}" for a in range(1, 8) for b in range(0, 10)] + GATES
