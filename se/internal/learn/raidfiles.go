@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
@@ -57,6 +58,59 @@ func raidFiles(f sio.Files) ([]string, error) {
 		return nil, err
 	}
 	return names, nil
+}
+
+// IsEntry says whether p is the file of an entry.
+func IsEntry(p string) bool {
+	return strings.HasPrefix(p, raidDir) && path.Dir(p)+"/" == raidDir && raidFile.MatchString(path.Base(p))
+}
+
+// EntryProblems gives what is wrong in the file p of an entry, as RaidProblems does for the rows of docs/raid.md.
+func EntryProblems(p string, b []byte) ([]Problem, error) {
+	e, state, err := entryOf(p, b)
+	if err != nil {
+		_, cause, _, _ := api.AsRefusal(err)
+		return []Problem{{1, "SE cannot read the entry: " + cmp.Or(cause, err.Error()), "write its fields between two lines ---, each as <name>: <value>"}}, nil
+	}
+	form, err := raidForm()
+	if err != nil {
+		return nil, err
+	}
+	front, _ := keep.Cut(b)
+	line := func(field string) int { // of the field in the file; the first line for one that is not there
+		for i, l := range strings.Split(front.Head, "\n") {
+			if strings.HasPrefix(l, field+":") {
+				return i + 2
+			}
+		}
+		return 1
+	}
+	var head struct{ ID string }
+	_ = yaml.Unmarshal([]byte(front.Head), &head) // entryOf has read it
+	var out []Problem
+	add := func(line int, cause, remedy string) { out = append(out, Problem{line, cause, remedy}) }
+	id, kind := e[0], e[1]
+	if head.ID != id {
+		add(line("id"), "the file "+id+".md has the ID "+strconv.Quote(head.ID), "write id: "+id+", or give the file the name of its ID")
+	}
+	if prefix(kind) == "" {
+		add(line("type"), "the entry "+id+" has the type "+strconv.Quote(kind)+", which the register does not have", "use "+strings.Join(kinds(), ", "))
+		e[1] = "issue" // the type with no rule of its own: the other fields are read all the same
+	} else if _, ok := numberOf(id, kind); !ok {
+		add(line("type"), "the entry "+id+" is no "+prefix(kind)+" and a number, as the ID of a "+kind+" is", "correct the type, or give the entry the next free ID that starts with "+prefix(kind))
+	}
+	if kind == "debt" && e[2] != "" && !repays(e[2]) {
+		add(line("type"), "the entry "+id+" is a debt and does not name its repayment", `write "Repayment: <how and when>" into its text`)
+	}
+	for _, x := range form.Check(e.instance(state), sedoc.Complete) {
+		field, _, _ := strings.Cut(strings.TrimPrefix(x.Path, "/"), "/")
+		if field == "body" {
+			add(1, "the entry "+id+" has no text", "write what it is below its fields")
+			continue
+		}
+		add(line(field), "the entry "+id+": the field "+field+" is "+x.Observed, "the template allows "+x.Allowed)
+	}
+	return out, nil
 }
 
 // raidPlace names the register of the project, for a reader.
@@ -187,6 +241,25 @@ func addFile(x sio.IO, names []string, e entry) cli.Answer {
 			return cli.Refuse(id, cause, remedy)
 		}
 		return cli.Fail(errid.StateWrite, "cannot add to "+raidDir+" ("+err.Error()+")", "check "+raidDir+", then se raid add again")
+	}
+	// An ID is never used again, also when its file is gone: Git has the name of each file that ever was. A history that cannot be read
+	// stops the act.
+	if x.VCS != nil {
+		if _, err := x.VCS.Head("HEAD"); err == nil {
+			cs, err := x.VCS.Log("HEAD")
+			if err != nil {
+				return fail(err)
+			}
+			for _, c := range cs {
+				for _, p := range c.Files {
+					if IsEntry(p) {
+						names = append(names, p)
+					}
+				}
+			}
+		} else if !errors.Is(err, sio.ErrNotFound) {
+			return fail(err)
+		}
 	}
 	top := 0
 	for _, n := range names {

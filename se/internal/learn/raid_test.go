@@ -286,6 +286,55 @@ func TestRaidInFiles(t *testing.T) {
 	}
 }
 
+// An ID is never given twice, also when the file of its entry is gone.
+func TestRaidGivesNoIDTwice(t *testing.T) {
+	x, tree := project()
+	for _, id := range []string{"R1", "R7"} {
+		_ = tree.Seed("raid/"+id+".md", []byte("---\nid: "+id+"\ntype: risk\nprobability: 1\nimpact: 1\n---\n\nx\n"))
+	}
+	if _, err := x.VCS.Commit("entries", nil, []string{"raid/R1.md", "raid/R7.md"}); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete("raid/R7.md")
+	if _, err := x.VCS.Commit("one goes", nil, []string{"raid/R7.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Raid(x, []string{"add", "risk", "y", "--p", "1", "--i", "1"}, ""); a.Result != "R8 added" {
+		t.Errorf("%+v", a)
+	}
+}
+
+// Each wrong thing that somebody typed into the file of an entry gives one problem, with its line.
+func TestRaidEntryEditedByHand(t *testing.T) {
+	const right = "---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 5\nstate: open\nfrom: \"1.6\"\n---\n\nRain gets in\n"
+	for what, c := range map[string]struct {
+		path, old, new, cause string
+		line                  int
+	}{
+		"right":            {"raid/R1.md", "", "", "", 0},
+		"merged":           {"raid/R1.md", "state: open", "state: merged into R2", "", 0},
+		"another ID":       {"raid/R2.md", "", "", `the file R2.md has the ID "R1"`, 2},
+		"a wrong type":     {"raid/R1.md", "type: risk", "type: rsk", `the type "rsk"`, 4},
+		"another letter":   {"raid/R1.md", "type: risk", "type: issue", "R1 is no I and a number", 4},
+		"out of the scale": {"raid/R1.md", "impact: 5", "impact: 9", "the field impact is 9", 6},
+		"no probability":   {"raid/R1.md", "probability: 2\n", "", "the field probability is nothing", 1},
+		"an unknown state": {"raid/R1.md", "state: open", "state: done", `the field state is "done"`, 7},
+		"no text":          {"raid/R1.md", "Rain gets in\n", "", "R1 has no text", 1},
+		"no front matter":  {"raid/R1.md", "---\nid", "id", "SE cannot read the entry", 1},
+		"no YAML":          {"raid/R1.md", "type: risk", "type: [risk", "SE cannot read the entry", 1},
+	} {
+		ps, err := EntryProblems(c.path, []byte(strings.Replace(right, c.old, c.new, 1)))
+		if err != nil || (c.cause == "") != (len(ps) == 0) || c.cause != "" && (len(ps) != 1 || ps[0].Line != c.line || !strings.Contains(ps[0].Cause, c.cause) || ps[0].Remedy == "") {
+			t.Errorf("%s: %+v %v; want %q on line %d", what, ps, err, c.cause, c.line)
+		}
+	}
+	for p, want := range map[string]bool{"raid/R1.md": true, "raid/README.md": false, "raid/old/R1.md": false, "docs/raid.md": false} {
+		if IsEntry(p) != want {
+			t.Errorf("%s: %v", p, !want)
+		}
+	}
+}
+
 // An entry names who made it: the session when a script of a session made it with no chat, and the person only in a terminal of
 // their own.
 func TestRaidSource(t *testing.T) {
