@@ -13,7 +13,7 @@ pins: {
 		"one point of truth": "32bcc842fcfb"
 		"rules pull their weight": "a2924db5c385"
 		"traces point to what is consumed": "65835ebadf2d"
-		"words and ids": "7133d40f74d2"
+		"words and ids": "958951367739"
 	}
 	"1.1": {
 		"function analysis and ideality": "a0924e763946"
@@ -62,7 +62,7 @@ pins: {
 		"one point of truth": "32bcc842fcfb"
 		"rules pull their weight": "a2924db5c385"
 		"traces point to what is consumed": "65835ebadf2d"
-		"words and ids": "7133d40f74d2"
+		"words and ids": "958951367739"
 	}
 	"2.1": {
 		"story shape": "10cf9599c628"
@@ -98,7 +98,7 @@ pins: {
 		"one point of truth": "32bcc842fcfb"
 		"rules pull their weight": "a2924db5c385"
 		"traces point to what is consumed": "65835ebadf2d"
-		"words and ids": "7133d40f74d2"
+		"words and ids": "958951367739"
 	}
 	"3.1": {
 		"applicability matrix": "b05e0ad26e51"
@@ -165,7 +165,7 @@ pins: {
 		"rules pull their weight": "a2924db5c385"
 		"traces point to what is consumed": "65835ebadf2d"
 		"views and arc42": "8f443eb21f80"
-		"words and ids": "7133d40f74d2"
+		"words and ids": "958951367739"
 	}
 	"4.1": {
 		"clustering a structure": "13622ba17710"
@@ -210,7 +210,7 @@ pins: {
 		"one point of truth": "32bcc842fcfb"
 		"rules pull their weight": "a2924db5c385"
 		"traces point to what is consumed": "65835ebadf2d"
-		"words and ids": "7133d40f74d2"
+		"words and ids": "958951367739"
 	}
 	"5.1": {
 		"decision criterion": "dc6d0fff3c51"
@@ -255,7 +255,7 @@ pins: {
 		"rules pull their weight": "a2924db5c385"
 		"test design": "87265f93e9f2"
 		"traces point to what is consumed": "65835ebadf2d"
-		"words and ids": "7133d40f74d2"
+		"words and ids": "958951367739"
 	}
 	"6.1": {
 		"interface requirements": "e2d7b726be2c"
@@ -296,7 +296,7 @@ pins: {
 		"trace view": "91260594cf47"
 		"traces point to what is consumed": "65835ebadf2d"
 		"walking skeleton": "6119de340aa6"
-		"words and ids": "7133d40f74d2"
+		"words and ids": "958951367739"
 	}
 	"7.5": {
 		"gate preparation": "f04b97d03bde"
