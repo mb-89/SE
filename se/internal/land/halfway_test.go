@@ -583,17 +583,19 @@ func TestPushNamesWhatDoesNotComeBack(t *testing.T) {
 // The remote takes the call and says nothing until SE ends it, and it does not say afterwards what it has. The push does not claim that the
 // remote refused anything: it says that it is silent, that the push may have arrived, and that the same command tells.
 func TestPushWithARemoteThatFallsSilent(t *testing.T) {
-	for name, push := range map[string]func(x sio.IO) cli.Answer{
-		"into main":      func(x sio.IO) cli.Answer { return Into(x, schema(), "main") },
-		"the own branch": func(x sio.IO) cli.Answer { return Push(x, schema()) },
+	for name, push := range map[string]func(x sio.IO) cli.Answer{ // each with a remote that stays silent, and with one that answers again and has nothing yet
+		"into main":            func(x sio.IO) cli.Answer { return Into(x, schema(), "main") },
+		"the own branch":       func(x sio.IO) cli.Answer { return Push(x, schema()) },
+		"into main, late":      func(x sio.IO) cli.Answer { return Into(x, schema(), "main") },
+		"the own branch, late": func(x sio.IO) cli.Answer { return Push(x, schema()) },
 	} {
 		x, _, g := world(t)
 		far(t, g)
 		silent := fmt.Errorf("git push: %w", vcs.ErrSilent)
-		x.VCS = &mute{Fake: g, says: silent}
+		x.VCS = &mute{Fake: g, says: silent, back: strings.HasSuffix(name, "late")}
 		a := push(x)
 		if a.Kind != cli.Refusal || a.Note.ID != errid.LandRemoteSilent || !strings.Contains(a.Note.Cause, "the remote does not answer") ||
-			!strings.Contains(a.Note.Cause, "it may have the work") || strings.Contains(a.Note.Remedy, "fix what the remote names") || !strings.Contains(a.Note.Remedy, "se push") {
+			!strings.Contains(a.Note.Cause, "it may still take the work") || strings.Contains(a.Note.Cause, "not pushed") || strings.Contains(a.Note.Remedy, "fix what the remote names") || !strings.Contains(a.Note.Remedy, "se push") {
 			t.Errorf("%s: %+v", name, a)
 		}
 		x.VCS = g // it answers again, and the remedy works
@@ -609,7 +611,7 @@ func TestPushWithARemoteThatFallsSilent(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.VCS = &mute{Fake: g, says: fmt.Errorf("git push: %w", vcs.ErrSilent)}
-	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || a.Note.ID != errid.LandRemoteSilent || !strings.Contains(a.Note.Cause, "it may have the work") {
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || a.Note.ID != errid.LandRemoteSilent || !strings.Contains(a.Note.Cause, "it may still take the work") {
 		t.Errorf("the first push: %+v", a)
 	}
 }
@@ -618,14 +620,41 @@ func TestPushWithARemoteThatFallsSilent(t *testing.T) {
 type mute struct {
 	*vcs.Fake
 	says   error
+	back   bool // it answers again after the push
 	pushed bool
 }
 
 func (m *mute) Push(string, string) error { m.pushed = true; return m.says }
 
 func (m *mute) Fetch(remote, branch string) error {
-	if m.pushed {
+	if m.pushed && !m.back {
 		return m.says
 	}
 	return m.Fake.Fetch(remote, branch)
+}
+
+// The tag of a release whose push fell silent may be there: the answer does not say that it is not pushed.
+func TestAReleaseWhoseTagFallsSilent(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	far(t, g)
+	x.VCS = tagMute{g}
+	a, _ := release(x, "y\n")
+	if len(a.Warnings) == 0 {
+		t.Fatalf("%+v", a)
+	}
+	w := a.Warnings[len(a.Warnings)-1]
+	if a.Kind != cli.Done || strings.Contains(w.Cause, "not pushed") || !strings.Contains(w.Cause, "it may still take the tag") || !strings.Contains(w.Remedy, "git ls-remote --tags origin v0.1.0") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// tagMute is a remote that falls silent with the push of a tag.
+type tagMute struct{ *vcs.Fake }
+
+func (m tagMute) Push(remote, ref string) error {
+	if strings.Contains(ref, ":") {
+		return m.Fake.Push(remote, ref)
+	}
+	return fmt.Errorf("git push: %w", vcs.ErrSilent)
 }

@@ -156,6 +156,12 @@ func HoldLines(id string, holds []msg.Hold) []string {
 		case "fail":
 			out = append(out, "  se "+id+" runs the test command; the tests must fail now, as the code is not there")
 		case "pass":
+			if b := h.But; b != nil {
+				_, heading := PlaceOf(b.Later)
+				out = append(out, fmt.Sprintf("  se %s runs the test command of %s, not the one here; every test must pass. The one here counts only while %s has an item below %q and the line %q names it",
+					id, h.Command, strings.TrimSuffix(b.Later, "#"+heading), heading, b.Names))
+				continue
+			}
 			out = append(out, "  se "+id+" runs the test command; every test must pass")
 		}
 	}

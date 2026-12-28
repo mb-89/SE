@@ -183,6 +183,47 @@ const NoTestSeen = "no test seen"
 // testLines is how many lines of a test run's output an answer shows.
 const testLines = 12
 
+// codeOfNone refuses the end of a step at which no test runs because no item so far has code, when code changed all the same: it would go in with no
+// test asked for it.
+func codeOfNone(x sio.IO, step Step) *cli.Answer {
+	_, headings, every, ok, err := wstate.NoCode(step.Holds, x.Files)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		return &a
+	}
+	if !ok || !every {
+		return nil
+	}
+	code, err := CodeChanged(x, step)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se "+step.ID)
+		return &a
+	}
+	if len(code) == 0 {
+		return nil
+	}
+	of := strings.ToLower(strings.Join(headings, " and its "))
+	a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+strings.Join(code, ", ")+" is there, and each package built so far says none for its "+of,
+		"take out what was only tried, or say on the card of the package what it has, and then its tests run; then se "+step.ID)
+	return &a
+}
+
+// CodeChanged gives the files of code of the step that changed since its last end and are there: all that it owns but its own texts and other pages.
+func CodeChanged(x sio.IO, step Step) ([]string, error) {
+	in, _, _, ok, err := wstate.NoCode(step.Holds, x.Files)
+	if err != nil || !ok {
+		return nil, err
+	}
+	st, err := ReadStatus(x)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(st.Changed[step.ID]), func(p string) bool {
+		_, err := x.Files.Read(p)
+		return err != nil || strings.HasPrefix(p, in) || strings.HasSuffix(p, ".md") || p == "LICENSE"
+	}), nil
+}
+
 // unknownCommit refuses the end of a step whose output names a commit that Git does not have here.
 func unknownCommit(x sio.IO, step Step) *cli.Answer {
 	cs, err := wstate.Commits(step.Holds, x.Files)
@@ -212,11 +253,11 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
 	switch {
 	case want == "" && err == nil:
-		return nil, "", nil
+		return nil, "", codeOfNone(x, step)
 	case err != nil:
 		return refuse("the test command cannot be read ("+err.Error()+")", "check the file that names it")
 	case command == "":
-		return refuse("no test command is written down", `write the line "Test command: ..." in `+commandFile(step))
+		return refuse("no test command is written down", `write the line "Test command: ..." in `+wstate.CommandFile(step.Holds, x.Files))
 	}
 	r, err := x.Programs.Run("sh", []string{"-c", command}, "")
 	if err != nil {
@@ -226,9 +267,9 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
 	switch {
 	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
-		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+commandFile(step))
+		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
 	case r.Exit != 0 && wrongCall.MatchString(out) && !someTests.MatchString(out):
-		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+commandFile(step))
+		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
 	case noTests.MatchString(out) && !someTests.MatchString(out):
 		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
 	case want == "pass" && r.Exit != 0:
@@ -275,16 +316,6 @@ var (
 	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
 	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
 )
-
-// commandFile gives the file that names the test command of a step.
-func commandFile(step Step) string {
-	for _, h := range step.Holds {
-		if h.Tests != "" {
-			return h.Command
-		}
-	}
-	return ""
-}
 
 func lastLines(s string, n int) string {
 	ls := strings.Split(s, "\n")

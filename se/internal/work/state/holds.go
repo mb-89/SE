@@ -633,29 +633,40 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 // TestCommand gives what the project's tests must do at the end of the step ("fail" or "pass"), and the command that
 // the hold's file names; "" for a step that runs no test.
 func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error) {
+	want, command, _, err = testCommand(holds, f)
+	return want, command, err
+}
+
+// CommandFile gives the file that names the test command that counts now; "" for a step that runs no test.
+func CommandFile(holds []msg.Hold, f sio.Files) string {
+	_, _, file, _ := testCommand(holds, f)
+	return file
+}
+
+func testCommand(holds []msg.Hold, f sio.Files) (want, command, file string, err error) {
 	for _, h := range holds {
 		if h.Tests == "" {
 			continue
 		}
 		if none, err := NothingDue(holds, h, f); err != nil || none {
-			return "", "", err
+			return "", "", "", err
 		}
 		if h.But != nil {
 			away, all, err := putOff(h.But, f)
 			if err != nil || all {
-				return "", "", err
+				return "", "", "", err
 			}
 			if other, err := otherCommand(h, away, f); other != "" || err != nil {
-				return h.Tests, other, err
+				return h.Tests, other, h.But.Command, err
 			}
 		}
 		text, err := textOf(f, h.Command)
 		if err != nil {
-			return "", "", err
+			return "", "", h.Command, err
 		}
-		return h.Tests, commandIn(line(text, "Test command")), nil
+		return h.Tests, commandIn(line(text, "Test command")), h.Command, nil
 	}
-	return "", "", nil
+	return "", "", "", nil
 }
 
 // endOfSentence is the full stop after a word. One after a space, a slash or a dot belongs to the command: it names a folder.

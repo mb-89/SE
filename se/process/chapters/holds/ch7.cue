@@ -11,7 +11,7 @@ uses: {
 			{name: "Tests", says: "Its tests, named", bare: true},
 			{name: "Plan", says: "its plan"},
 			{name: "Open points", says: "the open points and decisions, each with a proposal; or none", none: true},
-			{name: "Handed on", says: "the findings of earlier packages that were handed to it, and each open change request in docs/raid.md that touches it; or none", none: true},
+			{name: "Handed on", says: "the findings of 6.2 and of earlier packages that were handed to it, and each open change request in docs/raid.md that touches it; or none", none: true},
 			{name: "Checks", says: "every mechanical check that ran before anyone reviews"},
 		]}
 		person: ["the design input of each package that touches the product: bless it. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan"]

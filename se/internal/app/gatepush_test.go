@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -56,6 +57,23 @@ func TestAGatePushes(t *testing.T) {
 		t.Error("the step after the gate pushed")
 	}
 }
+
+// serves: F4.b
+// A remote that fell silent may have the work: the answer to the yes does not say that it is not pushed.
+func TestAGateWhoseRemoteFallsSilent(t *testing.T) {
+	x, _, _ := passing(t, "work", "/remote.git")
+	x.VCS = silent{x.VCS.(*vcs.Fake)}
+	code, out, errs := run(x, "y\n", "gate-5")
+	if code != 0 || !strings.Contains(out, "gate-5: passed") || !strings.Contains(errs, "the gate has passed; whether the work is on the remote is not known: ") ||
+		strings.Contains(errs, "not pushed") || !strings.Contains(errs, "se push") {
+		t.Errorf("%d %q %q", code, out, errs)
+	}
+}
+
+// silent is a remote that takes a push and never answers.
+type silent struct{ *vcs.Fake }
+
+func (silent) Push(string, string) error { return fmt.Errorf("git push: %w", vcs.ErrSilent) }
 
 // serves: F4.b
 // What se push refuses the gate does not push either. The yes stands, and the answer says in one sentence that the work is not on the remote, why,

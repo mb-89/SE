@@ -60,7 +60,7 @@ func ChapterSteps(model []Step, gate Step) []Step {
 	var out []Step
 	for _, s := range model {
 		read := slices.ContainsFunc(model, func(p Step) bool { return slices.Contains(gate.Inputs, p.ID) && slices.Contains(p.Inputs, s.ID) })
-		if !s.Gate && !slices.Contains(gate.Inputs, s.ID) && (read || gate.Chapter > 0 && s.Chapter == gate.Chapter) {
+		if !s.Gate && !slices.Contains(gate.Inputs, s.ID) && (read && (gate.Chapter == 0 || s.Chapter == 0) || gate.Chapter > 0 && s.Chapter == gate.Chapter) { // a preparation may read an earlier chapter
 			out = append(out, s)
 		}
 	}

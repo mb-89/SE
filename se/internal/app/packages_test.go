@@ -5,10 +5,13 @@ import (
 	"strings"
 	"testing"
 
+	"se/internal/api"
+	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
+	"se/internal/testsel"
 )
 
 // byPackage is a process that goes through the packages of its plan, as chapter 7 does.
@@ -172,4 +175,91 @@ func TestTheTestsOfAPackageStandBesideItsCode(t *testing.T) {
 	write("src/reader_test.py", text)
 	ends(t, x, "", "7.2", "committed")
 	states("it stands beside the code", "7.3", false)
+}
+
+// A package with no code, such as a spike, ends with its result, and no test runs. So nothing is known of the tests: the findings of the red ones stay
+// open. What the trial wrote is no code of the project: it does not go in with no test asked for it, whoever committed it.
+//
+// serves: F57.a, F61.i
+func TestAPackageWithNoCode(t *testing.T) {
+	x, write := gates(t, nil, false)
+	bare := strings.NewReplacer(`parts: [{name: "Does", says: "what it does"}]`, `parts: [{name: "Does", says: "what it does"}, {name: "Files", says: "its files", none: true}]`,
+		`after: "ch7/design/", parts: [{name: "Code", says: "the code"}`, `after: "ch7/design/", bare: ["Files"], parts: [{name: "Code", says: "the code", bare: true}`,
+		`lines: [{name: "Test command", says: "the command"}]`, `lines: [{name: "Test command", says: "the command", none: true}]`).Replace(byPackage)
+	write(fivesteps.Path, bare)
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Stdout: "Ran 2 tests"})
+	card := func(w, files string) {
+		write("ch6/cards/"+w+".md", "## Does\n\nIt reads each line of one file.\n\n## Files\n\n"+files+"\n")
+	}
+	card("W1", "none")
+	card("W2", "src/reader.py")
+	card("W3", "none")
+	ends(t, x, "", "6.4", "committed")
+	write("ch6/plan/plan.md", "## Streams\n\nFirst W1, a trial, then W2, and W3 last.\n\n## Backlog\n\nnone\n")
+	ends(t, x, "", "6.7", "committed")
+	through := func(w, code, command string) {
+		t.Helper()
+		write("ch7/design/"+w+".md", "## Change\n\nA reader for each line of the file.\n")
+		ends(t, x, "", "7.1", "committed")
+		write("ch7/build/"+w+".md", "## Code\n\n"+code+"\n\n## Checks handed on\n\nnone\n")
+		write("ch7/build/run.md", "Test command: "+command+"\n")
+	}
+	merged := func(w string) {
+		t.Helper()
+		c, err := x.VCS.Head("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		write("ch7/merge/"+w+".md", "## Merge\n\n"+c.ID+", with its result.\n\n## Handed forward\n\nnone\n")
+		ends(t, x, "", "7.3", "committed")
+	}
+	red := checks.Finding{Rule: testsel.AffectedRule, Path: "src/reader_test.py", Severity: "error", Cause: "test_reader failed", Remedy: "fix it"}
+	if err := checks.ReportFinding(x, red); err != nil {
+		t.Fatal(err)
+	}
+	open := func() bool {
+		t.Helper()
+		fs, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slices.ContainsFunc(fs.Findings, func(f api.Finding) bool { return f.Rule == red.Rule && f.Path == red.Path })
+	}
+
+	through("W1", "none", "none")
+	write("src/trial.py", "print(1)\n")
+	refuses(t, x, "", "7.2", "nothing committed: src/trial.py is there, and each package built so far says none for its files")
+	if _, err := x.VCS.Commit("by plain Git", nil, []string{"src/trial.py"}); err != nil {
+		t.Fatal(err)
+	}
+	refuses(t, x, "", "7.2", "src/trial.py is there")
+	if err := x.Files.Remove("src/trial.py", ""); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "", "7.2", "committed")
+	if !open() {
+		t.Error("no test ran, and the finding of a red test is closed")
+	}
+	got, err := testsel.HoldsCall(x, []byte(`{"tests": ["src/reader_test.py::test_reader"]}`))
+	if err != nil || got.(map[string]string)["src/reader_test.py::test_reader"] != "" {
+		t.Errorf("no test ran, and one holds: %v, %v", got, err)
+	}
+	merged("W1")
+
+	through("W2", "It reads all lines, and its tests are green.", "`make test`")
+	write("src/reader.py", "# reads each line of the file, also an empty file\n")
+	ends(t, x, "", "7.2", "committed")
+	if open() {
+		t.Error("the tests ran and passed, and the finding is still open")
+	}
+	merged("W2")
+
+	through("W3", "none", "`make test`")
+	write("src/other.py", "# a trial that stayed\n")
+	if code, out, warned := run(x, "", "7.2"); code != 0 || !strings.Contains(out, "committed") || !strings.Contains(warned, "src/other.py goes in with W3, whose card says none for its files") {
+		t.Errorf("a trial beside a package with code: %d %q %q", code, out, warned)
+	}
 }

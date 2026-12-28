@@ -65,6 +65,14 @@ func TestAGitThatHangsIsEnded(t *testing.T) {
 		if err := ask(q); !errors.Is(err, want) || !strings.Contains(err.Error(), command) {
 			t.Errorf("a %s that hangs: %v; want it ended and named", command, err)
 		}
+		if command == "push" { // a hook of the project runs in it, and can be what took so long
+			if err := os.WriteFile(hang, []byte(" push "), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := ask(q); err == nil || !strings.Contains(err.Error(), "or a hook of the project takes longer than that") {
+				t.Errorf("a push that takes too long: %v", err)
+			}
+		}
 		if err := ask(q); err != nil {
 			t.Errorf("the ask after a %s that hung: %v; want an answer", command, err)
 		}

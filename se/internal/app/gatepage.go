@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -97,6 +98,11 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if p.alone, err = aloneIn(x, s); err != nil {
 		return page{}, err
 	}
+	if l, err := testsLeftOut(x, s); err != nil {
+		return page{}, err
+	} else if l != "" {
+		p.changes = append(p.changes, l)
+	}
 	p.fixes = said.Fixes
 	p.decide = "Is this right? Your yes passes " + name
 	if len(said.Fixes) > 0 {
@@ -172,6 +178,31 @@ func aloneIn(x sio.IO, gate state.Step) (out []string, err error) {
 		}
 	}
 	return out, nil
+}
+
+// testsLeftOut says which tests of the plan did not run at the end of the chapter, and with which command the others did: SE cannot judge a command,
+// so the person sees it. "" where all ran.
+func testsLeftOut(x sio.IO, gate state.Step) (string, error) {
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return "", err
+	}
+	for _, s := range model {
+		if !slices.Contains(gate.Inputs, s.ID) { // the preparation runs them
+			continue
+		}
+		command, left, all, err := wstate.LeftOut(s.Holds, x.Files)
+		switch {
+		case err != nil:
+			return "", err
+		case all:
+			return "No test of the plan ran, for every package is in the backlog.", nil
+		case command != "":
+			said, err := learn.Scrubbed(x, "Not all tests of the plan ran. The command was `"+command+"`, and it left out: "+strings.TrimRight(left, ". ")+".")
+			return said, err
+		}
+	}
+	return "", nil
 }
 
 // scrubbed gives the page with each text that the report does not hold clean too: the backlog has texts of the project.

@@ -389,6 +389,44 @@ func noCodeYet(h msg.Hold, f sio.Files) (bool, error) {
 	return true, err
 }
 
+// NoCode gives, of a step that ends item by item and whose tests must pass, the place of its texts and the headings below which the file of an item with
+// no code says none; every says that all items in that place are such ones. ok is false for any other step.
+func NoCode(holds []msg.Hold, f sio.Files) (in string, headings []string, every, ok bool, err error) {
+	i := slices.IndexFunc(holds, func(h msg.Hold) bool { return h.Files != nil && len(h.Files.Bare) > 0 })
+	if i < 0 || !slices.ContainsFunc(holds, func(t msg.Hold) bool { return t.Tests == "pass" && t.Command == holds[i].In }) {
+		return "", nil, false, false, nil
+	}
+	every, err = noCodeYet(holds[i], f)
+	return holds[i].In, holds[i].Files.Bare, every, true, err
+}
+
+// Bare gives the items with no code among the files changed, and whether one with code is among them.
+func Bare(holds []msg.Hold, f sio.Files, changed []string) (bare []string, code bool, err error) {
+	for _, h := range holds {
+		if h.Files == nil || len(h.Files.Bare) == 0 {
+			continue
+		}
+		all, err := bareOnes(h, f)
+		if err != nil {
+			return nil, false, err
+		}
+		here, err := fileNames(f, h.In, h.Files.Prefix)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, id := range inOrder(here, h.Files.Prefix) {
+			switch {
+			case !slices.Contains(changed, here[id]):
+			case all[id]:
+				bare = append(bare, id)
+			default:
+				code = true
+			}
+		}
+	}
+	return bare, code, nil
+}
+
 // putOff gives the items of b that are in the backlog with a word why, and whether that is all of them.
 func putOff(b *msg.HoldBut, f sio.Files) (away []string, all bool, err error) {
 	of, err := fileNames(f, b.Of, b.Prefix)
@@ -413,6 +451,26 @@ func otherCommand(h msg.Hold, away []string, f sio.Files) (string, error) {
 		return "", err
 	}
 	return commandIn(line(text, "Test command")), err
+}
+
+// LeftOut gives the test command of a step that stands in place of the one of its hold, with the tests that it leaves out in the words of the output;
+// all says that no test is run, for every item is in the backlog.
+func LeftOut(holds []msg.Hold, f sio.Files) (command, left string, all bool, err error) {
+	for _, h := range holds {
+		if h.But == nil {
+			continue
+		}
+		away, all, err := putOff(h.But, f)
+		if err != nil || all {
+			return "", "", all, err
+		}
+		if command, err = otherCommand(h, away, f); command == "" || err != nil {
+			return "", "", false, err
+		}
+		text, err := textOf(f, h.But.Command)
+		return command, line(text, h.But.Names), false, err
+	}
+	return "", "", false, nil
 }
 
 // NothingDue says whether the hold h of a step asks for nothing, as each item is in the backlog: its own items, or those whose test command it runs.
