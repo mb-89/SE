@@ -67,6 +67,7 @@ waiting:
       - internal/hub.Claims.Count
       - internal/hub.Claims.Release
       - internal/hub.Claims.Watch
+  - {card: "CK2.2 #2524", more: -14}
   - {card: "CK6.1 #2542", more: -1}
   - {card: "ST1.7 #2500", parts: [internal/hub.VersionOf, internal/settings.Pin]}
   - card: "IT1.6 #2655"
@@ -93,7 +94,6 @@ waiting:
   - {card: "LN1.6 #2662", parts: [internal/agent/notes, internal/learn/notes.New, internal/learn/notes.Learn.Serve, internal/learn/notes.Shared.Moving]}
   - {card: "LN1.5 #2610", parts: [internal/learn/notes.Collector.Serve, internal/learn/notes.NewCollector]}
   - {card: "PS3.3 #2510", parts: [internal/checks.NewVerdicts, internal/checks.Verdicts.Serve]}
-  - {card: "CK2.2 #2524", parts: [internal/checks/trace]}
   # The Work module reads the queue that se-flow saved, so no program opens the door to GitHub.
   - card: "none: the owner decides what happens to the door to GitHub"
     parts:

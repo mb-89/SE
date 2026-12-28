@@ -668,7 +668,7 @@ func kinds() []kind {
 	return []kind{
 		{"Q", "items wait for you", "/se:cockpit (the queue)"},
 		{"N", "open notes", "se retro (the next retro reads them)"},
-		{"S", "specification issues: trace errors, suspects, unneeded items", "/se:cockpit (the trace)"},
+		{"S", "specification issues: trace errors, suspects, unneeded items", ""},
 		{"I", "open findings: info", ""},
 		{"W", "open findings: warnings", ""},
 		{"E", "open findings: errors", ""},
@@ -729,14 +729,19 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		if x, err := strconv.Atoi(n); err == nil {
 			cell = fmt.Sprintf("%02d", x)
 		}
+		list := fs[k.letter]
+		if k.letter == "S" {
+			list = specification(fs)
+		}
 		more := k.more
 		if more == "" {
 			more = "the findings below"
 		}
 		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
 		if k.more == "" { // a finding count: its items are in the findings family
-			list := fs[k.letter]
 			switch {
+			case len(list) == 0 && cell == "??" && k.letter == "S":
+				b.WriteString("     not known: no part of SE gave this count\n")
 			case len(list) == 0 && cell == "??":
 				b.WriteString("     not known: no check of the whole tree ran; se check --all runs it\n")
 			case len(list) == 0:
@@ -744,6 +749,11 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 			}
 			for _, x := range list {
 				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), msg.First(x.Cause), msg.First(x.Remedy))
+				if k.letter == "S" {
+					for _, part := range strings.Split(x.Cause, "\n")[1:] {
+						b.WriteString("       " + part + "\n")
+					}
+				}
 			}
 			continue
 		}
@@ -768,6 +778,27 @@ func noQueue(s *msg.State) string {
 		return "this is a foreign project: SE counts no queue there"
 	}
 	return "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
+}
+
+// specification gives the findings that count under S: those of the rules whose name begins with trace., by ID. The one
+// finding for all code of a project with no item is advice, and counts under its severity only.
+func specification(fs map[string][]msg.Finding) []msg.Finding {
+	trace := map[string]bool{}
+	for _, e := range errid.Rules() {
+		if strings.HasPrefix(e.Name, "trace.") {
+			trace[e.ID.String()] = true
+		}
+	}
+	var out []msg.Finding
+	for _, l := range fs {
+		for _, f := range l {
+			if trace[f.Rule] && f.Path != msg.CodePath {
+				out = append(out, f)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 // letter gives the count letter of a finding severity (DEC-U17).

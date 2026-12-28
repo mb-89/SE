@@ -58,6 +58,31 @@ func TestItemsInTheirForms(t *testing.T) {
 	}
 }
 
+// F57.a: a step is not done while its output leaves out a requirement due there, and it is done once the requirement is
+// named or in the backlog.
+func TestAStepAsksForWhatIsDue(t *testing.T) {
+	h := []msg.Hold{{In: "fit/", Names: []msg.HoldRef{{Prefix: "F", From: "need/"}, {Prefix: "Q", From: "quality/"}}}}
+	f := files.NewFake(files.Rules{})
+	_ = f.Seed("need/a.md", []byte("- F1: It adds.\n- F2: It prints.\n\n| F3 | It beeps. |\n"))
+	_ = f.Seed("quality/q.md", []byte("- Q1: It is quick.\n"))
+	_ = f.Seed("fit/out.md", []byte("F1 goes to the adder.\n"))
+	lack := func() string {
+		got, err := Missing(h, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(got, "; ")
+	}
+	if got := lack(); !strings.Contains(got, "F2, F3 of need/") || !strings.Contains(got, "Q1 of quality/") {
+		t.Errorf("due and not named: %s", got)
+	}
+	_ = f.Seed("need/a.md", []byte("- F1: It adds.\n- **F2:** Backlogged: not now. It prints.\n\n| F3 | backlogged: it beeps. |\n"))
+	_ = f.Seed("quality/q.md", []byte("---\nid: Q1\nkind: requirement\nstate: backlogged\n---\n\n- Q1: It is quick.\n"))
+	if got := lack(); got != "" {
+		t.Errorf("in the backlog: %s", got)
+	}
+}
+
 // An id counts in prose and in the names of tests, and R1 is not R10.
 func TestNamesAnItem(t *testing.T) {
 	for text, want := range map[string]bool{"serves R1.": true, "(R1, R2)": true, "def test_r1_finds():": true,
