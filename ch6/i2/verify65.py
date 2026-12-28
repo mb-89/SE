@@ -142,7 +142,7 @@ def _item(kind, title, text, up, path='', why=''):
 
 
 RAID = 'se-std/item/raid'   # the template of an entry of the RAID register
-VALUES = 'board-export/work.md'   # where the value propositions stand
+VALUES = 'ch1/value-propositions/value-propositions.md'   # where the value propositions stand
 # What the person names as a source, and is no item of the chain: Q22 comes from the reading of the code and from their bless.
 OUTSIDE = {'RD1', "the person's bless of 21 Dec"}
 
@@ -160,8 +160,8 @@ def sources(names):
     return out
 
 
-def items_of(reqs, work, files, work_path=VALUES):
-    """The chain as (items, errors). `reqs` are the requirements, `work` is the page with the value propositions, `files` maps
+def items_of(reqs, values, files, values_path=VALUES):
+    """The chain as (items, errors). `reqs` are the requirements, `values` is the page of the value propositions, `files` maps
     the path of each use case, story and entry of the RAID register to its text. An item is {kind, title, text, why, path, up}:
     `up` names the items it serves. A facet has no kind, its `up` is its requirement, and what `from` names for it. A requirement
     goes up by its field `from`, a use case and a story by the `traces` of its front matter. A risk, a decision and the like is
@@ -202,8 +202,11 @@ def items_of(reqs, work, files, work_path=VALUES):
         if not says:
             errors.append(f'{path}: has no text of a {kind}, expected {where}')
         out[front['id']] = _item(kind, front['title'], says.group(1) if says else '', front.get('traces') or [], path)
-    for m in re.finditer(r'^\*\*([^*\n]+)\*\*\n(Need: .*\nSE: .*\nMeasure: .*)$', work, re.M):
-        out[m.group(1)] = _item(LEVELS[3], '', m.group(2), [], work_path)
+    # a value that nobody decided yet is no item: what names it goes up as if it did not
+    decided, _, proposed = values.partition('\n## Proposed, not decided\n')
+    for m in re.finditer(r'^## (.+)\n+(Need: .*)\n+(SE: .*)\n+(Measure: .*)$', decided, re.M):
+        out[m[1]] = _item(LEVELS[3], '', '\n'.join(m.groups()[1:]), [], values_path)
+    outside = OUTSIDE | set(re.findall(r'^### (.+)$', proposed, re.M))
     if QUALITY in out:
         out[QUALITY]['implied'] = True
     for x in out.values():
@@ -214,7 +217,7 @@ def items_of(reqs, work, files, work_path=VALUES):
     for i, way in ways_of(out).items():
         out[i].update(way)
     for i, x in list(out.items()):
-        x['up'] = [u for u in x['up'] if u != EVERY and u not in OUTSIDE]
+        x['up'] = [u for u in x['up'] if u != EVERY and u not in outside]
         for u in x['up']:
             if u in raid:
                 out.setdefault(u, raid[u])
@@ -298,7 +301,7 @@ def main():
 
     # requirements: their verification, split per facet; facets that only name what is backlogged
     reqs = requirements.load(R)
-    work = open(os.path.join(R, VALUES)).read()
+    values = open(os.path.join(R, VALUES)).read()
     ver, backlogged, letters = verification_column(reqs)
 
     # the cut
@@ -307,7 +310,7 @@ def main():
     facets = trace_of(ver, backlogged, letters)
     files = {f'{d}/{f}': open(os.path.join(R, d, f)).read() for d in ('use-cases', 'stories', 'raid')
              for f in os.listdir(os.path.join(R, d)) if f.endswith('.md')}
-    items, wrong = items_of(reqs, work, files)
+    items, wrong = items_of(reqs, values, files)
     errors += wrong + [f'{u}: has a verification sentence, and is no requirement and no facet of one'
                        for u in facets['facets'] if u not in items]
 

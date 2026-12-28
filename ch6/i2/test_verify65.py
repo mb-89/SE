@@ -118,9 +118,12 @@ class Trace(unittest.TestCase):
         self.assertTrue(all(facets.values()))
 
 
-WORK = '''**Tools**
+WORK = '''## Tools
+
 Need: routine by hand.
+
 SE: a tool.
+
 Measure: time.
 '''
 NEEDS = [
@@ -160,7 +163,7 @@ class Chain(unittest.TestCase):
     def ways(self, cells):
         """The ways of requirements that come from these, each with the parts a to d: UC1 leads to S1 (Tools), UC2 to S1
         and S2 (Fast, Lean), UC4 to S3, which names nothing."""
-        value = '**{0}**\nNeed: a.\nSE: b.\nMeasure: c.\n'
+        value = '## {0}\n\nNeed: a.\n\nSE: b.\n\nMeasure: c.\n'
         work = ''.join(value.format(v) + '\n' for v in ('Tools', 'Fast', 'Lean'))
         needs = [need(r, 'functional', f'{r}. SE shall:<br>a. A: a.<br>b. B: b.<br>c. C: c.<br>d. D: d.', 'a. Test', source=c.replace('<br>', '; ')) for r, c in cells.items()]
         up = {'UC1': '[S1]', 'UC2': '[S1, S2]', 'UC4': '[S3]', 'S1': '[Tools]', 'S2': '[Fast, Lean]', 'S3': '[]'}
@@ -191,7 +194,7 @@ class Chain(unittest.TestCase):
         self.assertEqual([items['F1.' + x]['up'] for x in 'ad'], [['F1', 'UC1', 'Tools'], ['F1', 'UC1']])
 
     def test_a_quality_requirement_leads_to_the_value_quality(self):
-        value, uc = '**{}**\nNeed: a.\nSE: b.\nMeasure: c.\n\n', '---\nkind: use-case\nid: UC1\ntitle: "t"\ntraces: [S1]\n---\nMain path: p.\n'
+        value, uc = '## {}\n\nNeed: a.\n\nSE: b.\n\nMeasure: c.\n\n', '---\nkind: use-case\nid: UC1\ntitle: "t"\ntraces: [S1]\n---\nMain path: p.\n'
         story = '---\nkind: story\nid: S1\ntitle: "t"\ntraces: [Fast]\n---\n**Want**\n\nI want.\n'
         rows = [need('Q1', 'quality', 'Nine: a.', 'a. Test', source='UC1', qualities='Security: integrity'),
                 need('Q2', 'quality', 'Nine: a.', 'a. Test', source='UC1; Fast', qualities='Flexibility: adaptability and installability'),
@@ -217,6 +220,11 @@ class Chain(unittest.TestCase):
     def test_refuses_a_source_of_no_part(self):
         _items, errors = self.ways({'F1': 'UC1<br>e: UC2<br>and UC2'})
         self.assertEqual([e.split(', which')[0] for e in errors], ["F1: the entry of 'e' in from names no part of it", "F1 names 'and UC2'"])
+
+    def test_a_value_that_nobody_decided_is_no_item(self):
+        page = WORK + '\n## Proposed, not decided\n\n### Quality\n\nNeed: a.\n\nSE: b.\n\nMeasure: c.\n'
+        items, errors = verify65.items_of(NEEDS, page, {**FILES, 's/1.md': FILES['s/1.md'].replace('[Tools]', '[Tools, Quality]')})
+        self.assertEqual((errors, 'Quality' in items, items['Story 1']['up'], items['Q7']['up']), ([], False, ['Tools'], []))
 
     def test_the_words_of_the_person_are_a_source_and_no_item(self):
         items, errors = verify65.items_of([need('Q22', 'quality', 'Small.', 'Test', source="RD1; the person's bless of 21 Dec", qualities='Security: integrity')], '', {})
