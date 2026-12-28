@@ -75,6 +75,8 @@ Numbers used twice, not changed yet: chk-100 (#2524 keeps it, #2916 101, #2903 1
 - #2614: a guard keeps its clean second branch out, although the person decided it (q48). It needs their own push.
 - #3029: `serves` should name F56.b, or nothing holds the lock once #2593 closes. It waits for se-flow's "Take back a yes".
 - Out of the backlog, by the person's move only: #2574 and #2573 after the yes to #2985 and the two missing issues; #2617 after #2610 and #2572; #2568 after one chapter went through its issues.
+- #2730 (the old guard goes) has a yes and no open blocker, and nothing is left to build: read on main `35419b6d7`, `pre.sh`, the old guard and its lists are gone, and its duties are rules of the new guard. Its tests stand under other names; nobody compared them case by case, and no test holds that `pre.sh` stays away. It needs a result text and a hand-in, then a yes. An older branch (tag `archive/provisional/PS3.8`) also reads PowerShell lines; that is no part of the design.
+- The other seven designs with a yes wait: #2636 for #2644; #2734 for #2662; #2653 for #2651; #2794 and #2678 for #2759 and #2760; #2637 for #2635, #2636 and #2564; #2614 for the person's own push.
 - `--since` stands on `work/CI1.6` too (#2918): if that issue closes, nothing is left of the clash.
 - If a design that rests on #2985 gets its yes first, no tool holds its build back.
 - `se.md` still says of the default branch "only `se push` writes that one"; in a project of the flow it never does. `se/tests/README.md` does not say that SE's own loads count.
