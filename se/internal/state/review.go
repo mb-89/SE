@@ -183,8 +183,13 @@ func changedSince(x sio.IO, model []Step, gate Step, base string) (paths []strin
 	}
 	of := ChapterSteps(model, gate)
 	for _, p := range files {
-		s, ok := Owner(of, p)
-		if !ok {
+		var own []Step // several steps can write in one file, each in its part
+		for _, s := range of {
+			if s.owned(p) && (len(own) == 0 || workStep(s).Parted() && workStep(own[0]).Parted()) {
+				own = append(own, s)
+			}
+		}
+		if len(own) == 0 {
 			continue
 		}
 		was, no := x.VCS.Show(base, p)
@@ -195,12 +200,30 @@ func changedSince(x sio.IO, model []Step, gate Step, base string) (paths []strin
 		if err != nil && !errors.Is(err, sio.ErrNotFound) {
 			return nil, nil, err
 		}
-		if (no == nil) == (err == nil) && sameFile(p, string(was), string(now)) { // a file that comes or goes is a change, an empty one too
-			continue
+		changed := false
+		for _, s := range own {
+			before, after := s.partOf(p, string(was)), s.partOf(p, string(now))
+			if (no == nil) == (err == nil) && sameFile(p, before, after) { // a file that comes or goes is a change, an empty one too
+				continue
+			}
+			changed, es = true, append(es, edits(s, p, before, after)...)
 		}
-		paths, es = append(paths, p), append(es, edits(s, p, string(was), string(now))...)
+		if changed {
+			paths = append(paths, p)
+		}
 	}
 	return paths, es, nil
+}
+
+// partOf gives what the step has written in the text of the file p: all of it, or the part below its heading.
+func (s Step) partOf(p, text string) string {
+	for _, o := range s.Owns {
+		if file, heading := wstate.PlaceOf(o); file == p && heading != "" {
+			body, _, _ := wstate.Below(strings.ReplaceAll(text, "\r\n", "\n"), heading)
+			return body
+		}
+	}
+	return text
 }
 
 // NotInFixes gives each thing of the chapter that changed since the reviewer said "passed with fixes" and that no fix names: an item by

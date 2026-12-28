@@ -59,7 +59,7 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     stepDone,
+		"step":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return placesWarned(x, stepDone(x, args, t)) },
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
 		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
 			return placesWarned(x, state.State(x, args, checks.Critical(x)))
@@ -559,6 +559,11 @@ func placesWarned(x sio.IO, a cli.Answer) cli.Answer {
 		return a
 	}
 	for _, w := range process.PlaceFaults(x.Files, x.VCS) {
+		if a.Kind == cli.Refusal { // it prints no warnings, and this one can be the cause
+			a.Note.Cause += "; " + w.Path + ": " + w.Cause
+			a.Note.Remedy += "; " + w.Remedy
+			continue
+		}
 		a = a.Warn(w.Path+": "+w.Cause, w.Remedy)
 	}
 	return a

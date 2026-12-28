@@ -110,6 +110,43 @@ func TestSizeOfAReview(t *testing.T) {
 	}
 }
 
+// F37.e: steps that write in one file are reviewed by their parts: a change in the requirements is none of the notes, nor of another
+// chapter that writes in the same file.
+func TestAReviewReadsThePartOfItsSteps(t *testing.T) {
+	spec := func(notes, reqs, fit string) string {
+		return "# Spec\n\n## 1. Notes\n\n" + notes + "\n\n## 2. Requirements\n\n" + reqs + "\n\n## 3. Fit\n\n" + fit + "\n"
+	}
+	const notes, reqs, fit = "How we work on it.", "- F1: It counts the photos.\n- F2: It opens the exit.", "It starts in 2 seconds."
+	const same, small = "checks only, the text of the chapter is the one of the last review", "checks only, no requirement, interface, budget or decision was touched"
+	for name, c := range map[string]struct{ text, three, five string }{
+		"the notes":            {spec("How we all work on it.", reqs, fit), small, same},
+		"a requirement":        {spec(notes, "- F1: It counts the films.\n- F2: It opens the exit.", fit), "review of the change only, F1 changed since the last review", same},
+		"a word beside them":   {spec(notes, "None holds at night.\n\n"+reqs, fit), "review of the change only, SPEC.md changed since the last review", same},
+		"the fit":              {spec(notes, reqs, "It starts in 3 seconds."), same, "review of the change only, SPEC.md changed since the last review"},
+		"the head of the file": {"The spec of the light.\n\n" + spec(notes, reqs, fit), same, same},
+	} {
+		x, write := gates(t, nil, true)
+		write(fivesteps.Path, strings.NewReplacer(`"ch3/notes/"`, `"SPEC.md#1. Notes"`, `"ch3/reqs/"`, `"SPEC.md#2. Requirements"`, `"ch5/fit/"`, `"SPEC.md#3. Fit"`).Replace(threeGates))
+		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+			t.Fatal(err)
+		}
+		write("SPEC.md", spec(notes, reqs, fit))
+		ends(t, x, "", "3.1", "committed")
+		ends(t, x, "", "3.2", "committed")
+		pass(t, x, write, "3", "3.5")
+		write("ch5/dec/d.md", "- D1: One hub for all.\n")
+		ends(t, x, "", "5.4", "committed")
+		ends(t, x, "", "5.6", "committed")
+		pass(t, x, write, "5", "5.7")
+		write("SPEC.md", c.text)
+		for id, want := range map[string]string{"gate-3": c.three, "gate-5": c.five} {
+			if r, ok, err := reviewOf(x, gate(t, x, id)); err != nil || !ok || r.Says() != want {
+				t.Errorf("%s, %s: %q %v %v; want %q", name, id, r.Says(), ok, err, want)
+			}
+		}
+	}
+}
+
 // F37.e: when nothing that asks for a review changed, the bless of the person stands after the checks of SE, and with an
 // error it does not.
 func TestChecksOnlyLetsTheBlessStand(t *testing.T) {

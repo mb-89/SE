@@ -53,7 +53,21 @@ func PlaceFaults(f sio.Files, g wstate.Git) []msg.Finding {
 				continue
 			}
 			seen[o] = true
-			if _, _, ok := wstate.Below(strings.ReplaceAll(string(b), "\r\n", "\n"), heading); !ok {
+			text := strings.ReplaceAll(string(b), "\r\n", "\n")
+			body, from, ok := wstate.Below(text, heading)
+			if n := wstate.Headings(text, heading); n > 1 {
+				fs = append(fs, placeFault(fmt.Sprintf("%s: %s has the heading %q %d times, and the first counts", u.ID, file, heading, n), "give each of them a name of its own"))
+			}
+			for _, v := range m.uses { // a part in a part: a change in the inner one opens both
+				for _, p := range v.Owns {
+					in, name := wstate.PlaceOf(p)
+					if _, at, there := wstate.Below(text, name); v.ID != u.ID && in == file && name != "" && there && ok && at > from && at <= from+strings.Count(body, "\n") {
+						fs = append(fs, placeFault(fmt.Sprintf("%s: the part %q of %s holds the part %q of %s, so a change there opens both", u.ID, heading, file, name, v.ID),
+							"take a heading that holds the output of one step only"))
+					}
+				}
+			}
+			if !ok {
 				fs = append(fs, placeFault(fmt.Sprintf("%s: %s has no heading %q, so the step finds nothing there", u.ID, file, heading),
 					"write the heading in "+file+", or name the one that is there"))
 			}

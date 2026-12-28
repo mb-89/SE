@@ -53,7 +53,7 @@ func CommitStep(x sio.IO, stepID string, late ...Late) cli.Answer {
 	}
 	taken := false // its part of a file is in Git already: the checkpoint of another step took the file along
 	if workStep(step).Parted() && !slices.ContainsFunc(changed, step.owned) {
-		text, err := wstate.Text(x.Files, step.Owns[0])
+		text, err := wstate.Text(wstate.InGit(x.VCS, x.Files), step.Owns[0]) // a file that Git ignores is in no commit
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 		}

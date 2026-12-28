@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	sio "se/internal/io"
+	"se/internal/keep"
 )
 
 // The output of a step may be a part of a file: "SPEC.md#1. Stories" is what stands below that heading, up to the next one of
@@ -25,32 +26,22 @@ func parted(owns []string) bool {
 // Parted says whether the output of the step is a part of a file.
 func (s Step) Parted() bool { return parted(s.Owns) }
 
-var anyHeading = regexp.MustCompile(`^ {0,3}(#{1,6})[ \t]+(.*?)[ \t]*#*[ \t]*$`)
+var anyHeading = regexp.MustCompile(`^ {0,3}(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$`)
 
 // Below gives the text below the heading, with the headings in it, and how many lines stand before it. ok is false when the
 // text has no such heading. Letter case and more than one blank make no difference; code between fences has no headings.
 func Below(text, heading string) (body string, before int, ok bool) {
-	same := func(a, b string) bool {
-		return strings.EqualFold(strings.Join(strings.Fields(a), " "), strings.Join(strings.Fields(b), " "))
-	}
-	level, from, fence := 0, 0, ""
+	level, from := 0, 0
+	var fence keep.Fence
 	lines := strings.Split(text, "\n")
 	for i, l := range lines {
-		if t := strings.TrimSpace(l); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			switch {
-			case fence == "":
-				fence = t[:3]
-			case strings.HasPrefix(t, fence):
-				fence = ""
-			}
-			continue
-		}
-		m := anyHeading.FindStringSubmatch(l)
+		code := fence.In(l)
+		m := anyHeading.FindStringSubmatch(strings.TrimSuffix(l, "\r"))
 		switch {
-		case fence != "" || m == nil:
+		case code || m == nil:
 		case level > 0 && len(m[1]) <= level:
 			return strings.Join(lines[from:i], "\n"), from, true
-		case level == 0 && same(m[2], heading):
+		case level == 0 && sameHeading(m[2], heading):
 			level, from = len(m[1]), i+1
 		}
 	}
@@ -58,6 +49,24 @@ func Below(text, heading string) (body string, before int, ok bool) {
 		return "", 0, false
 	}
 	return strings.Join(lines[from:], "\n"), from, true
+}
+
+// sameHeading compares two headings without letter case, more than one blank and the marks of bold and code.
+func sameHeading(a, b string) bool {
+	plain := func(s string) string { return strings.Join(strings.Fields(strings.NewReplacer("*", "", "`", "").Replace(s)), " ") }
+	return strings.EqualFold(plain(a), plain(b))
+}
+
+// Headings gives how often the text has the heading, outside code.
+func Headings(text, heading string) int {
+	n := 0
+	var fence keep.Fence
+	for _, l := range strings.Split(text, "\n") {
+		if m := anyHeading.FindStringSubmatch(strings.TrimSuffix(l, "\r")); !fence.In(l) && m != nil && sameHeading(m[2], heading) {
+			n++
+		}
+	}
+	return n
 }
 
 // partText gives the text of the part of the file; "" when the file or the heading is missing.

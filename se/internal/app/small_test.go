@@ -243,6 +243,11 @@ func TestStepsInPartsOfOneFile(t *testing.T) {
 	if got := green(t, x); !slices.Contains(got, "need") || slices.Contains(got, "shape") {
 		t.Errorf("after a change in the shape: green %v", got)
 	}
+	b, _ := x.Files.Read("SPEC.md")
+	write("SPEC.md", strings.Replace(string(b), "## 2. Shape", "## 2. The shape", 1))
+	if code, _, errs := run(x, "", "shape"); code == 0 || !strings.Contains(errs, `has no heading "2. Shape"`) { // the refusal names the cause
+		t.Errorf("a heading that was renamed: %d %q", code, errs)
+	}
 }
 
 // No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.

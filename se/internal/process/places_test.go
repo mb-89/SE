@@ -181,4 +181,17 @@ func TestAHeadingThatIsNotThere(t *testing.T) {
 	if fs := PlaceFaults(f, nil); len(fs) != 1 || !strings.Contains(fs[0].Cause, `2.3: SPEC.md has no heading "2. Use cases"`) {
 		t.Errorf("with one of two: %+v", fs)
 	}
+	for text, want := range map[string]string{
+		"## 1. Stories\nA\n## 2. Use cases\nB\n## 1. Stories\nC\n": `has the heading "1. Stories" 2 times, and the first counts`,
+		"# 1. Stories\nA\n## 2. Use cases\nB\n":                    `the part "1. Stories" of SPEC.md holds the part "2. Use cases" of 2.3`,
+	} {
+		_ = f.Seed("SPEC.md", []byte(text))
+		if fs := PlaceFaults(f, nil); len(fs) != 1 || !strings.Contains(fs[0].Cause, want) {
+			t.Errorf("%q: %+v; want %q", text, fs, want)
+		}
+	}
+	_ = f.Seed("SPEC.md", []byte("## 1. Stories\nA\n## 2. Use cases\nB\n"))
+	if fs := PlaceFaults(f, nil); len(fs) > 0 {
+		t.Errorf("two parts beside each other: %+v", fs)
+	}
 }

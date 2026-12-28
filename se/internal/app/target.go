@@ -203,6 +203,12 @@ func there(f sio.Files, paths []string) ([]string, error) {
 	}
 	var out []string
 	for _, p := range paths {
+		if file, heading := wstate.PlaceOf(p); heading != "" {
+			if _, err := f.Read(file); err == nil {
+				out = append(out, wstate.Places([]string{p}))
+			}
+			continue
+		}
 		if strings.Contains(p, "/") {
 			out = append(out, p)
 			continue

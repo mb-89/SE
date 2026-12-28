@@ -37,7 +37,7 @@ func Places(owns []string) string {
 	owns = slices.Clone(owns)
 	for i, o := range owns {
 		if file, heading := PlaceOf(o); heading != "" {
-			owns[i] = fmt.Sprintf("%s below the heading %q", file, heading)
+			owns[i] = fmt.Sprintf("%s below the heading %q, with deeper headings in it", file, heading)
 		}
 	}
 	if len(owns) <= 3 {
