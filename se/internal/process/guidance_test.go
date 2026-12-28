@@ -201,8 +201,8 @@ func TestInstalledPins(t *testing.T) {
 	if len(fs) != 0 {
 		t.Fatalf("findings: %+v", fs)
 	}
-	if got := names(t, r, "6.3"); !reflect.DeepEqual(got, []string{"chk-029", "iface check", "iface list", "interfaces"}) {
-		t.Errorf("6.3 = %v", got)
+	if got := names(t, r, "6.7"); !reflect.DeepEqual(got, []string{"walking skeleton"}) {
+		t.Errorf("6.7 = %v", got)
 	}
 	if b, _ := processfiles.Guidance.ReadFile("pins.cue"); string(b) != string(r.Pins()) {
 		t.Errorf("pins.cue is not as Pins writes it; remedy: %s", golden.Remedy(t))

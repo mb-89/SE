@@ -303,6 +303,8 @@ type Hold struct {
 
 	Items *HoldItems `json:"items,omitzero"`
 
+	Files *HoldFiles `json:"files,omitzero"`
+
 	Names []HoldRef `json:"names,omitzero"`
 
 	Named *HoldNamed `json:"named,omitzero"`
@@ -317,9 +319,15 @@ type Hold struct {
 	// words of one of them and why it holds here. No rule: it cannot be left out.
 	Skip []string `json:"skip,omitzero"`
 
+	SkipPart []HoldPart `json:"skip_part,omitzero"`
+
+	Through *HoldThrough `json:"through,omitzero"`
+
 	IfAny bool `json:"if_any,omitzero"`
 
 	Person []string `json:"person,omitzero"`
+
+	PersonIf string `json:"person_if,omitzero"`
 
 	Open []string `json:"open,omitzero"`
 
@@ -348,6 +356,23 @@ type Named struct {
 	OneOf []string `json:"one_of,omitzero"`
 
 	None bool `json:"none,omitzero"`
+
+	Commit bool `json:"commit,omitzero"`
+}
+
+type HoldPart struct {
+	Part string `json:"part"`
+
+	Rule string `json:"rule"`
+}
+
+// Each item of names stands on a line of the section with one of by. A line that has one of not instead jumps over them.
+type HoldThrough struct {
+	Section string `json:"section"`
+
+	By []HoldRef `json:"by"`
+
+	Not HoldRef `json:"not"`
 }
 
 type HoldTable struct {
@@ -395,7 +420,32 @@ type HoldEntry struct {
 
 	Optional bool `json:"optional,omitzero"`
 
+	High bool `json:"high,omitzero"`
+
 	None bool `json:"none,omitzero"`
+}
+
+// Items with a file each, which go through several outputs one after the other. An item is there when its file is, whatever a text says.
+type HoldFiles struct {
+	Prefix string `json:"prefix"`
+
+	Says string `json:"says"`
+
+	Parts []Named `json:"parts"`
+
+	Of string `json:"of,omitzero"`
+
+	After string `json:"after,omitzero"`
+
+	Done string `json:"done,omitzero"`
+
+	One bool `json:"one,omitzero"`
+
+	Later string `json:"later,omitzero"`
+
+	Order string `json:"order,omitzero"`
+
+	Last string `json:"last,omitzero"`
 }
 
 type HoldRef struct {
@@ -404,6 +454,12 @@ type HoldRef struct {
 	From string `json:"from"`
 
 	Also string `json:"also,omitzero"`
+
+	Files bool `json:"files,omitzero"`
+
+	Below string `json:"below,omitzero"`
+
+	Later string `json:"later,omitzero"`
 }
 
 type Trace struct {

@@ -1,6 +1,6 @@
 ---
 name: clustering a structure
-description: "Clustering a structure (Baldwin and Clark 2000; Sharman and Yassine 2004; Newman 2006; Hohpe and Woolf 2003) Use: 4.1. Worked example: `ch4/i2/v2/clustering-study.md`."
+description: "Clustering a structure (Baldwin and Clark 2000; Sharman and Yassine 2004; Newman 2006; Hohpe and Woolf 2003) Use: 4.1."
 kind: rule
 tags: [clustering-a-structure]
 ---
@@ -13,5 +13,4 @@ tags: [clustering-a-structure]
 5. One big ball that will not split: split a type, move a function, or add a mediator, and run again.
 6. Wiring: a hub turns up to n(n−1)/2 links into n spokes. Inside a module, add a local hub when its tied pairs exceed its members.
 7. Compare with the subject grouping; regroup unless a named reason keeps it. The crossing types are the interfaces: few, narrow, each a contract.
-Known bias: the person prefers a hub from experience; the benchmark runs with the hub on and off (CR-17).
-Use: 4.1. Worked example: `ch4/i2/v2/clustering-study.md`.
+Use: 4.1.
