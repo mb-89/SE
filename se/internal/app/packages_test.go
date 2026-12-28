@@ -156,7 +156,17 @@ func TestTheTestsOfAPackageStandBesideItsCode(t *testing.T) {
 		}
 	}
 	states("a test of the package lies in tests/", "6.8", true)
+	if _, err := x.VCS.Commit("a test, by plain Git", nil, []string{"tests/reader_test.py"}); err != nil {
+		t.Fatal(err)
+	}
+	write("ch7/build/W1.md", "## Code\n\nIt reads all lines, the empty ones too, and its tests are green.\n\n## Checks handed on\n\nnone\n")
+	if _, out, warned := run(x, "", "7.2"); !strings.Contains(out+warned, "tests/reader_test.py is in the place of step 6.8") {
+		t.Errorf("a test there that Git has already: %s%s", out, warned)
+	}
 	if err := x.Files.Remove("tests/reader_test.py", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := x.VCS.Commit("it goes", nil, []string{"tests/reader_test.py"}); err != nil {
 		t.Fatal(err)
 	}
 	write("src/reader_test.py", text)

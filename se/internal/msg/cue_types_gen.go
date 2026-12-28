@@ -336,6 +336,8 @@ type Hold struct {
 	Tests string `json:"tests,omitzero"`
 
 	Command string `json:"command,omitzero"`
+
+	But *HoldBut `json:"but,omitzero"`
 }
 
 type Named struct {
@@ -358,6 +360,8 @@ type Named struct {
 	None bool `json:"none,omitzero"`
 
 	Commit bool `json:"commit,omitzero"`
+
+	Bare bool `json:"bare,omitzero"`
 }
 
 type HoldPart struct {
@@ -450,6 +454,22 @@ type HoldFiles struct {
 	Order string `json:"order,omitzero"`
 
 	Last string `json:"last,omitzero"`
+
+	Bare []string `json:"bare,omitzero"`
+}
+
+// #HoldBut lets a test command stand in place of the one of the hold: only where an item is in the backlog, and where a line says that it leaves out
+// the tests of such an item. With every item there nothing is run.
+type HoldBut struct {
+	Prefix string `json:"prefix"`
+
+	Of string `json:"of"`
+
+	Later string `json:"later"`
+
+	Command string `json:"command"`
+
+	Names string `json:"names"`
 }
 
 type HoldRef struct {

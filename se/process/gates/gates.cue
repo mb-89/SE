@@ -66,11 +66,21 @@ package model
 		sections: [
 			{name: "Passes when", says: (#Asked & {chapter: with.chapter, lead: "each item with a link to its evidence", none: "each item of the chapter's list, with a link to its evidence"}).says},
 		]
-		lines: [{name: "The chapter's outputs, cleaned", says: "what you pruned in them, or that nothing had to go"}]
+		lines: [
+			{name: "The chapter's outputs, cleaned", says: "what you pruned in them, or that nothing had to go"},
+			if with.chapter == 7 {name: "Test command", says: "none; only where the backlog has a package, the one command that runs every test but those of such packages", none: true},
+			if with.chapter == 7 {name: "Left out", says: "each test that this command leaves out, with the number of its package in the backlog; or none", none: true},
+		]
 		open: [
 			"what the chapter's level of the trace is, above all in chapters 1 and 2, which have no requirements yet. Until then the end of this step runs SE's checks on every file of the chapter, its links and traces too, and an error stops it",
 			"which words say the state of an old point. Until then any words do, and SE asks again for a point that is neither done nor dropped",
+			if with.chapter == 7 {"what comes after gate 7: chapter 8, the proof that {project} meets its requirements, is not there. Until then the work ends with gate 7, and a named gap is an issue with the flow, and an entry in docs/raid.md without it"},
 		]
+		if with.chapter == 7 { // the tests of the plan, which chapter 6 saw red
+			tests:   "pass"
+			command: "ch6/package-verification/"
+			but: {prefix: "W", of: "ch6/work-packages/", later: "ch6/work-plan/#Backlog", command: "ch7/gate-prep/", names: "Left out"}
+		}
 	}]
 }
 

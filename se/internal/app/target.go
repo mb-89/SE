@@ -77,6 +77,10 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		now, err := state.ReadStatus(x)
 		if a.Kind == cli.Done && err == nil {
 			a = withLate(now, s, a)
+			if ps, of, beside := amongOthers(now, model, s); len(ps) > 0 {
+				a = a.Warn(strings.Join(ps, ", ")+" is in the place of step "+of+", which counts as changed now",
+					"a test of a package stands beside its code, in "+beside+": move it there, then se "+s.ID+" again; a test of step "+of+" changes only by a change request")
+			}
 			a.Result += fixesBefore(x, s, model)
 		}
 		if a.Kind == cli.Done && err == nil && s.Gate && strings.HasPrefix(now.Waits[s.ID], wstate.WaitsForYou) {
@@ -299,6 +303,23 @@ func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
 		return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
 	}
 	return a
+}
+
+// amongOthers gives the files that changed among the tests of an earlier step, which must fail there, whoever committed them, at the end of a step that
+// goes package by package and whose own tests must pass; of is that step, and beside the place of the code.
+func amongOthers(st state.Status, model []state.Step, s state.Step) (ps []string, of, beside string) {
+	i := slices.IndexFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
+	if i < 0 || !wstate.OneByOne(s.Holds) {
+		return nil, "", ""
+	}
+	for _, o := range model {
+		for _, p := range st.Changed[o.ID] {
+			if slices.ContainsFunc(o.Holds, func(h msg.Hold) bool { return h.Tests == "fail" && wstate.OwnerOf([]string{h.In}, p) != "" }) {
+				ps, of = append(ps, p), o.ID
+			}
+		}
+	}
+	return ps, of, s.Holds[i].In
 }
 
 // namedFindings is how many findings the answer of a step names.

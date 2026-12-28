@@ -191,6 +191,7 @@ package msg
 	verdict?:  bool                                 // a report of findings, with its listed fixes and open points: the person gives the verdict on it (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
+	but?:      #HoldBut      @go(,type=*HoldBut)    // the items in the backlog, whose tests another command may leave out
 }
 
 #Named: {
@@ -204,6 +205,7 @@ package msg
 	one_of?: [...#Text] @go(OneOf,type=[]string) // it has one of these words, or one that begins so
 	none?: bool // "none" is an answer
 	commit?: bool // it names a commit that Git has
+	bare?: bool // "none" is an answer for an item with no code (#HoldFiles.bare)
 }
 
 #HoldPart: {
@@ -267,6 +269,17 @@ package msg
 	later?: #Text        @go(,type=string)  // the items in the backlog: the lines "W3: <why>" below the heading after "#"
 	order?: #Text        @go(,type=string)  // the place whose text names the items in their order, below the heading after "#"
 	last?:  #Text        @go(,type=string)  // the items named below the heading after "#" are set aside: due when no other is left
+	bare?:  [...#Text]   @go(,type=[]string) // an item has no code whose file in of says none below each of these headings
+}
+
+// #HoldBut lets a test command stand in place of the one of the hold: only where an item is in the backlog, and where a line says that it leaves out
+// the tests of such an item. With every item there nothing is run.
+#HoldBut: {
+	prefix:  =~"^[A-Z]+$" @go(,type=string)
+	of:      #Text        @go(,type=string) // the folder whose files say which items there are
+	later:   #Text        @go(,type=string) // the items in the backlog, as in #HoldFiles
+	command: #Text        @go(,type=string) // the file with the other test command
+	names:   #Text        @go(,type=string) // its line that names the items whose tests are left out
 }
 
 #HoldRef: {

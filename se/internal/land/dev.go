@@ -279,7 +279,7 @@ func (to target) publish(x sio.IO, commit string) *cli.Answer {
 	fix := "se push"
 	switch id {
 	case errid.LandRemoteSilent:
-		a := cli.Refuse(id, to.main+" here is as before: "+cause, answerFirst+"se push: it says whether the work is there")
+		a := cli.Refuse(id, to.main+" here is as before: "+cause, answerFirst+"se push, which says whether the work is there")
 		return &a
 	case errid.LandRemoteRefused:
 		fix = "fix what the remote names, then se push"
