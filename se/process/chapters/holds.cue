@@ -187,11 +187,6 @@ uses: {
 		in:    "ch7/output-and-merge/"
 		items: {prefix: "F", says: "the result of its check, on the real program", labels: [{name: "Seen", says: "the command you ran on real input and what came out"}], results: true}
 		names: [{prefix: "F", from: "ch3/functional-requirements/"}]
-	}, {
-		in:    "ch7/output-and-merge/"
-		items: {prefix: "Q", says: "the result of its check, on the real program", labels: [{name: "Seen", says: "the number you measured, how, and the number that it asks for"}], results: true}
-		names: [{prefix: "Q", from: "ch3/quality-requirements/"}]
-		if_any: true
 	}]
 	"7.4": holds: [{
 		in:       "ch7/when-stuck/"

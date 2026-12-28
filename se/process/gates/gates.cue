@@ -35,21 +35,18 @@ package model
 #Gate: #StepDef & {
 	#params: close({
 		chapter: int & >=1
-		rounds:  [...#Named] | *#Rounds
+		// The rounds of the method, with the list of this chapter; a project can set its own.
+		rounds: [...#Named] | *[for r in #Rounds {
+			name: r.name
+			says: [if r.name == "Verify" {(#Asked & {"chapter": chapter, lead: "one line with its verdict for each of these", none: r.says}).says}, r.says][0]
+		}]
 	})
 	with:  #params
 	kind:  "gate"
 	name:  "Gate \(with.chapter)"
 	owns:  ["ch\(with.chapter)/gate/"]
 	tags:  {gates: true, review: true, "chapter-\(with.chapter)": true}
-	holds: [{
-		in: "ch\(with.chapter)/gate/"
-		sections: [for r in with.rounds {
-			name: r.name
-			says: [if r.name == "Verify" {(#Asked & {chapter: with.chapter, lead: "one line with its verdict for each of these", none: r.says}).says}, r.says][0]
-		}]
-		verdict: true
-	}]
+	holds: [{in: "ch\(with.chapter)/gate/", sections: with.rounds, verdict: true}]
 }
 
 // #Rounds are the review rounds of the method. The verdict is the last round: the line "Verdict:".

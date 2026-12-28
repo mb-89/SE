@@ -4,7 +4,7 @@ package model
 
 uses: [=~"^7\\."]: tags: "chapter-7": true
 
-// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. The names of items of SE in brackets are left
+// What the gate of the chapter passes on, line by line from the board. The board has it as a draft. The IDs of items of SE in brackets are left
 // out, for they say nothing in another project. Gate preparation and the gate ask for each.
 passes: "7": [
 	"every step above has its inputs and its outputs",
@@ -12,7 +12,7 @@ passes: "7": [
 	"each spike held or failed; a failed one is a change request",
 	"every green point is green: its integration test passes on main (tool)",
 	"every test passes on main (tool)",
-	"no block-list use outside its module; no code region that traces to nothing",
+	"no block-list use outside its module; no code region that traces to nothing (tools)",
 	"no open error or critical finding (tool); every note has a disposition",
 	"every parked item and question is answered by the person, or carried to chapter 8 as a named gap",
 	"the prose review read all prose outputs together; each break is a finding at its rule's severity",

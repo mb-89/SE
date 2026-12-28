@@ -278,8 +278,6 @@ type Hold struct {
 
 	Skip bool `json:"skip,omitzero"`
 
-	IfAny bool `json:"if_any,omitzero"`
-
 	Verdict bool `json:"verdict,omitzero"`
 
 	Tests string `json:"tests,omitzero"`
