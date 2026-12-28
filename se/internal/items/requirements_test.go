@@ -48,6 +48,11 @@ func TestTheIndexKnowsTheRequirements(t *testing.T) {
 	if got := parse("docs/notes.md", []byte(page)).Parts; len(got) != 0 {
 		t.Errorf("a page of notes defines %v", got)
 	}
+	// the packages of the work are items of the design, by the page that lists them, whatever a later page says of them
+	packages := Definitions("ch6/work-packages/packages.md", []byte("# Work packages\n\n- W1: Read the loans.\n  Element: E1.\n  Serves: F4.\n"))
+	if len(packages) != 1 || packages[0].Kind != KindDesign || !packages[0].Listed || !slices.Contains(packages[0].On, "F4") {
+		t.Errorf("a page of work packages: %+v", packages)
+	}
 	other := "| ID | Text |\n|---|---|\n| F31 | trace |\n\n| F31 | T7 |\n|---|---|\n| F32 | T8 |\n"
 	rs := Requirements("docs/notes.md", []byte(other))
 	if len(rs) != 1 || rs[0].ID != "F31" || rs[0].Listed || rs[0].Text != "trace" {

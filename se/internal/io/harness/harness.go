@@ -114,14 +114,19 @@ func answer(a sio.Answer) (int, string, string) {
 	}
 	if a.Notice != "" { // a line for the person (AB1.3 I6): JSON on any event, the context as additionalContext
 		out := map[string]any{"systemMessage": a.Notice}
-		if a.Context != "" {
-			out["hookSpecificOutput"] = map[string]any{"hookEventName": name(a.Event), "additionalContext": a.Context}
+		if spec := specific(a); len(spec) > 1 {
+			out["hookSpecificOutput"] = spec
 		}
 		return 0, encode(out), ""
 	}
 	if a.Context == "" && a.Input == "" || a.Event != "pre-tool" && a.Event != "post-tool" {
 		return 0, a.Context, ""
 	}
+	return 0, encode(map[string]any{"hookSpecificOutput": specific(a)}), ""
+}
+
+// specific gives what the answer has for its event: the context for the agent, and the new input of a call.
+func specific(a sio.Answer) map[string]any {
 	spec := map[string]any{"hookEventName": name(a.Event)}
 	if a.Context != "" {
 		spec["additionalContext"] = a.Context
@@ -129,7 +134,7 @@ func answer(a sio.Answer) (int, string, string) {
 	if a.Input != "" && a.Event == "pre-tool" {
 		spec["updatedInput"] = json.RawMessage(a.Input)
 	}
-	return 0, encode(map[string]any{"hookSpecificOutput": spec}), ""
+	return spec
 }
 
 // encode gives the hook JSON of v on one line, with no HTML escapes.

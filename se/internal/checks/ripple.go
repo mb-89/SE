@@ -110,11 +110,13 @@ type past struct {
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
-// the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
+// the remote or, without one, here. The dev branch is the one that work lands in (state.Target, by the settings in): a push of the own branch
+// settles nothing, so what the work brought stays new until it lands. On the dev branch itself with no remote it is the last merge of se push, else the
 // commit that made the repository an SE project. "" with no commit. A remote with no dev branch yet got no push: the dev
 // branch here counts then, and not the merge that se push is about to send. sure is false where Git did not answer on the way:
 // the commit can then be too new.
-func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
+func lastPush(x sio.IO, in state.Layers) (id string, sure bool, err error) {
+	g := x.VCS
 	head, err := g.Tip("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
 		return "", true, nil
@@ -123,7 +125,8 @@ func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 		return "", false, err
 	}
 	branch, noBranch := g.Branch()
-	main, remote, noMain := g.DefaultBranch()
+	to, noMain := state.TargetIn(x, in, "")
+	main, remote := to.Branch, to.Remote
 	sure = noMain == nil
 	var devs []string
 	if noMain == nil && remote != "" {
@@ -131,6 +134,14 @@ func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 	}
 	if noMain == nil && branch != main {
 		devs = append(devs, "refs/heads/"+main)
+	}
+	if noMain == nil && main != to.Default { // the branch of the setting is not there yet: it starts from the default one
+		if remote != "" {
+			devs = append(devs, "refs/remotes/"+remote+"/"+to.Default)
+		}
+		if branch != to.Default {
+			devs = append(devs, "refs/heads/"+to.Default)
+		}
 	}
 	for _, dev := range devs {
 		far, err := g.Tip(dev)
@@ -221,7 +232,7 @@ func Line(x sio.IO) (id string, recorded bool, err error) {
 }
 
 // settled gives the commit up to which nothing is open: the last push, or the line where that is newer. "" with no commit.
-func settled(x sio.IO) (string, error) {
+func settled(x sio.IO, in state.Layers) (string, error) {
 	if _, err := x.VCS.Tip("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return "", nil
 	}
@@ -229,7 +240,7 @@ func settled(x sio.IO) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	base, _, err := lastPush(x.VCS)
+	base, _, err := lastPush(x, in)
 	if err != nil || base == "" || line == base {
 		return base, err
 	}
@@ -264,7 +275,7 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 		}
 		return nil, true, nil
 	}
-	base, err := settled(x)
+	base, err := settled(x, t.layers(t.chat))
 	if err != nil || base == "" {
 		return nil, false, err
 	}
@@ -885,7 +896,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 // AgentFits gives the looks that an agent closed since the last push, each with its reason, for the person to read; "" for
 // none.
 func AgentFits(x sio.IO) (string, error) {
-	base, err := settled(x)
+	base, err := settled(x, state.Read(x, Settings(), ""))
 	if err != nil || base == "" {
 		return "", err
 	}

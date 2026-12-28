@@ -16,6 +16,9 @@ parameters:
   - key: release.branch
     schema: 'string | *"release"'
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+  - key: landing.branch
+    schema: 'string | *""'
+    help: the branch that work lands in, such as iteration/2, for a project that keeps its default branch as it is for a while; empty means the default branch. Your own branch is checked against it before each push, and the work lands there with se push --into <branch>. A release still takes the default branch. Only the project's value counts, never a chat's; in a project that se-flow manages it does not count
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
@@ -37,7 +40,7 @@ sentinel:
     expectation: each requirement has an example before a push
     remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
   - name: tests.direct
-    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). A test run in a shell script that the line runs counts too. The rule holds where se test can run the language in the project now, and always where the project sets step.test.manual to refuse.
+    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). A test run in a shell script that the line runs counts too. The rule holds where se test can run the language in the project now, and always where the project sets guard.tests.direct to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}

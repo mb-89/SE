@@ -75,7 +75,7 @@ func TestTheEarliestOutOfDateStep(t *testing.T) {
 	r.all()
 	_ = r.tree.Seed("3.1.md", []byte("# 3.1 changed\n"))
 	a := r.answer()
-	want := "next: 3.1: out of date (changed: 3.1.md)\nthen: 3.2 3.3 wait until 3.1 is green"
+	want := "next: 3.1: out of date (changed: 3.1.md)\n3.1: write 3.1.md, then se 3.1\nthen: 3.2 3.3 wait until 3.1 is green"
 	if got := a.Text(); got != want {
 		t.Fatalf("text = %q, want %q", got, want)
 	}

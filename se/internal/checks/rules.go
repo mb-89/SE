@@ -139,6 +139,9 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		return nil
 	}
 	code := path.Ext(p) != ".md"
+	if code && len(bytes.TrimSpace(b)) == 0 { // an empty __init__.py: it does nothing that a requirement could ask for
+		return nil
+	}
 	inModule := func() bool {
 		_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
 		return in

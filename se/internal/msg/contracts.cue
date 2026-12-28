@@ -127,6 +127,7 @@ package msg
 	#Stamp...
 	type: "step"
 	id:   #Text @go(ID,type=string)
+	name?: string // as the person reads it: "Function structure"
 	kind: "step" | "gate"
 	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
 	// its gate state here until PS5.1. The rule per kind is in #types.

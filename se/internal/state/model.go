@@ -25,28 +25,21 @@ const (
 
 // Step is one step of the process model (C42).
 type Step struct {
-	ID          string     `json:"id"`
-	Name        string     `json:"name"`
-	Inputs      []string   `json:"inputs"`
-	Owns        []string   `json:"owns"`
-	Gate        bool       `json:"gate"`
-	Repeatable  bool       `json:"repeatable"`
-	RenamedFrom []string   `json:"renamed_from"`
-	Template    string     `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
-	Holds       []msg.Hold `json:"holds,omitempty"`    // what its output must say
-	DefHash     string     `json:"-"`                  // the hash of its CUE definition (PS1.1)
-}
-
-// Title is the step's name, or "" when the name is the id in another letter case: the user reads that word once.
-func (s Step) Title() string {
-	if strings.EqualFold(s.Name, s.ID) {
-		return ""
-	}
-	return s.Name
+	ID          string              `json:"id"`
+	Name        string              `json:"name"`
+	Inputs      []string            `json:"inputs"`
+	Owns        []string            `json:"owns"`
+	Gate        bool                `json:"gate"`
+	Repeatable  bool                `json:"repeatable"`
+	RenamedFrom []string            `json:"renamed_from"`
+	Template    string              `json:"template,omitempty"` // the template of its outputs: templates/<template>.md (C15)
+	Holds       []msg.Hold          `json:"holds,omitempty"`    // what its output must say
+	DefHash     string              `json:"-"`                  // the hash of its CUE definition (PS1.1)
+	Model       map[string][]string `json:"-"`                  // how it is done: the rows of its step model (PS1.3)
 }
 
 // Label is the step as the user reads it: "6.1 Interfaces", or "kickoff" when the name is the same word.
-func (s Step) Label() string { return strings.TrimSpace(s.ID + " " + s.Title()) }
+func (s Step) Label() string { return wstate.Label(s.ID, s.Name) }
 
 // Owner gives the step of the model whose owned paths hold p, or false.
 func Owner(model []Step, p string) (Step, bool) {
@@ -123,7 +116,7 @@ func steps(m *process.Model) []Step {
 	var out []Step
 	for _, u := range m.Uses() {
 		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash})
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash, Model: u.Model.Rows()})
 	}
 	return out
 }

@@ -133,6 +133,14 @@ func TestNoItemNoTrace(t *testing.T) {
 	if got := rulesOf(t, x, "app.py"); got != "chk-028:app.py has no serves line" {
 		t.Errorf("with an item: %q", got)
 	}
+	// a requirement in the output of a step is one, as it is for the trace; and an empty file does nothing that one could ask for
+	x = ruleWorld(t, map[string]string{"app.py": "x = 1\n", "fee.py": "# serves: F1\nx = 1\n", "pkg/__init__.py": "\n",
+		"ch3/functions/functions.md": "# Functions\n\n| ID | Text |\n|---|---|\n| F1 | It counts the days. |\n"})
+	for p, want := range map[string]string{"app.py": "chk-028:app.py has no serves line", "fee.py": "", "pkg/__init__.py": ""} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("with a requirement of a chapter: %s: %q, want %q", p, got, want)
+		}
+	}
 }
 
 // chk-028: a requirement of a small project is a line of docs/need.md, and no item of the index. A test that names one in

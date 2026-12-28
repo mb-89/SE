@@ -71,14 +71,14 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 // remote is one person's own: there the default branch is the work branch.
 func TestSetProjectOnDefaultBranch(t *testing.T) {
 	x, tree, g := project(t, "main")
-	if _, _, refused := OnDefault(g); refused {
+	if _, _, refused := OnDefault(sio.IO{VCS: g}); refused {
 		t.Fatal("no remote: the default branch takes the checkpoint")
 	}
 	if err := g.AddRemote("origin", "/o"); err != nil {
 		t.Fatal(err)
 	}
 	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push writes it" {
+	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push --into main writes it" {
 		t.Fatalf("got %+v", a)
 	}
 	if b, _ := tree.Read("se.yaml"); strings.Contains(string(b), "chk-035") {
@@ -160,7 +160,7 @@ func TestStartNamesTheWorkBranchBeforeTheFirstCommit(t *testing.T) {
 		if err := g.AddRemote("origin", "/o"); err != nil {
 			t.Fatal(err)
 		}
-		const want = "main is the default branch; only se push writes it: before the first commit, switch to a work branch (git checkout -b <name>)"
+		const want = "main is the default branch; only se push --into main writes it: before the first commit, switch to a work branch (git checkout -b <name>)"
 		if a := Start(x, schema, startEvent(src)); !strings.Contains(a.Result, want) {
 			t.Errorf("%s on main: %q; want %q", src, a.Result, want)
 		}

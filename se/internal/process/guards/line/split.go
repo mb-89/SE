@@ -60,6 +60,9 @@ func expand(w string, vars func(string) (string, bool)) (string, bool) {
 		case quote == '"' && r == '"':
 			quote = 0
 			continue
+		case r == '\\' && i+1 < len(rs) && rs[i+1] == '\n': // the shell takes it away
+			i++
+			continue
 		case r == '\\' && i+1 < len(rs) && (quote == 0 || strings.ContainsRune("\"\\$`", rs[i+1])):
 			i++
 			r = rs[i]

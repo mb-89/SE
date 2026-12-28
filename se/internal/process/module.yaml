@@ -34,7 +34,7 @@ sentinel:
       - {pattern: git push -f, cause: git push -f overwrites the branch on the remote}
       - {pattern: git push --force-with-lease, cause: git push --force-with-lease overwrites the branch on the remote}
       - {pattern: git push +*, cause: a refspec with + forces the push and overwrites the branch on the remote}
-    expectation: an agent pushes through se push, which merges and checks first
+    expectation: an agent pushes through se push, which checks first and never forces
     remedy: call se push
     flow: # in a project that se-flow manages, the same step for each rule here
       expectation: an agent pushes the branch of its card through se push, which checks first and never forces
@@ -65,18 +65,18 @@ sentinel:
     expectation: the release branch and the tags move only through se release
     remedy: se release
   - name: git.push-dev
-    help: The default branch on the remote moves only through se push, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
+    help: The default branch on the remote, and the branch that landing.branch names, move only through se push --into <branch>, which checks the work first. A push of a work branch passes. A project that wants the push by hand lowers the level to warn or off.
     level: block
     match:
       - {pattern: "git push {dev}", cause: push to dev by hand}
-    expectation: the default branch moves only through se push
-    remedy: se push
+    expectation: the branch that work lands in moves only through se push --into <branch>
+    remedy: &land se push writes your own branch; se push --into <branch> lands the work in that one, when the person asks for it
     flow: # there git.flow-merge refuses the same push, so one rule decides
       level: off
       expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow"
       remedy: *flow
   - name: git.dev-branch
-    help: A command that writes the default branch by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
+    help: A command that writes the default branch, or the one that landing.branch names, by hand skips the checks of se push. At block the project refuses it. A push is judged by git.push-dev.
     level: warn
     match:
       - {pattern: "git commit {dev}", cause: commit on dev by hand, remedy: "commit on a work branch (se <step> commits the output of a step); then se push"}
@@ -92,8 +92,8 @@ sentinel:
       - {pattern: "git checkout {dev}", cause: push to dev by hand}
       - {pattern: "git switch {dev}", cause: push to dev by hand}
       - {pattern: "git fetch {dev}", cause: push to dev by hand}
-    expectation: the default branch moves only through se push
-    remedy: se push
+    expectation: the branch that work lands in moves only through se push --into <branch>
+    remedy: *land
     flow: {expectation: "a card's work is on its branch work/<id>, and the default branch moves only by the merge of the flow", remedy: *flow}
   - name: git.flow-merge
     help: In a project that se-flow manages, a card's work goes into the default branch only by the merge of the flow, after the person's yes. The rule is off in any other project.
@@ -282,6 +282,14 @@ help:
   - topic: how a step works
     kind: topic
     text: SE proposes a step with its reason. On your yes, it follows the step's guidance and produces its outputs, kept lean. While you work it warns where an output breaks a guardrail. At the end of the step's gate, you review and bless.
+    see: [next]
+  - topic: kickoff
+    kind: term
+    text: "A kickoff is the first step of a chapter, such as se 2.0. It writes down what the chapter must reach, so that the gate at its end can judge it. se next gives the step to work on."
+    see: [next]
+  - topic: gate
+    kind: term
+    text: "A gate is the last step of a chapter, such as gate-1. A review reads the chapter and gives a verdict. The preparation before it, such as se 1.10, lists what the chapter must show and where it stands."
     see: [next]
   - topic: gate review
     kind: term

@@ -35,7 +35,7 @@ func TestRunSessionStartCarriesStepContext(t *testing.T) {
 	h := stepHub(t, "6.1")
 	code, out, errs := RunAt(startEvent("compact"), withBar(nil), Place{Hub: h.Hub(), Files: barWorld(), Guide: &agent.Guide{}})
 	got := context(t, code, out, errs)
-	want := "[SE] state after compaction\nstep: 6.1\nSE step context: step 6.1\nGuidance for this step:\nnote 6.1:\nText of 6.1."
+	want := "[SE] state after compaction\nstep: 6.1\nSE step context: step 6.1\n6.1: se 6.1\nGuidance for this step:\nnote 6.1:\nText of 6.1."
 	if got != want {
 		t.Errorf("context\n%q\nwant\n%q", got, want)
 	}
@@ -77,7 +77,7 @@ func TestRunPromptJoinsTypedNote(t *testing.T) {
 	notes := memNotes{"typed-s-1.txt": []byte("- the person typed /se:cfg: done\n")}
 	pl := Place{Hub: h.Hub(), Notes: notes, Guide: &agent.Guide{}}
 	got := promptContext(t, pl)
-	if !strings.Contains(got, "the person typed /se:cfg: done") || !strings.HasSuffix(got, "SE step context: step 6.1\n"+
+	if !strings.Contains(got, "the person typed /se:cfg: done") || !strings.HasSuffix(got, "SE step context: step 6.1\n6.1: se 6.1\n"+
 		"Guidance for this step:\nnote 6.1:\nText of 6.1.") {
 		t.Errorf("first prompt: context %q; want the typed note, then the block", got)
 	}

@@ -20,6 +20,7 @@ type Fault struct {
 // Answer is the answer of next/get. Exactly one holds: Broken, Next or Done.
 type Answer struct {
 	Next   string   // the earliest out-of-date step
+	Do     []string // what to do for Next: its output, its command and what the output must hold
 	Reason string   // why Next is out of date; "" when the reason is not known
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
@@ -75,6 +76,13 @@ func Next(st state.States, steps []state.Step) Answer {
 	a.Next, a.Reason = st.Next, reason(st, st.Next)
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
+		if s.ID == st.Next {
+			do := state.Do
+			if a.Reason == rested && len(s.Owns) > 0 && !s.Gate {
+				do = state.Again
+			}
+			a.Do = do(s.ID, s.Name, s.Owns, s.Holds)
+		}
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
 			a.Then = append(a.Then, s.ID)
 		}
@@ -94,8 +102,11 @@ func reason(st state.States, id string) string {
 	case !slices.Contains(st.Done, id):
 		return "no checkpoint yet"
 	}
-	return "its inputs or its definition changed"
+	return rested
 }
+
+// rested is the reason of a step that was done and whose output is as it was.
+const rested = "its inputs or its definition changed"
 
 // readersOf gives the steps that read from id, directly or through other steps.
 func readersOf(steps []state.Step, id string) map[string]bool {
@@ -185,7 +196,7 @@ func (a Answer) Text() string {
 		if a.Reason != "" {
 			l += " (" + a.Reason + ")"
 		}
-		lines = append(lines, l)
+		lines = append(append(lines, l), a.Do...)
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}

@@ -54,10 +54,10 @@ func Written(t string, rel func(string) (string, bool), paths []Entry) Reading {
 }
 
 // Standing gives the hits that stand: an entry with no branch, and an entry with {dev} or {release} whose git
-// command writes that branch: the default branch, found as se push finds it (C29 use 10), or the release branch
-// rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
+// command writes that branch: the default branch, found as se push finds it (C29 use 10), the branch into that work
+// lands in, or the release branch rel. The cause of such a hit names the command and the branch. With no default branch known, no {dev} entry
 // stands: se push refuses then. An entry with {tag} stands when the command writes a tag of the remote (writesTag). In a project that se-flow manages (flow) each usual name of one stands for it.
-func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) []Hit {
+func (rd Reading) Standing(g sio.VersionControl, rel string, into func() string, flow func() bool) []Hit {
 	var out []Hit
 	var defs []string
 	cur, read := "", false
@@ -76,6 +76,9 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 		if !read {
 			if d, _, err := g.DefaultBranch(); err == nil {
 				defs = []string{d}
+				if b := into(); b != "" && b != d {
+					defs = append(defs, b)
+				}
 			} else if flow() {
 				defs = []string{"main", "master"}
 			}
@@ -99,7 +102,7 @@ func (rd Reading) Standing(g sio.VersionControl, rel string, flow func() bool) [
 				return slices.ContainsFunc(h.names, func(n string) bool { return writesBranch(n, def, on) })
 			})
 			if i >= 0 {
-				h.Cause += ": " + cmd + " writes " + defs[i] + ", the default branch"
+				h.Cause += ": " + cmd + " writes " + defs[i] + []string{", the default branch", ", the branch that work lands in"}[min(i, 1)]
 				out = append(out, h)
 			}
 		}
@@ -187,14 +190,14 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 			words = words[1:]
 		}
 		var args []string
-		split := false // a variable gave more than one word
-		for _, w := range words {
+		var from []int // the place in c.Words that each argument comes from
+		for i, w := range words {
 			v, _ := expand(w, lookup)
 			if fs := strings.Fields(v); strings.HasPrefix(w, "$") && !strings.HasPrefix(w, "$(") && len(fs) > 1 { // no quotes: its parts are words
-				args, split = append(args, fs...), true
+				args, from = append(args, fs...), append(from, slices.Repeat([]int{len(c.Words) - len(words) + i}, len(fs))...)
 				continue
 			}
-			args = append(args, v)
+			args, from = append(args, v), append(from, len(c.Words)-len(words)+i)
 		}
 		var targets []string
 		for _, t := range c.Redirects {
@@ -277,7 +280,8 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 				return join(dir, v), ok && (isAbs(v) || dir != unknownDir)
 			})
 		}
-		if k := len(c.Words) - len(args); depth == 0 && !split && len(args) > 0 && path.Base(args[0]) == "se" && k >= 0 {
+		if n := len(from) - len(args); depth == 0 && len(args) > 0 && path.Base(args[0]) == "se" && n >= 0 {
+			k := from[n]
 			if v, ok := expand(c.Words[k], lookup); ok && v == args[0] && !slices.Contains(rd.chats, c.Ends[k]) {
 				rd.chats = append(rd.chats, c.Ends[k])
 			}
@@ -323,11 +327,36 @@ func (rd *Reading) line(line string, vars map[string]string, dir string, depth i
 	}
 }
 
-// maxTurns bounds the turns of a loop that the guard reads.
-const maxTurns = 16
+// maxTurns bounds the turns of a loop that the guard reads, and maxValues the values of its variable.
+const maxTurns, maxValues = 16, 64
+
+// maxValue is the longest value that a loop's variable gets from itself: no name of a file is longer.
+const maxValue = 4096
+
+// reset gives the values of a loop's variable n after the command c: those it had, for the command may not run, and
+// each that c gives it, which may be made of one before (F=$F.txt).
+func reset(n string, vs []string, c shell.Simple) []string {
+	var self *regexp.Regexp
+	for _, w := range c.Words {
+		to, ok := strings.CutPrefix(w, n+"=")
+		if !ok {
+			continue
+		}
+		if self == nil {
+			self = regexp.MustCompile(`\$\{` + regexp.QuoteMeta(n) + `\}|\$` + regexp.QuoteMeta(n) + `\b`)
+		}
+		for _, v := range slices.Clone(vs) {
+			if x := self.ReplaceAllLiteralString(to, v); len(x) <= maxValue && len(vs) < maxValues && !slices.Contains(vs, x) {
+				vs = append(vs, x)
+			}
+		}
+	}
+	return vs
+}
 
 // turned gives the commands with each command of a for loop once per turn: before it stands an assignment of the loop's
-// variable. After a loop, and for cd, whose folder each turn takes from the call's own, the variable is unknown.
+// variable, with each value that the line gives it. After a loop, and for cd, whose folder each turn takes from the call's own, the
+// variable is unknown.
 func turned(cmds []shell.Simple) []shell.Simple {
 	values := map[string][]string{}
 	var out []shell.Simple
@@ -337,23 +366,35 @@ func turned(cmds []shell.Simple) []shell.Simple {
 			values[c.Words[1]] = c.Words[3:min(len(c.Words), 3+maxTurns)]
 			set(c.Words[1], "$(")
 		}
-		name := ""
-		for _, w := range slices.Concat(c.Words, c.Redirects) {
-			for n := range values {
-				if strings.Contains(w, "$"+n) || strings.Contains(w, "${"+n) {
-					name = n
-				}
+		for n := range values {
+			values[n] = reset(n, values[n], c)
+		}
+		var names []string // the loops' variables in the command
+		for _, n := range slices.Sorted(maps.Keys(values)) {
+			if slices.ContainsFunc(slices.Concat(c.Words, c.Redirects), func(w string) bool {
+				return strings.Contains(w, "$"+n) || strings.Contains(w, "${"+n)
+			}) {
+				names = append(names, n)
 			}
 		}
-		if name == "" || slices.ContainsFunc(c.Words, moves) {
+		if len(names) == 0 || slices.ContainsFunc(c.Words, moves) {
 			out = append(out, c)
 			continue
 		}
-		for _, v := range values[name] {
-			set(name, v)
-			out = append(out, c)
+		for _, n := range names { // each has its last value while another turns
+			if vs := values[n]; len(vs) > 0 {
+				set(n, vs[len(vs)-1])
+			}
 		}
-		set(name, "$(")
+		for _, n := range names {
+			for _, v := range values[n] {
+				set(n, v)
+				out = append(out, c)
+			}
+		}
+		for _, n := range names {
+			set(n, "$(")
+		}
 	}
 	return out
 }

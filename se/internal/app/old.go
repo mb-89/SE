@@ -21,7 +21,7 @@ func oldHelp() map[string]string {
 		"check":       "check files: se check <file or folder> | <rule> [<file or folder>] | --changed | --all | --trace [<requirement>...] (what to look at again, and what each requirement stands at)",
 		"config":      "show or set settings: se config show [<key>] | set <key> <value> [--project --reason <why>] | reset <key>",
 		"correct":     "keep the person's correction: se correct <words>",
-		"explain":     "explain what guidance was loaded and why",
+		"explain":     "explain what guidance a step has and why: se explain [<step>], without one the guidance of your chat",
 		"findings":    "list the open findings: se findings --open",
 		"lsp":         "show SE's findings in an editor, which starts it as a language server (se help lsp): se lsp",
 		"mcp":         "serve the agent tools to the agent over MCP on stdin and stdout",
