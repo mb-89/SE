@@ -60,7 +60,9 @@ func TestTraces(t *testing.T) {
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
 		"story/S1.md":  "---\nid: S1\nkind: story\ntraces: []\n---\n",
 		"story/2.md":   "---\nid: Story 2\nkind: story\n---\n",
-		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n", // an id may hold a space
+		"raid/A1.md":   "---\nid: A1\ntemplate: se-std/item/raid\ntype: assumption\nfrom: the person\n---\n\nIt holds.\n",
+		"reqs/F7.md":   "---\nid: F7\ntemplate: se-std/item/requirement\nkind: requirement\nfrom: [Tools]\n---\n\nSE shall do.\n", // it comes from a value, which is no item
+		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n",                                                   // an id may hold a space
 		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [R1, R9]\n---\n",
 		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [R9]\n---\n",
 		"design/D3.md": "---\nid: D3\nkind: port\nserves: [F31.a, F99.b]\n---\n", // a facet of a requirement in a table
@@ -86,7 +88,7 @@ func TestTraces(t *testing.T) {
 		"design/D1.md": "chk-028:design/D1.md: traces to R9, and no item has the ID R9",
 		"design/D3.md": "chk-028:design/D3.md: traces to F99.b, and no item has the ID F99.b",
 		"design/D5.md": "", "design/D6.md": "",
-		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
+		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "raid/A1.md": "", "reqs/F7.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
 		"docs/scripts/work/count.py": "", "docs/scripts/work/count.md": "",
 		"app/internal/tank/t.go": "chk-028:app/internal/tank/t.go has no serves line",

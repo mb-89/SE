@@ -3,6 +3,7 @@ package sedoc
 import (
 	"encoding/json"
 	"io/fs"
+	"maps"
 	"strings"
 	"testing"
 
@@ -23,6 +24,12 @@ func TestRaidTemplateExamples(t *testing.T) {
 		}
 		kind, _ := v.(map[string]any)["type"].(string)
 		types[kind] = true
+	}
+	v, _ := tp.Valid["risk.json"].(map[string]any) // a file of its own can have sections below its text
+	v = maps.Clone(v)
+	v["body"] = Parts("It breaks.\n\n## Proposed, not decided\n\nIt burns.\n")
+	if errs := tp.Check(v, Complete); len(errs) != 0 {
+		t.Errorf("an entry with a section: %+v", errs)
 	}
 	if len(types) != 6 {
 		t.Errorf("the right examples have the types %v; want all six", types)

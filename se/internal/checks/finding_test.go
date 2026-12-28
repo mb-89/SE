@@ -159,12 +159,12 @@ func TestAWriteRefusesABrokenFinding(t *testing.T) {
 }
 
 // MS1.1: two pairs of findings with one rule and one cause, on two lines, give four ids. The second of each pair
-// gets a part from a hash; the two parts must differ, or the set is refused (live: chk-031 in board-export/work.md).
+// gets a part from a hash; the two parts must differ, or the set is refused (live: chk-031 in docs/work.md).
 func TestShapeAllKeepsEachIDOnce(t *testing.T) {
 	cause := "SE.Sentences: Write shorter sentences: at most 25 words (ASD-STE100)."
 	var fs []Finding
 	for _, line := range []int{10, 10, 20, 20} {
-		fs = append(fs, Finding{Rule: "chk-031", Severity: "warning", Path: "board-export/work.md", Line: line, Cause: cause})
+		fs = append(fs, Finding{Rule: "chk-031", Severity: "warning", Path: "docs/work.md", Line: line, Cause: cause})
 	}
 	out, err := ShapeAll(fs)
 	if err != nil {

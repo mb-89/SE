@@ -109,3 +109,38 @@ func TestEveryPageReadsTheSameOnWindows(t *testing.T) {
 		t.Fatalf("%d pages, %v", n, err)
 	}
 }
+
+// A requirement in a file of its own: its text is what stands before the first heading, and its parts are the lines a, b, c of
+// it. What nobody decided yet stands below, and is no text and no part of it (F31.a).
+func TestARequirementOfItsOwn(t *testing.T) {
+	const page = "---\nid: F31\ntemplate: se-std/item/requirement%s\nkind: requirement\ntype: functional\nfrom: [Lean output, UC4, A5]\n---\n\n" +
+		"SE shall trace:\n\na. Design: each element.\n\nb. Tests: each test.\n\n## Verification\n\na, b. Inspection\n\n## Why\n\nIt shows. d. More\n\n" +
+		"## Proposed, not decided\n\n- c. Orphans: SE names them, see F99.\n\n### F31.e More\n"
+	for _, version := range []string{"", "@1.0.0"} {
+		b := []byte(fmt.Sprintf(page, version))
+		rs := Requirements("requirements/F31.md", b)
+		if len(rs) != 1 || rs[0].Kind != KindRequirement || !rs[0].Listed || !rs[0].Own || rs[0].Text != "SE shall trace: a. Design: each element. b. Tests: each test." ||
+			!slices.Equal(rs[0].On, []string{"Lean output", "UC4", "A5"}) {
+			t.Errorf("%+v", rs)
+		}
+		if got := parse("requirements/F31.md", b).Parts; !slices.Equal(got, []string{"F31.a", "F31.b"}) {
+			t.Errorf("the parts are %v", got)
+		}
+	}
+	row := "# Requirements\n\n| ID | Requirement | Kind, phase | Verification, pass | Why | From | Adds |\n|---|---|---|---|---|---|---|\n" +
+		"| F31 | SE shall trace:<br>a. Design: each element.<br>b. Tests: each test. | Functional, 5a | a, b. Inspection | It shows | Lean output, UC4, A5 | Two |\n"
+	if rs := Requirements("work.md", []byte(row)); len(rs) != 1 || strings.ReplaceAll(rs[0].Text, "<br>", " ") != "SE shall trace: a. Design: each element. b. Tests: each test." {
+		t.Errorf("a row says something else than the file: %+v", rs)
+	}
+	if rs := Requirements("requirements/F47.md", []byte("---\nid: F47\ntemplate: se-std/item/requirement\nkind: requirement\n---\n\nBacklogged: not yet. SE shall do.\n")); len(rs) != 1 || !rs[0].Later {
+		t.Errorf("a requirement that waits: %+v", rs)
+	}
+}
+
+// An entry of the RAID register in a file of its own is what its type says, and rests on what it comes from (F22.c, F44.c).
+func TestARaidEntryOfItsOwn(t *testing.T) {
+	ds := Definitions("raid/R9.md", []byte("---\nid: R9\ntemplate: se-std/item/raid\ntype: risk\nstate: open\nfrom: Story 7, UC9; 5.6 walk\ntripwire: UC8 breaks\n---\n\nIt breaks\n\n## Proposed, not decided\n\nIt burns\n"))
+	if len(ds) != 1 || ds[0].Kind != "risk" || ds[0].Listed || ds[0].Text != "It breaks" || !slices.Contains(ds[0].On, "UC9") || !slices.Contains(ds[0].On, "Story 7") || slices.Contains(ds[0].On, "UC8") {
+		t.Errorf("%+v", ds)
+	}
+}

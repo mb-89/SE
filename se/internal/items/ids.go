@@ -58,6 +58,7 @@ func isIDColumn(first, l string) bool {
 // "- R1: ..."). Any other place only mentions an ID, and so do a list of bugs, a
 // record of what was removed and a code fence: an item that is gone is not known because a page still names it.
 func partsOf(p, id string, b []byte) []string {
+	b = said(b)
 	var out []string
 	for _, r := range Requirements(p, b) {
 		if r.Listed && r.ID != id {
