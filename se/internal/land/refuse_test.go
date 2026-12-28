@@ -15,7 +15,6 @@ import (
 	"se/internal/io/files"
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
-	"se/internal/testkit/ownsteps"
 	"se/internal/testsel"
 )
 
@@ -251,7 +250,6 @@ func TestReleaseStopsAtUncommittedChanges(t *testing.T) {
 func TestReleaseStopsWhenTheWorkIsNotOnMain(t *testing.T) {
 	x, tree, g, _ := releaseWorld(t)
 	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
-	_ = tree.Seed(ownsteps.Path, []byte(ownsteps.CUE))
 	if _, err := g.CommitAll("an SE project", false); err != nil {
 		t.Fatal(err)
 	}
