@@ -73,6 +73,12 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	}
 	points, _ := wstate.Points(report)
 	points = byWeight(points)
+	failed := said.Word == wstate.Failed // the person wants to see it as it is: with their yes nothing is lost
+	for i := range points {
+		if failed && !points[i].Settled() {
+			points[i].Disposition = "backlog"
+		}
+	}
 	seen := func(it parked) bool { return it.Proof != "" } // SE sees in Git that it is done: nothing is asked
 	left := slices.DeleteFunc(slices.Clone(items), func(it parked) bool { return !seen(it) })
 	items = slices.DeleteFunc(items, seen)
@@ -84,6 +90,10 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		decide: "Your yes passes " + name + ".", bottom: "the reviewer says " + said.Word + ". " + smallFix}
 	if said.Word == wstate.WithFixes {
 		p.is = "The end of " + name + ". A second agent read the chapter and asked for " + count(len(said.Fixes), "fix") + ". The author says what became of each."
+	}
+	if failed {
+		p.is = "The review failed: " + failure(points, report) + " This is the end of " + name + " as it is."
+		p.changes = append(p.changes, "An agent hands this in although the review failed. SE does not know whether you asked for it.")
 	}
 	if len(points) > 0 {
 		p.changes = append(p.changes, "What stays open and matters most ("+points[0].Criticality+"): "+cut(points[0].Point, namedMost)+" It goes to "+placeName(points[0])+".")
@@ -145,6 +155,17 @@ func (p page) scrubbed(x sio.IO) (page, error) {
 		}
 	}
 	return p, err
+}
+
+// failure gives what blocks a gate whose review failed, in one sentence: the point that matters most, else the first finding.
+func failure(points []msg.OpenPoint, report string) string {
+	if len(points) > 0 {
+		return cut(points[0].Point, namedMost)
+	}
+	if fs := wstate.RatedFindings(report); len(fs) > 0 {
+		return cut(fs[0], namedMost)
+	}
+	return "the report says why."
 }
 
 // textName names a text that changed, for the person: an item by its ID, and a file by its name with no path.

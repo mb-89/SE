@@ -209,6 +209,73 @@ func overTheGate(t *testing.T, x sio.IO, write func(p, text string)) {
 	ends(t, x, "", "gate-5", "committed")
 }
 
+// serves: F61.d, F53.d
+// A gate whose review failed comes to the person only when it is asked for as it is, and that passes nothing. Its text says that the
+// review failed. With their yes nothing is lost: a point with no place goes to the backlog. After a second failed review SE asks.
+func TestAGateAsItIs(t *testing.T) {
+	for _, flow := range []bool{false, true} {
+		x, write := gates(t, nil, flow)
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		gate := func(when, want string) {
+			t.Helper()
+			if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != want {
+				t.Fatalf("flow %v, %s: the gate is %q, %v; want %s", flow, when, st.Gate["gate-5"], err, want)
+			}
+		}
+		refused := func(when string) {
+			t.Helper()
+			if code, _, errs := run(x, "", "gate-5", "--as-it-is"); code != 2 || !strings.Contains(errs, "whose last committed review says failed") {
+				t.Errorf("flow %v, %s: %d %q", flow, when, code, errs)
+			}
+		}
+		refused("before a review")
+		for n, second := range []bool{false, true} {
+			time := []string{"one", "two"}[n]
+			write("ch5/a/a.md", "the text of the chapter "+time)
+			ends(t, x, "", "5.1", "committed")
+			write("ch5/gate-prep/p.md", "handed over "+time)
+			ends(t, x, "", "5.2", "committed")
+			write("ch5/gate/r.md", time+" "+review("failed", "it cannot start in the cold", ""))
+			if code, _, errs := run(x, "", "gate-5"); code != 0 || strings.Contains(errs, "in a row say failed; remedy: stop and ask the person") != second {
+				t.Errorf("flow %v, review %s: %d %q", flow, time, code, errs)
+			}
+		}
+		x.Env["SE_CHAT"] = "c1"
+		code, out, errs := run(x, "", "gate-5", "--as-it-is")
+		text := out
+		if flow {
+			b, _ := x.Files.Read(".se/issues/gate-5.md")
+			text = string(b)
+		}
+		for _, w := range []string{"**What it is.** The review failed: it cannot start in the cold.", "SE does not know whether you asked for it", "To the backlog"} {
+			if code != 0 || !strings.Contains(text, w) {
+				t.Errorf("flow %v, as it is: %d %q; no %q in:\n%s", flow, code, errs, w, text)
+			}
+		}
+		gate("as it is", "open")
+		delete(x.Env, "SE_CHAT")
+		if flow {
+			blesses(t, x, "gate-5")
+		} else {
+			x.Programs = programs.NewFake()
+			ends(t, x, "y\n", "gate-5", "is blessed by Kim Lee")
+		}
+		gate("after the yes", "passed")
+		refused("after the yes")
+		write("ch6/a/a.md", "the next chapter")
+		ends(t, x, "", "6.1", "committed")
+		write("ch6/gate-prep/p.md", "handed over")
+		ends(t, x, "", "6.2", "committed")
+		write("ch6/gate/r.md", review("passed"))
+		_, out, _ = run(x, "", "gate-6")
+		if b, _ := x.Files.Read(".se/issues/gate-6.md"); !strings.Contains(out+string(b), "It holds 1: gate-5 OP1 it cannot start in the cold") {
+			t.Errorf("flow %v: the point is lost:\n%s%s", flow, out, b)
+		}
+	}
+}
+
 // serves: F61.d
 // A step that ends before a step it reads from was ever done says so; it is refused nothing.
 func TestAStepBeforeItsInputsSaysSo(t *testing.T) {

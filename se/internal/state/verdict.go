@@ -94,6 +94,52 @@ func BlessStep(x sio.IO, id, by string) cli.Answer {
 	return cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: %s is blessed by %s", c, id, name)}, after(x)...), "\n"))
 }
 
+// AsItIs hands the gate id, whose last review failed, to the person as it is: a checkpoint of the gate with the same evidence, so that a
+// yes can name it. It passes nothing. The caller checked that the last report says failed.
+func AsItIs(x sio.IO, id string) *cli.Answer {
+	model, step, refused := stepFor(x, id, "se "+id+" "+AsItIsFlag)
+	if refused != nil {
+		return refused
+	}
+	ts, err := trailers(x, model, step)
+	if err == nil {
+		_, err = x.VCS.CommitEmpty(id+" goes to the person as it is, though its review failed", append(ts, sio.Trailer{Key: vc.TrailerAsItIs, Value: "the review failed"}))
+	}
+	if err != nil {
+		a := cli.Fail(errid.VcGit, "cannot hand "+id+" over as it is ("+err.Error()+")", "se "+id+" "+AsItIsFlag+" again")
+		return &a
+	}
+	return nil
+}
+
+// AsItIsFlag is the option of a gate whose review failed: the person wants to see it all the same.
+const AsItIsFlag = "--as-it-is"
+
+// FailedTwice says whether the last two reviews of the gate both failed, with no yes between them.
+func FailedTwice(x sio.IO, gate Step) (bool, error) {
+	cs, _, err := x.VCS.Trailed("HEAD", vc.TrailerStep)
+	if err != nil {
+		return false, err
+	}
+	n, last := 0, ""
+	for _, c := range vc.Marks(cs) {
+		id, out := c.Trailers.Get(vc.TrailerStep), c.Trailers.Get(vc.TrailerOutput)
+		if id != gate.ID && !slices.Contains(gate.RenamedFrom, id) || c.Trailers.Get(wstate.TrailerReview) != "" || out == last {
+			continue
+		}
+		if b, ok := wstate.BlessIn(c); ok && b.Own() {
+			return false, nil
+		}
+		if p, err := saidAt(x.VCS, gate, c.ID); err != nil || p.Word != wstate.Failed {
+			return false, err
+		}
+		if last, n = out, n+1; n == 2 {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // Mark names what the step id read and what it wrote, as its checkpoint would.
 func Mark(x sio.IO, id string) (string, error) {
 	model, err := Model(x.Files, x.VCS)

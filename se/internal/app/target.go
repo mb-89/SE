@@ -23,12 +23,22 @@ import (
 // (F34). Else running the step lets the integrator do it (C2): the answer names its inputs, its outputs, and the
 // same target to run once they are written. A step never pushes (DEC-U82).
 func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Term) cli.Answer {
-	if len(args) > 0 {
+	asItIs := s.Gate && slices.Equal(args, []string{state.AsItIsFlag})
+	if len(args) > 0 && !asItIs {
 		return cli.Refuse(errid.CliUsage, "se "+s.ID+" takes no arguments", "se "+s.ID)
 	}
 	st, err := state.ReadStatus(x)
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se "+s.ID)
+	}
+	if asItIs && !slices.Contains(st.HandIn, s.ID) {
+		if p, ok, err := state.LastSaid(x, s); err != nil || !ok || p.Word != wstate.Failed || len(st.Changed[s.ID]) > 0 || st.Is(s.ID, "green") {
+			return cli.Refuse(errid.StateStepIncomplete, state.AsItIsFlag+" is for a gate whose last committed review says failed, and "+s.ID+" is none", "se "+s.ID)
+		}
+		if a := state.AsItIs(x, s.ID); a != nil {
+			return *a
+		}
+		return handIn(x, s, t)
 	}
 	switch {
 	case slices.Contains(st.HandIn, s.ID): // before all else: a step with no change is refused below
@@ -61,6 +71,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			v.Warnings = append(a.Warnings, v.Warnings...)
 			v.Result = strings.Trim(a.Result+"\n"+v.Result, "\n")
 			return v
+		}
+		if twice, err := state.FailedTwice(x, s); s.Gate && a.Kind == cli.Done && err == nil && twice {
+			a = a.Warn("two reviews of "+s.ID+" in a row say failed", "stop and ask the person in the chat: repair it once more, or let them see it as it is with se "+s.ID+" "+state.AsItIsFlag)
 		}
 		return a
 	case st.Waits[s.ID] != "" && st.Gate[s.ID] != "open": // an open gate with an old report gets its brief below

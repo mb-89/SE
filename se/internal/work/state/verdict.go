@@ -210,7 +210,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 		}
 		newer, review, carried := "", "", false // the step of the newest checkpoint that counts, and the review it asks for
 		var b Bless
-		blessed, noted := false, false // noted: a bless that is not the person's own
+		blessed, noted, asItIs := false, false, false // noted: a bless that is not the person's own. asItIs: it goes to the person though its review failed
 		for i, c := range marks {
 			id := ids[c.Trailers.Get(vc.TrailerStep)]
 			if id != s.ID && !slices.Contains(s.Inputs, id) || carried && id != s.ID {
@@ -219,6 +219,9 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			said, ok := BlessIn(c)
 			if ok = ok && id == s.ID; ok && !said.Own() {
 				ok, noted = false, newer == "" && !carried
+			}
+			if id == s.ID && newer == "" && c.Trailers.Get(vc.TrailerAsItIs) != "" {
+				asItIs = true
 			}
 			if !ok && again(c, marks[i+1:], ids) {
 				continue
@@ -248,7 +251,7 @@ func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string,
 			st.Waits[s.ID] = "the fixes of its review are not logged: " + strings.Join(p.Unanswered(), "; ") + ": " + LogFixes
 		case newer != s.ID:
 			st.Waits[s.ID] = "its report is older than the gate preparation: a reviewer with a fresh context writes a new one"
-		case p.Word == Passed, p.Word == WithFixes && len(p.Unanswered()) == 0:
+		case p.Word == Passed, p.Word == WithFixes && len(p.Unanswered()) == 0, p.Word == Failed && asItIs:
 			st.HandIn = append(st.HandIn, s.ID)
 			st.Waits[s.ID] = WaitsForYou
 			if noted {
