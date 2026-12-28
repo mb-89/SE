@@ -11,7 +11,7 @@ Version control and its host. SE shall keep the project in Git on GitHub:
 
 a. Git: commits, branches, trailers and tags. The dev branch is `main`, the default branch; releases go to the branch `release`.
 
-b. Plan and progress: GitHub issues hold the plan and its progress: one issue per work package, blocked-by links for the order, the assignee for whose turn it is. Each package's design input and output, with their blesses, are written into its issue body in a shape agents read and the cockpit renders as HTML. The dispatcher reads its queue with conditional requests. Only SE closes an issue, after its package's pull request is merged; agents cannot close issues. A pull request names its issue without a closing keyword.
+b. Plan and progress: GitHub issues hold the plan and its progress: one issue per work package, blocked-by links for the order, the assignee for whose turn it is. Each package's design input and output, with their blesses, are written into its issue body in a shape agents read and the cockpit renders as HTML. The dispatcher reads its queue with conditional requests. SE closes an issue, after its package's pull request is merged; agents may close issues. A pull request names its issue without a closing keyword.
 
 c. Repository: results and permanent documentation go into the repository, which stands on its own without the issues. Issues may refer to the repository; the repository refers to an issue only with good reason, and a decision taken in an issue is written down as a decision in the repository.
 
@@ -23,7 +23,7 @@ As defined in chapter 6.1.
 
 ## Verification
 
-Test per facet against the Git and GitHub fakes; once against GitHub; test: the dispatcher's repeated reads are conditional (ETag); inspection: the repository's documentation reads without the issues; test: an issue closes only after its package's pull request is merged
+Test per facet against the Git and GitHub fakes; once against GitHub; test: the dispatcher's repeated reads are conditional (ETag); inspection: the repository's documentation reads without the issues; test: SE closes an issue only after its package's pull request is merged
 
 ## Why
 
@@ -32,6 +32,13 @@ The repository holds the results and the lasting documentation; GitHub issues ho
 ## Adds
 
 What SE uses of Git and GitHub; plan, progress and package work in issues, lasting documentation in the repository
+
+## Decided since 21 December
+
+28 December, said in a chat; Git shows only this note: agents may close issues, and SE does not block it. The words before:
+
+- b of the text: "Only SE closes an issue, after its package's pull request is merged; agents cannot close issues."
+- the verification: "test: an issue closes only after its package's pull request is merged"
 
 ## Proposed, not decided
 
