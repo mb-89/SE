@@ -343,12 +343,7 @@ func TestHelpAnswersWithNoHub(t *testing.T) {
 func TestStory31ChangeASettingByWord(t *testing.T) {
 	t.Parallel()
 	m := machine(t, false)
-	kit.Setup(t, func() string {
-		if out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com"); code != 0 {
-			t.Fatalf("RUNME setup install: %d\n%s", code, out)
-		}
-		return m.door()
-	})
+	setUp(t, m)
 	dir := folder(t, m, "p")
 	run := func(args ...string) {
 		t.Helper()
@@ -405,12 +400,7 @@ func TestStory31AboveSeveralCheckouts(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			m := machine(t, false)
-			kit.Setup(t, func() string {
-				if out, code := m.Setup(t, "install", "--git-name", "Test Person", "--git-email", "person@example.com"); code != 0 {
-					t.Fatalf("RUNME setup install: %d\n%s", code, out)
-				}
-				return m.door()
-			})
+			setUp(t, m)
 			dir := folder(t, m, "user")
 			for _, n := range []string{"SE", "rig", "flow", "site", "notes"} {
 				p := filepath.Join(dir, n)
