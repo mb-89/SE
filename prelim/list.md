@@ -146,3 +146,9 @@ Something that they rest on changed on 28 December, and nobody could say that th
 ## The script that writes the package table does not run
 
 `ch6/i2/cut64.py` reads each entry of `stories/` as a file, and stops at the folder `stories/stakeholders`. So two rows of `ch6/i2/packages.md` were changed by hand on 28 December, the same as in `packages.yaml`.
+
+## Two walks through the ends of chapters 4 to 7, and one place left on purpose
+
+What breaks stands in `prelim/readers/walk-ends.md`, by weight, each with its place and a repair.
+
+**Left on purpose:** whether an item is in the backlog still goes by the first line with its ID. An item that a list above names, and that says "Backlogged:" only further down, counts as active, and SE asks for its parts. This place knows no labels, so it cannot tell a definition from a mention. If it took any line with "Backlogged:", one wrong mention could hide an active requirement without a word.

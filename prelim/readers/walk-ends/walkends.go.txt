@@ -1,0 +1,66 @@
+// A throwaway tool of the walk: what the end of each step lacks, with no gate, no yes and no commit.
+package main
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"se/internal/io/files"
+	"se/internal/process"
+	"se/internal/resolve"
+	"se/internal/state"
+	wstate "se/internal/work/state"
+)
+
+var _ = process.Load
+var _ = resolve.Builtin
+
+func main() {
+	f := files.Real{Root: os.Args[1]}
+	model, err := state.Model(f, nil)
+	if err != nil {
+		fmt.Println("model:", err)
+		os.Exit(1)
+	}
+	for _, s := range model {
+		if s.Gate || s.Chapter < 4 && !strings.HasPrefix(s.ID, "3.") {
+			continue
+		}
+		if len(os.Args) > 2 && !strings.HasPrefix(s.ID, os.Args[2]) {
+			continue
+		}
+		miss, err := wstate.Missing(s.Holds, f)
+		rep, err2 := wstate.ReportFaults(s.Holds, f)
+		strange, err3 := wstate.Strange(s.Holds, f)
+		un, err4 := wstate.Unnumbered(s.Holds, f)
+		asks, err5 := wstate.Decides(s.Holds, f)
+		skipped, why, err6 := wstate.Unasked(s.Holds, f)
+		want, cmd, err7 := wstate.TestCommand(s.Holds, f)
+		word := "ends"
+		if len(miss)+len(rep) > 0 {
+			word = "REFUSED"
+		}
+		fmt.Printf("%s %s: %s\n", s.ID, s.Name, word)
+		for _, m := range append(miss, rep...) {
+			fmt.Println("   lacks:", m)
+		}
+		for _, m := range append(strange, un...) {
+			fmt.Println("   warns:", m)
+		}
+		if len(asks) > 0 {
+			fmt.Println("   person:", strings.Join(asks, "; "))
+		}
+		if len(skipped) > 0 {
+			fmt.Println("   not asked:", strings.Join(skipped, "; "), "| why:", why)
+		}
+		if want != "" {
+			fmt.Println("   tests must", want+":", cmd)
+		}
+		for _, e := range []error{err, err2, err3, err4, err5, err6, err7} {
+			if e != nil {
+				fmt.Println("   error:", e)
+			}
+		}
+	}
+}
