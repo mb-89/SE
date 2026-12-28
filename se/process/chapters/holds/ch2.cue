@@ -6,7 +6,8 @@ uses: {
 	"2.1": holds: [{
 		in: "ch2/user-stories/"
 		named: {
-			says: "one story: one sitting, start to end; use, not design"
+			says:   "one story: one sitting, start to end; use, not design"
+			number: "Story"
 			labels: [
 				{name: "Want", says: "one want, as \"As a ___, I want ___, so that ___\""},
 				{name: "Steps", says: "the steps the user takes, each with what {project} does in response; each value proposition has a story step that delivers it: here each is named, and the gate judges by which step it is met, for a mention does not count", table: true},
@@ -36,7 +37,7 @@ uses: {
 				{name: "Main path", says: "the main path"},
 				{name: "Variations", says: "its variations"},
 				{name: "Failures", says: "its failures"},
-				{name: "From", says: "the stories it comes from; each story step is in a use case", short: true},
+				{name: "From", says: "the stories it comes from, each step by its number, such as \"story 7, step 3\"; each story step is in a use case", short: true},
 				{name: "Relies on", says: "the assumptions it relies on, each by its ID in the RAID register", short: true, register: true, none: true},
 				{name: "Touches", says: "the context boxes it uses; each box is touched by a use case, and each touch has a box", short: true},
 			]

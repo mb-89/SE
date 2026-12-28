@@ -209,6 +209,7 @@ package msg
 
 #HoldNamed: {
 	says:   #Text       @go(,type=string)
+	number?: #Text      @go(,type=string) // each has this word and a number before its name, "Story 7": others cite it so. One with none is not refused
 	labels: [...#Named] @go(,type=[]Named)
 }
 

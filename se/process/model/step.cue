@@ -46,7 +46,8 @@ package model
 	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too.
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !=""})]
 	// Items that are known by their names, not by an ID: each a heading or a list item with a name, and each of the labels below it.
-	named?: close({says!: string & !="", labels!: [#Named, ...#Named]})
+	// number is the word that stands with a number before the name of each, as in "Story 7".
+	named?: close({says!: string & !="", number?: string & !="", labels!: [#Named, ...#Named]})
 	// The items of another output that are known by their names, each named here at least once; by is the first label of such an item.
 	titles?: [...close({by!: string & !="", from!: string & !="", also?: string & !=""})]
 	// A Markdown table with these rows and columns, by the start of their names, and with a mark in one of its cells.
