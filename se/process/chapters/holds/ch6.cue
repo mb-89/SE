@@ -58,6 +58,7 @@ uses: {
 			{name: "Contracts", says: "the contracts it offers and uses", short: true},
 			{name: "Tests", says: "its tests", short: true},
 			{name: "Reviewer", says: "its reviewer", short: true},
+			{name: "Kind", says: "a package, an enabler, a spike or a tool", short: true},
 			{name: "Trivial", says: "yes for boilerplate that meets the person nowhere and uses only fixed contracts, else no", short: true},
 			{name: "Card", says: "what its worker needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits"},
 		]}
@@ -87,9 +88,12 @@ uses: {
 	}]
 	"6.7": holds: [{
 		in: "ch6/work-plan/"
+		items: {prefix: "W", says: "The packages in streams, scheduled", labels: [
+			{name: "Stream", says: "its stream", short: true},
+			{name: "Waits for", says: "the packages that it needs, such as W1; or nothing", short: true},
+		]}
 		sections: [
-			{name: "Streams", says: "The packages in streams, scheduled"},
-			{name: "Order", says: "enabler packages and spikes first, then risky packages, then the longest remaining chain, each with what it waits for"},
+			{name: "Order", says: "why the packages stand in this order: enabler packages and spikes first, then risky packages, then the longest remaining chain"},
 			{name: "Green points", says: "The green points: the only milestones"},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]
@@ -106,7 +110,7 @@ uses: {
 		]
 		open: ["Do the contract tests that a tool makes count as tests written in this chapter?"]
 	}, {
-		in:      "tests/"
+		in:      "tests/chapter-6/"
 		tests:   "fail"
 		command: "ch6/package-verification/"
 	}]

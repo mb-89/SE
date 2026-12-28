@@ -400,10 +400,11 @@ func (m *Module) steps() (steps []state.Step, known bool, err error) {
 	for _, x := range v.Messages {
 		if s, ok := x.(*msg.Step); ok {
 			steps = append(steps, state.Step{ID: s.ID, Name: s.Name, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash,
-				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
+				Repeatable: s.Repeatable, RenamedFrom: s.RenamedFrom, Holds: s.Holds, Each: s.Each, Gate: s.Kind == "gate"}) // a renamed step keeps its state (PS1.5)
 		}
 	}
-	return steps, true, nil
+	steps, err = state.Packages(steps, m.Files)
+	return steps, true, err
 }
 
 // Raw answers the JSON bytes of an ask. A newer major version is refused before anything is read (MSG1 G2).

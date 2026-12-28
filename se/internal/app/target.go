@@ -50,6 +50,8 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
+	case s.Item != "" && !slices.Contains(st.HandIn, s.ID) && st.Waits[s.ID] != "" && !s.Each.Parks: // its needs are not there, or the item is parked
+		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" cannot go on; nothing committed: "+st.Waits[s.ID], "se state names what can begin now")
 	case len(st.Changed[s.ID]) > 0 && s.Gate && committed(x, s): // a merge brought the report of another branch: a new review is due
 	case len(st.Changed[s.ID]) > 0:
 		if a := tooEarly(x, st, s, model); a != nil {
@@ -131,6 +133,12 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	}
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
 	lines = append(lines, state.Way(x, s)...)
+	if finds, err := state.Finds(x, s); err == nil && len(finds) > 0 {
+		lines = append(lines, "handed to "+s.Item+" by the packages before it:")
+		for _, l := range finds {
+			lines = append(lines, "  "+l)
+		}
+	}
 	if b := brief(x, s, len(waiting) > 0); b != "" { // it goes to the reviewer as it is, so it comes last
 		return cli.Result(strings.Join(lines, "\n") + b)
 	}

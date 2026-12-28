@@ -34,6 +34,8 @@ type Status struct {
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
+	Ready     []string            // the other steps of a plan that can begin beside Next
+	Parked    map[string]string   // the steps that wait for a parked item, each with the reason
 	HandIn    []string            // the gates whose report is ready for the person, and the steps that ask for their word
 	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
 	Blessed   map[string]wstate.Bless
@@ -69,6 +71,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	} else if ws.Next != "" && i >= 0 {
 		st.Next = &st.Model[i]
 	}
+	st.Ready, st.Parked = ws.Ready, ws.Parked
 	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate, st.On = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate, ws.Provisional
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
@@ -103,9 +106,12 @@ func workSteps(model []Step) []wstate.Step {
 }
 
 func workStep(s Step) wstate.Step {
-	return wstate.Step{ID: s.ID, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
-		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate}
+	return wstate.Step{ID: s.ID, Name: s.Name, Inputs: s.Inputs, Owns: s.Owns, DefHash: s.DefHash, Repeatable: s.Repeatable,
+		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate, Each: s.Each, Of: s.Of, Item: s.Item, Parked: s.Parked, Card: s.Card, FindsIn: s.FindsIn}
 }
+
+// Finds gives what the other packages hand to that of the step s.
+func Finds(x sio.IO, s Step) ([]string, error) { return workStep(s).Finds(x.Files) }
 
 // Inputs gives the inputs of step s and the hash that its checkpoint records as SE-Inputs (WQ1.1: the Work queue's
 // InputHash, which covers the step's definition hash too).
@@ -240,6 +246,14 @@ func (st Status) Lines() []string {
 	}
 	if p := wstate.ProvisionalLine(st.HandIn, nextID(st)); p != "" {
 		lines = append(lines, p)
+	}
+	if len(st.Ready) > 0 {
+		lines = append(lines, "can begin too: "+strings.Join(st.Ready, ", "))
+	}
+	for _, s := range st.Model {
+		if s.Parked != "" && s.Item != "" && !strings.Contains(strings.Join(lines, "\n"), s.Item+" is parked") {
+			lines = append(lines, s.Item+" is "+s.Parked)
+		}
 	}
 	for _, g := range st.HandIn { // also when only the gate itself is left
 		if ids := st.StandsOn(g); len(ids) > 0 {

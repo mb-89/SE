@@ -47,6 +47,7 @@ type Use struct {
 	RenamedFrom []string       `json:"renamed_from"`
 	Template    string         `json:"template"`
 	Holds       []msg.Hold     `json:"holds,omitempty"`   // what its output must say
+	Each        *msg.Each      `json:"each,omitempty"`    // done once for each item of a plan
 	Chapter     int            `json:"chapter,omitempty"` // of its tag chapter-<n>; 0 for none
 	DefHash     string         `json:"def_hash"`          // the expanded definition: out of date follows it (F43)
 	ResHash     string         `json:"res_hash"`          // the use's concrete values: whether they changed
@@ -320,6 +321,7 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 		RenamedFrom []string        `json:"renamed_from"`
 		Template    string          `json:"template"`
 		Holds       []msg.Hold      `json:"holds"`
+		Each        *msg.Each       `json:"each"`
 		Model       *StepModel      `json:"model"`
 	}
 	if err := v.Decode(&r); err != nil {
@@ -338,7 +340,7 @@ func resolve(v cue.Value, s useSite) (Use, error) {
 	}
 	return Use{ID: s.id, Step: s.step, Kind: r.Kind, Name: r.Name, With: r.With, Tags: nonNil(tags),
 		Owns: nonNil(r.Owns), Inputs: nonNil(r.Inputs), Repeatable: r.Repeatable, RenamedFrom: nonNil(r.RenamedFrom),
-		Template: r.Template, Holds: r.Holds, Chapter: chapterOf(tags), Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
+		Template: r.Template, Holds: r.Holds, Each: r.Each, Chapter: chapterOf(tags), Model: r.Model, ResHash: hash(b), Pos: s.pos}, nil
 }
 
 func nonNil(s []string) []string {

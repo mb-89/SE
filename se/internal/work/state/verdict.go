@@ -257,7 +257,8 @@ func (st *States) ask(steps []Step, marks []sio.Commit, ids map[string]string, d
 		output := marks[last].Trailers.Get(vc.TrailerOutput)
 		if i := slices.IndexFunc(marks, func(c sio.Commit) bool {
 			b, ok := BlessIn(c)
-			return ok && b.Own() && of(c) == s.ID && output != "" && c.Trailers.Get(vc.TrailerOutput) == output
+			return ok && b.Own() && of(c) == s.ID && output != "" && c.Trailers.Get(vc.TrailerOutput) == output &&
+				(s.Item == "" || c.Trailers.Get(vc.TrailerInputs) == marks[last].Trailers.Get(vc.TrailerInputs)) // the word on a package is on what stands before it too
 		}); i >= 0 {
 			st.Blessed[s.ID], _ = BlessIn(marks[i])
 			continue

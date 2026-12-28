@@ -1,6 +1,7 @@
 package guidance
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,7 +38,8 @@ func StepContext(x sio.IO, step string) (Context, error) {
 	if !slices.Contains(ids, step) {
 		return Context{}, fmt.Errorf("no step %s in the process model; steps: %s", step, strings.Join(cli.Closest(step, ids), ", "))
 	}
-	loaded, template, err := notes(x, step)
+	at := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == step })
+	loaded, template, err := notes(x, cmp.Or(model[at].Of, step))
 	if err != nil {
 		return Context{}, err
 	}

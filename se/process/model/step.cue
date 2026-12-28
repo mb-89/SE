@@ -23,6 +23,22 @@ package model
 	// The template of the step's outputs: the name of a template of the project ("requirement"). SE checks
 	// that each output item of a finished step has it (PS2.2); "" for no check.
 	template: string | *""
+	// The step is done once for each item of a plan, such as the packages of work: <W> in its paths stands for the item. plan has the
+	// items in their order, each with the label needs; cards defines them, with the labels Kind, Trivial and Files. A step waits until
+	// each item of needs has ended the step after. finds is where the others write what they hand on, on lines "for W3: ...". The file
+	// stuck parks an item while its section Answer says nothing. blessed: the inputs have the word of the person first. parks: the step is
+	// there only while the file stuck is.
+	each?: close({
+		prefix!:  =~"^[A-Z]+$"
+		plan!:    string & !=""
+		cards!:   string & !=""
+		stuck!:   string & !=""
+		needs?:   string & !=""
+		after?:   string & !=""
+		finds?:   string & !=""
+		blessed?: bool
+		parks?:   bool
+	})
 	// What the outputs must say. The step is green only when they say it; else a finding names what is missing.
 	// "{}" and "x" say nothing.
 	holds: [...#Hold]

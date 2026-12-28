@@ -297,7 +297,7 @@ func (r *Resolution) Steps() []msg.Step {
 	for _, u := range r.Uses() {
 		s := msg.Step{Type: "step", V: msg.Version("step"), ID: u.ID, Name: u.Name, Kind: u.Kind,
 			Guidance: []string{}, Tools: []string{}, Parameters: u.With, Templates: map[string]string{},
-			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Holds: u.Holds}
+			Inputs: u.Inputs, Owns: u.Owns, DefHash: u.DefHash, Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Holds: u.Holds, Each: u.Each}
 		s.Model = u.Model.Rows()
 		for _, n := range u.Notes {
 			if n.Text != "" {

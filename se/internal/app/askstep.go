@@ -36,8 +36,10 @@ func askStep(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.StateRead, "cannot read what "+s.ID+" stands on ("+err.Error()+")", "se "+s.ID+" again")
 	}
-	_, output, _ := strings.Cut(mark, " ") // the word is on this text, whatever it was made from
-	q := askOf(s, output)
+	if s.Item == "" {
+		_, mark, _ = strings.Cut(mark, " ") // the word is on this text, whatever it was made from
+	}
+	q := askOf(s, mark)
 	text += "\n\n" + q.line()
 	yes, doubt := chatYes(x, is, q)
 	if yes {
@@ -59,6 +61,24 @@ func askText(x sio.IO, s state.Step) (text, is string, err error) {
 	}
 	if out, err = learn.Scrubbed(x, out); err != nil {
 		return "", "", err
+	}
+	if s.Item != "" { // the word on a package is on what its steps before this one wrote, too
+		model, err := state.Model(x.Files, x.VCS)
+		if err != nil {
+			return "", "", err
+		}
+		for _, m := range model {
+			if m.Item == s.Item && slices.Contains(s.Inputs, m.ID) {
+				before, err := outputOf(x, state.Step{Owns: m.Owns[:1]})
+				if err != nil {
+					return "", "", err
+				}
+				if before, err = learn.Scrubbed(x, before); err != nil {
+					return "", "", err
+				}
+				out = before + "\n" + out
+			}
+		}
 	}
 	name := s.Name
 	if name == "" {

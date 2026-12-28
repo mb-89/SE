@@ -1,6 +1,7 @@
 package state
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,6 +40,12 @@ type Step struct {
 	Holds       []msg.Hold          `json:"holds,omitempty"`    // what its output must say
 	DefHash     string              `json:"-"`                  // the hash of its CUE definition (PS1.1)
 	Model       map[string][]string `json:"-"`                  // how it is done: the rows of its step model (PS1.3)
+	Each        *msg.Each           `json:"-"`                  // it is done once for each item of a plan
+	Of          string              `json:"of,omitempty"`       // of such a step: the step of the process, as 7.1
+	Item        string              `json:"item,omitempty"`     // and the item, as W3
+	Parked      string              `json:"parked,omitempty"`
+	Card        string              `json:"-"`
+	FindsIn     []string            `json:"-"`
 }
 
 // Label is the step as the user reads it: "6.1 Interfaces", or "kickoff" when the name is the same word.
@@ -82,7 +89,23 @@ func Model(f sio.Files, g wstate.Git) ([]Step, error) {
 		}
 		return nil, ProcessFault{Path: at, Cause: findingCause(faults[0]), Remedy: faults[0].Remedy}
 	}
-	return steps(m), nil
+	return perPackage(steps(m), f)
+}
+
+// perPackage gives the steps with those of each package of the plan (wstate.Packages).
+func perPackage(model []Step, f sio.Files) ([]Step, error) {
+	ws, err := wstate.Packages(workSteps(model), f)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Step, 0, len(ws))
+	for _, w := range ws {
+		s, _ := findStep(model, cmp.Or(w.Of, w.ID))
+		s.ID, s.Name, s.Inputs, s.Owns, s.RenamedFrom, s.Holds = w.ID, w.Name, w.Inputs, w.Owns, w.RenamedFrom, w.Holds
+		s.Of, s.Item, s.Parked, s.Card, s.FindsIn = w.Of, w.Item, w.Parked, w.Card, w.FindsIn
+		out = append(out, s)
+	}
+	return out, nil
 }
 
 // installedModel gives the process of the installation (C42, C01) as the project of f and g has it, of its size and with its
@@ -93,7 +116,7 @@ func installedModel(f sio.Files, g wstate.Git) ([]Step, error) {
 	if len(fs) > 0 {
 		return nil, api.Unreadable{Path: "the installed process", Format: "cue", Cause: fs[0].Cause}
 	}
-	return steps(m), nil
+	return perPackage(steps(m), f)
 }
 
 // ProcessFault is a project's process that does not load (ST1.9): the first finding of the loader, with its file,
@@ -120,7 +143,7 @@ func steps(m *process.Model) []Step {
 	var out []Step
 	for _, u := range m.Uses() {
 		out = append(out, Step{ID: u.ID, Name: u.Name, Inputs: u.Inputs, Owns: u.Owns, Gate: u.Kind == "gate",
-			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, Template: u.Template, Holds: u.Holds, DefHash: u.DefHash, Model: u.Model.Rows()})
+			Repeatable: u.Repeatable, RenamedFrom: u.RenamedFrom, Chapter: u.Chapter, Template: u.Template, Holds: u.Holds, Each: u.Each, DefHash: u.DefHash, Model: u.Model.Rows()})
 	}
 	return out
 }

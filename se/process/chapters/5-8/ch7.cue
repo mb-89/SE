@@ -26,7 +26,8 @@ uses: {
 	"7.1": #Step & {
 		name:   "Design input"
 		inputs: ["7.0", "6.7", "6.3", "6.5"]
-		owns:   ["ch7/design-input/"]
+		owns:   ["ch7/<W>/design-input.md", "tests/<W>/"]
+		each: {prefix: "W", plan: "ch6/work-plan/", cards: "ch6/work-packages/", stuck: "ch7/<W>/stuck.md", needs: "Waits for", after: "7.3", finds: "ch7/<W>/merge.md"}
 		model: {
 			suppliers: [
 				"6.7: the plan and the package's card",
@@ -66,7 +67,8 @@ uses: {
 	"7.2": #Step & {
 		name:   "Build"
 		inputs: ["7.0", "7.1"]
-		owns:   ["ch7/build/", for p in #Code {p}]
+		owns:   ["ch7/<W>/output.md", "<files>"]
+		each: {prefix: "W", plan: "ch6/work-plan/", cards: "ch6/work-packages/", stuck: "ch7/<W>/stuck.md", blessed: true}
 		model: {
 			suppliers: [
 				"7.1: the blessed design input",
@@ -103,7 +105,8 @@ uses: {
 	"7.3": #Step & {
 		name:   "Output and merge"
 		inputs: ["7.0", "7.2"]
-		owns:   ["ch7/output-and-merge/"]
+		owns:   ["ch7/<W>/merge.md"]
+		each: {prefix: "W", plan: "ch6/work-plan/", cards: "ch6/work-packages/", stuck: "ch7/<W>/stuck.md"}
 		model: {
 			suppliers: [
 				"7.2: the output",
@@ -145,7 +148,8 @@ uses: {
 	"7.4": #Step & {
 		name:   "When stuck (optional)"
 		inputs: ["7.0", "7.2", "7.3"]
-		owns:   ["ch7/when-stuck/"]
+		owns:   ["ch7/<W>/stuck.md"]
+		each: {prefix: "W", plan: "ch6/work-plan/", cards: "ch6/work-packages/", stuck: "ch7/<W>/stuck.md", parks: true}
 		model: {
 			suppliers: [
 				"7.2 and 7.3: a package that cannot pass",
