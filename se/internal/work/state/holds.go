@@ -73,7 +73,11 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 		for _, l := range h.Lines {
 			if v := cmp.Or(line(text, l.Name), inside(text, l.Name)); len(words(v)) == 0 && !(l.None && isNone(v)) {
-				out = append(out, fmt.Sprintf(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says))
+				lacks := "has no line"
+				if isNone(v) {
+					lacks = "says none, which is no answer here, in the line"
+				}
+				out = append(out, fmt.Sprintf(`%s %s "%s: ...": %s`, h.In, lacks, l.Name, l.Says))
 			}
 		}
 		if h.Items != nil {
