@@ -815,11 +815,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 	if branch == "" {
 		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
-	remote := f.config["branch."+branch+".remote"]
-	if remote == "" && len(f.remotes) == 1 {
-		remote = slices.Collect(maps.Keys(f.remotes))[0]
-	}
-	return branch, remote, nil
+	return branch, theRemote(slices.Collect(maps.Keys(f.remotes)), f.config["branch."+branch+".remote"], f.config["branch."+f.head+".remote"]), nil
 }
 
 // Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.

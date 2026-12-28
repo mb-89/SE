@@ -40,6 +40,16 @@ func closedBranches(x sio.IO, schema state.Schema, into state.Landing) ([]string
 	return out, nil
 }
 
+// several gives the names of the remotes of the project, "" for none.
+func several(x sio.IO) string {
+	rs, _ := x.VCS.Remotes()
+	var out []string
+	for _, r := range rs {
+		out = append(out, r.Name)
+	}
+	return strings.Join(out, ", ")
+}
+
 // withoutRemote is what a person can do with work that has no remote to go to.
 func withoutRemote(work string, into state.Landing) string {
 	if !into.Own(work) {
@@ -64,10 +74,12 @@ func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli
 	}
 	switch {
 	case flow && (!into.Own(work) || slices.Contains(closed, work)):
-		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project; only the merge of the flow writes "+main+", and only se release the release branch",
+		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project; only the merge of the flow writes "+main+", and the release branch moves only by se release",
 			state.ToCard+" or on another branch of its own, then se push")
 	case remote != "" && !into.Own(work):
 		return cli.Refuse(errid.VcBranchDefault, "on "+work+": no work branch to push; "+into.Said(work), "git switch -c <name> takes the work to a branch of its own, then se push; or "+state.IntoMain+work+" pushes "+work+" itself")
+	case remote == "" && several(x) != "":
+		return cli.Refuse(errid.LandRemoteNone, "the project has the remotes "+several(x)+", and neither "+work+" nor "+into.Default+" follows one", "git config branch."+into.Default+".remote <name> names the one that counts, then se push")
 	case remote == "" && flow:
 		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
 	case remote == "":

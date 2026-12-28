@@ -353,6 +353,37 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 	}
 }
 
+// With several remotes the one that the branch follows counts, else origin, and the answer names it. SE never says that there is none.
+func TestSeveralRemotes(t *testing.T) {
+	x, tree, g := world(t)
+	b := far(t, g)
+	backup := g.InitBare("/backup")
+	if err := g.AddRemote("backup", "/backup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.CheckoutNew("side"); err != nil {
+		t.Fatal(err)
+	}
+	put(t, tree, g, "notes/s.md", "The work.\n")
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "origin/side holds") || b.Refs["side"] != tipOf(g, "side") || backup.Refs["side"] != "" {
+		t.Errorf("origin and backup: %+v", a)
+	}
+
+	x, tree, g = world(t)
+	for _, name := range []string{"backup", "mirror"} {
+		g.InitBare("/" + name)
+		if err := g.AddRemote(name, "/"+name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(t, tree, g, "notes/s.md", "The work.\n")
+	for _, into := range []string{"", "main"} {
+		if a := PushWork(x, schema(), into); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "the remotes backup, mirror") || strings.Contains(a.Note.Remedy, "gh repo create") {
+			t.Errorf("no origin, into %q: %+v", into, a)
+		}
+	}
+}
+
 // The release branch stays closed also when it is older than the setting that names it, and when the setting cannot be read.
 func TestTheReleaseBranchStaysClosedBesideTheFlow(t *testing.T) {
 	x, tree, g := world(t)
