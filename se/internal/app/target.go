@@ -41,7 +41,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			return cli.Fail(errid.StateRead, "cannot say which issues come after "+s.ID+" ("+why(err)+")", "se "+s.ID+" again")
 		}
 		if s.Gate {
-			next += lateReview(x, s, st)
+			next = lateReview(x, s, st) + next // the small review first, for the list stands there each time
 		}
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID + next)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
@@ -223,10 +223,13 @@ func withLate(st state.Status, s state.Step, a cli.Answer) cli.Answer {
 
 // lateReview gives the task for the small review of what changed in the chapter since its gate passed (F37.e); "" for no change.
 func lateReview(x sio.IO, s state.Step, st state.Status) string {
+	if len(st.Late[s.ID]) == 0 {
+		return ""
+	}
 	r, _ := process.ProjectGuidance(x.Files, x.VCS)
 	b, err := process.BriefOf(r, s.ID)
-	if len(st.Late[s.ID]) == 0 || err != nil {
-		return ""
+	if err != nil { // a process of the project's own, whose gate names no chapter: it has no method of the review
+		b = process.Brief{Gate: s.ID, Report: s.Owns[0]}
 	}
 	page := b.Report + process.LatePage
 	return "\nits chapter changed after the reviewers looked. It stays passed, and nothing comes back to the person. Is the change only the listed fixes? Then one line in " + page + " that says so is enough. " +
