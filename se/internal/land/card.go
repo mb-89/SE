@@ -12,17 +12,29 @@ import (
 	"se/internal/state"
 )
 
-// pushCard is se push in a project that se-flow manages. It checks the merge of the card's branch with the remote's
-// default branch as a push to dev does, and then pushes the card's branch as it is. No default branch moves, neither here
-// nor on the remote: only the merge of the flow writes it, after the person's yes. No setting changes that.
-func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answer {
+// withoutRemote is what a person can do with work that has no remote to go to.
+func withoutRemote(work string, into state.Landing) string {
+	if !into.Own(work) {
+		return state.RemoteOffer
+	}
+	return state.RemoteOffer + "; " + state.IntoMain + into.Branch + " merges it into " + into.Branch + " here"
+}
+
+// pushOwn pushes the branch work, as it is, to the same name on the remote, once the merge of it with the branch that work
+// lands in passes the checks of a landing. No other branch moves, neither here nor on the remote. In a project that se-flow
+// manages work is the branch of a card, and no setting changes that.
+func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli.Answer {
+	main, remote, flow := into.Branch, into.Remote, state.Flow(x.VCS)
 	switch {
-	case !state.CardBranch(work):
+	case flow && !state.CardBranch(work):
 		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
 			state.ToCard+", then se push")
-
-	case remote == "":
+	case !flow && remote != "" && !into.Own(work):
+		return cli.Refuse(errid.VcBranchDefault, "on "+work+": no work branch to push; "+into.Said(work), "git switch -c <name> takes the work to a branch of its own, then se push; or "+state.IntoMain+work+" pushes "+work+" itself")
+	case remote == "" && flow:
 		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
+	case remote == "":
+		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", withoutRemote(work, into))
 	}
 	unread := func(branch string, err error) cli.Answer {
 		return cli.Refuse(errid.LandRemoteSilent, "cannot read "+branch+" of "+remote+" ("+vcs.Line(err)+")", "make it answer, then se push")
@@ -31,12 +43,15 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	if err != nil {
 		return unread(main, err)
 	}
-	to := target{main: main, base: cmp.Or(onMain, near)}
+	to := target{main: main, base: cmp.Or(onMain, near), into: main}
+	if to.base == "" {
+		return noTarget(x, into, main != into.Default, "se push")
+	}
 	if onMain != "" {
 		to.main = remote + "/" + main // main here may be behind it
 	}
-	theirs, _, no := to.leave(x.VCS, work)
-	if no != nil {
+	theirs, none, no := to.leave(x.VCS, work)
+	if no != nil && !(none && !flow) {
 		return *no
 	}
 	head, err := x.VCS.Head("refs/heads/" + work)
@@ -50,19 +65,29 @@ func pushCard(x sio.IO, schema state.Schema, work, main, remote string) cli.Answ
 	if far == head.ID {
 		return cli.Result("nothing to push")
 	}
+	if none && far == "" { // main has it all, and the remote knows no such branch
+		return *no
+	}
 	if far != "" {
-		if in, err := holds(x.VCS, work, far); err != nil {
+		if in, err := holds(x.VCS, heads(work), far); err != nil {
 			return cli.Fail(errid.VcGit, "cannot read "+work+" ("+vcs.Line(err)+")", "se push again")
 		} else if !in {
 			return cli.Refuse(errid.LandApart, remote+"/"+work+" has commits that "+work+" lacks", "git merge "+remote+"/"+work+", then se push")
 		}
+	}
+	own := target{main: work, remote: remote, far: far, base: far, from: to.from}
+	if none { // the work landed, checked: the own branch on the remote follows
+		if no := own.publish(x, head.ID); no != nil {
+			return *no
+		}
+		return cli.Result(fmt.Sprintf("pushed %.6s to %s: %s has it already", head.ID, work, to.main))
 	}
 	return aside(x, work, to.base, func(untracked []string) cli.Answer {
 		a, id := merged(x, schema, work, to, theirs, untracked)
 		if a.Kind != cli.Done {
 			return a
 		}
-		if no := (target{main: work, remote: remote, far: far, base: far, from: to.from}).publish(x, head.ID); no != nil {
+		if no := own.publish(x, head.ID); no != nil {
 			return *no
 		}
 		a.Result = fmt.Sprintf("pushed %.6s to %s", head.ID, work) + strings.TrimPrefix(a.Result, fmt.Sprintf("pushed %.6s to %s", id, to.main))

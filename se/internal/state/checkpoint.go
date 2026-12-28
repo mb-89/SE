@@ -293,7 +293,7 @@ func stepFor(x sio.IO, id, again string) ([]Step, Step, *cli.Answer) {
 		cause, fix := u.Said()
 		return refuse(cli.Refuse(errid.LandHalfWay, cause, fix+", then "+again))
 	}
-	if cause, fix, ok := OnDefault(x.VCS); ok {
+	if cause, fix, ok := OnDefault(x); ok {
 		return refuse(cli.Refuse(errid.VcBranchDefault, cause, fix+", then "+again))
 	}
 	model, err := Model(x.Files, x.VCS)
@@ -326,11 +326,12 @@ func noStep(model []Step, id string) cli.Answer {
 const NameDefault = "name a branch that is here with git config init.defaultBranch <branch> (git fetch origin <branch>:<branch> brings one)"
 
 // OnDefault gives the cause of the refusal of an E2 commit that is not on a work branch (C02 error 4): only E8
-// writes the default branch, or the merge of the flow in a project that se-flow manages. A commit with no branch checked out, or with no default branch known, is refused as
+// writes the default branch and the one that work lands in (Target), or the merge of the flow in a project that se-flow manages. A commit with no branch checked out, or with no default branch known, is refused as
 // well, as se push refuses it. The one exception is the first commit of a new project, in a repository with no
 // commits; with no repository the commit answers.
 // The fix is the first half of the remedy.
-func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
+func OnDefault(x sio.IO) (cause, fix string, ok bool) {
+	g := x.VCS
 	const work = "switch to a work branch (git checkout -b <name>)"
 	if _, err := g.Head("HEAD"); err != nil {
 		return "", "", false // no commit yet, or no repository
@@ -339,18 +340,18 @@ func OnDefault(g sio.VersionControl) (cause, fix string, ok bool) {
 	if err != nil {
 		return "no branch is checked out (" + vcs.Line(err) + ")", work, true
 	}
-	def, remote, err := g.DefaultBranch()
+	land, err := Target(x, "")
 	switch {
 	case err != nil:
 		return vcs.Line(err), NameDefault, true
-	case remote == "" && cur == def:
+	case land.Remote == "" && cur == land.Default && cur == land.Branch:
 		return "", "", false // no remote: nobody else works on it, so the default branch is the work branch
-	case cur == def:
-		by, to := "se push", work
+	case !land.Own(cur):
+		by, to := IntoMain+cur, work
 		if Flow(g) {
 			by, to = "the merge of the flow", ToCard
 		}
-		return def + " is the default branch; only " + by + " writes it", to, true
+		return land.Said(cur) + "; only " + by + " writes it", to, true
 	}
 	return "", "", false
 }

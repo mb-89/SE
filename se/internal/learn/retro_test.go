@@ -89,6 +89,29 @@ func TestRetroChangesNothing(t *testing.T) {
 	}
 }
 
+// landing.branch: a branch is left over when the branch that work lands in holds it, or the default branch. These two are
+// never left over.
+func TestLeftoverOfAnotherLanding(t *testing.T) {
+	x, tree, g, _, _ := retroWorld(t)
+	x.Calls = sio.Calls{"E2.target": func(sio.IO, json.RawMessage) (any, error) { return map[string]string{"Branch": "iteration/2"}, nil }}
+	_ = g.CheckoutNew("in-main")
+	_ = g.CheckoutNew("in-iteration")
+	_ = tree.Seed("b.md", []byte("b\n"))
+	if _, err := g.CommitAll("work", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.CheckoutNew("iteration/2")
+	_ = g.CheckoutNew("open")
+	_ = tree.Seed("c.md", []byte("c\n"))
+	if _, err := g.CommitAll("more work", false); err != nil {
+		t.Fatal(err)
+	}
+	_ = g.Checkout("main")
+	if got, err := leftover(x); err != nil || !slices.Equal(got, []string{"in-iteration", "in-main"}) {
+		t.Errorf("%v %v; want in-iteration and in-main", got, err)
+	}
+}
+
 // F22.b, F22.h: the second retro finds the first one in the store and reads only what came after it. A log that is
 // gone is named.
 func TestRetroReadsFromTheLastOne(t *testing.T) {
