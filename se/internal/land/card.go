@@ -22,14 +22,17 @@ func withoutRemote(work string, into state.Landing) string {
 
 // pushOwn pushes the branch work, as it is, to the same name on the remote, once the merge of it with the branch that work
 // lands in passes the checks of a landing. No other branch moves, neither here nor on the remote. In a project that se-flow
-// manages work is the branch of a card, and no setting changes that.
+// manages the merge of the flow alone writes the default branch, and se release the release branch. Any other branch goes, as
+// provisional work and an iteration have branches of their own; the answer says when no card names it.
 func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli.Answer {
 	main, remote, flow := into.Branch, into.Remote, state.Flow(x.VCS)
+	card := flow && state.CardBranch(work)
+	release, _ := state.Read(x, schema, "").Get(releaseBranch)
 	switch {
-	case flow && !state.CardBranch(work):
-		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project, and it takes the work of a card from the branch work/<id>; only the merge of the flow writes "+main,
-			state.ToCard+", then se push")
-	case !flow && remote != "" && !into.Own(work):
+	case flow && (!into.Own(work) || work == release.Value):
+		return cli.Refuse(errid.LandBranchCard, "you are on "+work+": se-flow manages this project; only the merge of the flow writes "+main+", and only se release the release branch",
+			state.ToCard+" or on another branch of its own, then se push")
+	case remote != "" && !into.Own(work):
 		return cli.Refuse(errid.VcBranchDefault, "on "+work+": no work branch to push; "+into.Said(work), "git switch -c <name> takes the work to a branch of its own, then se push; or "+state.IntoMain+work+" pushes "+work+" itself")
 	case remote == "" && flow:
 		return cli.Refuse(errid.LandRemoteNone, "the project has no remote: the work is committed on this machine only", state.RemoteOffer)
@@ -51,7 +54,7 @@ func pushOwn(x sio.IO, schema state.Schema, work string, into state.Landing) cli
 		to.main = remote + "/" + main // main here may be behind it
 	}
 	theirs, none, no := to.leave(x.VCS, work)
-	if no != nil && !(none && !flow) {
+	if no != nil && !(none && !card) {
 		return *no
 	}
 	head, err := x.VCS.Head("refs/heads/" + work)

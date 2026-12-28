@@ -348,4 +348,45 @@ func TestNoLandingBesideTheFlow(t *testing.T) {
 	if a := PushWork(x, schema(), ""); a.Kind != cli.Done || !strings.Contains(a.Result, "next: ") || b.Refs["work/12"] != tipOf(g, "work/12") || b.Refs["main"] != main {
 		t.Errorf("the card: %+v, remote %v", a, b.Refs)
 	}
+	if len(PushWork(x, schema(), "").Warnings) > 0 {
+		t.Error("the branch of a card needs no warning")
+	}
+}
+
+// In a project of the flow a branch that no card names goes to its own name too, and the answer says so. The default branch
+// and the release branch do not.
+func TestABranchWithNoCardBesideTheFlow(t *testing.T) {
+	x, tree, g := world(t)
+	_ = g.Checkout("main")
+	put(t, tree, g, state.FlowTool, "the tool of the flow\n")
+	b := far(t, g)
+	main := b.Refs["main"]
+	for _, name := range []string{"provisional/a", "iteration/2"} {
+		_ = g.Checkout("main")
+		if err := g.CheckoutNew(name); err != nil {
+			t.Fatal(err)
+		}
+		put(t, tree, g, "notes/"+strings.ReplaceAll(name, "/", "-")+".md", "The work.\n")
+		a := PushWork(x, schema(), "")
+		if a.Kind != cli.Done || b.Refs[name] != tipOf(g, name) || b.Refs["main"] != main {
+			t.Errorf("%s: %+v, remote %v", name, a, b.Refs)
+		}
+		if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "no card names the branch "+name) || strings.Contains(a.Result, "hand the card in") {
+			t.Errorf("%s: the answer %+v", name, a)
+		}
+		if a := PushWork(x, schema(), "main"); a.Kind != cli.Refusal || b.Refs["main"] != main {
+			t.Errorf("%s into main: %+v", name, a)
+		}
+	}
+	for _, name := range []string{"main", "release"} {
+		if name == "main" {
+			_ = g.Checkout("main")
+		} else if err := g.CheckoutNew(name); err != nil {
+			t.Fatal(err)
+		}
+		put(t, tree, g, "notes/"+name+".md", "The work.\n")
+		if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "only the merge of the flow writes main") || b.Refs[name] == tipOf(g, name) {
+			t.Errorf("%s: %+v, remote %v", name, a, b.Refs)
+		}
+	}
 }
