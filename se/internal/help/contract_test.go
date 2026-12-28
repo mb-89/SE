@@ -61,10 +61,10 @@ var examples = []example{
 	{"what is DSM, in the shell", "DSM", "", func(t *testing.T, a *msg.Answer) {
 		kit.Sends(t, a, "answer/what-is-dsm.yaml")
 	}},
-	{"gate has no exact entry", "gate", "", func(t *testing.T, a *msg.Answer) {
-		kit.Sends(t, a, "answer/gate-has-no-exact-entry.yaml")
+	{"review has no exact entry", "review", "", func(t *testing.T, a *msg.Answer) {
+		kit.Sends(t, a, "answer/review-has-no-exact-entry.yaml")
 		if a.Link != "" || !strings.HasPrefix(a.Lines[0], "gate review") {
-			t.Errorf("se help gate: %+v; want no link and gate review first", a)
+			t.Errorf("se help review: %+v; want no link and gate review first", a)
 		}
 	}},
 	{"what do we do next", "what do we do next?", "s-41", func(t *testing.T, a *msg.Answer) {

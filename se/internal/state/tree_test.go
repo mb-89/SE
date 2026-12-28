@@ -11,6 +11,8 @@ import (
 	"se/internal/keep"
 )
 
+// se: reads ../../../*.md ../../../stories ../../../use-cases ../../../requirements ../../../board-export ../../../prelim ../../../docs ../../../ch?
+
 // Every page of this repository, taken as the list of the documents: a step run three times gives the file of one run, no line of the page
 // goes but SE's own for a document that is gone, and the front matter reads the same with the line ends of Windows and a mark of the byte order.
 func TestEveryPageOutlivesAStep(t *testing.T) {

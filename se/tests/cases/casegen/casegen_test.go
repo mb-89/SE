@@ -14,6 +14,8 @@ import (
 	"se/tests/runner"
 )
 
+// se: reads ../../../../stories/story-*.md ../../../../ch6/i2/integration.yaml ../i2/*.json
+
 const story = "---\nkind: story\nid: Story 2\ntitle: \"start\"\n---\n\n# Story 2: start\n\n" +
 	"| You do | SE does |\n|---|---|\n" +
 	"| Start a session | Boots |\n" +
