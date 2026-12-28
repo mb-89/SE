@@ -1,8 +1,8 @@
 # The walk: a project through the chapters, in SE, by SE's own commands
 
-**Bottom line: a project goes through all seven chapters, on a branch that is not `main`, by SE's own commands. The release after them does not go.**
+**Bottom line: a project goes through all seven chapters, on a branch that is not `main`, by SE's own commands. The release after them goes up to the question for the person's yes, since WALK3.**
 
-Four things stop an agent that has no help:
+Four things stopped an agent with no help in the first walk. Three are mended on this branch, and the first waits for `provisional/warn-not-wall`:
 
 - the full process needs the person (1),
 - nothing tells the agent how a step begins (2),

@@ -95,7 +95,7 @@ You see: "/se:status S" lists what is missing, and a test that names no requirem
 
 - **Chosen: the rule keeps the number chk-100.** The other way: a later number. Why: the design that you saw shows it. With your no, the three rules after it each move up by one number.
 
-To take it out: `git revert -m 1 18caceed4`. The numbers of the three rules after it (chk-101 to chk-103) move up by one, and five generated files are made again.
+To take it out: `git revert -m 1 18caceed4`. The numbers of the three rules after it (chk-101 to chk-103) move up by one, and five generated files are made again. WALK3 and WALK4 rest on it: take them out first.
 
 ### #2916: a test that makes a link to a file is an error
 
@@ -114,7 +114,7 @@ You see: a push stops at a new report of a look back; such a report holds measur
 - **Chosen: a draft that is not in Git stops only the commit that takes it.** The other way: each commit. Why: your own draft in the folder would stop every commit of an agent. With your no, each commit stops.
 - **Chosen: the rule has the number chk-102.** The other way: chk-100. Why: two other issues come before it. With your no, the numbers are given out anew.
 
-To take it out: `git revert -m 1 9c74ed44f`. The number chk-103 moves up by one, and the generated files are made again. One line in the list of folders is shared with #2610.
+To take it out: `git revert -m 1 9c74ed44f`. The number chk-103 moves up by one, and the generated files are made again. One line in the list of folders is shared with #2610. PUSH1 changed the same guard in two files.
 
 ### #2620: a warning on a system that nobody tested SE on
 
@@ -132,7 +132,7 @@ You see: a folder docs/scripts/ with a folder for each branch, so you find later
 
 - **Chosen: SE runs no test in that folder.** The other way: treating the scripts as code of the project. Why: an old script could stop every push. With your no, the scripts have to stay in order like all other code.
 
-To take it out: `git revert -m 1 68eec4410`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 68eec4410`. One test file clashes, `se/internal/land/work_test.go`: PUSH1 changed the same test.
 
 ### #2917: a measurement that did not run is a warning, and a release waits for it
 
@@ -145,14 +145,15 @@ To take it out: `git revert -m 1 ecf19f815`. Git takes it out with no clash. No 
 
 ### PUSH1: a push goes to your own branch
 
-You see: "se push" puts your work on your own branch at the remote. It goes into the main branch only when you name that one: "se push --into main".
+You see: a push sends only the branch you are on. Work goes into the main branch only when you or your agent name it: "se push --into main".
 
-- **Chosen: a push goes to the branch you are on.** The other way: straight into the main branch. Why: the work of a trial landed there and nobody had asked for it.
+- **Chosen: OP1: an open error also stops the push of your own branch.** The other way: a warning there. Why: you learn of it early, and a project of the flow does the same.
+- **Chosen: a push into main is asked for with the words "se push --into main".** The other way: a question each time. Why: a question stops an agent that works alone.
 - **Chosen: the checks look at the work as it would be after a merge.** The other way: at the branch alone. Why: a fault that only the merge makes shows early.
-- **Chosen: a setting can name another branch where work lands.** The other way: always the main one. Why: a longer piece of work can have a branch that several people share.
-- **Chosen: the very first push of a new project still goes to the main branch.** The other way: being refused there. Why: the remote has no main branch yet, so nothing can suffer.
+- **Chosen: a project can name another branch that its work goes into, for a time.** The other way: main always. Why: a long piece of work can then stay out of main.
+- **Chosen: the very first push of a new project still sends main.** The other way: a refusal. Why: the server is empty then, and a new project begins on main.
 
-To take it out: `git revert -m 1 8e56d27da`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 14245fe69`. Git takes it out with no clash. No test ran after that.
 
 ### #2730: no hidden command gets past the guard
 
@@ -162,7 +163,7 @@ You see: a command that hides a forbidden one behind odd brackets or in a loop i
 - **Chosen: the name in a loop stands for each value that it can have.** The other way: only the last one. Why: one of them may be the forbidden place. A few harmless lines are refused with it.
 - **Chosen: the reading of PowerShell lines stays out.** The other way: coming along. Why: this piece only brings back what the old guard could do.
 
-To take it out: `git revert -m 1 da0c8617d`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert -m 1 ab257fbdd`. Git takes it out with no clash. No test ran after that.
 
 ### WALK1: an agent knows what comes next, and how it is done
 
@@ -172,7 +173,7 @@ You see: an agent knows at the start of a session, and after each step, what com
 - **Chosen: you do not get that long text at the terminal unasked, but with "se 4.1 -h".** The other way: showing it to everybody. Why: it is a page for each step.
 - **Chosen: a step that wants something written says so with its name.** The other way: its number alone. Why: "4.1" says nothing to a reader.
 
-To take it out: `git revert 1c091d5dc`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert fba055aad`. Take WALK4 and WALK2 out first: they build on it.
 
 ### WALK2: your test command as you wrote it, and red that means red
 
@@ -182,16 +183,41 @@ You see: a step that runs tests takes your test command as you wrote it, and "th
 - **Chosen: where SE cannot see whether a test ran, as with a tool that it does not know, the step ends with a warning that shows the last lines.** The other way: a refusal. Why: SE cannot know every test tool, and the work should go on.
 - **Chosen: a step that you mark as done runs its tests again.** The other way: taking your word. Why: "it holds" was accepted for tests that had never run.
 - **Chosen: a new test command opens the steps that run it once more.** The other way: leaving them green. Why: the red of the old command says nothing of the new one. A project in chapter 6 or 7 sees these two steps open once after the update.
-- **Chosen: files that a test run leaves behind, such as __pycache__, belong to no step.** The other way: opening the step again. Why: a project that was there before SE has them in no ignore list.
+- **Chosen: files that a test run leaves behind, such as the caches of Python, belong to no step.** The other way: opening the step again. Why: a project that was there before SE has them in no ignore list.
 
-To take it out: `git revert 035f9777c`. Git takes it out with no clash. No test ran after that.
+To take it out: `git revert 428bc8c74`. Take WALK4 out first: both changed the end of a step.
+
+### WALK3: the release finds your requirements and your main branch
+
+You see: "se release" goes through for a project that has its requirements in the chapters, also from a clone that has no main branch of its own. Then it asks for your yes.
+
+- **Chosen: a requirement in a chapter counts everywhere as one.** The other way: only a page of its own in the folder for requirements. Why: the check of links knew them already, and the release said that there was none.
+- **Chosen: code that names no requirement still stops the release, and each file is named.** The other way: letting it pass. Why: this is what the check is for. The way out is one line in the file.
+- **Chosen: an empty code file needs no such line.** The other way: being named with the others. Why: it does nothing that somebody could have asked for.
+- **Chosen: the release takes the main branch as the remote has it, when that is newer.** The other way: the one on this computer. Why: else it would lack the newest work, or find no main branch at all.
+
+To take it out: `git revert 36498c104`. Git takes it out with no clash. No test ran after that.
+
+### WALK4: names that nothing has, and texts that still hold
+
+You see: SE tells you when a text names an item that does not exist, and after a change it asks whether the next text still holds, instead of asking for it anew.
+
+- **Chosen: a name that nothing has gives a warning at the end of the step.** The other way: stopping the step. Why: such a name can also be a word of the project itself.
+- **Chosen: the names are looked for in the documents alone.** The other way: in the code too. Why: in code the same letters can be the name of anything.
+- **Chosen: the name of another item is no example in a check.** The other way: counting for its number. Why: "as UC9 says" gives nobody a value to try. In quotes it still counts.
+- **Chosen: a step whose text stands, and where only something before it changed, offers both ways: it still holds, or change it.** The other way: "write it". Why: the text is there already.
+- **Chosen: the list of the work packages is where a package stands.** The other way: the first page that names one. Why: the check of links said that a package serves nothing, though its list names what it serves.
+
+To take it out: `git revert eb6ec872c`. Git takes it out with no clash. No test ran after that.
 
 ## Tests
 
-All on Linux, with the real agent out of reach. None is on Windows.
+All on Linux, with the real agent out of reach. None on Windows.
 
-- **The first three pieces of the list after #3029, and #2618:** 1418 tests chosen by what changed, 1322 passed, 95 did not run, 1 failed. That one is a time limit on a busy machine; it passed alone.
-- **The rest, #2524 to #2917:** 1954 chosen, 1783 passed, none failed, 171 did not run.
-- **#3029 and the limit of #3042:** 20 chosen, 5 passed, none failed, 15 did not run in that run. With the real programs: the row with the limit of three and the two tests of the flow tool, all 3 passed.
+- **The first three pieces after #3029, and #2618:** 1418 tests chosen by what changed, 1322 passed, 95 did not run, 1 failed. That one is a time limit on a busy machine; it passed alone.
+- **#2524 to #2917:** 1954 chosen, 1783 passed, none failed, 171 did not run.
+- **#3029 and the limit of #3042:** 20 chosen, 5 passed, none failed, 15 did not run. With the real programs, 3 of these ran and passed.
+- **PUSH1 to WALK4, on the joined state:** 1837 chosen, 1754 passed, none failed, 83 did not run. 29 more had passed before on the same files. A first run had shown 62 failed tests from six causes; all six are repaired.
+- **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
-What did not run needs mostly the real programs, a paid agent, or a tool that is not here. The runs were made before #3029 was put below the other pieces. The two touch no file in common.
+What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
