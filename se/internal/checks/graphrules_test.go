@@ -6,7 +6,9 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"se/internal/cli"
 	sio "se/internal/io"
@@ -146,6 +148,30 @@ func TestTheGraphWritesOnlyWhatChanged(t *testing.T) {
 		if n := int(w.reads.updates.Load() - was); n != c.writes {
 			t.Errorf("%q: %d writes of the open findings; want %d", c.text, n, c.writes)
 		}
+	}
+}
+
+// The start wakes the owner twice, and on a slow machine its second look can still run when an edit comes. The edit writes the open
+// findings once all the same.
+func TestAnEditDuringALookWritesOnce(t *testing.T) {
+	w := newOwned(t, map[string]string{"docs/requirements.md": "- R1: one\n- R2: two\n", "a.py": "# serves: R1\nx = 1\n"})
+	began, once := make(chan struct{}), sync.Once{}
+	hold := func() {
+		once.Do(func() {
+			close(began)
+			for from := w.x.Clock.Now(); w.x.Clock.Now().Sub(from) < allWait && w.stood.Load() < 10; {
+				time.Sleep(time.Millisecond)
+			}
+		})
+	}
+	w.git.read.Store(&hold)
+	w.o.nudge()
+	<-began
+	was := w.reads.updates.Load()
+	w.put("a.py", "# serves: R1\nx = 2\n")
+	w.waits(true)
+	if n := w.reads.updates.Load() - was; n != 1 {
+		t.Errorf("%d writes of the open findings; want 1", n)
 	}
 }
 
