@@ -686,6 +686,12 @@ errors:
     remedy: correct the entry as the finding says, or let se raid write it
     level: error
     expects: each entry of a stored file holds what its template allows
+  - id: chk-105
+    name: requirement.form
+    description: A requirement that you save says all that its form asks for, such as why it is there and how it is verified. The step that writes the requirements asks for the same at its end; so you see it while you write. A finding names the requirement, its line and what is missing.
+    remedy: write what the finding names into the requirement
+    level: error
+    expects: each saved requirement has the fields of its form
 help:
   - topic: finding
     kind: term

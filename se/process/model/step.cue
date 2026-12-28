@@ -42,7 +42,8 @@ package model
 	// The items the output defines, such as R1 and R2: each starts a line and has each label ("Check: ...") with
 	// words after it. results: each item has "Result: pass"; "Result: fail" stops the step; "Result: open" is a check that
 	// only the person can do. one_of: each item has one of these words. optional: there may be no such item.
-	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
+	// saved: an item that lacks one of these is an error as soon as it is saved, and not only at the end of the step.
+	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool, saved?: bool})
 	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too.
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !="", also?: string & !=""})]
 	// Items that are known by their names, not by an ID: each a heading or a list item with a name, and each of the labels below it.

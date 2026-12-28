@@ -48,6 +48,7 @@ uses: {
 			says:   "one functional requirement; each use case's main path, variations and failures have requirements, and each value proposition and goal is delivered by named requirements: here each is named, and the gate judges it; " + #Statement
 			labels: (#Record & {kind: "functional", kinds: ["functional"]}).fields
 			one_of: ["shall", "should"]
+			saved:  true
 		}
 		open: [
 			#Open[0],
@@ -61,6 +62,7 @@ uses: {
 			says:   "one interface requirement for each box of the context diagram, solution-free: what crosses, which way, which fixed outside standard, \"as defined in\" its definition; " + #Statement
 			labels: (#Record & {kind: "interface", kinds: ["interface"]}).fields
 			one_of: ["shall", "should"]
+			saved:  true
 		}
 	}, {
 		in: "ch3/functional-requirements/"
@@ -70,6 +72,7 @@ uses: {
 			labels:   (#Record & {kind: "constraint", kinds: ["constraint"]}).fields
 			one_of:   ["shall", "should"]
 			optional: true
+			saved:    true
 		}
 	}]
 	"3.3": holds: [{
@@ -79,6 +82,7 @@ uses: {
 			says:   "one quality requirement, with its scenario and measure: source, stimulus, artifact, environment, response, response measure; " + #Statement
 			labels: (#Record & {kind: "quality, with its sub-characteristic", kinds: #SubCharacteristics}).fields
 			one_of: ["shall", "should"]
+			saved:  true
 		}
 		names: [{prefix: "UC", from: "ch2/use-cases/", also: "ch3/functional-requirements/"}]
 		titles: [{by: "Need", from: "ch1/value-propositions/", also: "ch3/functional-requirements/"}]

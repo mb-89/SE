@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -816,6 +817,47 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 	write("docs/need.md", strings.Replace(need, "look whether the rig holds the pressure", "set 200 bar and read 200 bar after a minute", 1))
 	if w := warnings(); len(w) != 0 {
 		t.Errorf("with the example: %q", w)
+	}
+}
+
+// A requirement in a line of chapter 3 is held to its form as soon as it is saved: an error for each thing that it lacks, which
+// is what the end of the step refuses. What the output as a whole lacks is no finding yet, and a whole requirement has none.
+func TestASavedRequirementOffItsForm(t *testing.T) {
+	x, _, write, _, _ := installed(t)
+	const p = "ch3/functional-requirements/a.md"
+	found := func(text string) []string {
+		t.Helper()
+		write(p, text)
+		run(x, "", "check", p)
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, f := range o.Findings {
+			if f.Rule == "chk-105" {
+				out = append(out, fmt.Sprintf("%s:%d %s %s", f.Path, f.Line, f.Severity, f.Cause))
+			}
+		}
+		return out
+	}
+	const whole = "# Requirements\n\n- F1: The rig shall hold the pressure. Kind: functional. Phase: 5a. Verification: test. Why: a leak hurts people. From: UC1. Adds: for one minute.\n"
+	if got := found(whole); len(got) != 0 {
+		t.Errorf("a whole one: %q", got)
+	}
+	got := found(whole + "- F2: The rig shall show the pressure. Kind: functional. Phase: 12. Verification: test. From: UC1. Adds: in bar.\n")
+	if len(got) != 2 || !strings.HasPrefix(got[0], p+":4 error F2 of "+p) || !strings.Contains(strings.Join(got, "\n"), `has no "Why: ..."`) || !strings.Contains(strings.Join(got, "\n"), `"Phase:" has none of`) {
+		t.Errorf("no reason and a phase that is none: %q", got)
+	}
+	if _, _, errs := run(x, "", "3.2"); !strings.Contains(errs, `F2 of ch3/functional-requirements/ has no "Why: ..."`) {
+		t.Errorf("the end of the step says otherwise: %q", errs)
+	}
+	if got := found("---\nid: F2\ntype: functional\nphases: [5a]\nfrom: [UC1]\n---\n\nThe rig shall show the pressure.\n\nVerification: test\n\nWhy: nobody guesses whether the rig is safe to open.\n"); len(got) != 1 ||
+		!strings.HasPrefix(got[0], p+":1 error F2 of "+p+` has no "Adds: ..."`) {
+		t.Errorf("a file of its own: %q", got)
+	}
+	if got := found("Ideas for later, and nothing yet.\n"); len(got) != 0 {
+		t.Errorf("no requirement yet: %q", got)
 	}
 }
 

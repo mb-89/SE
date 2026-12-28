@@ -386,6 +386,8 @@ type HoldItems struct {
 	OneOf []string `json:"one_of,omitzero"`
 
 	Optional bool `json:"optional,omitzero"`
+
+	Saved bool `json:"saved,omitzero"`
 }
 
 type HoldEntry struct {

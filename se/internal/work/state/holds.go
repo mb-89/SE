@@ -408,44 +408,80 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 		out = append(out, h.In+` has only open results: do the checks that you can do, and write "Result: pass" or "Result: fail"`)
 	}
 	for _, id := range ids {
-		if later[id] {
-			continue
-		}
-		body := itemIn(holds, h, text, id)
-		lead := body
-		for _, l := range i.Labels {
-			if at := labelAt(lead, l.Name); at >= 0 {
-				lead = lead[:at]
-			}
-			switch value := label(body, l.Name, i.Labels); {
-			case labelAt(body, l.Name) < 0:
-				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
-			case l.None && isNone(value):
-			case l.Short && !tells(value), !l.Short && !says(value):
-				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
-			case !oneOf(l, value):
-				out = append(out, fmt.Sprintf(`%s of %s: "%s:" has none of %s: %s`, id, h.In, l.Name, strings.Join(l.OneOf, ", "), l.Says))
-			case l.Facets:
-				if lack := unnamedFacets(lead, value); len(lack) > 0 {
-					out = append(out, fmt.Sprintf(`%s of %s: "%s:" does not name the facet %s; write "%s: ..." for it: %s`, id, h.In, l.Name, strings.Join(lack, ", "), lack[0], l.Says))
-				}
-			}
-		}
-		if i.Results {
-			switch r := words(label(body, "Result", i.Labels)); {
-			case len(r) > 0 && strings.HasPrefix(r[0], "fail"):
-				out = append(out, id+" of "+h.In+" failed: repair the build and look again, or change what "+id+" asks for")
-			case len(r) == 0 || !strings.HasPrefix(r[0], "pass") && r[0] != resultOpen:
-				out = append(out, id+` of `+h.In+` has no "Result: pass", "Result: fail" or "Result: open"`)
-			}
-		} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
-			out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
-		}
-		if len(i.OneOf) > 0 && !slices.ContainsFunc(words(lead), func(w string) bool { return slices.Contains(i.OneOf, w) }) {
-			out = append(out, fmt.Sprintf("%s of %s has none of the words %s: %s", id, h.In, strings.Join(i.OneOf, ", "), i.Says))
+		if !later[id] {
+			out = append(out, faultsOf(h, id, itemIn(holds, h, text, id))...)
 		}
 	}
 	return out
+}
+
+// faultsOf gives what the item id of the hold h lacks: its text, a label, a word that it must have, a result.
+func faultsOf(h msg.Hold, id, body string) (out []string) {
+	i, lead := h.Items, body
+	for _, l := range i.Labels {
+		if at := labelAt(lead, l.Name); at >= 0 {
+			lead = lead[:at]
+		}
+		switch value := label(body, l.Name, i.Labels); {
+		case labelAt(body, l.Name) < 0:
+			out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
+		case l.None && isNone(value):
+		case l.Short && !tells(value), !l.Short && !says(value):
+			out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
+		case !oneOf(l, value):
+			out = append(out, fmt.Sprintf(`%s of %s: "%s:" has none of %s: %s`, id, h.In, l.Name, strings.Join(l.OneOf, ", "), l.Says))
+		case l.Facets:
+			if lack := unnamedFacets(lead, value); len(lack) > 0 {
+				out = append(out, fmt.Sprintf(`%s of %s: "%s:" does not name the facet %s; write "%s: ..." for it: %s`, id, h.In, l.Name, strings.Join(lack, ", "), lack[0], l.Says))
+			}
+		}
+	}
+	if i.Results {
+		switch r := words(label(body, "Result", i.Labels)); {
+		case len(r) > 0 && strings.HasPrefix(r[0], "fail"):
+			out = append(out, id+" of "+h.In+" failed: repair the build and look again, or change what "+id+" asks for")
+		case len(r) == 0 || !strings.HasPrefix(r[0], "pass") && r[0] != resultOpen:
+			out = append(out, id+` of `+h.In+` has no "Result: pass", "Result: fail" or "Result: open"`)
+		}
+	} else if len(words(lead)) < min(2, 3-len(i.Labels)) && !says(lead) {
+		out = append(out, fmt.Sprintf("%s of %s says nothing: %s", id, h.In, i.Says))
+	}
+	if len(i.OneOf) > 0 && !slices.ContainsFunc(words(lead), func(w string) bool { return slices.Contains(i.OneOf, w) }) {
+		out = append(out, fmt.Sprintf("%s of %s has none of the words %s: %s", id, h.In, strings.Join(i.OneOf, ", "), i.Says))
+	}
+	return out
+}
+
+// SavedFaults gives the items of a file p in the output of h which lack what the end of the step asks of each (faultsOf), with the
+// line of the item. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for
+// it, and an output that is left out, have none.
+func SavedFaults(holds []msg.Hold, h msg.Hold, p, text string) []Lack {
+	if h.Items == nil || !h.Items.Saved || leftOut(h, text) {
+		return nil
+	}
+	whole, here := asItem(text), h
+	here.In = p
+	var out []Lack
+	for _, id := range idsIn(holds, h, whole) {
+		line := 1 // a file that is one item
+		if whole == text {
+			line = lineOf(text, h.Items.Prefix, id)
+		}
+		for _, says := range faultsOf(here, id, itemIn(holds, h, whole, id)) {
+			out = append(out, Lack{ID: id, Line: line, Says: says})
+		}
+	}
+	return out
+}
+
+// lineOf gives the line on which the item id begins, from 1; 0 for none.
+func lineOf(text, prefix, id string) int {
+	for _, m := range itemStart(prefix).FindAllStringSubmatchIndex(text, -1) {
+		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) == id {
+			return 1 + strings.Count(text[:m[2]], "\n")
+		}
+	}
+	return 0
 }
 
 // resultOpen is the result of a check that only the person can do.
@@ -865,10 +901,11 @@ func Traced(holds []msg.Hold, p, own string, read func(p string) string) (doc st
 	return doc, false
 }
 
-// Lack is an item with no example, and the line of the text where it starts.
+// Lack is an item that lacks something, and the line of the text where it starts. Says is what it lacks, "" for an example.
 type Lack struct {
 	ID   string
 	Line int
+	Says string
 }
 
 // concrete is what an example has and words about it have not: a number, a name in code or in quotes, a file.
@@ -892,13 +929,7 @@ func NoExample(h msg.Hold, text string) []Lack {
 			if concrete.MatchString(anID.ReplaceAllString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels), "$1")) {
 				continue
 			}
-			line := 0
-			for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
-				if n, _ := strconv.Atoi(text[m[2]:m[3]]); line == 0 && h.Items.Prefix+strconv.Itoa(n) == id {
-					line = 1 + strings.Count(text[:m[2]], "\n")
-				}
-			}
-			out = append(out, Lack{id, line})
+			out = append(out, Lack{ID: id, Line: lineOf(text, h.Items.Prefix, id)})
 		}
 	}
 	return out
