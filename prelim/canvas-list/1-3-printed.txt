@@ -5,7 +5,7 @@ $ se 1.0
   open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
   open, the person decides: which steps of the chapter run side by side: SE has them one after the other
   open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
-How 1.0 is done:
+The cards for 1.0:
 a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
@@ -52,10 +52,10 @@ $ se 1.1
   ch1/vision/ must have a heading "Big idea": what it must say is open; a heading "To-be world": what it must say is open; a heading "The bet": what it must say is open; a heading "Goal system": what it must say is open; a line "Kill criterion: ...": in The bet; what it must say is open; a line "Goals: ...": in Goal system; what it must say is open; a line "They conflict: ...": in Goal system; what it must say is open; a line "Ruling: ...": in Goal system; what it must say is open
   open, the person decides: how this step is done
   open, the person decides: whether every project fills each of these fields; until then each is asked of every project
-  open, the person decides: whether the big idea, the to-be world and the bet belong to this step
+  open, the person decides: whether the big idea and the to-be world belong to this step
   open, the person decides: where the result of the function analysis is written
   open, the person decides: what each of these parts must say, beyond what boat is for and why, not how
-How 1.1 is done:
+The cards for 1.1:
 function analysis and ideality:
 **Function analysis and ideality** (SyA 05)
 Class each function: useful, insufficient, badly controlled, excessive or harmful. Ideality = useful effects / (costs + harm). The ideal final result does the function with no system at all.
@@ -63,13 +63,12 @@ Use: 1.1, 1.2.
 
 $ se 1.2
 1.2 As-is: run (inputs ch1/vision/; not green: 1.1): write ch1/as-is/, then se 1.2
-  ch1/as-is/ must have a heading "Today": today, without boat
+  ch1/as-is/ must have a heading "Today": today, without boat; beside it the problem, named, with evidence
   open, the person decides: how this step is done
   open, the person decides: whether every project fills each of these fields; until then each is asked of every project
   open, the person decides: whether the A3 page of the root cause analysis belongs into the output, or is only a help
-  open, the person decides: where the problem is written down, named and with its evidence
   open, the person decides: where the result of the function analysis is written
-How 1.2 is done:
+The cards for 1.2:
 function analysis and ideality:
 **Function analysis and ideality** (SyA 05)
 Class each function: useful, insufficient, badly controlled, excessive or harmful. Ideality = useful effects / (costs + harm). The ideal final result does the function with no system at all.
@@ -91,7 +90,7 @@ $ se 1.4
   open, the person decides: how this step is done
   open, the person decides: whether every project fills each of these fields; until then each is asked of every project
   open, the person decides: which other steps frame a solution, and so start from a live scan too
-How 1.4 is done:
+The cards for 1.4:
 existing solutions are alternatives:
 **Existing solutions are alternatives**
 Where an outside framework solves a problem, we use it, or weigh it against building our own by benchmark.
@@ -108,7 +107,7 @@ $ se 1.5
   open, the person decides: how this step is done
   open, the person decides: whether every project fills each of these fields; until then each is asked of every project
   open, the person decides: where its class is written down: basic, performance or excitement (Kano)
-How 1.5 is done:
+The cards for 1.5:
 a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
@@ -122,8 +121,8 @@ $ se 1.6
   ch1/top-risks/ must have the ID of each top risk in docs/raid.md, such as R1; se raid add makes the entry, with its probability, its impact and where it comes from
   open, the person decides: how this step is done
   open, the person decides: where occurrence, severity and detection of a failure are written down (FMEA)
-  open, the person decides: whether a risk with an impact of 4 or 5 needs a tripwire
-How 1.6 is done:
+  open, the person decides: whether a risk with an impact of 4 or 5 needs a tripwire, the sign that shows that it comes true
+The cards for 1.6:
 fmea:
 **FMEA** (SyA 20)
 For each failure mode, rate occurrence, severity and detection; RPN = O × S × D. Act on the highest, then rate again. Detection matters for guardrails on agents.
@@ -145,7 +144,7 @@ $ se 1.7
   ch1/scope-and-non-goals/ must have a heading "Scope": what it must say is open; a heading "Non-goals": what it must say is open; a heading "Later, and must slot in": what it must say is open; a heading "Business case": what it must say is open
   open, the person decides: how this step is done
   open, the person decides: whether every project fills each of these fields; until then each is asked of every project
-  open, the person decides: whether the business case belongs to this step or to 1.1; until then it is asked here
+  open, the person decides: whether the business case belongs to this step, to 1.1 or to 1.5; until then it is asked here
   open, the person decides: whether what comes later belongs to this step
 
 $ se 1.8
@@ -168,7 +167,7 @@ $ se 2.0
   open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
   open, the person decides: which steps of the chapter run side by side: SE has them one after the other
   open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
-How 2.0 is done:
+The cards for 2.0:
 a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
@@ -212,10 +211,9 @@ words and ids:
 
 $ se 2.1
 2.1 User stories: run (inputs ch2/kickoff/; not green: 2.0): write ch2/user-stories/, then se 2.1
-  ch2/user-stories/ must have for each, a heading with its name: one story: one sitting, start to end; use, not design; below it a line "Want: ...": one want, as "As a ___, I want ___, so that ___"; a line "Steps: ...": the steps the user takes, each with what boat does in response; each value proposition has a story step that delivers it, and a mention does not count; a line "Assumes: ...": what it assumes; each assumption goes into the RAID register; the name of each item of ch1/value-propositions/
+  ch2/user-stories/ must have for each, a heading with its number and its name, such as "## Story 1: <name>": one story: one sitting, start to end; use, not design; below it a line "Want: ...": one want, as "As a ___, I want ___, so that ___"; a line "Steps: ...": the steps the user takes, each with what boat does in response; each value proposition has a story step that delivers it: here each is named, and the gate judges by which step it is met, for a mention does not count; a line "Assumes: ...": what it assumes; each assumption goes into the RAID register; the name of each item of ch1/value-propositions/
   open, the person decides: how this step is done
-  open, the person decides: where it is written down which step delivers which value proposition (story 7, step 3)
-How 2.1 is done:
+The cards for 2.1:
 story shape:
 **Story shape** (Cockburn's usage narrative)
 One sitting, start to end. Left: one want, as "As a ___, I want ___, so that ___". Right: the steps the user takes, each with what boat does in response. Below: what it assumes.
@@ -225,7 +223,7 @@ $ se 2.2
   ch2/context/ must have a heading "Context diagram": who and what boat touches: a box for each, with its stories, and what crosses between it and boat, each way; stakeholders are part of the context; a line "People: ...": each person that boat touches, with the stories; a line "Outside interfaces (technical): ...": each technical thing outside that boat touches, with the stories
   open, the person decides: how this step is done
   open, the person decides: whether the context diagram must be a drawing
-How 2.2 is done:
+The cards for 2.2:
 interface requirements:
 **Interface requirements** (ISO/IEC/IEEE 29148, INCOSE, NASA)
 Chapter 2 identifies each outside box in the context diagram. Chapter 3 writes one interface requirement per box, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition. Chapter 6 writes the definitions (the usage in 6.1, the contracts in 6.3), as an interface control document does.
@@ -233,9 +231,9 @@ Sources: [29148 SRS template](https://github.com/G7DAO/idea-submission-guideline
 
 $ se 2.3
 2.3 Use cases: run (inputs ch2/context/; not green: 2.2): write ch2/use-cases/, then se 2.3
-  ch2/use-cases/ must have items "- UC1: ... Main path: ... Variations: ... Failures: ... From: ... Relies on: ... Touches: ...": one goal reached in one sitting, written once, in general form; use, not design; Main path: the main path; Variations: its variations; Failures: its failures; From: the stories it comes from; each story step is in a use case; Relies on: the assumptions it relies on, each by its ID in the RAID register; Touches: the context boxes it uses; each box is touched by a use case, and each touch has a box; the name of each item of ch2/user-stories/
+  ch2/use-cases/ must have items "- UC1: ... Main path: ... Variations: ... Failures: ... From: ... Relies on: ... Touches: ...": one goal reached in one sitting, written once, in general form; use, not design; Main path: the main path; Variations: its variations; Failures: its failures; From: the stories it comes from, each step by its number, such as "story 7, step 3"; each story step is in a use case; Relies on: the assumptions it relies on, each by its ID in the RAID register; Touches: the context boxes it uses; each box is touched by a use case, and each touch has a box; the name of each item of ch2/user-stories/
   open, the person decides: how this step is done
-How 2.3 is done:
+The cards for 2.3:
 use case shape:
 **Use case shape** (Cockburn)
 A goal reached in one sitting, written once: a main path, its variations and failures, and the stories it comes from.
@@ -248,7 +246,7 @@ $ se 3.0
   open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
   open, the person decides: which steps of the chapter run side by side: SE has them one after the other
   open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
-How 3.0 is done:
+The cards for 3.0:
 a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
@@ -294,7 +292,7 @@ $ se 3.1
 3.1 Applicability matrix: run (inputs ch3/kickoff/; not green: 3.0): write ch3/applicability-matrix/, then se 3.1
   ch3/applicability-matrix/ must have a line "Settled: ...": the phases and the qualities that never apply, each with its reason; none, when each applies; the name of each UC<number> of ch2/use-cases/; a table: Rows: the use cases, and the quality characteristics of ISO/IEC 25010. Columns: the lifecycle phases 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Mark each cell that applies; a marked cell with no requirement is a gap
   open, the person decides: how this step is done
-How 3.1 is done:
+The cards for 3.1:
 applicability matrix:
 **Applicability matrix**
 Rows: the use cases, and the quality characteristics of ISO/IEC 25010. Columns: the lifecycle phases 1 to 8. Mark each cell that applies. A marked cell with no requirement is a gap.
@@ -316,13 +314,13 @@ iso 25010 qualities:
 
 $ se 3.2
 3.2 Functional requirements: run (inputs ch3/applicability-matrix/; not green: 3.1): write ch3/functional-requirements/, then se 3.2
-  ch3/functional-requirements/ must have items "- F1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one functional requirement; each use case's main path, variations and failures have requirements, and each value proposition and goal is delivered by named requirements; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; Kind: functional; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
+  ch3/functional-requirements/ must have items "- F1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one functional requirement; each use case's main path, variations and failures have requirements, and each value proposition and goal is delivered by named requirements: here each is named, and the gate judges it; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; every number has a unit and a source, or a * marks it as a guess; Kind: functional; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
   open, the person decides: how this step is done
   open, the person decides: whether the place of a requirement in its priority is written down (PICK, Wiegers)
   open, the person decides: in which step the glossary is written, where alone the terms of the requirements live
-  ch3/functional-requirements/ must have items "- IF1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one interface requirement for each box of the context diagram, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; Kind: interface; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
-  ch3/functional-requirements/ must have items "- C1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one constraint, in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last (none, when there is none); Kind: constraint; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
-How 3.2 is done:
+  ch3/functional-requirements/ must have items "- IF1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one interface requirement for each box of the context diagram, solution-free: what crosses, which way, which fixed outside standard, "as defined in" its definition; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; every number has a unit and a source, or a * marks it as a guess; Kind: interface; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
+  ch3/functional-requirements/ must have items "- C1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one constraint, in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; every number has a unit and a source, or a * marks it as a guess (none, when there is none); Kind: constraint; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement
+The cards for 3.2:
 a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
@@ -366,11 +364,11 @@ Use: 3.2 From.
 
 $ se 3.3
 3.3 Quality requirements: run (inputs ch3/functional-requirements/; not green: 3.2): write ch3/quality-requirements/, then se 3.3
-  ch3/quality-requirements/ must have items "- Q1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one quality requirement, with its scenario and measure: source, stimulus, artifact, environment, response, response measure; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; Kind: quality, with its sub-characteristic; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement; the name of each UC<number> of ch2/use-cases/, here or in ch3/functional-requirements/; the name of each item of ch1/value-propositions/, here or in ch3/functional-requirements/
+  ch3/quality-requirements/ must have items "- Q1: ... Kind: ... Phase: ... Verification: ... Why: ... From: ... Adds: ...": one quality requirement, with its scenario and measure: source, stimulus, artifact, environment, response, response measure; in the form "[Condition,] boat shall | should [provide <whom> with the ability to | be able to] <process verb> <object> [details]": what, not how; the first sentence is the general rule, facets a, b, c each refine it with one idea in one sentence, exceptions come last; every number has a unit and a source, or a * marks it as a guess; Kind: quality, with its sub-characteristic; Phase: the lifecycle phase it applies in; Verification: test, analysis, inspection or demonstration, for each facet its own; a pass value only where one must be met; Why: what we win with it and what breaks without it, readable without the sources; From: the use case, value proposition or RAID entry it comes from; Adds: what it says that its source does not: a condition, a number, a state or a pass value; empty means it is a tag, not a requirement; the name of each UC<number> of ch2/use-cases/, here or in ch3/functional-requirements/; the name of each item of ch1/value-propositions/, here or in ch3/functional-requirements/
   open, the person decides: how this step is done
   open, the person decides: in which field of the record the scenario and its measure stand
   open, the person decides: whether the rating in the utility tree and the levels of Planguage are written down, or are only a help
-How 3.3 is done:
+The cards for 3.3:
 a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
@@ -424,10 +422,10 @@ Use: 3.3, 4.1.
 
 $ se 3.4
 3.4 Assumptions into RAID: run (inputs ch3/quality-requirements/; not green: 3.3): write ch3/assumptions-into-raid/, then se 3.4
-  ch3/assumptions-into-raid/ must have the ID of each assumption in docs/raid.md, such as A1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each dependency in docs/raid.md, such as DEP1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each issue in docs/raid.md, such as I1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each risk in docs/raid.md, such as R1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each decision in docs/raid.md, such as DEC1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each debt in docs/raid.md, such as D1; se raid add makes the entry, with its probability, its impact and where it comes from
+  ch3/assumptions-into-raid/ must have the ID of each assumption (or none, on a line of its own) in docs/raid.md, such as A1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each dependency in docs/raid.md, such as DEP1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each issue in docs/raid.md, such as I1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each risk in docs/raid.md, such as R1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each decision in docs/raid.md, such as DEC1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each debt in docs/raid.md, such as D1; se raid add makes the entry, with its probability, its impact and where it comes from
   open, the person decides: how this step is done
   open, the person decides: whether this step brings only assumptions into the register, as its name says, or each entry of the chapter
-How 3.4 is done:
+The cards for 3.4:
 prioritization:
 **Prioritization: PICK, Wiegers** (SyA 14, 12)
 Size items XS to XL by comparison; place them on value against effort: proceed, investigate, consider, kill. For close calls, Wiegers rates benefit, penalty, cost and risk.
@@ -439,4 +437,3 @@ technical debt:
 **Technical debt** (SyA 22)
 The gap between the actual and the best cost of change. Keep it visible and priced; put internal quality into "technically done"; take debt only with a payback plan.
 Use: chapter 7; RAID debts.
-
