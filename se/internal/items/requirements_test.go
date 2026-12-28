@@ -53,6 +53,11 @@ func TestTheIndexKnowsTheRequirements(t *testing.T) {
 	if got := parse("docs/notes.md", []byte(page)).Parts; len(got) != 0 {
 		t.Errorf("a page of notes defines %v", got)
 	}
+	// the title of a page names its own item again: that is one thing, with the text below it
+	own := Definitions("use-cases/UC05.md", []byte("---\nid: UC5\nkind: use-case\ntraces: [Story 3.1]\n---\n\n# UC5 Change it\n\nMain path: type it.\n\n## R7 A part\n\nMore.\n"))
+	if len(own) == 0 || own[0].ID != "UC5" || !own[0].Own || !strings.Contains(own[0].Text, "Main path: type it.") || slices.ContainsFunc(own[1:], func(r Requirement) bool { return r.ID == "UC5" }) {
+		t.Errorf("a page with its ID in the title: %+v", own)
+	}
 	// the packages of the work are items of the design, by the page that lists them, whatever a later page says of them
 	packages := Definitions("ch6/work-packages/packages.md", []byte("# Work packages\n\n- W1: Read the loans.\n  Element: E1.\n  Serves: F4.\n"))
 	if len(packages) != 1 || packages[0].Kind != KindDesign || !packages[0].Listed || !slices.Contains(packages[0].On, "F4") {

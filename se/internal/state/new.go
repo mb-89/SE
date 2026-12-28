@@ -163,9 +163,25 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files, x.VCS))
 }
 
-// projectName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
-// linked work tree has a name of its own, such as the one of a branch: there it is the name of the repository's main folder.
+// projectName gives the name of the repository on the remote, for a clone can stand in a folder of any name; without a remote it is
+// folderName.
 func projectName(x sio.IO) string {
+	rs, _ := x.VCS.Remotes()
+	i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" || len(rs) == 1 })
+	if i >= 0 {
+		parts := strings.FieldsFunc(rs[i].URL, func(r rune) bool { return strings.ContainsRune(`/\:`, r) })
+		if n := len(parts); n > 0 {
+			if name := strings.TrimSuffix(parts[n-1], ".git"); strings.Trim(name, ".") != "" {
+				return name
+			}
+		}
+	}
+	return folderName(x)
+}
+
+// folderName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
+// linked work tree has a name of its own, such as the one of a branch: there it is the name of the repository's main folder.
+func folderName(x sio.IO) string {
 	top := path.Clean(filepath.ToSlash(x.Dir))
 	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
 		top = strings.TrimSuffix(top, "/"+rel)

@@ -209,6 +209,9 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			if open >= 0 && (level == 0 || len(h[1]) <= level) {
 				open = -1
 			}
+			if m := reqHeading.FindStringSubmatch(l); m != nil && id != "" && m[2] == id { // the title of the item itself: what follows is its text
+				continue
+			}
 			if m := reqHeading.FindStringSubmatch(l); m != nil && !noID.MatchString(m[2]) && !slices.Contains(record[:], true) &&
 				(listed() || sectionID.MatchString(h[2])) {
 				add(m[2], i, m[3])
