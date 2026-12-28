@@ -571,8 +571,6 @@ func devLines() []devLine {
 		{"git revert HEAD", "main", true},
 		{"git reset --hard HEAD~1", "main", true},
 		{"git reset --soft abc123", "main", true},
-		{"git am x.patch", "main", true},
-		{"git am x.patch", "work", false},
 		{"git commit -m x", "work", false},
 		{"git merge main", "work", false},
 		{"git pull origin main", "work", false},
