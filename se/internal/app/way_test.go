@@ -52,6 +52,27 @@ uses: {
 	}
 }
 
+// A story has a number before its name, so that others can cite it. One with none ends the step all the same, and SE says how it
+// is done.
+func TestAStoryWithNoNumberIsNoFault(t *testing.T) {
+	x, tree := worldWith(t, true, false)
+	_ = tree.Seed(fivesteps.Path, []byte(`package model
+uses: a: #Step & {name: "Stories", owns: ["a/"], holds: [{in: "a/", named: {says: "one story", number: "Story", labels: [{name: "Want", says: "one want"}]}}]}
+`))
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	const want = "\n\nWant: As an owner, I want a dry boat.\n"
+	_ = tree.Seed("a/x.md", []byte("# The rain"+want))
+	if code, out, errs := run(x, "", "a"); code != 0 || !strings.Contains(errs, `no number: "The rain" of a/`) || !strings.Contains(errs, "write the number before the name") {
+		t.Errorf("no number: %d %q %q", code, out, errs)
+	}
+	_ = tree.Seed("a/x.md", []byte("# Story 7: the rain"+want))
+	if code, out, errs := run(x, "", "a"); code != 0 || strings.Contains(errs, "no number") {
+		t.Errorf("Story 7: %d %q %q", code, out, errs)
+	}
+}
+
 // An agent that goes through several steps in one turn gets the way of each: the answer that ends a step names the next
 // one with its output and its command, and says how it is done. A person at the terminal gets no such page unasked, and
 // se <step>, also with -h, gives it to both.
