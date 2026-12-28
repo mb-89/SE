@@ -137,7 +137,7 @@ func TestChecksOnlyLetsTheBlessStand(t *testing.T) {
 }
 
 // F61.f, F37.e: a late change of a requirement is reviewed at each gate that it reaches, each against the text that the person
-// blessed there. The reviewer gets the change alone, its report needs a part on it, and the person blesses it again.
+// blessed there. The reviewer gets the change alone, and its report needs a part on it. When it says passed the older yes stands.
 func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 	x, write := threePassed(t)
 	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n")
@@ -164,8 +164,7 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 	}
 	r, _, _ := reviewOf(x, model[i])
 	write("ch3/gate/r.md", "The review.\n\n## "+r.Part()+"\n\nNo finding on films.\n\n## Open points\n\nnone\n\nVerdict: passed, by the second reviewer\n")
-	ends(t, x, "", "gate-3", "gate-3: ready for the person, as an issue")
-	blesses(t, x, "gate-3")
+	ends(t, x, "", "gate-3", "gate-3: the yes of the person stands: a second agent read the change alone and says passed")
 	// the change goes on into chapter 5, whose gate is measured from its own review
 	write("ch5/dec/d.md", "- D1: One hub for all.\n- D2: Films stay local (serves F1).\n")
 	ends(t, x, "", "5.4", "committed")
@@ -176,6 +175,122 @@ func TestLateChangeIsReviewedAtEachGate(t *testing.T) {
 	if _, out, _ = run(x, "", "gate-5"); !strings.Contains(out, "Review gate-5. Read only these files of the chapter: ch5/dec/, ch5/fit/") {
 		t.Errorf("the brief of the whole chapter:\n%s", out)
 	}
+	write("ch5/gate/r.md", "The review, again.\n\n## Open points\n\nnone\n\nVerdict: passed, by the third reviewer\n")
+	ends(t, x, "", "gate-5", "gate-5: ready for the person, as an issue") // a decision changed: they say yes again, and see what went on without them
+	if b, err := x.Files.Read(issuePath("gate-5.2")); err != nil || !strings.Contains(string(b), "After your yes to gate-3: F1 changed since the last review; by the second reviewer") {
+		t.Errorf("the issue of the next gate: %v\n%s", err, b)
+	}
+}
+
+// serves: F61.f, F37.e, F61.d
+// The yes of the person stands after a small review that says passed, and after one whose fixes are logged, also twice in a row. It does not
+// stand after "failed", without the part on the change, or when a fix changed a decision of the gate. A gate with no yes still needs one.
+func TestASmallReviewLetsTheBlessStand(t *testing.T) {
+	const reqs = "# Requirements\n\n- F1: It counts the %s.\n- F2: It opens the exit.\n"
+	change := func(t *testing.T, x sio.IO, write func(p, text string), gate, step, path, text string) (report func(word, rest string) string) {
+		t.Helper()
+		write(path, text)
+		ends(t, x, "", step, "committed")
+		prep := map[string]string{"gate-3": "3.5", "gate-5": "5.7"}[gate]
+		write("ch"+gate[5:]+"/gate-prep/p.md", "Handed over: "+text)
+		ends(t, x, "", prep, "committed")
+		r, ok, err := reviewOf(x, gateStep(t, x, gate))
+		if err != nil || !ok || r.Size != state.SizeDelta {
+			t.Fatalf("%q asks for %q, %v %v", text, r.Says(), ok, err)
+		}
+		return func(word, rest string) string {
+			return "The review of " + text + "\n\n## " + r.Part() + "\n\nNo finding on this change.\n\n## Open points\n\nnone\n\nVerdict: " + word + ", by the second reviewer\n" + rest
+		}
+	}
+	is := func(t *testing.T, x sio.IO, when, gate, want string) {
+		t.Helper()
+		if st, err := state.ReadStatus(x); err != nil || st.Gate[gate] != want {
+			t.Errorf("%s: %s is %q, waits for %q, %v; want %s", when, gate, st.Gate[gate], st.Waits[gate], err, want)
+		}
+	}
+	x, write := threePassed(t)
+	for _, what := range []string{"films", "slides"} {
+		report := change(t, x, write, "gate-3", "3.2", "ch3/reqs/r.md", fmt.Sprintf(reqs, what))
+		is(t, x, what+", before the review", "gate-3", "open")
+		write("ch3/gate/r.md", report("passed", ""))
+		ends(t, x, "", "gate-3", "the yes of the person stands")
+		is(t, x, what, "gate-3", "passed")
+		if st, _ := state.ReadStatus(x); st.Blessed["gate-3"].By != "kim" {
+			t.Errorf("whose yes: %+v", st.Blessed["gate-3"])
+		}
+		write("ch3/gate/r.md", report("passed", "One more word on the list.\n")) // the report is touched up, and nothing else
+		ends(t, x, "", "gate-3", "the yes of the person stands")
+		is(t, x, what+", with a word more in the report", "gate-3", "passed")
+	}
+	report := change(t, x, write, "gate-3", "3.2", "ch3/reqs/r.md", fmt.Sprintf(reqs, "prints"))
+	write("ch3/gate/r.md", report("passed with fixes", "Fix: name the unit of F1"))
+	ends(t, x, "", "gate-3", "committed")
+	is(t, x, "the fixes are not made", "gate-3", "not ready")
+	write("ch3/reqs/r.md", fmt.Sprintf(reqs, "prints in dozens"))
+	ends(t, x, "", "3.2", "committed")
+	write("ch3/gate-prep/p.md", "Handed over after the fix.\n")
+	ends(t, x, "", "3.5", "committed")
+	write("ch3/gate/r.md", report("passed with fixes", "Fix: name the unit of F1. Done: r.md:3"))
+	ends(t, x, "", "gate-3", "the yes of the person stands")
+	is(t, x, "the fixes are logged", "gate-3", "passed")
+
+	report = change(t, x, write, "gate-3", "3.2", "ch3/reqs/r.md", fmt.Sprintf(reqs, "ghosts"))
+	write("ch3/gate/r.md", report("failed", ""))
+	ends(t, x, "", "gate-3", "committed")
+	if st, _ := state.ReadStatus(x); st.Gate["gate-3"] == "passed" {
+		t.Error("a small review that failed lets the yes stand")
+	}
+	write("ch3/reqs/r.md", fmt.Sprintf(reqs, "photos"))
+	ends(t, x, "", "3.2", "committed")
+	write("ch3/gate-prep/p.md", "Handed over, repaired.\n")
+	ends(t, x, "", "3.5", "committed")
+	write("ch3/gate/r.md", report("passed", "")) // a new reviewer read the whole chapter, and kept the old part
+	ends(t, x, "", "gate-3", "ready for the person")
+
+	x, write = threePassed(t) // the author changes something else along with the fix, refuses a fix, or changes the chapter under the report
+	for name, c := range map[string]struct{ word, fix, log, reqs string }{
+		"something else beside the fix": {"passed with fixes", "Fix: name the unit of F1", ". Done: r.md:3", "# Requirements\n\n- F1: It counts the %s in dozens.\n- F2: It opens no exit.\n"},
+		"a fix that is refused":         {"passed with fixes", "Fix: name the unit of F1", ". Not done: no time", "# Requirements\n\n- F1: It counts the %s, all.\n- F2: It opens the exit.\n"},
+		"a report on an older text":     {"passed", "", "", "# Requirements\n\n- F1: It counts the %s.\n- F2: It opens no exit.\n"},
+	} {
+		x, write := threePassed(t)
+		report := change(t, x, write, "gate-3", "3.2", "ch3/reqs/r.md", fmt.Sprintf(reqs, "films"))
+		write("ch3/gate/r.md", report(c.word, c.fix))
+		if c.fix != "" {
+			ends(t, x, "", "gate-3", "committed")
+		}
+		write("ch3/reqs/r.md", fmt.Sprintf(c.reqs, "films"))
+		ends(t, x, "", "3.2", "committed")
+		write("ch3/gate-prep/p.md", "Handed over: "+name)
+		ends(t, x, "", "3.5", "committed")
+		write("ch3/gate/r.md", report(c.word, c.fix+c.log)+"\n")
+		if code, out, errs := run(x, "", "gate-3"); strings.Contains(out, "the yes of the person stands") || c.fix == "" && (code != 2 || !strings.Contains(errs, "has no part")) || c.fix != "" && !strings.Contains(out, "ready for the person") {
+			t.Errorf("%s: %d %q %q", name, code, out, errs)
+		}
+	}
+	// a merge brought another report: the gate gives the task for the whole chapter, and refuses nothing in a circle
+	x, write = threePassed(t)
+	write("ch3/gate/r.md", "The review of another card.\n\n## Open points\n\nnone\n\nVerdict: passed, by somebody\n")
+	if _, err := x.VCS.Commit("Merge of another card", nil, []string{"ch3/gate/r.md"}); err != nil {
+		t.Fatal(err)
+	}
+	write("ch3/gate-prep/p.md", "Handed over after the merge.\n")
+	ends(t, x, "", "3.5", "committed")
+	ends(t, x, "", "gate-3", "Review gate-3. Read only these files of the chapter: ")
+	ends(t, x, "", "gate-3", `Begin it with the line "Read: `)
+
+	x, write = threePassed(t)
+	report = change(t, x, write, "gate-5", "5.6", "ch5/fit/f.md", "It starts in 3 seconds.\n")
+	write("ch5/gate/r.md", report("passed with fixes", "Fix: use one hub"))
+	ends(t, x, "", "gate-5", "committed")
+	write("ch5/dec/d.md", "- D1: One hub for each machine.\n- D2: Files stay local (serves F1).\n")
+	ends(t, x, "", "5.4", "committed")
+	write("ch5/fit/f.md", "It starts in 3 seconds, with one hub.\n")
+	ends(t, x, "", "5.6", "committed")
+	write("ch5/gate-prep/p.md", "Handed over after the fix.\n")
+	ends(t, x, "", "5.7", "committed")
+	write("ch5/gate/r.md", report("passed with fixes", "Fix: use one hub. Done: d.md:1"))
+	ends(t, x, "", "gate-5", "ready for the person")
 }
 
 // se step done gives a lost checkpoint back, and no word of the person: a gate stays with them, and a decision that changed since
@@ -201,8 +316,8 @@ func TestStepDoneIsNoReviewOfAGate(t *testing.T) {
 	}
 }
 
-// gate gives the step of the gate.
-func gate(t *testing.T, x sio.IO, id string) state.Step {
+// gateStep gives the step of the gate.
+func gateStep(t *testing.T, x sio.IO, id string) state.Step {
 	t.Helper()
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
@@ -268,7 +383,7 @@ func TestASquashOfAReviewAndAChangeAsksForTheWholeChapter(t *testing.T) {
 	if _, err := x.VCS.Commit("Merge card", outputs.Squashed(own, sio.Trailers{{Key: vc.TrailerIssue, Value: "o/r#8"}, {Key: vc.TrailerBlessed, Value: "kim 2026-12-23T21:08:00Z"}}), paths); err != nil {
 		t.Fatal(err)
 	}
-	if r, ok, err := reviewOf(x, gate(t, x, "gate-3")); ok || err != nil {
+	if r, ok, err := reviewOf(x, gateStep(t, x, "gate-3")); ok || err != nil {
 		t.Errorf("the change is measured from the commit that holds it: %q %v", r.Says(), err)
 	}
 	if _, out, _ := run(x, "", "state"); !strings.Contains(out, "gate-3: review of the whole chapter") {
@@ -310,7 +425,7 @@ func TestTheWordOfTheLastReviewCounts(t *testing.T) {
 	change("the films", "gate-3: review of the change only")
 	write("ch3/gate/r.md", "Films overturn it."+fmt.Sprintf(end, "failed"))
 	refuses(t, x, "", "gate-3", `has no part "Change since `)
-	r, _, _ := reviewOf(x, gate(t, x, "gate-3"))
+	r, _, _ := reviewOf(x, gateStep(t, x, "gate-3"))
 	write("ch3/gate/r.md", "The review.\n\n## "+r.Part()+"\n\nFilms overturn the whole of it."+fmt.Sprintf(end, "failed"))
 	ends(t, x, "", "gate-3", "committed")
 	change("the photos and the films", "committed")
@@ -386,5 +501,40 @@ func TestTheIssueNamesWhatNoFixNames(t *testing.T) {
 	b, err := x.Files.Read(issuePath("gate-3"))
 	if text := string(b); err != nil || !strings.Contains(text, "| CH1 | F2 changed after the review, and no fix names it |") || strings.Contains(text, "F1 changed after") || strings.Contains(text, "ch3/notes") {
 		t.Errorf("the issue: %v\n%s", err, text)
+	}
+}
+
+// serves: F61.d
+// The report of a whole review names the text that it read. When the chapter changed since, SE says so to the agent and to the person.
+func TestAReportOnAnOlderText(t *testing.T) {
+	x, write := gates(t, nil, false)
+	write("ch5/a/a.md", "the text of the chapter")
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "handed over")
+	ends(t, x, "", "5.2", "committed")
+	handed := func() string {
+		t.Helper()
+		c, err := state.Handed(x, gateStep(t, x, "gate-5"))
+		if err != nil || c == "" {
+			t.Fatal(c, err)
+		}
+		return "Read: " + c
+	}
+	read := handed()
+	const older = "The chapter changed after the second agent read it. Nobody reviewed that."
+	for _, changed := range []bool{true, false} {
+		if changed {
+			write("ch5/a/a.md", "the text of the chapter, and more")
+			ends(t, x, "", "5.1", "committed")
+			write("ch5/gate-prep/p.md", "handed over again")
+			ends(t, x, "", "5.2", "committed")
+		} else {
+			read = handed()
+		}
+		write("ch5/gate/r.md", read+"\n\n"+review("passed"))
+		code, out, errs := run(x, "", "gate-5")
+		if code != 0 || strings.Contains(out, older) != changed || strings.Contains(errs, "is on an older text") != changed {
+			t.Errorf("changed %v: %d %q %q", changed, code, out, errs)
+		}
 	}
 }

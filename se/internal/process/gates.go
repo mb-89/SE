@@ -137,6 +137,7 @@ type Brief struct {
 	// changed since, with its two texts. Paths then holds only the files that changed and the last report.
 	Since   string
 	Changed []Changed
+	Read    string // the checkpoint of the preparation that hands the text over, for the line "Read:"; "" for none
 	Part    string // the heading of the part of the report about the change
 	delta   []Note // the notes of the method for a change alone
 }
@@ -167,6 +168,9 @@ func (b Brief) Text() string {
 	}
 	if b.Since != "" {
 		end = "Keep the last report in " + b.Report + ", add the heading \"" + b.Part + "\" with your findings on the change alone, write the line \"Verdict:\" anew, and change nothing else."
+	}
+	if b.Since == "" && b.Read != "" {
+		end += " Begin it with the line \"Read: " + b.Read + "\": that is the text you got."
 	}
 	return strings.Join(append(lines, "", end), "\n")
 }

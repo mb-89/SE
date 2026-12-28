@@ -55,7 +55,7 @@ When the person gives you a problem or tells you to do something, in an SE proje
   `se new <name>`, which makes it in this folder.
 
 In a project that se-flow manages (`.flow/flow.html` stands at its top):
-- The flow has the next step, not the steps of SE. When the person wants to go on with the project, call the tool `how`
+- The flow has the next step. The step of SE that `se next` names after it is for the worker of its card. When the person wants to go on with the project, call the tool `how`
   of the server `flow` (`mcp__flow__how`) with role `dispatcher`, and follow it. Ask no question before it.
 - Did the session start in a folder above the checkouts? Then it has no server `flow`, and the session start names the
   command that does the same.

@@ -26,7 +26,7 @@ type Answer struct {
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
 	Broken []Fault
-	// Flow says that se-flow manages the project. It has the next step, so the text names none of SE: only what is broken.
+	// Flow says that se-flow manages the project. It has the next step, so the text names it first, and the step of SE after it.
 	Flow bool
 	// Foreign is the folder of a foreign project (no se.yaml marks it, C13): SE keeps no state there (WQ1.7).
 	Foreign string
@@ -170,7 +170,7 @@ func cycle(steps []state.Step) []string {
 }
 
 // Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault. In a
-// project that se-flow manages the lines of the flow come first, and no step of SE follows.
+// project that se-flow manages the lines of the flow come first.
 func (a Answer) Text() string {
 	var lines []string
 	if a.Flow {
@@ -179,6 +179,12 @@ func (a Answer) Text() string {
 			if !f.wait {
 				lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
 			}
+		}
+		if a.Next != "" {
+			lines = append(lines, state.FlowStep(a.Next, a.Reason))
+		}
+		if a.Marks != "" {
+			lines = append(lines, a.Marks)
 		}
 		return strings.Join(lines, "\n")
 	}

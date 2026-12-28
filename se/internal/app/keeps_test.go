@@ -61,7 +61,7 @@ type writer struct {
 	run        func(x sio.IO) error
 }
 
-func said(a cli.Answer) error {
+func errorOf(a cli.Answer) error {
 	if a.Kind != cli.Done {
 		return errors.New(a.Note.Cause + "; " + a.Note.Remedy)
 	}
@@ -134,11 +134,11 @@ func writers(t *testing.T) []writer {
 	}
 	config1 := func(args ...string) func(x sio.IO) error {
 		return func(x sio.IO) error {
-			return said(state.Config(x, schema(), args))
+			return errorOf(state.Config(x, schema(), args))
 		}
 	}
 	add("se change drop", "docs/changes/CR-1.md", change, "state: open\n", "state: closed\nreason: not needed\n", func(x sio.IO) error {
-		return said(state.Change(x, []string{"drop", "CR-1", "--reason", "not needed"}, nil))
+		return errorOf(state.Change(x, []string{"drop", "CR-1", "--reason", "not needed"}, nil))
 	})
 	add("a change request closed", "docs/changes/CR-00001.md", record, "state: open\n", "state: closed\nclosed: not needed\n", func(x sio.IO) error {
 		_, err := vc.Close(vc.Workspace{Files: x.Files, VCS: x.VCS, By: "work"}, "CR-00001", "not needed")
@@ -167,13 +167,13 @@ func writers(t *testing.T) []writer {
 		})
 	})
 	add("se raid add", "docs/raid.md", raid, "| me | |\n", "| me | |\n| I2 | issue | two |  |  |  |  | you |  |\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"add", "issue", "two", "--source", "you"}, ""))
+		return errorOf(learn.Raid(x, []string{"add", "issue", "two", "--source", "you"}, ""))
 	})
 	add("se raid close", "docs/raid.md", raid, "by me: done\n", "by me: done\n- I1 closed 2026-12-23 by person: over\n", func(x sio.IO) error {
-		return said(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, ""))
+		return errorOf(learn.Raid(x, []string{"close", "I1", "--reason", "over"}, ""))
 	})
 	add("se correct", ".se/corrections.yaml", kept, "words: 'Use tabs'\n", "words: 'Use tabs'\n- id: c-002\n  words: No names\n", func(x sio.IO) error {
-		return said(guidance.Correct(x, []string{"No", "names"}))
+		return errorOf(guidance.Correct(x, []string{"No", "names"}))
 	})
 	return ws
 }
