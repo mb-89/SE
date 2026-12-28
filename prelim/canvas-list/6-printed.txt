@@ -10,7 +10,7 @@ a measure needs a case:
 **A measure needs a case**
 Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
 cynefin:
-**Cynefin** (SyA 12, 20)
+**Cynefin**
 Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
 Use: every kickoff.
 detail before adding:
@@ -29,7 +29,7 @@ one point of truth:
 **One point of truth**
 Each fact lives in one place; everything else refers to it.
 risk-based testing:
-**Risk-based testing** (SyA 10)
+**Risk-based testing**
 Exposure = probability × consequence. Find risks inside-out (weak spots) and outside-in (quality categories, past faults). Risk sets each test's priority, depth and level. No risk, no test.
 Use: chapter 6.
 rules pull their weight:
@@ -43,7 +43,7 @@ rules pull their weight:
 - The rule book is a view: a query over all items of kind rule, never a file.
 Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
 test design:
-**Test design, Right-BICEP** (SyA 11)
+**Test design, Right-BICEP**
 Equivalence classes, boundary values, decision tables, states, all-pairs (1,200 cases down to 27). Right-BICEP: right results, boundaries, inverse, cross-check, error conditions, performance.
 Use: chapter 6.
 traces point to what is consumed:
@@ -58,11 +58,11 @@ $ se 6.1
 6.1 Usage in the stories: write ch6/usage-in-the-stories/, then se 6.1 (inputs ch6/kickoff/, ch5/element-structure/, ch2/user-stories/, ch2/use-cases/, ch3/functional-requirements/, ch3/quality-requirements/)
   ch6/usage-in-the-stories/ must have a heading "Usage": Each story with its usage: the acceptance tests; a heading "Rows": for each row of each story: the command, agent tool or page action, and the expected result; a heading "Where it runs": for each block: shell, session, cloud or page; a heading "Places": for each command, the places that it declares; or none; a heading "Outside interfaces": The outside interfaces: commands, agent tools, page actions; a heading "Requirement changes": each change of a requirement; or none; a heading "Design changes": The design changes with their reasons; new spikes; or none; the name of each item of ch2/user-stories/; or a line "Skipped: Never for a change that a user sees. A change inside one element starts at 6.3. Here: ...", which says why that is so here
   the person decides: the usage of each story row, as a user would like to use it, and its expected result
-  the issue of 6.1 waits for them and never says bless: no; without the flow tell them what they decide, and wait
+  the issue of 6.1 waits for them and never says bless: no; without the flow tell them what they decide, and wait; an output that is only the line "Skipped: ..." asks them nothing there, and the gate of the chapter tells them so
   open, the person decides: where a change of a requirement is written down. Until then here, below "Requirement changes", and in the requirement itself, in chapter 3: its step, 3.2 or 3.3, is open again then, and so is what reads it
 How 6.1 is done:
 suppliers: Chapter 2: the stories and use cases; Chapter 3: the requirements; 5.5: the elements and the outside interfaces; The example format; The person
-inputs: Each story row ("You do, this project does"); The learning path and the conventions; The frame of the pages
+inputs: Each story row ("You do, this project does"); The order in which a newcomer learns this project, and the conventions of the stories; What every page of this project has in common, where it has pages
 process: 1. Walk (agent with the person): story by story, row by row. For each row, the usage as a user would like to use it (the command, agent tool or page action) and the expected result.; 2. Fence: each block names where it runs: shell, session, cloud or page.; 3. Earn its keep: a command only where it has a mechanical part; each command declares its places; no interface for hyper-specific needs.; 4. Lean: a warning or another small reaction is not a row.; 5. Record: each design change with its reason; each requirement change.
 outputs: Each story with its usage: the acceptance tests; The outside interfaces: commands, agent tools, page actions; The design changes with their reasons; new spikes
 customers: 6.2 Consistency check: what the walk changed; 6.3 Contracts: the outside side of each element; 6.6 Integration tests; Chapter 7: each package's design input
@@ -75,7 +75,7 @@ Chapter 2 identifies each outside box in the context diagram. Chapter 3 writes o
 Sources: [29148 SRS template](https://github.com/G7DAO/idea-submission-guidelines/blob/main/SRS-Template.md), [INCOSE 2010: Writing and managing interface requirements](https://web.mst.edu/%7Elib-circ/files/Special%20Collections/INCOSE2010/Writing%20and%20Managing%20Interface%20Requirements.pdf), [INCOSE 2010: interfaces tutorial](https://web.mst.edu/lib-circ/files/Special%20Collections/INCOSE2010/Everything%20you%20wanted%20to%20know%20avout%20interfaces,%20but%20were%20afraid%20to%20ask.pdf), [NASA IRD outline](https://www.nasa.gov/reference/appendix-l-interface-requirements-document-outline/)
 $ se 6.2
 6.2 Consistency check: write ch6/consistency-check/, then se 6.2 (inputs ch6/kickoff/, ch6/usage-in-the-stories/)
-  ch6/consistency-check/ must have a heading "Findings": The findings, each fed forward or with its reason; or none; a heading "Synergies and conflicts": each new synergy: is it used; each conflict: resolved, or why not; or none; a heading "Tools": The tools at exit 0; a heading "Each tool": trace, cases, RAID, reuse and plan, each with its exit code; a heading "Reader": the fresh reader, who worked with the repository and not from the memory of one session; or a line "Skipped: Never, once 6.1 changed something. Here: ...", which says why that is so here
+  ch6/consistency-check/ must have a heading "Findings": The findings, each fed forward or with its reason; or none; a heading "Synergies and conflicts": each new synergy: is it used; each conflict: resolved, or why not; or none; a heading "Tools": The tools at exit 0; a heading "Each tool": trace, cases, RAID, reuse and plan, each with its exit code; a heading "Reader": the fresh reader, who worked with the repository and not from the memory of one session, with a line "Fresh context: yes, <what it got>": a subagent did it, that got only the repository; or a line "Skipped: Never, once 6.1 changed something. Here: ...", which says why that is so here
   open, the person decides: what the fresh reader gets beside the repository, so that they see the whole design. Until then the repository is all there is
   open, the person decides: where a finding goes beside the design inputs. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md
   open, the person decides: which of the tools for the trace, the cases, the RAID register, the reuse and the plan another project has. Until then se check --trace for the trace and se check --all for the rest that SE checks; say of each other one that there is none
@@ -125,6 +125,7 @@ $ se 6.5
   ch6/package-verification/ must have a heading "Per package": Per package: the sentences and contract tests it must pass, on its card; a heading "Across packages": The sentences that span unordered packages; or none; a heading "Fitness tests": each fitness test of 5.6, with the package that runs it or that it goes on to 6.6; or none; a heading "In a story": the sentences that a story acceptance test already checks, each with its story: they are not tested again; or none; a line "Test command: ...": the one command that runs all tests from the top folder: SE needs it to run them; the name of each W<number> of ch6/work-packages/; the name of each F<number> of ch3/functional-requirements/; the name of each IF<number> of ch3/functional-requirements/; the name of each C<number> of ch3/functional-requirements/; the name of each Q<number> of ch3/quality-requirements/
   open, the person decides: whether the sentences and contract tests of a package stand here, or on its card in the work packages. Until then here
   open, the person decides: where SE may ask for the command that runs the tests. Until then here, on the line "Test command"
+  open, the person decides: which tool splits the sentences and makes the contract tests. Until then you do both by hand
 How 6.5 is done:
 suppliers: 6.4: the packages and what each serves; 6.3: the contracts each package offers; 5.6: the fitness tests; Chapter 3: the verification sentences; The trace
 inputs: Each verification sentence and the packages that serve it
@@ -136,20 +137,20 @@ why: A test is written where all it needs is known. A test across packages needs
 skip: Never.
 $ se 6.6
 6.6 Integration tests: write ch6/integration-tests/, then se 6.6 (inputs ch6/kickoff/, ch6/package-verification/, ch6/usage-in-the-stories/)
-  ch6/integration-tests/ must have a heading "Tests": The integration tests, each naming the words it serves and the packages it needs; a heading "Judged": for each test that no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute; or none; a heading "Read": The change requests from the read; or none; a heading "Each change request": for each one, its issue or its entry in docs/raid.md; or none; a heading "Reader": who read each test against its words, and did not write the tests; or a line "Skipped: When every sentence sits with a package or a story acceptance test. Here: ...", which says why that is so here
+  ch6/integration-tests/ must have a heading "Tests": The integration tests, each naming the words it serves and the packages it needs; a heading "Judged": for each test that no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute; or none; a heading "Read": The change requests from the read; or none; a heading "Each change request": for each one, its issue or its entry in docs/raid.md; or none; a heading "Reader": who read each test against its words, and did not write the tests; or a line "Skipped: When every sentence, and every fitness test of 5.6, sits with a package or a story acceptance test. Here: ...", which says why that is so here
   open, the person decides: where a change request goes. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md
 How 6.6 is done:
 suppliers: 6.5: the sentences that span packages; 6.1: the usage and the example format
 inputs: Each verification sentence that unordered packages serve and no story acceptance test covers; The example format
 process: 1. Write (agent): one integration test per such sentence, in the example format.; 2. Judge only where no mechanical test can check: a fixture, a rubric, a pass rule, and why no mechanical test can substitute.; 3. Read (a reader who did not write the tests): each test against its words; a gap is a change request.
 outputs: The integration tests, each naming the words it serves and the packages it needs; The change requests from the read
-customers: 6.7 Work plan: the green points; 6.8 Red for the right reason; Chapter 8 Verification and validation
+customers: 6.7 Work plan: the green points; 6.8 Red for the right reason; Chapter 8 Verification and validation, which is not there yet
 enablers: NASA verification matrix; ISO/IEC/IEEE 29119-3; Integration strategies (Pezzè and Young)
 why: A test that no package owns is written by no one. Only the rest is written here, so nothing is tested twice.
-skip: When every sentence sits with a package or a story acceptance test.
+skip: When every sentence, and every fitness test of 5.6, sits with a package or a story acceptance test.
 $ se 6.7
 6.7 Work plan: write ch6/work-plan/, then se 6.7 (inputs ch6/kickoff/, ch6/work-packages/, ch6/contracts-between-elements/, ch6/integration-tests/)
-  ch6/work-plan/ must have a heading "Streams": The packages in streams, scheduled; a heading "Each package": for each package by its number, its reviewer and the packages that it waits for, in the order of the plan; a heading "Order": why the packages stand in this order: enabler packages and spikes first, then risky packages, then the longest remaining chain; a heading "Backlog": each package that is not done now, on a line of its own: "W3: <why>". Only the person puts one there, so propose it to them; or none; a heading "Green points": The green points: the only milestones; or none; a heading "Each green point": each integration test with the last package that it needs; or none; a heading "Hand-offs": the hand-offs between the streams: the contracts; or none; a heading "Trivial packages": each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none; a heading "Projection": The projection against the deadline; the baseline of the progress map; a line "Deadline: ...": the deadline that the person gave; or none; the name of each W<number> of ch6/work-packages/ below "Streams", or below "Backlog", on a line of its own: "W3: <why>"
+  ch6/work-plan/ must have a heading "Streams": The packages in streams, scheduled: (each package by its number, in the order of the plan, with its reviewer and the packages that it waits for); (why they stand in this order, where there are two or more: enabler packages and spikes first, then risky packages, then the longest remaining chain); a heading "Backlog": each package that is not done now, on a line of its own: "W3: <why>". Only the person puts one there, so propose it to them; or none; a heading "Green points": The green points: the only milestones: (each integration test with the last package that it needs); or none; a heading "Hand-offs": the hand-offs between the streams: the contracts; or none; a heading "Trivial packages": each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none; a heading "Projection": The projection against the deadline; the baseline of the progress map; a line "Deadline: ...": the deadline that the person gave; or none; the name of each W<number> of ch6/work-packages/ below "Streams", or below "Backlog", on a line of its own: "W3: <why>"
   the person decides: the plan: the packages in their streams, their order, their reviewers, the hand-offs between the streams, the green points and the projection against the deadline
   the person decides: the packages below "Trivial packages": they go from the plan to the merge under this bless, with no review of their own. Name each of them to the person, or say that there is none
   the issue of 6.7 waits for them and never says bless: no; without the flow tell them what they decide, and wait
@@ -168,7 +169,7 @@ enablers: Last Planner System (Ballard and Howell); Tools: the scheduler of the 
 why: Each side of a hand-off promises to meet its contract, and the other side tests against that promise. So the streams run in parallel without waiting, and progress counts what works.
 skip: Never.
 walking skeleton:
-**Walking skeleton** (SyA 01)
+**Walking skeleton**
 Iteration 1 builds a thin system that covers the basic function and the qualities that drive the architecture. Then feedback, refactoring and small additions.
 Use: 6.7 (the first green point); chapter 7 (the enabler packages first).
 $ se 6.8

@@ -17,3 +17,6 @@ Words of your canvas that say something else now:
 - 6.2: "the design inputs and the plan as they stand" is "as far as they are there", for a new project has none yet
 - 6.8, lines 1 and 2: who writes the tests into files, and that a test fails because its part is not built; your canvas speaks of the runner and the hub of SE
 - gate 7: a parked item "carried to chapter 8" is a named gap as above; the prose review reads the texts of 7.2 and 7.3; the tests are compared with the commit that passed gate 6
+- 6.6 can be left out only when the fitness tests of 5.6 have their place too; your canvas asks that of the sentences alone
+- 6.1: "the learning path" is the order in which a newcomer learns the project, and "the frame of the pages" is what every page has in common
+- 6.6 and 7.3 name chapter 8 as their customer, "which is not there yet"
