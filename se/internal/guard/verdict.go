@@ -196,8 +196,9 @@ func (e *Element) Check(ask msg.Message) ([]msg.Message, error) {
 		if s != nil && !slices.Contains(resolve.Levels(), fmt.Sprint(s.Value)) {
 			v.Cause += fmt.Sprintf(" (guard.%s is set to %v, which is no level: the rule keeps its own, %s)", name, s.Value, level)
 		}
-		if level != resolve.LevelBlock && hides(name, a) { // also where the rule is off: this is no matter of its own
+		if level != resolve.LevelBlock && hides(name, a, runs) { // also where the rule is off: this is no matter of its own
 			v.Cause += "; and it holds a word of what goes to the outside world, such as a push, a merge, a release or a hook, and the rules on that cannot see into it"
+			v.Override = "" // with the rule off it is refused as well
 			dark = append(dark, v)
 			continue
 		}
@@ -246,42 +247,54 @@ const unparsed = "shell.unparsed"
 
 // What the rules on the outside world look for, as words of a line that they cannot read: a push, what takes its checks away, a write
 // to GitHub, a release, the flow's tool, and the hook of SE, by which an agent's words count as the person's. In code a list can
-// push and a file can close, so there the word of the program stands before.
+// push, a file can close, and a program can read: there the word of the program stands before, and only what writes counts.
 var (
-	outward = regexp.MustCompile(`(?i)\bsend-pack\b|--no-verify|hooks?path|\bgh(\.exe)?\b(?s:.)*\b(merge|closed?|edit|create|comment|review|delete|reopen|upload|api|release)\b|` +
-		`(api|uploads)\.github\.com|/merges?\b|mergePullRequest|closeIssue|state=closed|\bse(\.exe)?\b(?s:.)*\b(release|bless)\b|\bflow\.html\b|` +
-		`\bhook\s+(prompt|typed|user|pre|post|session|stop)`)
-	pushes  = regexp.MustCompile(`(?i)\bpush\b`)
-	codes   = regexp.MustCompile(`(?i)\bgit\b(?s:.)*\bpush\b|\bse(\.exe)?\b(?s:.)*\bhook\b`)
+	always  = `\bsend-pack\b|--no-verify|hooks?path|\bgh(\.exe)?\b(?s:.)*\b(merge|closed?|edit|create|comment|review|delete|reopen|upload)\b|/merges?\b|mergePullRequest|closeIssue|state=closed`
+	outward = regexp.MustCompile(`(?i)` + always + `|\bpush\b|\b(pr|issue)\s+(merge|close)\b|\bgh(\.exe)?\b(?s:.)*\b(api|release)\b|(api|uploads)\.github\.com|` +
+		`\bse(\.exe)?\b(?s:.)*\b(release|bless)\b|\bflow\.html\b|\bhook\s+(prompt|typed|user|pre|post|session|stop)`)
+	sending = `(post|patch|put|delete|data=|json=)`
+	inCode  = regexp.MustCompile(`(?i)` + always + `|\bgit\b(?s:.)*\bpush\b|\bse(\.exe)?\b(?s:.)*\bhook\b|\bse\s+release\b|\bflow\.html\b(?s:.)*\b(bless|push|new|park|urgent|send-back)\b|` +
+		`github\.com(?s:.)*` + sending + `|` + sending + `(?s:.)*github\.com`)
 	encoded = regexp.MustCompile(`(?i)\s[-/]e(c|n[a-z]*)?\s+\S`)
-	// darkShell is a shell in a shell that the reader does not open.
-	darkShell = regexp.MustCompile(`(?i)\b(cmd|powershell|pwsh)(\.exe)?\b`)
-	joined    = regexp.MustCompile("[\\\\`^]\r?\n")
-	marks     = strings.NewReplacer(`\`, "", "`", "", "^", "", `"`, "", "'", "")
+	joined  = regexp.MustCompile("[\\\\`^]\r?\n")
+	marks   = strings.NewReplacer(`\`, "", "`", "", "^", "", `"`, "", "'", "")
 )
 
-// hides says whether the rule name found a line that nobody can read, and the line holds a word of what goes to the outside world: a
-// line that does not parse, code in an argument, or a shell in a shell that the reader does not open.
-func hides(name string, a *msg.Action) bool {
-	text := joined.ReplaceAllString(strings.Join(a.Args, " "), "")
-	own := pushes
+// hides says whether the rule name found something that nobody can read, and it holds a word of what goes to the outside world: a
+// line that does not parse, code in an argument, or a shell in a shell that the reader does not open. Of a line with commands that can be
+// read, runs, only the command with the hidden part counts: the rules judge the others.
+func hides(name string, a *msg.Action, runs []shell.Run) bool {
+	has := func(re *regexp.Regexp, text string) bool {
+		return re.MatchString(text) || re.MatchString(marks.Replace(text))
+	}
 	switch name {
 	case unparsed:
+		return has(outward, joined.ReplaceAllString(strings.Join(a.Args, " "), ""))
 	case "shell.nested", "shell.old-shell":
-		if !darkShell.MatchString(text) && shell.Program(a.Tool) != "cmd" {
-			return false
+		for _, r := range runs {
+			i := slices.IndexFunc(r.Words, func(w string) bool { return slices.Contains([]string{"cmd", "powershell", "pwsh"}, shell.Program(w)) })
+			if i < 0 || i > 0 && shell.Program(r.Words[0]) == "echo" {
+				continue
+			}
+			if text := strings.Join(r.Words[i:], " "); has(outward, text) || encoded.MatchString(text) {
+				return true
+			}
 		}
-		if encoded.MatchString(text) {
-			return true
+		if p := shell.Program(a.Tool); p == "cmd" || p == "powershell" {
+			return has(outward, strings.Join(a.Args, " "))
 		}
 	case "shell.inline-code":
-		own = codes
-	default:
-		return false
+		for _, r := range runs {
+			if len(r.Words) > 1 && !slices.Contains(shellTools(), shell.Program(r.Words[0])) && has(inCode, strings.Join(r.Words[1:], " ")) {
+				return true
+			}
+		}
 	}
-	bare := marks.Replace(text)
-	return outward.MatchString(text) || outward.MatchString(bare) || own.MatchString(text) || own.MatchString(bare)
+	return false
 }
+
+// shellTools are the programs whose words the rules read themselves.
+func shellTools() []string { return []string{"git", "gh", "se", "curl", "wget", "echo", "printf"} }
 
 // lasting gives the first words of a warning after which the loss cannot be undone; "" for any other.
 func lasting(rule, cause string) string {

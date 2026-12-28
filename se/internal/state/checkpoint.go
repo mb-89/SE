@@ -13,6 +13,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/releases"
 	"se/internal/io/vcs"
+	"se/internal/msg"
 	"se/internal/templates"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -454,7 +455,14 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return *a
 	}
 	if unfinished(x.VCS, id) { // its last checkpoint said what is missing, such as a test that passes
-		return cli.Refuse(errid.StateStepIncomplete, "step "+id+" is not done: its last checkpoint lacks something", "run se "+id+", which says what is missing, or ends the step")
+		if a := lead(x, step); a != nil {
+			return *a
+		}
+		if slices.ContainsFunc(step.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) { // a reason stands for no passing test
+			if _, a := runTests(x, step); a != nil {
+				return *a
+			}
+		}
 	}
 	held, err := held(x.VCS, step)
 	if err != nil {

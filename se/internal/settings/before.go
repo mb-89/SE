@@ -16,6 +16,7 @@ import (
 type Lowered struct {
 	Was any    // what held before the first such change
 	By  string // agent or hand
+	In  string // the file that holds it: ProjectFile, or that of the chat
 	No  int    // the number of that change; 0 where only the entry of the file says it
 }
 
@@ -33,9 +34,9 @@ func (l Lowered) Said() string {
 
 // BeforeAgents gives each setting of a check (rule.…) of the project and the chat, "" for the project alone, that the person did
 // not set last, with what held before. layers are the entries of the settings files in force, the chat's first, the project's
-// last; base is se.yaml of the branch that the work goes to, nil for none. The records of this machine tell each change; an entry
-// and base tell of one that was made elsewhere. Of two values the stricter one counts. Was is nil for the default.
-func BeforeAgents(f sio.Files, chat string, layers []map[string]Entry, base []byte) (map[string]Lowered, error) {
+// last; base is se.yaml of the branch that the work goes to, nil for none; standard gives the default of a key. The records of this machine tell each change; an entry
+// and base tell of one that was made elsewhere. Of two values the stricter one counts.
+func BeforeAgents(f sio.Files, chat string, layers []map[string]Entry, base []byte, standard func(key string) any) (map[string]Lowered, error) {
 	rs, err := book{f}.all()
 	if err != nil {
 		return nil, err
@@ -53,7 +54,7 @@ func BeforeAgents(f sio.Files, chat string, layers []map[string]Entry, base []by
 			said[at] = r.Value
 			continue
 		} else if !known {
-			last[at] = Lowered{r.Was, r.By, r.No}
+			last[at] = Lowered{r.Was, r.By, r.In, r.No}
 		}
 		delete(said, at)
 	}
@@ -68,10 +69,34 @@ func BeforeAgents(f sio.Files, chat string, layers []map[string]Entry, base []by
 	}
 	persons := map[string]bool{} // what the person set, with nothing before it in a nearer file
 	near := map[string]bool{}
+	was, _ := ParseProject(base)
+	now := map[string]Entry{}
+	if len(layers) > 0 {
+		now = layers[len(layers)-1]
+	}
 	for i, es := range layers {
+		in := ProjectFile
+		if i < len(layers)-1 {
+			in = ChatFile(chat)
+		}
 		for k, e := range es {
-			if IsCheck(k) && e.By == "agent" {
-				take(k, Lowered{e.Was, e.By, 0})
+			switch {
+			case !IsCheck(k):
+				continue
+			case e.By == "agent":
+				take(k, Lowered{e.Was, e.By, in, 0})
+			case in != ProjectFile && e.By == "": // a chat has no branch to compare with: the project's value stands before it
+				l := Lowered{standard(k), byHand, in, 0}
+				if p, set := now[k]; set {
+					l.Was = p.Value
+				}
+				take(k, l)
+			}
+			if l, open := last[spot{in, k}]; open && l.By == byHand { // somebody wrote another value into the person's entry
+				continue
+			}
+			if b, stood := was[k]; in == ProjectFile && stood && e.At != "" && b.At == e.At && !same(b, e) {
+				continue
 			}
 			yes, set := said[spot{ProjectFile, k}]
 			set = set && i == len(layers)-1 && fmt.Sprint(plain(yes)) == fmt.Sprint(plain(e.Value))
@@ -81,23 +106,21 @@ func BeforeAgents(f sio.Files, chat string, layers []map[string]Entry, base []by
 			near[k] = true
 		}
 	}
-	if base != nil && len(layers) > 0 {
-		was, _ := ParseProject(base)
-		now := layers[len(layers)-1]
+	if base != nil {
 		keys := maps.Clone(was)
 		maps.Copy(keys, now)
 		for k := range keys {
 			b, stood := was[k]
 			n, stands := now[k]
-			if !IsCheck(k) || stood && stands && fmt.Sprint(plain(b.Value)) == fmt.Sprint(plain(n.Value)) {
+			if !IsCheck(k) || stood && stands && same(b, n) {
 				continue
 			}
-			l := Lowered{By: byHand}
-			if l.Was = b.Value; b.By == "agent" {
+			l := Lowered{b.Value, byHand, ProjectFile, 0}
+			if b.By == "agent" {
 				l.Was = b.Was
 			}
-			if _, told := out[k]; told && l.Was == nil { // the default says less than the change itself
-				continue
+			if l.Was == nil {
+				l.Was = standard(k)
 			}
 			take(k, l)
 		}
@@ -109,6 +132,9 @@ func BeforeAgents(f sio.Files, chat string, layers []map[string]Entry, base []by
 	}
 	return out, nil
 }
+
+// same says whether two entries have one value.
+func same(a, b Entry) bool { return fmt.Sprint(plain(a.Value)) == fmt.Sprint(plain(b.Value)) }
 
 // IsCheck says whether the key is a setting of a check.
 func IsCheck(key string) bool { return strings.HasPrefix(key, "rule.") }
