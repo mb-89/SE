@@ -1,0 +1,13 @@
+{
+  "title": "Vision of the bike light",
+  "vision": "Nobody rides without a light in the dark. The rider thinks of the light once: on the day it goes on the bike.",
+  "goals": [
+    "The light is on when it is dark.",
+    "The rider has no work with it."
+  ],
+  "conflict": "The first goal wins: the light burns too long rather than too short.",
+  "the_bet": {
+    "belief": "A light that is always on the bike beats a brighter one.",
+    "wrong_if": "Riders do not charge it."
+  }
+}

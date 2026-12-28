@@ -1,0 +1,11 @@
+[
+  {"fault": "a bet that nothing can prove wrong",
+   "patch": [{"op": "remove", "path": "/the_bet/wrong_if"}],
+   "errors": [{"path": "/the_bet/wrong_if", "rule": "doc-103", "says": ""}]},
+  {"fault": "no goal that wins",
+   "patch": [{"op": "remove", "path": "/conflict"}],
+   "errors": [{"path": "/conflict", "rule": "doc-103", "says": ""}]},
+  {"fault": "a placeholder that is still there",
+   "patch": [{"op": "replace", "path": "/vision", "value": "<what is different>"}],
+   "errors": [{"path": "/vision", "rule": "doc-101", "says": ""}]}
+]
