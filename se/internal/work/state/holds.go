@@ -979,12 +979,13 @@ var beginsWithID = regexp.MustCompile(`(?m)^[ \t>#*|+-]*[A-Z]+[0-9]+\b`)
 // asItem gives the text of a file that is one item, with its ID and its short fields in the front matter, as an item in a text has
 // them. Any other text stays.
 func asItem(text string) string {
-	head, body, ok := strings.Cut(strings.TrimPrefix(text, "---\n"), "\n---\n")
+	front, ok := keep.Cut([]byte(text))
+	body := keep.LF(front.Body)
 	var f struct {
 		ID, Type                string
 		Phases, From, Qualities []string
 	}
-	if !ok || !strings.HasPrefix(text, "---\n") || yaml.Unmarshal([]byte(head), &f) != nil || f.Type == "" {
+	if !ok || yaml.Unmarshal([]byte(front.Head), &f) != nil || f.Type == "" {
 		return text
 	}
 	if m := entryID.FindString(f.ID); m == "" || m != f.ID || slices.Contains(itemIDs(body, strings.TrimRight(m, "0123456789")), m) {
