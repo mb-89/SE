@@ -648,3 +648,38 @@ func (o *Service) told(r *msg.Request, done []record) ([]msg.Message, error) {
 	}
 	return out, nil
 }
+
+// Recorded is a change of a setting on record, for a reader beside the owner.
+type Recorded struct {
+	No              int
+	By, Session, In string
+	key             string
+	was, value      any
+}
+
+// Said tells the change in one line, with the way back.
+func (c Recorded) Said() string {
+	who := "somebody changed " + c.key + " past the commands of SE"
+	if c.By == "agent" {
+		who = "an agent in another session changed " + c.key
+	}
+	return fmt.Sprintf("%s, from %v to %v; #%d; undo: se cfg undo %d", who, shownValue(c.was), shownValue(c.value), c.No, c.No)
+}
+
+func shownValue(v any) any {
+	if v == nil {
+		return "the default"
+	}
+	return v
+}
+
+// Since gives the changes on record after the number no, oldest first, and the number of the last one.
+func Since(f sio.Files, no int) (out []Recorded, last int) {
+	rs, _ := book{f}.all()
+	for _, r := range rs {
+		if last = max(last, r.No); r.No > no && r.Void == 0 {
+			out = append(out, Recorded{r.No, r.By, r.Session, r.In, r.Key, r.Was, r.Value})
+		}
+	}
+	return out, last
+}

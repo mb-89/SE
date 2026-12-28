@@ -54,7 +54,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Words: words, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Words: words, Paths: new(sync.Map), Told: new(bridgehead.Told), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -95,6 +95,11 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 						y.Programs = y.Programs.(programs.Real).On(path)
 					}
 					return deskOf(top).Answer(y, ev)
+				},
+				News: func(ev sio.Event) []string {
+					y := x()
+					y.Dir = ev.Cwd
+					return deskOf(top).News(y, ev)
 				}}
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true

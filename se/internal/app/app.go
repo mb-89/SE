@@ -442,6 +442,23 @@ type Desk struct {
 	turn  module.Turn
 	noted atomic.Bool // this daemon wrote the handover for the next start
 	kept  testsel.Kept
+	news  News
+}
+
+// News gives what the agent of the chat does not know yet, for the answer to the event (News.Take).
+func (d *Desk) News(x sio.IO, ev sio.Event) []string {
+	if ev.Kind == "session-end" {
+		d.news.Forget(ev.Chat)
+		return nil
+	}
+	var in struct {
+		Path string `json:"file_path"`
+	}
+	edited := ""
+	if ev.Kind == "post-tool" && json.Unmarshal([]byte(ev.Args), &in) == nil && in.Path != "" {
+		edited, _ = x.Files.Rel(x.Path(in.Path))
+	}
+	return d.news.Take(withCalls(x), ev.Chat, edited)
 }
 
 // deskTurn is how long an event waits for the one before it: longer than the hook of that one, so that a program that

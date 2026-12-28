@@ -108,7 +108,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	if !p.project() { // the rules of SE judge no call of a foreign project (C13); an SE project it writes to guards itself
 		if p.Foreign != nil {
 			if v := p.Foreign(a); v != nil && v.Allow {
-				return ad.Answer(sio.Answer{Event: ev.Kind, Context: v.Reason})
+				return ad.Answer(sio.Answer{Event: ev.Kind, Context: p.Told.Short(ev.Chat, v.Reason)})
 			} else if v != nil {
 				return ad.Answer(refusal(ev, v))
 			}
@@ -123,7 +123,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	case !v.Allow:
 		return ad.Answer(refusal(ev, v))
 	case v.Guard != "" && v.Cause != "": // a sentinel rule at warn (PS3.1): the call passes, the agent learns why
-		out.Context = v.Reason
+		out.Context = p.Told.Short(ev.Chat, v.Reason)
 	}
 	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
 		input, no := chatID(ad, ev, a.Args[0], env)

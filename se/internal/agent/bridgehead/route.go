@@ -58,6 +58,10 @@ type Place struct {
 	// Work does what the elements do at the start and the end of a session, before a compaction and after an edit, and
 	// gives their answer; env is the environment of the event. nil: they do nothing.
 	Work func(ev sio.Event, env map[string]string) sio.Answer
+	// News gives what SE found while no call ran, for the answer to the event; nil: nothing.
+	News func(ev sio.Event) []string
+	// Told keeps which warnings the agent of a session heard; nil: each comes whole. The route sets it from the bridge.
+	Told *Told
 	// Missed counts a call that passed with no verdict; nil: nobody counts. The route sets it from the bridge.
 	Missed func()
 }
@@ -83,6 +87,8 @@ type Bridge struct {
 	Seen func(event, cwd string)
 	// Missed counts the calls that passed with no verdict; nil: nobody counts.
 	Missed *Missed
+	// Told keeps which warnings each session heard; nil: each comes whole.
+	Told *Told
 	// Words hears what is typed in each chat, for the settings that a person changes by word; nil: nobody listens.
 	Words *settings.Words
 	// Paths keeps the PATH of each open session, by its id: only the start of a session brings it, and an edit needs its
@@ -208,8 +214,11 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		return pass()
 	case "PreToolUse": // before the tool runs: afterwards a program of the agent can have written into the record
 		b.Words.Look(m.Session)
+	case "SessionStart": // also after a compaction or a clear: the agent forgot them
+		b.Told.Forget(m.Session)
 	case "SessionEnd":
 		b.Words.Forget(m.Session)
+		b.Told.Forget(m.Session)
 	}
 	if b.Seen != nil && m.Cwd != "" {
 		go b.Seen(m.Hook, m.Cwd)
@@ -257,13 +266,17 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		})
 	}
 	places := []Place{p}
-	if ev, err := (harnessio.Real{}).Event(body); err == nil {
+	ev, noEvent := harnessio.Real{}.Event(body)
+	if noEvent == nil {
 		places = b.places(ev, env, p)
 	}
 	code, out, errs := 0, "", ""
 	for _, q := range places {
-		q.Missed = missed
+		q.Missed, q.Told = missed, b.Told
 		c, o, e := RunAt(body, env, q)
+		if c == 0 && noEvent == nil {
+			o = both(o, news(q, ev))
+		}
 		if code, out, errs = c, both(out, o), e; code == 2 {
 			break // one that refuses is enough
 		}
@@ -274,6 +287,19 @@ func (b Bridge) route(harness string, body []byte, header func(key string) strin
 		}
 	}
 	return httpForm(m.Hook, code, out, errs)
+}
+
+// news gives the answer that takes along what SE found meanwhile, "" for none: at an event whose answer reaches the agent.
+func news(p Place, ev sio.Event) string {
+	if p.News == nil || !p.project() || !slices.Contains([]string{"pre-tool", "post-tool", "prompt", "session-start", "session-end"}, ev.Kind) {
+		return ""
+	}
+	lines := p.News(ev)
+	if len(lines) == 0 {
+		return ""
+	}
+	_, out, _ := harnessio.Real{}.Answer(sio.Answer{Event: ev.Kind, Context: strings.Join(lines, "\n")})
+	return out
 }
 
 // places gives the workspaces that the call ev is of: the SE projects that hold what it works in and what it writes, and p,

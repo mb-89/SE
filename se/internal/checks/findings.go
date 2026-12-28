@@ -503,3 +503,21 @@ func keepAll(x sio.IO, ks []keptFile, whole bool) error {
 	}
 	return nil
 }
+
+// Counts gives the numbers of the open findings as one text, for a look whether something changed. known is false while no check of
+// the whole tree ran.
+func Counts(x sio.IO) (counts string, is bool) {
+	p, err := portOf(x)
+	if p == nil || err != nil {
+		return "", false
+	}
+	v, err := p.Count(FindingsName)
+	if err != nil {
+		return "", false
+	}
+	return fmt.Sprint(v.Counts), known(v)
+}
+
+// ToldElsewhere says whether another place tells the agent of the finding: the looks come with the prompt, and a fault of a command
+// with its answer.
+func ToldElsewhere(f Finding) bool { return f.Rule == lookRule || f.Rule == FailRule }
