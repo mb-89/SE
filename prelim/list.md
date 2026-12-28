@@ -94,11 +94,11 @@ A kitchen timer, walked with SE of `provisional/canvas-4-5` 36f3132c2 from 1.0 t
 By weight:
 
 1. **Repaired on `provisional/newcomer`:** 1.4 refused "Worked: none" of a project with no old system, and said that the line is missing.
-2. **The person does not see a criterion that is not met.** The report said "the problem is agreed: no". The text for the person names the listed fix and the open points, and not this "no". They would bless without knowing it.
-3. **1.1, 1.3 and 1.7 do not say what to write.** Each heading says "what it must say is open" (big idea, bet, goal system, gap claim, why now, scope, business case). An agent can only guess, and SE takes any guess. These are open questions of the person already; this is what they cost.
+2. **Repaired on `provisional/newcomer`: the person did not see a criterion that is not met.** The report said "the problem is agreed: no". The text for the person names the listed fix and the open points, and not this "no". They would bless without knowing it.
+3. **1.1, 1.3 and 1.7 do not say what to write** (now question E2 in `prelim/canvas-questions/1-3.md`). Each heading says "what it must say is open" (big idea, bet, goal system, gap claim, why now, scope, business case). An agent can only guess, and SE takes any guess. These are open questions of the person already; this is what they cost.
 4. **1.5 asks for a line with the name of the project,** such as "timer: ...", and says that its meaning is open. A newcomer does not see that it is what the project does for the need.
-5. **A listed fix shows its place as "s"** for `ch1/scope-and-non-goals/s.md`: a short file name says nothing without its folder.
+5. **Repaired there too: a listed fix showed its place as "s"** for `ch1/scope-and-non-goals/s.md`: a short file name says nothing without its folder.
 6. **Nothing asks to go back to 1.3 when 1.4 finds that the gap is not there.** 1.3 claims a gap, and the search of 1.4 found three tools that nearly fill it.
-7. **1.10 calls steps "out of date" that `se state` calls "unknown",** and tells to end each one. After `se step done 1.5` alone the other four were green.
+7. **Repaired there too: 1.10 called steps "out of date" that `se state` calls "unknown",** and told to end each one. After `se step done 1.5` alone the other four were green.
 
 What went well: each end came after one try but for 1.4; one late change cost one `se step done`; the text for the person at gate 1 was short and clear.
