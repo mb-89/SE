@@ -50,7 +50,7 @@ func shellSmoke() map[string][]string {
 		"test":       {},
 		"trace":      {"R1"},
 		"trust":      {"acme@v1.0.0"},
-		"update":     {},
+		"update":     {"now"}, // it takes no word, so nothing is built here; the walk of story 1 makes an update
 		"version":    {},
 	}
 }
@@ -83,7 +83,7 @@ func toolSmoke() map[string]map[string]any {
 // documents of this test trace to nothing. Nothing changed that rests on something, and the test works on main.
 func refusals() map[string]string {
 	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: ",
-		"fits": "R1 has no open look", "step": "switch to a work branch"}
+		"fits": "R1 has no open look", "step": "switch to a work branch", "update": "se update takes no arguments"}
 }
 
 // dead says that nobody answers.
