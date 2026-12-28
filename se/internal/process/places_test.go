@@ -7,18 +7,18 @@ import (
 	"se/internal/io/files"
 )
 
-func withPlaces(t *testing.T, size, set string) *files.Fake {
+func withPlaces(t *testing.T, set string) *files.Fake {
 	t.Helper()
 	f := files.NewFake(files.Rules{})
-	if err := f.Seed("se.yaml", []byte("project: {}\nprocess:\n  size: "+size+"\n  outputs: "+set+"\n")); err != nil {
+	if err := f.Seed("se.yaml", []byte("project: {}\nprocess:\n  outputs: "+set+"\n")); err != nil {
 		t.Fatal(err)
 	}
 	return f
 }
 
-// Each step of the full process with one place can get another; what reads its output follows, and no definition changes.
+// Each step of the process with one place can get another; what reads its output follows, and no definition changes.
 func TestEveryOutputCanMove(t *testing.T) {
-	before, _ := Installed(Full)
+	before, _ := Installed()
 	moved, set := map[string]string{}, []string{}
 	for _, u := range before.Uses() {
 		if len(u.Owns) == 1 {
@@ -26,7 +26,7 @@ func TestEveryOutputCanMove(t *testing.T) {
 			set = append(set, u.ID+" = "+strings.TrimSuffix(moved[u.Owns[0]], "/"))
 		}
 	}
-	after, fs := InstalledFor(withPlaces(t, Full, strings.Join(set, ", ")), nil)
+	after, fs := InstalledFor(withPlaces(t, strings.Join(set, ", ")), nil)
 	if len(fs) > 0 || len(moved) < 45 {
 		t.Fatalf("%d moved, %v", len(moved), fs)
 	}
@@ -58,7 +58,7 @@ func TestEveryOutputCanMove(t *testing.T) {
 			}
 		}
 	}
-	if again, _ := Installed(Full); again.uses[0].Owns[0] != before.uses[0].Owns[0] || again.uses[1].Holds[0].In != was[1].Holds[0].In {
+	if again, _ := Installed(); again.uses[0].Owns[0] != before.uses[0].Owns[0] || again.uses[1].Holds[0].In != was[1].Holds[0].In {
 		t.Error("the installed process itself changed")
 	}
 }
@@ -109,7 +109,7 @@ func TestAPlaceThatCannotBe(t *testing.T) {
 		"2.1 = docs/":                      "SE keeps its records",
 		"2.1 = docs/decisions/stories.md":  "SE keeps its records",
 	} {
-		f := withPlaces(t, Full, set)
+		f := withPlaces(t, set)
 		m, fs := InstalledFor(f, nil)
 		if len(fs) != 1 || fs[0].Path != "se.yaml" || fs[0].Severity != "warning" || !strings.Contains(fs[0].Cause, want) || fs[0].Remedy == "" {
 			t.Errorf("%s: %+v; want %q", set, fs, want)
@@ -123,7 +123,7 @@ func TestAPlaceThatCannotBe(t *testing.T) {
 			t.Errorf("%s: %d steps, %+v", set, len(steps), found)
 		}
 	}
-	m, fs := InstalledFor(withPlaces(t, Full, "2.1 = ../a/, 2.3 = cases/"), nil)
+	m, fs := InstalledFor(withPlaces(t, "2.1 = ../a/, 2.3 = cases/"), nil)
 	for _, u := range m.Uses() {
 		if want := map[string]string{"2.1": "ch2/user-stories/", "2.3": "cases/"}[u.ID]; want != "" && u.Owns[0] != want {
 			t.Errorf("%s stands in %s", u.ID, u.Owns[0])
@@ -141,7 +141,7 @@ func TestAPlaceThatCannotBe(t *testing.T) {
 		" 2.1=docs//user stories/ ":                            "docs/user stories/",
 		"2.1 = ch2/context/, 2.2 = ctx/":                       "ch2/context/", // the old place of another step that moved too
 	} {
-		m, fs := InstalledFor(withPlaces(t, Full, set), nil)
+		m, fs := InstalledFor(withPlaces(t, set), nil)
 		for _, u := range m.Uses() {
 			if u.ID == "2.1" && u.Owns[0] != want {
 				t.Errorf("%s: %s", set, u.Owns[0])
@@ -153,17 +153,9 @@ func TestAPlaceThatCannotBe(t *testing.T) {
 	}
 }
 
-// A step of the other size: SE names the size, not a step with a like name.
-func TestAPlaceForAStepOfTheOtherSize(t *testing.T) {
-	_, fs := InstalledFor(withPlaces(t, Small, "2.1 = stories/"), nil)
-	if len(fs) != 1 || !strings.Contains(fs[0].Cause, "the small process") || !strings.Contains(fs[0].Remedy, "process.size to full") {
-		t.Errorf("%+v", fs)
-	}
-}
-
 // A project with its own process names the places there: the setting moves nothing in it, and SE says so.
 func TestPlacesOfAProjectsOwnProcess(t *testing.T) {
-	f := withPlaces(t, Full, "2.1 = stories/")
+	f := withPlaces(t, "2.1 = stories/")
 	_ = f.Seed("process/a.cue", []byte("package model\nuses: g: #Step & {owns: [\"g/\"]}\n"))
 	steps, fs := ProjectSteps(f, nil)
 	if len(steps) != 1 || len(fs) != 1 || fs[0].Severity != "warning" || !strings.Contains(fs[0].Cause, "its own process") {
@@ -173,7 +165,7 @@ func TestPlacesOfAProjectsOwnProcess(t *testing.T) {
 
 // A heading that the file has not is a warning; a file that is not there yet is for the step to write.
 func TestAHeadingThatIsNotThere(t *testing.T) {
-	f := withPlaces(t, Full, "2.1 = SPEC.md#1. Stories, 2.3 = SPEC.md#2. Use cases")
+	f := withPlaces(t, "2.1 = SPEC.md#1. Stories, 2.3 = SPEC.md#2. Use cases")
 	if fs := PlaceFaults(f, nil); len(fs) > 0 {
 		t.Errorf("with no file: %+v", fs)
 	}

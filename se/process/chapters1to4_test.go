@@ -137,7 +137,7 @@ var named = regexp.MustCompile(`^(?:Step )?(\d+\.\d+)(?: ([^:]+))?(?:$|: )`)
 // Each step of chapters 1 to 3 says how it is done, as those of chapters 4 to 7 do; the kickoff has its goals alone. A step
 // that a line names is there, under that name.
 func TestChapters1to3SayHow(t *testing.T) {
-	m, fds := process.Installed(process.Full) // with what each output must hold
+	m, fds := process.Installed() // with what each output must hold
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}

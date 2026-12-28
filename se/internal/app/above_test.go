@@ -53,7 +53,7 @@ func aboveWorld(t *testing.T, without ...string) (x sio.IO, projects map[string]
 // An act in a folder above projects names the way into them in one line and does nothing, for the guard of a project does not
 // see a call from there: also when a word of it is the name of a project, and when there is only one.
 func TestAnActAboveProjects(t *testing.T) {
-	for _, args := range [][]string{{"note", "a gap"}, {"cfg", "set", "process.size", "full"}, {"check", "chk-035"}, {"raid", "add", "issue", "ant/x"},
+	for _, args := range [][]string{{"note", "a gap"}, {"cfg", "set", "process.outputs", "2.1 = a/"}, {"check", "chk-035"}, {"raid", "add", "issue", "ant/x"},
 		{"config", "set", "guard.git.force-push", "off", "--project", "--reason", "ant"}, {"config", "set", "guard.x", "off", "--reason", "ant/x"}} {
 		for _, without := range [][]string{nil, {"bee", "cat"}} {
 			x, projects, opened := aboveWorld(t, without...)
@@ -84,7 +84,7 @@ func TestNextAboveProjectsNamesTheFlow(t *testing.T) {
 // What needs no project, and what takes a path from this folder, works where it stands, as a word that is no command does.
 func TestWhatNeedsNoProjectAsksNothing(t *testing.T) {
 	x, _, opened := aboveWorld(t)
-	for _, args := range [][]string{{"cfg", "get", "process.size"}, {"id", "REQ"}, {"mode"}, {"version"}, {"help"}, {"nxt"}, {"next", "--help"},
+	for _, args := range [][]string{{"cfg", "get", "process.outputs"}, {"id", "REQ"}, {"mode"}, {"version"}, {"help"}, {"nxt"}, {"next", "--help"},
 		{"doc", "get", "ant/a.md"}, {"doc", "create", "pugh", "ant/docs.md"}, {"test", "ant/a_test.go"}} {
 		if _, _, errs := run(x, "", args...); len(opened()) != 0 || strings.Contains(errs, "this folder has the projects") {
 			t.Errorf("se %v is not as in any folder: %q", args, errs)

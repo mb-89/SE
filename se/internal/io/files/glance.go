@@ -15,13 +15,25 @@ type glance struct {
 	mu    sync.Mutex
 	paths map[string]string
 	tops  map[string][2]bool
+	links func(p string) bool   // whether p itself is a link
+	whole func(p string) string // realPath
 }
 
 // Glance gives r for one short look, such as the check of one tool call: it asks the disk once for each path and each folder, and
 // takes them as they were then.
 func (r Real) Glance() sio.Files {
-	r.seen = &glance{paths: map[string]string{}, tops: map[string][2]bool{}}
+	r.seen = newGlance(isLink, realPath)
 	return r
+}
+
+// newGlance gives an empty glance at the disk that links and whole ask.
+func newGlance(links func(string) bool, whole func(string) string) *glance {
+	return &glance{paths: map[string]string{}, tops: map[string][2]bool{}, links: links, whole: whole}
+}
+
+func isLink(p string) bool {
+	fi, err := os.Lstat(p)
+	return err == nil && fi.Mode()&os.ModeSymlink != 0
 }
 
 // real is realPath.
@@ -44,11 +56,11 @@ func (g *glance) real(p string) string {
 func (g *glance) look(p string) string {
 	up := filepath.Dir(p)
 	if runtime.GOOS == "windows" || up == p || !filepath.IsAbs(p) {
-		return realPath(p)
+		return g.whole(p)
 	}
 	at := filepath.Join(g.real(up), filepath.Base(p))
-	if fi, err := os.Lstat(at); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-		return realPath(at)
+	if g.links(at) {
+		return g.whole(at)
 	}
 	return at // a plain file or folder, or none yet
 }

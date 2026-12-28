@@ -1,10 +1,10 @@
-// Chapter 4, Candidates: the steps to the fourth gate (the board, PS1.3). Steps 4.1 to 4.4 carry the board's
-// step models, row by row. Gate preparation 4.5 and gate 4 come with the gate steps (PS5.1).
+// Chapter 4, Candidates: the steps to the fourth gate.
+// Gate preparation 4.5 and gate 4 come with the gate steps (PS5.1).
 package model
 
 uses: [=~"^4\\."]: tags: "chapter-4": true
 
-// What the gate of the chapter passes on, line by line from the board. Gate preparation and the gate ask for each.
+// What the gate of the chapter passes on, line by line. Gate preparation and the gate ask for each.
 passes: "4": [
 	"every step above has its outputs",
 	"each function serves a requirement or enables another function, each F requirement has a function, and no function names a technology",

@@ -12,27 +12,21 @@ import (
 	"se/internal/work/state"
 )
 
-func usesOfSize(t *testing.T, size string) []Use {
+func installedUses(t *testing.T) []Use {
 	t.Helper()
-	m, fs := Installed(size)
+	m, fs := Installed()
 	if len(fs) > 0 {
-		t.Fatalf("the %s process gives findings: %v", size, fs)
+		t.Fatalf("the installed process gives findings: %v", fs)
 	}
 	return m.Uses()
 }
 
-// The small process keeps the chain with five steps; the full one ends each chapter with its preparation and gate.
-func TestSizes(t *testing.T) {
-	var ids []string
-	for _, u := range usesOfSize(t, Small) {
-		ids = append(ids, u.ID)
-	}
-	if want := []string{"need", "shape", "red", "build", "acceptance"}; !slices.Equal(ids, want) {
-		t.Errorf("small: %v, want %v", ids, want)
-	}
-	ids = nil
-	for _, u := range usesOfSize(t, Full) {
-		ids = append(ids, u.ID)
+// Each chapter ends with its preparation and its gate. A project with no process of its own walks them all, whatever its
+// se.yaml says, and a checkpoint of a step that SE had before is no strange one.
+func TestEveryProjectWalksTheChapters(t *testing.T) {
+	var ids, known []string
+	for _, u := range installedUses(t) {
+		ids, known = append(ids, u.ID), append(append(known, u.ID), u.RenamedFrom...)
 	}
 	for i := 1; i <= 7; i++ {
 		gate := slices.Index(ids, "gate-"+string(rune('0'+i)))
@@ -41,36 +35,16 @@ func TestSizes(t *testing.T) {
 			t.Errorf("gate-%d does not close its chapter: %v", i, ids)
 		}
 	}
-}
-
-func TestSizeOf(t *testing.T) {
-	for text, want := range map[string]string{"": Small, "process:\n  size: full\n": Full, "process:\n  size: small\n": Small} {
-		f := files.NewFake(files.Rules{})
-		_ = f.Seed("se.yaml", []byte(text))
-		if got := SizeOf(f, nil); got != want {
-			t.Errorf("%q: %s, want %s", text, got, want)
+	for _, id := range []string{"kickoff", "need", "shape", "red", "build", "acceptance", "6.1"} {
+		if !slices.Contains(known, id) {
+			t.Errorf("the step %s of an old checkpoint is strange", id)
 		}
 	}
-}
-
-// A project that changes its size keeps its history: each size knows the steps of the other and of the old process.
-func TestSizesKnowEachOther(t *testing.T) {
-	for _, size := range []string{Small, Full} {
-		other := Full
-		if size == Full {
-			other = Small
-		}
-		known := map[string]bool{}
-		for _, u := range usesOfSize(t, size) {
-			known[u.ID] = true
-			for _, r := range u.RenamedFrom {
-				known[r] = true
-			}
-		}
-		for _, u := range usesOfSize(t, other) {
-			if !known[u.ID] {
-				t.Errorf("%s does not know %s of %s", size, u.ID, other)
-			}
+	for _, text := range []string{"", "project: {}\n", "project: {}\nprocess:\n  size: small\n"} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("se.yaml", []byte(text))
+		if steps, _ := ProjectSteps(f, nil); len(steps) != len(ids) || steps[0].ID != "1.0" {
+			t.Errorf("%q: %d steps; want all %d", text, len(steps), len(ids))
 		}
 	}
 }
@@ -86,57 +60,53 @@ func write(f *files.Fake, holds []msg.Hold, text func(h msg.Hold) string) {
 	}
 }
 
-// No step of either size is done with "{}", "x" or a filler, and each finding names the place and what is missing.
+// No step is done with "{}", "x" or a filler, and each finding names the place and what is missing.
 func TestNoStepPassesOnNothing(t *testing.T) {
-	for _, size := range []string{Small, Full} {
-		for _, u := range usesOfSize(t, size) {
-			if len(u.Holds) == 0 {
-				t.Errorf("%s %s names nothing that its output must hold", size, u.ID)
-				continue
+	for _, u := range installedUses(t) {
+		if len(u.Holds) == 0 {
+			t.Errorf("%s names nothing that its output must hold", u.ID)
+			continue
+		}
+		for _, h := range u.Holds {
+			if !slices.ContainsFunc(u.Owns, func(o string) bool { return h.In == o }) {
+				t.Errorf("%s: its output %s is none of its owned paths %v", u.ID, h.In, u.Owns)
 			}
-			for _, h := range u.Holds {
-				if !slices.ContainsFunc(u.Owns, func(o string) bool { return h.In == o }) {
-					t.Errorf("%s: its output %s is none of its owned paths %v", u.ID, h.In, u.Owns)
-				}
+		}
+		for _, junk := range []string{"", "{}", "x", "[]", "TODO", "# TODO\n\ntbd\n", "x x x x", "null", "...", "R1: x\nF1: x\nV1: x"} {
+			f := files.NewFake(files.Rules{})
+			write(f, u.Holds, func(msg.Hold) string { return junk })
+			// the items that the output must name are there: only the output is empty
+			missing, err := state.Missing(u.Holds, f)
+			if err != nil {
+				t.Fatal(err)
 			}
-			for _, junk := range []string{"", "{}", "x", "[]", "TODO", "# TODO\n\ntbd\n", "x x x x", "null", "...", "R1: x\nF1: x\nV1: x"} {
-				f := files.NewFake(files.Rules{})
-				write(f, u.Holds, func(msg.Hold) string { return junk })
-				// the items that the output must name are there: only the output is empty
-				missing, err := state.Missing(u.Holds, f)
-				if err != nil {
-					t.Fatal(err)
-				}
-				if len(missing) == 0 {
-					t.Errorf("%s %s passes on %q", size, u.ID, junk)
-				}
-				for _, m := range missing {
-					if !strings.Contains(m, "ch") && !strings.Contains(m, "docs/") && !strings.Contains(m, "src/") && !strings.Contains(m, "tests/") {
-						t.Errorf("%s on %q: %q names no place", u.ID, junk, m)
-					}
+			if len(missing) == 0 {
+				t.Errorf("%s passes on %q", u.ID, junk)
+			}
+			for _, m := range missing {
+				if !strings.Contains(m, "ch") && !strings.Contains(m, "docs/") && !strings.Contains(m, "src/") && !strings.Contains(m, "tests/") {
+					t.Errorf("%s on %q: %q names no place", u.ID, junk, m)
 				}
 			}
 		}
 	}
 }
 
-// Every step of both sizes can be done: an output that says what the step asks for has no finding.
+// Every step can be done: an output that says what the step asks for has no finding.
 func TestEveryStepCanBeDone(t *testing.T) {
-	for _, size := range []string{Small, Full} {
-		f := files.NewFake(files.Rules{})
-		for _, u := range usesOfSize(t, size) {
-			write(f, u.Holds, outputs.Text)
-			missing, err := state.Missing(u.Holds, f)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(missing) > 0 {
-				t.Errorf("%s %s: %v", size, u.ID, missing)
-			}
-			want, command, _ := state.TestCommand(u.Holds, f)
-			if want != "" && command != "make test" {
-				t.Errorf("%s runs %q, want the command of its hold", u.ID, command)
-			}
+	f := files.NewFake(files.Rules{})
+	for _, u := range installedUses(t) {
+		write(f, u.Holds, outputs.Text)
+		missing, err := state.Missing(u.Holds, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(missing) > 0 {
+			t.Errorf("%s: %v", u.ID, missing)
+		}
+		want, command, _ := state.TestCommand(u.Holds, f)
+		if want != "" && command != "make test" {
+			t.Errorf("%s runs %q, want the command of its hold", u.ID, command)
 		}
 	}
 }
@@ -172,7 +142,7 @@ uses: [string]: tags: "chapter-1": true
 // serves: F61.h
 // An agent folds or removes nothing of a chapter by itself: the note of the gate preparation tells it to ask the person first.
 func TestThePreparationAsksBeforeItRemoves(t *testing.T) {
-	r, _ := InstalledGuidance(Full)
+	r, _ := InstalledGuidance()
 	u, ok := r.Use("3.5")
 	if !ok || len(u.Notes) != 1 || !strings.Contains(u.Notes[0].Text, "Ask the person before you fold or remove something, and wait for their yes.") {
 		t.Errorf("the notes of 3.5: %+v", u.Notes)
@@ -181,7 +151,7 @@ func TestThePreparationAsksBeforeItRemoves(t *testing.T) {
 
 // F61.b: the reviewer's brief holds the chapter and the method, and nothing else.
 func TestBriefHoldsOnlyTheChapter(t *testing.T) {
-	r, fs := InstalledGuidance(Full)
+	r, fs := InstalledGuidance()
 	if len(fs) > 0 {
 		t.Fatalf("findings: %v", fs)
 	}
@@ -235,7 +205,7 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 // one. The words are those of the installed process.
 func TestTheLastLookAsksForEachQuality(t *testing.T) {
 	var holds []msg.Hold
-	for _, u := range usesOfSize(t, Full) {
+	for _, u := range installedUses(t) {
 		if u.ID == "7.3" {
 			holds = u.Holds
 		}

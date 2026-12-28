@@ -1,13 +1,17 @@
-// The small process: the smallest set of steps that keeps the chain. Who needs what and why, how we will know that it
-// works, the shape, the parts, the tests red first, the build, the acceptance. It is the process of a new project, for
-// a tool of one evening: three short documents. The setting process.size takes a project to the full process.
-package model
+// Package ownsteps holds a process of a project's own with five steps, from the need to the acceptance, for tests of what the end of
+// a step checks: the parts of an output, items and their trace, tests that must be red and then green, results.
+package ownsteps
+
+// Path is the place of the process in a project (ST1.9).
+const Path = "process/steps.cue"
+
+// CUE is the process.
+const CUE = `package model
 
 uses: {
 	need: #Step & {
 		name:         "Need and checks"
 		owns:         ["docs/need.md"]
-		renamed_from: ["kickoff"]
 		holds: [{
 			in: "docs/need.md"
 			sections: [
@@ -68,3 +72,4 @@ uses: {
 		}]
 	}
 }
+`

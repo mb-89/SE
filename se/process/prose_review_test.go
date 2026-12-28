@@ -82,7 +82,7 @@ func TestReadsRequired(t *testing.T) {
 
 // F32: the full process runs the review at the end of the implementation, before the gate preparation of chapter 7.
 func TestChapter7HasProseReview(t *testing.T) {
-	m, fds := process.Installed(process.Full)
+	m, fds := process.Installed()
 	if len(fds) != 0 {
 		t.Fatalf("findings: %v", fds)
 	}

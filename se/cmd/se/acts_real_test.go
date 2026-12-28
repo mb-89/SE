@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,8 +15,9 @@ import (
 
 // SE_REAL=1: the daemon, the hooks of Git and a session together. The first call of a session brings the hooks into the project. An
 // agent's push of the release branch is then stopped where Git does it, from a script that no line shows; so is one of main; the rule at warn lets a
-// commit on main through and tells why; the project's setting switches the stop off; the person's own terminal is not asked; and without the
-// daemon the hook finds one again.
+// commit on main through and tells why; the project's setting makes that rule stop and switches it off; the rule of the release branch,
+// weaker by hand with no yes of the person, still stops; the person's own terminal is not asked; and without the daemon the hook finds
+// one again.
 func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	r := newFaultRig(t)
 	home := filepath.Join(filepath.Dir(r.se), "home")
@@ -23,7 +25,13 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Link(r.se, filepath.Join(bin, filepath.Base(r.se))); err != nil {
+	b, err := os.ReadFile(r.se)
+	fi, no := os.Stat(r.se)
+	if err = errors.Join(err, no); err != nil {
+		t.Fatal(err)
+	}
+	installed := filepath.Join(bin, filepath.Base(r.se)) // the same build to SE: its size and its time say so
+	if err := errors.Join(os.WriteFile(installed, b, 0o700), os.Chtimes(installed, fi.ModTime(), fi.ModTime())); err != nil {
 		t.Fatal(err)
 	}
 	far := filepath.Join(filepath.Dir(r.se), "far.git")
@@ -66,11 +74,23 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "sh .git/x.sh"); ok {
 		t.Errorf("after the daemon ended: the push worked: %s", out)
 	}
-	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\ncomponents:\n  se:\n    config:\n      process:\n        guard.git.push-release: {value: \"off\", why: a test}\n"), 0o600); err != nil {
-		t.Fatal(err)
+	set := func(rules string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\ncomponents:\n  se:\n    config:\n      process:\n"+rules), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
-	if out, ok := sh("1", "sh .git/x.sh"); !ok {
-		t.Errorf("the rule is off: %s", out)
+	const onMain = "git checkout -q main && git commit -q --allow-empty -m y"
+	set("        guard.git.dev-branch: {value: block, why: a test}\n")
+	if out, ok := sh("1", onMain); ok || !strings.Contains(out, "git.dev-branch") {
+		t.Errorf("a commit on main, and the rule stops it: it worked: %v: %s", ok, out)
+	}
+	set("        guard.git.dev-branch: {value: \"off\", why: a test}\n        guard.git.push-release: {value: \"off\", why: a test}\n")
+	if out, ok := sh("1", onMain+" && git checkout -q work"); !ok || strings.Contains(out, "git.dev-branch") {
+		t.Errorf("a commit on main, and the rule is off: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "sh .git/x.sh"); ok || !strings.Contains(out, "se: git.push-release: ") {
+		t.Errorf("the rule of the release branch is weaker by hand, and nobody said yes: the push worked: %v: %s", ok, out)
 	}
 }
 

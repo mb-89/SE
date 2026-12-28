@@ -78,7 +78,7 @@ func TestWritesTheDefaultSteps(t *testing.T) {
 // C4: Writes within the invariant: every step of the installed process and every gate carries its definition
 // and no state.
 func TestWritesWithinTheInvariantSteps(t *testing.T) {
-	r, fs := InstalledGuidance(Full)
+	r, fs := InstalledGuidance()
 	if len(fs) > 0 {
 		t.Fatal(fs)
 	}

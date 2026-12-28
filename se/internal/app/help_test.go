@@ -65,8 +65,7 @@ func TestHelpAnswersInTheShell(t *testing.T) {
 		"zebra":                "no help entry for",
 		"N01":                  "status bar (term)", // as the status bar writes a count
 		"W??":                  "status bar (term)",
-		"shape":                "shape step (term)",
-		"red step":             "the tests, before the code",
+		"step":                 "A step is one part of the process",
 		"uninstall":            "RUNME setup remove",
 	} {
 		if code, out, errs := run(x, "", append([]string{"help"}, strings.Fields(q)...)...); code != 0 || !strings.Contains(out, want) || errs != "" && !strings.HasPrefix(errs, "se: progress: help") { // a busy machine takes over a second

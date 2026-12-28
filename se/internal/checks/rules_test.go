@@ -16,6 +16,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/ownsteps"
 )
 
 // ruleWorld is an SE project with the files, committed.
@@ -146,11 +147,12 @@ func TestNoItemNoTrace(t *testing.T) {
 	}
 }
 
-// chk-028: a requirement of a small project is a line of docs/need.md, and no item of the index. A test that names one in
+// chk-028: a requirement of a project whose own process keeps them in docs/need.md is a line there, and no item of the index. A test that names one in
 // its line serves: is traced; one that names another is not.
 func TestServesNamesARequirementOfTheNeed(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
-		"se.yaml":         "process:\n  size: small\n",
+		"se.yaml":         "project: {}\n",
+		ownsteps.Path:     ownsteps.CUE,
 		"docs/need.md":    "# Need\n\n- R1: It counts. Check: run it and see 3.\n",
 		"tests/test_a.py": "# serves: R1\n", "tests/test_b.py": "# serves: R9\n",
 	})
