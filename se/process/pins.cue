@@ -257,11 +257,11 @@ pins: {
 		"traces point to what is consumed": "65835ebadf2d"
 		"words and ids": "958951367739"
 	}
+	"6.1": {
+		"interface requirements": "e2d7b726be2c"
+	}
 	"6.3": {
-		"chk-029": "9a777dcf2f38"
-		"iface check": "9c7c6f9a98ca"
-		"iface list": "5e64b5c1c323"
-		"interfaces": "b9788f03389c"
+		"interface requirements": "e2d7b726be2c"
 	}
 	"6.7": {
 		"walking skeleton": "6119de340aa6"

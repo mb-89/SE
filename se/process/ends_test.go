@@ -52,6 +52,12 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 						before, _, _ := strings.Cut(n.Says, ": (") // what comes before a list of the chapter
 						asked = append(asked, n.Name, n.Says, before)
 					}
+					if h.Files != nil {
+						asked = append(asked, h.Files.Says)
+						for _, n := range h.Files.Parts {
+							asked = append(asked, n.Name, n.Says)
+						}
+					}
 					if h.Items != nil {
 						asked = append(asked, h.Items.Says)
 						for _, n := range h.Items.Labels {

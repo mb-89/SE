@@ -173,6 +173,7 @@ package msg
 	sections?: [...#Named]   @go(,type=[]Named)     // the headings, each with what stands below it
 	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
+	files?:    #HoldFiles    @go(,type=*HoldFiles)  // the items that have a file each in this folder: W3.md
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
 	named?:    #HoldNamed    @go(,type=*HoldNamed)  // the items it defines that are known by their names
 	titles?:   [...#HoldTitle] @go(,type=[]HoldTitle) // the items of another output, known by their names, that it names
@@ -202,6 +203,7 @@ package msg
 	table?: bool // in an item known by its name, a table with two columns stands for it
 	one_of?: [...#Text] @go(OneOf,type=[]string) // it has one of these words, or one that begins so
 	none?: bool // "none" is an answer
+	commit?: bool // it names a commit that Git has
 }
 
 #HoldPart: {
@@ -251,10 +253,27 @@ package msg
 	none?: bool // a line "none" says that there is none
 }
 
+// Items with a file each, which go through several outputs one after the other. An item is there when its file is, whatever a text says.
+#HoldFiles: {
+	prefix: =~"^[A-Z]+$" @go(,type=string)
+	says:   #Text        @go(,type=string)
+	parts:  [...#Named]  @go(,type=[]Named) // the headings of each file
+	of?:    #Text        @go(,type=string)  // the folder whose files say which items there are; none: this one
+	after?: #Text        @go(,type=string)  // only the items with a file in this folder are due
+	done?:  #Text        @go(,type=string)  // the folder with the files of the items that are finished
+	one?:   bool                            // beside the finished items only one more is due
+	later?: #Text        @go(,type=string)  // the items in the backlog: the lines "W3: <why>" below the heading after "#"
+	order?: #Text        @go(,type=string)  // the place whose text names the items in their order, below the heading after "#"
+	last?:  #Text        @go(,type=string)  // the items named below the heading after "#" are set aside: due when no other is left
+}
+
 #HoldRef: {
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	from:   #Text        @go(,type=string)
 	also?:  #Text        @go(,type=string) // another output that may name it instead
+	files?: bool // each has a file of its own in the folder from, W3.md
+	below?: #Text        @go(,type=string) // the heading below which it is named
+	later?: #Text        @go(,type=string) // the heading below which a line "W3: <why>" puts it into the backlog instead
 }
 
 #Trace: {

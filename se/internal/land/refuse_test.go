@@ -308,6 +308,9 @@ func TestPushRunsTheTestCommandOfTheProcess(t *testing.T) {
 	if a := push("src/a.txt", "the code\n"); a.Kind != cli.Refusal || runs != 1 || !strings.Contains(a.Note.Cause, "make check ended with exit 1") {
 		t.Errorf("a red command: %+v, %d runs", a, runs)
 	}
+	if a := push("ch7/build/run.md", "Test command: make built\n"); a.Kind != cli.Refusal || runs != 1 || !strings.Contains(a.Note.Cause, "make built ended with exit 1") {
+		t.Errorf("the build names its own command: %+v, %d runs", a, runs)
+	}
 }
 
 // A failed test of the release suite gives no question, no push and no tag.

@@ -207,7 +207,8 @@ func askHere(x sio.IO, s state.Step, t cli.Term) *cli.Answer {
 		a := cli.Fail(errid.VcGit, "cannot read the remotes ("+err.Error()+")", "se "+s.ID+" again")
 		return &a
 	}
-	if s.Gate || len(asks) == 0 || wstate.NoIssue(x.Files, remotes) == "" {
+	if s.Gate || len(asks) == 0 || wstate.OneByOne(s.Holds) || // the packages go on while one waits for an answer, and the agent tells them
+		wstate.NoIssue(x.Files, remotes) == "" {
 		return nil
 	}
 	if !ownTerminal(x, t) {

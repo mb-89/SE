@@ -181,7 +181,21 @@ func (m *Model) place(set string) (out []msg.Finding) {
 			h.In, h.Command = put(h.In), put(h.Command)
 			h.Names = slices.Clone(h.Names)
 			for k := range h.Names {
-				h.Names[k].From, h.Names[k].Also = put(h.Names[k].From), put(h.Names[k].Also)
+				n := &h.Names[k]
+				n.From, n.Also = put(n.From), put(n.Also)
+			}
+			if h.Files != nil {
+				i := *h.Files
+				at := func(p string) string { // a place below a heading moves with its file
+					file, heading, ok := strings.Cut(p, "#")
+					if ok {
+						return put(file) + "#" + heading
+					}
+					return put(p)
+				}
+				i.Of, i.After, i.Done, i.Later, i.Last = at(i.Of), at(i.After), at(i.Done), at(i.Later), at(i.Last)
+				i.Order = at(i.Order)
+				h.Files = &i
 			}
 			h.Titles = slices.Clone(h.Titles)
 			for k := range h.Titles {
