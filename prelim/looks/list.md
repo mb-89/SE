@@ -1,6 +1,6 @@
 # The places to look at again
 
-State: commit d84a604b9 (provisional/home-items). 189 places, not 215: the check gives this number at this commit. A 124, B 32, C 28, D 5. Nothing is closed. The branch moved one commit on (4af29575d) while this was written; that commit was not looked at.
+State: commit d84a604b9 (provisional/home-items). 189 places, not 215: the check gives this number at this commit. A 119, B 35, C 30, D 5. Nothing is closed. The branch moved one commit on (4af29575d) while this was written; that commit was not looked at.
 
 A: only wording. B: only an agent's sentence, or missing. C: a word of the person on record. D: cannot tell. "Later" is the wording of agents, "person" the wording that stands now.
 
@@ -45,11 +45,12 @@ The reason says how much was read. Where it names a cause, causes.md has it for 
 - Cause: pages about code that is gone
 - Reason: The plan line asks for a worktree that SE makes ready. The code was taken out in 540ef0079, 22 December, for nothing called it. C1.a asks for a fresh worker and names no worktree, so I cannot tell whether the line still has a purpose.
 
-## 7. A: ch6/i2/packages.md:77 (SH1.1)
+## 7. B: ch6/i2/packages.md:77 (SH1.1)
 
 - Requirement: Q3.a
 - Differs: later, by agents: "Machine: nothing outside SE's own installation, its own state, cache and temporary folders, and the project's repository."; person: "Machine: nothing outside SE's own installation and the project's repository."
-- Reason: Only punctuation, order or small words differ; the text at the place fits both. Only the plan line was read, not the code behind it.
+- Cause: SE writes outside the project
+- Reason: The later text allows "its own state, cache and temporary folders"; the person's text allows only the installation and the project. The whole texts of the two dates were compared; until 28 December, 17:00, this place stood in group A. Only the plan line was read, not the code behind it.
 
 ## 8. C: ch6/i2/packages.md:114 (IS1.1)
 
@@ -108,11 +109,12 @@ The reason says how much was read. Where it names a cause, causes.md has it for 
 - Differs: later, by agents: "without doubt, SE shall correct it and go on. SE shall also report the correction with its next"; person: "without doubt, SE shall correct it, go on, and report the correction with its next"
 - Reason: Only punctuation, order or small words differ; the text at the place fits both. The main code behind the line was read in part.
 
-## 17. A: ch6/i2/packages.md:219 (RG1.7)
+## 17. B: ch6/i2/packages.md:219 (RG1.7)
 
 - Requirement: Q3.a
 - Differs: later, by agents: "Machine: nothing outside SE's own installation, its own state, cache and temporary folders, and the project's repository."; person: "Machine: nothing outside SE's own installation and the project's repository."
-- Reason: Only punctuation, order or small words differ; the text at the place fits both. Of the code behind the line only the head comments were read.
+- Cause: SE writes outside the project
+- Reason: The later text allows "its own state, cache and temporary folders"; the person's text allows only the installation and the project. The whole texts of the two dates were compared; until 28 December, 17:00, this place stood in group A. Of the code behind the line only the head comments were read.
 
 ## 18. A: ch6/i2/packages.md:238 (IT1.1)
 
@@ -931,11 +933,12 @@ The reason says how much was read. Where it names a cause, causes.md has it for 
 - Differs: later, by agents: "shall run a retro: b. Report: the retro makes a retro report page from the logs, notes, field reports and findings since the last retro. There it reports where the time went, which"; person: "shall run a retro: b. Report: as a retro report page, from the logs, notes, field reports and findings since the last retro, the retro reports where the time went, which"
 - Reason: Only punctuation, order or small words differ; the text at the place fits both. The opening of the document (about 70 to 90 lines) was read, not its end and not the code.
 
-## 146. A: raid/A14.md:11 (A14)
+## 146. C: raid/A14.md:11 (A14)
 
 - Requirement: F11
 - Differs: later, by agents: "command, cfg get and cfg set, changes a setting at once for this chat (a session override). The person types it in the chat, or an agent the person asked does. A project setting is changed on the cockpit's settings view or in the shell (se cfg set --project). A key may be a query in the filter language (IF4.e [...]"; person: "command, cfg get and cfg set, typed in the chat by the person or by an agent the person asked, changes a setting at once for this chat (a session override). A project setting is changed on the cockpit's settings view or in the shell (se cfg set --project). A key may be a query in the filter language (IF4.e);  [...]"
-- Reason: Only punctuation, order or small words differ; the text at the place fits both. The whole entry was read.
+- Cause: agents change settings
+- Reason: The later text lets an agent change settings by itself, provisional since 28 December; the person's text does not. The whole texts of the two dates were compared; until 28 December, 17:00, this place stood in group A. The whole entry was read.
 
 ## 147. D: raid/D1.md:11 (D1)
 
@@ -957,11 +960,12 @@ The reason says how much was read. Where it names a cause, causes.md has it for 
 - Differs: later, by agents: "only where it cannot be derived. Examples of such a value are a decision, a measurement or a"; person: "only where it cannot be derived, such as a decision, a measurement or a"
 - Reason: Only punctuation, order or small words differ; the text at the place fits both. The whole entry was read.
 
-## 150. A: raid/DEC14.md:11 (DEC14)
+## 150. B: raid/DEC14.md:11 (DEC14)
 
 - Requirement: F4
 - Differs: later, by agents: "handover before every compaction or clear. SE also pushes at every gate. c. Resume: when a session starts or resumes after a compaction or a clear, SE reads the state and the last handover. It reports what is done and where the work goes on, on any machine. d. Version: SE records the SE version the project ru [...]"; person: "handover before every compaction or clear, and pushes at every gate. c. Resume: when a session starts or resumes after a compaction or a clear, SE reads the state and the last handover, and reports what is done and where the work goes on, on any machine. d. Version: SE records the SE version the project runs  [...]"
-- Reason: Only punctuation, order or small words differ; the text at the place fits both. The whole entry was read.
+- Cause: a stored copy of the state
+- Reason: The later text allows a stored copy for the status bar; the person's text says "never stored". The whole texts of the two dates were compared; until 28 December, 17:00, this place stood in group A. The whole entry was read.
 
 ## 151. A: raid/DEC14.md:11 (DEC14)
 
@@ -982,11 +986,12 @@ The reason says how much was read. Where it names a cause, causes.md has it for 
 - Differs: later, by agents: "each request name on the hub. The hub lists which module answers"; person: "each request name on the hub, and the hub lists which module answers"
 - Reason: Only punctuation, order or small words differ; the text at the place fits both. The whole entry was read.
 
-## 154. A: raid/DEP3.md:11 (DEP3)
+## 154. C: raid/DEP3.md:11 (DEP3)
 
 - Requirement: F1
 - Differs: later, by agents: "RUNME script installs every missing dependency. It also starts a session with the person's agent. b. Identify: when a session starts, the status bar shows that SE is there and links the help. Where no status bar shows, the agent says it once. c. Later runs: where SE is installed, RUNME skips installed depende [...]"; person: "RUNME script installs every missing dependency and starts a session with the person's agent. b. Identify: when a session starts, SE identifies itself as an SE agent and names where its documentation is. c. Later runs: where SE is installed, RUNME skips installed dependencies without output, installs missing o [...]"
-- Reason: Only punctuation, order or small words differ; the text at the place fits both. The whole entry was read.
+- Cause: how SE says that it is there
+- Reason: The person's text says that SE identifies itself and names its documentation; the later one has the status bar show it. The whole texts of the two dates were compared; until 28 December, 17:00, this place stood in group A. The whole entry was read.
 
 ## 155. A: se/internal/app/followed_test.go:52 (TestANewPreparationAloneKeepsTheBless)
 
