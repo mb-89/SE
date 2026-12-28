@@ -53,7 +53,7 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "git push -q origin HEAD:main"); !ok || !strings.Contains(out, "sentinel rule git.push-dev warns") || !strings.Contains(out, "se push") {
 		t.Errorf("the push of main with no error open: it worked: %v: %s", ok, out)
 	}
-	if out, ok := sh("1", "git commit -q --allow-empty -m more && git push -q origin HEAD~1:main"); ok || !strings.Contains(out, "SE judges only the commit that is checked out") {
+	if out, ok := sh("1", "git commit -q --allow-empty -m more && git commit -q --allow-empty -m last && git push -q origin HEAD~1:main"); ok || !strings.Contains(out, "SE judges only the commit that is checked out") {
 		t.Errorf("the push of another commit into main: it worked: %v: %s", ok, out)
 	}
 	if out, ok := sh("1", "git checkout -q main && git commit -q --allow-empty -m x && git checkout -q work"); !ok || !strings.Contains(out, "sentinel rule git.dev-branch warns") {
