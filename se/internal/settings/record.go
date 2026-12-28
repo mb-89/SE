@@ -23,7 +23,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/resolve"
 )
 
 // UndoName is the request that takes a change of a setting back.
@@ -48,7 +47,6 @@ type record struct {
 	Value   any    `json:"value"`            // the value that the file has since; nil: none
 	Old     string `json:"old,omitempty"`    // the whole entry of the file before, in YAML; "" for none
 	Why     string `json:"why,omitempty"`    //
-	Held    bool   `json:"held,omitempty"`   // a change by hand that makes a wall weaker: it waits for the person, and Was stays in force
 	Own     bool   `json:"own,omitempty"`    // the owner made it here: no change that came by a file
 	Undoes  int    `json:"undoes,omitempty"` //
 	Void    int    `json:"void,omitempty"`   // the number of a change that was not written after all
@@ -65,40 +63,6 @@ type change struct {
 
 // keepable is the largest settings file that a record keeps whole.
 const keepable = 16 << 10
-
-// Walls gives the settings that open a way into the outside world, or to a yes in the name of the person: an agent makes
-// one of them stricter, and only the person makes it weaker. The one list of them is reserved: of cfg set in the
-// manifest of this module.
-func Walls() []string {
-	ms, _ := resolve.Load(resolve.Builtin()) // the built-in manifests load: their tests say so
-	var out []string
-	for _, m := range ms {
-		for _, c := range m.Commands {
-			for _, cond := range c.Reserved {
-				if key := cond["key"]; c.Request == SetName && key != "" {
-					out = append(out, key)
-				}
-			}
-		}
-	}
-	return out
-}
-
-// IsWall says whether only the person makes the setting weaker.
-func (o *Service) IsWall(key string) bool {
-	o.wallsOnce.Do(func() { o.walls = Walls() })
-	return slices.Contains(o.walls, key)
-}
-
-// weaker says whether the change of a wall from the value was to the value now opens it. A wall with no levels has no
-// stricter side: each change counts.
-func weaker(was, now any) bool {
-	a, b := slices.Index(resolve.Levels(), fmt.Sprint(was)), slices.Index(resolve.Levels(), fmt.Sprint(now))
-	if a < 0 || b < 0 {
-		return fmt.Sprint(was) != fmt.Sprint(now)
-	}
-	return b < a
-}
 
 // book is the file of the records.
 type book struct{ files sio.Files }
@@ -287,6 +251,12 @@ func (o *Service) make(r *msg.Request, cs []change, approved bool) ([]record, er
 		}
 		o.look(*at(p))
 	}
+	if l, err := o.layers(now); err == nil { // these have their yes, or need none
+		o.yesMu.Lock()
+		o.settle(&l, rs)
+		o.keep(&l)
+		o.yesMu.Unlock()
+	}
 	return rs, nil
 }
 
@@ -321,6 +291,7 @@ func (o *Service) held(r *msg.Request, was, now []file, cs []change) error {
 		params[p.Key] = p
 	}
 	var rs []record
+	b.held = nil // as the files say it
 	for _, chat := range append([]string{""}, slices.Sorted(maps.Keys(join(a.chats, b.chats)))...) {
 		before := map[string]any{}
 		ss, _ := a.in(chat)
@@ -337,7 +308,10 @@ func (o *Service) held(r *msg.Request, was, now []file, cs []change) error {
 					return err
 				}
 			}
-			others := func(c change) bool { return c.Key == s.Key && (c.back == nil || !ownOnly(rs, *c.back)) }
+			value := o.before(params[s.Key], s) // an undo gives back what was in force before, and no value that waited
+			others := func(c change) bool {
+				return c.Key == s.Key && (c.back == nil || !ownOnly(rs, *c.back) || weaker(c.back.Was, value))
+			}
 			if r.Actor == "agent" && !slices.ContainsFunc(cs, others) && slices.ContainsFunc(cs, func(c change) bool { return c.Key == s.Key }) {
 				continue
 			}
@@ -460,7 +434,6 @@ func (o *Service) notice(files []file) {
 				b, _ := yaml.Marshal(Long(&v, mark{why: "the value before", by: r.By}))
 				r.Old = strings.TrimSpace(string(b))
 			}
-			r.Held = r.By != "person" && o.IsWall(key) && o.opens(files, f, r, was.value)
 			found = append(found, r)
 		}
 		o.look(f)
@@ -469,70 +442,6 @@ func (o *Service) notice(files []file) {
 		slices.SortStableFunc(found, func(a, b record) int { return strings.Compare(a.At, b.At) })
 		_, _ = book{o.Files}.add(found) // with no record, se.yaml and Git still hold the change
 	}
-}
-
-// opens says whether the change r of the file f, whose entry had the value before, makes its wall weaker.
-func (o *Service) opens(files []file, f file, r record, before any) bool {
-	l, err := o.layers(files)
-	if err != nil {
-		return true // nobody can tell
-	}
-	i := slices.IndexFunc(l.params, func(p Param) bool { return p.Key == r.Key })
-	if i < 0 {
-		return false
-	}
-	p := l.params[i]
-	below := o.before(p, &msg.Settings{Value: p.Default(), Source: FromDefault}) // what holds with no entry
-	if f.chat != "" {
-		ss, _ := l.in("")
-		for _, s := range ss {
-			if s.Key == r.Key {
-				below = o.before(p, s)
-			}
-		}
-	}
-	or := func(v any) any {
-		if v == nil {
-			return below
-		}
-		return v
-	}
-	return weaker(or(before), or(r.Value))
-}
-
-// Waiting gives the keys of a settings file at path that a change by hand made weaker, each with the value that stays in force
-// until the person says yes; nil for none. es are the values of the file. Only a wall waits.
-func Waiting(f sio.Files, path string, es map[string]Entry) map[string]Entry {
-	rs, err := book{f}.all()
-	if err != nil {
-		return nil
-	}
-	last := map[string]record{}
-	for _, r := range rs {
-		if r.In == path && r.Void == 0 {
-			last[r.Key] = r
-		}
-	}
-	out := map[string]Entry{}
-	for k, r := range last {
-		if r.Held && fmt.Sprint(r.Value) == fmt.Sprint(plain(es[k].Value)) {
-			out[k] = Entry{Value: r.Was, Why: fmt.Sprintf("change #%d by hand waits for the person", r.No), By: "se", Module: r.Module}
-		}
-	}
-	return out
-}
-
-// Hold puts what Waiting gives into the values es of the file at path, and gives the keys that wait.
-func Hold(f sio.Files, path string, es map[string]Entry) []string {
-	w := Waiting(f, path, es)
-	for k, e := range w {
-		if e.Value == nil {
-			delete(es, k)
-			continue
-		}
-		es[k] = e
-	}
-	return slices.Sorted(maps.Keys(w))
 }
 
 func join2(a map[string]seen, b map[string]Entry) map[string]bool {

@@ -588,3 +588,26 @@ func TestOldPlaceNotRead(t *testing.T) {
 		t.Errorf("read %v; want the default release", v.Value)
 	}
 }
+
+// The readers beside the owner see a wall as it holds: a release branch that a change by hand renamed is still the one that the
+// person agreed to, also when its entry is gone.
+func TestReadKeepsAWallWithNoYes(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	s := NewSchema(schema, Schema{"release.branch": "release"})
+	entry := func(e string) []byte {
+		return []byte("components: {se: {config: {checks: {release.branch: " + e + "}}}}\n")
+	}
+	for _, c := range []struct{ entry, want string }{
+		{"stable", "stable"}, {"{value: other, why: x}", "stable"}, {`{value: other, why: x, by: person, at: "2026-12-28T09:00:00Z"}`, "other"},
+	} {
+		_ = tree.Seed("se.yaml", entry(c.entry))
+		_ = tree.Seed(".se/sessions/walls.json", []byte(`{"":{"release.branch":{"value":"stable"}}}`))
+		if v, err := Read(x, s, "").Get("release.branch"); err != nil || v.Value != c.want {
+			t.Errorf("%s: %v %v; want %s", c.entry, v, err, c.want)
+		}
+	}
+	_ = tree.Seed("se.yaml", []byte("project:\n"))
+	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "stable" {
+		t.Errorf("with no entry: %v", v)
+	}
+}

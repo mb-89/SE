@@ -87,6 +87,7 @@ type Override struct {
 	Value any
 	By    string
 	Why   string
+	At    string
 }
 
 // Entry is one value of se.yaml, with the reason and the setter of its long form.

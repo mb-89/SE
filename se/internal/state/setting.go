@@ -58,6 +58,7 @@ func choices(key string) []string {
 // Layers are the settings layers in force in one chat, read once for a call (C04; the E2 budget of a hook).
 type Layers struct {
 	schema Schema
+	agreed map[string]any // the walls with a value that the person agreed to (settings.Agreed)
 	ls     []layer
 	errs   []error // the layers that were skipped, one error each
 }
@@ -65,7 +66,7 @@ type Layers struct {
 // Read reads the layers in force in the chat: the chat layer beats the project layer (se.yaml) beats the default.
 // A release passes no chat: it reads the project layer and the defaults only (Q9). It writes nothing.
 func Read(x sio.IO, schema Schema, chat string) Layers {
-	in := Layers{schema: schema}
+	in := Layers{schema: schema, agreed: settings.Agreed(x.Files, chat)}
 	if p := settings.ChatFile(chat); p != "" {
 		in.add(read(x, "chat", p))
 	}
@@ -98,11 +99,17 @@ func (s Layers) Get(key string) (Value, error) {
 	for _, l := range s.ls {
 		if text, ok := l.keys[key]; ok {
 			v, err := s.schema.value(key, text, l.whys[key])
+			if yes, ok := s.agreed[key]; ok && err == nil && settings.Opens(yes, settings.Entry{Value: v, By: l.entries[key].By, At: l.entries[key].At, Why: l.entries[key].Why}) {
+				v = settings.AgreedValue(yes)
+			}
 			if err == nil {
 				return Value{v, l.scope}, errors.Join(errs...)
 			}
 			errs = append(errs, fmt.Errorf("%s: %w", l.path, err))
 		}
+	}
+	if yes, ok := s.agreed[key]; ok && settings.Opens(yes, settings.Entry{Value: def}) { // its entry is gone
+		return Value{settings.AgreedValue(yes), "project"}, errors.Join(errs...)
 	}
 	return Value{def, "default"}, errors.Join(errs...)
 }
@@ -208,6 +215,7 @@ func (s Schema) closest(name string) []string {
 type layer struct {
 	scope, path string
 	keys, whys  map[string]string
+	entries     map[string]settings.Entry
 	data        []byte
 }
 
@@ -237,12 +245,7 @@ func read(x sio.IO, scope, p string) (layer, error) {
 			delete(keys, k)
 		}
 	}
-	for k, e := range settings.Waiting(x.Files, p, entries) { // a wall that a change by hand made weaker
-		if delete(keys, k); e.Value != nil {
-			keys[k] = text(e.Value)
-			l.whys[k] = e.Why
-		}
-	}
+	l.entries = entries
 	l.keys = keys
 	return l, nil
 }

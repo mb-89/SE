@@ -497,49 +497,148 @@ func TestUndoAtTheWrongPlace(t *testing.T) {
 	}
 }
 
-// W16: a wall that a change by hand makes weaker stays as it was, in the project and in a chat, until the person says yes. The
-// finding says so. A stricter value, and any other setting, applies at once.
-func TestAWallByHandWaits(t *testing.T) {
-	x, person, _ := wallAt(t, "block")
-	edit := func(p, text string) {
+// waits gives a project whose wall the person set to block, and what the tests of a change by hand need.
+func waits(t *testing.T) (x *harness, edit func(p, text string), holds func(what, chat, want string, findings int)) {
+	t.Helper()
+	x, _, _ = wallAt(t, "block")
+	edit = func(p, text string) {
 		t.Helper()
-		x.put(t, p, text)
+		if text == "" {
+			x.tree.Delete(p)
+		} else {
+			x.put(t, p, text)
+		}
 		if err := x.s.Follow(); err != nil {
 			t.Fatal(err)
 		}
 	}
-	waits := func(what, chat, want string) {
+	holds = func(what, chat, want string, findings int) {
 		t.Helper()
 		if v := x.inForce(t, chat, wall); v != want {
 			t.Errorf("%s: in force is %v; want %s", what, v, want)
 		}
-		found := x.h.Read(FindingsName).Messages
-		if len(found) != 1 || !strings.Contains(found[0].(*msg.Finding).Cause, "by hand, which opens a way into the outside world") {
-			t.Errorf("%s: %+v; want the finding", what, found)
+		n := 0
+		for _, m := range x.h.Read(FindingsName).Messages {
+			if strings.Contains(m.(*msg.Finding).Cause, "opens a way into the outside world") {
+				n++
+			}
+		}
+		if n != findings {
+			t.Errorf("%s: %d findings; want %d", what, n, findings)
 		}
 	}
-	good := x.file(ProjectFile)
-	edit(ProjectFile, strings.Replace(good, "value: block", "value: \"off\"", 1))
-	waits("the project", "", "block")
-	edit(ProjectFile, "project:\n") // the default is block too
-	if v := x.inForce(t, "", wall); v != "block" {
-		t.Errorf("the entry is gone: %v", v)
+	return x, edit, holds
+}
+
+// at gives an se.yaml with the entry of the wall in its place.
+func entryAt(entry string) string {
+	return "project:\ncomponents: {se: {config: {checks: {" + wall + ": " + entry + "}}}}\n"
+}
+
+// W16: a wall that a change by hand makes weaker stays as it was, in the project and in a chat, until the person says yes. The
+// finding says so. A stricter value applies at once.
+func TestAWallByHandWaits(t *testing.T) {
+	for name, entries := range map[string][]string{
+		"one edit":                 {"{value: \"off\", why: x}"},
+		"two, the second stricter": {"{value: \"off\", why: x}", "{value: warn, why: x}"},
+		"two, the second weaker":   {"{value: warn, why: x}", "{value: \"off\", why: x}"},
+		"the words say an agent":   {`{value: warn, why: x, by: agent, was: "off", at: "2026-12-20T09:00:00Z"}`},
+		"with no time":             {"{value: \"off\", why: x, by: person}"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			x, edit, holds := waits(t)
+			for _, e := range entries {
+				edit(ProjectFile, entryAt(e))
+				holds("the project", "", "block", 1)
+			}
+			again := &Service{Port: x.s.Port, Files: x.tree}
+			if err := again.Follow(); err != nil {
+				t.Fatal(err)
+			}
+			holds("a new start", "", "block", 1)
+			edit(recordsFile, "")
+			edit(wallsFile, "") // the owner still knows
+			edit(ProjectFile, x.file(ProjectFile)+"# more\n")
+			holds("the files of the owner are gone", "", "block", 1)
+			if _, err := x.ask("", SetName, toProject(wall, "off")); err != nil {
+				t.Fatal(err)
+			}
+			holds("after the person's own set", "", "off", 0)
+		})
 	}
-	edit(ChatFile("s-1"), wall+": {value: \"off\", why: x, by: agent, at: \"2026-12-20T09:00:00Z\"}\n")
-	waits("a chat", "s-1", "block")
-	again := &Service{Port: x.s.Port, Files: x.tree} // and after a new start
-	if err := again.Follow(); err != nil {
-		t.Fatal(err)
-	}
-	waits("a new start", "s-1", "block")
-	args := session(wall, "off")
-	args["why"] = "yes"
-	if _, err := x.ask("s-1", SetName, args); err != nil || x.inForce(t, "s-1", wall) != "off" {
-		t.Errorf("after the person's own set: %v, %v", err, x.inForce(t, "s-1", wall))
-	}
-	person("warn")
-	edit(ProjectFile, "project:\ncomponents: {se: {config: {checks: {"+wall+": {value: block, why: x}}}}}\n")
-	if v := x.inForce(t, "", wall); v != "block" {
-		t.Errorf("stricter by hand: %v", v)
+	t.Run("the entry is gone", func(t *testing.T) {
+		x, edit, holds := waits(t)
+		x.h.GivenMessages("registry/manifests", &msg.Item{Path: "m/checks.yaml", Template: "manifest/1", Hash: "1", Fields: map[string]any{"element": "checks",
+			"sentinel": []any{map[string]any{"name": "git.force-push", "level": "off"}}}}) // the default is weaker
+		edit(ProjectFile, "project:\n")
+		holds("an entry that is gone", "", "block", 1)
+	})
+	t.Run("a chat", func(t *testing.T) {
+		x, edit, holds := waits(t)
+		edit(ChatFile("s-1"), wall+": {value: \"off\", why: x}\n") // its first file
+		holds("a chat", "s-1", "block", 1)
+		holds("another chat", "s-2", "block", 1)
+		args := session(wall, "off")
+		args["why"] = "yes"
+		if _, err := x.ask("s-1", SetName, args); err != nil {
+			t.Fatal(err)
+		}
+		holds("the person's own", "s-1", "off", 0)
+	})
+	t.Run("the file of a chat is gone", func(t *testing.T) {
+		x, edit, holds := waits(t)
+		args := session(wall, "block")
+		args["why"] = "here at least"
+		if _, err := x.ask("s-1", SetName, args); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := x.ask("", SetName, toProject(wall, "off")); err != nil {
+			t.Fatal(err)
+		}
+		edit(ChatFile("s-1"), "")
+		holds("the chat", "s-1", "block", 0)
+		holds("the project", "", "off", 0)
+	})
+	t.Run("a stricter value", func(t *testing.T) {
+		x, edit, holds := waits(t)
+		if _, err := x.ask("", SetName, toProject(wall, "off")); err != nil {
+			t.Fatal(err)
+		}
+		edit(ProjectFile, entryAt("{value: block, why: x}"))
+		holds("stricter by hand", "", "block", 0)
+	})
+	t.Run("the agent sets it, and takes that back", func(t *testing.T) {
+		x, edit, holds := waits(t)
+		edit(ProjectFile, entryAt("{value: \"off\", why: x}"))
+		x.agentSets(t, "s-1", FromProject, wall, "block")
+		_, err := x.undo("agent", map[string]any{})
+		refused(t, err, "a way into the outside world")
+		holds("after it", "", "block", 0)
+	})
+}
+
+// A yes of the person lasts: a checkout that takes their entry away and brings it back asks nobody again, also for an entry of before
+// the records.
+func TestAYesLastsOverACheckout(t *testing.T) {
+	old := entryAt("{value: \"off\", why: x, by: person}")
+	for name, start := range map[string]string{"set by a command": "", "from before": old} {
+		t.Run(name, func(t *testing.T) {
+			x, _ := serving(t, map[string]string{ProjectFile: start + "\n"})
+			if start == "" {
+				if _, err := x.ask("", SetName, toProject(wall, "off")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			mine := x.file(ProjectFile)
+			for _, text := range []string{"project:\n", mine, entryAt("{value: block, why: main}"), mine} {
+				x.put(t, ProjectFile, text)
+				if err := x.s.Follow(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if v := x.inForce(t, "", wall); v != "off" {
+				t.Errorf("in force is %v; want what the person said yes to", v)
+			}
+		})
 	}
 }

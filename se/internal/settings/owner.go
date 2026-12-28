@@ -9,7 +9,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -85,6 +84,9 @@ type Service struct {
 	wallsOnce sync.Once
 	walls     []string // Walls, once
 
+	yesMu sync.Mutex
+	yes   yeses // the values of the walls with a yes; nil: not read yet
+
 	once   sync.Once // the manifests built into se (builtin)
 	own    []*msg.Item
 	ownErr error
@@ -97,6 +99,9 @@ type layers struct {
 	project map[string]Entry
 	chats   map[string][]Override
 	probs   []*msg.Refusal
+	held    map[string]map[string]any // the walls that wait, by place ("" the project) and key, with the value that holds (walls.go)
+	wanted  []waiting
+	next    yeses
 }
 
 // Serve writes the value, answers cfg/get and cfg/set, and follows the files until stop: a look after each word of a
@@ -191,6 +196,11 @@ func (o *Service) Follow() error {
 	l, err := o.layers(files)
 	if err != nil {
 		return err
+	}
+	if len(files) > 0 {
+		o.yesMu.Lock()
+		o.keep(&l)
+		o.yesMu.Unlock()
 	}
 	ss, probs := l.effective()
 	ms := make([]msg.Message, len(ss))
@@ -292,11 +302,6 @@ func (o *Service) layers(files []file) (layers, error) {
 		}
 		es, probs := parse(f.path, f.data)
 		l.probs = append(l.probs, probs...)
-		wrote := maps.Clone(es)
-		for _, k := range Hold(o.Files, f.path, es) {
-			l.probs = append(l.probs, msg.Refuse(errid.SettingsNotInForce, fmt.Sprintf("%s sets %s to %v by hand, which opens a way into the outside world", f.path, k, wrote[k].Value),
-				"only the person makes such a setting weaker", fmt.Sprintf(`se cfg set %s %v --why "<why>": the person types it, or answers the question of SE; until then the value before holds`, k, wrote[k].Value)))
-		}
 		for k, e := range es {
 			if o.Elsewhere != nil && o.Elsewhere(k) && !slices.ContainsFunc(l.params, func(p Param) bool { return p.Key == k }) {
 				continue
@@ -304,16 +309,34 @@ func (o *Service) layers(files []file) (layers, error) {
 			if f.chat == "" {
 				l.project[k] = e
 			} else {
-				l.chats[f.chat] = append(l.chats[f.chat], Override{Key: k, Value: e.Value, By: e.By, Why: e.Why})
+				l.chats[f.chat] = append(l.chats[f.chat], Override{Key: k, Value: e.Value, By: e.By, Why: e.Why, At: e.At})
 			}
 		}
+	}
+	if len(files) > 0 {
+		o.hold(&l)
 	}
 	return l, nil
 }
 
 // in gives the settings in force in the chat; "" is the project with no chat.
 func (l layers) in(chat string) ([]*msg.Settings, []*msg.Refusal) {
-	return Resolve(l.params, l.es, l.project, l.chats[chat])
+	ss, probs := Resolve(l.params, l.es, maps.Clone(l.project), l.chats[chat])
+	for _, s := range ss {
+		v, ok := l.held[chat][s.Key]
+		source := FromSession
+		if !ok && s.Source != FromSession {
+			v, ok = l.held[""][s.Key]
+			source = FromProject
+		}
+		if chat == "" {
+			source = FromProject
+		}
+		if ok {
+			s.Value, s.Source, s.By, s.Why = v, source, "se", "a weaker value waits for the person"
+		}
+	}
+	return ss, probs
 }
 
 // effective gives settings/effective and the values that are not in force: the settings of the project, then the values
@@ -321,8 +344,28 @@ func (l layers) in(chat string) ([]*msg.Settings, []*msg.Refusal) {
 func (l layers) effective() ([]*msg.Settings, []*msg.Refusal) {
 	out, probs := l.in("")
 	probs = append(slices.Clone(l.probs), probs...)
+	for _, w := range l.wanted {
+		if w.place == "" || l.chats[w.place] != nil { // a chat whose file is gone may have ended
+			probs = append(probs, w.refusal())
+		}
+	}
+	for _, chat := range places(l.held) {
+		if chat == "" || l.chats[chat] != nil {
+			continue
+		}
+		ss, _ := l.in(chat)
+		for _, s := range ss {
+			if _, ok := l.held[chat][s.Key]; ok {
+				s.Session = chat
+				out = append(out, s)
+			}
+		}
+	}
 	for _, chat := range sorted(l.chats) {
-		ss, more := Resolve(l.params, l.es, nil, l.chats[chat])
+		only := l
+		only.project = nil
+		only.held = map[string]map[string]any{chat: l.held[chat]}
+		ss, more := only.in(chat)
 		for _, p := range more {
 			p.Cause = ChatFile(chat) + ": " + p.Cause
 		}
