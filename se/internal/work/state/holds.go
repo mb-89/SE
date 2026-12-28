@@ -22,11 +22,6 @@ import (
 func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 	var out []string
 	for _, h := range holds {
-		if none, err := noneToAnswer(h, f); err != nil {
-			return nil, err
-		} else if none {
-			continue
-		}
 		text, err := textOf(f, h.In)
 		if err != nil {
 			return nil, err
@@ -95,28 +90,6 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		}
 	}
 	return out, nil
-}
-
-// noneToAnswer says whether a hold that asks only where there is something to answer (IfAny) finds nothing: each file of
-// its names has no item, or items in the backlog alone.
-func noneToAnswer(h msg.Hold, f sio.Files) (bool, error) {
-	if !h.IfAny {
-		return false, nil
-	}
-	for _, n := range h.Names {
-		text, err := textOf(f, n.From)
-		if err != nil {
-			return false, err
-		}
-		later, err := backlog(f, n.From, n.Prefix)
-		if err != nil {
-			return false, err
-		}
-		if slices.ContainsFunc(itemIDs(text, n.Prefix), func(id string) bool { return !later[id] }) {
-			return false, nil
-		}
-	}
-	return true, nil
 }
 
 // aBacklogged begins the text of an item that is in the backlog, after the marks of its line.
@@ -196,9 +169,6 @@ func Asks(h msg.Hold) string {
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "its content")
-	}
-	if h.IfAny && len(h.Names) > 0 {
-		return "if there is an item in " + h.Names[0].From + ": " + strings.Join(parts, "; ")
 	}
 	if h.Skip {
 		return strings.Join(parts, "; ") + `; or a line "Skipped: ..." with the reason`

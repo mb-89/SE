@@ -44,18 +44,23 @@ package model
 	tags:  {gates: true, review: true, "chapter-\(with.chapter)": true}
 	holds: [{
 		in: "ch\(with.chapter)/gate/"
-		sections: [for r in with.rounds {
-			name: r.name
-			says: [if r.name == "Verify" {(#Asked & {chapter: with.chapter, lead: "one line with its verdict for each of these", none: r.says}).says}, r.says][0]
+		sections: [for r in with.rounds { // a project's own words for a round stay as they are
+			[if r.says == #PerItem {
+				name: r.name
+				says: (#Asked & {chapter: with.chapter, lead: "one line with its verdict for each of these", none: #PerItem}).says
+			}, r][0]
 		}]
 		verdict: true
 	}]
 }
 
+// #PerItem asks for the Passes-when list in general words: a gate puts the list of its chapter in their place.
+#PerItem: "one line per item of the Passes-when list, with its verdict"
+
 // #Rounds are the review rounds of the method. The verdict is the last round: the line "Verdict:".
 #Rounds: [
 	{name: "Understand", says: "the chapter in your own words, and what is not clear from the text alone"},
-	{name: "Verify", says: "one line per item of the Passes-when list, with its verdict"},
+	{name: "Verify", says: #PerItem},
 	{name: "Validate", says: "what is missing, wrong or out of scope for this chapter's question"},
 	{name: "Goals and traces", says: "each goal of the kickoff and each value: met by which output, or not met"},
 	{name: "Red team", says: "where the work breaks, one finding per line, and what would kill it"},
