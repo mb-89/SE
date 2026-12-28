@@ -134,6 +134,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		for _, l := range st.Missing[s.ID] {
 			lines = append(lines, "  now: "+l)
 		}
+		if none, err := wstate.NothingDue(s.Holds, s.Holds[0], x.Files); err == nil && none {
+			lines = append(lines, "  now: each one is in the backlog, so nothing is asked: say that in one line in "+state.Places(s))
+		}
 	}
 	lines = append(lines, state.Way(x, s)...)
 	if b := brief(x, s, len(waiting) > 0); b != "" { // it goes to the reviewer as it is, so it comes last

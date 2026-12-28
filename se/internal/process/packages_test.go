@@ -1,69 +1,80 @@
 package process
 
 import (
+	"maps"
 	"strings"
 	"testing"
 
 	"se/internal/io/files"
 	"se/internal/msg"
+	"se/internal/testkit/outputs"
 	"se/internal/work/state"
 )
 
-// The packages of work go through 6.4, 6.7 and 7.1 to 7.3. SE reads each text as an honest agent and as a careless one write it: only a line with the
-// first label of the step is a package. The words are those of the installed process.
+// A package of work is a file, from 6.4 to 7.3, and the plan has one place for the backlog. So no word in a text makes a package, hides one or
+// answers for one, however an agent writes it. The words are those of the installed process.
 //
 // serves: F61.i, F57.a
 func TestWhatIsAPackageOfWork(t *testing.T) {
-	holds := map[string][]msg.Hold{}
+	holds, good := map[string][]msg.Hold{}, map[string]string{}
 	for _, u := range installedUses(t) {
 		holds[u.ID] = u.Holds
+		for n, h := range u.Holds {
+			outputs.Write(h, "out"+strings.Repeat("-more", n)+".md", func(p, text string) { good[p] = text })
+		}
 	}
-	const (
-		w1 = "- W1: The reader. Stream: core. Reviewer: an agent. Waits for: nothing.\n"
-		w2 = "- W2: The page. Stream: core. Reviewer: the person. Waits for: W1.\n"
-		w3 = "- W3: The list. Stream: core. Reviewer: the person. Waits for: W1, W2.\n"
-	)
-	card := func(id string) string {
-		return "- " + id + ": Does: reads one line of the file. Output: the lines of a file. Element: E1. Files: src/a.py. Serves: F1. Contracts: CT1. Tests: T1. Reviewer: an agent. Kind: a package. Trivial: no. Card: the file format, and the three examples in it.\n"
+	const cards, plan, design, build, merge = "ch6/work-packages/", "ch6/work-plan/out.md", "ch7/design-input/", "ch7/build/", "ch7/output-and-merge/"
+	backlog := func(text string) string { // the good plan with this below its heading "Backlog"
+		before, after, _ := strings.Cut(good[plan], "## Backlog\n")
+		_, rest, _ := strings.Cut(after, "\n## ")
+		return before + "## Backlog\n\n" + text + "\n\n## " + rest
 	}
-	const rest = "\nDeadline: the first of March\n\n## Order\n\nThe reader comes first, for all others need it.\n- W3: comes last, for it needs both\n- W2 is in the middle\n\n" +
-		"## Green points\n\nThe reader works with a real file.\n\n## Each green point\n\nThe test of the page stands at W2, its last package.\n\n## Hand-offs\n\nThe contract CT1 goes from core to page.\n\n" +
-		"## Trivial packages\n\nW1: it only reads, and meets nobody.\n\n## Projection\n\nThree packages before the first of March.\n\n"
-	design := func(id string) string {
-		return "- " + id + ": It reads. Change: a reader for each line. Tests: an empty file gives no line. Plan: the reader, then its errors. Open points: none. Handed on: none. Checks: the build and the lint are green.\n"
-	}
-	build := func(id string) string {
-		return "- " + id + ": It reads. Code: src/a.py, and its tests are green. Result: ten lines in, ten lines out. Deviations: none. Checks handed on:\n  - W3: shows an empty file\n  Learnings: the last line has no end.\n"
-	}
-	const green = "\n## Green points\n\nThe reader works with a real file.\n"
+	two := map[string]string{cards + "W2.md": good[cards+"W1.md"]} // a second package that nobody began
 	for name, c := range map[string]struct {
 		step  string
-		files map[string]string
-		want  string // a part of what is missing; "" for nothing
+		files map[string]string // beside or in place of the good ones; "" takes a file away
+		want  string            // a part of what is missing; "" for nothing
 	}{
-		"a plan with its headings first": {"6.7", map[string]string{"ch6/work-packages/a.md": card("W1") + card("W2") + card("W3"), "ch6/work-plan/a.md": rest + "## Packages\n\n" + w1 + w2 + w3}, ""},
-		"a package that the plan only names": {"6.7", map[string]string{"ch6/work-packages/a.md": card("W1") + card("W2") + card("W3"), "ch6/work-plan/a.md": rest + "## Packages\n\n" + w1 + w2},
-			`has no item W3 of ch6/work-packages/: write a line that begins with W3 and has "Stream: ..." and the rest; the line there that begins with W3 has no "Stream: ..."`},
-		"a package that waits for one that is not there": {"6.7", map[string]string{"ch6/work-packages/a.md": card("W1") + card("W3"), "ch6/work-plan/a.md": rest + w1 + "- W2: The page. Stream: core. Reviewer: the person. Waits for: W3.\n"}, "has no item W3 of ch6/work-packages/"},
-		"a reason before the labels":                     {"6.7", map[string]string{"ch6/work-packages/a.md": card("W1") + card("W2"), "ch6/work-plan/a.md": rest + w1 + "- W2: Backlogged: nobody asks for it now. Stream: core. Waits for: W1.\n"}, ""},
-		"labels are no reason":                           {"6.7", map[string]string{"ch6/work-packages/a.md": card("W1") + card("W2"), "ch6/work-plan/a.md": rest + w1 + "- W2: Backlogged: Stream: core. Reviewer: an agent. Waits for: W1.\n"}, "puts W2 into the backlog with no reason"},
-		"labels are no reason for chapter 7":             {"7.1", map[string]string{"ch6/work-plan/a.md": w1 + "- W2: Backlogged: Stream: core. Reviewer: an agent. Waits for: W1.\n", "ch7/design-input/a.md": design("W1")}, "puts W2 into the backlog with no reason"},
-		"every package is in the backlog":                {"7.1", map[string]string{"ch6/work-plan/a.md": "- W1: Backlogged: nobody asks for it now. Stream: core.\n", "ch7/design-input/a.md": "Every package of the plan is in the backlog.\n"}, ""},
-		"a card that another card names":                 {"6.4", map[string]string{"ch6/work-packages/a.md": "## Enabler packages and spikes\n\nW2 is an enabler, and all others use it.\n\n## Assumptions\n\nnone\n\n## Packages\n\n" + card("W1") + card("W2")}, ""},
-		"a list of checks inside a package":              {"7.2", map[string]string{"ch6/work-plan/a.md": w1 + w2 + w3, "ch7/design-input/a.md": design("W1"), "ch7/build/a.md": build("W1") + "\nTest command: `make test`\n"}, ""},
-		"a check for a package is no build":              {"7.2", map[string]string{"ch6/work-plan/a.md": w1 + w2 + w3, "ch7/design-input/a.md": design("W1") + design("W3"), "ch7/build/a.md": build("W1") + "\nTest command: `make test`\n"}, "has no item W3"},
-		"a merge with no commit":                         {"7.3", map[string]string{"ch6/work-plan/a.md": w1, "ch7/build/a.md": build("W1"), "ch7/output-and-merge/a.md": "- W1: It waits. Checks: the build and the lint were green. Merge: not merged yet, it waits. Handed forward: none. Goes into: none.\n" + green}, `"Merge:" names no commit`},
-		"a merge": {"7.3", map[string]string{"ch6/work-plan/a.md": w1, "ch7/build/a.md": build("W1"),
-			"ch7/output-and-merge/a.md": green + "- W1 brings it.\n\n## Packages\n\n### W1 The reader\n\nChecks: the build and the lint were green.\nMerge: abc1234, with ten tests on the merged result.\nHanded forward: none\nGoes into: none\n"}, ""},
+		"one package, done":                        {"7.3", nil, ""},
+		"one that nobody began":                    {"7.1", two, "ch7/design-input/ has no file for the next one, W2.md"},
+		"a wrapped line that begins with it":       {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], design + "W1.md": good[design+"W1.md"] + "\nThe reader is needed by\nW2: Change: the page. Tests: ten.\n"}, "no file for the next one, W2.md"},
+		"a table with it":                          {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], design + "out.md": "| W2 | Change: the page |\n|---|---|\n"}, "no file for the next one, W2.md"},
+		"away with a reason":                       {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: backlog("- **W2**: nobody asks for it")}, ""},
+		"away with only labels":                    {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: backlog("W2: Stream: core. Waits for: W1.")}, ""}, // the reviewer of the gate judges the words
+		"away with nothing":                        {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: backlog("- W2:")}, `ch6/work-plan/ has W2 below "Backlog" with no word why`},
+		"away under another heading":               {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: good[plan] + "\n## Notes\n\nW2: backlogged, nobody asks for it\n"}, "no file for the next one, W2.md"},
+		"away in a code block":                     {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: backlog("none\n\n```\nW2: nobody asks for it\n```")}, "no file for the next one, W2.md"},
+		"the whole plan says backlogged":           {"7.1", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: "---\nstate: backlogged\nreason: next year\n---\n\n" + good[plan]}, "no file for the next one, W2.md"},
+		"a card with no Does":                      {"6.4", map[string]string{cards + "W1.md": strings.Replace(good[cards+"W1.md"], "## Does", "## What", 1)}, `ch6/work-packages/W1.md has no heading "Does"`},
+		"a card with no Does is a package":         {"7.1", map[string]string{cards + "W2.md": "It shows the page.\n"}, "no file for the next one, W2.md"},
+		"no card at all":                           {"6.4", map[string]string{cards + "W1.md": ""}, "ch6/work-packages/ has no file W1.md"},
+		"small letters":                            {"7.1", map[string]string{cards + "w2.md": good[cards+"W1.md"], design + "w2.md": good[design+"W1.md"], merge + "W1.md": good[merge+"W1.md"]}, ""},
+		"a package that the plan does not place":   {"6.7", two, `ch6/work-plan/ below "Streams" or "Backlog" does not name W2 of ch6/work-packages/`},
+		"a package that another one waits for":     {"6.7", map[string]string{cards + "W2.md": good[cards+"W1.md"], plan: good[plan] + "\n## Notes\n\nW1 waits for: W2\n"}, "does not name W2"},
+		"designed and not built":                   {"7.2", map[string]string{cards + "W2.md": good[cards+"W1.md"], design + "W2.md": good[design+"W1.md"], build + "W1.md": good[build+"W1.md"] + "\n- W2: Code: it shows an empty file\n"}, "ch7/build/ has no file W2.md"},
+		"a merge with no commit":                   {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], outputs.Commit, "not merged", 1)}, `W1.md names no commit below "Merge"`},
+		"a short name of a commit":                 {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], outputs.Commit, "ab12", 1)}, ""},
+		"every package is away, for the design":    {"7.1", map[string]string{plan: backlog("W1: next year"), design + "W1.md": "", design + "out.md": ""}, ""},
+		"every package is away, for the build":     {"7.2", map[string]string{plan: backlog("W1: next year"), build + "W1.md": "", build + "out.md": "", "src/out-more.md": ""}, ""},
+		"every package is away, for the merge":     {"7.3", map[string]string{plan: backlog("W1: next year"), merge + "W1.md": "", merge + "out.md": ""}, ""},
+		"an honest none below each that can be so": {"7.3", map[string]string{merge + "out.md": "## Green points\n\nnone\n"}, ""},
+		"an honest none in the plan":               {"6.7", map[string]string{plan: strings.Replace(backlog("none"), "## Hand-offs\n\n", "## Hand-offs\n\nnone\n\n## Old\n\n", 1)}, ""},
 	} {
 		f := files.NewFake(files.Rules{})
-		for p, text := range c.files {
-			_ = f.Seed(p, []byte(text))
+		all := maps.Clone(good)
+		maps.Copy(all, c.files)
+		for p, text := range all {
+			if text != "" {
+				_ = f.Seed(p, []byte(text))
+			}
 		}
-		got, err := state.Missing(holds[c.step][:1], f)
-		all := strings.Join(got, "\n")
-		if err != nil || c.want == "" && all != "" || !strings.Contains(all, c.want) {
-			t.Errorf("%s: %q; want %q (%v)", name, all, c.want, err)
+		got, err := state.Missing(holds[c.step], f)
+		said := strings.Join(got, "\n")
+		if err != nil || c.want == "" && said != "" || !strings.Contains(said, c.want) {
+			t.Errorf("%s: %q; want %q (%v)", name, said, c.want, err)
+		}
+		if want, command, err := state.TestCommand(holds["7.2"], f); err != nil || (command == "") != strings.HasPrefix(name, "every package is away") {
+			t.Errorf("%s: the tests are %q %q (%v)", name, want, command, err)
 		}
 	}
 }

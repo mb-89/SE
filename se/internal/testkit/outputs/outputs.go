@@ -2,6 +2,7 @@
 package outputs
 
 import (
+	"slices"
 	"strings"
 
 	"se/internal/msg"
@@ -13,11 +14,41 @@ const Register = "---\nformat: raid/1\n---\n\n# RAID register\n\n" +
 	"| R1 | risk | Two photos look alike and are not equal | 2 | 3 |  |  | step 1.5 |  |\n" +
 	"| A1 | assumption | Each photo is a file | 1 | 3 |  |  | story 1 |  |\n"
 
+// Commit is the name of a commit in the outputs: who has a Git puts a real one there.
+const Commit = "abc1234"
+
+// Write gives the files of the output of a hold, each to seed: its text in the file name, and a file for the first item where each has one.
+func Write(h msg.Hold, name string, seed func(p, text string)) {
+	p := h.In
+	if strings.HasSuffix(p, "/") {
+		p += name
+	}
+	seed(p, Text(h))
+	if h.Files == nil {
+		return
+	}
+	var b strings.Builder
+	for i, s := range h.Files.Parts {
+		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.")
+		if s.Commit {
+			b.WriteString(" The commit is " + Commit + ".")
+		}
+		b.WriteString("\n\n")
+	}
+	seed(h.In+h.Files.Prefix+"1.md", b.String())
+}
+
 // Text gives a text that says what a hold asks for.
 func Text(h msg.Hold) string {
 	var b strings.Builder
 	for i, s := range h.Sections {
-		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n\n")
+		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n")
+		for _, n := range h.Names {
+			if slices.Contains(n.Below, s.Name) && s.Name == n.Below[0] {
+				b.WriteString("This is " + n.Prefix + "1.\n")
+			}
+		}
+		b.WriteString("\n")
 	}
 	if t := h.Table; t != nil {
 		b.WriteString("| what | " + strings.Join(t.Columns, " | ") + " |\n|" + strings.Repeat("---|", len(t.Columns)+1) + "\n")

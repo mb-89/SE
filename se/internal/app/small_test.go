@@ -692,13 +692,12 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		}
 		exit := 0
 		for n, h := range s.Holds { // a folder can hold the answers to several
-			path := h.In
-			if strings.HasSuffix(path, "/") {
-				path += "out" + strings.Repeat("-more", n) + ".md"
-			}
-			if err := tree.Seed(path, []byte(outputs.Text(h))); err != nil {
-				t.Fatal(err)
-			}
+			head, _ := x.VCS.Head("")
+			outputs.Write(h, "out"+strings.Repeat("-more", n)+".md", func(p, text string) {
+				if err := tree.Seed(p, []byte(strings.ReplaceAll(text, outputs.Commit, head.ID))); err != nil {
+					t.Fatal(err)
+				}
+			})
 			if h.Tests == "fail" {
 				exit = 1
 			}

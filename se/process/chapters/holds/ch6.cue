@@ -56,7 +56,7 @@ uses: {
 	}]
 	"6.4": holds: [{
 		in: "ch6/work-packages/"
-		items: {prefix: "W", mark: "Does", says: "The packages, each with its prepared card and no design input", labels: [
+		files: {prefix: "W", says: "The packages, each with its prepared card and no design input", parts: [
 			{name: "Does", says: "the one thing it does, as one process sentence"},
 			{name: "Output", says: "its one output"},
 			{name: "Element", says: "the element it builds", short: true},
@@ -70,7 +70,7 @@ uses: {
 			{name: "Card", says: "what its worker needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits"},
 		]}
 		sections: [
-			{name: "Enabler packages and spikes", says: "The enabler packages and spikes"},
+			{name: "Enabler packages and spikes", says: "The enabler packages and spikes", none: true},
 			{name: "Assumptions", says: "each assumption that a design rests on, with its spike; or none", none: true},
 		]
 		open: ["Does this step read the findings of the consistency check?"]
@@ -83,7 +83,7 @@ uses: {
 			{name: "In a story", says: "the sentences that a story acceptance test already checks, each with its story: they are not tested again; or none", none: true},
 		]
 		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
-		names: [{prefix: "W", from: "ch6/work-packages/", mark: "Does"}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
+		names: [{prefix: "W", from: "ch6/work-packages/", files: true}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
 		open: ["Do the sentences and contract tests of a package stand here, or on its card in the work packages?", "Where may SE ask for the command that runs the tests?"]
 	}]
 	"6.6": holds: [{
@@ -98,20 +98,18 @@ uses: {
 	}]
 	"6.7": holds: [{
 		in: "ch6/work-plan/"
-		items: {prefix: "W", mark: "Stream", says: "The packages in streams, scheduled", labels: [
-			{name: "Stream", says: "its stream", short: true},
-			{name: "Reviewer", says: "its reviewer", short: true},
-			{name: "Waits for", says: "the packages that it needs, such as W1; or nothing", short: true},
-		]}
 		sections: [
+			{name: "Streams", says: "The packages in streams, scheduled"},
+			{name: "Each package", says: "for each package by its number, its reviewer and the packages that it waits for, in the order of the plan"},
 			{name: "Order", says: "why the packages stand in this order: enabler packages and spikes first, then risky packages, then the longest remaining chain"},
-			{name: "Green points", says: "The green points: the only milestones"},
-			{name: "Each green point", says: "each integration test with the last package that it needs"},
-			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts"},
+			{name: "Backlog", says: "each package that is not done now, on a line of its own: \"W3: <why>\". Only the person puts one there, so propose it to them", none: true},
+			{name: "Green points", says: "The green points: the only milestones", none: true},
+			{name: "Each green point", says: "each integration test with the last package that it needs", none: true},
+			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts", none: true},
 			{name: "Trivial packages", says: "each package that goes from the plan to the merge under this bless, with no review of its own, by its number and what it does; or none", none: true},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]
-		names:  [{prefix: "W", from: "ch6/work-packages/", mark: "Does", own: true}]
+		names:  [{prefix: "W", from: "ch6/work-packages/", files: true, below: ["Streams", "Backlog"]}]
 		lines: [{name: "Deadline", says: "the deadline that the person gave; or that they gave none"}]
 		person: [
 			"the plan: the packages in their streams, their order, their reviewers, the hand-offs between the streams, the green points and the projection against the deadline",

@@ -37,9 +37,10 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		empty, err := nothingDue(h, f)
-		if err != nil {
+		if none, err := NothingDue(holds, h, f); err != nil {
 			return nil, err
+		} else if none {
+			continue
 		}
 		if len(words(text)) == 0 {
 			out = append(out, h.In+" says nothing; it must have "+Asks(h))
@@ -51,7 +52,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if beganSkip.MatchString(text) {
 			out = append(out, noRule(h))
 		}
-		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register)+len(h.Titles) == 0 && h.Items == nil && h.Named == nil && h.Table == nil && !h.Verdict
+		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register)+len(h.Titles) == 0 && h.Items == nil && h.Files == nil && h.Named == nil && h.Table == nil && !h.Verdict
 		if (plain || h.Tests != "") && !says(text) {
 			out = append(out, h.In+" says too little; it must have "+Asks(h))
 		}
@@ -75,6 +76,17 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				out = append(out, fmt.Sprintf(`%s has no line "%s: ...": %s`, h.In, l.Name, l.Says))
 			}
 		}
+		if h.Files != nil {
+			n, err := nowOf(h, f)
+			if err != nil {
+				return nil, err
+			}
+			lack, err := fileFaults(h, n, f)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, lack...)
+		}
 		if h.Items != nil {
 			later := map[string]bool{}
 			if h.IfAny && answers(h) {
@@ -82,9 +94,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 					return nil, err
 				}
 			}
-			if !empty || len(idsIn(holds, h, text)) > 0 {
-				out = append(out, itemFaults(holds, h, text, later)...)
-			}
+			out = append(out, itemFaults(holds, h, text, later)...)
 			lack, err := unregistered(holds, h, text, f)
 			if err != nil {
 				return nil, err
@@ -119,7 +129,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			if err != nil {
 				return nil, err
 			}
-			later, err := away(n, from, f)
+			later, err := backlog(f, n.From, n.Prefix)
 			if err != nil {
 				return nil, err
 			}
@@ -129,19 +139,26 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 					return nil, err
 				}
 			}
-			due, one, err := dueOf(n, from, later, f)
-			if err != nil {
-				return nil, err
+			ids := itemIDs(from, n.Prefix)
+			if n.Files {
+				at, err := fileNames(f, n.From, n.Prefix)
+				if err != nil {
+					return nil, err
+				}
+				ids, later = inOrder(at, n.Prefix), nil
+			}
+			in := text + also
+			if len(n.Below) > 0 {
+				in = ""
+				for _, heading := range n.Below {
+					body, _ := section(text, heading)
+					in += body + "\n"
+				}
 			}
 			own := h.IfAny && answers(h) // a result of its own: a word about it in another one is none
-			has := func(id string) bool { return names(text+also, id) }
-			if n.Own {
-				here := idsIn(holds, h, text)
-				has = func(id string) bool { return slices.Contains(here, id) }
-			}
 			var lack []string
-			for _, id := range due {
-				there := has(id)
+			for _, id := range ids {
+				there := names(in, id)
 				if own {
 					there = slices.Contains(idsIn(holds, h, text), id)
 				}
@@ -149,19 +166,15 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 					lack = append(lack, id)
 				}
 			}
-			if len(one) > 0 && !slices.ContainsFunc(one, has) {
-				lack = append(lack, one[0])
-			}
-			if bare := noReason(marked(from, n.Prefix, n.Mark)); n.One && len(bare) > 0 {
-				out = append(out, bareSays(n.From, bare))
-			}
 			if len(lack) > 0 && own {
 				out = append(out, fmt.Sprintf(`%s has no result of its own for %s of %s; write a line such as "- %s: ..." for each: %s`, h.In,
 					strings.Join(lack, ", "), n.From, lack[0], h.Items.Says))
-			} else if len(lack) > 0 && n.Own {
-				out = append(out, lackOf(h, n, text, lack))
 			} else if len(lack) > 0 {
-				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", orIn(h.In, n.Also),
+				place := orIn(h.In, n.Also)
+				if len(n.Below) > 0 {
+					place = h.In + ` below "` + strings.Join(n.Below, `" or "`) + `"`
+				}
+				out = append(out, fmt.Sprintf("%s does not name %s of %s: each %s there needs its answer here", place,
 					strings.Join(lack, ", "), n.From, n.Prefix+"<number>"))
 			}
 		}
@@ -306,11 +319,6 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 	return out, nil
 }
 
-// bareSays says that items are in the backlog with no reason.
-func bareSays(in string, ids []string) string {
-	return fmt.Sprintf(`%s puts %s into the backlog with no reason; write "Backlogged: " and why, before any label`, in, strings.Join(ids, ", "))
-}
-
 // orNone gives what a part says, with the word none where that is an answer.
 func orNone(l msg.Named) string {
 	if l.None && !strings.Contains(l.Says, "none") {
@@ -324,6 +332,9 @@ func Asks(h msg.Hold) string {
 	var parts []string
 	for _, s := range h.Sections {
 		parts = append(parts, fmt.Sprintf(`a heading %q: %s`, s.Name, orNone(s)))
+	}
+	if h.Files != nil {
+		parts = append(parts, asksFiles(h))
 	}
 	if i := h.Items; i != nil {
 		form := "- " + i.Prefix + "1: ..."
@@ -353,19 +364,8 @@ func Asks(h msg.Hold) string {
 	}
 	for _, n := range h.Names {
 		each := "the name of each " + n.Prefix + "<number> of " + orThere(n.From, n.Also)
-		if n.Own {
-			each = "an item for each " + n.Prefix + "<number> of " + n.From
-		}
-		if n.One {
-			each += ": the next one is due while no other is under way, and others can stand here while earlier ones are built; only the person puts one into the backlog, so propose it to them, and after their yes its text in " +
-				n.From + ` begins with "Backlogged: " and why`
-		}
-		if n.After != nil {
-			each += " that is in " + n.After.In
-		}
-		if n.Last != "" {
-			place, heading := PlaceOf(n.Last)
-			each += fmt.Sprintf("; one that %s names below %q waits, and the others go on", place, heading)
+		if len(n.Below) > 0 {
+			each += ` below "` + strings.Join(n.Below, `" or "`) + `"`
 		}
 		parts = append(parts, each)
 	}
@@ -453,11 +453,7 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 		return nil
 	}
 	if len(ids) == 0 {
-		with := ""
-		if i.Mark != "" {
-			with = fmt.Sprintf(`; a line is an item when it begins with its number and has "%s: ..."`, i.Mark)
-		}
-		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says) + with}
+		return []string{fmt.Sprintf(`%s has no item; write lines such as "- %s1: ...": %s`, h.In, i.Prefix, i.Says)}
 	}
 	var out []string
 	if i.Results && !h.IfAny && len(openIn(holds, h, text)) == len(ids) {
@@ -468,12 +464,6 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 			continue
 		}
 		body := itemIn(holds, h, text, id)
-		if i.Mark != "" && aBacklogged.MatchString(body) {
-			if len(noReason([]ItemText{{id, body}})) > 0 {
-				out = append(out, bareSays(h.In, []string{id}))
-			}
-			continue
-		}
 		lead := body
 		for _, l := range i.Labels {
 			if at := labelAt(lead, l.Name); at >= 0 {
@@ -483,8 +473,6 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 			case labelAt(body, l.Name) < 0:
 				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
 			case l.None && isNone(value):
-			case l.Commit && !aCommit.MatchString(value):
-				out = append(out, fmt.Sprintf(`%s of %s: "%s:" names no commit; write %s`, id, h.In, l.Name, l.Says))
 			case l.Short && !tells(value), !l.Short && !says(value):
 				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
 			case !oneOf(l, value):
@@ -550,6 +538,9 @@ func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error
 	for _, h := range holds {
 		if h.Tests == "" {
 			continue
+		}
+		if none, err := NothingDue(holds, h, f); err != nil || none {
+			return "", "", err
 		}
 		text, err := textOf(f, h.Command)
 		if err != nil {
@@ -811,9 +802,6 @@ func begins(text string, prefixes []string) []begun {
 // idsIn gives the ids of the items of the hold h in the text of its output. Items that answer others beside those of another
 // hold must each begin as begins says.
 func idsIn(holds []msg.Hold, h msg.Hold, text string) []string {
-	if h.Items.Mark != "" {
-		return idsOf(marked(text, h.Items.Prefix, h.Items.Mark))
-	}
 	if !h.IfAny || !answers(h) {
 		return itemIDs(text, h.Items.Prefix)
 	}
@@ -828,14 +816,6 @@ func idsIn(holds []msg.Hold, h msg.Hold, text string) []string {
 
 // itemIn gives the text of the item id of the hold h in the text of its output. An item of another hold ends it too.
 func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
-	if h.Items.Mark != "" {
-		for _, i := range marked(text, h.Items.Prefix, h.Items.Mark) {
-			if i.ID == id {
-				return i.Text
-			}
-		}
-		return ""
-	}
 	others := beside(holds, h)
 	if len(others) == 0 {
 		return item(text, h.Items.Prefix, id)
@@ -905,7 +885,7 @@ func Needs(holds []msg.Hold) []string {
 			continue
 		}
 		for _, n := range h.Names {
-			if n.Mark != "" { // a package of work is no requirement
+			if n.Files { // a package of work is no requirement
 				continue
 			}
 			if file, _ := PlaceOf(n.From); !slices.Contains(out, file) {
@@ -1153,5 +1133,3 @@ func tableFaults(h msg.Hold, body string) []string {
 	}
 	return out
 }
-
-func isWord(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '\'' }

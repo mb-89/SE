@@ -97,7 +97,9 @@ func TestEveryStepCanBeDone(t *testing.T) {
 	f := files.NewFake(files.Rules{})
 	_ = f.Seed("docs/raid.md", []byte(outputs.Register))
 	for _, u := range installedUses(t) {
-		write(f, u.Holds, outputs.Text)
+		for n, h := range u.Holds {
+			outputs.Write(h, "out"+strings.Repeat("-more", n)+".md", func(p, text string) { _ = f.Seed(p, []byte(text)) })
+		}
 		missing, err := state.Missing(u.Holds, f)
 		if err != nil {
 			t.Fatal(err)

@@ -303,6 +303,8 @@ type Hold struct {
 
 	Items *HoldItems `json:"items,omitzero"`
 
+	Files *HoldFiles `json:"files,omitzero"`
+
 	Names []HoldRef `json:"names,omitzero"`
 
 	Named *HoldNamed `json:"named,omitzero"`
@@ -386,8 +388,6 @@ type HoldItems struct {
 	OneOf []string `json:"one_of,omitzero"`
 
 	Optional bool `json:"optional,omitzero"`
-
-	Mark string `json:"mark,omitzero"`
 }
 
 type HoldEntry struct {
@@ -400,10 +400,25 @@ type HoldEntry struct {
 	None bool `json:"none,omitzero"`
 }
 
-type HoldOut struct {
-	In string `json:"in"`
+// Items with a file each, which go through several outputs one after the other. An item is there when its file is, whatever a text says.
+type HoldFiles struct {
+	Prefix string `json:"prefix"`
 
-	Mark string `json:"mark"`
+	Says string `json:"says"`
+
+	Parts []Named `json:"parts"`
+
+	Of string `json:"of,omitzero"`
+
+	After string `json:"after,omitzero"`
+
+	Done string `json:"done,omitzero"`
+
+	One bool `json:"one,omitzero"`
+
+	Later string `json:"later,omitzero"`
+
+	Last string `json:"last,omitzero"`
 }
 
 type HoldRef struct {
@@ -413,18 +428,9 @@ type HoldRef struct {
 
 	Also string `json:"also,omitzero"`
 
-	Mark string `json:"mark,omitzero"`
+	Files bool `json:"files,omitzero"`
 
-	Own bool `json:"own,omitzero"`
-
-	// Items that go through several outputs one after the other.
-	After *HoldOut `json:"after,omitzero"`
-
-	Done *HoldOut `json:"done,omitzero"`
-
-	One bool `json:"one,omitzero"`
-
-	Last string `json:"last,omitzero"`
+	Below []string `json:"below,omitzero"`
 }
 
 type Trace struct {

@@ -200,9 +200,9 @@ func unknownCommit(x sio.IO, step Step) *cli.Answer {
 		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
 		return &a
 	}
-	for _, c := range cs {
-		if _, err := x.VCS.Head(c.ID); err != nil {
-			a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+c.Item+" of "+c.In+" names the commit "+c.ID+", and Git does not know it here",
+	for _, p := range slices.Sorted(maps.Keys(cs)) {
+		if !slices.ContainsFunc(cs[p], func(id string) bool { _, err := x.VCS.Head(id); return err == nil }) {
+			a := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+p+" names no commit that Git knows here ("+strings.Join(cs[p], ", ")+")",
 				"fetch the branch that has it, or name the commit as git log shows it; then se "+step.ID)
 			return &a
 		}

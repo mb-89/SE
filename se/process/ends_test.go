@@ -45,6 +45,12 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 					for _, n := range slices.Concat(h.Sections, h.Lines) {
 						asked = append(asked, n.Name, n.Says)
 					}
+					if h.Files != nil {
+						asked = append(asked, h.Files.Says)
+						for _, n := range h.Files.Parts {
+							asked = append(asked, n.Name, n.Says)
+						}
+					}
 					if h.Items != nil {
 						asked = append(asked, h.Items.Says)
 						for _, n := range h.Items.Labels {

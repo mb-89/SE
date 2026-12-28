@@ -4,28 +4,32 @@ import (
 	"strings"
 	"testing"
 
+	sio "se/internal/io"
+	"se/internal/io/programs"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 )
 
 // byPackage is a process that goes through the packages of its plan, as chapter 7 does.
 const byPackage = `package model
-_go: {prefix: "W", from: "ch6/plan/", mark: "Stream", own: true, done: {in: "ch7/merge/", mark: "Merge"}, last: "ch7/stuck/#Parked"}
+_go: {prefix: "W", of: "ch6/cards/", done: "ch7/merge/", later: "ch6/plan/#Backlog", last: "ch7/stuck/#Parked"}
 uses: {
-	"6.7": #Step & {owns: ["ch6/plan/"]}
-	"7.1": #Step & {name: "Design input", inputs: ["6.7"], owns: ["ch7/design/"], holds: [{in: "ch7/design/"
-		items: {prefix: "W", mark: "Change", says: "the design input", labels: [{name: "Change", says: "the change"}]}, names: [_go & {one: true}]}]}
-	"7.2": #Step & {name: "Build", inputs: ["7.1"], owns: ["ch7/build/"], holds: [{in: "ch7/build/"
-		items: {prefix: "W", mark: "Code", says: "the output", labels: [{name: "Code", says: "the code"}, {name: "Checks handed on", says: "the checks for later packages"}]}, names: [_go & {after: {in: "ch7/design/", mark: "Change"}}]}]}
+	"6.4": #Step & {owns: ["ch6/cards/"], holds: [{in: "ch6/cards/", files: {prefix: "W", says: "the package", parts: [{name: "Does", says: "what it does"}]}}]}
+	"6.7": #Step & {inputs: ["6.4"], owns: ["ch6/plan/"], holds: [{in: "ch6/plan/", sections: [{name: "Streams", says: "the order"}, {name: "Backlog", says: "what is not done now", none: true}]
+		names: [{prefix: "W", from: "ch6/cards/", files: true, below: ["Streams", "Backlog"]}]}]}
+	"7.1": #Step & {name: "Design input", inputs: ["6.7"], owns: ["ch7/design/"], holds: [{in: "ch7/design/", files: _go & {says: "the design input", one: true, parts: [{name: "Change", says: "the change"}]}}]}
+	"7.2": #Step & {name: "Build", inputs: ["7.1"], owns: ["ch7/build/", "src/"], holds: [{in: "ch7/build/"
+		files: _go & {says: "the output", after: "ch7/design/", parts: [{name: "Code", says: "the code"}, {name: "Checks handed on", says: "the checks for later packages", none: true}]}
+		lines: [{name: "Test command", says: "the command"}]}, {in: "src/", tests: "pass", command: "ch7/build/"}]}
 	"7.3": #Step & {name: "Merge", inputs: ["7.2"], owns: ["ch7/merge/"], holds: [{in: "ch7/merge/"
-		items: {prefix: "W", mark: "Merge", says: "the merge", labels: [{name: "Merge", says: "the commit", commit: true}, {name: "Handed forward", says: "the findings"}]}, names: [_go & {after: {in: "ch7/build/", mark: "Code"}}]}]}
+		files: _go & {says: "the merge", after: "ch7/build/", parts: [{name: "Merge", says: "the commit", commit: true}, {name: "Handed forward", says: "the findings", none: true}]}}]}
 	"7.4": #Step & {name: "When stuck", inputs: ["7.2", "7.3"], owns: ["ch7/stuck/"], holds: [{in: "ch7/stuck/", sections: [{name: "Parked", says: "the packages"}], skip: ["When nothing is stuck."]}]}
 	"7.5": #Step & {inputs: ["7.1", "7.2", "7.3", "7.4"], owns: ["ch7/gate-prep/"]}
 }
 `
 
-// Chapter 7 goes package by package, and SE needs no state of its own for it: the files say which one is next. One that is stuck waits while the others
-// go on, and the chapter does not end without it. A package counts where it has an item of its own: each output here names the other packages too, and
+// Chapter 7 goes package by package, and SE needs no state of its own for it: a package is a file with its number, and the folders say which one is
+// next. One that is stuck waits while the others go on, and the chapter does not end without it. Each output here names the other packages too, and
 // that answers nothing.
 //
 // serves: F57.a, F57.e
@@ -35,6 +39,7 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
 		t.Fatal(err)
 	}
+	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Stdout: "Ran 2 tests"})
 	next := func(when, want, says string) {
 		t.Helper()
 		st, err := state.ReadStatus(x)
@@ -44,35 +49,43 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 		if st.Next == nil || st.Next.ID != want {
 			t.Fatalf("%s: next is %+v, want %s; missing %v", when, st.Next, want, st.Missing)
 		}
-		if _, out, _ := run(x, "", want); says != "" && !strings.Contains(out, says) {
+		if _, out, _ := run(x, "", want); !strings.Contains(out, says) {
 			t.Errorf("%s: se %s: %s", when, want, out)
 		}
 	}
 	design := func(w string) {
 		t.Helper()
-		write("ch7/design/"+w+".md", "- "+w+": It reads the lines. Change: a reader for each line of the file, which the others need:\nW1, W2 and W4.\n")
+		write("ch7/design/"+w+".md", "## Change\n\nA reader for each line of the file, which the others need:\nW1: W2 and W4 wait for it.\n- W2: Change: the page\n")
 		ends(t, x, "", "7.1", "committed")
 	}
 	build := func(w string) {
 		t.Helper()
-		write("ch7/build/"+w+".md", "- "+w+": It reads all lines. Code: src/"+w+".py, and its tests are green.\n  Checks handed on:\n  - W1: an empty file\n  - W2: an empty file\n  - W4: an empty file\n")
+		write("src/"+w+".py", "# reads each line of the file, also an empty file\n")
+		write("ch7/build/run.md", "Test command: `make test`\n")
+		write("ch7/build/"+w+".md", "## Code\n\nIt reads all lines, and its tests are green.\n\n## Checks handed on\n\n- W1: an empty file\n- W2: Code: an empty file\n- W4: an empty file\n")
 		ends(t, x, "", "7.2", "committed")
 	}
 	merge := func(w string) {
 		t.Helper()
-		write("ch7/merge/"+w+".md", "- "+w+": It is on main. Merge: not merged yet, it waits. Handed forward: an empty line.\n")
-		refuses(t, x, "", "7.3", `"Merge:" names no commit`)
-		write("ch7/merge/"+w+".md", "- "+w+": It is on main. Merge: 0123456789ab, with ten tests. Handed forward: an empty line.\n")
-		refuses(t, x, "", "7.3", "names the commit 0123456789ab, and Git does not know it here")
+		const rest = "\n\n## Handed forward\n\nW1, W2 and W4 get an empty line at the end.\n"
+		write("ch7/merge/"+w+".md", "## Merge\n\nNot merged yet, it waits."+rest)
+		refuses(t, x, "", "7.3", "ch7/merge/"+w+`.md names no commit below "Merge"`)
+		write("ch7/merge/"+w+".md", "## Merge\n\n0123456789ab, on 20261228, with a defaced page."+rest)
+		refuses(t, x, "", "7.3", "ch7/merge/"+w+".md names no commit that Git knows here (0123456789ab, 20261228, defaced)")
 		c, err := x.VCS.Head("")
 		if err != nil {
 			t.Fatal(err)
 		}
-		at := c.ID
-		write("ch7/merge/"+w+".md", "- "+w+": It is on main. Merge: "+at+", with ten tests on the merged result. Handed forward:\n- W1, W2 and W4 get an empty line at the end.\n")
+		write("ch7/merge/"+w+".md", "## Merge\n\nOn 20261228 with "+c.ID+", and ten tests."+rest)
 		ends(t, x, "", "7.3", "committed")
 	}
-	write("ch6/plan/plan.md", "- W1: The reader of the lines. Stream: a.\n- W2: The page for the lines. Stream: a.\n- W3: Backlogged: nobody asks for it. Stream: a.\n- W4: The list of the lines. Stream: b.\n")
+	for _, w := range []string{"W1", "W2", "W3", "W4"} {
+		write("ch6/cards/"+w+".md", "## Does\n\nIt reads each line of one file.\n")
+	}
+	ends(t, x, "", "6.4", "committed")
+	write("ch6/plan/plan.md", "## Streams\n\nFirst W1, then W2.\n\n## Order\n\nW4 comes last.\n\n## Backlog\n\n- W3: nobody asks for it.\n")
+	refuses(t, x, "", "6.7", `ch6/plan/ below "Streams" or "Backlog" does not name W4 of ch6/cards/`)
+	write("ch6/plan/plan.md", "---\nstate: backlogged\n---\n\n## Streams\n\nFirst W1, then W2, and W4 last.\n\n## Backlog\n\n- W3: nobody asks for it.\n")
 	ends(t, x, "", "6.7", "committed")
 	next("the plan stands", "7.1", "")
 	design("W1")
@@ -80,23 +93,19 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 	build("W1")
 	next("W1 is built", "7.3", "")
 	merge("W1")
-	next("W1 is merged", "7.1", "now: ch7/design/ has no item W2 of ch6/plan/")
+	next("W1 is merged", "7.1", "now: ch7/design/ has no file for the next one, W2.md: the design input; also open: W4")
 	design("W2")
-	next("W2 is designed", "7.2", "ch7/build/ has no item W2 of ch6/plan/")
+	next("W2 is designed", "7.2", "now: ch7/build/ has no file W2.md")
 	write("ch7/stuck/s.md", "## Tried\n\nThe reader of W4 has no answer for it.\n\n## Parked\n\nW2 waits: which page do you want to see first?\n")
 	ends(t, x, "", "7.4", "committed")
-	next("W2 is stuck", "7.1", "ch7/design/ has no item W4 of ch6/plan/")
+	next("W2 is stuck", "7.1", "now: ch7/design/ has no file for the next one, W4.md")
 	design("W4")
 	build("W4")
 	merge("W4")
-	next("only W2 is left", "7.2", "ch7/build/ has no item W2 of ch6/plan/")
+	next("only W2 is left", "7.2", "now: ch7/build/ has no file W2.md")
 	build("W2")
 	merge("W2")
 	write("ch7/stuck/s.md", "Skipped: When nothing is stuck. Here: the person chose the page.\n")
 	ends(t, x, "", "7.4", "committed")
 	next("all are merged", "7.5", "")
-
-	write("ch6/plan/plan.md", "- W1: The reader of the lines. Stream: a.\n- W2: Backlogged: the page comes next year. Stream: a.\n- W3: Backlogged: Stream: a. Waits for: W1.\n- W4: The list of the lines. Stream: b.\n")
-	ends(t, x, "", "6.7", "committed")
-	next("W3 is put away with no reason", "7.1", "now: ch6/plan/ puts W3 into the backlog with no reason")
 }
