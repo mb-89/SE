@@ -1,0 +1,366 @@
+What SE prints for each step of chapter 5, on provisional/canvas-4-5, with outputs of a test in place of a real project.
+
+$ se 5.0
+5.0 Kickoff: run (inputs ch4/gate/): write ch5/kickoff/, then se 5.0
+  ch5/kickoff/ must have a heading "Goals": chapter 5, Architecture: the goals of the chapter, written down; its gate judges against them. The chapter: An outlined step is optional. 5.1 Pugh matrix: mark every option per facet against what exists today, pick the best per facet that fits, and check the result as a whole against the lines. Fresh agents score, without the composer's reasoning. Only conflicts need a judgment. Feasibility is no criterion. The matrix proposes a winner and shows how few changes flip it. 5.2 Spikes (optional): an experiment for each guessed mark that can flip the winner, and for each feasibility doubt of a candidate that can win; then back to the matrix. Skipped when the choice holds and nothing that can win is in doubt. 5.3 Synergies: search the box for options that do more together than apart, and for combinations that show something chapters 3 and 4 missed (flagged as findings); then the winner is declared, here and not before. 5.4 Decision records: one per architectural decision, in the RAID register, with its rejected options and the requirement that forced it. 5.5 Element structure: the winner becomes elements. A tool seeds one element per option of the winner and proposes clusters; the agent merges or splits, each move with its driver. The allocation (functions to elements), the element DSM and the interfaces follow. 5.6 Allocation and fit: every requirement reaches the structure level by level: through its functions, or through a design rule of chapter 4; no path jumps to an element. A number budget is split over the elements on its path. A fresh agent walks the quality scenarios: addressed, at risk (a RAID risk) or unaddressed (a RAID issue). A failure sends the work back to 5.5, 5.1 or 4.4. The goals of this chapter: (A choice anyone can check: change a weight or a mark and see whether the winner holds); (Better than today, or keep today: the datum is what exists now); (Close calls rest on evidence, not on guesses); (Every requirement has a home in the structure, and each decision is recorded once). Read the guidance for the whole chapter first, each card with se help <its name>: 5.1: decision criterion; 5.2: experiment; 5.5: function structure, scoring a structure, trace view; 5.6: trace view. For every chapter: step model; bootstrapping; glossary
+  open, the person decides: whether a project takes the goals of the chapter as they stand here, or writes its own
+  open, the person decides: where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)
+  open, the person decides: which steps of the chapter run side by side: SE has them one after the other
+  open, the person decides: whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter
+The cards for 5.0:
+a measure needs a case:
+**A measure needs a case**
+Add a measure only with a plausible case that it serves a goal. A number with no such case is not a requirement.
+cynefin:
+**Cynefin** (SyA 12, 20)
+Clear, complicated, complex or chaotic. In the complex domain cause and effect show only afterwards: probe in small steps, sense, respond. Match the rigor to the domain.
+Use: every kickoff.
+decision model:
+**Decision model** (SyA 01, 02)
+Collect criteria, keep the vital few (at most 11), weight them, make variants, rate, sum, discuss the top ones, select. Record it with the requirement it serves. Set-based: keep several good-enough concepts open until the facts arrive.
+Use: chapters 4, 5.
+design for testability:
+**Design for testability** (SyA 10)
+Testability = observe + control: observation and control points, self-tests, logging and tracing from the start.
+Use: chapter 5.
+detail before adding:
+**Detail before adding**
+Before a new requirement, try to sharpen an existing one: add a detail, a list item or an example. New rules pile up until everything locks itself.
+each chapter answers its own question:
+**Each chapter answers its own question**
+The vision says what and why; how belongs to design.
+kickoff:
+**Every chapter starts with a kickoff**
+A fresh agent starts each chapter. It reads the guidance for the whole chapter first, then works, from what earlier chapters wrote down. If it must read much to catch up, the records are not good enough. The kickoff writes down the chapter's goals; its gate judges against them.
+no forward assertions:
+**No forward assertions, no history**
+A part describes only itself as it stands: no claims about other parts, no decisions about the method, no account of how it got there.
+one point of truth:
+**One point of truth**
+Each fact lives in one place; everything else refers to it.
+rules pull their weight:
+**Rules pull their weight** (every rule: requirements, process rules, guidance, guards)
+- Admit: a rule guards a failure class, not one incident, that is likely without it and that nothing else catches; and it is cheap to follow. One rule that blocks several classes beats several rules.
+- Fields: Guards against (the classes); Cost (low, medium, high); Caught elsewhere? (must be no); Replaces (a rule), or why the deck grows; Review at (the overhaul at which it is due).
+- One in, one out: a new rule replaces one, or states why the deck must grow. Detail before adding.
+- Sunset: at each overhaul, one agent reviews the rules that are due; each must be argued for again. Firing data is input, never the verdict (a rule kept by everyone never fires).
+- Checked: the author fills the fields; a tool refuses empty fields; the gate judges new and changed rules; the overhaul runs the sunset.
+- Every register: the same holds for requirements, RAID entries and backlog lines. A new entry replaces one or states why the register grows; entries use facets; similar entries merge. The retro and the prose scans check it.
+- The rule book is a view: a query over all items of kind rule, never a file.
+Sources: [Google style guide goals](https://google.github.io/styleguide/cppguide.html), [NASA cockpit checklists](https://ntrs.nasa.gov/citations/19910017830), [Queensland sunset review](https://s3.treasury.qld.gov.au/files/Guidance-Note-Sunset-review.pdf), [One in, one out](https://www.bundesregierung.de/breg-de/aktuelles/die-buerokratiebremse-one-in-one-out-regel-1964512)
+traces point to what is consumed:
+**Traces point to what is consumed**
+A consumer names its sources; a source never names its consumers. So every change happens in one place.
+words and ids:
+**Words and IDs** (the prose scan checks both)
+- Words we do not use, because they say too little: "land" and "landing" (say "merge into `main`", or "release"); "graft" (say "combination"). A word goes on this list when a reader has to ask what it means.
+- IDs are unique, never renamed and never reused; gaps are fine. An entry's state says what became of it (open, accepted, closed, merged into, superseded by). An entry that is no longer relevant can be deleted; its ID stays used (backlog: "Link model").
+- Views such as the heat map and the open list are derived by a tool, never kept by hand (`tools/raid.py` for the RAID register).
+
+
+$ se 5.1
+5.1 Pugh matrix: run (inputs ch5/kickoff/, ch4/decision-criteria/, ch4/morphological-box/, ch4/option-search/): write ch5/pugh-matrix/, then se 5.1
+  ch5/pugh-matrix/ must have a heading "Facet matrices": every option of every facet marked against the datum's option, with reasons; a heading "The optimal line": the best option per facet that fits, with its close facets, ties and conflicts; a heading "Decision note": the line-level matrix, verdict, sensitivity, weak spots, checklist answers; a heading "Losing options": Each losing option with its reason; a heading "For the spikes": Close calls and feasibility doubts for 5.2; a heading "Marked by": the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences; the name of each CD<number> of ch4/morphological-box/; the name of each item of ch4/decision-criteria/
+  the person decides: each conflict and each close facet, with its options
+  the person decides: the result of the matrix, or another option that you prefer
+  open, the person decides: what the nine items of the checklist are: no text names them
+  open, the person decides: whether a project takes the names of outside tools and of its own files in this step as they stand: the decision skill with its rules, the pugh engine, the facet engine
+How 5.1 is done:
+suppliers: 4.2: criteria and weights; 4.4 and Gate 4: the candidate set, the baseline line; 4.3: prior art, for the marks; A fresh scoring agent; The person: bless and changes
+inputs: Candidates with their cards and feasibility doubts; Criteria with weights, fixed in 4.2; What exists today: the datum; Measured values, where they exist
+process: 1. Write the decision note (SE decision skill): current situation, the problem, what others do, then the matrix.; 2. Datum: what exists today, facet by facet: the baseline line's option in each facet of the box. Where nothing exists: the strongest rival.; 3. Facet matrices: a fresh agent per module marks every option of each facet against the datum's option, only on the criteria that facet touches (the rest stay 0), each mark with its reason. It gets the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences. A measured value gives its mark by ratio.; 4. Pick per facet: the engine scores each option (weight times mark) and takes the best of each facet. Where the box excludes a pair or a condition is not met, it takes the combination that fits and loses least. The result is the optimal line, with its close facets (a lead no larger than the smallest weight) and ties.; 5. Conflicts and close facets are the only judgments left: each is named with its options and brought to the person.; 6. Check what adding up misses: a line-level matrix of the optimal line, the datum and the lines of 4.4, marked as wholes by a fresh agent. The engine computes totals, vetoes, the Pareto front, weak spots and sensitivity. If the optimal line does not lead, an interaction between options hides there: find it and correct the facet marks.; 7. Feasibility is no criterion: a candidate shown infeasible is vetoed, with the reason. A veto looks ahead: where an option of another line fits in the box and removes the cause, the candidate is not vetoed. A format that a chosen outside tool forces comes with the tool (C10) and vetoes nothing. A candidate that can win and is in doubt goes to 5.2.; 8. Answer the nine checklist items. Note each criterion on which no option differs.; 9. A close call that rests on a guessed mark goes to 5.2, then back here.; 10. The person blesses, or prefers another option. Then the engine names the weight changes that option needs: small changes support the preference; strange ones say it is wrong.
+outputs: Facet matrices: every option of every facet marked against the datum's option, with reasons; The optimal line: the best option per facet that fits, with its close facets, ties and conflicts; Decision note: the line-level matrix, verdict, sensitivity, weak spots, checklist answers; Each losing option with its reason; Close calls and feasibility doubts for 5.2
+customers: 5.2 Spikes: the close calls and feasibility doubts; 5.3 Synergies: the optimal line, its close facets and the unused options; 5.4 Decision records: the note is the record; Gate 5 and the person
+enablers: SE decision skill: note form, checklist, rules dec-001 to dec-010; obs `pugh` fence and engine: marks, gates, vetoes, sensitivity, weak spots. Seeded: the same note gives the same verdict; The facet engine (`ch5/i2/facets.py`): best option per facet, fit check, close facets; Fresh scoring agents, one per module, in parallel; The person, to bless
+why: Marking per facet picks the best of everything, so no option loses for the line it was drawn in; only conflicts need a judgment. The line-level matrix shows how far the winner leads and how easily it flips. Without it, the winner is the composer's favourite. Marks with reasons name why each loser lost, so nobody proposes it again.
+skip: No skip. With one candidate, the matrix is that candidate against what exists today: keep or change.
+decision criterion:
+**Template: decision criterion** (4.2, 5.1)
+- Name: a few words.
+- Definition: what it means for a candidate to be better here, in one sentence.
+- How judged: what the marker looks at, before and after a measurement exists (a proxy is named as one).
+- Source: the value proposition or requirement group it comes from.
+- Requirements: the ids it holds; each requirement sits in one criterion only.
+- Ratings: importance and difficulty, with the RAID entry they come from (filled groups only).
+- Weight: fixed before the first candidate.
+A criterion without a definition or a way of judging is a finding.
+
+
+$ se 5.2
+5.2 Spikes (optional): run (inputs ch5/kickoff/, ch5/pugh-matrix/, ch4/morphological-box/): write ch5/spikes/, then se 5.2
+  ch5/spikes/ must have a heading "Matrix": Changed marks and vetoes in the 5.1 matrix; a heading "Assumptions": RAID assumptions confirmed or refuted; a heading "Learned": What the spike taught about the technology; items "- SP1: ... Claim: ... Prediction: ... Refutation: ... Budget: ... Result: ... Changed: ...": One record per spike: claim, prediction, refutation, budget, result, the mark or veto it changed; Claim: a mark, or "this can be built and does X"; Prediction: what we expect to see; Refutation: the result that refutes the claim; Budget: the tokens that the spike may cost; Result: survived, refuted, or no answer within the budget; Changed: the mark or veto it changed; or a line "Skipped: Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why.. Here: ...", which says why that is so here
+How 5.2 is done:
+suppliers: 5.1: the sensitivity report, the marks with their reasons, the feasibility doubts; 4.4: what each candidate leans on; RAID register: open assumptions; The person: the budget, and the value calls
+inputs: The close call: the choice depends on the weights, or two candidates are too close to tell apart; The marks behind it, with their reasons: guessed or measured; Feasibility doubts of the candidates that can win; The budget: the tokens a spike may cost
+process: 1. Sort. A weight is a value: that call goes to the person, no spike. A guessed mark, or a doubt that a candidate can be built, is a claim about a fact: it can be tested.; 2. Spike only what can change the decision, cheapest first: the marks whose change by one step flips the winner (a tool lists them), and the feasibility doubts of candidates that can win.; 3. Before the run, write the experiment: the claim (a mark, or "this can be built and does X"), the prediction, the result that refutes it, the budget.; 4. Build the cheapest run that could refute the claim. The code is thrown away after.; 5. Record the result: survived, refuted, or no answer within the budget.; 6. Back to 5.1: a mark becomes a measured value or cites the spike; a refuted feasibility vetoes the candidate. The engine decides again. Still close, with nothing cheap left to test: the person decides, with a tripwire (dec-007).
+outputs: One record per spike: claim, prediction, refutation, budget, result, the mark or veto it changed; Changed marks and vetoes in the 5.1 matrix; RAID assumptions confirmed or refuted; What the spike taught about the technology
+customers: 5.1 Pugh matrix: the changed marks and vetoes; 5.4 Decision records: the evidence for a close choice; RAID register; Chapter 7, the package's design input: what the spike taught, not its code
+enablers: Method card: Experiment (Methods page); Spike and tracer bullet (quack v3 has a card); The engine's sensitivity report; a tool for the marks that flip the winner; Workers: as many in parallel as allowed; The person, for the value calls
+why: A guessed mark that decides the winner, or a winner nobody knows can be built, is the weakest point of the choice. A spike turns it into evidence for a small, fixed cost, before the winner is declared. Only what can change the decision is spiked.
+skip: Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why.
+experiment:
+**Experiment** (Popper's falsification; pre-registration)
+A claim is tested by trying to refute it. Written before the run:
+1. Claim: one sentence.
+2. Prediction: what we observe if it is true, with a number where possible.
+3. Refutation: the result that proves it wrong.
+4. Budget: the most tokens and time it may cost.
+Then run the cheapest test that could refute it. Result: survived, refuted, or no answer within the budget. A claim that survived is not proven, only not refuted.
+Test only what can change a decision (value of information).
+Use: 5.2 Spikes.
+
+
+$ se 5.3
+5.3 Synergies (combination search, then the winner): run (inputs ch5/kickoff/, ch5/pugh-matrix/, ch5/spikes/, ch4/morphological-box/): write ch5/synergies/, then se 5.3
+  ch5/synergies/ must have a heading "The declared winner": its line through the box; a heading "Combinations found": each kept, dropped or flagged, with its reason; a heading "Findings": Findings for chapters 3 and 4
+  open, the person decides: of which type a finding for chapters 3 and 4 is in the RAID register
+How 5.3 is done:
+suppliers: 5.1: the optimal line, its close facets, the facet marks with reasons; 5.2: what the spikes found; 4.4: the box, its exclusions, the unused options; The person
+inputs: The optimal line through the box; The close facets and the unused options; Exclusions and conditions: what fits; What we learned since 4.4
+process: 1. Search the box for combinations: options from different facets that do more together than apart (one mechanism serving two facets, one option making another free, two options that remove a seam between them). This is the box's creative purpose.; 2. Each combination found is a finding. One that would change the optimal line is marked as one more column by a fresh agent, and the engine decides again; one in doubt is spiked (5.2) before it can win.; 3. A combination that shows a function, requirement or use we did not think of in chapters 3 and 4 is flagged to the person as a finding and recorded in the RAID register.; 4. Declare the winner, here and not before.; One search, not a loop. Each combination tried is recorded, with why it was kept, dropped or flagged.
+outputs: The declared winner: its line through the box; Combinations found, each kept, dropped or flagged, with its reason; Findings for chapters 3 and 4
+customers: 5.4 Decision records: the winner and the dropped combinations; 5.5 Element structure: the winner's line; Chapters 3 and 4, through the RAID register: the flagged findings; Gate 5 and the person
+enablers: The facet engine and the fit check of 4.4; A fresh scoring agent; Prior art: combine and improve (Ulrich & Eppinger); morphological analysis as a creativity method (Zwicky); better combinations from the first variants (Pahl & Beitz)
+why: The box exists to find combinations nobody drew. Per-facet picking finds the best parts; only a look across facets finds parts that are better together, and ideas the requirements missed.
+skip: No skip: the search is cheap and its findings feed the next iteration.
+
+
+$ se 5.4
+5.4 Decision records: run (inputs ch5/kickoff/, ch5/synergies/, ch5/pugh-matrix/, ch4/morphological-box/, ch4/option-search/, ch5/spikes/): write ch5/decision-records/, then se 5.4
+  ch5/decision-records/ must have items "- DEC1: ... Rejected: ... Source: ... Evidence: ... Consequences: ... Back-check: ... Tripwire: ...": Decision entries in the RAID register: choice, rejected options, source requirement, evidence, consequences, back-check, probability and impact, tripwire; Rejected: the rejected options with their reasons; Source: the requirement or criterion that forced it; Evidence: the evidence: spikes, prior art; Consequences: what the choice binds from now on; Back-check: where the chosen option has a published ancestor: what the original does better, what cost it paid that we have not, what it learned; Tripwire: for a high one, the tripwire and the fallback; the ID of each decision in docs/raid.md, such as DEC1; se raid add makes the entry, with its probability, its impact and where it comes from; or a line "Skipped: When no row of the winner's line had more than one option.. Here: ...", which says why that is so here
+  open, the person decides: where the longer fields of a decision stand: the table of the RAID register has no columns for the rejected options, the evidence, the consequences and the back-check. Until then they stand here, below the ID of the entry
+  open, the person decides: whether you rate each decision, or the agent does
+How 5.4 is done:
+suppliers: 5.3: the declared winner, its line through the box, the combinations tried; 5.1: the decision note, marks with reasons; 4.4: the box, the other options of each row, the exclusions; 4.3: the sources of the options; 5.2: the spike records; The person
+inputs: The winner's line: one chosen option per row; The other options of each row, with their marks or exclusion reasons; The requirement or criterion behind each choice; The evidence: spikes, prior art
+process: 1. One record per row of the winner's line that had more than one option: each is an architectural decision. Fixed blocks need no record.; 2. A tool fills each record from the box and the matrix: the choice in one line, the rejected options with their reasons, the requirement or criterion that forced it, the evidence.; 3. The agent adds what the tool cannot know: the consequences (what the choice binds from now on) and, where the chosen option has a published ancestor, the back-check: what the original does better, what cost it paid that we have not, what it learned.; 4. Rate each record as a RAID entry: impact if it proves wrong, and how likely that is. A high one gets a tripwire and a fallback (dec-007).
+outputs: Decision entries in the RAID register: choice, rejected options, source requirement, evidence, consequences, back-check, probability and impact, tripwire
+customers: 5.5 Element structure: the decisions each element hides; 5.6 Allocation and fit: what binds; Chapter 7, each package's design input: the constraints; Later iterations: why not X, without arguing the selection again; RAID review, Gate 5 and the person
+enablers: RAID register: the decision type and its scales; A tool that drafts the records from the box and the matrix; SE decision skill: the record; quack v3 record-adrs: the back-check; The person, for the ratings
+why: The Pugh note decides whole candidates. Later work changes one part at a time. A record per decision says what that part was chosen for and what it binds, so a changed requirement finds the decisions it touches. Without it, the next change argues the whole selection again.
+skip: When no row of the winner's line had more than one option.
+
+
+$ se 5.5
+5.5 Element structure: run (inputs ch5/kickoff/, ch5/synergies/, ch4/function-structure/, ch5/decision-records/): write ch5/element-structure/, then se 5.5
+  ch5/element-structure/ must have a heading "Allocation": The allocation (DMM) and the element DSM, derived; a heading "Interfaces": The interfaces: each element pair that a flow crosses; a heading "Numbers": The numbers per element, with each move and its driver; a heading "Checked by": the fresh agent that checked the decision DSM; items "- E1: ... Does: ... Crossing flows: ... Make: ... Drivers: ... Value: ... Only it carries: ... Breaks: ...": Elements with their black boxes and their cases; Does: what it does; Crossing flows: its crossing flows (the interfaces); Make: make, reuse, buy or integrate; Drivers: its drivers: tested alone, change rate, hides one decision, exchangeable, fits one agent; Value: its value proposition; Only it carries: the requirements only it carries; Breaks: what breaks without it; the name of each FN<number> of ch4/function-structure/
+  the person decides: the choice among the groupings, and each move that trades one number for another
+  open, the person decides: who says that a change is small, for the rule of this step: "Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves."
+How 5.5 is done:
+suppliers: 5.3: the winner's line through the box, one option per cluster; 4.1: functions, typed flows, clusters, function DSM; 5.4: the decision records; What exists today: its elements, its code, its git history; The person
+inputs: The winner's options, one per cluster; The function DSM and the clusters; The decisions, with what each one touches; Where code exists: imports between files, changes per file, tests per file
+process: 1. Seed (tool): one element per option of the winner's line. Existing elements join as they are. The allocation, functions to elements (a DMM), follows from the clusters.; 2. Compute (tool): the decision DSM: the decisions of 5.4 and the design rules (the hub, the message types, outside formats and services); x depends on y when a change to y may force a change to x, and on a shared record, never on its producer. A fresh agent checks it. Also the element DSM of flows (interface load) and, where code exists, a co-change DSM.; 3. Propose (tool): candidate groupings: flow clusters, the person's axes, and the agent's variants. What the person placed by hand stays.; 4. Score (tool), per candidate (Methods: Scoring a structure): M-score, evenness of element sizes, their signal (square root of the product), propagation cost, every cycle between elements; per element: the types crossing its edge, and whether each side runs without the other; size against one agent's budget.; 5. Choose (agent, then the person): among the candidates where neither score rises without the other falling, by drivers. Each move names its driver; a move that trades one number for another goes to the person.; 6. Black box per element: what it does, its crossing flows (the interfaces), make, reuse, buy or integrate, and its drivers.
+outputs: Elements with their black boxes and their cases; The allocation (DMM) and the element DSM, derived; The interfaces: each element pair that a flow crosses; The numbers per element, with each move and its driver
+customers: 5.6 Allocation and fit: the structure to judge; Chapter 6: the contracts, so that each element is tested alone; Chapter 7: parallel work, each package with its design input; Gate 5
+enablers: Drivers (no split without one): tested alone, change rate, hides one decision (Parnas), exchangeable, fits one agent; Heuristics: deep elements (Ousterhout), low external complexity (Maier & Rechtin), no loops, depend on the slower element (Martin); the four axes that change on their own: actors (agent or person), process, work, infrastructure; Tools: decision DSM scoring (`ch5/i2/elements/dl55.py`); flow clustering to propose groups; quack's trace view; Method cards: Scoring a structure, DSM and DMM, Function structure, Clustering a structure, Trace view; A fresh agent, for the dependencies
+why: A structure picked by taste is argued again at every change. Here most of it is derived from the box, the flows and the decisions, and each judgment names its driver. A change to one decision then touches one element, and one agent can build and test each element.
+skip: Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves.
+function structure:
+**Function structure** (Pahl & Beitz, IDEF0, INCOSE)
+A function turns an input flow into an output flow: verb plus noun, and the output differs from the input. Requirements say what a person gets; flows say what passes inside.
+A flow record: id, name, kind (artifact, signal, store, control), type, unit where it has one, producer, consumers. Checks: no untyped flow; types match at each join; levels balance.
+The function DSM (also the N² chart) is derived from the joins, never drawn. Clustering it gives the clusters, one or two levels. With the allocation (a DMM), the element DSM follows: DSM(elements) = DMMᵀ · DSM(functions) · DMM. A flow between two box rows also marks which options fit together: a type mismatch rules the pair out. Use: 4.1, 4.4, 5.5.
+scoring a structure:
+**Scoring a structure** (Parnas 1972; Baldwin and Clark 2000; Sullivan, Griswold, Cai and Hallen 2001; MacCormack, Rusnak and Baldwin 2006; Bouwers et al. 2011; Pisch, Cai, Kazman et al. 2024)
+Modularity is change impact: a change to one element has minimal impact on the others (ISO 25010). Cohesion is not modularity.
+1. Decision DSM: rows and columns are the decisions (5.4) and the design rules (the hub, the message types, outside formats and services). x depends on y when a change to y may force a change to x. Depend on the shared record (the log, an item, a message type), never on whoever produces it.
+2. A fresh agent checks the dependencies before any score is read.
+3. Candidates group the decisions into elements; design rules stay apart. Flow clustering may propose candidates; it never scores them.
+4. Scores, by tool: M-score over every element (small modules that change alone: size penalty above 5, density across layers and inside); evenness (1 minus the Gini of the element sizes) without infrastructure and side tools, which may be small; the signal is the square root of M-score times evenness, high only when both are high, and a wide gap between the two shows imbalance. Propagation cost checks the whole design. Every cycle between elements is named.
+5. Checks: infrastructure is used by many: one used by fewer than two elements is a bad sign. A side tool does one thing, is used directly by a person or an agent, nobody depends on it, and it depends only on infrastructure. A function repeated across several elements points to a missing infrastructure element. Every element reaches outside tools through a port with adapters (best first, a person last), behind a lean interface.
+6. Choose among the candidates where neither score rises without the other falling, by drivers. For each element: the types crossing its edge, and whether each side runs without the other.
+Known bias: one agent writes the dependencies (hence 2).
+Use: 4.1 (proposing groups), 5.5, retro. Worked example: `ch5/i2/elements/`.
+trace view:
+**Trace view** (quack prototype, 25 Sep)
+One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion; call graph for code.
+Where: quackitect `prototype/trace-view/`. Build (the header of `build3.py`): `./RUNME.sh index`, the coverage runs, then `extract2.py`, `build3.py`, `build2.py`.
+Use: 5.5, 5.6, chapter 7.
+
+
+$ se 5.6
+5.6 Allocation and fit: run (inputs ch5/kickoff/, ch5/element-structure/, ch5/decision-records/): write ch5/allocation-and-fit/, then se 5.6
+  ch5/allocation-and-fit/ must have a heading "The trace": every requirement reached, through functions or design rules; a heading "Budgets": Budgets per element; a heading "The walk": each scenario with its verdict and its carrying decision; a heading "Risks and issues": RAID risks and issues; a heading "Fitness tests": Fitness test candidates; a heading "Walked by": the fresh agent that walked the scenarios and did not build the structure; the name of each F<number> of ch3/functional-requirements/; the name of each IF<number> of ch3/functional-requirements/; the name of each C<number> of ch3/functional-requirements/; the name of each Q<number> of ch3/quality-requirements/; the name of each E<number> of ch5/element-structure/; the ID of each scenario at risk in docs/raid.md, such as R1; se raid add makes the entry, with its probability, its impact and where it comes from; the ID of each scenario that nothing addresses in docs/raid.md, such as I1; se raid add makes the entry, with its probability, its impact and where it comes from; below "The trace" a line for each of them such as "- F1: FN1": what it is reached through, FN<number> of ch4/function-structure/ or DR<number> of ch4/function-structure/. SE refuses a line that goes straight to E<number> of ch5/element-structure/
+  open, the person decides: who says that a change is small, for the rule of this step: "Never in a new architecture. In a small change: only the new requirements, and the qualities whose path changed."
+How 5.6 is done:
+suppliers: 5.5: elements, allocation, element DSM, interfaces, the numbers per element; 5.4: the decision records; Chapter 3: the requirements, each quality with its scenario and measure; The RAID register; The person
+inputs: The structure from 5.5; All requirements: functions, qualities, constraints; The quality scenarios, each with a measure and the damage if it fails; The decisions
+process: 1. Trace (tool): a functional requirement reaches the structure through its functions. The tool counts what is reached and what is not.; 2. Allocate level by level (agent): a requirement that no function carries (a quality, a constraint, a requirement on an interface) is cited by the functions it constrains; one that binds every function goes to a design rule of chapter 4. No path jumps to an element; the tool refuses a direct link. The tool counts again: every requirement reached, none left.; 3. Budgets (tool): a quality with a number (time, tokens, cost, size) is split over the elements on its path. The parts must add up to the requirement.; 4. Walk (fresh agent): each quality scenario, the worst damage first. Addressed: the path is the evidence; name the decision where one carries it. At risk: name the hinge and the tradeoff; a RAID risk. Unaddressed: a RAID issue.; 5. The numbers from 5.5 stand beside the walk. Target: no loops, no untyped crossing flow, no decision shared by two elements.; 6. Flag each scenario whose measure a test can check: a fitness test for chapter 6.; 7. A failure sends the work back: to 5.5 when another structure meets it, to 5.1 without the candidate, to 4.4 when no candidate is left, to chapter 3 when the requirement is wrong.
+outputs: The trace: every requirement reached, through functions or design rules; Budgets per element; The walk: each scenario with its verdict and its carrying decision; RAID risks and issues; Fitness test candidates
+customers: Gate 5; Chapter 6: the fitness tests; Chapter 7, each package's design input: the qualities and budgets each element must meet; Chapter 8 V&V: the trace; RAID review and the person
+enablers: ATAM (Kazman et al. 2000), light: scenarios, sensitivity and tradeoff points, risks; quack v3 evaluate-architecture; Quack v3 decompose-structure: the two trace paths (functions, design rules); Budgets: technical performance measures (NASA SE handbook); Tools: trace count; the trace view's V shows how much of each level reaches the next; A fresh agent for the walk
+why: 4.4 and 5.1 judged options and whole candidates against the criteria. No one has yet checked every requirement against the structure. Here most of that is counted by a tool; only the qualities are judged, by an agent who did not build the structure, before chapter 6 builds on it.
+skip: Never in a new architecture. In a small change: only the new requirements, and the qualities whose path changed.
+trace view:
+**Trace view** (quack prototype, 25 Sep)
+One HTML page over a code tree. Overview: the V and a 3D city (a building is a file; height and colour by links, lines, git changes, coverage). A level: tree, columns, structure matrix (clusters by IGTA-plus over Thebeau, Leiden, Louvain, or your own groups), block diagram, levelled map, onion; call graph for code.
+Where: quackitect `prototype/trace-view/`. Build (the header of `build3.py`): `./RUNME.sh index`, the coverage runs, then `extract2.py`, `build3.py`, `build2.py`.
+Use: 5.5, 5.6, chapter 7.
+
+
+$ se 5.7
+5.7 Gate preparation: run (inputs ch5/kickoff/, ch5/pugh-matrix/, ch5/spikes/, ch5/synergies/, ch5/decision-records/, ch5/element-structure/, ch5/allocation-and-fit/): write ch5/gate-prep/, then se 5.7
+  ch5/gate-prep/ must have a heading "Passes when": each item with a link to its evidence: (every step above has its outputs); (each guessed mark that can flip the winner, and each feasibility doubt of a candidate that can win, was spiked, or the skip has a reason); (the matrix computes the winner against what exists today); (the combination search was done in the box, each combination kept, dropped or flagged with its reason); (each architectural decision has a record with its rejected options and its requirement); (each function sits on an element, each flow between elements has an interface, and each split or merge names its driver; each element has a case (its value proposition, the requirements only it carries, what breaks without it)); (every requirement reaches the structure, none left; each number budget adds up); (each quality scenario has a verdict from a fresh agent; each one at risk is a RAID risk, each one unaddressed a RAID issue); a line "The chapter's outputs, cleaned: ...": what you pruned in them, or that nothing had to go
+  open, the person decides: what the chapter's level of the trace is, above all in chapters 1 and 2, which have no requirements yet. Until then the end of this step runs SE's checks on every file of the chapter, its links and traces too, and an error stops it
+  open, the person decides: which words say the state of an old point. Until then any words do, and SE asks again for a point that is neither done nor dropped
+How 5.7 is done:
+suppliers: The chapter's steps: their outputs; The kickoff: the chapter's goals; The gate: its Passes when and its review rounds
+inputs: The chapter's outputs; Passes when; The review rounds the gate runs
+process: 1. Check each Passes-when item against the outputs; fill the gaps.; 2. Run the gate's review rounds on the own work, and fix each finding.; 3. Prune: remove what no consumer needs, and each repeated fact. No drafts stay.; 4. Check the handover: a fresh agent can go on from the written outputs alone. Nothing lives only in the context.; 5. List each Passes-when item with a link to its evidence.; Then the gate starts outside reviewers, each with a fresh context.
+outputs: The chapter's outputs, cleaned; Passes when, each item with a link to its evidence
+customers: The gate's reviewers: outside agents with a fresh context; The next chapter's fresh agent; The person, for the verdict
+enablers: Gate review method; Validators: form, links, traces; Prose review rules; The usefulness test of the step model
+why: The gate aims to pass without findings. A finding the author fixes costs less than one an outside reviewer must load the whole chapter to find. Pruning also keeps the next agent's reading short.
+skip: No skip. For a small chapter it is a short pass.
+gate preparation:
+The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. Run the trace tool: every requirement reaches the chapter's level, checked both ways, with no error. A trace error fails the gate. It is the last step that changes the work before the gate. The gate should find nothing.
+
+Remove what no consumer needs, and each repeated fact. No drafts stay. Of every item in the gated work ask "what do we lose without it?", and fold or remove each item without an answer.
+Before the gate opens, every open note has one disposition: applied, dropped, backlogged, or open point for a later chapter. Only open points enter the gate, and they do not block it.
+
+How SE takes it: the review rounds stand in the answer of the gate, se gate- with the number of the chapter. The person alone changes or removes a requirement, so ask them before you prune one. The end of this step names each open note, and the file that takes its disposition. A point of an earlier gate stands in a line with its name and its state, such as `gate-5 OP1: done, table 2`.
+
+
+$ se gate-5
+gate-5 Gate 5: run (inputs ch5/gate-prep/): write ch5/gate/, then se gate-5
+The cards for gate-5:
+how the rounds run:
+The gate starts outside reviewers, each with a fresh context. From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
+
+How SE takes it: a thing that fails the gate stands in the report on a line of its own, `The gate fails: ...` with the reason. The person reads it first. They bless the issue of the gate, or send it back: then the same issue is worked again, with a new preparation and the rounds again.
+round 1:
+1 Understandable and in form
+First, explain the work back in your own words, from what is written alone: one or two lines per part under review. List each name, term or reference that the written work does not explain or link. Then: is it brief, and does it say each thing once?
+Fill: the explanation, and each finding with where. Work that cannot be understood from what is written cannot be judged: the gate fails.
+round 2:
+2 Verify: built it right
+First: are the open points of the last review closed? Then: does every step have its outputs, and do they meet the gate's pass criteria?
+Fill: one line per criterion, with its verdict.
+
+Check that every step of the chapter produced every output its step model names, and that each finder, check or round a step requires ran or names its skip reason. A missing or partial output fails the gate; it is never a pass with open points.
+round 3:
+3 Validate: built the right thing
+Does the work answer this chapter's question, against the vision and a live prior art scan?
+Fill: what is missing, wrong or out of scope; assumptions to log.
+
+How SE takes it: for this round read the vision too, in ch1/vision/, and search online for what exists today. The files that your task names are for the other rounds.
+round 4:
+4 Goals and traces
+Does the work serve the goals written at the kickoff, the value propositions and the earlier chapters? A step's own claim that it is complete counts for nothing. A value proposition is met only by a step that delivers it, cited by its place (story 7, step 3); a mention does not count.
+Fill: one row per value proposition or goal: met by which step; cross-cutting; or not met, which fails the gate.
+
+How SE takes it: for this round read the earlier chapters too, which your task names.
+round 5:
+5 Red team
+Attack the work: where does it break, what was overlooked?
+Fill: one finding per line, and the kill criterion.
+round 6:
+6 Steelman the opposite
+Make the strongest case for the opposite choice, such as not building this at all.
+Fill: the case, in its best form.
+round 7:
+7 Rate every finding
+Each finding from 1 to 6 gets its impact and difficulty, and a proposed fix with its place. A finding about a later chapter is a note for that chapter's review; it does not count in this verdict. The gate changes nothing: it only writes its report.
+
+Each point is rated: impact and difficulty; blocking is impact H, or M with difficulty H. A blocking point is a listed fix. An open point is carried, with where, and does not stop the pass. Agents always find something, so most findings are open points.
+
+How SE takes it: below the heading "Listed fixes" a line `Fix: ...` for each, with its place. Below the heading "Open points" the table `| ID | Point | Impact | Difficulty | Fix | Where |`, with the IDs OP1, OP2 and so on. Where is an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or another place. A finding about a later chapter is a row with that chapter and its true rating: a note for that chapter's review. Write `none` where there is nothing.
+round 8:
+8 Verdict, by the person
+Passed; passed, once the listed fixes are made (after the gate, with no second review); or failed, which brings a new preparation and a second gate.
+Failed means: it is clear or very likely that the work does not meet its goals, or the work is so incomplete that the gate cannot judge it (for example, traces or test coverage missing in large parts). Work that is complete in structure, with small flaws, does not fail.
+
+The person gives the verdict. The report gives none.
+the review of a late change:
+A later iteration reviews only what changed since the last passed gate, and what that change touches. A change that touches no requirement, interface, budget or decision needs the tools only. A change that overturns the gate's decision needs a full review.
+open, the person decides: how many reviewers a gate has: one for round 1 and one for the rounds after it, or one for each round. Until then it is the first
+open, the person decides: who sees that the listed fixes were made. Until then they are one ordinary issue, and the next chapter waits for it
+open, the person decides: who writes the short text that you read. Until then a reviewer writes its first sentence, and SE the rest
+open, the person decides: whether a missing output fails the gate at once, or goes to you. Until then the report says that the gate fails, and you say the word
+start a reviewer with a fresh context for round 1, and give it only this:
+Review gate-5, round 1. Read only these files: ch5/kickoff/, ch5/pugh-matrix/, ch5/spikes/, ch5/synergies/, ch5/decision-records/, ch5/element-structure/, ch5/allocation-and-fit/, ch5/gate-prep/.
+
+how the rounds run
+The gate starts outside reviewers, each with a fresh context. From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
+
+How SE takes it: a thing that fails the gate stands in the report on a line of its own, `The gate fails: ...` with the reason. The person reads it first. They bless the issue of the gate, or send it back: then the same issue is worked again, with a new preparation and the rounds again.
+
+round 1
+1 Understandable and in form
+First, explain the work back in your own words, from what is written alone: one or two lines per part under review. List each name, term or reference that the written work does not explain or link. Then: is it brief, and does it say each thing once?
+Fill: the explanation, and each finding with where. Work that cannot be understood from what is written cannot be judged: the gate fails.
+
+SE takes the report only with all of this:
+- a heading "Understandable and in form": the explanation, and each finding with where
+
+Write your report into ch5/gate/round-1.md, in place of an older one. The gate changes nothing: it only writes its report.
+
+after its report start a second reviewer with a fresh context for the other rounds, and give it only this:
+Review gate-5, rounds 2 to 7. Read only these files: ch5/kickoff/, ch5/pugh-matrix/, ch5/spikes/, ch5/synergies/, ch5/decision-records/, ch5/element-structure/, ch5/allocation-and-fit/, ch5/gate-prep/, for round 4 also the earlier chapters in ch1/ and ch2/ and ch3/ and ch4/, for round 7 also ch5/gate/round-1.md.
+
+how the rounds run
+The gate starts outside reviewers, each with a fresh context. From quack v3's review rounds (`meth-review-rounds.md`), with form first and the steelman added. Rounds 2 to 6 run as a goldfish: a fresh session that gets the work and this method, never the author's context, because the author reads in what they meant. Round 1 has its own goldfish check. A first pass reviews everything. A later iteration reviews only what changed since the last passed gate, and what that change touches. Until tracing is mechanical, round 4 checks traces by hand.
+
+How SE takes it: a thing that fails the gate stands in the report on a line of its own, `The gate fails: ...` with the reason. The person reads it first. They bless the issue of the gate, or send it back: then the same issue is worked again, with a new preparation and the rounds again.
+
+round 2
+2 Verify: built it right
+First: are the open points of the last review closed? Then: does every step have its outputs, and do they meet the gate's pass criteria?
+Fill: one line per criterion, with its verdict.
+
+Check that every step of the chapter produced every output its step model names, and that each finder, check or round a step requires ran or names its skip reason. A missing or partial output fails the gate; it is never a pass with open points.
+
+round 3
+3 Validate: built the right thing
+Does the work answer this chapter's question, against the vision and a live prior art scan?
+Fill: what is missing, wrong or out of scope; assumptions to log.
+
+How SE takes it: for this round read the vision too, in ch1/vision/, and search online for what exists today. The files that your task names are for the other rounds.
+
+round 4
+4 Goals and traces
+Does the work serve the goals written at the kickoff, the value propositions and the earlier chapters? A step's own claim that it is complete counts for nothing. A value proposition is met only by a step that delivers it, cited by its place (story 7, step 3); a mention does not count.
+Fill: one row per value proposition or goal: met by which step; cross-cutting; or not met, which fails the gate.
+
+How SE takes it: for this round read the earlier chapters too, which your task names.
+
+round 5
+5 Red team
+Attack the work: where does it break, what was overlooked?
+Fill: one finding per line, and the kill criterion.
+
+round 6
+6 Steelman the opposite
+Make the strongest case for the opposite choice, such as not building this at all.
+Fill: the case, in its best form.
+
+round 7
+7 Rate every finding
+Each finding from 1 to 6 gets its impact and difficulty, and a proposed fix with its place. A finding about a later chapter is a note for that chapter's review; it does not count in this verdict. The gate changes nothing: it only writes its report.
+
+Each point is rated: impact and difficulty; blocking is impact H, or M with difficulty H. A blocking point is a listed fix. An open point is carried, with where, and does not stop the pass. Agents always find something, so most findings are open points.
+
+How SE takes it: below the heading "Listed fixes" a line `Fix: ...` for each, with its place. Below the heading "Open points" the table `| ID | Point | Impact | Difficulty | Fix | Where |`, with the IDs OP1, OP2 and so on. Where is an issue (`#12`), a later chapter (`chapter 6`), `backlog`, or another place. A finding about a later chapter is a row with that chapter and its true rating: a note for that chapter's review. Write `none` where there is nothing.
+
+round 8
+8 Verdict, by the person
+Passed; passed, once the listed fixes are made (after the gate, with no second review); or failed, which brings a new preparation and a second gate.
+Failed means: it is clear or very likely that the work does not meet its goals, or the work is so incomplete that the gate cannot judge it (for example, traces or test coverage missing in large parts). Work that is complete in structure, with small flaws, does not fail.
+
+The person gives the verdict. The report gives none.
+
+SE takes the report only with all of this:
+- a heading "Verify: built it right": one line per criterion, with its verdict, for each of these: (every step above has its outputs); (each guessed mark that can flip the winner, and each feasibility doubt of a candidate that can win, was spiked, or the skip has a reason); (the matrix computes the winner against what exists today); (the combination search was done in the box, each combination kept, dropped or flagged with its reason); (each architectural decision has a record with its rejected options and its requirement); (each function sits on an element, each flow between elements has an interface, and each split or merge names its driver; each element has a case (its value proposition, the requirements only it carries, what breaks without it)); (every requirement reaches the structure, none left; each number budget adds up); (each quality scenario has a verdict from a fresh agent; each one at risk is a RAID risk, each one unaddressed a RAID issue)
+- a heading "Validate: built the right thing": what is missing, wrong or out of scope; assumptions to log
+- a heading "Goals and traces": one row per value proposition or goal: met by which step; cross-cutting; or not met, which fails the gate
+- a heading "Red team": one finding per line, and the kill criterion
+- a heading "Steelman the opposite": the case, in its best form
+- a heading "Rate every finding": each finding from 1 to 6 with its impact and difficulty, and a proposed fix with its place
+- a heading "Listed fixes": each blocking point (impact H, or M with difficulty H) on a line "Fix: ..." with its place, which is the file and the ID of the item; or the word none
+- a heading "Open points": each other finding, in the table "| ID | Point | Impact | Difficulty | Fix | Where |" with the IDs OP1, OP2 and so on, H, M or L for the impact and the difficulty, and in Where an issue such as #12, backlog or another place; a finding about a later chapter goes here as a note for its review, with its true rating and "chapter 6" in Where; or the word none
+- a line "In short: ..." with one or two sentences for the person: what the chapter says and what they agree to with their yes, in plain words, with no ID and no path
+- a line "The gate fails: ..." with the reason, for each thing that fails the gate; the person gives the verdict
+
+Write your report into ch5/gate/report.md, in place of an older one. The gate changes nothing: it only writes its report.
+
+
