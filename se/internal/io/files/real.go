@@ -72,13 +72,17 @@ func (r Real) rules() Rules {
 // realPath gives the absolute path p with its symbolic links resolved and, on Windows, its short 8.3 names made
 // long (CI1.5): the longest part of it that exists is resolved, and the rest (a file not written yet) is added as it
 // is. A link to a target that does not exist yet leads there all the same (up to 40 such links, as the disk allows).
-func realPath(p string) string {
+func realPath(p string) string { return follow(p, filepath.EvalSymlinks, os.Readlink) }
+
+// follow is realPath on a disk that eval and readlink look at: a test of the ways of a link gives its own, as it makes none
+// (test.link).
+func follow(p string, eval, readlink func(string) (string, error)) string {
 	dir, rest := long(filepath.FromSlash(p)), ""
 	for links := 0; ; {
-		if d, err := filepath.EvalSymlinks(dir); err == nil {
+		if d, err := eval(dir); err == nil {
 			return filepath.ToSlash(filepath.Join(d, rest))
 		}
-		if to, err := os.Readlink(dir); err == nil && links < 40 {
+		if to, err := readlink(dir); err == nil && links < 40 {
 			if !filepath.IsAbs(to) {
 				to = filepath.Join(filepath.Dir(dir), to)
 			}

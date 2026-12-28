@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,7 +24,13 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if err := os.MkdirAll(bin, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Link(r.se, filepath.Join(bin, filepath.Base(r.se))); err != nil {
+	b, err := os.ReadFile(r.se)
+	fi, no := os.Stat(r.se)
+	if err = errors.Join(err, no); err != nil {
+		t.Fatal(err)
+	}
+	installed := filepath.Join(bin, filepath.Base(r.se)) // the same build to SE: its size and its time say so
+	if err := errors.Join(os.WriteFile(installed, b, 0o700), os.Chtimes(installed, fi.ModTime(), fi.ModTime())); err != nil {
 		t.Fatal(err)
 	}
 	far := filepath.Join(filepath.Dir(r.se), "far.git")

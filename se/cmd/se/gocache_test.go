@@ -42,9 +42,10 @@ func TestTheFilesPortReadsTheCacheOfGo(t *testing.T) {
 			t.Errorf("a write into the cache by %s passes", by)
 		}
 	}
-	link := filepath.Join(far, "link")
-	if err := os.Symlink(filepath.Dir(top), link); err != nil {
-		link = top // no links here
+	t.Chdir(filepath.Dir(top))
+	link := "/proc/self/cwd" // a link to the folder above that Linux keeps itself: a test makes none (test.link)
+	if to, err := os.Readlink(link); err != nil || to == "" {
+		link = top // the system keeps none here
 	}
 	for _, d := range []string{filepath.Dir(top), top, "cache", link} {
 		if got := goCache(map[string]string{"GOCACHE": d}, top); got != nil {
