@@ -130,6 +130,59 @@ func TestAPassedGateStaysPassed(t *testing.T) {
 }
 
 // serves: F61.d
+// A bless counts for exactly the report and the preparation in the commit that brings it. One that was given for another text passes nothing, and SE
+// says why; the bless of the text that stands there passes the gate, also behind such a one.
+func TestABlessIsOnTheReportItWasGivenFor(t *testing.T) {
+	report := func(text string) string { return text + "\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n" }
+	for name, change := range map[string]func(x sio.IO, tree *files.Fake, g *vcs.Fake){
+		"a changed chapter and a new preparation": func(x sio.IO, tree *files.Fake, _ *vcs.Fake) {
+			end(t, x, tree, "1.1", "ch1/a/a.md", "another text")
+			end(t, x, tree, "1.2", "ch1/gate-prep/p.md", "handed over once more")
+		},
+		"a newer report": func(x sio.IO, tree *files.Fake, _ *vcs.Fake) {
+			end(t, x, tree, "gate-1", "ch1/gate/r.md", report("The gate fails: no step serves the goal."))
+		},
+		"a report rewritten by hand": func(_ sio.IO, tree *files.Fake, g *vcs.Fake) {
+			if err := tree.Seed("ch1/gate/r.md", []byte(report("All is well."))); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := g.Commit("by hand", nil, []string{"ch1/gate/r.md"}); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		x, tree, g := chapter(t, "none")
+		given, err := outputs.Blessed(g, "gate-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		change(x, tree, g)
+		if _, err := g.CommitEmpty("Merge work/gate-1", given); err != nil {
+			t.Fatal(err)
+		}
+		if st, err := ReadStatus(x); err != nil || st.Gate["gate-1"] == wstate.GatePassed || len(st.Blessed) > 0 {
+			t.Errorf("%s: the gate is %q, blessed %v, %v", name, st.Gate["gate-1"], st.Blessed, err)
+		}
+		end(t, x, tree, "gate-1", "ch1/gate/r.md", report("The last review."))
+		stands(t, x, name+", and a new report", wstate.GateOpen, "gate-1", "waits for the verdict of the person")
+		bless(t, x, "gate-1")
+		stands(t, x, name+", and its bless", wstate.GatePassed, "2.1", "")
+	}
+
+	// A commit by hand with a word of evidence, and no report at all.
+	x, tree, g := chapter(t, "none")
+	tree.Delete("ch1/gate/r.md")
+	if _, err := g.Commit("no report", nil, []string{"ch1/gate/r.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.CommitEmpty("by hand", sio.Trailers{{Key: vc.TrailerIssue, Value: "o/r#7"}, {Key: vc.TrailerBlessed, Value: "kim 2026-12-22T21:08:00Z"},
+		{Key: vc.TrailerStep, Value: "gate-1"}, {Key: vc.TrailerInputs, Value: "x"}, {Key: vc.TrailerOutput, Value: "x"}}); err != nil {
+		t.Fatal(err)
+	}
+	stands(t, x, "a bless with no report", wstate.GateOpen, "gate-1", "passes nothing: it was given for another report")
+}
+
+// serves: F61.d
 // No process of a project takes the review and the bless away from a gate: SE reads none with a gate that asks for no verdict, before
 // and after its commit.
 func TestNoProcessTakesTheVerdictAway(t *testing.T) {
@@ -196,8 +249,8 @@ func TestTheBlessOutlivesASquash(t *testing.T) {
 }
 
 // serves: F61.d
-// A squash blesses only what it names: a card that brings a gate in blesses no gate. A text that changed on the branch after its checkpoint is not
-// the one that the person read, so SE names it as changed.
+// A squash blesses only what it names: a card that brings a gate in blesses no gate. The report that it brings counts, and no text that changed on
+// the branch after its checkpoint.
 func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 	x, tree, g := chapter(t, "none")
 	squash(t, x, tree, g, "work", "", "ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path)
@@ -211,7 +264,5 @@ func TestASquashBlessesOnlyItsEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	squash(t, x, tree, g, "work", "gate-1", "ch1/a/a.md", "ch1/gate-prep/p.md", "ch1/gate/r.md", fivesteps.Path)
-	if st, _ := ReadStatus(x); st.Blessed["gate-1"].By != "kim" || len(st.Changed["gate-1"]) == 0 {
-		t.Errorf("a report that changed after its checkpoint: %q, changed %v", st.Gate["gate-1"], st.Changed)
-	}
+	stands(t, x, "a report that changed after its checkpoint", wstate.GateOpen, "gate-1", "it was given for another report")
 }
