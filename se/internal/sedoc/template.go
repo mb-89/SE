@@ -30,6 +30,7 @@ type Template struct {
 	Tokens        json.RawMessage   // the style tokens (DTCG)
 	Valid         map[string]any    // the valid examples by file name, decoded as JSON
 	Ancestry      []string          // the templates this one specializes, nearest first (SET1.2, A3)
+	Steps         []string          // the steps of the process whose output it holds (TPL1)
 	HomeForm      string            // the form of its home: HomeFenced or HomeFrontMatter (SET1.4, W2)
 	std           fs.FS             // the data module, for the ancestry of a widget's template
 	content       []byte            // the source of content.cue with its ancestors, for a template that extends this one
@@ -112,7 +113,16 @@ func load(std, src fs.FS, mod, name string, base *Template) (*Template, error) {
 			return nil, &ContradictionError{Base: base.file, Company: file, Err: err}
 		}
 	}
-	if lb, lerr := read(name + "/layout.cue"); lerr == nil || base == nil {
+	lb, lerr := read(name + "/layout.cue")
+	for _, a := range t.Ancestry { // a template of se-std with no layout has the one of its nearest ancestor
+		if lerr == nil || mod != Module {
+			break
+		}
+		if b, err := read(strings.TrimPrefix(a, Module+"/") + "/layout.cue"); err == nil {
+			lb, lerr = b, nil
+		}
+	}
+	if lerr == nil || base == nil {
 		if lerr != nil {
 			return nil, lerr
 		}
