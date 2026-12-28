@@ -685,6 +685,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
 			}
 		}
+		if want := map[string]string{"1.1": "The cards for 1.1:", "4.1": "How 4.1 is done:"}[s.ID]; want != "" { // a step with cards and no way of its own says so
+			if _, out, _ := run(x, "", s.ID); !strings.Contains(out, want) {
+				t.Errorf("se %s: %q; want %q", s.ID, out, want)
+			}
+		}
 		exit := 0
 		for n, h := range s.Holds { // a folder can hold the answers to several
 			path := h.In

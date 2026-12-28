@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"se/internal/msg"
@@ -15,11 +16,15 @@ import (
 // registerPath is the RAID register.
 const registerPath = "docs/raid.md"
 
-// The columns of an entry in the register that a step asks for, from 0, and the option of se raid change that writes each.
-var registerFields = []struct {
+// registerField is a column of the register that a step asks for, from 0, and the option of se raid change that writes it.
+type registerField struct {
 	column       int
 	name, option string
-}{{3, "probability", "--p <1-5>"}, {4, "impact", "--i <1-5>"}, {7, "word on where it comes from", `--source "<where>"`}}
+}
+
+func registerFields() []registerField {
+	return []registerField{{3, "probability", "--p <1-5>"}, {4, "impact", "--i <1-5>"}, {7, "word on where it comes from", `--source "<where>"`}}
+}
 
 // madeBy is what se raid add writes as the source when nobody names one: it says who wrote the entry, not where it comes from.
 var madeBy = regexp.MustCompile(`^(person|agent|chat\b.*)?$`)
@@ -32,13 +37,8 @@ func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 	}
 	var out []string
 	for _, r := range h.Register {
-		var ids []string
-		for _, m := range regexp.MustCompile(`\b`+r.Prefix+`[0-9]+\b`).FindAllString(text, -1) {
-			if !slices.Contains(ids, m) {
-				ids = append(ids, m)
-			}
-		}
-		if len(ids) == 0 && !r.Optional {
+		ids := entriesIn(text, r.Prefix, rows)
+		if len(ids) == 0 && !r.Optional && !(r.None && noEntry.MatchString(text)) {
 			out = append(out, fmt.Sprintf("%s names no entry of %s: write the ID of %s, such as %s1; se raid add makes the entry", h.In, registerPath, r.Says, r.Prefix))
 		}
 		for _, id := range ids {
@@ -48,13 +48,45 @@ func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 	return out, nil
 }
 
+// noEntry is a line that says that there is no such entry.
+var noEntry = regexp.MustCompile(`(?im)^[\s>*-]*(?:[\pL ]+:\s*)?none\.?\s*$`)
+
+// entriesIn gives the IDs of the prefix in the text, each once. "DEC11 to DEC16" also names each between that the register has: its
+// numbers may have gaps.
+func entriesIn(text, prefix string, rows map[string][]string) (ids []string) {
+	add := func(id string) {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	for _, m := range regexp.MustCompile(`\b(`+prefix+`)([0-9]+)\b(?:\s*(?:to|–|-)\s*([A-Z]*)([0-9]+)\b)?`).FindAllStringSubmatch(text, -1) {
+		add(m[1] + m[2])
+		if m[4] == "" {
+			continue
+		}
+		if m[3] != "" && m[3] != m[1] {
+			add(m[3] + m[4])
+			continue
+		}
+		from, _ := strconv.Atoi(m[2])
+		to, _ := strconv.Atoi(m[4])
+		for n := from + 1; n < to && n < from+1000; n++ {
+			if id := m[1] + strconv.Itoa(n); rows[id] != nil {
+				add(id)
+			}
+		}
+		add(m[1] + m[4])
+	}
+	return ids
+}
+
 // entryFaults gives what the register lacks of the entry id, which where names.
 func entryFaults(where, id string, rows map[string][]string) (out []string) {
 	row, ok := rows[id]
 	if !ok {
 		return []string{fmt.Sprintf("%s names %s, and %s has no such entry: add it with se raid add", where, id, registerPath)}
 	}
-	for _, c := range registerFields {
+	for _, c := range registerFields() {
 		if row[c.column] == "" || c.column == 7 && madeBy.MatchString(row[c.column]) {
 			out = append(out, fmt.Sprintf("%s in %s has no %s: se raid change %s %s", id, registerPath, c.name, id, c.option))
 		}
@@ -94,7 +126,7 @@ func unregistered(holds []msg.Hold, h msg.Hold, text string, f sio.Files) (out [
 			if !l.Register {
 				continue
 			}
-			for _, r := range entryID.FindAllString(label(itemIn(holds, h, text, id), l.Name, h.Items.Labels), -1) {
+			for _, r := range entriesIn(label(itemIn(holds, h, text, id), l.Name, h.Items.Labels), "[A-Z]+", rows) {
 				out = append(out, entryFaults(fmt.Sprintf(`%s of %s: "%s:"`, id, h.In, l.Name), r, rows)...)
 			}
 		}

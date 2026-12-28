@@ -392,6 +392,8 @@ type HoldEntry struct {
 	Says string `json:"says"`
 
 	Optional bool `json:"optional,omitzero"`
+
+	None bool `json:"none,omitzero"`
 }
 
 type HoldRef struct {

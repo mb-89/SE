@@ -312,7 +312,8 @@
     "origin/work",
     "refs/remotes/origin/work",
     "HEAD",
-    ".se"
+    ".se",
+    "docs/manifest.md"
    ]
   },
   "status": "ready",
@@ -384,7 +385,8 @@
    "unchanged": [
     "refs/heads/work",
     "HEAD",
-    ".se"
+    ".se",
+    "docs/manifest.md"
    ]
   },
   "status": "ready",
@@ -4772,7 +4774,8 @@
    "unchanged": [
     "refs/heads/work",
     "HEAD",
-    ".se"
+    ".se",
+    "docs/manifest.md"
    ]
   },
   "status": "ready",

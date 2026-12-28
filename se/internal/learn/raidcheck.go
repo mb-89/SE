@@ -214,7 +214,7 @@ func RaidProblems(b []byte) ([]Problem, error) {
 		id, kind := r.entry[0], r.entry[1]
 		name := "the entry " + cmp.Or(id, "with no ID")
 		if prefix(kind) == "" {
-			add(r.line, name+" has the type "+strconv.Quote(kind)+", which the register does not have", "use "+strings.Join(kinds, ", "))
+			add(r.line, name+" has the type "+strconv.Quote(kind)+", which the register does not have", "use "+strings.Join(kinds(), ", "))
 			r.entry[0], r.entry[1] = "", "issue" // the type with no rule of its own: the other cells are read all the same
 		} else if _, ok := numberOf(id, kind); !ok {
 			add(r.line, name+" is no "+prefix(kind)+" and a number, as the ID of a "+kind+" is", "give it the next free ID that starts with "+prefix(kind))

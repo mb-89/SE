@@ -64,7 +64,7 @@ func TestStoredFileOldPlaces(t *testing.T) {
 	const (
 		p    = "docs/raid.md"
 		head = "---\nformat: raid/1\n---\n\n| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"
-		old  = "| R1 | risk | Big | 2 | 5 |  |  | person |  |\n"
+		old  = "| R1 | risk | Big | 2 | 9 |  |  | person |  |\n"
 		good = "| I1 | issue | Gap |  |  |  |  | person |  |\n"
 	)
 	for name, c := range map[string]struct {

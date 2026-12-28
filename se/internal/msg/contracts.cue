@@ -231,6 +231,7 @@ package msg
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	says:   #Text        @go(,type=string)
 	optional?: bool // the output may name none
+	none?: bool // a line "none" says that there is none
 }
 
 #HoldRef: {

@@ -18,7 +18,7 @@ func TestAMissingOutputBlocksTheGate(t *testing.T) {
 	write("ch3/reqs/r.md", "- F1: It counts the photos.\n")
 	refuses(t, x, "", "3.5", "3.2 changed and was not ended")
 	ends(t, x, "", "3.2", "committed")
-	write("ch3/notes/n.md", "Skipped: one person works on it, so nobody needs a rule.\n")
+	write("ch3/notes/n.md", "Skipped: one person works on it. Here: nobody else needs a rule.\n")
 	ends(t, x, "", "3.1", "committed")
 	ends(t, x, "", "3.5", "committed")
 }
