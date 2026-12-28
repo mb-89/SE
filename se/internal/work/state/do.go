@@ -60,14 +60,10 @@ func Decides(holds []msg.Hold, f sio.Files, free bool) (out []string, err error)
 			} else if why != "" {
 				continue
 			}
-			if h.PersonIf != "" {
-				text, err := textOf(f, h.In)
-				if err != nil {
-					return nil, err
-				}
-				if isNone(line(text, h.PersonIf)) {
-					continue
-				}
+			if none, err := lineIsNone(h, f); err != nil {
+				return nil, err
+			} else if none {
+				continue
 			}
 		}
 		out = append(out, h.Person...)
@@ -75,21 +71,44 @@ func Decides(holds []msg.Hold, f sio.Files, free bool) (out []string, err error)
 	return out, nil
 }
 
-// Unasked gives what the person would have decided in the outputs of a step that are left out by their rule, and the reason that stands there.
-func Unasked(holds []msg.Hold, f sio.Files) (asks []string, why string, err error) {
+// Left is a question that the output of a step takes from the person. Why is the reason of a skipped step, or Line the line that says none.
+type Left struct {
+	Asks      []string
+	Why, Line string
+}
+
+// Unasked gives what the person would have decided in the outputs of a step, where these are left out by their rule or say none.
+func Unasked(holds []msg.Hold, f sio.Files) (out []Left, err error) {
 	for _, h := range holds {
 		if len(h.Person) == 0 {
 			continue
 		}
-		w, err := onlySkipped(h, f)
+		why, err := onlySkipped(h, f)
 		if err != nil {
-			return nil, "", err
+			return nil, err
 		}
-		if w != "" {
-			asks, why = append(asks, h.Person...), w
+		if why != "" {
+			out = append(out, Left{Asks: h.Person, Why: why})
+			continue
+		}
+		none, err := lineIsNone(h, f)
+		if err != nil {
+			return nil, err
+		}
+		if none {
+			out = append(out, Left{Asks: h.Person, Line: h.PersonIf})
 		}
 	}
-	return asks, why, nil
+	return out, nil
+}
+
+// lineIsNone says whether the line of the output of h that the question to the person hangs on says none.
+func lineIsNone(h msg.Hold, f sio.Files) (bool, error) {
+	if h.PersonIf == "" {
+		return false, nil
+	}
+	text, err := textOf(f, h.In)
+	return err == nil && isNone(line(text, h.PersonIf)), err
 }
 
 // onlySkipped gives the paragraph after "Skipped:" of an output that is left out by a rule of its hold, "" for any other. An output that says
