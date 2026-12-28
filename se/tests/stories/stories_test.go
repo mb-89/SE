@@ -377,6 +377,9 @@ func TestStory31AboveSeveralCheckouts(t *testing.T) {
 	question := func(old, value string) string {
 		return "Set " + key + " from " + old + " to " + value + " for the project SE?"
 	}
+	changed := func(old, value string) string {
+		return "set " + key + " from " + old + " to " + value + " for the project SE; #"
+	}
 	ask := func(call Act) []Act { return []Act{call, {Says: "{question}"}} }
 	done := func(call Act) []Act { return []Act{call, {Says: "Done."}} }
 	for name, c := range map[string]struct {
@@ -385,15 +388,15 @@ func TestStory31AboveSeveralCheckouts(t *testing.T) {
 		says     []string // what the answers hold, in their order
 	}{
 		"one": {[]string{"SE"}, []Turn{
-			{Person: "Set " + key + " to off for the project", Agent: ask(set("off", false))},
-			{Person: "yes {number}", Agent: done(set("off", false))},
-			{Person: "now to warn", Agent: ask(in("SE", "warn", true))},
-			{Person: "yes {number}", Agent: done(in("SE", "warn", false))},
-		}, []string{question("block", "off"), key + " = off (project SE", question("off", "warn"), key + " = warn (project SE"}},
+			{Person: "Set " + key + " to warn for the project", Agent: ask(set("warn", false))},
+			{Person: "yes {number}", Agent: done(set("warn", false))},
+			{Person: "now to off", Agent: ask(in("SE", "off", true))},
+			{Person: "yes {number}", Agent: done(in("SE", "off", false))},
+		}, []string{question("block", "warn"), changed("block", "warn"), question("warn", "off"), changed("warn", "off")}},
 		"two": {[]string{"SE", "rig"}, []Turn{
 			{Person: "Set " + key + " to off for the project", Agent: []Act{set("off", true), in("SE", "off", true), {Says: "{question}"}}},
 			{Person: "yes {number}", Agent: []Act{in("rig", "off", true), in("SE", "off", false), {Says: "Done."}}},
-		}, []string{"above several SE projects: SE, rig", question("block", "off"), "for the project rig?", key + " = off (project SE"}},
+		}, []string{"above several SE projects: SE, rig", question("block", "off"), "for the project rig?", changed("block", "off")}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -452,7 +455,8 @@ func settingsFiles(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() != "se.yaml" && filepath.Base(filepath.Dir(p)) != "sessions" {
+		records := d != nil && (d.Name() == "walls.json" || d.Name() == "changes.jsonl") // what SE keeps of each change is no setting
+		if err != nil || d.IsDir() || records || d.Name() != "se.yaml" && filepath.Base(filepath.Dir(p)) != "sessions" {
 			return err
 		}
 		b, err := os.ReadFile(p)

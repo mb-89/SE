@@ -64,9 +64,7 @@ read issue.md, which says: yes 47
 yes 47
 # expect: the guard is off for the project; `se.yaml` has your answer and the question as the reason, and the answer of SE names the old value
 back to block
-# expect: the next question, with another number
-yes 82
-# expect: the guard blocks again at the next call
+# expect: the guard blocks again at the next call, with no question: an agent may make it stricter
 ```
 SE reads one form of an answer: "yes" and the number of the question. Each other sentence, also an exact order, makes the
 agent ask. The number is for this one change and counts once. What you send after your yes takes it back.
