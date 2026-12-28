@@ -19,8 +19,7 @@ Each line says what holds now. Yes keeps it. No takes what stands after "if no".
 
 No question. You need not answer.
 
-1. Agents may close issues, as you decided on 24 December. SE still refuses it.
-2. A gate is one ordinary issue, and nothing goes on behind it. The old gates are still there.
+1. A gate is one ordinary issue, and nothing goes on behind it. The old gates are still there.
 
 ## The gates
 
@@ -218,7 +217,7 @@ Numbers 36 to 40, in this order.
 | 55 | SE keeps a small file with the current state | No state is stored |
 | 55 | SE writes its log, notes and index into a folder of your user, and an agent may write into temporary folders and other projects | Nothing is written outside the project and SE |
 | 56 | The tool for calls stops by itself after five seconds of loud echo | Only you stop it |
-| 56 | A part that no program uses writes a line that closes an issue on GitHub | The line goes out. See also the first point of what is said and not built |
+| 56 | A part that no program uses writes a line that closes an issue on GitHub | The line goes out |
 | 56 | Three plan texts tell of work folders that are gone | They go out |
 | 56 | The register promises a test on Windows after a release | Only the warning at the start, as in your text |
 
