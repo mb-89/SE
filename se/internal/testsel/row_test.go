@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"se/internal/cli"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -542,4 +543,23 @@ type ends struct {
 func (e ends) After(time.Duration) <-chan time.Time {
 	e.let()
 	return nil
+}
+
+// A git that lists no file says nothing of Go: nobody knows which tests there are, also in a project with no Go. The answer names git and what
+// to do, and no language is blamed.
+func TestAGitThatListsNoFileIsNamedInAnyProject(t *testing.T) {
+	x, tree := codeWorld(t, map[string]string{"docs/a.md": "a\n"})
+	if err := tree.Remove("go.mod", "test"); err != nil {
+		tree.Delete("go.mod")
+	}
+	_ = tree.Seed("docs/a.md", []byte("b\n"))
+	x.VCS = nolist{x.VCS}
+	o, err := Select(x, "HEAD", []string{"docs/a.md"}, "tree")
+	if err == nil || !strings.Contains(err.Error(), "git gave no list") || len(o.Stopped) > 0 {
+		t.Errorf("a push: %v, stopped by %q; want the words of git", err, o.Stopped)
+	}
+	a := Test(x, nil, nil)
+	if a.Kind != cli.Critical || !strings.Contains(a.Note.Cause, "git gave no list") || strings.Contains(a.Note.Cause, "go ") || a.Note.Remedy == "" {
+		t.Errorf("se test: %+v; want the words of git and a remedy", a)
+	}
 }
