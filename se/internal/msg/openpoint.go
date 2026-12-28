@@ -25,23 +25,9 @@ func needs() []string  { return []string{"decision", "mechanism", "access", "des
 func levels() []string { return []string{"high", "medium", "low"} }
 
 var (
-	pointID    = regexp.MustCompile(`^OP[0-9]+$`)
-	pointGoes  = regexp.MustCompile(`^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$`)
-	pointLevel = regexp.MustCompile(`(?i)\bcriticality:\s*([a-z]+)\b\.?\s*`)
+	pointID   = regexp.MustCompile(`^OP[0-9]+$`)
+	pointGoes = regexp.MustCompile(`^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person|now)$`)
 )
-
-// Settled says whether the point has a place to go: an issue, a chapter or the backlog. A point for the person has none
-// until the person has said where it goes.
-func (p OpenPoint) Settled() bool { return p.Disposition != "" && p.Disposition != "person" }
-
-// Chapter gives the number of the later chapter that the point goes to, or "".
-func (p OpenPoint) Chapter() string {
-	n, ok := strings.CutPrefix(p.Disposition, "chapter ")
-	if !ok {
-		return ""
-	}
-	return n
-}
 
 // Faults gives what is wrong with the point, one text each, such as "has no proposal".
 func (p OpenPoint) Faults() []string {
@@ -64,7 +50,7 @@ func (p OpenPoint) Faults() []string {
 		out = append(out, `has the criticality "`+p.Criticality+`", which is not one of `+strings.Join(levels(), ", "))
 	}
 	if p.Disposition != "" && !pointGoes.MatchString(p.Disposition) {
-		out = append(out, `goes to "`+p.Disposition+`", which is no issue (#12, owner/name#12), no later chapter (chapter 6), not backlog and not person`)
+		out = append(out, `goes to "`+p.Disposition+`", which is no issue (#12, owner/name#12), no later chapter (chapter 6), not backlog, not now and not person`)
 	}
 	return out
 }
@@ -92,54 +78,8 @@ func PointTable(ps []OpenPoint) string {
 	return out
 }
 
-// Points reads the table in a section: its points, and the faults of the section itself, such as a row with a cell too few.
-// A section that says none has no point and no fault. The faults of a point are its own (OpenPoint.Faults).
-func Points(section string) (ps []OpenPoint, faults []string) {
-	head := "| " + strings.Join(pointHead(), " | ") + " |"
-	inTable, text := false, ""
-	for _, l := range strings.Split(section, "\n") {
-		l = strings.TrimSpace(l)
-		if !strings.HasPrefix(l, "|") {
-			inTable = false
-			if text == "" { // the first line says none, or says something else
-				text = l
-			}
-			continue
-		}
-		cells := cellsOf(l)
-		switch {
-		case !inTable:
-			if inTable = slices.EqualFunc(cells, pointHead(), strings.EqualFold); !inTable {
-				faults = append(faults, "has a table with another header; the header is "+head)
-				return ps, faults
-			}
-		case strings.Trim(strings.Join(cells, ""), "-: ") == "":
-		case len(cells) != len(pointHead()):
-			faults = append(faults, "has a row of "+cells[0]+` with another number of cells; the header is `+head+` and a | in a cell is \|`)
-		default:
-			p := OpenPoint{ID: cells[0], Point: cells[1], Problem: cells[2], Needs: strings.ToLower(cells[3]), WhyNot: cells[4], Proposal: cells[5],
-				Disposition: cells[6]}
-			if m := pointLevel.FindStringSubmatchIndex(p.Problem); m != nil {
-				p.Criticality = strings.ToLower(p.Problem[m[2]:m[3]])
-				p.Problem = strings.TrimSpace(p.Problem[:m[0]] + p.Problem[m[1]:])
-			}
-			if d := strings.ToLower(p.Disposition); !strings.Contains(d, "#") {
-				p.Disposition = d
-			}
-			if slices.ContainsFunc(ps, func(o OpenPoint) bool { return o.ID == p.ID }) {
-				faults = append(faults, "has two rows "+p.ID)
-			}
-			ps = append(ps, p)
-		}
-	}
-	if len(ps) == 0 && len(faults) == 0 && !strings.EqualFold(strings.Trim(text, " .*_-"), NoPoints) {
-		faults = append(faults, "has no table and does not say none; the header of the table is "+head)
-	}
-	return ps, faults
-}
-
-// cellsOf gives the cells of a row; a | written as \| is a part of its cell.
-func cellsOf(row string) []string {
+// Cells gives the cells of a row; a | written as \| is a part of its cell.
+func Cells(row string) []string {
 	const bar = "\x00"
 	row = strings.ReplaceAll(strings.TrimPrefix(row, "|"), `\|`, bar)
 	row = strings.TrimSuffix(strings.TrimSpace(row), "|")

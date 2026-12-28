@@ -1,7 +1,6 @@
 package state
 
 import (
-	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,8 +33,6 @@ type Status struct {
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
 	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
-	HandIn    []string            // the gates whose report is ready for the person
-	On        map[string][]string // the gates that a step stands on and that wait for the person (wstate.Provisional)
 	Blessed   map[string]wstate.Bless
 	Gate      map[string]string // the state of each gate
 	Next      *Step             // the earliest out-of-date step; nil: the work is done
@@ -69,7 +66,7 @@ func ReadStatus(x sio.IO) (Status, error) {
 	} else if ws.Next != "" && i >= 0 {
 		st.Next = &st.Model[i]
 	}
-	st.Missing, st.Waits, st.HandIn, st.Blessed, st.Gate, st.On = ws.Missing, ws.Waits, ws.HandIn, ws.Blessed, ws.Gate, ws.Provisional
+	st.Missing, st.Waits, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.Blessed, ws.Gate
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
@@ -238,14 +235,6 @@ func (st Status) Lines() []string {
 	if st.Local != "" {
 		lines = append(lines, st.Local)
 	}
-	if p := wstate.ProvisionalLine(st.HandIn, nextID(st)); p != "" {
-		lines = append(lines, p)
-	}
-	for _, g := range st.HandIn { // also when only the gate itself is left
-		if ids := st.StandsOn(g); len(ids) > 0 {
-			lines = append(lines, "on "+g+" stand: "+st.ranges(ids))
-		}
-	}
 	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for
 		if w := st.Waits[s.ID]; st.Flow && s.Gate && w != "" {
 			lines = append(lines, s.ID+": "+w)
@@ -260,22 +249,6 @@ func (st Status) Lines() []string {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
 	}
 	return lines
-}
-
-// StandsOn gives the steps that are done and stand on the gate, which waits for the person.
-func (st Status) StandsOn(gate string) []string {
-	return wstate.States{Provisional: st.On, Done: st.Done}.StandsOn(workSteps(st.Model), gate)
-}
-
-// Ranges gives the steps ids as se state writes them, such as 2.0-2.4.
-func (st Status) Ranges(ids []string) string { return st.ranges(ids) }
-
-// nextID gives the ID of the next step, "" for none.
-func nextID(st Status) string {
-	if s := cmp.Or(st.Next, st.Behind); s != nil {
-		return s.ID
-	}
-	return ""
 }
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id

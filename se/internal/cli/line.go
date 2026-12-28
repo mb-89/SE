@@ -670,9 +670,6 @@ func summary(s *msg.State, age string, theirs bool) string {
 	if len(where) > 0 {
 		out = strings.Join(where, ", ") + ": " + out
 	}
-	if _, ok := s.Values["provisional"]; ok {
-		out += ", on a provisional gate"
-	}
 	var lacks []string
 	if age != "" {
 		lacks = append(lacks, age)

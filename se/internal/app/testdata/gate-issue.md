@@ -14,48 +14,47 @@ estimate_min: 15
 
 ## Result
 
-**What it is.** The end of chapter 5. A second agent read the chapter and asked for 1 fix. The author says what became of each.
+**What it is.** The end of chapter 5. A light at the door that a person sees at dusk, as a says.
 
 **What changes for you.**
 
-- What stays open and matters most (medium): The colour of the case. It goes to the backlog. 1 more point below.
-- 1 text changed after the review, and no fix names it. Nobody reviewed that.
-- The review says nothing of 1 of the 3 things that this chapter has to show.
+- Fresh reviewers list one fix: name the unit of the light, a.
 
-**What you decide.** Your yes passes chapter 5. One question on the backlog is below.
+**What you decide.** Is this right? Your yes passes chapter 5, once the listed fixes are made, with no second review. It fails when it very likely misses its goals, or is too incomplete to judge: then send it back, and it is done again. Nothing after it starts before it has passed.
 
-Outcome: chapter 5 is passed.
+**What stays open.** 2 points. The most important: The colour of the case. It goes to the backlog.
+
+**In the backlog.** Keep each backlogged, or work on it?
+
+- F12 Cold start: no customer asks.
+
+Outcome: chapter 5 is passed, once the listed fixes are made.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
-| S1 | What is the result? | yes |  | the reviewer says passed with fixes; name the unit of the light. Done: a.md:1; the report is in ch5/gate/ |
+| S1 | What is the result? | yes |  | the report of the reviewers is in ch5/gate/; it lists 1 fix and leaves 2 points open |
 | S2 | Does the step pass its checks? | yes |  | `se gate-5` ended the gate: the preparation is done, and each open point has its place |
 
 ### Report
 
-- Verdict: passed with fixes, by the reviewer
-- Fix: name the unit of the light. Done: a.md:1
-- Each risk is in the register (RAID): yes, two risks (shown by: [the register](../a/a.md))
+- Fix: name the unit of the light, ch5/a/a.md
+- Each risk is in the register (RAID): yes, two risks (shown by: [the register](a.md))
 - The light has a unit: no, it says 5 (shown by: see a.md)
-- Every step has its outputs: the review says nothing of it
+- Every step has its outputs: yes (shown by: ch5/a/)
 - The light is late at dusk, impact L, difficulty L: say so in the text.
 - The review.
-- OP1, medium: this
-- OP2, medium: this
-- Changed after the review, and named by no fix: ch5/a/a.md
 
 ### Choices
 
 | ID | Choice | Instead of | Why |
 | --- | --- | --- | --- |
-| CH1 | medium, OP1: The colour of the case. To the backlog | settle it before this gate | it is not settled |
-| CH2 | medium, OP2: Who pays the licence of the map? To chapter 6 | settle it before this gate | it is not settled |
-| CH3 | the page a changed after the review, and no fix names it | send back: it stays as it was | nobody reviewed it |
+| CH1 | impact M, difficulty L, OP1: The colour of the case. To the backlog | settle it before this gate | settle it there |
+| CH2 | impact M, difficulty L, OP2: Who pays the licence of the map? To chapter 6 | settle it before this gate | settle it there |
 
 ### Open points
 
 | ID | Point | Problem | Needs | Why not you | Proposal | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
-| OP1 | Is the backlog as you want it? It holds 1: F12 Cold start (no customer asks) | What stays there is out of the work. To bring one back, name it | decision | `it stays` or `into the work` | it stays |  |
+| OP1 | Keep it backlogged, or work on it: F12 Cold start | no customer asks | decision | `keep it backlogged` or `work on it` | keep it backlogged |  |
 
-Bottom line: the reviewer says passed with fixes. A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.
+Bottom line: Bless says: passed, once the listed fixes are made. Send back, with your reason: failed, and the issue is worked again. A small fix can wait: bless with the line "forward to #12: the fix", and it becomes an open point of issue 12.

@@ -88,13 +88,9 @@ type States struct {
 	Early     []Early
 	Waits     map[string]string // what a step with a checkpoint waits for: the bless of its issue, a report or a repair (PS5.2)
 	Blessed   map[string]Bless  // the bless that counts for each gate
-	HandIn    []string          // the gates whose report is ready for the person
-	// Provisional gives for each step that is done, and for the next one, the gates that it stands on and that wait for the person. It is
-	// derived like all else, so it goes with their yes.
-	Provisional map[string][]string
-	Gate        map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
-	Next        string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
-	Strange     []string          // SE-Step trailers that name no step of the model, in the order of the log
+	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
+	Next      string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
+	Strange   []string          // SE-Step trailers that name no step of the model, in the order of the log
 }
 
 // Read derives the states from the checkpoints on HEAD's history and the files now (C42). g nil reads no
@@ -103,7 +99,7 @@ type States struct {
 // A trailer that names no step is mapped through renamed_from; else it is not counted, and Strange names it.
 func Read(steps []Step, g Git, f sio.Files) (States, error) {
 	st := States{Of: map[string]string{}, Changed: map[string][]string{}, Inputs: map[string]string{},
-		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}, Provisional: map[string][]string{}}
+		Missing: map[string][]string{}, Waits: map[string]string{}, Blessed: map[string]Bless{}}
 	if g == nil {
 		return st, st.derive(steps, f, map[string]bool{})
 	}
@@ -133,7 +129,8 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
 	}
 	f = inGitAt(g, f, head.ID, tree)
-	marks, others, err := copies(vc.Marks(marks), ids, byID, f)
+	all := vc.Marks(marks)
+	marks, others, err := copies(all, ids, byID, f)
 	if err != nil {
 		return st, err
 	}
@@ -209,9 +206,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
-	if err := st.judge(steps, marks, ids, f, done); err != nil {
-		return st, err
-	}
+	st.judge(steps, all, ids, done)
 	return st, st.derive(steps, f, done)
 }
 
@@ -253,11 +248,10 @@ func fileOf(o string) string {
 
 // copies gives marks without two kinds. A bless that names no evidence counts for nothing. A copy of a checkpoint, in the
 // message of a merge, whose output is not the one there now is of an older text: the branch changed it after that checkpoint,
-// or the main branch had a newer one. others names the steps of those. One that a later checkpoint rests on stays (StandsOn).
+// or the main branch had a newer one. others names the steps of those.
 func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f sio.Files) (out []sio.Commit, others map[string]bool, err error) {
 	now := map[string]string{} // step -> the hash of its output
 	others = map[string]bool{}
-	bases := map[string]bool{} // the commits from which the small reviews met so far were measured, each with its step
 	for _, c := range marks {
 		id, said := ids[c.Trailers.Get(vc.TrailerStep)], c.Trailers.Get(vc.TrailerOutput)
 		if _, ok := BlessIn(c); ok && said == "" {
@@ -269,13 +263,10 @@ func copies(marks []sio.Commit, ids map[string]string, byID map[string]Step, f s
 					return nil, nil, err
 				}
 			}
-			if said != now[id] && !bases[id+" "+c.ID] {
+			if said != now[id] {
 				others[id] = true
 				continue
 			}
-		}
-		for _, on := range StandsOn(c) {
-			bases[id+" "+on] = true
 		}
 		out = append(out, c)
 	}
@@ -310,23 +301,25 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 // proposed.
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
 	green := map[string]bool{}
-	// A gate that waits for the person holds up no work: what reads from it goes on, and on names the gates that it stands on.
-	on := map[string][]string{}
-	holds := func(in string) bool { return green[in] || slices.Contains(on[in], in) || repeatable(steps, in) }
+	holds := func(in string) bool { return green[in] || repeatable(steps, in) }
+	stays := map[string]bool{} // a gate that passed, and its preparation: nothing that they read opens them again
 	for _, s := range steps {
-		for _, in := range s.Inputs {
-			for _, g := range on[in] {
-				if !slices.Contains(on[s.ID], g) {
-					on[s.ID] = append(on[s.ID], g)
-				}
+		if _, passed := st.Blessed[s.ID]; passed {
+			for _, id := range append(slices.Clone(s.Inputs), s.ID) {
+				stays[id] = true
 			}
 		}
-		if slices.Contains(st.HandIn, s.ID) && !slices.ContainsFunc(s.Inputs, func(in string) bool { return !holds(in) }) {
-			on[s.ID] = append(on[s.ID], s.ID)
-		}
+	}
+	for _, s := range steps {
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {
 			return err
+		}
+		if stays[s.ID] && len(st.Changed[s.ID]) == 0 {
+			green[s.ID] = true
+			st.Green = append(st.Green, s.ID)
+			st.Of[s.ID] = Green
+			continue
 		}
 		if done[s.ID] && !s.Repeatable {
 			missing, err := Missing(s.Holds, f)
@@ -339,6 +332,9 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		}
 		// A step with no inputs and a checkpoint with no SE-Inputs (a checkpoint made by hand) has nothing to compare.
 		compare := len(s.Inputs) > 0 || s.DefHash != "" && st.Inputs[s.ID] != ""
+		if s.Judged() && done[s.ID] && compare && st.Inputs[s.ID] != hash {
+			st.Waits[s.ID] = "its report is older than the gate preparation: fresh reviewers write a new one"
+		}
 		switch {
 		case !done[s.ID] || len(st.Changed[s.ID]) > 0 || len(st.Missing[s.ID]) > 0 || st.Waits[s.ID] != "" || compare && st.Inputs[s.ID] != hash:
 			if !s.Repeatable {
@@ -357,53 +353,10 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 		}
 	}
 	st.Gate = st.Gates(steps)
-	for _, s := range steps { // a bless is on what the preparation handed over: with that step not done there is none
-		if i := slices.Index(st.HandIn, s.ID); i >= 0 && st.Gate[s.ID] != GateOpen {
-			st.HandIn = slices.Delete(st.HandIn, i, i+1)
-			for _, in := range s.Inputs {
-				if !green[in] {
-					st.Waits[s.ID] = in + " is not done"
-				}
-			}
-		}
-	}
-	if i := slices.IndexFunc(st.OutOfDate, func(id string) bool { return !slices.Contains(st.HandIn, id) }); i >= 0 {
-		st.Next = st.OutOfDate[i]
-	} else if len(st.OutOfDate) > 0 {
+	if len(st.OutOfDate) > 0 {
 		st.Next = st.OutOfDate[0]
 	}
-	for id, gates := range on {
-		gates = slices.DeleteFunc(gates, func(g string) bool { return !slices.Contains(st.HandIn, g) || g == id })
-		if len(gates) > 0 && (green[id] || slices.Contains(st.Done, id) || id == st.Next) {
-			st.Provisional[id] = gates
-		}
-	}
 	return nil
-}
-
-// ProvisionalLine is the mark of work behind the gates handIn, which wait for the person, on one short line; "" for none. next
-// is the step that comes next: a gate there says it itself.
-func ProvisionalLine(handIn []string, next string) string {
-	ids := slices.DeleteFunc(slices.Clone(handIn), func(id string) bool { return id == next })
-	if len(ids) == 0 {
-		return ""
-	}
-	it := ids[0] + " waits"
-	if len(ids) > 1 {
-		it = strings.Join(ids, ", ") + " wait"
-	}
-	return "on a provisional gate: " + it + " for the yes of the person; se " + ids[0] + " says how"
-}
-
-// StandsOn gives the steps that are done and stand on the gate, in model order: what the person's no puts in question.
-func (st States) StandsOn(steps []Step, gate string) []string {
-	var out []string
-	for _, s := range steps {
-		if s.ID != gate && slices.Contains(st.Provisional[s.ID], gate) && slices.Contains(st.Done, s.ID) {
-			out = append(out, s.ID)
-		}
-	}
-	return out
 }
 
 // The states of a gate (PS5.1).
@@ -420,7 +373,7 @@ func (st States) Gates(steps []Step) map[string]string {
 	for _, s := range steps {
 		switch {
 		case !s.Gate:
-		case st.Of[s.ID] == Green:
+		case st.Of[s.ID] == Green || st.Blessed[s.ID].Commit != "":
 			out[s.ID] = GatePassed
 		case slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Of[in] != Green }):
 			out[s.ID] = GateNotReady

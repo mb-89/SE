@@ -22,7 +22,6 @@ type Answer struct {
 	Next   string   // the earliest out-of-date step
 	Do     []string // what to do for Next: its output, its command and what the output must hold
 	Reason string   // why Next is out of date; "" when the reason is not known
-	Marks  string   // that Next stands on a provisional gate, as a line (state.ProvisionalLine)
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
 	Broken []Fault
@@ -74,7 +73,7 @@ func Next(st state.States, steps []state.Step) Answer {
 	if st.Next == "" {
 		return Answer{Done: true}
 	}
-	a.Next, a.Reason, a.Marks = st.Next, reason(st, st.Next), state.ProvisionalLine(st.HandIn, st.Next)
+	a.Next, a.Reason = st.Next, reason(st, st.Next)
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
 		if s.ID == st.Next && st.Waits[s.ID] == "" {
@@ -183,9 +182,6 @@ func (a Answer) Text() string {
 		if a.Next != "" {
 			lines = append(lines, state.FlowStep(a.Next, a.Reason))
 		}
-		if a.Marks != "" {
-			lines = append(lines, a.Marks)
-		}
 		return strings.Join(lines, "\n")
 	}
 	switch {
@@ -208,9 +204,6 @@ func (a Answer) Text() string {
 		lines = append(append(lines, l), a.Do...)
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
-		}
-		if a.Marks != "" {
-			lines = append(lines, a.Marks)
 		}
 	}
 	if a.Handover != "" && a.Foreign == "" {
