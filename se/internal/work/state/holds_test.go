@@ -121,3 +121,34 @@ func TestGateStates(t *testing.T) {
 		}
 	}
 }
+
+// The last look needs a result for each quality requirement too, where the project has one: with none, or with those in the
+// backlog alone, nothing is asked.
+func TestAHoldThatAsksOnlyWhereThereIsSomething(t *testing.T) {
+	h := []msg.Hold{{In: "ch7/out/", IfAny: true, Names: []msg.HoldRef{{Prefix: "Q", From: "ch3/q/"}},
+		Items: &msg.HoldItems{Prefix: "Q", Says: "the result", Results: true, Labels: []msg.Named{{Name: "Seen", Says: "the number you measured"}}}}}
+	const good = "- Q1: The start. Result: pass. Seen: 0.4 seconds in ten starts, and it asks for 1.\n"
+	for name, c := range map[string]struct{ q, out, want string }{
+		"no quality requirement": {"", "- F1: It works. Result: pass.\n", ""},
+		"a step that was left":   {"Skipped: a small tool with no numbers yet.\n", "- F1: It works. Result: pass.\n", ""},
+		"one in the backlog":     {"- Q1: Backlogged: it starts in 1 second. Check: time it.\n", "- F1: It works. Result: pass.\n", ""},
+		"one with its result":    {"- Q1: It starts in 1 second. Check: time it.\n", good, ""},
+		"one with no result":     {"- Q1: It starts in 1 second. Check: time it.\n", "- F1: It works. Result: pass.\n", "ch7/out/ has no item"},
+		"two, and one result":    {"- Q1: It starts in 1 second. Check: time it.\n- Q2: It uses 10 MB. Check: watch it.\n", good, "does not name Q2"},
+		"a result that fails":    {"- Q1: It starts in 1 second. Check: time it.\n", strings.Replace(good, "pass", "fail", 1), "Q1 of ch7/out/ failed"},
+	} {
+		f := files.NewFake(files.Rules{})
+		if c.q != "" {
+			_ = f.Seed("ch3/q/a.md", []byte(c.q))
+		}
+		_ = f.Seed("ch7/out/a.md", []byte(c.out))
+		got, err := Missing(h, f)
+		all := strings.Join(got, "\n")
+		if err != nil || c.want == "" && all != "" || !strings.Contains(all, c.want) {
+			t.Errorf("%s: %q, want %q (%v)", name, all, c.want, err)
+		}
+	}
+	if a := Asks(h[0]); !strings.HasPrefix(a, "if there is an item in ch3/q/: ") {
+		t.Errorf("the ask: %q", a)
+	}
+}

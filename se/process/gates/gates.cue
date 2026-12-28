@@ -2,6 +2,19 @@
 // changes the chapter. The gate is a review by a fresh reviewer: it writes its report and changes nothing.
 package model
 
+// #Asked gives the words that ask for the Passes-when list of a chapter, all its lines in one; none, where the process has no
+// list for it.
+#Asked: {
+	chapter: int
+	lead:    string
+	none:    string
+	let list = [if passes["\(chapter)"] != _|_ {passes["\(chapter)"]}, []][0]
+	_upTo: {for i, line in list {
+		"\(i)": [if i > 0 {"\(_upTo["\(i-1)"]); (\(line))"}, "\(lead): (\(line))"][0]
+	}}
+	says: [if len(list) > 0 {_upTo["\(len(list)-1)"]}, none][0]
+}
+
 // #GatePrep checks the chapter against its Passes-when list, cleans it and hands it over.
 #GatePrep: #StepDef & {
 	#params: close({chapter: int & >=1})
@@ -12,7 +25,7 @@ package model
 	holds: [{
 		in: "ch\(with.chapter)/gate-prep/"
 		sections: [
-			{name: "Passes when", says: "each item of the chapter's list, with a link to the output that shows it"},
+			{name: "Passes when", says: (#Asked & {chapter: with.chapter, lead: "each of these, with a link to the output that shows it", none: "each item of the chapter's list, with a link to the output that shows it"}).says},
 			{name: "Handover", says: "where a fresh reviewer starts to read, and what stays open"},
 		]
 	}]
@@ -29,7 +42,14 @@ package model
 	name:  "Gate \(with.chapter)"
 	owns:  ["ch\(with.chapter)/gate/"]
 	tags:  {gates: true, review: true, "chapter-\(with.chapter)": true}
-	holds: [{in: "ch\(with.chapter)/gate/", sections: with.rounds, verdict: true}]
+	holds: [{
+		in: "ch\(with.chapter)/gate/"
+		sections: [for r in with.rounds {
+			name: r.name
+			says: [if r.name == "Verify" {(#Asked & {chapter: with.chapter, lead: "one line with its verdict for each of these", none: r.says}).says}, r.says][0]
+		}]
+		verdict: true
+	}]
 }
 
 // #Rounds are the review rounds of the method. The verdict is the last round: the line "Verdict:".

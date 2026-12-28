@@ -77,10 +77,10 @@ func TestSizesKnowEachOther(t *testing.T) {
 
 // write puts one text into each place that the holds of a step name.
 func write(f *files.Fake, holds []msg.Hold, text func(h msg.Hold) string) {
-	for _, h := range holds {
+	for n, h := range holds { // a folder can hold the answers to several
 		p := h.In
 		if strings.HasSuffix(p, "/") {
-			p += "out.md"
+			p += "out" + strings.Repeat("-more", n) + ".md"
 		}
 		_ = f.Seed(p, []byte(text(h)))
 	}

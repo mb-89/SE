@@ -46,6 +46,8 @@ package model
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
 	// The step may be left out: a line "Skipped: <why>" stands for the output (the skip row of the step model).
 	skip?: bool
+	// The items of names may be none, as in a project with no quality requirement: then this hold asks nothing.
+	if_any?: bool
 	// The line "Verdict: passed", with who gave it; "Verdict: failed" stops the step.
 	verdict?: bool
 	// The test command of the project must fail (red) or pass (green) when the step ends; command is the file that
@@ -74,6 +76,9 @@ package model
 	#params: close({})
 	with:    #params
 }
+
+// The Passes-when list of each chapter, keyed by its number: what its gate asks for. It stands beside the steps of the chapter.
+passes: [=~"^[0-9]+$"]: [string & !="", ...string & !=""]
 
 // The uses, keyed by the use's id.
 uses: [string]: #StepDef
