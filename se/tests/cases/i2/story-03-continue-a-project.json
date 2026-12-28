@@ -22,7 +22,7 @@
   "want": {
    "stdout_contains": [
     "brake-test-rig",
-    "step shape",
+    "step 1.1",
     "I 0 W 0 E 0 C 0"
    ]
   },
@@ -188,7 +188,7 @@
   },
   "want": {
    "stdout_contains": [
-    "next: shape: ",
+    "next: 1.1: ",
     "no checkpoint yet"
    ]
   },
@@ -218,7 +218,7 @@
   },
   "want": {
    "stdout_contains": [
-    "step need"
+    "step 1.0"
    ],
    "stdout_not_contains": [
     "M ",
@@ -282,7 +282,7 @@
   "want": {
    "stdout_contains": [
     "newton",
-    "step shape"
+    "step 1.1"
    ],
    "stdout_not_contains": [
     "M ",
@@ -291,7 +291,7 @@
    ]
   },
   "status": "ready",
-  "note": "The step waits: the glossary is fixed and committed, and the shape is still next. The commit stands on a work branch, as only se push --into main writes main."
+  "note": "The step waits: the glossary is fixed and committed, and the vision is still next. The commit stands on a work branch, as only se push --into main writes main."
  },
  {
   "id": "S3.u5.e1",
@@ -329,26 +329,21 @@
    "S3.r5"
   ],
   "level": "system",
-  "kind": "installed",
+  "kind": "api",
   "setup": [],
   "run": {
-   "story": "story-03-continue-a-project",
-   "at": "6",
-   "look": [
-    {
-     "cmd": "se status W",
-     "until": "chk-001"
-    }
-   ]
+   "args": {
+    "case": "S3.u5.e2"
+   },
+   "call": "pending"
   },
   "want": {
-   "stdout_contains": [
-    "open findings: warnings",
-    "chk-001  docs/need.md"
-   ]
+   "result": {
+    "written": true
+   }
   },
   "status": "ready",
-  "note": "The count W of the status bar holds it. The level is the setting rule.chk-001.level, warn by default."
+  "note": "pending: no step of the chapters asks for an example of a requirement, so nothing warns. The person decides whether this line stays. The warning itself works in a process of the project's own that asks for one (chk-001)."
  },
  {
   "id": "S3.u6.e1",

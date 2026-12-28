@@ -221,7 +221,7 @@ func TestTwoSessionsShareOneAnswer(t *testing.T) {
 		t.Errorf("se status N: %d %s; want the three notes, each once", code, out)
 	}
 	next, _ := one.mcp.call(t, "se_next", nil)
-	if other, _ := two.mcp.call(t, "se_next", nil); next != other || !strings.HasPrefix(next, "next: need") {
+	if other, _ := two.mcp.call(t, "se_next", nil); next != other || !strings.HasPrefix(next, "next: 1.0") {
 		t.Errorf("the sessions get %q and %q", next, other)
 	}
 	if _, err := exec.LookPath("pgrep"); err == nil {
