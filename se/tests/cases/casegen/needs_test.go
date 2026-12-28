@@ -10,6 +10,8 @@ import (
 	"se/internal/io/files"
 )
 
+// se: reads ../../../../ch6/i2/packages.yaml ../../../../ch6/i2/plan.md ../../../../ch7/i2/packages
+
 // A test is due once each package it needs has its design record: the needs of the plan and those that
 // integration.yaml adds. A story counts for all its lines.
 func TestDueWhenEachNeedIsMerged(t *testing.T) {

@@ -25,7 +25,7 @@ import (
 // opens the look at its design, its code and its tests. When it still fits, the ripple ends there.
 //
 // Only a change since the last push counts, so the history of a project is quiet. Nothing is stored: Git tells what the
-// texts were, and a person's "it still fits" is a commit.
+// texts were, and "it still fits" is a commit of a person or an agent, with the reason.
 
 // lookRule is the rule of an open look.
 const lookRule = string(errid.TraceLook)

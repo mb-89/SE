@@ -256,8 +256,26 @@ func TestAnEditByHandComesOnRecord(t *testing.T) {
 // asked there.
 func TestOneListOfWalls(t *testing.T) {
 	walls := Walls()
-	if len(walls) != 14 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.shell.nested") {
+	if len(walls) != 12 || !slices.Contains(walls, "guard.git.force-push") || slices.Contains(walls, "guard.shell.nested") {
 		t.Errorf("the walls are %v", walls)
+	}
+	ms, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := map[string]bool{} // the settings of the guards and of the modules: a wall with none behind it would promise a guard that does nothing
+	for _, m := range ms {
+		for _, r := range m.Sentinel {
+			there["guard."+r.Name] = true
+		}
+		for _, p := range m.Parameters {
+			there[p.Key] = true
+		}
+	}
+	for _, key := range walls {
+		if !there[key] {
+			t.Errorf("no rule and no setting stands behind the wall %s", key)
+		}
 	}
 	b, err := os.ReadFile("../msg/contracts.cue")
 	if err != nil {

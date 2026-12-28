@@ -293,7 +293,7 @@
    {
     "file": {
      "path": "g.md",
-     "text": "# Gate review\n\nIt holds.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n"
+     "text": "# Gate review\n\nIt holds.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n"
     }
    }
   ],
@@ -364,7 +364,7 @@
    {
     "file": {
      "path": "g.md",
-     "text": "# Gate review\n\nIt holds.\n\n## Open points\n\nnone\n\nVerdict: passed, by the reviewer\n"
+     "text": "# Gate review\n\nIn short: The step is done, and nothing is left to repair.\n\nIt holds.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n"
     }
    }
   ],

@@ -149,7 +149,7 @@ package msg
 	templates:    {[string]: #Text} @go(,type=map[string]string)
 	open_points?: [...#OpenPoint]    @go(OpenPoints,type=[]OpenPoint) // of a gate: what its review left open (PS2.12)
 	changes?:     [...#Text]        @go(,type=[]string)      // the change requests placed in this step
-	fixes?:       [...#Text]        @go(,type=[]string)      // a gate passed with fixes: what the author repairs and logs; the note "round 8 verdict" says what follows
+	fixes?:       [...#Text]        @go(,type=[]string)      // a gate that passed once the listed fixes are made: these fixes
 	holds?:       [...#Hold]        @go(,type=[]Hold)        // what its output must say: a step whose output does not say it is not green
 }
 
@@ -164,7 +164,7 @@ package msg
 	proposal:    #Text                     @go(,type=string)       // what is done on a yes
 	criticality: "high" | "medium" | "low"
 	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
-	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person)$" @go(,type=string)
+	disposition?: =~"^(#[0-9]+|[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+|chapter [0-9]+|backlog|person|now)$" @go(,type=string)
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
@@ -184,7 +184,7 @@ package msg
 	if_any?:   bool          @go(IfAny,type=bool)   // its items answer those of names: with none there to answer, nothing is asked
 	person?:   [...#Text]    @go(,type=[]string)    // what the person decides here
 	open?:     [...#Text]    @go(,type=[]string)    // a question on the process itself that the person has not answered: SE shows it and asks for nothing
-	verdict?:  bool                                 // a line "Verdict: passed", "passed with fixes" or "failed": the proposal of the reviewer (PS5.2)
+	verdict?:  bool                                 // a report of findings, with its listed fixes and open points: the person gives the verdict on it (PS5.2)
 	tests?:    "fail" | "pass"                      // what the project's test command must do at the end of the step
 	command?:  #Text         @go(,type=string)      // the file that names the test command, in a line "Test command: ..."
 }
@@ -209,6 +209,7 @@ package msg
 
 #HoldNamed: {
 	says:   #Text       @go(,type=string)
+	number?: #Text      @go(,type=string) // each has this word and a number before its name, "Story 7": others cite it so. One with none is not refused
 	labels: [...#Named] @go(,type=[]Named)
 }
 
@@ -327,7 +328,7 @@ package msg
 		if kind == "gate" {state?: "not ready" | "open" | "passed"}
 		// A gate that passed has no point without a place to go (PS2.12).
 		state?: _
-		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person"}]}
+		if state != _|_ if state == "passed" {open_points?: [...{disposition!: !="person" & !="now"}]}
 	}
 	trace:   #Trace
 	result:  #Result
@@ -566,7 +567,6 @@ package msg
 		part?:                                     #Text                                           // why I W E C are not those of the whole tree with every rule
 		foreign?:                                  #Text
 		out_of_date?:                              [...#Text]
-		provisional?:                              [...#Text]                                      // the gates that wait for the person while the work goes on behind them (F61.d)
 		steps?:                                    {[string]: "green" | "unknown" | "out of date"} // each step's state (WQ1.1)
 		gates?:                                    {[string]: "not ready" | "open" | "passed"} // each gate's state (PS5.1, PS5.2)
 	}}
@@ -682,8 +682,6 @@ package msg
 	"guard.acts.reserved" |
 	"guard.settings.agent-change" |
 	"guard.git.record" |
-	"guard.steps.decided" |
-	"guard.shell.own-terminal" |
 	"release.branch" |
 	"private.list"
 
@@ -1101,7 +1099,7 @@ choices: [
 	"finding: `id` and `step`; each findings value is a set keyed by `id`.",
 	"package: `since` (the age in its state), `stream`, `reviewer`, `sync_points`, `green_points`; no estimate (DEC-U26).",
 	"step: `changes` (the change requests placed in it) and `fixes`. A step is not started, in work, green, out of date or unknown. A gate is not ready, open or passed.",
-	"answer: `lines` holds a list, one line per entry (se help gate).",
+	"answer: `lines` holds a list, one line per entry (se help review).",
 	"Shapes: trace links and suspects per requirement, orphans and clipped as lists. result.duration is in seconds. state.values of release are phase, passes and fails. state.values of status are Q N S I W E C, project and step. item.fields of the manifests and the install record.",
 	"Request args: as in each `assume`, from the story lines, names.yaml and the command line.",
 	"Calls: the order in each example is the contract.",

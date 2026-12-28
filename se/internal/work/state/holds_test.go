@@ -1,6 +1,7 @@
 package state
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -283,6 +284,19 @@ func TestStoriesByTheirName(t *testing.T) {
 	if got, err := Missing(hold, f); err != nil || len(got) > 0 {
 		t.Errorf("%q %v", got, err)
 	}
+	hold[0].Named.Number = "Story"
+	_ = f.Seed("s/e.md", []byte("# The fog"+rest))
+	if got, err := Missing(hold, f); err != nil || len(got) > 0 { // a story with no number is no fault
+		t.Errorf("%q %v", got, err)
+	}
+	if got, err := Unnumbered(hold, f); err != nil || !slices.Equal(got, []string{`"The fog" of s/`}) {
+		t.Errorf("with no number: %q %v", got, err)
+	}
+	if got := Asks(hold[0]); !strings.Contains(got, `a heading with its number and its name, such as "## Story 1: <name>": one story`) {
+		t.Errorf("SE does not say how a story begins: %s", got)
+	}
+	_ = f.Remove("s/e.md", "")
+	hold[0].Named.Number = ""
 	_ = f.Seed("s/d.md", []byte("# Story 5: the thief\n\n## Want\n\nAs an owner, I want to keep my boat.\n\nAssumes: a thief.\n"))
 	if got, err := Missing(hold, f); err != nil || len(got) != 1 || !strings.Contains(got[0], `"the thief" of s/ has no "Steps: ..."`) {
 		t.Errorf("%q %v", got, err)

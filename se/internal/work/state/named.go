@@ -105,13 +105,43 @@ func namedItems(text, by string) (out []namedItem) {
 	return out
 }
 
+// namedHeading says which heading an item that is known by its name begins with.
+func namedHeading(n *msg.HoldNamed) string {
+	if n.Number == "" {
+		return "a heading with its name"
+	}
+	return fmt.Sprintf(`a heading with its number and its name, such as "## %s 1: <name>"`, n.Number)
+}
+
+// Unnumbered gives the items of the outputs that have no number before their name, where the step asks for one: a hint, and no
+// fault. Each says which heading it has.
+func Unnumbered(holds []msg.Hold, f sio.Files) ([]string, error) {
+	var out []string
+	for _, h := range holds {
+		if h.Named == nil || h.Named.Number == "" {
+			continue
+		}
+		text, err := textOf(f, h.In)
+		if err != nil {
+			return nil, err
+		}
+		labels := h.Named.Labels
+		for _, it := range namedItems(withLabels(text, labels), labels[0].Name) {
+			if !strings.HasPrefix(it.id, h.Named.Number+" ") {
+				out = append(out, fmt.Sprintf("%q of %s", strings.TrimSpace(it.id+" "+it.name), h.In))
+			}
+		}
+	}
+	return out, nil
+}
+
 // namedFaults gives what is missing of the items of the hold h that are known by their names.
 func namedFaults(h msg.Hold, text string) (out []string) {
 	labels := h.Named.Labels
 	text = withLabels(text, labels)
 	items := namedItems(text, labels[0].Name)
 	if len(items) == 0 {
-		return []string{fmt.Sprintf(`%s has none: write a heading with its name, and below it a line "%s: ..." and the others: %s`, h.In, labels[0].Name, h.Named.Says)}
+		return []string{fmt.Sprintf(`%s has none: write %s, and below it a line "%s: ..." and the others: %s`, h.In, namedHeading(h.Named), labels[0].Name, h.Named.Says)}
 	}
 	for _, it := range items {
 		name := it.name

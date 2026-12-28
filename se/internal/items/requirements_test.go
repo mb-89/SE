@@ -12,6 +12,8 @@ import (
 	"se/internal/keep"
 )
 
+// se: reads ../../../*.md ../../../stories ../../../use-cases ../../../requirements ../../../board-export ../../../prelim ../../../docs ../../../ch?
+
 // texts gives "<id>@<line>=<text>" of each requirement of the page.
 func textsOf(md string) string {
 	var out []string

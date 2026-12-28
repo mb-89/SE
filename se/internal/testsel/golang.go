@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -222,12 +223,50 @@ func loud(err error) error {
 }
 
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
-// embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches. An error: git lists no file, or
-// a go.mod does not read, so nobody knows whether there is a module.
+// embedded file, a testdata file, a C file; CK3.1 S3), or a Go test names it, wherever it lies. The Go adapter then decides which
+// tests it touches. An error: git lists no file, or a go.mod does not read, so nobody knows whether there is a module.
 func goReach(x sio.IO, changed []string) (bool, error) {
-	return anyModule(x, changed, func(m string) bool {
+	in, err := anyModule(x, changed, func(m string) bool {
 		return slices.ContainsFunc(changed, func(c string) bool { return m == "." || strings.HasPrefix(c, m+"/") })
 	})
+	if in || err != nil {
+		return in, err
+	}
+	if there, err := anyModule(x, changed, func(string) bool { return true }); !there || err != nil {
+		return false, err
+	}
+	return testsName(x, changed)
+}
+
+// testsName says whether a Go test can name one of the changed files: its text has the name of the file, or a line "se: reads"
+// covers it.
+func testsName(x sio.IO, changed []string) (bool, error) {
+	tests, err := x.VCS.Files("HEAD")
+	if err != nil {
+		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) { // there is no commit yet
+			return false, nil
+		}
+		return false, err
+	}
+	for _, p := range tests {
+		if !strings.HasSuffix(p, "_test.go") || oneOff(p) {
+			continue
+		}
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		reads := readsOf(p, b)
+		for _, c := range changed {
+			if bytes.Contains(b, []byte(path.Base(c))) || slices.ContainsFunc(reads, func(r string) bool { return covers(r, c) }) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
 }
 
 // anyModule says whether one of the Go modules of the repository is one that is wanted.
@@ -482,9 +521,12 @@ func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) 
 			build = append(build, ip)
 		}
 	}
-	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too
+	// A pass is kept. For every test, and for one that reads a changed file which it is not built from, it holds only with the same
+	// rest of the tree: the inputs do not know that file.
+	kept := func(ip, id, inputs string) bool {
 		r := Result{ID: id, Result: "pass", Inputs: inputs}
-		if s.all && (len(s.ask.Names) == 0 || s.exact(id)) {
+		beside := slices.ContainsFunc(touches[id], func(c reason) bool { return !slices.Contains(built[ip], c.file) })
+		if s.all && (len(s.ask.Names) == 0 || s.exact(id)) || beside {
 			r.Rest = rest[ip]
 		}
 		return s.passed[r]

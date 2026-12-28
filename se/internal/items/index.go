@@ -29,6 +29,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/statedir"
+	"se/internal/items/values"
 	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/vc"
@@ -419,6 +420,9 @@ func parse(p string, data []byte) Entry {
 	e.Links = append(bracketed(head), bracketed(uncoded(body))...)
 	if len(e.Links) == 0 {
 		e.Links = nil
+	}
+	for i, l := range e.Links {
+		e.Links[i] = values.FromTop(p, l)
 	}
 	return e
 }

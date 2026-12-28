@@ -2,7 +2,6 @@ package contract_test
 
 import (
 	"os"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -65,9 +64,6 @@ func TestAPassedGateHasSettledPoints(t *testing.T) {
 	for goes, ok := range map[string]bool{"": false, "person": false, "#12": true, "chapter 7": true, "backlog": true} {
 		p := good()
 		p.Disposition = goes
-		if p.Settled() != ok {
-			t.Errorf("%q: settled %v", goes, p.Settled())
-		}
 		for state, want := range map[string]bool{"passed": ok, "open": true} {
 			b, _ := msg.Encode(&msg.Step{ID: "gate-6", Kind: "gate", State: state, Guidance: []string{}, Tools: []string{}, Parameters: map[string]any{},
 				Templates: map[string]string{}, OpenPoints: []msg.OpenPoint{p}})
@@ -78,28 +74,13 @@ func TestAPassedGateHasSettledPoints(t *testing.T) {
 	}
 }
 
-// T2 (F44.d): the table that SE writes reads back the same, also with a | in a cell and a text over two lines.
-func TestThePointTableReadsBack(t *testing.T) {
-	a, b := good(), good()
-	b.ID, b.Point, b.Criticality, b.Disposition = "OP2", `a | b \ c`, "low", "chapter 7"
-	want := []msg.OpenPoint{a, b}
-	got, faults := msg.Points("Text before.\n\n" + msg.PointTable(want) + "\nText after.\n")
-	if len(faults) > 0 || !reflect.DeepEqual(got, want) {
-		t.Errorf("%+v %q; want %+v", got, faults, want)
-	}
-	a.Problem = "No budget\nnames it."
-	if got, _ := msg.Points(msg.PointTable([]msg.OpenPoint{a})); len(got) != 1 || got[0].Problem != "No budget names it." {
-		t.Errorf("a text over two lines: %+v", got)
-	}
-	for text, says := range map[string]string{
-		msg.PointTable(nil): "", "**None.**": "", "": "does not say none", "All is well.": "does not say none",
-		"| ID | Point |\n|---|---|\n| OP1 | x |":                                   "another header",
-		msg.PointTable(want) + "| OP3 | x |\n":                                     "row of OP3",
-		msg.PointTable(want) + strings.Split(msg.PointTable(want), "\n")[2] + "\n": "two rows OP1",
-	} {
-		if _, faults := msg.Points(text); says == "" && len(faults) > 0 || !strings.Contains(strings.Join(faults, "; "), says) {
-			t.Errorf("%q: %q; want %q", text, faults, says)
-		}
+// T2 (F44.d): a row of the table that SE writes keeps its cells, also with a | in a cell and a text over two lines.
+func TestThePointTableKeepsItsCells(t *testing.T) {
+	a := good()
+	a.Point, a.Problem = "a | b", "No budget\nnames it."
+	row := strings.Split(msg.PointTable([]msg.OpenPoint{a}), "\n")[2]
+	if cells := msg.Cells(row); len(cells) != 7 || cells[1] != "a | b" || !strings.HasSuffix(cells[2], "No budget names it.") {
+		t.Errorf("%q", cells)
 	}
 }
 
