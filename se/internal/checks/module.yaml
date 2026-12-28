@@ -426,8 +426,8 @@ errors:
     fixed: the command stopped here, and nothing after it ran
   - id: chk-061
     name: land.remote.moved
-    description: Somebody else pushed in the meantime, so the release was not pushed.
-    remedy: run se release again
+    description: Somebody else pushed in the meantime, so nothing was pushed. What SE tested is not what would stand there then.
+    remedy: run the command again; it merges and tests with what is there now
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-062

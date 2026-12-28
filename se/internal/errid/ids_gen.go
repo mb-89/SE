@@ -361,7 +361,7 @@ const (
 	LandReleaseFindings known = "chk-064"
 	// LandReleaseNothing: Nothing changed since the last release.
 	LandReleaseNothing known = "chk-062"
-	// LandRemoteMoved: Somebody else pushed in the meantime, so the release was not pushed.
+	// LandRemoteMoved: Somebody else pushed in the meantime, so nothing was pushed. What SE tested is not what would stand there then.
 	LandRemoteMoved known = "chk-061"
 	// LandRemoteNone: The project has no remote, so your work is on this machine only.
 	LandRemoteNone known = "chk-058"
