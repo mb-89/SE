@@ -240,8 +240,18 @@ func askHere(x sio.IO, s state.Step, t cli.Term) *cli.Answer {
 			"send them what "+state.Places(s)+" says; then they type se "+s.ID+" in a terminal of their own and answer yes"+state.Caller(x).Below())
 		return &a
 	}
+	read, err := outputOf(x, s)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
+		return &a
+	}
 	switch strings.ToLower(t.Ask("**You decide in " + s.Label() + ".** Read " + state.Places(s) + ".\n\n- " + strings.Join(asks, "\n- ") + "\n\nyes ends the step, and anything else leaves it open:")) {
 	case "y", "yes":
+		if now, err := outputOf(x, s); err != nil || now != read { // their yes is for what they read
+			a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+state.Places(s)+" changed while you answered",
+				"read it again, then se "+s.ID)
+			return &a
+		}
 		return nil
 	}
 	a := cli.Result(s.ID + " waits; tell the agent what you want instead")

@@ -60,12 +60,16 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if cause, remedy := unanswered(x, s, model); cause != "" {
 			return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy)
 		}
-		if len(st.Missing[s.ID]) == 0 { // else the end is refused below, and their word would be lost
-			if a := askHere(x, s, t); a != nil {
-				return *a
-			}
+		waits := false
+		a := state.CommitAsked(x, s.ID, func() *cli.Answer {
+			a := askHere(x, s, t)
+			waits = a != nil
+			return a
+		})
+		if waits {
+			return a
 		}
-		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID))))
+		a = done(checked(x, passed(x, s, a)))
 		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
 			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
 		}

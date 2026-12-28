@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -242,6 +243,49 @@ func TestAStepWhereThePersonDecides(t *testing.T) {
 }
 
 // serves: F61.d, Q20
+// The person is asked last, for an output that SE takes: else they would say yes, SE would refuse the step, and their word would be lost. That holds
+// at the first end of a step too, and for its tests. Their yes is for what they read: an output that changes while they answer waits for a new one.
+func TestThePersonIsAskedLast(t *testing.T) {
+	x, write := gates(t, nil, false)
+	p := programs.NewFake()
+	x.Programs = p
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", sections: [{name: "Lights", says: "each light with its price"}], person: ["Which light is it?"]}, {in: "ch5/a/", tests: "pass", command: "ch5/a/"}], `, 1))
+	try := func(want string, asked bool, meanwhile func()) {
+		t.Helper()
+		var out, errs strings.Builder
+		person := &atTheirs{Reader: strings.NewReader("yes\n"), meanwhile: meanwhile}
+		code := Run([]string{"5.1"}, person, &out, &errs, x)
+		if said := out.String() + errs.String(); !strings.Contains(said, want) || person.asked != asked || (code == 0) != (want == "committed") {
+			t.Errorf("%d %q, asked: %v; want %q, asked: %v", code, said, person.asked, want, asked)
+		}
+	}
+	const whole = "## Lights\n\nThe red light costs 3, the blue one 4.\n\nTest command: run-tests\n"
+	write("ch5/a/a.md", "The red light and the blue one.\n")
+	try(`has no heading "Lights"`, false, nil)
+	write("ch5/a/a.md", whole)
+	p.Teach("sh -c run-tests", sio.Result{Exit: 1, Stdout: "1 failed"})
+	try("the tests fail", false, nil)
+	p.Teach("sh -c run-tests", sio.Result{Stdout: "1 passed"})
+	try("changed while you answered", true, func() { write("ch5/a/a.md", whole+"\nThe green light costs 9.\n") })
+	try("committed", true, nil)
+}
+
+// atTheirs is a person at their terminal; meanwhile runs once they are asked.
+type atTheirs struct {
+	io.Reader
+	asked     bool
+	meanwhile func()
+}
+
+func (a *atTheirs) Read(b []byte) (int, error) {
+	if !a.asked && a.meanwhile != nil {
+		a.meanwhile()
+	}
+	a.asked = true
+	return a.Reader.Read(b)
+}
+
+// serves: F61.d, Q20
 // A step that is left out by its rule has nothing to decide, so SE asks nothing there. That is no yes: the gate names it to the person, with the
 // reason of the agent. Where the skip has no rule or no reason, or where the output says more beside it, the way is the one of any output.
 func TestASkippedStepAsksForNothing(t *testing.T) {
@@ -254,7 +298,7 @@ func TestASkippedStepAsksForNothing(t *testing.T) {
 	x.Env["SE_CHAT"] = "c1"
 	for _, bad := range []string{"Skipped: we need no light.\n", "Skipped: one row has more than one option.\n"} {
 		write("ch5/a/a.md", bad)
-		refuses(t, x, "", "5.1", "the person decides here: Which light is it?")
+		refuses(t, x, "", "5.1", "with no rule of the process that lets it go")
 	}
 	for _, more := range []string{skip + "\n## The lights\n\nThe red one and the blue one.\n", skip + "\n- L1: The red one. Costs: 3\n"} {
 		write("ch5/a/a.md", more)
