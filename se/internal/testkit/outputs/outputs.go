@@ -51,6 +51,9 @@ func Text(h msg.Hold) string {
 		}
 		for _, l := range h.Items.Labels {
 			b.WriteString(" " + l.Name + ": run it on three photos and see one pair.")
+			if len(l.OneOf) > 0 {
+				b.WriteString(" By " + l.OneOf[0] + ".")
+			}
 		}
 		b.WriteString("\n")
 	}
@@ -58,6 +61,9 @@ func Text(h msg.Hold) string {
 		b.WriteString("\nThis answers " + n.Prefix + "1 with a small part.\n")
 	}
 	for _, r := range h.Register {
+		if r.Optional {
+			continue
+		}
 		b.WriteString("\nThe register has " + r.Prefix + "1.\n")
 	}
 	if len(h.Sections) == 0 && h.Items == nil {

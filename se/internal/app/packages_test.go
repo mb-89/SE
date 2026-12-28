@@ -102,6 +102,13 @@ func TestAStuckPackageIsParked(t *testing.T) {
 	write("ch6/cards.md", "- W1: The reader. Trivial: yes.\n- W2: The page. Trivial: yes.\n- W3: The bell. Trivial: yes.\n")
 	write("ch6/plan.md", "- W1: Waits for: nothing.\n- W2: Waits for: W1.\n- W3: Waits for: nothing.\n")
 	ends(t, x, "", "6.7", "committed")
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := state.Trivial(x, model, model[0]); err != nil || !slices.Equal(ids, []string{"W1", "W2", "W3"}) {
+		t.Errorf("the trivial packages of the plan: %v %v", ids, err)
+	}
 	write("ch7/W1/stuck.md", "The rig does not answer as assumed.\n")
 	ends(t, x, "", "7.4.W1", "committed")
 	done := func(w string) {

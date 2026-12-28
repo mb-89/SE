@@ -70,9 +70,6 @@ func refusedRaid(e entry, errs []sedoc.Error) cli.Answer {
 	switch {
 	case at(true, "/probability", "/impact"):
 		return cli.Refuse(errid.LearnRaidEntry, "a risk needs its probability and impact (--p, --i)", raidUsage)
-	case at(true, "/tripwire"):
-		return cli.Refuse(errid.LearnRaidEntry, fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
-			`add --tripwire "<the sign that it comes true>"`)
 	}
 	return cli.Refuse(errid.LearnRaidEntry, "the entry has a wrong field: "+errs[0].Path+" is "+errs[0].Observed, raidUsage)
 }
@@ -240,8 +237,6 @@ func RaidProblems(b []byte) ([]Problem, error) {
 			switch {
 			case column == "entry":
 				cause, remedy = name+" has no text", "write what it is into the column entry"
-			case e.Rule == sedoc.RuleMissing && column == "tripwire":
-				cause, remedy = fmt.Sprintf("%s is a risk with impact %d or more and has no tripwire", name, highImpact), "write the sign that it comes true into the column tripwire"
 			case e.Rule == sedoc.RuleMissing:
 				cause, remedy = name+" is a risk with no "+column, "write a whole number from 1 to 5 into the column "+column
 			case column == "probability" || column == "impact":

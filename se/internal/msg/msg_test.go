@@ -36,7 +36,7 @@ func samples() map[string]Message {
 		"settings": &Settings{At: at, Key: "k", Value: "v", Source: "project", By: "person", Why: "w", Was: 1.0, Project: "p", Number: 1, Note: "n", Session: "s1"},
 		"step": &Step{At: at, Source: src, ID: "6.3", Name: "Contracts", Kind: "gate", State: "open", Guidance: []string{"g"}, Tools: []string{"t"}, Inputs: []string{"6.2"}, Owns: []string{"docs/"}, DefHash: "8a7e61c0f5d2", Repeatable: true, RenamedFrom: []string{"6.2b"},
 			Parameters: map[string]any{"p": true}, Templates: map[string]string{"feature": "1"}, OpenPoints: []OpenPoint{},
-			Changes: []string{"CR-1"}, Fixes: []string{"fix"}, Model: map[string][]string{"why": {"w"}}, Texts: map[string]string{"g": "text"}, Holds: []Hold{{In: "docs/a.md"}}},
+			Changes: []string{"CR-1"}, Fixes: []string{"fix"}, Model: map[string][]string{"why": {"w"}}, Texts: map[string]string{"g": "text"}, Holds: []Hold{{In: "docs/a.md"}}, Each: &Each{Prefix: "W", Plan: "plan.md", Cards: "cards.md", Stuck: "<W>.md"}},
 		"trace": &Trace{At: at, Source: src, Links: map[string][]string{"F1": {"Q1"}}, Orphans: []string{"F2"},
 			Suspects: map[string][]string{"F3": {"Q2"}}, Clipped: []string{"F4"}},
 		"result": &Result{At: at, Source: src, Test: "T1", Inputs: "h1", Pass: true, Duration: 0.5, GreenPoints: []string{"g1"}},

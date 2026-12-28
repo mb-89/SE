@@ -110,6 +110,11 @@ func workStep(s Step) wstate.Step {
 		RenamedFrom: s.RenamedFrom, Holds: s.Holds, Gate: s.Gate, Each: s.Each, Of: s.Of, Item: s.Item, Parked: s.Parked, Card: s.Card, FindsIn: s.FindsIn}
 }
 
+// Trivial gives the packages in the plan of the step s that ask the person for nothing more after their word on the plan.
+func Trivial(x sio.IO, model []Step, s Step) ([]string, error) {
+	return wstate.Trivial(workSteps(model), workStep(s), x.Files)
+}
+
 // Finds gives what the other packages hand to that of the step s.
 func Finds(x sio.IO, s Step) ([]string, error) { return workStep(s).Finds(x.Files) }
 

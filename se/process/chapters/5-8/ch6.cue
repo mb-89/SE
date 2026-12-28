@@ -5,7 +5,7 @@ package model
 uses: [=~"^6\\."]: tags: "chapter-6": true
 
 // What an agent reads of the chapter before its first step: where the steps come from, the steps in short, and what is not here.
-intros: "6": "Steps after CR-19, the flow direction and the Last Planner System (Ballard and Howell). From the outside in: usage first, then the contracts between elements, then the work packages, then their tests; the inside must meet the outside. Each check sits at the lowest level that can make it, so nothing is tested twice. Element design is not here: each package gets its design input just before its work (chapter 7). 6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result. These are the acceptance tests, and they define the outside interfaces. 6.2 Consistency check: once, before the contracts and the packages. Tools first, then a fresh reader checks what the walk changed against the rest. Each finding is fed forward. 6.3 Contracts between elements: the 5.5 interfaces, brought up to date. They come before the cut, because a contract can change the shape of a package. 6.4 Work packages: the work cut into packages, drafted locally and published when done. Enabler packages and spikes are packages too. 6.5 Package verification: each verification sentence one package can check goes to that package, with its contract tests. The tests are written in its design input (chapter 7). 6.6 Integration tests: only what no single package and no story acceptance test covers. 6.7 Work plan: streams; a tool schedules the packages, enablers and spikes first, then risky ones. Each integration test is attached to the last package it needs: a green point, the only milestones. No waves. 6.8 Red for the right reason: every test of this chapter fails for the right reason, and each want can fail. 6.9 Gate preparation, then Gate 6. Then the parallel work starts (chapter 7). No stand-ins: the contracts replace them"
+intros: "6": "Steps after CR-19, the flow direction and the Last Planner System (Ballard and Howell). Draft. From the outside in: usage first, then the contracts between elements, then the work packages, then their tests; the inside must meet the outside. Each check sits at the lowest level that can make it, so nothing is tested twice. Element design is not here: each package gets its design input just before its work (chapter 7). 6.1 Usage in the stories: each story row gets its usage (command, agent tool or page action) and its expected result. These are the acceptance tests, and they define the outside interfaces. 6.2 Consistency check: once, before the contracts and the packages. Tools first, then a fresh reader checks what the walk changed against the rest. Each finding is fed forward. 6.3 Contracts between elements: the 5.5 interfaces, brought up to date. They come before the cut, because a contract can change the shape of a package. 6.4 Work packages: the work cut into packages, drafted locally and published when done. Enabler packages and spikes are packages too. 6.5 Package verification: each verification sentence one package can check goes to that package, with its contract tests. The tests are written in its design input (chapter 7). 6.6 Integration tests: only what no single package and no story acceptance test covers. 6.7 Work plan: streams; a tool schedules the packages, enablers and spikes first, then risky ones. Each integration test is attached to the last package it needs: a green point, the only milestones. No waves. 6.8 Red for the right reason: every test of this chapter fails for the right reason, and each want can fail. 6.9 Gate preparation, then Gate 6. Then the parallel work starts (chapter 7). No stand-ins: the contracts replace them"
 
 // What the gate of the chapter passes on. Gate preparation and the gate ask for each. "(tool)" says that a tool checks it.
 passes: "6": [
@@ -24,7 +24,7 @@ uses: {
 	"6.0": #Kickoff & {with: chapter: 6}
 	"6.1": #Step & {
 		name:   "Usage in the stories"
-		inputs: ["6.0", "5.5"]
+		inputs: ["6.0", "5.5", "2.1", "2.3", "3.2", "3.3"]
 		owns:   ["ch6/usage-in-the-stories/"]
 		model: {
 			suppliers: [
@@ -35,7 +35,7 @@ uses: {
 				"The person",
 			]
 			inputs: [
-				"Each story row (\"You do, SE does\")",
+				"Each story row (\"You do, {project} does\")",
 				"The learning path and the conventions (`stories/README.md`)",
 				"The frame of the pages: obs, obs-html, obs-html-style-generic",
 			]
@@ -200,7 +200,7 @@ uses: {
 	}
 	"6.5": #Step & {
 		name:   "Package verification"
-		inputs: ["6.0", "6.4", "6.3"]
+		inputs: ["6.0", "6.4", "6.3", "3.2", "3.3"]
 		owns:   ["ch6/package-verification/"]
 		model: {
 			suppliers: [
@@ -336,7 +336,7 @@ uses: {
 			process: [
 				"1. Run (tool): every test, in the acceptance runner's red mode. Before the runner is built, the tool checks the plan: each test turns green only after its case exists.",
 				"2. Each fails for the right reason: an element that is not built does not answer on the hub, so a test across it fails with \"no responder\".",
-				"3. Each want can fail: a test that passes before the build, or that holds if SE does nothing, tests nothing.",
+				"3. Each want can fail: a test that passes before the build, or that holds if {project} does nothing, tests nothing.",
 			]
 			outputs: [
 				"Every test red, each with its reason",
@@ -358,4 +358,10 @@ uses: {
 			]
 		}
 	}
+}
+
+// The method cards that name a step of this chapter.
+uses: {
+	"6.1": tags: {"methods": true, "interface-requirements": true}
+	"6.3": tags: {"methods": true, "interface-requirements": true}
 }

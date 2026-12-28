@@ -1,4 +1,4 @@
-// Chapter 2, Function and usage: the steps to the second gate (PS1.3).
+// Chapter 2, Function and usage: the steps to the second gate.
 // Gate preparation 2.4 and gate 2 come with the gate steps (PS5.1).
 // What the output of each step must say, and what is open, stands in chapters/holds/.
 package model

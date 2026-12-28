@@ -87,7 +87,7 @@ func perItem(group []Step, f sio.Files, made map[string][]string) ([]Step, error
 	for _, w := range items {
 		card := item(cards, e.Prefix, w)
 		kind, trivial := strings.ToLower(squeeze(value(card, kindLabel))), strings.HasPrefix(squeeze(value(card, trivialLabel)), "yes")
-		own := kind == "" || strings.HasPrefix(kind, "package")
+		own := !slices.ContainsFunc([]string{"enabler", "spike", "tool"}, func(k string) bool { return strings.HasPrefix(kind, k) }) // in doubt the person
 		fill := func(p string) string { return strings.ReplaceAll(p, "<"+e.Prefix+">", w) }
 		stuck, err := textOf(f, fill(e.Stuck))
 		if err != nil {
@@ -112,11 +112,11 @@ func perItem(group []Step, f sio.Files, made map[string][]string) ([]Step, error
 			n.ID, n.Of, n.Item, n.Name, n.RenamedFrom = s.ID+"."+w, s.ID, w, s.Name+" of "+w, nil
 			n.Owns = nil
 			for _, o := range s.Owns {
-				if o == filesPlace {
+				if o == filesPlace { // what stands after it is the code of the whole project: of that an item owns what its card names
 					n.Owns = append(n.Owns, files...)
-				} else {
-					n.Owns = append(n.Owns, fill(o))
+					break
 				}
+				n.Owns = append(n.Owns, fill(o))
 			}
 			n.Inputs = nil
 			for _, in := range s.Inputs {
@@ -161,6 +161,25 @@ func perItem(group []Step, f sio.Files, made map[string][]string) ([]Step, error
 		}
 	}
 	return out, nil
+}
+
+// Trivial gives the items of the plan in the output of the step s that go to the merge with no word of the person of their own.
+func Trivial(steps []Step, s Step, f sio.Files) ([]string, error) {
+	i := slices.IndexFunc(steps, func(m Step) bool {
+		return m.Each != nil && OwnerOf(s.Owns, m.Each.Plan) != "" || m.Each != nil && slices.Contains(s.Owns, m.Each.Plan)
+	})
+	if i < 0 {
+		return nil, nil
+	}
+	e := steps[i].Each
+	plan, err := textOf(f, e.Plan)
+	if err != nil {
+		return nil, err
+	}
+	cards, err := textOf(f, e.Cards)
+	return slices.DeleteFunc(itemIDs(plan, e.Prefix), func(w string) bool {
+		return !strings.HasPrefix(squeeze(value(item(cards, e.Prefix, w), trivialLabel)), "yes")
+	}), err
 }
 
 // value gives the value of the label name in a card, to the next label of any name or the end of its line.

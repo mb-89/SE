@@ -667,7 +667,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	if err := tree.Seed("docs/raid.md", []byte(outputs.Register)); err != nil {
 		t.Fatal(err)
 	}
-	for i, s := range model {
+	for i := 0; i < len(model); i++ {
+		if model, err = state.Model(x.Files, x.VCS); err != nil { // the plan of 6.7 makes the steps of its packages
+			t.Fatal(err)
+		}
+		s := model[i]
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)

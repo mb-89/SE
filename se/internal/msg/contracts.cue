@@ -210,6 +210,9 @@ package msg
 	example?: bool // it must hold a concrete example: an input and the output you expect
 	facets?: bool // it names each facet a, b, c that its item has
 	register?: bool // each ID in it stands in the RAID register
+	table?: bool // in an item known by its name, a table with two columns stands for it
+	one_of?: [...#Text] @go(OneOf,type=[]string) // it has one of these words, or one that begins so
+	none?: bool // "none" is an answer
 }
 
 #HoldTable: {
@@ -226,6 +229,7 @@ package msg
 #HoldTitle: {
 	by:   #Text @go(,type=string)
 	from: #Text @go(,type=string)
+	also?: #Text @go(,type=string) // another output that may name it instead
 }
 
 #HoldItems: {
@@ -240,11 +244,13 @@ package msg
 #HoldEntry: {
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	says:   #Text        @go(,type=string)
+	optional?: bool // the output may name none
 }
 
 #HoldRef: {
 	prefix: =~"^[A-Z]+$" @go(,type=string)
 	from:   #Text        @go(,type=string)
+	also?:  #Text        @go(,type=string) // another output that may name it instead
 }
 
 #Trace: {

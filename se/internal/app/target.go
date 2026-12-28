@@ -239,6 +239,11 @@ func there(f sio.Files, paths []string) ([]string, error) {
 	}
 	var out []string
 	for _, p := range paths {
+		if at := strings.Index(p, "<"); at >= 0 { // <W> stands for each package
+			if p = p[:at]; p == "" || slices.Contains(out, p) {
+				continue
+			}
+		}
 		if strings.Contains(p, "/") {
 			out = append(out, p)
 			continue

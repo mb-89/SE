@@ -1,4 +1,4 @@
-// Chapter 3, Requirements: the steps to the third gate (PS1.3).
+// Chapter 3, Requirements: the steps to the third gate.
 // Gate preparation 3.5 and gate 3 come with the gate steps (PS5.1).
 // What the output of each step must say, and what is open, stands in chapters/holds/.
 package model

@@ -91,6 +91,15 @@ func askText(x sio.IO, s state.Step) (text, is string, err error) {
 			text += "\n- " + q
 		}
 	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return "", "", err
+	}
+	if ids, err := state.Trivial(x, model, s); err != nil {
+		return "", "", err
+	} else if len(ids) > 0 {
+		text += "\n- that these packages are trivial, and go from here to the merge with no review of their own: " + strings.Join(ids, ", ")
+	}
 	lines, left := shortOf(out)
 	text += "\n\n**What stands there.**\n" + strings.Join(lines, "\n") + "\n\n"
 	if left > 0 {

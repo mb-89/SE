@@ -234,6 +234,12 @@ pins: {
 		"round 7 rating": "b202f4a46b9a"
 		"round 8 verdict": "31ae44d1e994"
 	}
+	"6.1": {
+		"interface requirements": "e2d7b726be2c"
+	}
+	"6.3": {
+		"interface requirements": "e2d7b726be2c"
+	}
 	"6.0": {
 		"a measure needs a case": "aeb6752d0281"
 		"cynefin": "5d35a3f2c09e"

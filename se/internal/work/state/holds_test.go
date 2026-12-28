@@ -220,17 +220,23 @@ func TestHoldOfATable(t *testing.T) {
 // A label can ask for each facet of its item, and for entries that the register has. A section can take a short answer.
 func TestLabelsOfFacetsAndOfTheRegister(t *testing.T) {
 	hold := []msg.Hold{{In: "r/", Sections: []msg.Named{{Name: "People", Says: "who", Short: true}}, Items: &msg.HoldItems{Prefix: "F", Says: "one requirement", Labels: []msg.Named{
-		{Name: "Verification", Says: "its test", Short: true, Facets: true}, {Name: "Relies on", Says: "its assumptions", Short: true, Register: true}}}}}
+		{Name: "Verification", Says: "its test", Short: true, Facets: true}, {Name: "Relies on", Says: "its assumptions", Short: true, Register: true, None: true}}}}}
 	const facets = "- F1: The pump shall help:\n  a. Start: it starts.\n  b. Stop: it stops.\n"
 	for text, want := range map[string]string{
-		facets + "  Verification: a. test; b. inspection. Relies on: A1.\n":            "",
-		facets + "  Verification: a, b. Test. Relies on: none.\n":                      "",
-		facets + "  Verification: a. a test of a pump. Relies on: A1.\n":               `does not name the facet b`,
-		"- F1: The pump shall start at once. Verification: test. Relies on: A1, A7.\n": `names A7, and docs/raid.md has no such entry`,
+		facets + "  Verification: a. test; b. inspection. Relies on: A1.\n":                      "",
+		facets + "  Verification: a, b. Test. Relies on: none.\n":                                "",
+		facets + "  Verification: a to b. Test. Relies on: A1.\n":                                "",
+		facets + "  Verification: Test per facet. Relies on: A1.\n":                              "",
+		facets + "  Verification: a and b: test. Relies on: A1.\n":                               "",
+		facets + "  Verification: Demonstration with a boat; a tool decides b. Relies on: A1.\n": "",
+		facets + "  c. Backlogged: it sings.\n  Verification: a, b. Test. Relies on: A1.\n":      "",
+		facets + "  Verification: a. a test of a pump. Relies on: A1.\n":                         `does not name the facet b`,
+		"- F1: The pump shall start at once. Verification: test. Relies on: A1, A7.\n":           `names A7, and docs/raid.md has no such entry`,
+		"- F1: The pump shall start at once. Verification: test. Relies on: A2.\n":               `A2 in docs/raid.md has no word on where it comes from`,
 	} {
 		f := files.NewFake(files.Rules{})
 		_ = f.Seed("r/a.md", []byte("## People\n\nKim (S1)\n\n## Rest\n\n"+text))
-		_ = f.Seed("docs/raid.md", []byte("| A1 | assumption | a | 1 | 1 |  |  | S1 |  |\n"))
+		_ = f.Seed("docs/raid.md", []byte("| A1 | assumption | a | 1 | 1 |  |  | S1 |  |\n| A2 | assumption | b | 1 | 1 |  |  | person |  |\n"))
 		got, err := Missing(hold, f)
 		if err != nil || (want == "") != (len(got) == 0) || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
 			t.Errorf("%q: %q, %v; want %q", text, got, err, want)
@@ -263,5 +269,93 @@ func TestHoldOfNamedItems(t *testing.T) {
 		if want := name == "not named"; err != nil || (len(got) == 1) != want || want && !strings.Contains(got[0], `does not name "Dry boat"`) {
 			t.Errorf("%s: named %q: %q, %v", name, c.names, got, err)
 		}
+	}
+}
+
+// Stories in the form of a page each: the name of a label alone on its line, the steps as a table; use cases name them in a list.
+func TestStoriesByTheirName(t *testing.T) {
+	hold := []msg.Hold{{In: "s/", Named: &msg.HoldNamed{Says: "one story", Labels: []msg.Named{{Name: "Want", Says: "the want"}, {Name: "Steps", Says: "the steps", Table: true}, {Name: "Assumes", Says: "what it assumes", Short: true}}}}}
+	const rest = "\n\n**Want**\n\nAs an owner, I want a dry boat.\n\n| You do | It does |\n|---|---|\n| go home | pumps |\n\nAssumes: rain.\n"
+	f := files.NewFake(files.Rules{})
+	for name, id := range map[string]string{"a": "1: the rain", "b": "3.1: the frost", "c": "4: the wave"} {
+		_ = f.Seed("s/"+name+".md", []byte("# Story "+id+rest))
+	}
+	if got, err := Missing(hold, f); err != nil || len(got) > 0 {
+		t.Errorf("%q %v", got, err)
+	}
+	_ = f.Seed("s/d.md", []byte("# Story 5: the thief\n\n## Want\n\nAs an owner, I want to keep my boat.\n\nAssumes: a thief.\n"))
+	if got, err := Missing(hold, f); err != nil || len(got) != 1 || !strings.Contains(got[0], `"the thief" of s/ has no "Steps: ..."`) {
+		t.Errorf("%q %v", got, err)
+	}
+	for text, lack := range map[string]string{
+		"From: stories 1, 3.1, 4 and 5.":            "",
+		"From: stories 1–5, story 3.1.":             "",
+		"The rain, the frost, the wave, the thief.": "",
+		"From: stories 1 and 3.1, story 5.":         "the wave",
+		"From: story 3.1. In day 1, 4 and 5.":       "the rain",
+	} {
+		_ = f.Seed("u/a.md", []byte(text))
+		got, err := Missing([]msg.Hold{{In: "u/", Titles: []msg.HoldTitle{{By: "Want", From: "s/"}}}}, f)
+		if err != nil || (lack == "") != (len(got) == 0) || lack != "" && !strings.Contains(got[0], lack) {
+			t.Errorf("%q: %q %v; want %q", text, got, err, lack)
+		}
+	}
+}
+
+// A heading can say its chapter before its name, and a line can stand inside a paragraph.
+func TestWhereThePersonWroteIt(t *testing.T) {
+	hold := []msg.Hold{{In: "p/", Sections: []msg.Named{{Name: "Pitch", Says: "the pitch"}}, Lines: []msg.Named{{Name: "Settled", Says: "what never applies"}}}}
+	for text, want := range map[string]int{
+		"# Chapter 1 · 1.9 Pitch\n\nA box keeps the boat dry. Settled: phase 2 never applies.\n": 0,
+		"# 1.9 Pitch\n\nA box keeps the boat dry.\n\nSettled: phase 2 never applies.\n":          0,
+		"# Our pitch\n\nA box keeps the boat dry, and nothing is settled: we wait.\n":            2,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("p/a.md", []byte(text))
+		if got, err := Missing(hold, f); err != nil || len(got) != want {
+			t.Errorf("%q: %q %v; want %d", text, got, err, want)
+		}
+	}
+}
+
+// A file that is one item, with its fields in the front matter and a heading for each label, is held as an item in a text is.
+func TestAFileThatIsAnItem(t *testing.T) {
+	hold := []msg.Hold{{In: "r/", Items: &msg.HoldItems{Prefix: "Q", Says: "one quality", OneOf: []string{"shall", "should"}, Labels: []msg.Named{
+		{Name: "Kind", Says: "its sub-characteristic", Short: true, OneOf: []string{"co-existence", "capacity"}}, {Name: "Phase", Says: "its phase", Short: true, OneOf: []string{"4", "5a"}},
+		{Name: "Verification", Says: "how", Short: true, Facets: true, OneOf: []string{"test", "analy"}}, {Name: "Why", Says: "the reason"}, {Name: "From", Says: "its source", Short: true},
+		{Name: "Adds", Says: "what is new", Short: true}}}}}
+	const file = "---\nid: Q3\ntype: quality\nqualities: [\"Compatibility: co-existence\"]\nphases: [5a, \"8\"]\nfrom: [UC6]\n---\n\nSE shall change no file:\n\na. Machine: none.\n\nb. Project: none.\n\n" +
+		"## Verification\n\nTest per facet: run it\n\n## Why\n\nYour machine stays yours\n\nQ9 is another one\n\n## Adds\n\n5 minutes\n\n## Proposed, not decided\n\nKind: other\n"
+	for name, c := range map[string]struct{ old, new, want string }{
+		"right":             {"", "", ""},
+		"no phase":          {`phases: [5a, "8"]`, `phases: ["40"]`, `"Phase:" has none of 4, 5a`},
+		"another kind":      {"co-existence", "beauty", `"Kind:" has none of co-existence, capacity`},
+		"no way to look":    {"Test per facet: run it", "a, b. Somehow", `"Verification:" has none of test, analy`},
+		"a facet with none": {"Test per facet: run it", "a. Analysis", "does not name the facet b"},
+		"no why":            {"## Why\n\nYour machine stays yours\n\nQ9 is another one\n\n", "", `has no "Why: ..."`},
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("r/Q3.md", []byte(strings.Replace(file, c.old, c.new, 1)))
+		got, err := Missing(hold, f)
+		if err != nil || (c.want == "") != (len(got) == 0) || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {
+			t.Errorf("%s: %q %v; want %q", name, got, err, c.want)
+		}
+	}
+}
+
+// An item that one of two outputs may name counts in either; and "none" is an answer where the step says so.
+func TestNamedInEitherOutput(t *testing.T) {
+	hold := []msg.Hold{{In: "q/", Lines: []msg.Named{{Name: "Settled", Says: "what never applies", None: true}}, Names: []msg.HoldRef{{Prefix: "UC", From: "u/", Also: "f/"}}, Titles: []msg.HoldTitle{{By: "Need", From: "v/", Also: "f/"}}}}
+	f := files.NewFake(files.Rules{})
+	_ = f.Seed("u/a.md", []byte("- UC1: Keep it dry.\n- UC2: Empty it.\n"))
+	_ = f.Seed("v/a.md", []byte("## Dry boat\n\nNeed: it rains a lot.\n"))
+	_ = f.Seed("f/a.md", []byte("From: UC1, dry boat.\n"))
+	_ = f.Seed("q/a.md", []byte("Settled: none.\n\nFrom: UC2.\n"))
+	if got, err := Missing(hold, f); err != nil || len(got) > 0 {
+		t.Errorf("%q %v", got, err)
+	}
+	_ = f.Seed("f/a.md", []byte("From: UC7.\n"))
+	if got, err := Missing(hold, f); err != nil || len(got) != 2 || !strings.Contains(got[0]+got[1], "q/ or f/ does not name UC1") || !strings.Contains(got[0]+got[1], `"Dry boat"`) {
+		t.Errorf("%q %v", got, err)
 	}
 }

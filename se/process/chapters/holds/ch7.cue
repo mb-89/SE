@@ -53,7 +53,7 @@ uses: {
 			{name: "Findings", says: "each test defect, as a finding on the package, with the evidence; or that there is none"},
 			{name: "Parked packages", says: "the package and what waits on it"},
 		]
-		skip: ["nothing is stuck"]
+		skip: ["When nothing is stuck."]
 		open: ["At which time, which cost and how many tries does the run stop?"]
 	}]
 }

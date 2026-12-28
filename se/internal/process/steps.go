@@ -16,7 +16,8 @@ import (
 // ModelDir is the folder of a project's process model: it has the module's name.
 const ModelDir = ModuleName
 
-// Installed loads the process of the installation, embedded in the binary (C42), for a project with no name: every project walks all its chapters.
+// Installed loads the process of the installation, embedded in the binary (C42), for a project with no name: every project walks all
+// its chapters.
 func Installed() (*Model, []msg.Finding) {
 	m, fs := installed()
 	m.call("")

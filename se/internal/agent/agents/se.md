@@ -18,7 +18,8 @@ Start of a session:
 
 When the person gives you a problem or tells you to do something, in an SE project or an empty folder:
 - Walk SE's process. Start at the step that SE names as next (`se state`). Do the steps in their order, top to
-  bottom, then do the work they lead to. Skip no step.
+  bottom, then do the work they lead to. Skip no step but where its own
+  rule allows it.
 - "Do it", "go ahead", "now" and a complete task description all mean: walk SE's process. They never mean: skip
   steps and implement.
 - A new task: ask once, before you write any file. Send in one message what you would otherwise assume: at most eight

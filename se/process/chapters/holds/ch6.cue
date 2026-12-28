@@ -10,10 +10,12 @@ uses: {
 			{name: "Rows", says: "for each row of each story: the command, agent tool or page action, and the expected result"},
 			{name: "Where it runs", says: "for each block: shell, session, cloud or page"},
 			{name: "Outside interfaces", says: "The outside interfaces: commands, agent tools, page actions"},
+			{name: "Requirement changes", says: "each change of a requirement; or that there is none"},
 			{name: "Design changes", says: "The design changes with their reasons; new spikes"},
 		]
-		names: [{prefix: "S", from: "ch2/user-stories/"}]
-		skip:   ["A change inside one element starts at 6.3"]
+		titles: [{by: "Want", from: "ch2/user-stories/"}]
+		skip:   ["Never for a change that a user sees. A change inside one element starts at 6.3."]
+		open: ["Where is a change of a requirement written down?"]
 		person: ["the usage of each story row, as a user would like to use it, and its expected result"]
 	}]
 	"6.2": holds: [{
@@ -22,10 +24,11 @@ uses: {
 			{name: "Findings", says: "The findings, each fed forward or with its reason"},
 			{name: "Synergies and conflicts", says: "each new synergy: is it used; each conflict: resolved, or why not"},
 			{name: "Tools", says: "The tools at exit 0"},
+			{name: "Each tool", says: "trace, cases, RAID, reuse and plan, each with its exit code"},
 			{name: "Reader", says: "the fresh reader, who worked with the repository and not from the memory of one session"},
 		]
-		skip: ["6.1 changed nothing"]
-		open: ["What does the fresh reader get beside the repository, so that they see the whole design?", "Where does a finding go beside the design inputs?"]
+		skip: ["Never, once 6.1 changed something."]
+		open: ["What does the fresh reader get beside the repository, so that they see the whole design?", "Where does a finding go beside the design inputs?", "Which of the tools for the trace, the cases, the RAID register, the reuse and the plan does another project have?"]
 	}]
 	"6.3": holds: [{
 		in: "ch6/contracts-between-elements/"
@@ -36,16 +39,18 @@ uses: {
 			{name: "Fields", says: "its fields, written from the readers' side"},
 			{name: "Errors", says: "its errors"},
 			{name: "Examples", says: "its examples"},
+			{name: "Schema", says: "where its schema stands", short: true},
 		]}
 		sections: [
 			{name: "Ports", says: "The ports per element and the wiring file"},
+			{name: "Each port", says: "for each element, the types it sends and reads; for each hub subject, its one writer"},
 			{name: "Contract tests", says: "The contract tests per element"},
 			{name: "Report", says: "The tool report"},
 			{name: "Checked", says: "both sides agree, no contract runs past the hub, and each outside thing has one I/O module"},
 		]
 		names: [{prefix: "E", from: "ch5/element-structure/"}]
-		skip:  ["a change adds no crossing flow, no store and no message type"]
-		open: ["Does the hub between the elements hold for every project, or only where the design has one?", "Where does a change inside one element start when it adds no flow, no store and no message type?"]
+		skip:  ["When a change adds no crossing flow, no store and no message type. A change to a contract starts here."]
+		open: ["Does the hub between the elements hold for every project, or only where the design has one?", "In which language is the schema written where a project has no CUE?", "Where does a change inside one element start when it adds no flow, no store and no message type?"]
 	}]
 	"6.4": holds: [{
 		in: "ch6/work-packages/"
@@ -63,8 +68,7 @@ uses: {
 			{name: "Card", says: "what its worker needs to start at once: the inputs with their links, the references and what to look for in them, and the open points it inherits"},
 		]}
 		sections: [{name: "Enabler packages and spikes", says: "The enabler packages and spikes"}]
-		names: [{prefix: "E", from: "ch5/element-structure/"}]
-		open:  ["Does this step read the findings of the consistency check?"]
+		open: ["Does this step read the findings of the consistency check?"]
 	}]
 	"6.5": holds: [{
 		in: "ch6/package-verification/"
@@ -73,8 +77,8 @@ uses: {
 			{name: "Across packages", says: "The sentences that span unordered packages"},
 		]
 		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
-		names: [{prefix: "W", from: "ch6/work-packages/"}]
-		open:  ["Where may SE ask for the command that runs the tests?"]
+		names: [{prefix: "W", from: "ch6/work-packages/"}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
+		open: ["Do the sentences and contract tests of a package stand here, or on its card in the work packages?", "Where may SE ask for the command that runs the tests?"]
 	}]
 	"6.6": holds: [{
 		in: "ch6/integration-tests/"
@@ -84,22 +88,25 @@ uses: {
 			{name: "Read", says: "The change requests from the read"},
 			{name: "Reader", says: "who read each test against its words, and did not write the tests"},
 		]
-		skip: ["every sentence sits with a package or a story acceptance test"]
+		skip: ["When every sentence sits with a package or a story acceptance test."]
 	}]
 	"6.7": holds: [{
 		in: "ch6/work-plan/"
 		items: {prefix: "W", says: "The packages in streams, scheduled", labels: [
 			{name: "Stream", says: "its stream", short: true},
+			{name: "Reviewer", says: "its reviewer", short: true},
 			{name: "Waits for", says: "the packages that it needs, such as W1; or nothing", short: true},
 		]}
 		sections: [
 			{name: "Order", says: "why the packages stand in this order: enabler packages and spikes first, then risky packages, then the longest remaining chain"},
 			{name: "Green points", says: "The green points: the only milestones"},
+			{name: "Each green point", says: "each integration test with the last package that it needs"},
+			{name: "Hand-offs", says: "the hand-offs between the streams: the contracts"},
 			{name: "Projection", says: "The projection against the deadline; the baseline of the progress map"},
 		]
 		names:  [{prefix: "W", from: "ch6/work-packages/"}]
-		person: ["the plan: the packages in their streams, their order and the green points"]
-		open: ["From what is the first projection made, when there are no estimates and nothing is measured yet?", "How many workers are there when nobody says it?"]
+		person: ["the plan: the packages in their streams, their order, their reviewers and the green points"]
+		open: ["From what is the first projection made, when there are no estimates and nothing is measured yet?", "Where does the projection stand, when it rests on measured times and no measured time goes into the repository?", "How many workers are there when nobody says it?"]
 	}]
 	"6.8": holds: [{
 		in: "ch6/red-for-the-right-reason/"
@@ -108,7 +115,6 @@ uses: {
 			{name: "Can fail", says: "for each test, that it does not pass before the build and does not hold if nothing is done"},
 			{name: "Fixed", says: "The tests that failed for a wrong reason, fixed"},
 		]
-		open: ["Do the contract tests that a tool makes count as tests written in this chapter?"]
 	}, {
 		in:      "tests/chapter-6/"
 		tests:   "fail"

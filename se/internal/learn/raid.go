@@ -1,6 +1,7 @@
 package learn
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"regexp"
@@ -28,7 +29,7 @@ const (
 	acceptedHead = "## Accepted"
 	// closedHead heads the list of closed entries below the table: "- R46 closed 2026-12-09 by person: <why>".
 	closedHead = "## Closed"
-	// highImpact: a risk of this impact or more needs a tripwire (C09 error 1) and is a high risk for a release.
+	// highImpact: a risk of this impact or more is a high risk for a release.
 	highImpact = 4
 )
 
@@ -76,8 +77,7 @@ const scales = `Probability, per type: a risk, how likely it happens; an assumpt
 Impact, how bad that would be: 1 negligible, 2 hours of rework, 3 days, 4 weeks or a missed goal, 5 the project fails.`
 
 // Raid is `se raid add <type> "<entry>" --p 3 --i 3 --tripwire "..."` (C09): it adds one row to docs/raid.md,
-// with the next id of its type ("R46 added"). A risk names its probability and impact (1 to 5); a risk with
-// impact 4 or more needs a tripwire. The source is the caller's chat, else the person. Only in an SE project:
+// with the next id of its type ("R46 added"). A risk names its probability and impact (1 to 5). The source is the caller's chat, else the person. Only in an SE project:
 // outside one, foreign is the se new that makes the place one (state.NewRemedy); "" in an SE project.
 func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 	if foreign != "" {
@@ -511,7 +511,7 @@ func HighRisks(f sio.Files) ([]string, error) {
 	var high []string
 	for _, r := range rows {
 		if r[1] == "risk" && r.impact() >= highImpact && !closed[r[0]] {
-			high = append(high, fmt.Sprintf("%s %s (P%s I%s; tripwire: %s)", r[0], r[2], r[3], r[4], r[5]))
+			high = append(high, fmt.Sprintf("%s %s (P%s I%s; tripwire: %s)", r[0], r[2], r[3], r[4], cmp.Or(r[5], "none")))
 		}
 	}
 	return high, nil
