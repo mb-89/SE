@@ -3,6 +3,7 @@ package learn
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -21,7 +22,10 @@ const (
 	raidFormat  = "raid/1"       // C41
 	raidUsage   = `se raid add <risk|assumption|issue|dependency|decision|debt> "<entry>" [--p 1-5 --i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
 	changeUsage = `se raid change <id> ["<entry>"] [--p 1-5] [--i 1-5] [--tripwire "<sign>"] [--fallback "<plan>"] [--source "<where>"] [--check "<command>"]`
-	closeUsage  = `se raid close <id> --reason "<why>"`
+	closeUsage  = `se raid close <id> --reason "<why>"; an entry that lives on in another one: --reason "merged into <id>" or --reason "superseded by <id>"`
+	acceptUsage = `se raid accept <id> --reason "<why>"`
+	// acceptedHead heads the list of the accepted entries, which stay in force: "- R2 accepted 2026-12-09 by person: <why>".
+	acceptedHead = "## Accepted"
 	// closedHead heads the list of closed entries below the table: "- R46 closed 2026-12-09 by person: <why>".
 	closedHead = "## Closed"
 	// highImpact: a risk of this impact or more needs a tripwire (C09 error 1) and is a high risk for a release.
@@ -63,6 +67,9 @@ func repays(text string) bool {
 	return ok && strings.TrimSpace(how) != ""
 }
 
+// livesOn is the reason of an entry that goes on in another one.
+var livesOn = regexp.MustCompile(`^(merged into|superseded by) ([A-Z]+[0-9]+)\b`)
+
 // scales say what a probability and an impact mean. Each register carries them.
 const scales = `Probability, per type: a risk, how likely it happens; an assumption, how likely it is wrong; an issue, it is happening (5); a dependency, how likely it fails us; a decision, how likely it was wrong; a debt, how likely it is not repaid. 1 below 10%, 2 below 30%, 3 below 50%, 4 below 80%, 5 above.
 
@@ -77,13 +84,16 @@ func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 		return cli.Refuse(errid.StateForeign, "foreign project: SE keeps no RAID register here", foreign)
 	}
 	if len(args) > 0 && args[0] == "close" {
-		return closeRaid(x, args[1:])
+		return endRaid(x, args[1:], "closed", closedHead, closeUsage)
+	}
+	if len(args) > 0 && args[0] == "accept" {
+		return endRaid(x, args[1:], "accepted", acceptedHead, acceptUsage)
 	}
 	if len(args) > 0 && args[0] == "change" {
 		return changeRaid(x, args[1:])
 	}
 	if len(args) == 0 || args[0] != "add" {
-		return cli.Refuse(errid.CliUsage, "se raid knows add, change and close", raidUsage+"; "+changeUsage+"; "+closeUsage)
+		return cli.Refuse(errid.CliUsage, "se raid knows add, change, accept and close", raidUsage+"; "+changeUsage+"; "+acceptUsage+"; "+closeUsage)
 	}
 	e, a := parseRaid(x, args[1:])
 	if a.Kind != cli.Done {
@@ -327,16 +337,16 @@ func insert(lines []string, at int, l string) []byte {
 	return []byte(strings.Join(lines[:at], "") + l + strings.Join(lines[at:], ""))
 }
 
-// insertClosed puts the line of a closed entry behind the last one of the list of closed entries, which is made at the end
-// of the file when there is none.
-func insertClosed(b []byte, l string) []byte {
+// insertBelow puts the line of an entry behind the last one of the list below head, which is made at the end of the file when
+// there is none.
+func insertBelow(b []byte, head, l string) []byte {
 	lines := strings.SplitAfter(string(b), "\n")
 	read, _ := uncoded(lines)
-	at := slices.IndexFunc(read, func(l string) bool { return strings.TrimSpace(l) == closedHead })
+	at := slices.IndexFunc(read, func(l string) bool { return strings.TrimSpace(l) == head })
 	if at < 0 {
 		for at = len(lines); at > 0 && strings.TrimSpace(lines[at-1]) == ""; at-- {
 		}
-		return insert(lines, at, "\n"+closedHead+"\n\n"+l)
+		return insert(lines, at, "\n"+head+"\n\n"+l)
 	}
 	last := -1
 	for i := at + 1; i < len(lines) && !strings.HasPrefix(read[i], "## "); i++ {
@@ -350,11 +360,12 @@ func insertClosed(b []byte, l string) []byte {
 	return insert(lines, last+1, l)
 }
 
-// closeRaid is `se raid close <id> --reason "<why>"` (C09 error 2): the entry is closed, with the date, the caller
-// and the reason in the list of closed entries below the table. A closed risk is no longer a high risk.
-func closeRaid(x sio.IO, args []string) cli.Answer {
+// endRaid is `se raid close` and `se raid accept <id> --reason "<why>"` (C09 error 2): the line with the date, the caller and the
+// reason goes into the list below head. A closed risk is no longer a high risk; an accepted one still is. "merged into R1" and
+// "superseded by DEC4" as the reason of a closed entry are its state.
+func endRaid(x sio.IO, args []string, state, head, usage string) cli.Answer {
 	if len(args) != 3 || args[1] != "--reason" || strings.TrimSpace(args[2]) == "" {
-		return cli.Refuse(errid.CliUsage, "se raid close takes an id and a reason", closeUsage)
+		return cli.Refuse(errid.CliUsage, "se raid "+map[bool]string{true: "close", false: "accept"}[state == "closed"]+" takes an id and a reason", usage)
 	}
 	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
 	var refusal cli.Answer
@@ -365,7 +376,17 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 			}
 			return nil, err
 		}
-		return insertClosed(old, fmt.Sprintf("- %s closed %s by %s: %s", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil
+		if m := livesOn.FindStringSubmatch(why); m != nil && state == "closed" {
+			if _, no, err := openEntry(old, m[2]); err != nil || no != nil || m[2] == id {
+				refusal = cli.Refuse(errid.LearnRaidUnknown, id+" cannot be "+m[1]+" "+m[2]+": the register has no other open entry "+m[2], "name an entry that is open")
+				return nil, err
+			}
+		}
+		if read, _ := uncoded(strings.Split(string(old), "\n")); state == "accepted" && slices.ContainsFunc(read, func(l string) bool { return strings.HasPrefix(l, "- "+id+" accepted ") }) {
+			refusal = cli.Refuse(errid.LearnRaidClosed, id+" is accepted already", "nothing to do")
+			return nil, nil
+		}
+		return insertBelow(old, head, fmt.Sprintf("- %s %s %s by %s: %s", id, state, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil
 	})
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(id, cause, remedy)
@@ -376,7 +397,7 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 	if refusal.Kind == cli.Refusal {
 		return refusal
 	}
-	return cli.Result(id + " closed")
+	return cli.Result(id + " " + state)
 }
 
 // row is the entry as one Markdown table row; a "|" in a cell is escaped.

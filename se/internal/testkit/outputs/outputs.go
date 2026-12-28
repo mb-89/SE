@@ -19,6 +19,22 @@ func Text(h msg.Hold) string {
 	for i, s := range h.Sections {
 		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.\n\n")
 	}
+	if t := h.Table; t != nil {
+		b.WriteString("| what | " + strings.Join(t.Columns, " | ") + " |\n|" + strings.Repeat("---|", len(t.Columns)+1) + "\n")
+		for _, r := range t.Rows {
+			b.WriteString("| " + r + strings.Repeat(" | x", len(t.Columns)) + " |\n")
+		}
+		b.WriteString("\n")
+	}
+	if h.Named != nil {
+		b.WriteString("## Dry photos\n\n")
+		for _, l := range h.Named.Labels {
+			b.WriteString(l.Name + ": run it on three photos and see one pair.\n\n")
+		}
+	}
+	for range h.Titles {
+		b.WriteString("This answers dry photos with a small part.\n\n")
+	}
 	for _, l := range h.Lines {
 		b.WriteString(l.Name + ": `make test`\n")
 	}

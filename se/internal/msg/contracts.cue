@@ -174,6 +174,9 @@ package msg
 	lines?:    [...#Named]   @go(,type=[]Named)     // the lines "<name>: <value>"
 	items?:    #HoldItems    @go(,type=*HoldItems)  // the items it defines: R1, R2
 	names?:    [...#HoldRef] @go(,type=[]HoldRef)   // the items of another file that it names, each at least once
+	named?:    #HoldNamed    @go(,type=*HoldNamed)  // the items it defines that are known by their names
+	titles?:   [...#HoldTitle] @go(,type=[]HoldTitle) // the items of another output, known by their names, that it names
+	table?:    #HoldTable    @go(,type=*HoldTable)  // a table with these rows and columns, and with a mark
 	register?: [...#HoldEntry] @go(,type=[]HoldEntry) // the entries of the RAID register that it names by their IDs, one or more for each prefix
 	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
 	// words of one of them and why it holds here. No rule: it cannot be left out.
@@ -191,6 +194,24 @@ package msg
 	says: #Text @go(,type=string)
 	short?: bool // an id, a name or a number is enough
 	example?: bool // it must hold a concrete example: an input and the output you expect
+	facets?: bool // it names each facet a, b, c that its item has
+	register?: bool // each ID in it stands in the RAID register
+}
+
+#HoldTable: {
+	says:    #Text      @go(,type=string)
+	rows:    [...#Text] @go(,type=[]string)
+	columns: [...#Text] @go(,type=[]string)
+}
+
+#HoldNamed: {
+	says:   #Text       @go(,type=string)
+	labels: [...#Named] @go(,type=[]Named)
+}
+
+#HoldTitle: {
+	by:   #Text @go(,type=string)
+	from: #Text @go(,type=string)
 }
 
 #HoldItems: {

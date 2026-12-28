@@ -81,10 +81,24 @@ func refusedRaid(e entry, errs []sedoc.Error) cli.Answer {
 var closes = regexp.MustCompile(`^\s*[-*]\s+(\S+) closed\b`)
 
 // closedLine is a line of the closed entries: "- R46 closed 2026-12-09 by person: <why>".
-var closedLine = regexp.MustCompile(`^- (\S+) closed (\d{4}-\d{2}-\d{2}) by (\S.*?):(?:\s+(.*))?$`)
+var closedLine = regexp.MustCompile(`^- (\S+) (?:closed|accepted) (\d{4}-\d{2}-\d{2}) by (\S.*?):(?:\s+(.*))?$`)
 
 // ruleLine is the line between the head of a table and its rows.
 var ruleLine = regexp.MustCompile(`^\|(\s*:?-+:?\s*\|)+$`)
+
+// closing is a line of the closed or of the accepted entries.
+type closing struct {
+	id, why   string
+	line, end int  // its first and its last line
+	accepted  bool // it stays in force
+}
+
+func (c closing) word() string {
+	if c.accepted {
+		return "accepted"
+	}
+	return "closed"
+}
 
 // RaidProblems gives what is wrong in the register b, by line: a row that its template does not allow, and what only the
 // register can say. A file whose format SE does not read gives one problem, for none of its entries counts.
@@ -104,12 +118,9 @@ func RaidProblems(b []byte) ([]Problem, error) {
 		line int
 	}
 	var rows []row
-	type closing struct {
-		id, why   string
-		line, end int // its first and its last line
-	}
 	var closings []closing
-	unread := map[string]bool{}                     // the IDs of the rows with another number of cells
+	unread := map[string]bool{} // the IDs of the rows with another number of cells
+	inAccepted := false
 	inClosed, inTable, other := false, false, false // other: a table that is not the register
 	width := 0                                      // the columns of the head of the register; 0: no head yet
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
@@ -117,6 +128,9 @@ func RaidProblems(b []byte) ([]Problem, error) {
 		n, l := i+1, strings.TrimSpace(raw)
 		if strings.HasPrefix(raw, "## ") {
 			inClosed, inTable = isClosedHead(raw), false
+			if inAccepted = strings.TrimSpace(raw) == acceptedHead; inAccepted {
+				inClosed = true
+			}
 			continue
 		}
 		if inClosed {
@@ -125,11 +139,15 @@ func RaidProblems(b []byte) ([]Problem, error) {
 			case l == "":
 			case m == nil && last >= 0 && closings[last].end == n-1 && strings.HasPrefix(raw, "  "): // the reason goes on
 				closings[last].why, closings[last].end = strings.TrimSpace(closings[last].why+" "+l), n
-			case m == nil || !isDay(m[2]):
-				add(n, "the line of a closed entry is not \"- <id> closed <YYYY-MM-DD> by <who>: <why>\", with a real day: "+short(l),
-					"write it in that form, or take it out and run se raid close <id> --reason \"<why>\"")
+			case m == nil || !isDay(m[2]) || strings.HasPrefix(l, "- "+m[1]+" accepted") != inAccepted:
+				word, act := "closed", "close"
+				if inAccepted {
+					word, act = "accepted", "accept"
+				}
+				add(n, "the line of "+map[bool]string{true: "an accepted", false: "a closed"}[inAccepted]+" entry is not \"- <id> "+word+" <YYYY-MM-DD> by <who>: <why>\", with a real day: "+short(l),
+					"write it in that form, or take it out and run se raid "+act+" <id> --reason \"<why>\"")
 			default:
-				closings = append(closings, closing{m[1], strings.TrimSpace(m[4]), n, n})
+				closings = append(closings, closing{m[1], strings.TrimSpace(m[4]), n, n, inAccepted})
 			}
 			continue
 		}
@@ -176,12 +194,23 @@ func RaidProblems(b []byte) ([]Problem, error) {
 	state := map[string]string{}
 	for _, c := range closings {
 		if !unread[c.id] && !slices.ContainsFunc(rows, func(r row) bool { return r.entry[0] == c.id }) {
-			add(c.line, "the entry "+c.id+" is closed, and the register has no row "+c.id, "correct the ID, or take the line out")
+			add(c.line, "the entry "+c.id+" is "+c.word()+", and the register has no row "+c.id, "correct the ID, or take the line out")
 		}
 		if c.why == "" {
-			add(c.line, "the entry "+c.id+" is closed with no reason", "write the reason after the colon")
+			add(c.line, "the entry "+c.id+" is "+c.word()+" with no reason", "write the reason after the colon")
 		}
-		state[c.id] = "closed: " + cmp.Or(c.why, "?")
+		switch m := livesOn.FindStringSubmatch(c.why); {
+		case c.accepted && state[c.id] != "": // it was closed later
+		case c.accepted:
+			state[c.id] = "accepted"
+		case m != nil:
+			if !slices.ContainsFunc(rows, func(r row) bool { return r.entry[0] == m[2] }) {
+				add(c.line, "the entry "+c.id+" is "+m[1]+" "+m[2]+", and the register has no row "+m[2], "correct the ID")
+			}
+			state[c.id] = m[1] + " " + m[2]
+		default:
+			state[c.id] = "closed: " + cmp.Or(c.why, "?")
+		}
 	}
 	first := map[string]int{}
 	for _, r := range rows {

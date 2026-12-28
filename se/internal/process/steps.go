@@ -68,8 +68,14 @@ func GoesOn(f sio.Files, g wstate.Git) bool {
 	})
 }
 
-// Installed loads the process of the installation of the size, embedded in the binary (C42).
+// Installed loads the process of the installation of the size, embedded in the binary (C42), for a project with no name.
 func Installed(size string) (*Model, []msg.Finding) {
+	m, fs := installed(size)
+	m.call("")
+	return m, fs
+}
+
+func installed(size string) (*Model, []msg.Finding) {
 	files, other := processfiles.Small, processfiles.Full
 	if size == Full {
 		files, other = other, files
@@ -147,14 +153,12 @@ func ProjectGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
 
 // installedGuidance resolves the installed process as the project of f and g has it, with the installed guidance.
 func installedGuidance(f sio.Files, g wstate.Git) (*Resolution, []msg.Finding) {
-	if outputsSet(f) == "" {
-		return InstalledGuidance(SizeOf(f, g))
-	}
 	m, fs := InstalledFor(f, g)
 	if hasError(fs) {
 		return &Resolution{}, fs
 	}
 	r, more := Resolve(m, processfiles.Guidance)
+	r.call(nameSet(f))
 	return r, append(fs, more...)
 }
 

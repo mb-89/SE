@@ -26,15 +26,9 @@ var madeBy = regexp.MustCompile(`^(person|agent|chat\b.*)?$`)
 
 // registerFaults gives what is missing of the entries of the register that the text of an output names.
 func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
-	b, err := f.Read(registerPath)
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	rows, err := registerRows(f)
+	if err != nil {
 		return nil, err
-	}
-	rows := map[string][]string{}
-	for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
-		if cells := rowCells(l); len(cells) > 7 {
-			rows[cells[0]] = cells
-		}
 	}
 	var out []string
 	for _, r := range h.Register {
@@ -56,6 +50,48 @@ func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 			for _, c := range registerFields {
 				if row[c.column] == "" || c.column == 7 && madeBy.MatchString(row[c.column]) {
 					out = append(out, fmt.Sprintf("%s in %s has no %s: se raid change %s %s", id, registerPath, c.name, id, c.option))
+				}
+			}
+		}
+	}
+	return out, nil
+}
+
+// registerRows gives the entries of the register by their IDs, each as its cells; no register: none.
+func registerRows(f sio.Files) (map[string][]string, error) {
+	b, err := f.Read(registerPath)
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil, err
+	}
+	rows := map[string][]string{}
+	for _, l := range strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n") {
+		if cells := rowCells(l); len(cells) > 7 {
+			rows[cells[0]] = cells
+		}
+	}
+	return rows, nil
+}
+
+// entryID is an ID in a text, such as A1 or DEP2.
+var entryID = regexp.MustCompile(`\b[A-Z]+[0-9]+\b`)
+
+// unregistered gives each ID in a label of an item that the register must have, and has not.
+func unregistered(holds []msg.Hold, h msg.Hold, text string, f sio.Files) (out []string, err error) {
+	if !slices.ContainsFunc(h.Items.Labels, func(l msg.Named) bool { return l.Register }) {
+		return nil, nil
+	}
+	rows, err := registerRows(f)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range idsIn(holds, h, text) {
+		for _, l := range h.Items.Labels {
+			if !l.Register {
+				continue
+			}
+			for _, r := range entryID.FindAllString(label(itemIn(holds, h, text, id), l.Name, h.Items.Labels), -1) {
+				if _, ok := rows[r]; !ok {
+					out = append(out, fmt.Sprintf(`%s of %s: "%s:" names %s, and %s has no such entry: add it with se raid add`, id, h.In, l.Name, r, registerPath))
 				}
 			}
 		}

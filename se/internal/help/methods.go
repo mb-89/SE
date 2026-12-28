@@ -28,7 +28,7 @@ func MethodEntries() []Entry {
 			if !ok || yaml.Unmarshal([]byte(head), &h) != nil || h.Name == "" {
 				continue
 			}
-			out = append(out, Entry{Topic: h.Name, Kind: "method", Purpose: h.Description, Text: strings.TrimSpace(text)})
+			out = append(out, Entry{Topic: h.Name, Kind: "method", Purpose: h.Description, Text: processfiles.Called(strings.TrimSpace(text), "")})
 		}
 	}
 	add(processfiles.Guidance, methodsDir)

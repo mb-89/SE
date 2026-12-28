@@ -30,7 +30,8 @@ package model
 	model?: #StepModel
 }
 
-// #Hold is one thing that the output of a step must say (the type Hold of contracts.cue).
+// #Hold is one thing that the output of a step must say (the type Hold of contracts.cue). "{project}" in a text of a hold is the name
+// of the project.
 #Hold: close({
 	// An owned file, or an owned folder: every text file in it counts.
 	in!: string & !=""
@@ -44,6 +45,12 @@ package model
 	items?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", labels?: [...#Named], results?: bool, one_of?: [string & !="", ...string & !=""], optional?: bool})
 	// The items of another file or folder that this output names, each at least once: the trace.
 	names?: [...close({prefix!: =~"^[A-Z]+$", from!: string & !=""})]
+	// Items that are known by their names, not by an ID: each a heading or a list item with a name, and each of the labels below it.
+	named?: close({says!: string & !="", labels!: [#Named, ...#Named]})
+	// The items of another output that are known by their names, each named here at least once; by is the first label of such an item.
+	titles?: [...close({by!: string & !="", from!: string & !=""})]
+	// A Markdown table with these rows and columns, by the start of their names, and with a mark in one of its cells.
+	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""]})
 	// The entries of the RAID register, docs/raid.md, that the output names by their IDs: at least one for each prefix. Each entry
 	// that it names stands there with a probability, an impact and where it comes from.
 	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !=""})]
@@ -64,8 +71,9 @@ package model
 	command?: string & !=""
 })
 
-// #Named is a part with a name. short: an id, a name or a number is enough for its value.
-#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool})
+// #Named is a part with a name. short: an id, a name or a number is enough for its value. facets: it names each facet a, b, c that
+// its item has. register: each ID in it stands in the RAID register.
+#Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({
