@@ -52,6 +52,9 @@ func Text(h msg.Hold) string {
 			}
 		}
 		b.WriteString("\n")
+		if s.Fresh != "" {
+			b.WriteString("Fresh context: yes, only the albums.\n\n")
+		}
 		if _, list, ok := strings.Cut(s.Says, ": ("); ok && strings.HasSuffix(list, ")") { // the list of a chapter: each line has its answer
 			for _, l := range strings.Split(strings.TrimSuffix(list, ")"), "); (") {
 				b.WriteString("- " + l + ": yes, in albums.md\n")

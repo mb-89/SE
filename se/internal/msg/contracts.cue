@@ -204,6 +204,7 @@ package msg
 	one_of?: [...#Text] @go(OneOf,type=[]string) // it has one of these words, or one that begins so
 	none?: bool // "none" is an answer
 	commit?: bool // it names a commit that Git has
+	fresh?: #Text @go(,type=string) // somebody with a fresh context did it, and got only this: a line "Fresh context: yes, ..." says so
 }
 
 #HoldPart: {
@@ -223,6 +224,7 @@ package msg
 	says:    #Text      @go(,type=string)
 	rows:    [...#Text] @go(,type=[]string)
 	columns: [...#Text] @go(,type=[]string)
+	settled?: #Text     @go(,type=string)   // the line that names the rows that never apply: they may be left out
 }
 
 #HoldNamed: {

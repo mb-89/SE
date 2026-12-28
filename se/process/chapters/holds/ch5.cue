@@ -12,7 +12,7 @@ uses: {
 			{name: "Checklist answers", says: "the nine items, each with its answer: (Class or case); (Is the problem real); (Keep what we have); (A named loser); (Fair criteria); (Right before cheap); (What if); (Undo cost); (Consistency)"},
 			{name: "Losing options", says: "Each losing option with its reason", none: true},
 			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2", none: true},
-			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences"},
+			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences", fresh: "the box, the option descriptions and the criteria"},
 		]
 		names: [{prefix: "CD", from: "ch4/morphological-box/"}]
 		titles: [{by: "Definition", from: "ch4/decision-criteria/"}]
@@ -54,7 +54,7 @@ uses: {
 			{name: "The declared winner", says: "its line through the box"},
 			{name: "Combinations found", says: "each kept, dropped or flagged, with its reason", none: true},
 			{name: "Findings", says: "Findings for chapters 3 and 4: (each flagged to the person); (each recorded in the RAID register, by its ID)", none: true},
-			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line, or that none would"},
+			{name: "Marked by", says: "the fresh agent that marked each combination that would change the optimal line; none, when none would", none: true, fresh: "the box, the option descriptions, the criteria and the combination"},
 		]
 		lines: [{name: "Changed line", says: "the optimal line, where a combination made it another than the one that the person blessed in 5.1; none where it is the same", none: true}]
 		person: ["the winner: its line is another than the one that you blessed in 5.1"]
@@ -106,7 +106,7 @@ uses: {
 			{name: "Interfaces", says: "The interfaces: each element pair that a flow crosses", none: true},
 			{name: "Candidate groupings", says: "flow clusters, the person's axes, and the agent's variants, each with its scores: (M-score); (evenness of element sizes); (their signal); (propagation cost); (every cycle between elements)"},
 			{name: "Numbers", says: "The numbers per element, with each move and its driver: (the types crossing its edge); (whether each side runs without the other); (its size against one agent's budget)"},
-			{name: "Checked by", says: "the fresh agent that checked the decision DSM"},
+			{name: "Checked by", says: "the fresh agent that checked the decision DSM", fresh: "the decision records of 5.4 and the decision DSM"},
 		]
 		names: [{prefix: "FN", from: "ch4/function-structure/"}]
 		person: ["the choice among the groupings, and each move that trades one number for another"]
@@ -120,7 +120,7 @@ uses: {
 			{name: "The walk", says: "each scenario with its verdict and its carrying decision: (the worst damage first); (addressed: the path is the evidence, and the decision where one carries it); (at risk: the hinge and the tradeoff, and a RAID risk); (unaddressed: a RAID issue); (the numbers from 5.5 beside it, with the target: no loops, no untyped crossing flow, no decision shared by two elements)"},
 			{name: "Risks and issues", says: "RAID risks and issues", none: true},
 			{name: "Fitness tests", says: "Fitness test candidates", none: true},
-			{name: "Walked by", says: "the fresh agent that walked the scenarios and did not build the structure"},
+			{name: "Walked by", says: "the fresh agent that walked the scenarios and did not build the structure", fresh: "the quality scenarios of 3.3, the elements of 5.5 and the decision records of 5.4"},
 		]
 		names: [
 			{prefix: "F", from:  "ch3/functional-requirements/"},

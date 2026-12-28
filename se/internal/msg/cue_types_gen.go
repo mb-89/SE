@@ -358,6 +358,8 @@ type Named struct {
 	None bool `json:"none,omitzero"`
 
 	Commit bool `json:"commit,omitzero"`
+
+	Fresh string `json:"fresh,omitzero"`
 }
 
 type HoldPart struct {
@@ -383,6 +385,8 @@ type HoldTable struct {
 	Rows []string `json:"rows"`
 
 	Columns []string `json:"columns"`
+
+	Settled string `json:"settled,omitzero"`
 }
 
 type HoldNamed struct {
