@@ -29,7 +29,7 @@ noticed: the stories and the requirements may stand where the project has them
 
 ## Overview
 
-**What it is.** One setting names another file or folder for the output of a step.
+**What it is.** One setting names another file, folder or part of a file for the output of a step.
 
 **What changes for you.** You keep your documents where you like. SE asks for them and reads them there.
 
@@ -40,7 +40,7 @@ Outcome: no project has to move its documents to use the installed process.
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes | | "A project names where an output stands." |
-| O2 | Which checks show it is done? | yes | | `TestEveryOutputCanMove`, `TestAPlaceThatCannotBe`, `TestOutputsStandWhereTheProjectSays`, `TestTheStepsFollowThePlaces` (F31.b). |
+| O2 | Which checks show it is done? | yes | | `TestEveryOutputCanMove`, `TestOutputsStandWhereTheProjectSays`, `TestTheStepsFollowThePlaces` (F31.b). |
 | O3 | Do the run flags follow the criteria? | yes | | Not trivial: a wrong place could hide a finished step. |
 
 ## Design
@@ -51,7 +51,7 @@ Outcome: no project has to move its documents to use the installed process.
 | --- | --- | --- | --- | --- |
 | D1 | Are all interfaces named? | yes | | New: the setting `process.outputs`; `InstalledFor` and `OwnPlaces` in `se/internal/process/places.go`. |
 | D2 | Does it change a contract? | no | | One setting more; no message changes. |
-| D3 | Which traps could sink the implementation? | yes | | (1) A value that SE passes over in silence: a map, a list, two lines. (2) Two steps at one place. (3) A project that goes on with the full process by its history: its proof stands at the old or the new place. |
+| D3 | Which traps could sink the implementation? | yes | | (1) A value that SE passes over in silence: a map, a list, two lines. A wrong place warns, and the usual one counts. (2) Two steps at one place. (3) A project that goes on with the full process by its history: its proof stands at the old or the new place. |
 | D4 | Will the implementation be trivial? | no | | See O3. |
 | D5 | Can the implementation run in an API session? | yes | | It needs nothing from the owner. |
 | D7 | Does the module state only things about itself? | yes | | The process says where its outputs stand. |
