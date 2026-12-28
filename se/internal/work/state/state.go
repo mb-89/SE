@@ -129,7 +129,8 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 		return st, fmt.Errorf("the changes of the working tree could not be read: %w", err)
 	}
 	f = inGitAt(g, f, head.ID, tree)
-	marks, others, err := copies(vc.Marks(marks), ids, byID, f)
+	all := vc.Marks(marks)
+	marks, others, err := copies(all, ids, byID, f)
 	if err != nil {
 		return st, err
 	}
@@ -205,9 +206,7 @@ func Read(steps []Step, g Git, f sio.Files) (States, error) {
 			}
 		}
 	}
-	if err := st.judge(steps, marks, ids, f, done); err != nil {
-		return st, err
-	}
+	st.judge(steps, all, ids, done)
 	return st, st.derive(steps, f, done)
 }
 
@@ -303,10 +302,24 @@ func sinceCommit(g Git, steps []Step, cp, head string, tree []string) ([]string,
 func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error {
 	green := map[string]bool{}
 	holds := func(in string) bool { return green[in] || repeatable(steps, in) }
+	stays := map[string]bool{} // a gate that passed, and its preparation: nothing that they read opens them again
+	for _, s := range steps {
+		if _, passed := st.Blessed[s.ID]; passed {
+			for _, id := range append(slices.Clone(s.Inputs), s.ID) {
+				stays[id] = true
+			}
+		}
+	}
 	for _, s := range steps {
 		_, hash, err := InputHash(steps, s, f)
 		if err != nil {
 			return err
+		}
+		if stays[s.ID] && len(st.Changed[s.ID]) == 0 {
+			green[s.ID] = true
+			st.Green = append(st.Green, s.ID)
+			st.Of[s.ID] = Green
+			continue
 		}
 		if done[s.ID] && !s.Repeatable {
 			missing, err := Missing(s.Holds, f)
@@ -360,7 +373,7 @@ func (st States) Gates(steps []Step) map[string]string {
 	for _, s := range steps {
 		switch {
 		case !s.Gate:
-		case st.Of[s.ID] == Green:
+		case st.Of[s.ID] == Green || st.Blessed[s.ID].Commit != "":
 			out[s.ID] = GatePassed
 		case slices.ContainsFunc(s.Inputs, func(in string) bool { return st.Of[in] != Green }):
 			out[s.ID] = GateNotReady

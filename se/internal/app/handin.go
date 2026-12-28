@@ -48,7 +48,7 @@ func handIn(x sio.IO, s state.Step, t cli.Term) cli.Answer {
 		"it is one issue: the issues of the steps of its chapter block it, the preparation last, and it blocks the first issue of the next chapter\n" +
 		"make no issue of the next chapter before it has passed: se " + s.ID + " then names them in their order\n" +
 		afterwards(p) + toIssues(p.points) +
-		"only their own press on Bless passes " + s.ID + "; sent back, the same issue is worked again: a new preparation, then the rounds again")
+		"only the word of the person passes " + s.ID + ": Bless on the issue, or a clear yes in the chat, which you write there in the way of the flow tool, with their words; sent back, the same issue is worked again: a new preparation, then the rounds again")
 }
 
 // afterwards says what becomes of the listed fixes once the person passed the gate; "" for none.

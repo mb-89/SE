@@ -63,47 +63,42 @@ func pass(t *testing.T, x sio.IO, write func(p, text string), chapter, prep stri
 }
 
 // serves: F37.e, F61.f
-// A late change opens the gate again, as it does each step that reads from it. The reviewers get the commit of the last passed gate, and read what
-// changed since and what that touches; a first pass reviews everything.
-func TestALateChangeIsReviewedFromTheLastPassedGate(t *testing.T) {
+// A gate that passed stays passed. After a late change SE gives the task of the small review: what changed in the chapter since the commit of the
+// bless, and what that touches. Its answer is a note on the issue of the gate, and nothing comes back to the person.
+func TestALateChangeGetsASmallReview(t *testing.T) {
 	x, write := threePassed(t)
-	cs, _, err := x.VCS.Trailed("HEAD", "SE-Blessed")
-	if err != nil {
-		t.Fatal(err)
+	const small = "its chapter changed since it passed"
+	if _, out, _ := run(x, "", "gate-3"); strings.Contains(out, small) {
+		t.Errorf("with no change:\n%s", out)
 	}
-	yes := ""
-	for _, c := range cs {
-		if c.Trailers.Get("SE-Step") == "gate-3" {
-			yes = c.ID
-		}
+	yes, err := state.LastPassed(x, state.Step{ID: "gate-3"})
+	if err != nil || yes == "" {
+		t.Fatal(yes, err)
 	}
 	write("ch3/reqs/r.md", "# Requirements\n\n- F1: It counts the films.\n- F2: It opens the exit.\n")
-	ends(t, x, "", "3.2", "committed")
-	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-3"] == "passed" {
+	ends(t, x, "", "3.2", "gate-3 has passed and stays so: se gate-3 gives the task for the small review of this change; a listed fix needs none")
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-3"] != "passed" || !st.Is("3.5", "green") {
 		t.Errorf("the gate after a change of its chapter: %q %v", st.Gate["gate-3"], err)
 	}
-	write("ch5/fit/f.md", "It starts in 3 seconds.\n")
-	refuses(t, x, "", "5.6", "gate-3 has not passed, and nothing after a gate starts before it")
-	write("ch3/gate-prep/p.md", "The chapter is handed over again.\n")
-	ends(t, x, "", "3.5", "committed")
 	_, out, _ := run(x, "", "gate-3")
-	if !strings.Contains(out, "The person passed this gate before, at the commit "+yes+". Review what changed since then, which git diff "+yes+" shows, and what that change touches.") {
-		t.Errorf("the task of the reviewers:\n%s", out)
+	for _, w := range []string{small, "leave the answer as a note on the issue of gate-3", "It passed at the commit " + yes + ". Review what changed since then in ch3/reqs/r.md, which git diff " + yes + " shows, and what that change touches."} {
+		if !strings.Contains(out, w) {
+			t.Errorf("the small review lacks %q:\n%s", w, out)
+		}
 	}
-	write("ch3/gate/r.md", "The change is right.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n")
-	ends(t, x, "", "gate-3", "ready for the person, as an issue")
-	blesses(t, x, "gate-3")
+	write("ch5/fit/f.md", "It starts in 3 seconds.\n")
 	ends(t, x, "", "5.6", "committed")
 }
 
 // se step done gives a lost checkpoint back, and no word of the person: a gate stays with them, and nothing behind it ends so.
 // serves: F61.d, F64.c
 func TestStepDoneIsNoVerdict(t *testing.T) {
-	x, write := threePassed(t)
+	x, write := gates(t, nil, true)
+	write(fivesteps.Path, strings.Replace(twoGates, `"6.1": #Step & {inputs: ["5.1"]`, `"6.1": #Step & {inputs: ["gate-5"]`, 1))
+	overTheGate(t, x, write)
 	x.Env["SE_CHAT"] = "c1"
-	write("ch3/notes/n.md", "How we all work on it.\n")
-	ends(t, x, "", "3.1", "committed")
-	for id, says := range map[string]string{"gate-3": "only the person passes gate-3", "5.4": "gate-3 has not passed"} {
+	write("ch6/a/a.md", "the next chapter")
+	for id, says := range map[string]string{"gate-5": "only the person passes gate-5", "6.1": "gate-5 has not passed"} {
 		if code, _, errs := run(x, "", "step", "done", id, "--reason", "it holds"); code != 2 || !strings.Contains(errs, says) {
 			t.Errorf("step done %s: %d %q", id, code, errs)
 		}

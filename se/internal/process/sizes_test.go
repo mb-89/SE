@@ -200,20 +200,11 @@ func TestBriefHoldsOnlyTheChapter(t *testing.T) {
 		}
 		return ""
 	}
-	prep := text("6.9", "gate preparation") // what the reviewer needs from another chapter stands in the preparation
-	for _, w := range []string{`"For round 4"`, "open points and notes of the last review"} {
-		if !strings.Contains(prep, w) {
-			t.Errorf("the note of the gate preparation does not ask for %q", w)
-		}
+	if prep := text("6.9", "gate preparation"); !strings.Contains(prep, "open points and notes of the last review") {
+		t.Errorf("the note of the gate preparation: %s", prep)
 	}
-	u, _ := r.Use("6.9")
-	for _, w := range []string{"the goals of the kickoff", "the value propositions", "what the earlier chapters ask"} {
-		if !strings.Contains(strings.Join(u.Holds[0].Open, "\n"), w) {
-			t.Errorf("the gate preparation does not ask for %q", w)
-		}
-	}
-	if !strings.Contains(text("gate-6", "round 4"), `below the heading "For round 4"`) {
-		t.Error("round 4 does not say where the reviewer reads what is not in the chapter")
+	if b, err := BriefOf(r, "gate-3"); err != nil || !strings.Contains(b.Texts()[1], "for round 4 also the earlier chapters in ch1/ and ch2/") || strings.Contains(b.Texts()[0], "earlier chapters in") {
+		t.Errorf("round 4 of gate-3 does not say where the earlier chapters are: %v\n%s", err, b.Texts()[1])
 	}
 	if _, err := BriefOf(r, "1.1"); err == nil {
 		t.Error("a step gets a brief")

@@ -677,7 +677,7 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 				ok = ok && strings.Contains(brief, w)
 			}
 			for m := '1'; m <= '7'; m++ {
-				ok = ok && (string(m) == n || !strings.Contains(strings.ReplaceAll(brief, "in ch1/vision/", ""), "ch"+string(m)+"/")) // the vision is for round 3
+				ok = ok && (string(m) <= n || !strings.Contains(brief, "ch"+string(m)+"/")) // the earlier ones are for round 4
 			}
 			if code != 0 || !ok {
 				t.Errorf("se %s before its review: %d %q", s.ID, code, out)

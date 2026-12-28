@@ -37,6 +37,9 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if err != nil {
 			return cli.Fail(errid.StateRead, "cannot say which issues come after "+s.ID+" ("+why(err)+")", "se "+s.ID+" again")
 		}
+		if s.Gate {
+			next += lateReview(x, s, model)
+		}
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID + next)
 	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
@@ -62,6 +65,11 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID))))
 		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
 			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
+		}
+		for _, g := range model {
+			if a.Kind == cli.Done && g.Gate && st.Gate[g.ID] == wstate.GatePassed && slices.ContainsFunc(state.ChapterSteps(model, g), func(m state.Step) bool { return m.ID == s.ID }) {
+				a.Result += "\n" + g.ID + " has passed and stays so: se " + g.ID + " gives the task for the small review of this change; a listed fix needs none"
+			}
 		}
 		if s.Gate && a.Kind == cli.Done {
 			if text, err := outputOf(x, s); err == nil && wstate.SaidIn(text).Short == "" {
@@ -165,7 +173,6 @@ func brief(x sio.IO, s state.Step, early bool) string {
 	if b.Paths, err = there(x.Files, b.Paths); err != nil {
 		return "\nthere is no task for the reviewers: the files of the project cannot be read (" + err.Error() + "); se " + s.ID + " again"
 	}
-	b.Since, _ = state.LastPassed(x, s) // without it the reviewers read all of the chapter
 	for _, h := range s.Holds {
 		for i, a := range wstate.AsksEach(h) {
 			if i == 0 && len(h.Sections) > 1 { // the first section is round 1
@@ -184,6 +191,33 @@ func brief(x sio.IO, s state.Step, early bool) string {
 	}
 	return open + "\nstart a reviewer with a fresh context for round 1, and give it only this:\n" + tasks[0] +
 		"\n\nafter its report start a second reviewer with a fresh context for the other rounds, and give it only this:\n" + tasks[1]
+}
+
+// lateReview gives the task for the small review of what changed in the chapter since its gate passed (F37.e); "" for no change.
+func lateReview(x sio.IO, s state.Step, model []state.Step) string {
+	since, err := state.LastPassed(x, s)
+	if err != nil || since == "" {
+		return ""
+	}
+	paths, err := x.VCS.Changed(since)
+	if err != nil {
+		return "\nwhat changed since it passed cannot be read (" + err.Error() + "); se " + s.ID + " again"
+	}
+	var changed []string
+	for _, m := range state.ChapterSteps(model, s) {
+		for _, p := range paths {
+			if wstate.OwnerOf(m.Owns, p) != "" && !slices.Contains(changed, p) {
+				changed = append(changed, p)
+			}
+		}
+	}
+	r, _ := process.ProjectGuidance(x.Files, x.VCS)
+	b, err := process.BriefOf(r, s.ID)
+	if len(changed) == 0 || err != nil {
+		return ""
+	}
+	return "\nits chapter changed since it passed. It stays passed, and nothing comes back to the person. Is a change more than the listed fixes? Then give a reviewer with a fresh context " +
+		"this, and leave the answer as a note on the issue of " + s.ID + ":\n" + b.Late(since, changed)
 }
 
 // there gives the paths of a brief as they are in the project: a folder stays, and a file or a pattern of the top (*.py) becomes

@@ -2,6 +2,7 @@ package process
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -133,7 +134,7 @@ type Brief struct {
 	Report string   // the folder that the gate owns
 	// AsksFirst and Asks are what SE asks of the report at the end of the gate, a line for each thing: of round 1, and of the rest.
 	AsksFirst, Asks []string
-	Since           string // the commit with the last bless of the person on this gate, from which a later review reads (F37.e); "" for a first pass
+	Earlier         []string // where the earlier chapters stand, for round 4
 }
 
 // FirstPage is the page of the report with round 1; the other rounds have a page of their own.
@@ -146,15 +147,16 @@ func (b Brief) text(first bool) string {
 	page, rounds, paths, asks := b.Report+FirstPage, "round 1", b.Paths, b.AsksFirst
 	if !first {
 		page, rounds, asks = b.Report+"report.md", "rounds 2 to 7", b.Asks
-		paths = append(slices.Clone(b.Paths), "for round 7 also "+b.Report+FirstPage)
+		paths = slices.Clone(b.Paths)
+		if len(b.Earlier) > 0 {
+			paths = append(paths, "for round 4 also the earlier chapters in "+strings.Join(b.Earlier, " and "))
+		}
+		paths = append(paths, "for round 7 also "+b.Report+FirstPage)
 	}
 	lines := []string{"Review " + b.Gate + ", " + rounds + ". Read only these files: " + strings.Join(paths, ", ") + "."}
-	if b.Since != "" {
-		lines = append(lines, "The person passed this gate before, at the commit "+b.Since+". Review what changed since then, which git diff "+b.Since+" shows, and what that change touches.")
-	}
 	for _, n := range b.Method {
 		round, isRound := strings.CutPrefix(n.Name, "round ")
-		if n.Text != "" && (!isRound || (round == "1") == first) && (n.Name != LateNote || b.Since != "") {
+		if n.Text != "" && (!isRound || (round == "1") == first) && n.Name != LateNote {
 			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
 		}
 	}
@@ -164,8 +166,24 @@ func (b Brief) text(first bool) string {
 	return strings.Join(append(lines, "", "Write your report into "+page+", in place of an older one. The gate changes nothing: it only writes its report."), "\n")
 }
 
-// LateNote is the note of the method for the review of a late change; a first pass does not get it.
+// Late gives the task of the small review of a late change: the paths changed since the commit at which the person passed the gate (F37.e). The gate
+// stays passed, so its answer is a note on the issue of the gate and no report.
+func (b Brief) Late(since string, changed []string) string {
+	lines := []string{"Review a late change of the chapter of " + b.Gate + ". It passed at the commit " + since + ". Review what changed since then in " + strings.Join(changed, ", ") +
+		", which git diff " + since + " shows, and what that change touches."}
+	for _, n := range b.Method {
+		if n.Text != "" && n.Name == LateNote {
+			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
+		}
+	}
+	return strings.Join(append(lines, "", "Give each finding with its place, its impact and its difficulty. Change nothing."), "\n")
+}
+
+// LateNote is the note of the method for the review of a late change; the gate itself does not get it.
 const LateNote = "the review of a late change"
+
+// ofChapter is the folder of a chapter.
+var ofChapter = regexp.MustCompile(`^ch[0-9]+/`)
 
 // BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over: Paths can hold a file
 // or a pattern of the top of the project, such as go.mod or *.py, that this project does not have.
@@ -179,6 +197,9 @@ func BriefOf(r *Resolution, gate string) (Brief, error) {
 	for _, u := range r.Uses() {
 		if u.Chapter == g.Chapter && u.Kind != "gate" {
 			b.Paths = append(b.Paths, u.Owns...)
+		}
+		if place := ofChapter.FindString(u.Owns[0]); place != "" && u.Chapter > 0 && u.Chapter < g.Chapter && !slices.Contains(b.Earlier, place) {
+			b.Earlier = append(b.Earlier, place)
 		}
 	}
 	return b, nil
