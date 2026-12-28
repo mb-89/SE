@@ -53,8 +53,10 @@ func TestChapters5to8Resolve(t *testing.T) {
 
 var supplierSteps = regexp.MustCompile(`^(\d+\.\d+)(?: and (\d+\.\d+))?[: ]`)
 
-// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines. Where a supplier line names no step, the step
-// that gives it stands here.
+// chapterSuppliers are the steps behind a supplier line that names a whole chapter: "Chapter 3: the requirements".
+var chapterSuppliers = map[string][]string{"6.1": {"2.1", "2.3", "3.2", "3.3"}, "6.5": {"3.2", "3.3"}}
+
+// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines. chapterSuppliers has the others.
 func TestSupplierStepsAreInputs5to8(t *testing.T) {
 	n := 0
 	for _, u := range chapters1to7(t) {
@@ -76,6 +78,7 @@ func TestSupplierStepsAreInputs5to8(t *testing.T) {
 				}
 			}
 		}
+		want = append(want, chapterSuppliers[u.ID]...)
 		if u.ID == "5.6" { // it asks for each function of 4.1
 			want = append(want, "4.1")
 		}

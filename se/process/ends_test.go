@@ -34,7 +34,7 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 	if len(fds) > 0 {
 		t.Fatal(fds)
 	}
-	for _, chapter := range []string{"1", "2", "3", "4", "5"} {
+	for _, chapter := range []string{"1", "2", "3", "4", "5", "6", "7"} {
 		t.Run("chapter "+chapter, func(t *testing.T) {
 			for _, u := range m.Uses() {
 				if !strings.HasPrefix(u.ID, chapter+".") {
@@ -51,6 +51,12 @@ func TestTheEndOfAStepAsksForWhatItGives(t *testing.T) {
 					for _, n := range slices.Concat(h.Sections, h.Lines) {
 						before, _, _ := strings.Cut(n.Says, ": (") // what comes before a list of the chapter
 						asked = append(asked, n.Name, n.Says, before)
+					}
+					if h.Files != nil {
+						asked = append(asked, h.Files.Says)
+						for _, n := range h.Files.Parts {
+							asked = append(asked, n.Name, n.Says)
+						}
 					}
 					if h.Items != nil {
 						asked = append(asked, h.Items.Says)

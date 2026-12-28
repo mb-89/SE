@@ -44,7 +44,7 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 			next = lateReview(x, s, st) + next // the small review first, for the list stands there each time
 		}
 		return cli.Result(s.Label() + ": up to date (inputs unchanged since its checkpoint); for a change, edit " + state.Places(s) + ", then se " + s.ID + next)
-	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0:
+	case len(st.Missing[s.ID]) > 0 && len(st.Changed[s.ID]) == 0 && !wstate.OneByOne(s.Holds):
 		return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done: "+strings.Join(st.Missing[s.ID], "; "), "write what is missing, then se "+s.ID)
 	case len(st.Changed[s.ID]) > 0:
 		if a := tooEarly(x, st, s, model); a != nil {
@@ -109,12 +109,20 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 	if cause, fix, ok := state.OnDefault(x); ok { // the checkpoint would be refused there (C02 error 4)
 		first = "first " + fix + " (" + cause + "); "
 	}
-	done := ""                                     // a step done before whose output still holds is marked done, not written again (C42 error 4)
-	if slices.Contains(st.Done, s.ID) && !s.Gate { // only the person passes a gate
+	done := ""                                                                   // a step done before whose output still holds is marked done, not written again (C42 error 4)
+	if slices.Contains(st.Done, s.ID) && !s.Gate && len(st.Missing[s.ID]) == 0 { // only the person passes a gate
 		done = `; if its output still holds: se step done ` + s.ID + ` --reason "<why>"`
 	}
 	fixes := fixesBefore(x, s, model)
 	lines := []string{s.Label() + ": run (" + from + "): " + first + "write " + state.Places(s) + ", then se " + s.ID + done}
+	if wstate.OneByOne(s.Holds) {
+		for _, l := range st.Missing[s.ID] {
+			lines = append(lines, "  now: "+l)
+		}
+		if none, err := wstate.NothingDue(s.Holds, s.Holds[0], x.Files); err == nil && none {
+			lines = append(lines, "  now: each one is in the backlog, so nothing is asked: say that in one line in "+state.Places(s))
+		}
+	}
 	if fixes != "" {
 		lines = append(lines, strings.TrimPrefix(fixes, "\n"))
 	}

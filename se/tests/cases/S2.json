@@ -178,21 +178,17 @@
   },
   "want": {
    "result": {
-    "skills": [
-     "interfaces"
-    ],
+    "skills": [],
     "rules": [
-     "chk-029"
+     "kano",
+     "walking skeleton"
     ],
-    "tools": [
-     "iface check",
-     "iface list"
-    ],
+    "tools": [],
     "template": ""
    }
   },
   "status": "ready",
-  "note": "The lists are exact: nothing beyond the step's own guidance. Assumes the installed guidance of this book for 6.1 (C15.u1). PS1.2: the notes come in name order, so iface check comes before iface list; no template until the contract template exists (DEC-U65).",
+  "note": "The lists are exact: nothing beyond the step's own guidance. Step 6.1 of the sample reads two of the installed method cards; no installed note is a skill or a tool, so these lists are empty (se/internal/process/guidance_test.go holds how a step gets them). PS1.2: the notes come in name order.",
   "wave": 1
  },
  {
@@ -585,7 +581,7 @@
    "exit": 0,
    "stdout_contains": [
     "loaded for this step",
-    "interfaces",
+    "kano",
     "why: ",
     "source: "
    ],
