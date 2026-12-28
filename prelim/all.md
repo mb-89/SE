@@ -4,15 +4,15 @@
 
 ## Where it stands
 
-**What is in:** 35 pieces. New since the last look: a gate is one issue (GATES1), and chapters 1 to 3 stand in the words of your canvas (CH1, CH2, CH3). The small process of five steps is gone. Agents may close issues.
+**What is in:** 37 pieces. New since the last look: a gate is one issue (GATES1), and chapters 1 to 5 stand in the words of your canvas (CH1 to CH5). The small process of five steps is gone. Agents may close issues.
 
-**In between:** chapters 4 to 7 still stand in the old words. They follow, one after the other.
+**In between:** chapters 6 and 7 still stand in the old words. They follow.
 
 **What stays outside**, each on a branch of its own under `provisional/`:
 
 | What | Branch |
 | --- | --- |
-| chapters 4 to 7 in the words of your canvas (in work) | a branch for each group of chapters |
+| chapters 6 and 7 in the words of your canvas (in work) | `canvas-6-7` |
 | the forms for chapters 1 to 3 (you want the canvas word for word instead) | `form-steps`, `forms-1-3` |
 | guards warn, and stop only what goes outside | `warn-not-wall` |
 | the door of SE comes back on Windows (#2760) | `MOD1.12-windows` |
@@ -363,6 +363,24 @@ You see: in three places SE does something else than your own text says: what a 
 
 To take it out: `git revert 6e03ea993`. It holds no code, only the questions.
 
+### CH4: functions, criteria, options and candidates, as your canvas has them
+
+You see: each step of chapter 4 says what your canvas says, row by row. It ends only when its output has all that the canvas asks for: the functions with their typed flows and clusters, the criteria with their weights, the options with source and evidence, the box with its candidates. You confirm the clusters, every judgment between two criteria, and the fits and the lines through the box. Out went the short forms that agents wrote for these steps, and "Skipped" with a reason of one's own. The names of old systems and settings of SE itself no longer show in other projects.
+
+- **Chosen: Step 4.1 asks for the design rules, as DR1, DR2 and so on.** The other way: another step, or none. Why: 5.6 sends requirements to a design rule of chapter 4, and your canvas does not say which step writes one. With your no, you name the step that writes them.
+
+To take it out: `git revert 51244d532`. Only CH4 and CH5 together: each one alone does not build.
+
+### CH5: from the matrix to the elements, as your canvas has it
+
+You see: each step of chapter 5 says what your canvas says, row by row. It ends only when its output has all that the canvas asks for: the matrix, the spikes, the combinations, a record for each decision, the elements, and the fit with every requirement. You decide on the result of the matrix, the budget and the value calls of the spikes, the rating of each decision, and the choice among the groupings. SE refuses a direct link from a requirement to an element. A risky decision needs a tripwire and a fallback. Out went the short forms that agents wrote for these steps, and the skip of a step for a reason of one's own.
+
+- **Chosen: 5.5 and 5.6 are always done in full.** The other way: a shorter way for a small change. Why: your canvas has the shorter way and does not say who calls a change small. With your no, you say who calls it small, and the shorter way opens.
+- **Chosen: You are asked for the winner in 5.3 only when it is another line than the one that you blessed in 5.1.** The other way: your word on it each time. Why: your canvas has the winner declared there and does not say by whom. With your no, 5.3 asks you each time.
+- **Chosen: In 5.6 a situation from your quality list that nothing in the design takes care of is a failure, and you decide what becomes of it.** The other way: an agent that sends the work back. Why: your canvas says that a failure sends the work back, and not what one is or who does it. With your no, you say what a failure is, and the agent acts on it.
+
+To take it out: `git revert 319a1c77b`. Only CH4 and CH5 together: each one alone does not build.
+
 ## Tests
 
 All on Linux, with the real agent out of reach. None on Windows.
@@ -378,6 +396,7 @@ All on Linux, with the real agent out of reach. None on Windows.
 - **CALLER1, on the joined state:** the 149 tests that its change names: 138 passed, none failed, 11 did not run. With the real programs 50 of the named tests ran: 49 passed, 1 failed. That one failed before too: it expects the settings of before, and the next piece about the guards mends it.
 - **The second part of the gate, the push beside the flow, DRAFT1 and PLACE1, on the joined state:** 1871 chosen, 1795 passed, none failed, 76 did not run.
 - **The simple gate and chapters 1 to 3, on the joined state:** 2430 chosen, 2246 passed, none failed, 184 did not run. The last repairs of the gate have runs of their own. Over the first two: 1751 chosen, 1687 passed, 1 failed, 63 did not run. That one counts how often SE writes while files change; alone it passed 32 times of 32. Why it failed once is not proved. Over the last: 112 chosen, 110 passed, none failed, 2 did not run. With the real programs, the walks of stories 2 and 3 pass, and that of story 8 with a stand-in for obs.
+- **Chapters 4 and 5, on the joined state:** 1720 chosen, 1675 passed, none failed, 45 did not run. The 67 test files that read the source of other parts ran by name: 424 tests, 372 passed, none failed, 52 did not run. With the real programs, the walks of stories 2, 3 and 8 pass, story 8 with a stand-in for obs.
 - **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
 What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
