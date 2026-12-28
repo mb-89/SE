@@ -97,7 +97,9 @@ func (s Layers) Get(key string) (Value, error) {
 		return Value{}, s.schema.unknown(key)
 	}
 	errs := slices.Clone(s.errs)
-	if v, ok := s.held[key]; ok {
+	if v, ok := s.held[key]; ok && v == def { // as if nobody had set it
+		return Value{v, "default"}, errors.Join(errs...)
+	} else if ok {
 		return Value{v, "project"}, errors.Join(errs...)
 	}
 	for _, l := range s.ls {
@@ -118,13 +120,24 @@ func (s Layers) Get(key string) (Value, error) {
 	return Value{def, "default"}, errors.Join(errs...)
 }
 
-// BeforeAgents gives the settings of the checks in these layers that the person did not set last (settings.BeforeAgents).
-func (s Layers) BeforeAgents(x sio.IO, chat string) (map[string]settings.Lowered, error) {
+// BeforeAgents gives the settings of the checks that are weaker in these layers than what the person set or what held before
+// (settings.BeforeAgents). base is se.yaml of the branch that the work goes to; nil: none.
+func (s Layers) BeforeAgents(x sio.IO, chat string, base []byte) (map[string]settings.Lowered, error) {
 	var es []map[string]settings.Entry
 	for _, l := range s.ls {
 		es = append(es, l.entries)
 	}
-	return settings.BeforeAgents(x.Files, chat, es)
+	out, err := settings.BeforeAgents(x.Files, chat, es, base)
+	for k, l := range out {
+		if l.Was == nil {
+			l.Was = s.schema[k]
+			out[k] = l
+		}
+		if now, err := s.Get(k); s.schema[k] == nil || err == nil && !settings.Stricter(l.Was, now.Value) {
+			delete(out, k) // no rule of now, or it is as strict
+		}
+	}
+	return out, err
 }
 
 // With gives the layers with the values that stood before the changes in held.
@@ -132,9 +145,6 @@ func (s Layers) With(held map[string]settings.Lowered) Layers {
 	s.held = map[string]any{}
 	for k, l := range held {
 		s.held[k] = l.Was
-		if l.Was == nil { // nobody knows it: the default counts
-			s.held[k] = s.schema[k]
-		}
 	}
 	return s
 }

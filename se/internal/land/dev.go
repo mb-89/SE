@@ -138,6 +138,9 @@ func land(x sio.IO, schema state.Schema, work string, into state.Landing) cli.An
 	}
 	to := target{main: main, remote: remote, far: far, base: base, into: main}
 	onMain, none, no := to.leave(x.VCS, work)
+	if no != nil && none && work != main && remote != "" && far != base {
+		no.Note.Remedy = "git switch " + main + ", then se push: the commits stand on " + main + " here, and " + remote + " lacks them"
+	}
 	// merges of an earlier se push, checked then, that the remote does not have: the remote is new
 	if none && remote != "" && far != base && onMain[0].Trailers.Get("SE-Push-Dev") != "" {
 		if no := to.publish(x, base); no != nil {
@@ -331,7 +334,7 @@ func pushDev(x sio.IO, schema state.Schema, work string, to target, onMain []sio
 // affected tests. With no tracked change in the working tree, the files the merge commit changes are the changed
 // files but the untracked ones. It answers the push's answer and the merge commit.
 func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []string) (cli.Answer, string) {
-	main, base := to.main, to.base
+	main, base := to.main, cmp.Or(to.far, to.base) // what the remote lacks is new, also a commit made on the branch here
 	id, conflicts, err := x.VCS.Merge(heads(work), mergeMessage(x, work), trailers)
 	switch {
 	case err != nil:
@@ -363,7 +366,7 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	landing := to.main == to.into // else the own branch, at the levels of the chat
 	judge := func() (checks.Report, []cli.Note, error) {
 		if landing {
-			return checks.Landing(asked, changed)
+			return checks.Landing(asked, changed, base)
 		}
 		r, err := checks.Blocking(asked, changed)
 		return r, nil, err

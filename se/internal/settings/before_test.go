@@ -20,28 +20,34 @@ func TestBeforeAgents(t *testing.T) {
 		entries map[string]Entry
 		chat    string
 		want    map[string]Lowered
+		base    string
 	}{
-		{"nothing", nil, nil, chat, map[string]Lowered{}},
+		{"nothing", nil, nil, chat, map[string]Lowered{}, ""},
 		{"the first of two", []string{line("1", "agent", ProjectFile, key, `"error"`, ""), line("2", "agent", ProjectFile, key, `"warning"`, "")}, nil, "",
-			map[string]Lowered{key: {"error", "agent", 1}}},
-		{"the person last", []string{line("1", "agent", ProjectFile, key, `"error"`, ""), line("2", "person", ProjectFile, key, `"warning"`, "")}, nil, "", map[string]Lowered{}},
+			map[string]Lowered{key: {"error", "agent", 1}}, ""},
+		{"the person last", []string{line("1", "agent", ProjectFile, key, `"error"`, ""), line("2", "person", ProjectFile, key, `"warning"`, "")}, nil, "", map[string]Lowered{}, ""},
 		{"after the person", []string{line("1", "person", ProjectFile, key, `"error"`, ""), line("2", "agent", ProjectFile, key, `"warning"`, "")}, nil, "",
-			map[string]Lowered{key: {"warning", "agent", 2}}},
-		{"a change that was not written", []string{line("1", "agent", ProjectFile, key, `"error"`, ""), `{"void":1}`}, nil, "", map[string]Lowered{}},
+			map[string]Lowered{key: {"warning", "agent", 2}}, ""},
+		{"a change that was not written", []string{line("1", "agent", ProjectFile, key, `"error"`, ""), `{"void":1}`}, nil, "", map[string]Lowered{}, ""},
 		{"two places", []string{line("1", "agent", ProjectFile, key, `"error"`, ""), line("2", "agent", ChatFile(chat), key, `"warning"`, "")}, nil, chat,
-			map[string]Lowered{key: {"error", "agent", 1}}},
-		{"another chat", []string{line("1", "agent", ChatFile("c2"), key, `"error"`, "")}, nil, chat, map[string]Lowered{}},
-		{"a chat, for a release", []string{line("1", "agent", ChatFile(chat), key, `"error"`, "")}, nil, "", map[string]Lowered{}},
-		{"by hand", []string{line("1", "hand", ProjectFile, other, `true`, "")}, nil, "", map[string]Lowered{other: {true, "hand", 1}}},
-		{"no check", []string{line("1", "agent", ProjectFile, "process.size", `"full"`, "")}, nil, "", map[string]Lowered{}},
+			map[string]Lowered{key: {"error", "agent", 1}}, ""},
+		{"another chat", []string{line("1", "agent", ChatFile("c2"), key, `"error"`, "")}, nil, chat, map[string]Lowered{}, ""},
+		{"a chat, for a release", []string{line("1", "agent", ChatFile(chat), key, `"error"`, "")}, nil, "", map[string]Lowered{}, ""},
+		{"by hand", []string{line("1", "hand", ProjectFile, other, `true`, "")}, nil, "", map[string]Lowered{other: {true, "hand", 1}}, ""},
+		{"no check", []string{line("1", "agent", ProjectFile, "process.size", `"full"`, "")}, nil, "", map[string]Lowered{}, ""},
 		{"an entry of another machine", nil, map[string]Entry{key: {Value: "off", By: "agent", Was: "error"}, other: {Value: false, By: "person", Was: true}}, "",
-			map[string]Lowered{key: {"error", "agent", 0}}},
+			map[string]Lowered{key: {"error", "agent", 0}}, ""},
+		{"by hand, and the branch has another", nil, map[string]Entry{key: {Value: "info"}}, "", map[string]Lowered{key: {"error", "hand", 0}}, key + ": error\n"},
+		{"by hand, and the branch has none", nil, map[string]Entry{key: {Value: "info"}}, "", map[string]Lowered{key: {nil, "hand", 0}}, "project:\n"},
+		{"as the branch has it", nil, map[string]Entry{key: {Value: "info"}}, "", map[string]Lowered{}, key + ": info\n"},
+		{"taken out", nil, nil, "", map[string]Lowered{key: {"error", "hand", 0}}, key + ": error\n"},
+		{"the person's entry", nil, map[string]Entry{key: {Value: "info", By: "person"}}, "", map[string]Lowered{}, key + ": error\n"},
 	} {
 		f := files.NewFake(files.Rules{})
 		if err := f.Seed(recordsFile, []byte(strings.Join(c.records, "\n")+"\n")); err != nil {
 			t.Fatal(err)
 		}
-		got, err := BeforeAgents(f, c.chat, []map[string]Entry{c.entries})
+		got, err := BeforeAgents(f, c.chat, []map[string]Entry{c.entries}, base(c.base))
 		if err != nil || len(got) != len(c.want) {
 			t.Errorf("%s: %v %v; want %v", c.name, got, err, c.want)
 		}
@@ -49,6 +55,31 @@ func TestBeforeAgents(t *testing.T) {
 			if got[k] != w {
 				t.Errorf("%s: %s is %+v; want %+v", c.name, k, got[k], w)
 			}
+		}
+	}
+}
+
+// base gives the se.yaml of the branch; nil where there is none.
+func base(text string) []byte {
+	if text == "" {
+		return nil
+	}
+	return []byte(text)
+}
+
+// An agent that changes its own change of a check keeps in the entry what stood before the first one, so a clone with no records knows
+// it too. Any other setting says the value before.
+func TestTheEntryKeepsWhatThePersonKnew(t *testing.T) {
+	const check = "rule.chk-001.level"
+	mine := Entry{Value: "warning", By: "agent", Was: "error"}
+	for _, c := range []struct {
+		before  Entry
+		key, by string
+		want    any
+	}{{mine, check, "agent", "error"}, {mine, check, "person", "warning"}, {Entry{Value: "warning", By: "person", Was: "error"}, check, "agent", "warning"},
+		{Entry{}, check, "agent", "warning"}, {mine, "tests.quiet", "agent", "warning"}} {
+		if got := wasOf(c.before, c.key, c.by, "warning"); got != c.want {
+			t.Errorf("%+v: %v", c, got)
 		}
 	}
 }

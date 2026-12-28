@@ -1,21 +1,24 @@
 package checks
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/settings"
 	"se/internal/state"
 )
 
 // Landing is Blocking for a push into the branch that work lands in (F26.a): no error and no critical finding is open anywhere in
-// the joined state, whoever pushes. It checks the whole tree. A check that an agent lowered counts at the level before it;
-// closed names each one that is off, for nobody knows what it would find.
-func Landing(x sio.IO, changed []string) (r Report, closed []cli.Note, err error) {
+// the joined state, whoever pushes. It checks the whole tree. A check that an agent lowered counts at the level before it
+// (settings.BeforeAgents); the remedy then names who lowered it. onto is the commit of that branch, "" for none. closed names each check
+// that is off and that this run cannot do again, for nobody knows what it would find.
+func Landing(x sio.IO, changed []string, onto string) (r Report, closed []cli.Note, err error) {
 	if r, err = Blocking(x, changed); err != nil {
 		return r, nil, err
 	}
@@ -24,10 +27,18 @@ func Landing(x sio.IO, changed []string) (r Report, closed []cli.Note, err error
 	if err != nil {
 		return r, nil, err
 	}
-	if _, err := Whole(x, chat, tree); err != nil {
+	whole, err := Whole(x, chat, tree)
+	if err != nil {
 		return r, nil, err
 	}
+	r.add(Result{Missed: whole.Missed})
 	o, err := Open(x)
+	if err != nil {
+		return r, nil, err
+	}
+	looks := slices.DeleteFunc(slices.Clone(r.Found), func(f Finding) bool { return f.Rule != lookRule })
+	open := slices.DeleteFunc(o.Findings, func(f Finding) bool { return f.Rule == lookRule }) // Blocking read the looks
+	open, closed, err = AsBefore(x, chat, onto, tree, append(open, looks...), "error")
 	if err != nil {
 		return r, nil, err
 	}
@@ -35,15 +46,11 @@ func Landing(x sio.IO, changed []string) (r Report, closed []cli.Note, err error
 	if err != nil {
 		return r, nil, err
 	}
-	o.Findings = slices.DeleteFunc(o.Findings, func(f Finding) bool { // Blocking read the looks, and an untracked file takes no part
-		return f.Rule == lookRule || slices.Contains(apart, f.Path)
-	})
-	raise, closed, err := BeforeAgents(x, chat, "error")
-	if err != nil {
-		return r, nil, err
-	}
-	for _, f := range raise(append(slices.Clone(r.Found), o.Findings...)) {
-		if (f.Severity == "error" || f.Severity == "critical") && !OfTheCommand(f) && !slices.ContainsFunc(r.Blocking, func(b Finding) bool {
+	for _, f := range open {
+		if f.Severity != "error" && f.Severity != "critical" || OfTheCommand(f) || slices.Contains(apart, f.Path) { // an untracked file takes no part
+			continue
+		}
+		if !slices.ContainsFunc(r.Blocking, func(b Finding) bool {
 			return b.Rule == f.Rule && b.Path == f.Path && b.Line == f.Line && b.Cause == f.Cause
 		}) {
 			r.Blocking = append(r.Blocking, f)
@@ -55,70 +62,114 @@ func Landing(x sio.IO, changed []string) (r Report, closed []cli.Note, err error
 // OfTheCommand says whether f tells of a fault of se push itself: it closes when the push answers.
 func OfTheCommand(f Finding) bool { return f.Rule == FailRule && f.Path == "se push" }
 
-// BeforeAgents judges the checks at the levels that stood before an agent lowered them, in the chat, "" for a release. raise gives
-// findings at those levels. closed names each check that an agent switched off and that would find something of the level from
-// or above.
-func BeforeAgents(x sio.IO, chat, from string) (raise func([]Finding) []Finding, closed []cli.Note, err error) {
+// AsBefore gives the open findings of the tree at the levels that stood before an agent lowered them, in the chat, "" for a
+// release. onto is the commit of the branch that the work goes to; "" for none. The rules about the files run again at these levels, and
+// nothing of that is kept. A finding of another part of SE, such as a failed test, is raised; closed names each such check
+// that is off and that would find something of the level from or above.
+func AsBefore(x sio.IO, chat, onto string, tree []string, open []Finding, from string) (out []Finding, closed []cli.Note, err error) {
 	in := state.Read(x, Settings(), chat)
-	held, err := in.BeforeAgents(x, chat)
+	var base []byte
+	if onto != "" {
+		if base, err = x.VCS.Show(onto, sio.ProjectFile); errors.Is(err, sio.ErrNotFound) {
+			base = nil
+		} else if err != nil {
+			return nil, nil, err
+		}
+	}
+	held, err := in.BeforeAgents(x, chat, base)
 	if err != nil || len(held) == 0 {
-		return func(fs []Finding) []Finding { return fs }, nil, err
+		return open, nil, err
 	}
 	before := in.With(held)
 	rank := func(l string) int { return slices.Index(settings.Levels(), l) }
-	up := map[string]string{}
-	for _, id := range slices.Sorted(maps.Keys(levels())) {
+	up := map[string]string{} // the rules that counted for more, with the level
+	for id := range levels() {
 		was, on := level(before, id, "")
-		if !on {
-			continue
-		}
-		now, on := level(in, id, "")
-		switch {
-		case on && rank(now) < rank(was):
-			up[id] = was + "|" + said(held, id)
-		case !on && rank(was) >= rank(from):
-			closed = append(closed, cli.Note{Cause: "the check " + id + " is off, and it was " + was + ": " + said(held, id),
-				Remedy: back(held, id) + "; or the person switches it off"})
+		now, still := level(in, id, "")
+		if on && (!still || rank(now) < rank(was)) {
+			up[id] = was
 		}
 	}
-	return func(fs []Finding) []Finding {
-		out := slices.Clone(fs)
-		for i, f := range out {
-			if to, who, ok := strings.Cut(up[f.Rule], "|"); ok && rank(f.Severity) < rank(to) {
-				out[i].Severity = to
-				out[i].Cause = fmt.Sprintf("%s (at %s here, and %s counts: %s)", f.Cause, f.Severity, to, who)
+	files := map[string]bool{lookRule: false, string(errid.ToolMissing): false}
+	for _, r := range fileRules(newProject().formats) {
+		files[r.id] = true
+	}
+	for _, id := range proseRules() {
+		files[id] = true
+	}
+	t := newRun(x)
+	t.in, t.chat = &before, chat
+	run, err := t.checkAll(chat, tree, true) // no flush: nothing is kept
+	if err != nil {
+		return nil, nil, err
+	}
+	run.fold()
+	seen := map[string]bool{}
+	for _, f := range append(run.Found, open...) {
+		was, lifted := up[f.Rule]
+		again := seen[f.Rule+f.Path+f.Cause]
+		switch {
+		case again:
+			continue
+		case !lifted || files[f.Rule]: // of a rule that ran again its findings of now stand in for the kept ones
+			if lifted && !slices.Contains(run.Found, f) {
+				continue
 			}
+		case rank(f.Severity) < rank(was):
+			f.Severity = was
 		}
-		return out
-	}, closed, nil
+		seen[f.Rule+f.Path+f.Cause] = true
+		if lifted {
+			f.Remedy += "; it counts as " + f.Severity + " here: " + said(held, f.Rule) + "; to change that, " + byPerson(held, f.Rule)
+		}
+		out = append(out, f)
+	}
+	var off []string
+	for _, id := range slices.Sorted(maps.Keys(up)) {
+		if _, still := level(in, id, ""); !still && !files[id] && rank(up[id]) >= rank(from) {
+			off = append(off, id)
+		}
+	}
+	if len(off) > 0 {
+		closed = append(closed, cli.Note{Cause: fmt.Sprintf("%d checks are off that would stop this: %s (%s)", len(off), strings.Join(off, ", "), said(held, off...)),
+			Remedy: back(held, off...) + "; or " + byPerson(held, off...)})
+	}
+	return out, closed, nil
 }
 
-// said names who lowered the check id, and by which settings.
-func said(held map[string]settings.Lowered, id string) string {
+// said names who lowered the checks ids, and by which settings.
+func said(held map[string]settings.Lowered, ids ...string) string {
 	var out []string
-	for _, k := range keysOf(held, id) {
-		out = append(out, k+": "+held[k].Said())
+	for _, k := range keysOf(held, ids) {
+		out = append(out, k+" was "+fmt.Sprint(held[k].Was)+", "+held[k].Said())
 	}
 	return strings.Join(out, "; ")
 }
 
 // back gives the commands that bring back what stood before.
-func back(held map[string]settings.Lowered, id string) string {
+func back(held map[string]settings.Lowered, ids ...string) string {
 	var out []string
-	for _, k := range keysOf(held, id) {
-		if l := held[k]; l.No > 0 {
-			out = append(out, fmt.Sprintf("se cfg undo %d", l.No))
-		} else {
-			out = append(out, fmt.Sprintf("se cfg set %s %v --project --why \"<why>\"", k, l.Was))
-		}
+	for _, k := range keysOf(held, ids) {
+		out = append(out, fmt.Sprintf("se cfg set %s %v --project --why \"<why>\"", k, held[k].Was))
 	}
 	return strings.Join(out, ", ")
 }
 
-// keysOf gives the settings of the check id that are in held.
-func keysOf(held map[string]settings.Lowered, id string) []string {
-	return slices.DeleteFunc([]string{"rule.all.on", "rule." + id + ".on", "rule." + id + ".level"}, func(k string) bool {
-		_, ok := held[k]
-		return !ok
-	})
+// byPerson says how the person makes the lower value count.
+func byPerson(held map[string]settings.Lowered, ids ...string) string {
+	return "the person sets " + strings.Join(keysOf(held, ids), ", ") + " with se cfg set, to the value of now too"
+}
+
+// keysOf gives the settings of the checks ids that are in held.
+func keysOf(held map[string]settings.Lowered, ids []string) (out []string) {
+	keys := []string{"rule.all.on"}
+	for _, id := range ids {
+		keys = append(keys, "rule."+id+".on", "rule."+id+".level")
+	}
+	for _, k := range keys {
+		if _, ok := held[k]; ok {
+			out = append(out, k)
+		}
+	}
+	return out
 }

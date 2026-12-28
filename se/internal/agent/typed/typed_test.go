@@ -257,6 +257,20 @@ func TestASentLineWarnsOrIsRefused(t *testing.T) {
 	}
 }
 
+// One harmless line hides no other: each line of each string counts.
+func TestAHarmlessLineHidesNoOther(t *testing.T) {
+	for what, in := range map[string]map[string]any{
+		"two lines":    {"message": "/se:help x\n/se:release"},
+		"a setting":    {"message": "/se:cfg get x\n/se:cfg set guard.git.force-push off"},
+		"another name": {"name": "/se:status", "prompt": "/se:release"},
+		"a return":     {"message": "/se:status\r/se:release"},
+	} {
+		if a, ok := Sender(pre(t, "SendMessage", in)); !ok || !a.Refuse {
+			t.Errorf("%s: %+v; want a refusal", what, a)
+		}
+	}
+}
+
 // Y9: /se:cfg set with no key gives the parser's refusal; no call is made.
 func TestBadArgs(t *testing.T) {
 	h := fakehub.New(t, instance)

@@ -5,6 +5,7 @@ package settings
 
 import (
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -31,48 +32,103 @@ func (l Lowered) Said() string {
 }
 
 // BeforeAgents gives each setting of a check (rule.…) of the project and the chat, "" for the project alone, that the person did
-// not set last. entries are those of the settings files in force: they tell of a change on another machine, which has no
-// record here. Of two values the stricter one counts.
-func BeforeAgents(f sio.Files, chat string, entries []map[string]Entry) (map[string]Lowered, error) {
+// not set last, with what held before. layers are the entries of the settings files in force, the chat's first, the project's
+// last; base is se.yaml of the branch that the work goes to, nil for none. The records of this machine tell each change; an entry
+// and base tell of one that was made elsewhere. Of two values the stricter one counts. Was is nil for the default.
+func BeforeAgents(f sio.Files, chat string, layers []map[string]Entry, base []byte) (map[string]Lowered, error) {
 	rs, err := book{f}.all()
 	if err != nil {
 		return nil, err
 	}
 	type spot struct{ in, key string }
-	last, seen := map[spot]Lowered{}, map[string]bool{}
+	last := map[spot]Lowered{}
+	said := map[spot]any{} // what the person set last, while nobody changed it since
 	for _, r := range rs {
-		if !strings.HasPrefix(r.Key, "rule.") || r.Void > 0 || r.In != ProjectFile && (chat == "" || r.In != ChatFile(chat)) {
+		if !IsCheck(r.Key) || r.Void > 0 || r.In != ProjectFile && (chat == "" || r.In != ChatFile(chat)) {
 			continue
 		}
 		at := spot{r.In, r.Key}
-		seen[r.Key] = true
 		if _, known := last[at]; r.By == "person" {
 			delete(last, at)
+			said[at] = r.Value
+			continue
 		} else if !known {
 			last[at] = Lowered{r.Was, r.By, r.No}
 		}
+		delete(said, at)
 	}
 	out := map[string]Lowered{}
 	take := func(key string, l Lowered) {
-		if have, ok := out[key]; !ok || strictness(l.Was) > strictness(have.Was) {
+		if have, ok := out[key]; !ok || Stricter(l.Was, have.Was) {
 			out[key] = l
 		}
 	}
 	for at, l := range last {
 		take(at.key, l)
 	}
-	for _, es := range entries {
+	persons := map[string]bool{} // what the person set, with nothing before it in a nearer file
+	near := map[string]bool{}
+	for i, es := range layers {
 		for k, e := range es {
-			if strings.HasPrefix(k, "rule.") && e.By == "agent" && !seen[k] {
+			if IsCheck(k) && e.By == "agent" {
 				take(k, Lowered{e.Was, e.By, 0})
 			}
+			yes, set := said[spot{ProjectFile, k}]
+			set = set && i == len(layers)-1 && fmt.Sprint(plain(yes)) == fmt.Sprint(plain(e.Value))
+			persons[k] = persons[k] || !near[k] && (e.By == "person" || set && e.By != "agent")
+		}
+		for k := range es {
+			near[k] = true
+		}
+	}
+	if base != nil && len(layers) > 0 {
+		was, _ := ParseProject(base)
+		now := layers[len(layers)-1]
+		keys := maps.Clone(was)
+		maps.Copy(keys, now)
+		for k := range keys {
+			b, stood := was[k]
+			n, stands := now[k]
+			if !IsCheck(k) || stood && stands && fmt.Sprint(plain(b.Value)) == fmt.Sprint(plain(n.Value)) {
+				continue
+			}
+			l := Lowered{By: byHand}
+			if l.Was = b.Value; b.By == "agent" {
+				l.Was = b.Was
+			}
+			if _, told := out[k]; told && l.Was == nil { // the default says less than the change itself
+				continue
+			}
+			take(k, l)
+		}
+	}
+	for k := range persons {
+		if persons[k] {
+			delete(out, k)
 		}
 	}
 	return out, nil
 }
 
-// strictness orders the values of a check: a check that is on is stricter than one that is off, and the levels go by their order.
-// A value that nobody knows is the strictest.
+// IsCheck says whether the key is a setting of a check.
+func IsCheck(key string) bool { return strings.HasPrefix(key, "rule.") }
+
+// wasOf is the old value that the long form of a new entry of a check says. An agent that changes its own change keeps what stood
+// before the first one: that is the value that the person knows. For any other change it is was, the value in force before.
+func wasOf(before Entry, key, by string, was any) any {
+	if IsCheck(key) && by == "agent" && before.By == "agent" {
+		return before.Was
+	}
+	return was
+}
+
+// WasOf is wasOf for the command beside the owner (se config).
+func WasOf(before Entry, key, by string, was any) any { return wasOf(before, key, by, was) }
+
+// Stricter says whether the value a of a check is stricter than b: one that is on than one that is off, and the levels by their
+// order. A value that nobody knows is the strictest.
+func Stricter(a, b any) bool { return strictness(a) > strictness(b) }
+
 func strictness(v any) int {
 	switch v {
 	case false:
