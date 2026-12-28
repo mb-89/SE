@@ -79,3 +79,40 @@ func TestAResultStandsWhereItsWordIs(t *testing.T) {
 		t.Errorf("open: %q", got)
 	}
 }
+
+// serves: F61.i
+// "none" is the answer of a label also where the next label stands in a list, a quote or in bold: its marks are no part of the value.
+func TestNoneBeforeTheMarkOfTheNextLabel(t *testing.T) {
+	labels := []msg.Named{{Name: "Ratings", Says: "how it is rated", Short: true, None: true}, {Name: "Weight", Says: "how much it counts", Short: true}}
+	item := msg.Hold{In: "c/", Items: &msg.HoldItems{Prefix: "K", Says: "a criterion", Labels: labels}}
+	name := msg.Hold{In: "c/", Named: &msg.HoldNamed{Says: "a criterion", Labels: labels}}
+	for _, form := range []string{"  Ratings: none\n  Weight: 3\n", "  - Ratings: none\n  - Weight: 3\n", "* Ratings: None.\n* **Weight:** 3\n", "> - Ratings: none\n> - Weight: 3\n"} {
+		for head, h := range map[string]msg.Hold{"- K1: It rings in time.\n": item, "### It rings in time\n\n": name} {
+			f := files.NewFake(files.Rules{})
+			_ = f.Seed("c/a.md", []byte(head+form))
+			if got, err := Missing([]msg.Hold{h}, f); err != nil || len(got) > 0 {
+				t.Errorf("%q: %v %q", head+form, err, got)
+			}
+			_ = f.Seed("c/a.md", []byte(head+strings.Replace(strings.Replace(form, "none", "-", 1), "None.", "-", 1)))
+			if got, err := Missing([]msg.Hold{h}, f); err != nil || len(got) != 1 || !strings.Contains(got[0], `"Ratings:" says too little`) {
+				t.Errorf("%q with a mark alone: %v %q", head+form, err, got)
+			}
+		}
+	}
+}
+
+// serves: F61.i
+// Items that have a file each are there by these files. A list beside them, that names some, says nothing of the others.
+func TestAPackageWithAFileIsKnown(t *testing.T) {
+	f := files.NewFake(files.Rules{})
+	seed := func(p, text string) { _ = f.Seed(p, []byte(text)) }
+	seed("w/W1.md", "## Does\n\nIt rings.\n")
+	seed("w/W2.md", "## Does\n\nIt waits.\n")
+	seed("w/index.md", "# Spikes\n\n- W1: the bell\n")
+	seed("p/p.md", "One stream: W1, W2, W7\n")
+	hold := []msg.Hold{{In: "p/", Names: []msg.HoldRef{{Prefix: "W", From: "w/", Files: true}}}}
+	got, err := Strange(hold, f)
+	if want := []string{"p/ names W7, and w/ has W1, W2"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %q %v, want %q", got, err, want)
+	}
+}

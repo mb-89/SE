@@ -257,6 +257,13 @@ func Strange(holds []msg.Hold, f sio.Files) ([]string, error) {
 				return nil, err
 			}
 			has := itemIDs(from, n.Prefix)
+			if n.Files { // a list beside the files names some of them
+				at, err := fileNames(f, n.From, n.Prefix)
+				if err != nil {
+					return nil, err
+				}
+				has = inOrder(at, n.Prefix)
+			}
 			if len(has) == 0 {
 				continue
 			}
@@ -992,7 +999,7 @@ func labelAt(text, name string) int {
 	return -1
 }
 
-// label gives the text after the label "<name>:" up to the next label.
+// label gives the text after the label "<name>:" up to the next label, without the marks that begin the line of that one.
 func label(text, name string, all []msg.Named) string {
 	at := labelAt(text, name)
 	if at < 0 {
@@ -1005,7 +1012,10 @@ func label(text, name string, all []msg.Named) string {
 			end = min(end, i)
 		}
 	}
-	return rest[:end]
+	if end < len(rest) {
+		return rest[:end-len(marksBefore.FindString(rest[:end]))]
+	}
+	return rest
 }
 
 // Needs gives the places where a process keeps the requirements of its project, a file or a folder with "/": what its tests
