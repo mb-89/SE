@@ -29,7 +29,8 @@ func records() []string {
 // InstalledFor gives the installed process as the project of f and g has it: of its size, with its places for the outputs. A
 // place that cannot be is a warning at se.yaml, and that step keeps the usual one: the work goes on.
 func InstalledFor(f sio.Files, g wstate.Git) (*Model, []msg.Finding) {
-	m, fs := Installed(SizeOf(f, g))
+	m, fs := installed(SizeOf(f, g))
+	m.call(nameSet(f))
 	if hasError(fs) {
 		return m, fs
 	}

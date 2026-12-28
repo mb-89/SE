@@ -10,20 +10,22 @@ uses: {
 			says:   "one story: one sitting, start to end; use, not design"
 			labels: [
 				{name: "Want", says: "one want, as \"As a ___, I want ___, so that ___\""},
-				{name: "Steps", says: "the steps the user takes, each with what SE does in response"},
-				{name: "Assumes", says: "what it assumes"},
+				{name: "Steps", says: "the steps the user takes, each with what {project} does in response"},
+				{name: "Assumes", says: "what it assumes", short: true},
 			]
 		}
-		sections: [{name: "Value propositions", says: "each value proposition with the step that delivers it, cited by its place (story 7, step 3); a mention does not count"}]
-		names: [{prefix: "V", from: "ch1/value-propositions/"}]
+		sections: [{name: "Value propositions", says: "each value proposition with the step that delivers it, cited by its place (story 7, step 3); a mention does not count", short: true}]
+		titles: [{by: "Need", from: "ch1/value-propositions/"}]
 		open: #Open
 	}]
 	"2.2": holds: [{
 		in: "ch2/context/"
 		sections: [
-			{name: "People", says: "each person that SE touches, stakeholders too, as a box of the context diagram, with the stories they stand in"},
-			{name: "Outside interfaces", says: "each technical thing outside that SE touches, as a box of the context diagram, with its stories"},
-			{name: "What crosses", says: "between SE and each box, what crosses, each way"},
+			{name: "Context diagram", says: "who and what {project} touches: a box for each, with its stories, and what crosses between it and {project}, each way; stakeholders are part of the context"},
+		]
+		lines: [
+			{name: "People", says: "each person that {project} touches, with the stories"},
+			{name: "Outside interfaces (technical)", says: "each technical thing outside that {project} touches, with the stories"},
 		]
 		open: [#Open[0], "whether the context diagram must be a drawing"]
 	}]
@@ -37,7 +39,7 @@ uses: {
 				{name: "Variations", says: "its variations"},
 				{name: "Failures", says: "its failures"},
 				{name: "From", says: "the stories it comes from; each story step is in a use case", short: true},
-				{name: "Relies on", says: "the assumptions it relies on, each by its ID in the RAID register", short: true},
+				{name: "Relies on", says: "the assumptions it relies on, each by its ID in the RAID register", short: true, register: true},
 				{name: "Touches", says: "the context boxes it uses; each box is touched by a use case, and each touch has a box", short: true},
 			]
 		}

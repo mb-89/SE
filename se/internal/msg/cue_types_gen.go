@@ -305,6 +305,12 @@ type Hold struct {
 
 	Names []HoldRef `json:"names,omitzero"`
 
+	Named *HoldNamed `json:"named,omitzero"`
+
+	Titles []HoldTitle `json:"titles,omitzero"`
+
+	Table *HoldTable `json:"table,omitzero"`
+
 	Register []HoldEntry `json:"register,omitzero"`
 
 	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
@@ -332,6 +338,30 @@ type Named struct {
 	Short bool `json:"short,omitzero"`
 
 	Example bool `json:"example,omitzero"`
+
+	Facets bool `json:"facets,omitzero"`
+
+	Register bool `json:"register,omitzero"`
+}
+
+type HoldTable struct {
+	Says string `json:"says"`
+
+	Rows []string `json:"rows"`
+
+	Columns []string `json:"columns"`
+}
+
+type HoldNamed struct {
+	Says string `json:"says"`
+
+	Labels []Named `json:"labels"`
+}
+
+type HoldTitle struct {
+	By string `json:"by"`
+
+	From string `json:"from"`
 }
 
 type HoldItems struct {

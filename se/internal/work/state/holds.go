@@ -44,7 +44,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 		if beganSkip.MatchString(text) {
 			out = append(out, noRule(h))
 		}
-		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register) == 0 && h.Items == nil && !h.Verdict
+		plain := len(h.Sections)+len(h.Lines)+len(h.Names)+len(h.Register)+len(h.Titles) == 0 && h.Items == nil && h.Named == nil && h.Table == nil && !h.Verdict
 		if (plain || h.Tests != "") && !says(text) {
 			out = append(out, h.In+" says too little; it must have "+Asks(h))
 		}
@@ -54,7 +54,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			switch first, twice := seen[squeeze(body)]; {
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
-			case !says(body) || squeeze(body) == squeeze(s.Says):
+			case s.Short && !tells(body), !s.Short && !says(body), squeeze(body) == squeeze(s.Says):
 				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
 			case twice:
 				out = append(out, fmt.Sprintf("%s says the same below %q as below %q: %s", h.In, s.Name, first, s.Says))
@@ -75,9 +75,27 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 				}
 			}
 			out = append(out, itemFaults(holds, h, text, later)...)
+			lack, err := unregistered(holds, h, text, f)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, lack...)
 		}
 		if h.Verdict {
 			out = append(out, verdictFaults(h, text)...)
+		}
+		if h.Table != nil {
+			out = append(out, tableFaults(h, text)...)
+		}
+		if h.Named != nil {
+			out = append(out, namedFaults(h, text)...)
+		}
+		for _, n := range h.Titles {
+			lack, err := untitled(h, n, text, f)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, lack...)
 		}
 		if len(h.Register) > 0 {
 			lack, err := registerFaults(h, text, f)
@@ -290,6 +308,19 @@ func Asks(h msg.Hold) string {
 	for _, n := range h.Names {
 		parts = append(parts, "the name of each "+n.Prefix+"<number> of "+n.From)
 	}
+	if n := h.Named; n != nil {
+		t := "for each, a heading with its name: " + n.Says + "; below it"
+		for i, l := range n.Labels {
+			t += map[bool]string{true: "", false: ";"}[i == 0] + fmt.Sprintf(` a line "%s: ...": %s`, l.Name, l.Says)
+		}
+		parts = append(parts, t)
+	}
+	if h.Table != nil {
+		parts = append(parts, "a table: "+h.Table.Says)
+	}
+	for _, n := range h.Titles {
+		parts = append(parts, "the name of each item of "+n.From)
+	}
 	for _, r := range h.Register {
 		parts = append(parts, fmt.Sprintf("the ID of %s in %s, such as %s1; se raid add makes the entry, with its probability, its impact and where it comes from", r.Says, registerPath, r.Prefix))
 	}
@@ -380,8 +411,13 @@ func itemFaults(holds []msg.Hold, h msg.Hold, text string, later map[string]bool
 			switch value := label(body, l.Name, i.Labels); {
 			case labelAt(body, l.Name) < 0:
 				out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
+			case l.Register && strings.EqualFold(strings.Trim(value, " \t\r\n.*"), "none"): // it rests on nothing
 			case l.Short && !tells(value), !l.Short && !says(value):
 				out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
+			case l.Facets:
+				if lack := unnamedFacets(lead, value); len(lack) > 0 {
+					out = append(out, fmt.Sprintf(`%s of %s: "%s:" does not name the facet %s; write "%s: ..." for it: %s`, id, h.In, l.Name, strings.Join(lack, ", "), lack[0], l.Says))
+				}
 			}
 		}
 		if i.Results {
@@ -869,4 +905,68 @@ func Files(f sio.Files, p string) int {
 		}
 	}
 	return n
+}
+
+// facetAt begins a facet of an item: a line "a. Start: ...", also in a list.
+var facetAt = regexp.MustCompile(`(?m)^[\s>*-]*([a-z])[.):]\s`)
+
+// unnamedFacets gives the facets of the lead of an item that the value of a label does not name, as "a." or in "b, c. Test".
+func unnamedFacets(lead, value string) (lack []string) {
+	for _, m := range facetAt.FindAllStringSubmatch(lead, -1) {
+		if !regexp.MustCompile(`(^|[^\pL\pN])` + m[1] + `\s*[.,:)]`).MatchString(value) {
+			lack = append(lack, m[1])
+		}
+	}
+	return lack
+}
+
+// tableFaults gives what the table of the hold h lacks: its first table counts.
+func tableFaults(h msg.Hold, body string) []string {
+	var head []string
+	var rows [][]string
+	for _, l := range strings.Split(body, "\n") {
+		switch cells := rowCells(l); {
+		case len(cells) < 2:
+		case head == nil:
+			head = cells
+		case strings.Trim(strings.Join(cells, ""), ":- ") != "":
+			rows = append(rows, cells)
+		}
+	}
+	if head == nil {
+		return []string{fmt.Sprintf("%s has no table: %s", h.In, h.Table.Says)}
+	}
+	plain := func(s string) string {
+		return strings.Join(strings.Fields(strings.ToLower(strings.ReplaceAll(s, "*", ""))), " ") + " "
+	}
+	begins := func(cells []string, name string) bool {
+		return slices.ContainsFunc(cells, func(c string) bool { return strings.HasPrefix(plain(c), plain(name)) })
+	}
+	var first, noRow, noColumn []string
+	marked := false
+	for _, r := range rows {
+		first = append(first, r[0])
+		marked = marked || strings.Join(r[1:], "") != ""
+	}
+	for _, n := range h.Table.Rows {
+		if !begins(first, n) {
+			noRow = append(noRow, n)
+		}
+	}
+	for _, n := range h.Table.Columns {
+		if !begins(head[1:], n) {
+			noColumn = append(noColumn, n)
+		}
+	}
+	var out []string
+	if len(noRow) > 0 {
+		out = append(out, fmt.Sprintf("the table in %s has no row for %s", h.In, strings.Join(noRow, ", ")))
+	}
+	if len(noColumn) > 0 {
+		out = append(out, fmt.Sprintf("the table in %s has no column for %s", h.In, strings.Join(noColumn, ", ")))
+	}
+	if !marked {
+		out = append(out, fmt.Sprintf("the table in %s has no mark", h.In))
+	}
+	return out
 }

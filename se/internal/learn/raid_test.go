@@ -165,6 +165,57 @@ func TestRaidTypes(t *testing.T) {
 	}
 }
 
+// The state of an entry: open, accepted, closed, merged into another one or superseded by it. An accepted risk is still a high one.
+func TestRaidStates(t *testing.T) {
+	x, tree := project()
+	raid := func(args ...string) cli.Answer { return Raid(x, args, "") }
+	for _, e := range []string{"One", "Two", "Three", "Four"} {
+		raid("add", "risk", e, "--p", "2", "--i", "5", "--tripwire", "smoke")
+	}
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"accept", "R1", "--reason", "we live with it"}, "R1 accepted"},
+		{[]string{"accept", "R1", "--reason", "again"}, "accepted already"},
+		{[]string{"accept", "R1"}, "se raid accept takes an id and a reason"},
+		{[]string{"close", "R2", "--reason", "merged into R9"}, "no other open entry R9"},
+		{[]string{"close", "R2", "--reason", "merged into R2"}, "no other open entry R2"},
+		{[]string{"close", "R2", "--reason", "merged into R1: the same smoke"}, "R2 closed"},
+		{[]string{"close", "R3", "--reason", "superseded by R4"}, "R3 closed"},
+		{[]string{"accept", "R3", "--reason", "late"}, "closed already"},
+	} {
+		if a := raid(c.args...); a.Result != c.want && !strings.Contains(a.Note.Cause, c.want) {
+			t.Errorf("%v: %+v; want %q", c.args, a, c.want)
+		}
+	}
+	b, _ := tree.Read(raidPath)
+	if ps, err := RaidProblems(b); err != nil || len(ps) > 0 {
+		t.Errorf("%+v %v in\n%s", ps, err, b)
+	}
+	if high, err := HighRisks(tree); err != nil || len(high) != 2 || !strings.HasPrefix(high[0], "R1 ") {
+		t.Errorf("high risks: %q %v", high, err)
+	}
+	if a := raid("close", "R1", "--reason", "gone"); a.Result != "R1 closed" { // an accepted one can end too
+		t.Errorf("%+v", a)
+	}
+	b, _ = tree.Read(raidPath)
+	if ps, err := RaidProblems(b); err != nil || len(ps) > 0 {
+		t.Errorf("%+v %v in\n%s", ps, err, b)
+	}
+	const right = "| R1 | risk | Right | 2 | 5 | a sign |  | person |  |\n"
+	for closed, want := range map[string]string{
+		"- R1 closed 2026-12-09 by person: merged into R8\n":     "no row R8",
+		"## Accepted\n\n- R1 closed 2026-12-09 by person: x\n":   "- <id> accepted <YYYY-MM-DD>",
+		"## Accepted\n\n- R7 accepted 2026-12-09 by person: x\n": "no row R7",
+		"- R1 accepted 2026-12-09 by person: x\n":                "- <id> closed <YYYY-MM-DD>",
+	} {
+		if ps, err := RaidProblems(register(right, closed)); err != nil || len(ps) != 1 || !strings.Contains(ps[0].Cause, want) {
+			t.Errorf("%q: %+v %v; want %q", closed, ps, err, want)
+		}
+	}
+}
+
 // An entry names who made it: the session when a script of a session made it with no chat, and the person only in a terminal of
 // their own.
 func TestRaidSource(t *testing.T) {

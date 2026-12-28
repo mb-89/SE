@@ -197,3 +197,71 @@ func TestHoldOfAnItemThatMayLack(t *testing.T) {
 		}
 	}
 }
+
+// A hold may ask for a table: its rows and columns by the start of their names, and a mark in a cell.
+func TestHoldOfATable(t *testing.T) {
+	hold := []msg.Hold{{In: "m/", Table: &msg.HoldTable{Says: "the cells that apply", Rows: []string{"Security", "Safety"}, Columns: []string{"1", "5a"}}}}
+	for text, want := range map[string]string{
+		"| what | 1 engineering | **5a** operation |\n|---|---|---|\n| UC1 Pump | x | |\n| Security | | |\n| safety of people | | |\n": "",
+		"| what | 1 | 5a |\n|---|---|---|\n| Security | x | |\n":                                                                       "has no row for Safety",
+		"| what | 1 | 5b |\n|---|---|---|\n| Security | x | |\n| Safety | | |\n":                                                       "has no column for 5a",
+		"| what | 1 | 5a |\n|---|---|---|\n| Security | | |\n| Safety | | |\n":                                                         "has no mark",
+		"Security applies in 5a.\n": "has no table",
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("m/a.md", []byte("## Matrix\n\n"+text))
+		got, err := Missing(hold, f)
+		if err != nil || (want == "") != (len(got) == 0) || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
+			t.Errorf("%q: %q, %v; want %q", text, got, err, want)
+		}
+	}
+}
+
+// A label can ask for each facet of its item, and for entries that the register has. A section can take a short answer.
+func TestLabelsOfFacetsAndOfTheRegister(t *testing.T) {
+	hold := []msg.Hold{{In: "r/", Sections: []msg.Named{{Name: "People", Says: "who", Short: true}}, Items: &msg.HoldItems{Prefix: "F", Says: "one requirement", Labels: []msg.Named{
+		{Name: "Verification", Says: "its test", Short: true, Facets: true}, {Name: "Relies on", Says: "its assumptions", Short: true, Register: true}}}}}
+	const facets = "- F1: The pump shall help:\n  a. Start: it starts.\n  b. Stop: it stops.\n"
+	for text, want := range map[string]string{
+		facets + "  Verification: a. test; b. inspection. Relies on: A1.\n":            "",
+		facets + "  Verification: a, b. Test. Relies on: none.\n":                      "",
+		facets + "  Verification: a. a test of a pump. Relies on: A1.\n":               `does not name the facet b`,
+		"- F1: The pump shall start at once. Verification: test. Relies on: A1, A7.\n": `names A7, and docs/raid.md has no such entry`,
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("r/a.md", []byte("## People\n\nKim (S1)\n\n## Rest\n\n"+text))
+		_ = f.Seed("docs/raid.md", []byte("| A1 | assumption | a | 1 | 1 |  |  | S1 |  |\n"))
+		got, err := Missing(hold, f)
+		if err != nil || (want == "") != (len(got) == 0) || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
+			t.Errorf("%q: %q, %v; want %q", text, got, err, want)
+		}
+	}
+}
+
+// Items that are known by their names, in the forms that people write, with or with no ID; another output names each of them.
+func TestHoldOfNamedItems(t *testing.T) {
+	labels := []msg.Named{{Name: "Need", Says: "the need"}, {Name: "Boat", Says: "what the boat does about it"}, {Name: "Measure", Says: "what is counted"}}
+	hold := []msg.Hold{{In: "v/", Named: &msg.HoldNamed{Says: "one value", Labels: labels}}}
+	const rest = "Boat: it pumps by itself at night. Measure: how many boats are wet."
+	for name, c := range map[string]struct{ text, want, names string }{
+		"headings":        {"# Values\n\n## Dry boat\n\nNeed: the rain fills it.\n\nBoat: it pumps by itself.\n\nMeasure: how many boats are wet.\n\n## Little work\n\n**Need:** the owner lives far away.\n" + rest, "", "Dry boat, Little work"},
+		"a list, IDs":     {"- V1: Dry boat. Need: the rain fills it. " + rest + "\n- **V2** Little work: Need: the owner lives far away. " + rest, "", "V1, V2"},
+		"labels in lists": {"## Dry boat\n\n- Need: the rain fills it.\n- Boat: it pumps by itself.\n- Measure: how many boats are wet.\n", "", "the dry boat"},
+		"bold names":      {"**Dry boat**\nNeed: the rain fills it.\n" + rest, "", "dry boat"},
+		"a label lacks":   {"## Dry boat\n\nNeed: the rain fills it.\nMeasure: how many boats are wet.\n", `"Dry boat" of v/ has no "Boat: ..."`, "Dry boat"},
+		"none":            {"A boat should be dry in the rain.", "v/ has none", ""},
+		"not named":       {"## Dry boat\n\nNeed: the rain fills it.\n" + rest, "", ""},
+	} {
+		f := files.NewFake(files.Rules{})
+		_ = f.Seed("v/a.md", []byte(c.text))
+		got, err := Missing(hold, f)
+		if err != nil || (c.want == "") != (len(got) == 0) || c.want != "" && (len(got) != 1 || !strings.Contains(got[0], c.want)) {
+			t.Errorf("%s: %q, %v; want %q", name, got, err, c.want)
+		}
+		_ = f.Seed("s/a.md", []byte("The stories answer this: "+c.names+"."))
+		got, err = Missing([]msg.Hold{{In: "s/", Titles: []msg.HoldTitle{{By: "Need", From: "v/"}}}}, f)
+		if want := name == "not named"; err != nil || (len(got) == 1) != want || want && !strings.Contains(got[0], `does not name "Dry boat"`) {
+			t.Errorf("%s: named %q: %q, %v", name, c.names, got, err)
+		}
+	}
+}

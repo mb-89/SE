@@ -14,14 +14,23 @@ package model
 		in: "ch\(with.chapter)/kickoff/"
 		sections: [{
 			name: "Goals"
-			says: "the goals of the chapter, written down; its gate judges against them" + [if len(list) > 0 {". The goals of this chapter: " + _upTo["\(len(list)-1)"]}, ""][0]
+			says: "the goals of the chapter, written down; its gate judges against them" + [if intros["\(with.chapter)"] != _|_ {". The chapter: \(intros["\(with.chapter)"])"}, ""][0] + [if len(list) > 0 {". The goals of this chapter: " + _upTo["\(len(list)-1)"]}, ""][0]
 		}]
 		open: [
 			"whether a project takes the goals of the chapter as they stand here, or writes its own",
 			"where it is written down whether the work is clear, complicated, complex or chaotic (Cynefin)",
+			"which steps of the chapter run side by side: SE has them one after the other",
 			"whether SE stops an agent that goes on from the chapter before, as a fresh agent starts each chapter",
 		]
 	}]
+}
+
+// What the sheet of a chapter says before its steps, keyed by its number.
+intros: [=~"^[0-9]+$"]: string & !=""
+intros: {
+	"1": "Steps side by side run in parallel. Steps follow quack v2's state machine (`quackitect@origin/v2:product/spec/ledger/se/machine-systematic.canvas`, \"M1 Frame\"), reordered. Prior art details: branch `concept-research` of SE, `prior-art-ch1.md`"
+	"2": "Steps from quack v3's gate M2 \"inputs\" (`rigor_matrix/rows/M2_*`), with a kickoff. Stakeholders are part of the context"
+	"3": "Steps after quack v3's gate M3 \"requirements\" (`rigor_matrix/rows/M3_*`), with an applicability matrix first. Phases: 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Qualities from ISO/IEC 25010:2023"
 }
 
 // The goals of each chapter, keyed by its number.
@@ -29,15 +38,15 @@ goals: [=~"^[0-9]+$"]: [string & !="", ...string & !=""]
 goals: {
 	"1": [
 		"The problem is named, with evidence",
-		"What SE is for and why, not how: vision, goal system, the bet",
+		"What {project} is for and why, not how: vision, goal system, the bet",
 		"Each value proposition answers a need and has a success measure",
 		"Scope and non-goals are clear, and the pitch survives a hostile FAQ",
 	]
 	"2": [
-		"Use, not design: what a person does with SE, step by step",
+		"Use, not design: what a person does with {project}, step by step",
 		"Each value proposition shows up in a story step",
 		"Each use case comes from stories, with its variations and failures",
-		"The context shows who and what SE touches",
+		"The context shows who and what {project} touches",
 	]
 	"3": [
 		"Each use case path, variation and failure becomes requirements",
