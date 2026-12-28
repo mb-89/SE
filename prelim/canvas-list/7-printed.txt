@@ -70,7 +70,7 @@ words and ids:
 $ se 7.1
 7.1 Design input: run (inputs ch7/kickoff/, ch6/work-plan/, ch6/contracts-between-elements/, ch6/package-verification/; not green: 7.0, 6.7, 6.3, 6.5): write ch7/design-input/, then se 7.1
   ch7/design-input/ must have items "- W1: ... Change: ... Tests: ... Plan: ... Open points: ... Handed on: ... Checks: ...": A blessed design input on the work item page; Change: the change that the package makes; Tests: Its tests, red; Plan: its plan; Open points: the open points and decisions, each with a proposal; or none; Handed on: the findings of earlier packages that were handed to it; or none; Checks: every mechanical check that ran before anyone reviews; an item for each W<number> of ch6/work-plan/, one after the other: the next one when the last one is in ch7/output-and-merge/; one that is not done now goes into the backlog: begin its text in ch6/work-plan/ with "Backlogged: " and why; one that ch7/when-stuck/ names below "Parked packages" waits, and the others go on
-  the person decides: the design input of each package that touches the product: bless it on the work item page. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan
+  the person decides: the design input of each package that touches the product: bless it. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan
   the issue of each one waits for them, and only one that these lines give to an agent or to the plan says bless: no; without the flow tell them what they decide, go on with the next one that does not wait for it, and stop when none is left
   open, the person decides: Until you say something else, the tests are only named here, each with what it proves, and written first in the build, where they are red. Do they have to be there before the bless?
 How 7.1 is done:
@@ -129,17 +129,17 @@ skip: When nothing is stuck.
 
 == The plan has W1, W2 and W3. W1 goes through 7.1, 7.2 and 7.3, and its three outputs name W2, which nobody began.
 $ se 7.1
-committed 606d7b: step 7.1 (2 files)
+committed 5ccd93: step 7.1 (2 files)
 $ se 7.2
-committed 18eb2b: step 7.2 (1 file)
+committed 8a23ea: step 7.2 (1 file)
 $ se 7.3
-committed 6bc8c2: step 7.3 (2 files)
+committed e80998: step 7.3 (2 files)
 
 == W1 is done.
 $ se 7.1
 7.1 Design input: run (inputs ch7/kickoff/, ch6/work-plan/, ch6/contracts-between-elements/, ch6/package-verification/; not green: 7.0, 6.7, 6.3, 6.5): write ch7/design-input/, then se 7.1
   ch7/design-input/ must have items "- W1: ... Change: ... Tests: ... Plan: ... Open points: ... Handed on: ... Checks: ...": A blessed design input on the work item page; Change: the change that the package makes; Tests: Its tests, red; Plan: its plan; Open points: the open points and decisions, each with a proposal; or none; Handed on: the findings of earlier packages that were handed to it; or none; Checks: every mechanical check that ran before anyone reviews; an item for each W<number> of ch6/work-plan/, one after the other: the next one when the last one is in ch7/output-and-merge/; one that is not done now goes into the backlog: begin its text in ch6/work-plan/ with "Backlogged: " and why; one that ch7/when-stuck/ names below "Parked packages" waits, and the others go on
-  the person decides: the design input of each package that touches the product: bless it on the work item page. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan
+  the person decides: the design input of each package that touches the product: bless it. An agent blesses that of an enabler, a spike or a tool, and a trivial package of the plan goes under the bless of the plan
   the issue of each one waits for them, and only one that these lines give to an agent or to the plan says bless: no; without the flow tell them what they decide, go on with the next one that does not wait for it, and stop when none is left
   open, the person decides: Until you say something else, the tests are only named here, each with what it proves, and written first in the build, where they are red. Do they have to be there before the bless?
   now: ch7/design-input/ has no item W2 of ch6/work-plan/: write it as a line of its own that begins with W2; a word about it in another item is none
