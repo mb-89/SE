@@ -55,9 +55,12 @@ func Command(x sio.IO) string {
 }
 
 // CommandBefore is Command for the branch that work lands in: a command that an agent changed counts as it was before, and by says so. A first
-// command of an agent weakens nothing, so it counts. base is the commit of that branch.
+// command of an agent weakens nothing, so it counts. base is the commit of that branch, "" for
+// none: then it is Command.
 func CommandBefore(x sio.IO, base string) (command, by string, err error) {
-	command = Command(x)
+	if command = Command(x); base == "" {
+		return command, "", nil
+	}
 	in := state.Read(x, state.Schema{commandKey: ""}, "")
 	text, err := x.VCS.Show(base, sio.ProjectFile)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {

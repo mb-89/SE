@@ -380,7 +380,11 @@ func gate(x sio.IO, work string, to target, trailers sio.Trailers, untracked []s
 	case err != nil:
 		return cli.Fail(errid.ChecksFailed, "cannot check the merged tree ("+err.Error()+")", "se push again"), ""
 	}
-	said, own, notes, no := tested(x, main, work, base, id, changed)
+	onto := ""
+	if landing {
+		onto = base
+	}
+	said, own, notes, no := tested(x, main, work, base, onto, id, changed)
 	if r.Blocking, err = still(x, r.Blocking); err != nil {
 		return cli.Fail(errid.StateRead, "cannot read the findings of the tests ("+err.Error()+")", "se push again"), ""
 	}
@@ -476,10 +480,10 @@ type ownTests struct {
 }
 
 // tested runs the tests that the merged tree id affects (C19, C10) and the test command of the project, and answers what
-// the push says of them, or why they do not let it through.
-func tested(x sio.IO, main, work, base, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
+// the push says of them, or why they do not let it through. onto is the commit of the branch that work lands in, "" for a push of one's own branch.
+func tested(x sio.IO, main, work, base, onto, id string, changed []string) (said string, own ownTests, notes []cli.Note, no *cli.Answer) {
 	stop := func(a cli.Answer) (string, ownTests, []cli.Note, *cli.Answer) { return said, own, nil, &a }
-	command, by, err := testsel.CommandBefore(x, base)
+	command, by, err := testsel.CommandBefore(x, onto)
 	if err != nil {
 		return stop(cli.Fail(errid.StateRead, "cannot read who changed the test command ("+err.Error()+")", "se push again"))
 	}

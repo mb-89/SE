@@ -6,6 +6,8 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	sio "se/internal/io"
+	"se/internal/io/programs"
 	"se/internal/state"
 )
 
@@ -193,5 +195,33 @@ func TestALoweredCheckMakesNoOldFaultNew(t *testing.T) {
 	put(t, tree, g, "se.yaml", "rule.chk-029.level: {value: warning, why: a try, by: agent, was: error, at: \"2026-12-08T00:00:00Z\"}\n")
 	if a := PushWork(x, schema(), "main"); a.Kind != cli.Done || b.Refs["main"] == was {
 		t.Errorf("%+v; want it landed", a)
+	}
+}
+
+// The test command from before an agent changed it runs for the branch that work lands in, until the person sets it. The first command of an agent
+// counts, for nothing stood there, and the answer says who set it.
+//
+// serves: F26.a, F51.a
+func TestATestCommandThatAnAgentChangedCountsAsBefore(t *testing.T) {
+	const at = `components: {se: {config: {checks: {tests.command: `
+	entry := func(value, by, was string) string {
+		return at + "{value: " + value + ", by: " + by + ", why: w, was: \"" + was + "\", at: \"2026-12-01T10:00:00Z\"}}}}}\n"
+	}
+	for name, c := range map[string]struct{ yaml, runs, says string }{
+		"the person's":        {entry("make all", "person", "make old"), "make all", ")"},
+		"an agent changed it": {entry("make less", "agent", "make all"), "make all", "; an agent changed it to \"make less\", and the one before counts here"},
+		"an agent's first":    {entry("make less", "agent", ""), "make less", "; an agent changed it)"},
+	} {
+		x, tree, g := world(t)
+		put(t, tree, g, "se.yaml", c.yaml)
+		var ran []string
+		x.Programs.(*programs.Fake).TeachProgram("sh", func(args []string, _ string) sio.Result {
+			ran = append(ran, args[len(args)-1])
+			return sio.Result{Stdout: "1 test\n"}
+		})
+		a := Into(x, schema(), "main")
+		if a.Kind != cli.Done || len(ran) != 1 || !strings.HasSuffix(ran[0], "\n"+c.runs) || !strings.Contains(a.Result, "tests pass ("+c.runs+c.says) {
+			t.Errorf("%s: ran %q: %+v", name, ran, a)
+		}
 	}
 }

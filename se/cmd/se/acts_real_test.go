@@ -50,8 +50,11 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "sh .git/x.sh"); ok || !strings.Contains(out, "se: git.push-release: ") || !strings.Contains(out, "remedy: se release") {
 		t.Errorf("the push of the release branch: it worked: %v: %s", ok, out)
 	}
-	if out, ok := sh("1", "git push -q origin HEAD:main"); ok || !strings.Contains(out, "se: git.push-dev: ") || !strings.Contains(out, "remedy: se push") {
-		t.Errorf("the push of main: it worked: %v: %s", ok, out)
+	if out, ok := sh("1", "git push -q origin HEAD:main"); !ok || !strings.Contains(out, "sentinel rule git.push-dev warns") || !strings.Contains(out, "se push") {
+		t.Errorf("the push of main with no error open: it worked: %v: %s", ok, out)
+	}
+	if out, ok := sh("1", "git commit -q --allow-empty -m more && git push -q origin HEAD~1:main"); ok || !strings.Contains(out, "SE judges only the commit that is checked out") {
+		t.Errorf("the push of another commit into main: it worked: %v: %s", ok, out)
 	}
 	if out, ok := sh("1", "git checkout -q main && git commit -q --allow-empty -m x && git checkout -q work"); !ok || !strings.Contains(out, "sentinel rule git.dev-branch warns") {
 		t.Errorf("a commit on main: it worked: %v: %s", ok, out)
@@ -66,7 +69,7 @@ func TestRealAnActOfGitIsJudgedWhereItHappens(t *testing.T) {
 	if out, ok := sh("1", "sh .git/x.sh"); ok {
 		t.Errorf("after the daemon ended: the push worked: %s", out)
 	}
-	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\ncomponents:\n  se:\n    config:\n      process:\n        guard.git.push-release: {value: \"off\", why: a test}\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(r.proj, "se.yaml"), []byte("project:\n  name: proj\ncomponents:\n  se:\n    config:\n      process:\n        guard.git.push-release: {value: \"off\", why: a test, by: person, at: \"2026-12-01T10:00:00Z\"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if out, ok := sh("1", "sh .git/x.sh"); !ok {
