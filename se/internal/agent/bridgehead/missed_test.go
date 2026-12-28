@@ -61,6 +61,14 @@ func TestAHarnessThatCannotRewriteGetsNoShell(t *testing.T) {
 	}
 }
 
+// A call that no rule looked at passes, and its se has the chat ID all the same: else it counts as the person's.
+func TestAnUncheckedCallHasTheChatID(t *testing.T) {
+	code, out, errs := RunAt(pre("Bash", map[string]any{"command": "se config show"}), withBar(nil), Place{Files: barWorld()})
+	if code != 0 || errs != "" || !strings.Contains(out, "not checked") || !strings.Contains(out, " --chat ") {
+		t.Errorf("%d %q %q; want a pass with the chat ID, which says that nothing was checked", code, out, errs)
+	}
+}
+
 // #2943: in a foreign project the SE project that a call writes to guards its settings: a verdict of the place's
 // Foreign is the answer of the call.
 func TestForeignProjectWritesToAnSEProject(t *testing.T) {

@@ -125,7 +125,7 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 	}
 	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
 		input, no := chatID(ad, ev, a.Args[0], env)
-		if no != nil {
+		if no != nil && err == nil { // with no verdict the call passes all the same
 			return ad.Answer(*no)
 		}
 		out.Input = input

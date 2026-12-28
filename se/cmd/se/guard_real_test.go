@@ -41,6 +41,9 @@ func TestRealOneGuardForEachToolCall(t *testing.T) {
 		if got := bash(r.proj, line); (got == "deny") != denied {
 			t.Errorf("%s: %q; want denied %v", line, got, denied)
 		}
+		if !denied && r.hook() != "deny" { // else a silence would look like a pass
+			t.Errorf("after %s the daemon judges nothing", line)
+		}
 	}
 	if got := r.post(r.proj, "PreToolUse", "Write", map[string]any{"file_path": filepath.Join(r.proj, "se.yaml"), "content": "x"}); got != "deny" {
 		t.Errorf("a write of se.yaml: %q; want a refusal", got)
@@ -49,7 +52,7 @@ func TestRealOneGuardForEachToolCall(t *testing.T) {
 		t.Errorf("a call of se: %q; want it with the chat ID", got)
 	}
 	for _, line := range []string{"git push -f", "echo x > se.yaml", "se state"} {
-		if got := bash(foreign, line); got == "deny" || strings.Contains(got, "updatedInput") && line != "se state" {
+		if got := bash(foreign, line); got == "deny" || strings.Contains(got, "updatedInput") || r.hook() != "deny" {
 			t.Errorf("in a foreign repository, %s: %q; want it to pass", line, got)
 		}
 	}

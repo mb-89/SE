@@ -29,7 +29,11 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	case a.Tool == "bash" && len(a.Args) > 0:
 		rd = line.Read(a.Args[0], at.Env, rel, e.writes, e.commands)
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
-		rd = line.Written(a.Paths[0], rel, e.writes)
+		for _, p := range a.Paths { // the tool writes one of them, and only the harness knows which
+			w := line.Written(p, rel, e.writes)
+			w.Hits, w.Targets = append(rd.Hits, w.Hits...), append(rd.Targets, w.Targets...)
+			rd = w
+		}
 	default:
 		return nil
 	}
