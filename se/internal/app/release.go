@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"strings"
 
 	"se/internal/cli"
@@ -24,7 +25,8 @@ func releaseRun(x sio.IO, args []string, _ cli.Term) cli.Answer {
 		return cli.Fail(errid.LandReleaseFailed, err.Error(), "run se release again")
 	}
 	if err := release.Run(p, x.VCS); err != nil {
-		if r, ok := err.(*msg.Refusal); ok {
+		var r *msg.Refusal
+		if errors.As(err, &r) {
 			return cli.Refuse(r.ID, r.Cause, r.Remedy)
 		}
 		return cli.Fail(errid.LandReleaseFailed, err.Error(), "run se release again")

@@ -21,7 +21,8 @@ func shellSmoke() map[string][]string {
 	return map[string][]string{
 		"cfg get":                   {"process.size"},
 		"cfg renew":                 {},
-		"cfg set":                   {"tests.quiet", "6", "--project"},
+		"cfg set":                   {"tests.quiet", "6", "--project", "--why", "a try"},
+		"cfg undo":                  {"1"}, // what cfg set changed
 		"cockpit":                   {},
 		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
 		"doc get":                   {"docs/pump.md"},
@@ -45,13 +46,14 @@ func shellSmoke() map[string][]string {
 }
 
 // person are the commands whose act a person proves at a terminal (F64.b): here, with none, the refusal is their answer.
-func person() []string { return []string{"cfg set", "cfg renew", "trust"} }
+func person() []string { return []string{"trust"} }
 
-// toolSmoke gives the same for each tool of the agent. The agent changes no setting: that refusal is the answer.
+// toolSmoke gives the same for each tool of the agent. The agent changes a setting and takes it back.
 func toolSmoke() map[string]map[string]any {
 	return map[string]map[string]any{
 		"se_cfg_get":    {"query": "process.size"},
-		"se_cfg_set":    {"key": "tests.quiet", "value": "6"},
+		"se_cfg_set":    {"key": "tests.quiet", "value": "6", "why": "a try"},
+		"se_cfg_undo":   {},
 		"se_cockpit":    {},
 		"se_doc_create": {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
 		"se_doc_get":    {"path": "docs/tool.md"},
@@ -74,7 +76,7 @@ func refusals() map[string]string {
 	const windows = "call-listener.unsupported-system" // these walks run on Linux alone
 	return map[string]string{"tool call-listener check": windows, "tool call-listener start": windows,
 		"tool call-listener status": windows, "tool call-listener stop": windows,
-		"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: "}
+		"se_release": "no tag: ", "release": "no tag: "}
 }
 
 // dead says that nobody answers.
@@ -134,6 +136,9 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		delete(inputs, name)
 		out, refused := a.mcp.call(t, name, in)
 		want := refusals()[name]
+		if name == "se_cfg_set" && !strings.Contains(out, "; undo: se cfg undo ") {
+			t.Errorf("%s does not name the way back: %s", name, out)
+		}
 		if refused != (want != "") || !strings.Contains(out, want) || dead.MatchString(out) {
 			t.Errorf("%s %v: refused %v %s", name, in, refused, out)
 		}

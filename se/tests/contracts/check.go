@@ -38,7 +38,7 @@ type Fault struct {
 // acts are the reserved acts of F64.a with their requests.
 func acts() [][2]string {
 	return [][2]string{{"project setting", "cfg/set"}, {"guard override", "cfg/set"}, {"backlog", "work/backlog"}, {"bless", "work/bless"},
-		{"plan bless", "plan/bless"}, {"gate verdict", "gate/verdict"}, {"release confirmation", "release/confirm"}}
+		{"plan bless", "plan/bless"}, {"gate verdict", "work/bless"}, {"release confirmation", "release/confirm"}}
 }
 
 // line is a line of a story: From with an order.

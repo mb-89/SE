@@ -120,9 +120,11 @@ func TestTheHookTable(t *testing.T) {
 		"UserPromptExpansion": {"|http " + url},
 		"UserPromptSubmit":    {"|http " + url},
 		"PreToolUse":          {"|http " + url}, // T4 (PS3.7): every tool posts
-		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url},
+		"PostToolUse":         {"Write|Edit|MultiEdit|http " + url, "Bash|PowerShell|Monitor|http " + url},
+		"PostToolUseFailure":  {"Bash|PowerShell|Monitor|http " + url}, // a line that gives an error did its work all the same
 		"PreCompact":          {"|http " + url},
 		"SessionEnd":          {"|http " + url},
+		"Stop":                {"|http " + url}, // the last message of the agent, for settings by word
 	}
 	if !slices.Equal(slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want))) {
 		t.Fatalf("events %v; want %v", slices.Sorted(maps.Keys(got.Hooks)), slices.Sorted(maps.Keys(want)))
@@ -136,7 +138,7 @@ func TestTheHookTable(t *testing.T) {
 					have = append(have, r.Matcher+"|command "+h.Command)
 				case "http":
 					have = append(have, r.Matcher+"|http "+h.URL)
-					wait := map[string]int{"SessionEnd": 1, "PostToolUse": 12, "PreCompact": 10, "UserPromptExpansion": 10}[ev]
+					wait := map[string]int{"PreToolUse": 600, "SessionEnd": 1, "PostToolUse": 12, "PreCompact": 10, "UserPromptExpansion": 10}[ev]
 					wait = cmp.Or(wait, 2)
 					if h.Timeout != wait || h.Headers["Authorization"] != "Bearer "+token ||
 						h.Headers["X-SE-Role"] != "$SE_ROLE" || h.Headers["X-SE-Package"] != "$SE_PACKAGE" ||

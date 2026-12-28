@@ -98,6 +98,10 @@ func TestUpdateCallsRUNME(t *testing.T) {
 		!strings.Contains(said.String(), "x.go does not build") || !strings.Contains(a.Note.Cause, "back at abc1234") {
 		t.Errorf("%+v, said %q", a.Note, said.String())
 	}
+	*r = sio.Result{Exit: 127, Stderr: "sh: 0: cannot open /c/RUNME.cmd: No such file\n"} // story 6, played: the clone is gone
+	if a = Update(x, nil, &said); a.Note.Remedy != "run RUNME.cmd install in a clone of SE" {
+		t.Errorf("no clone: %+v", a.Note)
+	}
 	y, _ := machine(t)
 	run(y, "", "install")
 	if a := Update(y, nil, &said); a.Kind != cli.Refusal || a.Note.ID != errid.InstallUpdateFolder {

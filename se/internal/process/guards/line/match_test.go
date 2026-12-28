@@ -41,3 +41,12 @@ func TestMatchSyntax(t *testing.T) {
 		}
 	}
 }
+
+// {args} in the cause and the remedy of an entry is the rest of the command, so that the remedy is what somebody types.
+func TestAnEntryNamesTheRestOfTheCommand(t *testing.T) {
+	e := Entry{Rule: "r", Match: "tool set", Cause: "not {args} here", Remedy: "other set {args}"}
+	got, ok := e.Meets([]string{"tool", "set", "a.b", "two words"}, nil)
+	if want := "other set a.b 'two words'"; !ok || got.Remedy != want && got.Remedy != `other set a.b "two words"` || got.Cause == e.Cause {
+		t.Errorf("%v %+v; want %s", ok, got, want)
+	}
+}

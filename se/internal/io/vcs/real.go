@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -39,11 +40,15 @@ type Real struct {
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool
-	alone bool          // a variable that binds git to another repository does not count (Bound)
-	kept  kept          // the kept process of the object reads (kept.go)
-	once  sync.Once     // makes own
-	own   *facts        // what git said of the repository, by facts()
-	late  bool          // git did not tell At in time where the repository is
+	alone bool      // a variable that binds git to another repository does not count (Bound)
+	kept  kept      // the kept process of the object reads (kept.go)
+	once  sync.Once // makes own
+	own   *facts    // what git said of the repository, by facts()
+	late  bool      // git did not tell At in time where the repository is
+	hooks struct {  // the hooks that r set (SetHook)
+		sync.Mutex
+		set map[string]hook
+	}
 	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
 }
 
@@ -155,7 +160,11 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 			return slices.Contains(Bound(), name)
 		})
 	}
-	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
+	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHook).
+	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env)
+	for _, n := range sio.Marks() {
+		c.Env = append(c.Env, n+"=")
+	}
 	return c
 }
 
@@ -241,16 +250,25 @@ func Line(err error) string {
 	return ""
 }
 
-// Message joins a message and its trailers, in their order, the way both modules write them.
+var (
+	// breaks are the characters that end a line for a reader of a commit.
+	breaks = regexp.MustCompile(`[\r\n\v\f\x{85}\x{2028}\x{2029}]+`)
+	// ownLine is a line of a text that Git would read as a record of SE.
+	ownLine = regexp.MustCompile(`(?m)^[ \t]*SE-[A-Za-z-]+[ \t]*:`)
+)
+
+// Message joins a message and its trailers, in their order, the way both modules write them. Only the trailers become records
+// of SE. A value is one line, and a line of the message that looks like a record is quoted: else a reason with a line
+// break would write a trailer of its own, such as a yes that nobody gave.
 func Message(message string, trailers sio.Trailers) string {
-	msg := strings.TrimSpace(message)
+	msg := ownLine.ReplaceAllString(strings.TrimSpace(message), "> $0")
 	if len(trailers) == 0 {
 		return msg
 	}
 	var b strings.Builder
 	b.WriteString(msg + "\n")
 	for _, t := range trailers {
-		fmt.Fprintf(&b, "\n%s: %s", t.Key, t.Value)
+		fmt.Fprintf(&b, "\n%s: %s", t.Key, strings.TrimSpace(breaks.ReplaceAllString(t.Value, " ")))
 	}
 	return b.String()
 }

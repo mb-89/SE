@@ -299,12 +299,23 @@ func TestWhereTheLooksBegin(t *testing.T) {
 func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
-	x.Env = map[string]string{"CLAUDECODE": "1"}
+	x.Env = map[string]string{"CLAUDE_CODE_CHILD_SESSION": "1"}
 	if a := Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	if got, err := AgentFits(x); err != nil || !strings.Contains(got, "R1 still fits UC1 (the cap is the same)") {
 		t.Errorf("%q %v; want the word of the agent", got, err)
+	}
+}
+
+// A record that does not say who gave the word is no word of the person: an agent could leave the line out.
+func TestAWordOfNobodyIsNoPerson(t *testing.T) {
+	x, _, _ := chain(t)
+	if _, err := x.VCS.CommitEmpty("a look closed by hand", sio.Trailers{{Key: FitsTrailer, Value: "R1 UC1 4decda102c8f"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := AgentFits(x); err != nil || !strings.Contains(got, "1 look closed by the agent") || !strings.Contains(got, "a look closed by hand") {
+		t.Errorf("%q %v; want it as the word of an agent", got, err)
 	}
 }
 
@@ -321,6 +332,9 @@ func TestWhoSaidThatItFits(t *testing.T) {
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if a := Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
+	}
+	if _, err := x.VCS.CommitEmpty("feat: ordinary work", nil); err != nil {
+		t.Fatal(err)
 	}
 	want := "1 look closed by the agent, with its reasons: R2 still fits UC1 (the first hour has no cap)"
 	if got, err := AgentFits(x); err != nil || got != want {

@@ -38,6 +38,7 @@ const TraceName = "trace/current"
 const (
 	passBatch = 32                     // the files that the owner checks before it lets an ask in
 	allWait   = 500 * time.Millisecond // the time that an ask for every file takes before the next ask gets in
+	lookRest  = 10                     // after a look during which files changed, the background rests this many times as long
 )
 
 // Owner computes the findings of one workspace, once (IT1.6). It follows no file itself: it asks the item index what
@@ -66,13 +67,20 @@ type Owner struct {
 	judged  []Finding                    // what the rules of the graph find in trace, at no level
 	kept    []Finding                    // those as kept last, at the levels of the project; nil: none was kept yet
 	open    []Look                       // the open looks of trace, as kept last
+	lone    []string                     // what lacks a link upwards, as the trace on the hub says it
 	looked  string                       // the commits and the runs that open rests on; "" for looks that are to be made
 	still   string                       // the commits and the texts with which no look is open, whatever else changes; "" for none
+	looking chan struct{}                // closes at the end of the look that runs; nil: none runs
+	lookErr error                        // why the last look failed
+	anew    bool                         // an ask came after the look that runs began: one more look follows it
+	late    bool                         // the open looks are not known for some time: their rule counts as not checked
+	rests   time.Time                    // until then the background makes no look at a changed node
 
 	merges state.Merges // whether a push has the tree
 
-	besides sync.Mutex   // guards theirs
+	besides sync.Mutex   // guards theirs and whole
 	theirs  []string     // the files whose findings a run beside the owner kept
+	whole   bool         // one of these runs was over the whole tree: it kept looks too
 	heard   atomic.Value // the mark that files/changed told last
 	wake    chan struct{}
 }
@@ -122,8 +130,9 @@ func own(o *Owner, p sio.HubPort) (func(), error) {
 			case <-o.wake:
 			case <-again:
 			}
-			if again = nil; !o.work(stop) {
-				again = o.x.Clock.After(time.Minute)
+			again = nil
+			if wait := o.work(stop); wait > 0 {
+				again = o.x.Clock.After(wait)
 			}
 		}
 	}()
@@ -132,6 +141,12 @@ func own(o *Owner, p sio.HubPort) (func(), error) {
 		unanswer()
 		close(stop)
 		<-done
+		o.mu.Lock()
+		looking := o.looking // one that an ask began
+		o.mu.Unlock()
+		if looking != nil {
+			<-looking
+		}
 	}, nil
 }
 
@@ -143,9 +158,9 @@ func (o *Owner) nudge() {
 	}
 }
 
-// work takes the changes in and checks what is due, a batch at a time, until nothing is due. ok is false when it must be
-// tried again.
-func (o *Owner) work(stop <-chan struct{}) (ok bool) {
+// work takes the changes in and checks what is due, a batch at a time, until nothing is due. again says after how long there
+// is more to do; 0: not before something changes.
+func (o *Owner) work(stop <-chan struct{}) (again time.Duration) {
 	o.mu.Lock()
 	o.after()
 	var err error
@@ -156,27 +171,34 @@ func (o *Owner) work(stop <-chan struct{}) (ok bool) {
 	news := o.mark != was || len(o.due) > 0 // the start wakes the owner twice: the second wake brings nothing
 	o.mu.Unlock()
 	if err != nil {
-		return false // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
+		return time.Minute // the index starts, and files/changed tells when it runs; or it cannot, and the ask of a command says why
 	}
 	for more := true; more && err == nil; {
 		select {
 		case <-stop:
-			return true
+			return 0
 		default:
 		}
 		o.mu.Lock() // an ask gets in between two batches
-		more, err = o.step(news)
+		if more = len(o.due) > 0; more {
+			err = o.step()
+		} else {
+			again, err = o.rest(news)
+		}
 		o.mu.Unlock()
 	}
-	return err == nil
+	if err != nil {
+		return time.Minute
+	}
+	return again
 }
 
 // after makes the files due whose findings a run beside the owner kept, and what the owner keeps of the whole tree: that
 // run can have read older texts. A file that Git ignores stays with who checked it. The caller holds o.mu.
 func (o *Owner) after() {
 	o.besides.Lock()
-	ps := o.theirs
-	o.theirs = nil
+	ps, whole := o.theirs, o.whole
+	o.theirs, o.whole = nil, false
 	o.besides.Unlock()
 	if len(ps) == 0 {
 		return
@@ -186,28 +208,67 @@ func (o *Owner) after() {
 			o.due[p] = true
 		}
 	}
-	o.left, o.looked, o.still = nil, "", ""
+	o.left = nil
+	if whole { // a run over some files makes no look: the owner's own stands
+		o.trace, o.kept, o.still = nil, nil, ""
+	}
 }
 
-// step checks a batch of the files that are due, and says whether more can be due. news says whether the work it ends
-// had something to take in. The caller holds o.mu.
-func (o *Owner) step(news bool) (more bool, err error) {
+// step checks a batch of the files that are due. The caller holds o.mu, and a file is due.
+func (o *Owner) step() error {
 	batch := make([]string, 0, passBatch)
 	for p := range o.due {
 		if batch = append(batch, p); len(batch) == passBatch {
 			break
 		}
 	}
-	if len(batch) > 0 {
-		err = o.check(batch)
-	} else {
-		err = cmp.Or(o.leave(), o.look())
+	err := o.check(batch)
+	o.tell(cmp.Or(err, o.failure()))
+	return err
+}
+
+// rest ends a round of the work, when no file is due: it keeps what the tree leaves out and makes the open looks known. again
+// is that of know. news says whether the round had something to take in. The caller holds o.mu.
+func (o *Owner) rest(news bool) (again time.Duration, err error) {
+	if err = o.leave(); err == nil {
+		again, err = o.know()
 	}
 	o.tell(cmp.Or(err, o.failure()))
-	if len(batch) == 0 && news && o.told != nil {
+	if news && o.told != nil {
 		o.told(nil)
 	}
-	return len(batch) > 0, err
+	return again, err
+}
+
+// know makes the open looks known in the background. While that takes long, their rule counts as not checked. When files
+// changed during the last look, the next one waits, however often they change: again says for how long. An ask does not wait
+// for that. The caller holds o.mu.
+func (o *Owner) know() (again time.Duration, err error) {
+	resting := func() time.Duration {
+		if o.trace != nil && o.looked != "" || o.looking != nil {
+			return 0
+		}
+		return max(0, o.rests.Sub(o.x.Clock.Now()))
+	}
+	if again = resting(); again > 0 {
+		if err := o.judgeIdle(); err != nil { // the rules of the graph need no look
+			return 0, err
+		}
+	} else {
+		known, err := o.looks(o.x.Clock.After(allWait), false)
+		if err == nil && !known && (o.looking != nil || o.anew) {
+			o.late = true
+			if err = o.leave(); err == nil {
+				_, err = o.looks(nil, false)
+			}
+		}
+		if err != nil {
+			return 0, err
+		}
+		again = resting()
+	}
+	o.late = o.late || again > 0
+	return again, o.leave()
 }
 
 // leave keeps the rules that the tree leaves out, when no file is due and they are not those that were kept last. From
@@ -220,6 +281,10 @@ func (o *Owner) leave() error {
 	for _, p := range slices.Sorted(maps.Keys(o.files)) {
 		one := o.files[p].res
 		res.add(Result{Missed: one.Missed, Found: slices.DeleteFunc(slices.Clone(one.Found), func(f Finding) bool { return f.Remedy != noItem })})
+	}
+	if o.late {
+		res.add(Result{Missed: []Missed{{NotChecked: sio.NotChecked{Input: "the look at what rests on a changed text",
+			Remedy: "wait: SE goes on with it, and tells the open looks at its end", Later: true}, Rules: []string{lookRule}}}})
 	}
 	code, err := res.folded()
 	if err != nil {
@@ -268,54 +333,157 @@ func (o *Owner) judge() error {
 	return nil
 }
 
-// look keeps the open looks as findings and writes the trace, when no file is due and what they rest on changed: a node, a
-// commit, what the dev branch has, or a run of the tests. It reads no file of the tree. The caller holds o.mu.
-func (o *Owner) look() error {
-	if len(o.due) > 0 || len(o.bad) > 0 {
+// judgeIdle is judge, except while a push has the tree: the push looks at its merge itself. The caller holds o.mu.
+func (o *Owner) judgeIdle() error {
+	if o.trace != nil || o.merges.Now() {
 		return nil
 	}
-	if !o.se || o.merges.Now() { // the push looks at its merge itself
-		return nil
-	}
-	if err := o.judge(); err != nil {
-		return err
-	}
-	t := newRun(o.x)
-	t.project = o.project // the settings that the owner has read
-	base, err := settled(o.x, t.layers(""))
-	if err != nil {
-		return err
-	}
-	head, _ := o.x.VCS.Tip("HEAD")
-	h := &past{x: o.x}
-	revs := base + " " + head
-	at := revs
-	if rs := h.runs(); len(rs) > 0 {
-		at += " " + rs[0].Time.String()
-	}
-	orphans := o.orphans()
-	at += " " + strings.Join(orphans, "\x00")
-	if at == o.looked {
-		return nil
-	}
-	g := o.trace
-	wants, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
-	texts := revs + " " + hashOf(string(wants))
-	open, still := []Look(nil), true
-	if o.still != texts {
-		t := newRun(o.x)
-		t.project = o.project
-		if open, still, err = looks(t, g); err != nil {
-			return err
+	return o.judge()
+}
+
+// looks makes the open looks known, and waits for that until limit; nil: to its end. A look during which a node changed is made
+// again when an ask needs it, and else ends the wait. known is false while the looks are not known. The caller holds o.mu,
+// and does not hold it during the wait.
+func (o *Owner) looks(limit <-chan time.Time, asked bool) (known bool, err error) {
+	for {
+		if o.looking == nil {
+			if err := o.judgeIdle(); err != nil {
+				return false, err
+			}
+		}
+		done := o.look()
+		if done == nil {
+			known = len(o.due) == 0
+			break
+		}
+		passed := false
+		o.mu.Unlock()
+		select {
+		case <-done:
+		case <-limit:
+			passed = true
+		}
+		o.mu.Lock()
+		if passed && (o.looking != nil || o.anew) || o.lookErr != nil { // a look that ended just now counts, for nobody else waits for it
+			return false, o.lookErr
+		}
+		if o.anew || o.looking != nil { // the next look is the one that counts, and another waiter can have begun it
+			continue
+		}
+		if known = o.trace != nil && o.looked != ""; known || !asked {
+			break
 		}
 	}
-	if o.still = ""; still {
-		o.still = texts
+	if known && o.late {
+		o.late = false
+		if asked {
+			o.nudge() // the background keeps the rules that are left out
+		}
 	}
+	return known, nil
+}
+
+// look keeps the open looks as findings and writes the trace, when no file is due and what they rest on changed: a node, a
+// commit, what the dev branch has, or a run of the tests. It reads no file of the tree. It can take minutes, on a long
+// history, so it runs beside the lock and no ask waits for it: the channel closes at its end. One runs at a time; nil:
+// there is nothing to look at now. When a node changed meanwhile, it keeps what holds for the nodes that did not. The caller
+// holds o.mu and made o.trace.
+func (o *Owner) look() <-chan struct{} {
+	if o.looking != nil {
+		return o.looking
+	}
+	if len(o.due) > 0 || len(o.bad) > 0 || !o.se || o.trace == nil || o.merges.Now() { // the push looks at its merge itself
+		return nil
+	}
+	t := newRun(o.x)
+	t.project = o.project
+	t.needs() // the look reads no more of the project than this, and what it reads is its own
+	in := t.layers("")
+	project, own := o.project, *o.project
+	t.project = &own
+	g, looked, still := o.trace, o.looked, o.still
+	done := make(chan struct{})
+	o.looking, o.lookErr, o.anew = done, nil, false
+	began := o.x.Clock.Now()
+	go func() {
+		defer close(done)
+		s, err := t.sight(g, in, looked, still)
+		o.mu.Lock()
+		defer o.mu.Unlock()
+		o.looking = nil
+		if o.project != project || o.merges.Now() { // the look is of files that are not there any more
+			o.nudge()
+			return
+		}
+		all := true
+		err = cmp.Or(err, o.judge())
+		if o.trace != g {
+			now := o.trace
+			if now == nil { // a file is due
+				now = newGraph(o.nodes())
+			}
+			s.open, all = g.since(now, s.open)
+			g, all = now, all && o.trace != nil && s.at != looked
+			if !all { // it can have compared other bytes than those of its texts
+				s.still = ""
+			}
+		}
+		switch {
+		case err != nil:
+		case s.at != looked:
+			err = o.see(g, s)
+		case !slices.Equal(o.lone, o.orphans(g)):
+			err = o.publish(g, o.open)
+		}
+		if o.lookErr = err; !all {
+			now := o.x.Clock.Now()
+			o.looked, o.rests = "", now.Add(lookRest*now.Sub(began))
+			o.nudge()
+		}
+	}()
+	return done
+}
+
+// sight is what a look saw: the open looks, and what they rest on as Owner.looked and Owner.still say it.
+type sight struct {
+	open      []Look
+	at, still string
+}
+
+// sight looks at the graph g with the settings in, unless nothing changed since the look that was at looked, with the texts still.
+func (t *checkRun) sight(g *graph, in state.Layers, looked, still string) (s sight, err error) {
+	base, err := settled(t.x, in)
+	if err != nil {
+		return s, err
+	}
+	head, _ := t.x.VCS.Tip("HEAD")
+	revs := base + " " + head
+	s.at = revs
+	if rs := (&past{x: t.x}).runs(); len(rs) > 0 {
+		s.at += " " + rs[0].Time.String()
+	}
+	if s.at == looked {
+		return s, nil
+	}
+	now, _ := json.Marshal(slices.DeleteFunc(slices.Clone(g.nodes), func(n Node) bool { return !n.wants() }))
+	texts, same := revs+" "+hashOf(string(now)), true
+	if still != texts {
+		if s.open, same, err = looks(t, g); err != nil {
+			return s, err
+		}
+	}
+	if same {
+		s.still = texts
+	}
+	return s, nil
+}
+
+// see keeps what a look at g saw. The caller holds o.mu.
+func (o *Owner) see(g *graph, s sight) error {
 	var now []Finding
-	if len(open) > 0 {
-		if now = atLevel(o.layers(), lookFound(open)); len(now) == 0 {
-			open = nil
+	if len(s.open) > 0 {
+		if now = atLevel(o.layers(), lookFound(s.open)); len(now) == 0 {
+			s.open = nil
 		}
 	}
 	fs, err := graphChanges(o.x, []string{lookRule}, now)
@@ -327,22 +495,32 @@ func (o *Owner) look() error {
 		err = keepAll(o.x, ks, false)
 	}
 	if err == nil {
-		err = publishTrace(o.x, g, open, orphans)
+		err = o.publish(g, s.open)
 	}
 	if err == nil {
-		o.open, o.looked = open, at
+		o.open, o.looked, o.still = s.open, s.at, s.still
 	}
 	return err
 }
 
-// orphans gives what lacks a link upwards in the files that the owner follows. The caller holds o.mu and made o.trace.
-func (o *Owner) orphans() []string {
+// publish writes the trace g with the open looks, and notes what lacks a link upwards in it. The caller holds o.mu.
+func (o *Owner) publish(g *graph, open []Look) error {
+	lone := o.orphans(g)
+	err := publishTrace(o.x, g, open, lone)
+	if err == nil {
+		o.lone = lone
+	}
+	return err
+}
+
+// orphans gives what lacks a link upwards in the files that the owner follows, whose graph is g. The caller holds o.mu.
+func (o *Owner) orphans(g *graph) []string {
 	var found []Finding
 	for _, f := range o.files {
 		found = append(found, f.res.Found...)
 	}
 	_, on := level(o.layers(), testRule, "")
-	return orphansOf(o.trace, found, on)
+	return orphansOf(g, found, on)
 }
 
 // orphansOf gives what lacks a link upwards, sorted: each file of a finding of trace.nothing in found, and each test of g
@@ -693,6 +871,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	all, _ := r.Args["all"].(bool)
 	trace, _ := r.Args["trace"].(bool)
 	open, _ := r.Args["looks"].(bool)
+	more, _ := r.Args["more"].(bool)
 	var ps []string
 	list, _ := r.Args["paths"].([]any)
 	for _, v := range list {
@@ -702,7 +881,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	}
 	if kept, _ := r.Args["kept"].(bool); kept { // the run waits for no check
 		o.besides.Lock()
-		o.theirs = append(o.theirs, ps...)
+		o.theirs, o.whole = append(o.theirs, ps...), o.whole || all
 		o.besides.Unlock()
 		o.nudge()
 		return items.Record(RunName, Result{})
@@ -714,8 +893,10 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.after()
-	if err := o.pull(); err != nil { // what changed before the ask counts
-		return nil, err
+	if !more || o.mark == "" { // what changed before the ask counts; for one that goes on, what changed before its first ask
+		if err := o.pull(); err != nil {
+			return nil, err
+		}
 	}
 	defer func() {
 		if len(o.due) > 0 { // the files that the changes alter
@@ -728,7 +909,7 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			if !o.x.Clock.Now().Before(until) {
 				return items.Record(RunName, Result{Due: len(o.due)})
 			}
-			if _, err := o.step(true); err != nil {
+			if err := o.step(); err != nil {
 				return nil, err
 			}
 		}
@@ -741,8 +922,14 @@ func (o *Owner) answer(ask msg.Message) ([]msg.Message, error) {
 			}
 			return items.Record(RunName, Result{Nodes: o.nodes()})
 		}
-		if err := o.look(); err != nil {
+		if !more && o.looking != nil { // it can have read the history before a commit that the ask comes after
+			o.anew = true
+		}
+		switch known, err := o.looks(o.x.Clock.After(allWait), true); {
+		case err != nil:
 			return nil, err
+		case !known: // no file is due, and the looks are: ask again
+			return items.Record(RunName, Result{Due: max(1, len(o.due))})
 		}
 		if open {
 			return items.Record(RunName, Result{Looks: o.open})
@@ -820,12 +1007,26 @@ func asked(x sio.IO, chat string, ps []string, whole bool) (res Result, ok bool)
 	return askOwner(x, chat, args)
 }
 
-// askOwner asks the owner until it checked every file that the answer needs.
+// stillFor is how long a command asks an owner that comes no further. One ask takes allWait, and a batch of files on a slow
+// disk some seconds.
+const stillFor = 20 * time.Second
+
+// askOwner asks the owner until it checked every file that the answer needs. Only the first ask takes in what changed: else
+// an index that follows no file would make each changed file due again at each ask, and on a slow disk there would be no end.
+// ok is false for an owner that comes no further: the caller then checks the files itself.
 func askOwner(x sio.IO, chat string, args map[string]any) (Result, bool) {
+	args = maps.Clone(args)
+	least, at := -1, time.Time{} // the fewest files that were due, and since when
 	for {
 		res, err := items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, args)
 		if err != nil || res.Due == 0 || args["trace"] != nil || args["looks"] != nil {
 			return res, err == nil && res.Due == 0
 		}
+		if now := x.Clock.Now(); least < 0 || res.Due < least {
+			least, at = res.Due, now
+		} else if now.Sub(at) >= stillFor {
+			return Result{}, false
+		}
+		args["more"] = true
 	}
 }

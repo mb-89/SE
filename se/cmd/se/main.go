@@ -52,7 +52,7 @@ func main() {
 		os.Exit(serveHub(env))
 	}
 	if len(os.Args) >= 2 && os.Args[1] == hostCommand { // the module host that the hub starts (MOD1.9.2)
-		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self())))
+		os.Exit(module.MainHost(hostParts(), os.Args[2:], reviveHub(self(), env)))
 	}
 	if isLSP(os.Args[1:]) { // the editor starts it, and it stays as long as the editor
 		os.Exit(serveLSP(env))
@@ -208,7 +208,7 @@ func seHub(env map[string]string, top string, static *hub.Static, mem *files.Mem
 		if hub.Off(env) { // the benchmark's run with the hub off (HUB1.3): route inside this process
 			b, err := hub.OpenSE(nil, clock.Real{}, env, top, c, hub.Options{Static: static})
 			if err == nil { // no daemon: this process runs the daemon's parts of one workspace itself (PS1.5)
-				startSettings(disk(mem, env, top), b, clock.Real{})
+				startSettings(disk(mem, env, top), b, clock.Real{}, top, nil)
 				startSteps(disk(mem, env, top), gitOf(mem, top), b)
 				startVCRead(gitOf(mem, top), mem, env, top, b, vc.NewIDs())
 				for _, a := range answerers() {
@@ -233,14 +233,15 @@ const IdleEnv = "SE_HUB_IDLE"
 
 // daemonParts gives the parts that still run in the daemon's process, each with what keeps gives it.
 func daemonParts(env map[string]string, socket *localdoor.Socket, keeps func(hub.Part) hub.Part) []hub.Part {
-	parts := []hub.Part{sentinel(env), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
+	words := newWords()
+	parts := []hub.Part{sentinel(env, words), stepsPart(env), vcPart(env), log.Part(openCount(env)), itemsPart(env)}
 	for _, a := range answerers() {
 		parts = append(parts, answers(env, a))
 	}
 	x := installed(env)
 	above := &statusbar.Above{Files: x.Files, Path: x.Install + "/" + statusbar.FoldersFile, Door: socket.Port, Same: files.Same,
 		Date: func() string { return install.Date(x) }, On: func() bool { return install.Installed(x) }}
-	parts = append(parts, localDoor(env, socket, above), band(env, socket.Port, above)) // the band names the door that opened
+	parts = append(parts, localDoor(env, socket, above, words), band(env, socket.Port, above)) // the band names the door that opened
 	for i, p := range parts {
 		parts[i] = keeps(p)
 	}
@@ -285,7 +286,7 @@ func serveHub(env map[string]string) int {
 	if hub.HandsOver(err) { // another daemon takes over, with the lock now free
 		next := left.InEnv(os.Environ())
 		if errors.Is(err, hub.ErrStuck) {
-			next, _ = hub.AgainEnv(next, err.Error(), clock.Real{}.Now())
+			next, _ = hub.StuckEnv(next, err, clock.Real{}.Now())
 		}
 		b, _ := json.Marshal(left)
 		m := &nextHub{Real: hub.Real{Dir: hubDir(env), Doors: doors}, start: func() error {
@@ -370,14 +371,22 @@ func (n *nextHub) Spawn() error {
 	return err
 }
 
-// reviveHub starts the hub again after a crash: with only hooks open, nothing else would, and each call would pass with
-// no check. Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
+// reviveHub starts the hub again after a crash (hub.Reviver). Its values are gone (DEC-U73): stand says what it had open, so the new hub opens it and the writers derive
 // their values again. A client that starts one at the same moment is no matter: one hub gets the lock.
-func reviveHub(start string) func(stand []byte) {
+//
+// Nobody answers the hooks while the hub is away: a hub that a command starts meanwhile must find the port of the door free.
+func reviveHub(start string, env map[string]string) func(stand []byte) {
 	return func(stand []byte) {
-		if env, ok := hub.AgainEnv(os.Environ(), "it crashed; its values are derived again", clock.Real{}.Now()); ok {
-			_ = programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil, nil)
+		m, err := hub.ForSE(hubDir(env), env, hubDoors())
+		if err != nil {
+			return
 		}
+		hub.Reviver{Machine: m, Clock: clock.Real{}, Env: os.Environ(),
+			Removed: func() bool { return m.Program() == "" && m.Gone() },
+			Away:    func() func() { return func() {} }, Yield: func() {}, Starting: m.Starting,
+			Start: func(env []string, _ bool) error {
+				return programs.Process{}.Successor(start, []string{"hub"}, env, stand, nil, nil)
+			}}.Run(stand)
 	}
 }
 

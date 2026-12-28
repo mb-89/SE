@@ -12,6 +12,8 @@ import (
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
+	"se/internal/sedoc"
 )
 
 const (
@@ -121,19 +123,12 @@ func parseRaid(x sio.IO, args []string) (entry, cli.Answer) {
 	if e[2] == "" {
 		return refuse("the entry has no text")
 	}
-	for _, c := range []int{3, 4} {
-		if n, err := strconv.Atoi(e[c]); e[c] != "" && (err != nil || n < 1 || n > 5) {
-			return refuse(columns()[c] + " " + e[c] + " is not 1 to 5")
-		}
+	form, err := raidForm()
+	if err != nil {
+		return e, cli.Fail(errid.DocTemplate, "cannot read the template of a RAID entry ("+err.Error()+")", "RUNME setup repair")
 	}
-	if e[1] == "risk" {
-		switch {
-		case e[3] == "" || e[4] == "":
-			return refuse("a risk needs its probability and impact (--p, --i)")
-		case e.impact() >= highImpact && e[5] == "":
-			return e, cli.Refuse(errid.LearnRaidEntry, fmt.Sprintf("a risk with impact %d or more needs a tripwire", highImpact),
-				`add --tripwire "<the sign that it comes true>"`)
-		}
+	if wrong := form.Check(e.instance(""), sedoc.Complete); len(wrong) > 0 {
+		return e, refusedRaid(e, wrong)
 	}
 	if e[7] == "" {
 		e[7] = source(x)
@@ -149,20 +144,66 @@ func source(x sio.IO) string {
 	return x.Harness.Caller(x.Env).Said()
 }
 
+// uncoded gives the lines with an empty one for each of a block of code: what stands there is quoted, and no entry. open is the line, from 1,
+// of a block that never ends; 0: none.
+func uncoded(lines []string) (out []string, open int) {
+	out = slices.Clone(lines)
+	var fence keep.Fence
+	for i, l := range lines {
+		if fence.In(l) {
+			out[i] = ""
+		}
+	}
+	return out, fence.Open()
+}
+
 // insertRow puts the row after the last line of the table, so a list of closed entries below it stays below.
 func insertRow(b []byte, row string) []byte {
 	lines := strings.SplitAfter(string(b), "\n")
 	at := len(lines)
+	read, _ := uncoded(lines)
 	for i := len(lines) - 1; i >= 0; i-- {
-		if n := len(cellsOf(lines[i])); n == len(entry{}) || n == len(entry{})-1 {
+		if n := len(cellsOf(read[i])); n == len(entry{}) || n == len(entry{})-1 {
 			at = i + 1
 			break
 		}
 	}
-	if at == len(lines) && !strings.HasSuffix(string(b), "\n") {
-		row = "\n" + row
+	return insert(lines, at, row)
+}
+
+// insert puts the line l before lines[at] and changes nothing else: l has the line end of the file, and a file with none at
+// its end keeps none.
+func insert(lines []string, at int, l string) []byte {
+	eol := keep.EOL(strings.Join(lines, ""))
+	if at > 0 && !strings.HasSuffix(lines[at-1], "\n") { // behind the last line
+		l = eol + strings.ReplaceAll(l, "\n", eol)
+	} else {
+		l = strings.ReplaceAll(l, "\n", eol) + eol
 	}
-	return []byte(strings.Join(lines[:at], "") + row + "\n" + strings.Join(lines[at:], ""))
+	return []byte(strings.Join(lines[:at], "") + l + strings.Join(lines[at:], ""))
+}
+
+// insertClosed puts the line of a closed entry behind the last one of the list of closed entries, which is made at the end
+// of the file when there is none.
+func insertClosed(b []byte, l string) []byte {
+	lines := strings.SplitAfter(string(b), "\n")
+	read, _ := uncoded(lines)
+	at := slices.IndexFunc(read, func(l string) bool { return strings.TrimSpace(l) == closedHead })
+	if at < 0 {
+		for at = len(lines); at > 0 && strings.TrimSpace(lines[at-1]) == ""; at-- {
+		}
+		return insert(lines, at, "\n"+closedHead+"\n\n"+l)
+	}
+	last := -1
+	for i := at + 1; i < len(lines) && !strings.HasPrefix(read[i], "## "); i++ {
+		if strings.HasPrefix(read[i], "- ") || last >= 0 && strings.HasPrefix(read[i], "  ") { // an entry, or its next line
+			last = i
+		}
+	}
+	if last < 0 {
+		return insert(lines, at+1, "\n"+l)
+	}
+	return insert(lines, last+1, l)
 }
 
 // closeRaid is `se raid close <id> --reason "<why>"` (C09 error 2): the entry is closed, with the date, the caller
@@ -193,12 +234,7 @@ func closeRaid(x sio.IO, args []string) cli.Answer {
 			refusal = cli.Refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
 			return nil, nil
 		}
-		s := strings.TrimRight(string(old), "\n") + "\n"
-		if !slices.Contains(strings.Split(s, "\n"), closedHead) {
-			s += "\n" + closedHead + "\n\n"
-		}
-		line := fmt.Sprintf("- %s closed %s by %s: %s\n", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)
-		return []byte(s + line), nil
+		return insertClosed(old, fmt.Sprintf("- %s closed %s by %s: %s", id, x.Clock.Now().UTC().Format(time.DateOnly), source(x), why)), nil
 	})
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(id, cause, remedy)
@@ -229,7 +265,7 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	}
 	lines := strings.Split(string(b), "\n")
 	format := ""
-	if strings.TrimSpace(lines[0]) == "---" {
+	if strings.TrimSpace(strings.TrimPrefix(lines[0], keep.BOM)) == "---" {
 		for _, l := range lines[1:] {
 			if strings.TrimSpace(l) == "---" {
 				break
@@ -242,11 +278,15 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 	if err := api.Format(raidPath, format, raidFormat); err != nil {
 		return nil, nil, err
 	}
+	read, open := uncoded(lines)
+	if open > 0 { // it would hide each entry below it
+		return nil, nil, fmt.Errorf("the block of code that begins at line %d has no end: %s", open, strings.TrimSpace(lines[open-1]))
+	}
 	var rows []entry
 	closed, inClosed := map[string]bool{}, false
-	for _, l := range lines {
+	for _, l := range read {
 		if strings.HasPrefix(l, "## ") {
-			inClosed = strings.TrimSpace(l) == closedHead
+			inClosed = isClosedHead(l)
 		}
 		if f := strings.Fields(l); inClosed && len(f) > 2 && f[0] == "-" && f[2] == "closed" {
 			closed[f[1]] = true
@@ -261,6 +301,11 @@ func readRaid(b []byte) ([]entry, map[string]bool, error) {
 		rows = append(rows, entry(cells))
 	}
 	return rows, closed, nil
+}
+
+// isClosedHead says whether the line l heads the list of the closed entries.
+func isClosedHead(l string) bool {
+	return strings.HasPrefix(l, "## ") && strings.TrimSpace(l) == closedHead
 }
 
 // loadRaid reads the register from f; no register: no rows.

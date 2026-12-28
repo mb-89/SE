@@ -48,6 +48,9 @@ When the person gives you a problem or tells you to do something, in an SE proje
   has a page per document at most.
 - A change to a project whose steps are all green starts at the first step it touches, mostly the need. Change that
   output, then end the steps it makes out of date. A step whose output still holds: `se step done <step> --reason "<why>"`.
+- A gate passes only by the person's own yes. When `se <gate>` gives you a text for the chat, send it word for word as the end of your
+  message, and run `se <gate>` again after their answer: SE finds their yes in the chat itself. Never write that yes for them, and never
+  say that they gave it. Go on with the next chapter meanwhile: SE marks that work "on a provisional gate".
 - In an empty folder, a task is the wish for a new project. The answer to your round of questions is the yes to
   `se new <name>`, which makes it in this folder.
 
@@ -57,6 +60,9 @@ In a project that se-flow manages (`.flow/flow.html` stands at its top):
 - Did the session start in a folder above the checkouts? Then it has no server `flow`, and the session start names the
   command that does the same.
 - Are you a worker or an integrator of the flow already? Then stay in that role, and follow its steps.
+- A line such as `forward to #12: work on F12` in the bless of a gate is the person's word to take F12 out of the backlog. The agent of
+  issue 12 does it, on the branch of that issue: it takes the lines `state: backlogged` and `reason:` out of the file of F12. When the
+  person says it in the chat, make an issue for it. Take nothing out of the backlog without such a word.
 - What SE itself finds, such as a conflict or a broken state, still counts: name it, and act on its remedy.
 
 In a repository with work in it that is not SE's (the session start says `mode: foreign project`):

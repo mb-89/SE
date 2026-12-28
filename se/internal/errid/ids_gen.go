@@ -93,6 +93,8 @@ const (
 	CliNotBuilt known = "cli-008"
 	// CliPlace: The command exists, but not in this place. Some commands work only in the shell, some only in the chat.
 	CliPlace known = "cli-007"
+	// CliProjectWhich: You are in a folder above several projects, and the command is for one of them. SE does not know which.
+	CliProjectWhich known = "cli-017"
 	// CliTerminal: Only a person may do this, and SE can ask you for your yes only in a terminal.
 	CliTerminal known = "cli-009"
 	// CliUsage: SE does not understand the words after the command.
@@ -445,8 +447,6 @@ const (
 	NotesNoProject known = "lrn-004"
 	// NotesNoSession: A note belongs to the session in which you write it, and this one comes from no session.
 	NotesNoSession known = "lrn-003"
-	// NotesNoTarget: SE collects notes for a gate or for a retro, and the request names neither.
-	NotesNoTarget known = "lrn-006"
 	// NotesNoText: The note is empty.
 	NotesNoText known = "lrn-002"
 	// NotesNotFound: SE keeps no note with this number on this machine. It may be deleted.
@@ -459,12 +459,8 @@ const (
 	NotesPersonOnly known = "lrn-007"
 	// NotesReportForm: SE cannot read the report on the notes, because its form was changed.
 	NotesReportForm known = "lrn-009"
-	// NotesReportIncomplete: The report on the notes still has empty fields.
-	NotesReportIncomplete known = "lrn-010"
 	// NotesReportIssue: The report names an issue that SE could not read.
 	NotesReportIssue known = "lrn-011"
-	// NotesReportUnreadable: SE cannot open the report that it drafted from the notes.
-	NotesReportUnreadable known = "lrn-008"
 	// NotesTaken: Another note has the same number already. SE keeps the first one.
 	NotesTaken known = "log-003"
 	// NotesWrite: SE cannot store or read the notes on this machine.
@@ -589,6 +585,10 @@ const (
 	SeFailed known = "chk-041"
 	// SeUnexpected: SE met an error that no part of it names.
 	SeUnexpected known = "cli-001"
+	// SettingsAsk: An agent wants to change a setting for you, and SE asks you first. Nothing is changed yet.
+	SettingsAsk known = "cfg-056"
+	// SettingsChanged: A settings file changed while a command of the agent ran. It can be your own change, so SE leaves it. The finding goes when the change is committed or taken back.
+	SettingsChanged known = "cfg-053"
 	// SettingsComponentConflict: Two parts of the project ask for versions of one component that do not fit together.
 	SettingsComponentConflict known = "cfg-026"
 	// SettingsComponentCopy: The folder that you named as your copy of a component is not a copy that SE can use.
@@ -649,10 +649,14 @@ const (
 	SettingsParamNoDefault known = "cfg-016"
 	// SettingsParamSchema: A module declares a setting whose rule for its values SE cannot read.
 	SettingsParamSchema known = "cfg-015"
-	// SettingsPersonOnly: Only the person changes settings, never the agent.
+	// SettingsPersonOnly: This setting opens a way into the outside world, so only the person makes it weaker. An agent does it for them after they typed yes to the question of SE for exactly this change.
 	SettingsPersonOnly known = "cfg-006"
 	// SettingsQuery: SE cannot read what you asked for. It takes a key, a key with *, or a filter.
 	SettingsQuery known = "cfg-007"
+	// SettingsRecord: Each change of a setting is written down with who made it, so that you can take it back. SE cannot write that record now, so it changes nothing.
+	SettingsRecord known = "cfg-054"
+	// SettingsUndo: SE has no change of a setting to take back with this command.
+	SettingsUndo known = "cfg-055"
 	// SettingsValue: The setting does not take this value, so it has no effect.
 	SettingsValue known = "cfg-014"
 	// SetupBroken: SE's hooks and installed files must be in force, or its checks do not run.
@@ -703,6 +707,8 @@ const (
 	StepOutputSays known = "prc-001"
 	// StepOutputTemplate: Each output of a step has the step's template, so that SE can check it.
 	StepOutputTemplate known = "prc-007"
+	// StoredEntry: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+	StoredEntry known = "chk-104"
 	// SystemUntested: The tests of SE ran on certain systems only. On another one, or another version of one, SE says so once in each project, and work goes on. A release does not wait for it.
 	SystemUntested known = "chk-103"
 	// TemplatesFrozenEdited: The folder .se/frozen keeps the template versions of started items as they were. SE does not use a folder whose files changed.
@@ -848,6 +854,9 @@ const (
 // No entry gets one of these IDs, for one had it before:
 // gone chk-045
 // gone chk-046
+// gone lrn-006
+// gone lrn-008
+// gone lrn-010
 
 // Rules gives each entry of the register whose level the person sets, by ID.
 func Rules() []Entry {
@@ -864,6 +873,7 @@ func Rules() []Entry {
 		{ID: SettingsFileField, Name: "settings.file.field", Level: "warning"},
 		{ID: SettingsLocalKey, Name: "settings.local.key", Level: "warning"},
 		{ID: SettingsLevelFixed, Name: "settings.level.fixed", Level: "warning"},
+		{ID: SettingsChanged, Name: "settings.changed", Level: "warning", Expects: "only you change the settings"},
 		{ID: RequirementExample, Name: "requirement.example", Level: "warning", Expects: "each requirement has an example: an input and the output you expect", Was: "no-example"},
 		{ID: LinksMissing, Name: "links.missing", Level: "error"},
 		{ID: TestAffected, Name: "test.affected", Level: "error", Expects: "each test that a change reaches passes on its inputs now", Was: "tst-004"},
@@ -911,6 +921,7 @@ func Rules() []Entry {
 		{ID: TestLink, Name: "test.link", Level: "error", Expects: "no test makes a link"},
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: SystemUntested, Name: "system.untested", Level: "warning", Expects: "the release of SE was tested on this system"},
+		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
@@ -1019,6 +1030,9 @@ func Errors() []Entry {
 		{ID: StateNewTaken, Name: "state.new.taken", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewWho, Name: "state.new.who", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: StateNewMark, Name: "state.new.mark", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: SettingsRecord, Name: "settings.record", Level: "error", Fixed: "nothing was written, so there is nothing to go on with"},
+		{ID: SettingsUndo, Name: "settings.undo", Level: "error", Fixed: "what the command needs is not there"},
+		{ID: SettingsAsk, Name: "settings.ask", Level: "error", Fixed: "only the person decides this"},
 		{ID: ProseParagraph, Name: "prose.paragraph", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseGuess, Name: "prose.guess", Level: "warning", Fixed: "no program checks this rule yet"},
 		{ID: ProseEnumeration, Name: "prose.enumeration", Level: "warning", Fixed: "no program checks this rule yet"},
@@ -1089,6 +1103,7 @@ func Errors() []Entry {
 		{ID: AppReleasePlace, Name: "app.release.place", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseAgent, Name: "app.showcase.agent", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: AppShowcaseFolder, Name: "app.showcase.folder", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
+		{ID: CliProjectWhich, Name: "cli.project.which", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: DocRefused, Name: "doc.refused", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplate, Name: "doc.template", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: DocTemplateConflict, Name: "doc.template.conflict", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
@@ -1222,11 +1237,8 @@ func Errors() []Entry {
 		{ID: NotesNoSession, Name: "notes.no-session", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesNoProject, Name: "notes.no-project", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: NotesNoId, Name: "notes.no-id", Level: "error", Fixed: "the request lacks what SE needs to do it"},
-		{ID: NotesNoTarget, Name: "notes.no-target", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesPersonOnly, Name: "notes.person-only", Level: "error", Fixed: "only the person decides this"},
-		{ID: NotesReportUnreadable, Name: "notes.report.unreadable", Level: "error", Fixed: "SE cannot read what it needs"},
 		{ID: NotesReportForm, Name: "notes.report.form", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
-		{ID: NotesReportIncomplete, Name: "notes.report.incomplete", Level: "error", Fixed: "the request lacks what SE needs to do it"},
 		{ID: NotesReportIssue, Name: "notes.report.issue", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnBenchFailed, Name: "learn.bench.failed", Level: "error", Fixed: "the command stopped here, and nothing after it ran"},
 		{ID: LearnRaidEntry, Name: "learn.raid.entry", Level: "error", Fixed: "the request lacks what SE needs to do it"},

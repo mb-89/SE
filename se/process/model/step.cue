@@ -75,6 +75,9 @@ package model
 	with:    #params
 }
 
+// The Passes-when list of each chapter, keyed by its number: what its gate asks for. It stands beside the steps of the chapter.
+passes: [=~"^[0-9]+$"]: [string & !="", ...string & !=""]
+
 // The uses, keyed by the use's id.
 uses: [string]: #StepDef
 
