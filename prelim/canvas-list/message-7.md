@@ -4,6 +4,11 @@ What the person sees: steps 7.1 to 7.4 say what your canvas says. A package goes
 
 What went out: one design, one build and one check for the whole project at once, and the check of each requirement at the end of 7.3, which your canvas has in chapter 8.
 
+Words of your canvas that say something else now, because a package's tests are only named before your yes and written in the build:
+- 7.1 gives "Its tests, named". Your canvas: "Its tests, red"
+- 7.2: the worker writes the package's tests first, then the code, and changes no test that stands in the plan or in what you said yes to. Your canvas: "It changes no test and no contract"
+- 6.5: a worker names these tests in the design input and writes them in the build. Your canvas: writes them in the design input
+
 Theme The way through the chapters: CANVAS7
 
 Provisional decisions:
