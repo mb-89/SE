@@ -73,7 +73,7 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			case s.None && isNone(besideLines(body, h.Lines)):
 			case s.Short && !tells(body), !s.Short && !says(body), squeeze(body) == squeeze(s.Says):
 				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
-			case twice:
+			case twice && len(words(body)) > shortSay:
 				out = append(out, fmt.Sprintf("%s says the same below %q as below %q: %s", h.In, s.Name, first, s.Says))
 			default:
 				seen[squeeze(body)] = s.Name
@@ -1010,6 +1010,10 @@ func FilesBelow(f sio.Files, p string) []string {
 	}
 	return out
 }
+
+// shortSay is how many words a true answer may have that stands below two headings, such as "Nothing changed, there is one part." A longer one is a
+// copied block, which shows that nobody answered the second heading.
+const shortSay = 12
 
 // besideLines gives the text below a heading without the lines that the hold asks for by name: each can stand below any heading.
 func besideLines(body string, lines []msg.Named) string {
