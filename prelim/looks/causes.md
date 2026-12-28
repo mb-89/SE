@@ -2,6 +2,8 @@
 
 **Bottom line: SE does something else than your text of 21 December in 23 ways. You decide on these 23, not on 189 places.** At 119 of the 189 places only the wording changed. The other 70 are below, by cause. The numbers are those of [list.md](list.md).
 
+The answers q5 to q38 are yours of 24 December, as a summary (prelim/decisions-2026-12-24.md at ce8de001c).
+
 For each one the question is the same: does your text hold, or does what SE does today hold?
 
 **Settled since this list was made:** you said on 28 December that a gate is one issue and a choke point, and no mechanism of its own. So 1, 2 and 3 go out of SE with the simple gate, and your text holds there. 15 changes with it: the issue of the gate lists each thing that you put off, with its reason. The number of a point stays the same.
@@ -15,16 +17,16 @@ For each one the question is the same: does your text hold, or does what SE does
 5. **In this project, work goes into the main branch by a job on GitHub, and nothing tests the joined result before a release.** Since 22 December (be6517f8f); the last test there went on 27 December (253f7fed8, which names your word against tests on GitHub). Your text: the worker's own SE joins, tests the result and pushes it, with no GitHub job and no integrator (C1.b, C13, DEC11, DEC15, DEC26). Places 83, 84, 85, 86, 148, 152.
 6. **SE checks its own installed parts only when a session starts.** No sentence asks for so little; since when is not known. Your text: also before each push, merge and release (F10.b). Place 49.
 7. **A release takes over your working folder until it ends.** No sentence asks for it; since when is not known. A version in the background is built, and nothing starts it. Your text: in the background while work goes on (F15). Place 111.
-8. **An open error also stops the push of your own branch, not only of the main one.** An agent's choice, since 28 December (14245fe69). Your text: only the shared branch is guarded (F26). Place 41.
+8. **An open error also stops the push of your own branch, not only of the main one.** An agent's choice, since 28 December (14245fe69). Your text: only the shared branch is guarded (F26). Place 41. You answered on 24 December: an error stops a push (q10), and also your own (q5). That speaks for what SE does.
 9. **An agent may push its own branch with plain Git.** An agent's rule, since 22 December (9dd39d119). Your text: SE refuses each such push of an agent and names its own command (F26.e). Place 42.
 10. **SE keeps a small file with the counts and the current step, for the status bar.** The sentence that allows it came on 23 December (1d87bca82). Your text: SE never stores the state on disk (F4.f). Places 73, 122, 150.
 11. **SE writes its log, notes and index into a folder of your user, and an agent may write into temporary folders and other projects.** The sentence for SE's own folders came on 23 December (1d87bca82); none names the agent's. Your text: nothing outside SE's installation and the project (Q3.a). Places 7, 17, 40, 130.
 12. **On a system where SE was never tested, the start says nothing; the warning is only counted in the status bar.** An agent's choice, since 28 December (3df2ad670). Your text: SE warns at the start and names the system (F1.d). Place 119.
 13. **The tool for calls ends by itself after 5 seconds of a loud echo.** An agent's choice, since 27 December (c86ba36e5). Your text: you start it and you stop it; it names no other end (F60). Places 143, 170, 188, 189.
 14. **An agent can leave a note open at the end of a chapter, for the next look back.** An agent's rule, since 28 December (ede552455). Your text: each note gets one of four answers before the chapter closes, and this is none of them (F54.c, F61.g). Places 95, 96.
-15. **A plain yes to a chapter leaves everything you put off where it is.** An agent changed the story on 24 December (3be78ce14). The older story: your yes is refused until each such thing has an answer (Story 12). Place 2.
-16. **A late idea gets a review at each chapter that it touches.** An agent changed the story on 24 December (c92611d95). The older story: this is parked. Your requirement asks for it, so the story may simply have been behind (Story 3.2, F37.e). Place 1.
-17. **The part of SE that opens a request on GitHub writes a line that closes the issue.** In Git since 22 December (0b4e67880); no program uses that part today. Your text: no such line, for only SE closes an issue (C1.b, IF6.b). Place 32.
+15. **A plain yes to a chapter leaves everything you put off where it is.** An agent changed the story on 24 December (3be78ce14). The older story: your yes is refused until each such thing has an answer (Story 12). Place 2. You answered on 24 December: the gate confirms that the backlog is as you want it (q28).
+16. **A late idea gets a review at each chapter that it touches.** An agent changed the story on 24 December (c92611d95). The older story: this is parked. Your requirement asks for it, so the story may simply have been behind (Story 3.2, F37.e). Place 1. On 24 December you said yes in general to the changed stories (q36); whether you meant this line is not written down.
+17. **The part of SE that opens a request on GitHub writes a line that closes the issue.** In Git since 22 December (0b4e67880); no program uses that part today. Your text: no such line, for only SE closes an issue (C1.b, IF6.b). Place 32. You answered on 24 December: the code of SE that wrote issues on GitHub stays out (q38). So this part can go.
 
 ## SE follows a word of yours that is on record (30 places)
 
