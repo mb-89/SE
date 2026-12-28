@@ -7,6 +7,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"se/internal/keep"
 	processfiles "se/process"
 )
 
@@ -23,12 +24,12 @@ func MethodEntries() []Entry {
 			if err != nil {
 				continue
 			}
-			head, text, ok := strings.Cut(strings.TrimPrefix(strings.ReplaceAll(string(b), "\r\n", "\n"), "---\n"), "\n---\n")
+			front, ok := keep.Cut(b)
 			var h struct{ Name, Description string }
-			if !ok || yaml.Unmarshal([]byte(head), &h) != nil || h.Name == "" {
+			if !ok || yaml.Unmarshal([]byte(front.Head), &h) != nil || h.Name == "" {
 				continue
 			}
-			out = append(out, Entry{Topic: h.Name, Kind: "method", Purpose: h.Description, Text: processfiles.Called(strings.TrimSpace(text), "")})
+			out = append(out, Entry{Topic: h.Name, Kind: "method", Purpose: h.Description, Text: processfiles.Called(strings.TrimSpace(keep.LF(front.Body)), "")})
 		}
 	}
 	add(processfiles.Guidance, methodsDir)
