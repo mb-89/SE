@@ -196,11 +196,14 @@ Bottom line: four duties become sentinel rules, two go to the bridgehead, and `a
 - and an `se` with a variable that holds a space, `se note $X`, got no chat ID, so it counted as yours.
 
 All four are repaired, with tests that were red before (`TestALineHidesNoCommand`, `TestTheChatIDStandsBesideAVariable`). So are three forms that the old guard missed too: a backslash at the end of a line, `<( … )`, and a command in a calculation.
-@@READER2@@
+
+It looked a second time, at the repairs. One of them had refused a plain line, `if (( $(ls | wc -l) > 5 ))`; it passes again. And `for ((…)) do x` with no `;` hid x; it is read now.
 
 **What was checked.**
 
-@@RUNS@@
+- By impact, in 12 parts: 2450 of 2543 tests chosen, 2214 passed, 235 not run, 1 failed. That one, `TestSettingsRefusalShowsItsID`, met a machine under load: a command took over a second and said so, and the test wants no such line.
+- After the last repair the parts that read a line again: 644 chosen, 574 passed, none failed, 70 not run. The test above is among those that passed.
+- With a real daemon and a recorded agent: 180 chosen, 172 passed, none failed, 8 not run (five are paid).
 - Red first: `TestNoPreSh` with `pre.sh` put back, once as a file of the release and once as a hook; each line of the new tests of the reader.
 - Not run: Windows, a session with a model, the JavaScript tests.
 
@@ -218,7 +221,7 @@ All four are repaired, with tests that were red before (`TestALineHidesNoCommand
 - G10, G11: gone; the retro read the lines of G11 still, and no longer does.
 
 - T1 `TestTargetsPorted`: `TestRead` in `se/internal/process/guards/line`.
-- T2 to T5: the cases of the table above; the new one of T3 is `tar -xzf a.tgz -C /etc`.
+- T2 to T5: the cases of the list above; the new one of T3 is `tar -xzf a.tgz -C /etc`.
 - T6, T7, T8: `TestForeignProjectPasses`, `TestChatIDAdded`, `TestNoPreSh` (new).
 - T9: F29.v and F29.vb in `se/tests/cases/RF.json`, Q5.vb in `se/tests/cases/RQ.json`, on the hook route.
 - R1: `TestRealOneGuardForEachToolCall` (new).
@@ -246,7 +249,7 @@ None.
 - "in a foreign project ... SE's guard does nothing": but for a write from there into a project that uses SE, which that project's own rules judge (#2943).
 - "nothing reads them since the retro counts refusals and warnings": the retro had a section on the lines of G11 still. It is taken out with its line in the test.
 - "`se cfg set guard.git.no-verify warn` then really lets the push through": so it does.
-- The names T1 to T5 are of no test; the table above has the names there are.
+- The names T1 to T5 are of no test; the list above has the names there are.
 
 ### Open points
 
@@ -265,6 +268,8 @@ None.
 - Found beside it and not mended:
   - The report of the retro always says that you overrode a rule 0 times. It counts lines "guard.… off:" in the log, which nobody writes any more. The guard writes such a case into the log of the session.
   - The rules see the environment of the daemon and not that of the session. A path in a variable that only the session has is not judged.
+  - A loop's variable that gets another value, `for f in a b; do f=/etc/$f; cat $f; f=out; echo x > $f; done`, is judged by all its values, so this line is refused. Two rarer forms are still not read: a copy of the variable (`G=$F`), and a value made of another variable that changes later.
+  - In PowerShell `$((git push -f))` is a command, and the reader takes it for a calculation.
   - A few valid lines are refused, because the reader cannot read them: `echo $'it\'s'`, and a here-document whose end word holds a space. `cp se.yaml "$BK/.."` is taken for a write of `se.yaml`.
 - The flow tool takes this hand-in only after a claim: from input-blessed there is no push. The claim makes the branch `work/PS3.8`, and the work must stand on it.
 
