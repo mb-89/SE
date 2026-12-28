@@ -241,6 +241,9 @@ func (st Status) Lines() []string {
 	if st.Local != "" {
 		lines = append(lines, st.Local)
 	}
+	if p := wstate.PersonLine(st.HandIn, nextID(st)); p != "" && !st.Flow {
+		lines = append(lines, p)
+	}
 	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for
 		if w := st.Waits[s.ID]; st.Flow && s.Gate && w != "" {
 			lines = append(lines, s.ID+": "+w)
@@ -255,6 +258,14 @@ func (st Status) Lines() []string {
 		lines = append(lines, fmt.Sprintf("%s changed after its last checkpoint: %s", id, strings.Join(st.Changed[id], ", ")))
 	}
 	return lines
+}
+
+// nextID gives the ID of the next step, "" for none.
+func nextID(st Status) string {
+	if st.Next == nil {
+		return ""
+	}
+	return st.Next.ID
 }
 
 // ranges joins the steps ids; a run of two or more steps next to each other in the model, in one chapter (the id

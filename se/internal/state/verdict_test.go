@@ -103,6 +103,28 @@ func TestALineInTheReportPassesNoGate(t *testing.T) {
 	}
 }
 
+// serves: F61.d, F7.a
+// A gate that waits for the person holds up no work but what reads from it: the next step is that of the chapter after it, and the
+// answers name the gate beside it.
+func TestTheWorkGoesOnWhileAGateWaits(t *testing.T) {
+	x, tree, g := chapter(t, "Verdict: passed, by the reviewer")
+	free := strings.Replace(gated, `"2.1": #Step & {inputs: ["gate-1"]`, `"2.1": #Step & {inputs: ["1.1"]`, 1)
+	if err := tree.Seed(fivesteps.Path, []byte(free)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	stands(t, x, "a chapter that reads from no gate", wstate.GateOpen, "2.1", "")
+	const line = "for the person: gate-1 waits for their bless; se gate-1 says how, and the work goes on"
+	if st, _ := ReadStatus(x); !slices.Contains(st.Lines(), line) {
+		t.Errorf("se state: %q", st.Lines())
+	}
+	if a := end(t, x, tree, "2.1", "ch2/a/a.md", "the second chapter"); !strings.Contains(a.Result, "next: gate-1: waits for the bless of the person") || strings.Contains(a.Result, line) {
+		t.Errorf("only the gate is left: %q", a.Result)
+	}
+}
+
 // serves: F61.a
 // The person sees only what the preparation handed over: a change of the chapter after the report brings the preparation first,
 // and a bless on the older report counts no more.

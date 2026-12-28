@@ -88,7 +88,7 @@ type States struct {
 	Blessed   map[string]Bless  // the bless that counts for each gate
 	HandIn    []string          // the gates whose report is ready for the person
 	Gate      map[string]string // the state of each gate: GateNotReady, GateOpen or GatePassed
-	Next      string            // the earliest out-of-date step; "": the work is done
+	Next      string            // the earliest out-of-date step that an agent can go on with, else a gate that waits for the person; "": the work is done
 	Strange   []string          // SE-Step trailers that name no step of the model, in the order of the log
 }
 
@@ -280,9 +280,6 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 			if !s.Repeatable {
 				st.OutOfDate = append(st.OutOfDate, s.ID)
 				st.Of[s.ID] = OutOfDate
-				if st.Next == "" {
-					st.Next = s.ID
-				}
 			}
 		case slices.ContainsFunc(s.Inputs, func(in string) bool { return !green[in] && !repeatable(steps, in) }):
 			if !s.Repeatable {
@@ -306,7 +303,33 @@ func (st *States) derive(steps []Step, f sio.Files, done map[string]bool) error 
 			}
 		}
 	}
+	// A gate that waits for the person holds up only what reads from it, and no step of the shipped process does: the agent goes on.
+	held := map[string]bool{}
+	for _, s := range steps {
+		held[s.ID] = slices.Contains(st.HandIn, s.ID) || slices.ContainsFunc(s.Inputs, func(in string) bool { return held[in] })
+	}
+	if i := slices.IndexFunc(st.OutOfDate, func(id string) bool { return !held[id] }); i >= 0 {
+		st.Next = st.OutOfDate[i]
+	} else if len(st.OutOfDate) > 0 {
+		st.Next = st.OutOfDate[0]
+	}
 	return nil
+}
+
+// Person gives the line that names the gates that wait for the bless of the person while the work goes on, and "" for none. next
+// is the step that comes next: a gate there says it itself.
+func (st States) Person(next string) string { return PersonLine(st.HandIn, next) }
+
+// PersonLine is Person for the gates handIn.
+func PersonLine(handIn []string, next string) string {
+	ids := slices.DeleteFunc(slices.Clone(handIn), func(id string) bool { return id == next })
+	switch len(ids) {
+	case 0:
+		return ""
+	case 1:
+		return "for the person: " + ids[0] + " waits for their bless; se " + ids[0] + " says how, and the work goes on"
+	}
+	return "for the person: " + strings.Join(ids, ", ") + " wait for their bless; se " + ids[0] + " says how, and the work goes on"
 }
 
 // The states of a gate (PS5.1).
