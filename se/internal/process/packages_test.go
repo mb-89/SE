@@ -169,5 +169,8 @@ func TestTheTestsOfThePlanAreGreenAtTheEnd(t *testing.T) {
 		if err != nil || command != c.want || c.want != "" && want != "pass" {
 			t.Errorf("%s: %q %q (%v), want %q to pass", name, want, command, err, c.want)
 		}
+		if in := map[string]string{"make all": "ch6/package-verification/", "make few": "ch7/gate-prep/"}[c.want]; in != "" && state.CommandFile(holds, f) != in {
+			t.Errorf("%s: the command stands in %q, want %q", name, state.CommandFile(holds, f), in)
+		}
 	}
 }

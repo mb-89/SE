@@ -215,7 +215,7 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	case err != nil:
 		return refuse("the test command cannot be read ("+err.Error()+")", "check the file that names it")
 	case command == "":
-		return refuse("no test command is written down", `write the line "Test command: ..." in `+commandFile(step))
+		return refuse("no test command is written down", `write the line "Test command: ..." in `+wstate.CommandFile(step.Holds, x.Files))
 	}
 	r, err := x.Programs.Run("sh", []string{"-c", command}, "")
 	if err != nil {
@@ -225,9 +225,9 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
 	switch {
 	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
-		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+commandFile(step))
+		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
 	case r.Exit != 0 && wrongCall.MatchString(out) && !someTests.MatchString(out):
-		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+commandFile(step))
+		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
 	case noTests.MatchString(out) && !someTests.MatchString(out):
 		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
 	case want == "pass" && r.Exit != 0:
@@ -274,16 +274,6 @@ var (
 	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
 	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
 )
-
-// commandFile gives the file that names the test command of a step.
-func commandFile(step Step) string {
-	for _, h := range step.Holds {
-		if h.Tests != "" {
-			return h.Command
-		}
-	}
-	return ""
-}
 
 func lastLines(s string, n int) string {
 	ls := strings.Split(s, "\n")

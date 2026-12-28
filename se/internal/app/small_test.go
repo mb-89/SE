@@ -697,6 +697,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 				t.Errorf("se %s: %q; want %q", s.ID, out, want)
 			}
 		}
+		if s.ID == "7.5" {
+			if _, out, _ := run(x, "", s.ID); !strings.Contains(out, "se 7.5 runs the test command of ch6/package-verification/, not the one here") {
+				t.Errorf("se 7.5 does not say which command it runs: %q", out)
+			}
+		}
 		exit := 0
 		for n, h := range s.Holds { // a folder can hold the answers to several
 			head, _ := x.VCS.Head("")
@@ -708,6 +713,16 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			if h.Tests == "fail" {
 				exit = 1
 			}
+		}
+		if s.ID == "7.5" { // the tests of chapter 6 are still red: chapter 7 does not end, whatever the line here says
+			text, _ := x.Files.Read("ch7/gate-prep/out.md")
+			if err := tree.Seed("ch7/gate-prep/out.md", []byte(strings.NewReplacer("Test command: `make test`", "Test command: none", "Left out: `make test`", "Left out: none").Replace(string(text)))); err != nil {
+				t.Fatal(err)
+			}
+			p.Teach("sh -c make test", sio.Result{Exit: 1, Stdout: "FAILED tests/out_test.py::test_all\n1 failed, 1 passed"})
+			refuses(t, x, "", s.ID, "nothing committed: the tests fail: make test")
+			p.Teach("sh -c make test", sio.Result{Exit: 127, Stderr: "sh: make: not found"})
+			refuses(t, x, "", s.ID, "repair the command in ch6/package-verification/")
 		}
 		p.Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
 		says := ""

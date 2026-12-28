@@ -36,8 +36,8 @@ uses: {
 			]
 			inputs: [
 				"Each story row (\"You do, {project} does\")",
-				"The learning path and the conventions",
-				"The frame of the pages",
+				"The order in which a newcomer learns {project}, and the conventions of the stories",
+				"What every page of {project} has in common, where it has pages",
 			]
 			process: [
 				"1. Walk (agent with the person): story by story, row by row. For each row, the usage as a user would like to use it (the command, agent tool or page action) and the expected result.",
@@ -267,7 +267,7 @@ uses: {
 			customers: [
 				"6.7 Work plan: the green points",
 				"6.8 Red for the right reason",
-				"Chapter 8 Verification and validation",
+				"Chapter 8 Verification and validation, which is not there yet",
 			]
 			enablers: [
 				"NASA verification matrix; ISO/IEC/IEEE 29119-3",
@@ -277,7 +277,7 @@ uses: {
 				"A test that no package owns is written by no one. Only the rest is written here, so nothing is tested twice.",
 			]
 			skip: [
-				"When every sentence sits with a package or a story acceptance test.",
+				"When every sentence, and every fitness test of 5.6, sits with a package or a story acceptance test.",
 			]
 		}
 	}

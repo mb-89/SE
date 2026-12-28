@@ -87,7 +87,7 @@ uses: {
 		]
 		lines: [{name: "Test command", says: "the one command that runs all tests from the top folder: SE needs it to run them"}]
 		names: [{prefix: "W", from: "ch6/work-packages/", files: true}, {prefix: "F", from: "ch3/functional-requirements/"}, {prefix: "IF", from: "ch3/functional-requirements/"}, {prefix: "C", from: "ch3/functional-requirements/"}, {prefix: "Q", from: "ch3/quality-requirements/"}]
-		open: ["whether the sentences and contract tests of a package stand here, or on its card in the work packages. Until then here", "where SE may ask for the command that runs the tests. Until then here, on the line \"Test command\""]
+		open: ["whether the sentences and contract tests of a package stand here, or on its card in the work packages. Until then here", "where SE may ask for the command that runs the tests. Until then here, on the line \"Test command\"", "which tool splits the sentences and makes the contract tests. Until then you do both by hand"]
 	}]
 	"6.6": holds: [{
 		in: "ch6/integration-tests/"
@@ -98,7 +98,7 @@ uses: {
 			{name: "Each change request", says: "for each one, its issue or its entry in docs/raid.md; or none", none: true},
 			{name: "Reader", says: "who read each test against its words, and did not write the tests"},
 		]
-		skip: ["When every sentence sits with a package or a story acceptance test."]
+		skip: ["When every sentence, and every fitness test of 5.6, sits with a package or a story acceptance test."]
 		open: ["where a change request goes. Until then an issue of its own with the flow, and without it an issue in the RAID register, docs/raid.md"]
 	}]
 	"6.7": holds: [{
