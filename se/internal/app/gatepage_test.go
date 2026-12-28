@@ -59,8 +59,22 @@ func TestTheTextOfAGate(t *testing.T) {
 	}
 	short, _, _ := strings.Cut(string(got), "\n\nOutcome:")
 	_, short, _ = strings.Cut(short, "## Result\n\n")
-	if n := len(strings.Fields(short)); n > 150 || codeForm.MatchString(short) || strings.Contains(short, "/") {
-		t.Errorf("the short text has %d words, at most 150 with the backlog, and no path: %s", n, short)
+	if !strings.HasPrefix(short, "**Not met.** The chapter has to show this, and got no clear yes from the reviewers:\n\n- The light has a unit: no, it says 5.\n\n**What it is.**") {
+		t.Errorf("what is not met does not come first: %s", short)
+	}
+	if n := len(strings.Fields(short)); n > 180 || codeForm.MatchString(short) || strings.Contains(short, "/") {
+		t.Errorf("the short text has %d words, at most 180 with the backlog, and no path: %s", n, short)
+	}
+}
+
+// serves: F61.d
+// Only a clear yes of the reviewer is met; each other word on an item goes to the person.
+func TestWhatIsNotMet(t *testing.T) {
+	for verdict, met := range map[string]bool{"yes": true, "Yes, two risks": true, "met, see 1.5": true, "passed": true, "no": false, "No, only the agent has written it": false, "not met": false,
+		"partly": false, "yes, but one is open": false, "yes, except V2": false, "n/a": false, "open": false, "two of three": false, "": false} {
+		if (passItem{verdict: verdict}).met() != met {
+			t.Errorf("%q is met %v", verdict, !met)
+		}
 	}
 }
 
@@ -69,7 +83,7 @@ func TestTheTextOfAGate(t *testing.T) {
 func TestTheWordsForThePerson(t *testing.T) {
 	for in, want := range map[string]string{
 		"The light is late (F4, ch5/a/a.md:3) at dusk":       "The light is late at dusk",
-		"see `ch1/vision/vision.md:12` and ch1/need/":        "see vision and need",
+		"see `ch1/vision/vision.md:12` and ch1/need/":        "see vision.md in vision and need",
 		"the [register](../a/a.md) has two risks (one high)": "the register has two risks (one high)",
 		"gate-5 OP1: who pays":                               "who pays",
 		"yes and/or no, by https://a.org/b.html":             "yes and/or no, by https://a.org/b.html",

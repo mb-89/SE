@@ -12,7 +12,7 @@ uses: {
 			{name: "Places", says: "for each command, the places that it declares"},
 			{name: "Outside interfaces", says: "The outside interfaces: commands, agent tools, page actions"},
 			{name: "Requirement changes", says: "each change of a requirement; or none", none: true},
-			{name: "Design changes", says: "The design changes with their reasons; new spikes"},
+			{name: "Design changes", says: "The design changes with their reasons; new spikes", none: true},
 		]
 		titles: [{by: "Want", from: "ch2/user-stories/"}]
 		skip:   ["Never for a change that a user sees. A change inside one element starts at 6.3."]
@@ -23,7 +23,7 @@ uses: {
 		in: "ch6/consistency-check/"
 		sections: [
 			{name: "Findings", says: "The findings, each fed forward or with its reason"},
-			{name: "Synergies and conflicts", says: "each new synergy: is it used; each conflict: resolved, or why not"},
+			{name: "Synergies and conflicts", says: "each new synergy: is it used; each conflict: resolved, or why not", none: true},
 			{name: "Tools", says: "The tools at exit 0"},
 			{name: "Each tool", says: "trace, cases, RAID, reuse and plan, each with its exit code"},
 			{name: "Reader", says: "the fresh reader, who worked with the repository and not from the memory of one session"},
@@ -101,7 +101,7 @@ uses: {
 	"6.7": holds: [{
 		in: "ch6/work-plan/"
 		sections: [
-			{name: "Streams", says: "The packages in streams, scheduled"},
+			{name: "Streams", says: "The packages in streams, scheduled", short: true},
 			{name: "Each package", says: "for each package by its number, its reviewer and the packages that it waits for, in the order of the plan"},
 			{name: "Order", says: "why the packages stand in this order: enabler packages and spikes first, then risky packages, then the longest remaining chain"},
 			{name: "Backlog", says: "each package that is not done now, on a line of its own: \"W3: <why>\". Only the person puts one there, so propose it to them", short: true, none: true},

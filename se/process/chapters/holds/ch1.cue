@@ -50,9 +50,9 @@ uses: {
 			{name: "External", says: "what exists outside, from a live scan, to use or learn from"},
 		]
 		lines: [
-			{name: "Worked", says: "in Our own; " + #Meaning},
-			{name: "Unclear", says: "in Our own; " + #Meaning},
-			{name: "Failed", says: "in Our own; " + #Meaning},
+			{name: "Worked", says: "in Our own; " + #Meaning + "; none where there is no old system", none: true},
+			{name: "Unclear", says: "in Our own; " + #Meaning + "; none where there is no old system", none: true},
+			{name: "Failed", says: "in Our own; " + #Meaning + "; none where there is no old system", none: true},
 		]
 		open: [#OpenFields[0], #OpenFields[1], "which other steps frame a solution, and so start from a live scan too"]
 	}]
