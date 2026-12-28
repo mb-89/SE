@@ -18,22 +18,21 @@ func byRule(rules []string, para string) bool {
 	})
 }
 
-// partsOut says whether each paragraph "Skipped: ..." of the text goes by a rule for a part of the output.
-func partsOut(h msg.Hold, text string) bool {
-	var rules []string
-	for _, p := range h.SkipPart {
-		rules = append(rules, p.Rule)
-	}
+// partsOut says whether each paragraph "Skipped: ..." of the text goes by a rule for a part of the output, and gives the headings that go with
+// those parts.
+func partsOut(h msg.Hold, text string) (gone []string, byRules bool) {
 	for _, at := range beganSkip.FindAllStringIndex(text, -1) {
 		para, _, _ := strings.Cut(strings.TrimSpace(text[at[1]:]), "\n\n")
 		if next := beganSkip.FindStringIndex(para); next != nil {
 			para = para[:next[0]]
 		}
-		if !byRule(rules, para) {
-			return false
+		i := slices.IndexFunc(h.SkipPart, func(p msg.HoldPart) bool { return byRule([]string{p.Rule}, para) })
+		if i < 0 {
+			return nil, false
 		}
+		gone = append(gone, h.SkipPart[i].Sections...)
 	}
-	return true
+	return gone, true
 }
 
 // throughSay tells what the section of a trace has.

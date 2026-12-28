@@ -642,10 +642,14 @@ func (o *Owner) pull() error {
 		o.mark = ch.Mark
 		return nil
 	}
+	if ch.All { // a file that no rule reads can have gone, and nobody names it
+		o.dueWhere(func(f followed) bool { return len(f.rests.output) > 0 })
+	}
 	for _, p := range ch.Paths {
 		if p == SuitesPath {
 			o.dueWhere(func(f followed) bool { return f.rests.suite != "" })
 		}
+		o.together(p)
 		if _, held := o.files[p]; !held { // it may have come or gone
 			o.linked(p)
 			if !o.reads(p) || o.outside[p] || !exists(o.x.Files, p) {
@@ -755,6 +759,22 @@ func (o *Owner) linked(p string) {
 	o.dueWhere(func(f followed) bool {
 		return slices.ContainsFunc(f.rests.links, func(l string) bool { return l == p || strings.HasPrefix(p, l+"/") })
 	})
+}
+
+// together makes the files due that are read together with p, as the files of the output of a step, when p has other bytes than when
+// it was checked, or is new or gone. Of a file that no rule reads nobody knows the bytes, so each word of it counts.
+func (o *Owner) together(p string) {
+	beside := func(f followed) bool {
+		return slices.ContainsFunc(f.rests.output, func(d string) bool { return d == p || strings.HasPrefix(p, d+"/") })
+	}
+	for _, f := range o.files {
+		if beside(f) {
+			if was, held := o.files[p]; !held || o.sum(p) != was.sum {
+				o.dueWhere(beside)
+			}
+			return
+		}
+	}
 }
 
 // check runs every rule on the files ps, at the levels of the project, and keeps their findings. It leaves out a file

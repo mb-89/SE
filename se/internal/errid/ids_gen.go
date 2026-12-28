@@ -361,7 +361,7 @@ const (
 	LandReleaseFindings known = "chk-064"
 	// LandReleaseNothing: Nothing changed since the last release.
 	LandReleaseNothing known = "chk-062"
-	// LandRemoteMoved: Somebody else pushed in the meantime, so the release was not pushed.
+	// LandRemoteMoved: Somebody else pushed in the meantime, so nothing was pushed. What SE tested is not what would stand there then.
 	LandRemoteMoved known = "chk-061"
 	// LandRemoteNone: The project has no remote, so your work is on this machine only.
 	LandRemoteNone known = "chk-058"
@@ -547,6 +547,8 @@ const (
 	ReleaseRunning known = "chk-087"
 	// RequirementExample: A requirement with an example, one input and the output you expect, means the same to the person and to the agent. A test can use it. The rule sees whether a number, a name in code or quotes, or a file stands in the check. It cannot judge the example. It is a warning, so the work goes on.
 	RequirementExample known = "chk-001"
+	// RequirementForm: A requirement that you save says all that its form asks for, such as why it is there and how it is verified. The step that writes the requirements asks for the same at its end; so you see it while you write. A finding names the requirement, its line and what is missing.
+	RequirementForm known = "chk-105"
 	// ResolveCommandPlace: A module declares a command and does not say where it can be typed.
 	ResolveCommandPlace known = "hub-056"
 	// ResolveCommandPurpose: A module declares a command and does not say what the command is for.
@@ -920,6 +922,7 @@ func Rules() []Entry {
 		{ID: RetroTracked, Name: "retro.tracked", Level: "error", Expects: "a retro report and its times stay out of the repository (F57.h)"},
 		{ID: SystemUntested, Name: "system.untested", Level: "warning", Expects: "the release of SE was tested on this system"},
 		{ID: StoredEntry, Name: "stored.entry", Level: "error", Expects: "each entry of a stored file holds what its template allows"},
+		{ID: RequirementForm, Name: "requirement.form", Level: "error", Expects: "each saved requirement has the fields of its form"},
 		{ID: DocValue, Name: "doc.value", Level: "error"},
 		{ID: DocUnknown, Name: "doc.unknown", Level: "error"},
 		{ID: DocMissing, Name: "doc.missing", Level: "error"},
