@@ -4,7 +4,7 @@
 
 ## Where it stands
 
-**What is in:** 42 pieces. New since the last look: a gate is one issue (GATES1), and all seven chapters stand in the words of your canvas (CH1 to CH7). The small process of five steps is gone. Agents may close issues. The newest four: LAND2, FORM1, UPD1 and GATEPUSH1.
+**What is in:** 46 pieces. New since the last look: a gate is one issue (GATES1), and all seven chapters stand in the words of your canvas (CH1 to CH7). The small process of five steps is gone. Agents may close issues. The newest four: READS1, ENDS1, WALKREST1 and SEAMS1.
 
 **What is missing:** chapter 8 of your canvas. The check of each requirement on the finished program stands there, so nothing asks for it today.
 
@@ -33,9 +33,9 @@ Not joined either: #2543, #2614, #2902 and #3028. Not begun: some answers of SE 
 - Story 8, the documents read without SE: the tool that reads them (obs) is not here. With a stand-in for it the walk passes, and each link leads somewhere. Nobody saw the page that obs itself makes of them.
 - Since the small process is gone, no test goes from a wish to a program that runs in one session.
 - With the release rule switched off, a push should pass: no test shows it.
-- 21 texts wait for a look, for a story or a use case that they rest on has changed. One no longer fits: requirement F1 still says that SE updates on your yes. `se check --trace` names each.
+- Four texts wait for a look, for something that they rest on has changed: use cases 11 and 16, and two parts of the old plan. `se check --trace` names each.
 - A real agent: nobody saw how one goes through all chapters with this state. Two reviewers of se-flow read work with it.
-- A yes that you typed: nobody plays it for you.
+- A yes that you typed: nobody plays it for you. A few rare cases are known where SE does not see an old yes of yours in a project without the flow; they stand in `prelim/list.md` on the branch `provisional/overview`.
 
 ## How to try it
 
@@ -158,7 +158,7 @@ You see: When a step has run your tests and they passed, each requirement with a
 - **Chosen: one good run of your test command counts for all your tests.** The other way: running each test file once more. Why: that command is meant to run them all. With your no, each test file runs once more before it counts.
 - **Chosen: a run in which SE saw no test counts for nothing.** The other way: trusting that the command ended well. Why: a command can end well and test nothing. With your no, a run without any test can count as passed.
 
-To take it out: `git revert b9bb97e33`. Git finds 1 file that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert b9bb97e33`. Git finds 2 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK4: SE warns about names that do not exist
 
@@ -186,7 +186,7 @@ You see: You choose where your stories and your requirements stand. One line in 
 - **Chosen: the settings of the project say where each text stands.** The other way: a mark at the top of each document. Why: you see all places at once. With your no, you mark each document, and SE has to search for the marks.
 - **Chosen: two steps can stand in one file, each below its own heading.** The other way: one file for each step. Why: some projects keep everything in one document. With your no, each step needs a file of its own.
 
-To take it out: `git revert -m 1 c392ce4f7`. Git finds 14 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
+To take it out: `git revert -m 1 c392ce4f7`. Git finds 15 files that later pieces changed too: an agent has to sort that out, or the later pieces go out first.
 
 ### WALK1: The agent always knows the next step
 
@@ -322,9 +322,17 @@ You see: when somebody else brings work into main while SE still tests yours, SE
 
 To take it out: `git revert e7fe7094f`. Only LAND2, FORM1, UPD1, GATEPUSH1 and the newest part of CH7 together: they came in one join.
 
+### READS1: A changed file runs each test that reads it
+
+You see: when a test reads files in other folders, SE now runs it as soon as one of these files changes. Before, SE missed such a test, and it could be red for hours before anybody saw it. Each run of the tests takes some ten seconds more. It holds for tests in Go, and SE still misses a test that hides where it reads.
+
+- **Chosen: A test that names a folder outside its own runs when any file below that folder changes, and nobody has to say so.** The other way: a line in each such test file that says what it reads. Why: a missed test costs more than a slow one, and a forgotten line would go unnoticed. With your no, about 40 test files get the line, and SE refuses a new one without it.
+
+To take it out: `git revert 19de92a8a`. Only READS1, ENDS1, WALKREST1 and SEAMS1 together, with the newest part of UPD1: they came in one join.
+
 ### UPD1: The agent takes a newer SE by itself
 
-You see: when a newer SE is there, the agent takes it by itself between two pieces of work, and tells you in one sentence which version it took. Out went the line "Update only when the person asks for it" in the text of the agent.
+You see: when a newer SE is there, the agent takes it by itself between two pieces of work, and tells you in one sentence which version it took. Out went the line "Update only when the person asks for it" in the text of the agent. Your requirement F1.e says so now, with your old words beside it.
 
 - **Chosen: The agent takes a newer SE only between two pieces of work, and tells you in one sentence.** The other way: at once, in the middle of a piece. Why: a new version can bring new checks, and work that is half done would meet them. With your no, the agent takes it as soon as it sees it.
 - **Chosen: The agent asks at most five questions before a new task.** The other way: eight. Why: both numbers stood there, and fewer cost you less. With your no, it asks up to eight.
@@ -341,13 +349,25 @@ You see: in three places SE does something else than your own text says: what a 
 
 To take it out: `git revert 6e03ea993`. It holds no code, only the questions.
 
+### SEAMS1: Chapter 7 ends only when the tests of chapter 6 are green
+
+You see: chapter 7 ends only when the tests that chapter 6 wrote are green, and SE runs them itself. A trial with no code of its own can end with its result alone. Where you put a package off, the text of gate 7 names the tests that were left out for it. When the server does not answer, SE stops after a while, and says that your work may still arrive. Out went names, files and tools of SE's own work, and a second way to end a step in which you decide.
+
+- **Chosen: SE checks at the end of chapter 7 that the tests of chapter 6 are green.** The other way: after each package. Why: a test over several packages turns green only with the last one it needs, and SE cannot read from your plan which one that is. With your no, each package names the tests that must be green after it, and SE runs those too.
+- **Chosen: The tests of a package that you put off may stay red, when a line names the package.** The other way: a chapter that cannot end. Why: its code is not there because you said so. With your no, SE asks you to take these tests out of the plan first.
+- **Chosen: Code that a trial leaves behind does not go in while no other package has code, and beside one with code SE only warns.** The other way: taking it in without a word. Why: no test looks at it, and beside other code SE cannot tell whose it is. With your no, SE takes it in and says so.
+- **Chosen: A find that fits no later package becomes an issue, and a line in the risk register of the project where there are no issues.** The other way: a find that stays where it is. Why: nobody would take it up there. With your no, you name another place.
+- **Chosen: The work ends with gate 7, and what is still open there is an issue, or a line in the risk register.** The other way: a chapter 8 that takes it. Why: your canvas names a chapter 8, and its steps are not in SE yet. With your no, chapter 8 is built first.
+- **Chosen: SE waits one minute for a server on the web that sends nothing, ten minutes for any other, and thirty for a push.** The other way: waiting without end. Why: a push can run tests of the project on its way, and those take time. With your no, you name other times.
+
+To take it out: `git revert a266be102`. Only READS1, ENDS1, WALKREST1 and SEAMS1 together, with the newest part of UPD1: they came in one join.
+
 ### CH7: one package after the other, as your canvas has it
 
 You see: a package goes through design input, build and merge before SE asks for the next one. A package that is stuck waits, the others go on, and the chapter does not end without it. With the flow a package is an issue, and you bless its input and its output there. An agent blesses the input of an enabler, a spike or a tool, and a trivial package goes with your yes to the plan. In three places SE differs from your canvas: before your yes a package's tests are only named; the worker writes them first in the build, and then the code; and the worker changes no test that stands in the plan or in what you said yes to, while your canvas lets them change none at all. Out went one design, one build and one check for the whole project at once, and the check of each requirement at the end, which your canvas has in chapter 8.
 
 - **Chosen: The design input of 7.1 only names its tests, and the worker writes them first, after your yes.** The other way: red tests that exist before you say yes. Why: your canvas has the red tests in the input, but in the flow the work on files begins only after your yes. With your no, the flow changes, and each package writes its tests before it comes to you.
 - **Chosen: A project without issues on GitHub works on with no limit on time, cost or tries.** The other way: a limit that such a project sets. Why: your canvas stops the work at a limit and gives no number, and only the flow has settings for it. With your no, SE asks such a project for a limit and stops there.
-- **Chosen: A find that fits no later package stays in the output of its own package, and nobody takes it up.** The other way: a new package, or the list of things put off. Why: your canvas sends each find into a later package, and has no word for the end of the plan. With your no, you name the place where it is taken up.
 - **Chosen: An extra step before the last gate reviews the texts of 7.2 and 7.3 together.** The other way: one review over the texts of the whole chapter. Why: your canvas wants it at the end of the implementation step, which can mean 7.2 or the whole chapter. With your no, the review also reads the design inputs and what got stuck.
 - **Chosen: in a project without the flow SE does not see whether you said yes to a package: the agent tells you what you decide, goes on with the next package that does not need your answer, and stops when none is left.** The other way: a stop until you answered. Why: your canvas says that the work never stops to wait for an answer, and only an issue keeps your yes. With your no, SE stops at each package until you answer in your terminal.
 - **Chosen: A package's tests stand beside its code.** The other way: all tests in one folder. Why: that folder holds the tests of the plan, and a change there means that the plan was changed. With your no, SE has to learn which files in that one folder belong to the plan and which to a package.
@@ -414,6 +434,30 @@ You see: every project walks all chapters from step 1.0 on. The small process of
 
 To take it out: `git revert 16a575d1b`. Only GATES1, CH1, CH2 and CH3 together: each one alone does not build.
 
+### WALKREST1: You hear when nobody with a fresh eye looked at a step
+
+You see: where your canvas wants a fresh agent, such as for the marks of the matrix, the step ends only when one did it. The page says so on a line of its own, with what that agent got to read. When nobody did, the step stays open and says whom to start with which files. An agent that can start nobody writes why. Then the step ends, and the gate names it to you under "Not met". SE believes the line; it cannot see the other agent.
+
+- **Chosen: A cluster whose search the rule of 4.3 lets go passes gate 4.** The other way: failing there. Why: the rule of the step is the more exact one. With your no, each cluster is searched.
+- **Chosen: You say yes to the matrix of 5.1 before the spikes, and again when the text of 5.1 changes after them.** The other way: one yes after them. Why: the spikes read the matrix. With your no, 5.1 and 5.2 become one step.
+- **Chosen: A requirement that binds every function is a design rule in 4.1 without owner and version.** The other way: a list of its own. Why: your step 5.6 sends it there. With your no, it stands in 5.6.
+- **Chosen: Where a project has no tool for a step, the agent works by hand.** The other way: waiting. Why: your canvas names tools that no project has yet. With your no, the step waits.
+- **Chosen: A close call that rests only on weights is named in 5.1, and your yes there decides it.** The other way: a question of its own. Why: no spike tests a weight, so 5.2 may be left out. With your no, 5.2 cannot be left out for it.
+- **Chosen: A "no" with its reason ends the step, and the gate tells you.** The other way: a step that stays open. Why: an agent that can start no other one was stuck, or wrote something untrue. With your no, the step waits until somebody fresh looked.
+- **Chosen: The page says yes or no on a line of its own.** The other way: SE reading the sentence. Why: a program cannot tell an honest sentence from a no. With your no, SE looks for words.
+- **Chosen: Each open part of chapter 1 says what holds until you answer.** The other way: only "open". Why: agents could only guess. With your no, your sentence takes its place.
+- **Chosen: A gap that the search fills is taken out of 1.3 first.** The other way: going on. Why: the claim would be false. With your no, both stand side by side.
+
+To take it out: `git revert 82988252e`. Only READS1, ENDS1, WALKREST1 and SEAMS1 together, with the newest part of UPD1: they came in one join.
+
+### ENDS1: A step that is left out asks nothing of you
+
+You see: when a step is left out because its rule allows it, SE no longer waits there for your yes. The gate of the chapter tells you which step was left out, what you would have decided in it, and the reason of the agent. It also names a line that says "none" where you would have decided something else. The agent can also write an output in the order in which SE asks for it.
+
+- **Chosen: SE does not check whether the reason for leaving a step out is true, and shows it to you at the gate.** The other way: asking you at the step. Why: a step that is left out has nothing to decide, and SE cannot judge the reason. With your no, SE waits for your yes at each such step again.
+
+To take it out: `git revert c2dd91591`. Only READS1, ENDS1, WALKREST1 and SEAMS1 together, with the newest part of UPD1: they came in one join.
+
 ### GATEPUSH1: A gate that you pass sends the work to the server
 
 You see: when you pass a gate in your own terminal, SE sends the work to the server at once, and the answer says what the server has now. A step still only saves its work and sends nothing. In a project with the flow nothing changes for you: there your yes to the issue brings the work in.
@@ -449,6 +493,7 @@ All on Linux, with the real agent out of reach. None on Windows.
 - **Chapters 4 and 5, on the joined state:** 1720 chosen, 1675 passed, none failed, 45 did not run. The 67 test files that read the source of other parts ran by name: 424 tests, 372 passed, none failed, 52 did not run. With the real programs, the walks of stories 2, 3 and 8 pass, story 8 with a stand-in for obs.
 - **Chapters 6 and 7:** the session that ported them ran 2461 tests on the state with all seven chapters: 2298 passed, none failed, 163 did not run. The join changed no code after that, only one test. Run once more on the joined state: 293 tests by name in the parts that the first run had not chosen, 246 passed, none failed, 47 did not run; the 67 files that read the source of other parts, 372 passed, none failed, 52 did not run; the walks of stories 2, 3 and 8, all 16 pass, story 8 with a stand-in for obs.
 - **The last batch (LAND2, FORM1, UPD1, GATEPUSH1, and what a newcomer found), on the joined state:** 2027 chosen, 1961 passed, none failed, 66 did not run. The 67 files that read the source of other parts: 376 passed, none failed, 52 did not run. The walks of stories 2, 3 and 8: all 16 pass, story 8 with a stand-in for obs.
+- **The night's last join (READS1, ENDS1, WALKREST1, SEAMS1), on the joined state:** in two runs, for the join came in two parts. The first: 2133 chosen, 1992 passed, none failed, 141 did not run. The second: 1848 chosen, 1748 passed, none failed, 100 did not run. The 67 files that read the source of other parts: 379 passed, none failed, 52 did not run. The walks of stories 2, 3 and 8: all 16 pass, story 8 with a stand-in for obs. The tests with the real programs: 335 passed, 1 failed, 32 did not run. The one asks for a line in a GitHub workflow that is left out on purpose.
 - **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
 What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
