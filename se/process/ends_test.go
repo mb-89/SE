@@ -141,3 +141,22 @@ func TestTheStepSaysWhatEndsTheRun(t *testing.T) {
 		}
 	}
 }
+
+// Two kinds of fresh agents mark in 5.1: those of the facets do not get the lines, and the one of the lines has to. Each has a heading of its own, so
+// that both can say truly what they got.
+func TestEachMarkerSaysWhatItGot(t *testing.T) {
+	m, _ := process.Installed()
+	got := map[string]string{}
+	for _, u := range m.Uses() {
+		if u.ID == "5.1" {
+			for _, n := range u.Holds[0].Sections {
+				if n.Fresh != "" {
+					got[n.Name] = n.Fresh
+				}
+			}
+		}
+	}
+	if facets, lines := got["Marked by"], got["Lines marked by"]; len(got) != 2 || strings.Contains(facets, "lines") || !strings.Contains(lines, "the lines of 4.4") {
+		t.Errorf("5.1 asks of its fresh agents: %q", got)
+	}
+}
