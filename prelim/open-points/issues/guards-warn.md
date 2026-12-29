@@ -10,7 +10,7 @@ refs: ["branch provisional/warn-not-wall: prelim/warn-not-wall/build.md", "branc
 corrects:
 inherited:
 guidance: [work agent, Go code, error messages]
-design_api: false
+design_api: true
 design_trivial: false
 implementation_api: true
 implementation_trivial: false
@@ -42,7 +42,9 @@ estimate_min: 300
 
 1. A warning that the agent hears at its next call, once, and again after its memory was cut.
 2. The log says which guard warned and what for; the retro says "overrode 0 times" today, whatever happened.
-3. The texts: the rules of the agent, and the requirements F11, F51 and F64, which have new words beside the old ones.
+3. The texts: the rules of the agent, and the requirements F11, F51 and F64. Their new words stand below the old ones as proposed.
+4. SE looks at its own guards also before each push, merge and release, and not only when a session starts. F10.b asks for it, and nothing does it.
+5. An agent that pushes its own branch by hand gets a warning that names `se push` (answer q25). Today it hears nothing.
 
 **Limits, to know before a yes.** It stops a mistake and no fraud: who writes the records by hand is believed. The first push of a project runs no tests.
 
@@ -52,6 +54,6 @@ Outcome: an agent is stopped only at the listed acts, and every other rule of SE
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes |  | Guards warn, and only some refuse. |
 | O2 | Which checks show it is done? | yes |  | F51.b: `TestTheShippedLevels` holds the list of rules that refuse; each other rule gives a warning and lets the call go on. F51.a: a forced push and a private word in a push are still refused. F64.a: only the person makes a setting of the short list weaker. |
-| O3 | Do the run flags follow the criteria? | yes |  | The new words of three requirements need a yes of the person. The implementation needs nobody. Neither is trivial. |
+| O3 | Do the run flags follow the criteria? | yes |  | The design needs nothing from the person while it runs. Nor does the implementation: the new words stay marked as proposed. Not trivial: the join is large. |
 
 Bottom line: an agent is not held up by SE for what can be undone.

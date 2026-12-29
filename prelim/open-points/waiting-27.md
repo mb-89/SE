@@ -2,14 +2,13 @@
 
 State of 29 December, 21:00 UTC. Clashes come from a dry join with `provisional/all` 1c9f71fe5; no test was run for this table.
 
-**In short: 27 wait now. 2 questions are left that only the person can answer, on 3 issues.** 13 come with the big merge or are overtaken, 8 are finished or half finished builds that wait for that merge, and 3 have no question and are ordinary work.
+**In short: 27 wait now. 1 question is left that only the person can answer, on 1 issue.** 13 come with the big merge or are overtaken, 8 are finished or half finished builds that wait for that merge, and 5 have no question left and are ordinary work.
 
-## c. Only the person can answer: 2 questions
+## c. Only the person can answer: 1 question
 
 | No. | Issue | The question, in one sentence | Proposed, and held until then |
 | --- | --- | --- | --- |
 | 1 | #2541 | When you release a version, may SE make the download page on GitHub with your account? | No: SE prints the command, and you run it. A no also lets go of #2475 and #2490 |
-| 2 | #2834, #2906 | May each big look of SE at itself, about every third retro, use a part of your plan: a model reads the recent issues, and two small agents try SE? | Yes, and never at any other time. Nobody knows the amount before the first run |
 
 ## a. In provisional/all, or overtaken: comes with the big merge
 
@@ -46,6 +45,8 @@ State of 29 December, 21:00 UTC. Clashes come from a dry join with `provisional/
 
 | Issue | What it is | What was decided already |
 | --- | --- | --- |
+| #2834 | At an overhaul a model reads the recent issues | Paid agents run at an overhaul without a question (answers q41 and r5 of 24 December) |
+| #2906 | At an overhaul two small agents try SE | The same answers |
 | #2634 | A "Start here" for newcomers | Paid agents play the newcomer only at a release or an overhaul. The person reads the text before it goes in |
 | #2622 | Documents of a project move to the new forms after an update | The agent takes an update by itself, and still asks once before it changes documents. It waits for #2619 |
 | #2490 | The parts for the download page | Parked; question 1 decides it |
@@ -70,4 +71,5 @@ Nobody writes a yes for the person. Each of these leaves "Waiting for you" only 
 | #3028, #2543 | It is finished and is joined after the big merge | ready, after the big merge |
 | #2559, #2560, #2717 | It was built on an old state and is built again on the new one; then you see the result | ready, after the big merge |
 | #2634 | Paid agents run only at a release or an overhaul, as you decided, so nothing is left to ask; you read the text before it goes in | ready |
+| #2834, #2906 | You answered it on 24 December: paid agents run at an overhaul without a question | ready |
 | #2622 | It asks you nothing now, and waits for the work on later installs (#2619) | backlog |

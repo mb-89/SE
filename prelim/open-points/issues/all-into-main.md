@@ -5,8 +5,8 @@ kind: change
 element: Repository
 serves: [F26.a, C13]
 blocked_by: 
-where: ["se/", "stories/", "use-cases/", "board-export/"]
-refs: ["branch provisional/all: prelim/all.md lists each piece and each test run"]
+where: ["se/", "stories/", "use-cases/", "requirements/", "raid/", "board-export/"]
+refs: ["pull request #3045: the newest flow tool", "whole-looks.md: each open look with its place", "decisions-2026-12-24.md: the 65 answers of that day, by their IDs"]
 corrects:
 inherited:
 guidance: [work agent, RULES.md]
@@ -29,28 +29,38 @@ estimate_min: 180
 
 ## Overview
 
-**What this is.** The work of the last week stands on one branch, `provisional/all`, and not in `main`: 49 pieces with 55 decisions, the rows of "Done without you" in the cockpit. An issue that closes as "done" is done there. Until the branch is in `main`, an installed SE has none of it, and a worker that starts from `main` does not find it.
+**What you do.** First merge the newest flow tool with GitHub's own button: https://github.com/mb-89/SE/pull/3045. Then press Bless here.
 
-**What you decide.** Your yes brings the whole branch into `main`. A no to a single row does not hold it up: that row is changed afterwards, or before when you say so.
+**What this is.** The work of the last week stands on one branch, `provisional/all`, and not in `main`. Its pieces are the rows of "Done without you" in the cockpit. Your yes brings the whole branch into `main`.
 
-**Before it goes in.**
+**What it does not take from you.** You can still say no to each row afterwards, there where it stands. What you say is then changed in `main`.
 
-1. The rows with a no are changed on the branch.
-2. One wide run with the real programs. Named tests ran with them after each join, a wide one not since the push guard came in. One test is red on purpose: it wants a line in a workflow of GitHub that was left out (#3030).
-3. The branch is joined with the newest `main`, and exactly that state is tested.
+**What was not tried:** a real agent through all chapters, a yes that you typed, a system other than Linux.
 
-**What it does not bring.** These stand on branches of their own, and each has an issue: the hook door (#2760), the help that lists hidden commands (#2864), the speed test (#2904), the rules of the agent (#2914), the list of services (#2651), #2543, #2614, #2902, #3028. The requirements and the register in single files are #2635 to #2637.
+### Before it goes in
 
-**After it.** A new session installs the new SE by its setup script; a running session keeps the old one. Only with the new SE can an agent close issues, for the one of today refuses that.
+1. The branch is joined with the newest `main`, and exactly that state is tested by SE itself, with the real programs too. One of these tests is red on purpose: it wants a line in a workflow of GitHub that was left out (#3030).
+2. The number of the run and what did not run stand in the result.
 
-**Not tested at all:** macOS, a real agent through all chapters, and a yes that you typed.
+### After the merge, for the agent that comes next
+
+1. **The next session gets the new SE.** Propose the setup script of the environment anew, with the tool `update_environment`: only its line with the date changes. The person allows it in the prompt. A session that runs keeps the old SE.
+2. **Join `main` into `provisional/all` once, and leave that branch where it is.** The cockpit reads "Done without you" from it.
+3. **What the person said on the rows** comes first. A no is changed as the row itself says after "if no".
+4. **The finished builds that waited,** each joined anew and tested: #2760, #2914, #2904, #3028, #2543, #2559, #2560, #2717. Each has a comment on what to take.
+5. **The overtaken issues close,** from a session with the new SE. An issue of its own has the list.
+6. **The rest, in this order:** the joined state is tested before each merge; the small faults; the looks; the guards that warn; the vision and the terms. Then chapter 8 and the walk with the person.
+
+### Looks that are still open
+
+A look is a place whose requirement got another text since somebody read the place. 85 are open on this branch: 28 fit, and SE cannot close them one by one; 37 are settled by a later decision, and the older text still says the old thing; 20 are open for the person, in rows of "Done without you" and one issue. **After the merge SE lists none of them,** for it compares with `main`. The file `whole-looks.md` of the project names each with its place. An issue of its own repairs this.
 
 Outcome: `main` holds what `provisional/all` holds, and the tests of the joined state are green.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes |  | One branch goes into main. |
-| O2 | Which checks show it is done? | yes |  | F26.a: no error or critical finding is open on the joined state. C13: SE itself ran each check on that state before the push, and the commit names the run. |
+| O2 | Which checks show it is done? | yes |  | F26.a: no error or critical finding is open on the joined state. C13: SE itself ran each check on that state before the push, and the result names the run. |
 | O3 | Do the run flags follow the criteria? | yes |  | The yes is the person's. The implementation runs in a session: it needs the real programs. Neither is trivial: the branch is large. |
 
 Bottom line: what is built becomes the SE that everybody installs.

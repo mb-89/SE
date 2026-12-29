@@ -85,7 +85,6 @@ The places where SE already chose stand in "Done without you" in the cockpit, an
 - **E8.** **Use case 16 lets an agent at the top level sign off a gate.** F64 and story 12 say that only a person does. Proposed: the use case follows them. *Held:* an agent signs off no gate.
 - **E9.** **Use case 11 gives a gate a full review when a change overturns its decision.** A gate that has passed stays passed now, and the change gets a small review. Proposed: the use case follows that. *Held:* the gate stays passed.
 - **E10.** **7.3: who accepts the output of a package?** On 17 December "a review accepts the output" became "the person blesses the output", and no decision is named. Until then the later words hold.
-- **E11.** **Does a release need a yes on a page?** A clear yes in the chat counts for a chapter. For a release nobody said it. Until then the chat counts there too, when an agent writes it on the issue.
 
 ## F. What agents had added, and what went out
 

@@ -54,76 +54,79 @@ So that nothing is known only to a session, a branch or a page in `prelim/`. Rea
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
-| 32 | 63 places where the text differs, by 20 causes | Your text, or what SE does. Three are settled | looks/causes.md, looks/list.md | waits for prelim/whole-looks.md of the template worker | open |
-| 33 | Causes that a row has already | 5, 7, 11 are SE1; 8 and 9 PUSH1; 12 IN1.4; 13 SMALL3; 18 GUARD1 | looks/causes.md | settled: the rows; the words of the requirements come with whole-looks | - |
-| 34 | 21 looks at the call listener fit and cannot be closed | A word for one test closes the looks of all tests of the same requirement | looks/prepared.md | new issue | `issues/looks.md` |
-| 35 | 104 places of group A, 67 of them to be opened first | 87 are closed since | looks/prepared.md | settled: list.md of the looks, head | - |
-| 36 | Plan lines that are not built | CK5.6, WQ7.2, LN2.4, PG12, PS2.3, LN1.2, IN1.2 | looks/prepared.md | word on #2541, #2601, #2614, #2572, #2505, #2662, #2618 | `comments.md` |
-| 37 | Plan lines on starting a worker, and an answer within a minute | AB2.1, AB2.2, AB3.1, WQ7.7: the flow does the first three; for the last nothing was found | looks/prepared.md | word on #2962 | `comments.md` |
+| 32 | 63 places where the text differs, by 20 causes | Your text, or what SE does. Three are settled | whole-looks.md | "Done without you", SE1, LOOKS1, IN1.4, TL2.2: 20 places in 8 questions; 37 are settled, 28 fit | `pieces/`, `issues/older-texts.md` |
+| 33 | SE forgets open looks once their branch is in main | 85 are open now | whole-looks.md | new issue, with the next row but one | `issues/looks.md` |
+| 34 | To build or take out, found with the looks | A check before each push; a warning for a push by hand; code for GitHub that nothing calls | whole-looks.md | the issue on the guards; #2541 decides the last | `issues/guards-warn.md` |
+| 35 | Causes that a row has already | 5, 7, 11 are SE1; 8 and 9 PUSH1; 12 IN1.4; 13 SMALL3; 18 GUARD1 | looks/causes.md | settled: the rows; the words of the requirements are the next issue | `issues/older-texts.md` |
+| 36 | 21 looks at the call listener fit and cannot be closed | A word for one test closes the looks of all tests of the same requirement | looks/prepared.md | new issue | `issues/looks.md` |
+| 37 | 104 places of group A, 67 of them to be opened first | 87 are closed since | looks/prepared.md | settled: list.md of the looks, head | - |
+| 38 | Plan lines that are not built | CK5.6, WQ7.2, LN2.4, PG12, PS2.3, LN1.2, IN1.2 | looks/prepared.md | word on #2541, #2601, #2614, #2572, #2505, #2662, #2618 | `comments.md` |
+| 39 | Plan lines on starting a worker, and an answer within a minute | AB2.1, AB2.2, AB3.1, WQ7.7: the flow does the first three; for the last nothing was found | looks/prepared.md | word on #2962 | `comments.md` |
 
 ## What readers and walks found
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
-| 38 | Faults 1 to 9, 10 and 11 of the last reader | 7.2 without the tests of the package, the hidden backlog, the marks, the budget and others | readers/ch4-7-last.md | settled: provisional/all since the night (CH5, CH6, CH7, GATES1); 5 and 12 are the next row | - |
-| 39 | A card with "none" and a reason; a parked package as a named gap | Points 5 and 12: the message does not name the card; the text of gate 7 says less than the check | readers/ch4-7-last.md | new issue, with the false messages. To be looked at on provisional/all first | `issues/right-words.md` |
-| 40 | A warning for a long sentence at each item in the printed form | 7 and 12 false warnings in two small projects | readers/walk-ends.md, point 6 | new issue | `issues/right-words.md` |
-| 41 | "No test command is written down", though the line says none | The message sends an agent the wrong way | readers/walk-ends.md | settled: the message names the file since the night; the rest goes with the row above | `issues/right-words.md` |
-| 42 | The other points of the first reader and of the two walks | M1 to M12, L1 to L8, faults 1 to 5 | readers/ch4-7-fresh.md, walk-ends.md | settled: repaired; L1 is question 11 of chapters 4 and 5 | - |
-| 43 | An item that says "Backlogged:" only further down counts as active | Left on purpose: the other way could hide a requirement | list.md | "Done without you", SMALL1, as a decision | `pieces/SMALL1.md` |
-| 44 | A small project gets 55 files for 28 lines of code | The rules of the canvas let only four parts go | list.md, message-newcomer | the walk, as its question | `issues/walk-2-to-7.md` |
-| 45 | The yes without the flow: seven rare cases | A rating changes after the yes; a yes before a cut history; and others | list.md | new issue | `issues/yes-without-the-flow.md` |
-| 46 | 27 stops of the first walk | - | walk.md on provisional/all | settled: mended; 23 went out again with the port, for the canvas has it in chapter 8 | - |
-| 47 | A gate in a terminal keeps no reason for a no; a small review that nobody confirms | Known gaps of the simple gate | canvas-list/gates.md | the same new issue | `issues/yes-without-the-flow.md` |
-| 48 | Does a listed fix get made | SE does not look | canvas-list/gates.md, question 5 of the gates | GATES1, and the questions | `issues/canvas-open.md` |
+| 40 | Faults 1 to 9, 10 and 11 of the last reader | 7.2 without the tests of the package, the hidden backlog, the marks, the budget and others | readers/ch4-7-last.md | settled: provisional/all since the night (CH5, CH6, CH7, GATES1); 5 and 12 are the next row | - |
+| 41 | A card with "none" and a reason; a parked package as a named gap | Points 5 and 12: the message does not name the card; the text of gate 7 says less than the check | readers/ch4-7-last.md | new issue, with the false messages. To be looked at on provisional/all first | `issues/right-words.md` |
+| 42 | A warning for a long sentence at each item in the printed form | 7 and 12 false warnings in two small projects | readers/walk-ends.md, point 6 | new issue | `issues/right-words.md` |
+| 43 | "No test command is written down", though the line says none | The message sends an agent the wrong way | readers/walk-ends.md | settled: the message names the file since the night; the rest goes with the row above | `issues/right-words.md` |
+| 44 | The other points of the first reader and of the two walks | M1 to M12, L1 to L8, faults 1 to 5 | readers/ch4-7-fresh.md, walk-ends.md | settled: repaired; L1 is question 11 of chapters 4 and 5 | - |
+| 45 | An item that says "Backlogged:" only further down counts as active | Left on purpose: the other way could hide a requirement | list.md | "Done without you", SMALL1, as a decision | `pieces/SMALL1.md` |
+| 46 | A small project gets 55 files for 28 lines of code | The rules of the canvas let only four parts go | list.md, message-newcomer | the walk, as its question | `issues/walk-2-to-7.md` |
+| 47 | The yes without the flow: seven rare cases | A rating changes after the yes; a yes before a cut history; and others | list.md | new issue | `issues/yes-without-the-flow.md` |
+| 48 | 27 stops of the first walk | - | walk.md on provisional/all | settled: mended; 23 went out again with the port, for the canvas has it in chapter 8 | - |
+| 49 | A gate in a terminal keeps no reason for a no; a small review that nobody confirms | Known gaps of the simple gate | canvas-list/gates.md | the same new issue | `issues/yes-without-the-flow.md` |
+| 50 | Does a listed fix get made | SE does not look | canvas-list/gates.md, question 5 of the gates | GATES1, and the questions | `issues/canvas-open.md` |
 
 ## Work that stands only on a branch
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
-| 49 | Guards warn, and stop only what goes outside | Built in part; it needs the next pieces and a join | provisional/warn-not-wall, warn-not-wall-text | new issue | `issues/guards-warn.md` |
-| 50 | A test run that was cut off leaves programs running | Unfinished, one commit | provisional/test-leftovers | new issue, with three others on the running program | `issues/running-program.md` |
-| 51 | A line that only mentions an item counts as one | Built, read twice, not joined | provisional/items | new issue, with the messages | `issues/right-words.md` |
-| 52 | What a fresh agent stumbled over in chapter 1 | Three commits on the method cards; the port took the text of the canvas instead | provisional/method-cards | named in the same list | `issues/canvas-open.md` |
-| 53 | Forms for the steps | - | provisional/form-steps, forms-1-3 | settled: overtaken by the port; #2679 to #2711 close | - |
-| 54 | A setting by your word in the chat | A fixed question, answered by "yes 47" | provisional/settings-by-word | settled: GUARD1: an agent changes settings itself. The branch is named in the closing issue | - |
-| 55 | Paid agents: an amount in dollars, 0 at first | Only in the session session_01HPuFoGEGZ9maN3BsKPrPAE; the commit was refused, for it changes RULES.md. | provisional.md | let go: SE_PAID=1 covers the main part (#3042). A word on #2906 | `comments.md` |
-| 56 | Work in the session "Spike: form widgets" | Both branches were pushed on 23 December | #2986, OP14 | word on #2986: the point is answered | `comments.md` |
-| 57 | Requirements and register in single files | - | provisional/home-items, home-chapters, home-looks | word on #2635, #2636, #2637: they are being joined now (provisional/whole) | `comments.md` |
-| 58 | Finished work on other branches | #2864, #2904, #2914, #2651, #2543, #2614, #2902, #3028, #2734, the eleven of 23 December, the rules of #2382, nine old ones | provisional.md, close.md, all.md | word on each: which branch, and what is missing | `comments.md` |
-| 59 | #2760, the hook door | The waiting version holds, clashes in 15 files, and has an old text. A deleted project folder comes back: also on Linux | provisional.md, no-windows.md | word on #2760; the folder goes into the issue on the running program | `comments.md`, `issues/running-program.md` |
-| 60 | One line of a workflow test for #3030 | battery.yml in place of check.yml; one real test is red for it | provisional.md, all.md | word on #3030 | `comments.md` |
-| 61 | Numbers used twice (chk-100, cfg-053) | - | provisional.md | settled: resolved with the join | - |
-| 62 | Order of the joins, designs without a yes, texts of the sweep | - | provisional.md | settled: overtaken by provisional/all; the texts of the sweep that no issue has get a word on their issue | `comments.md` |
+| 51 | Guards warn, and stop only what goes outside | Built in part; it needs the next pieces and a join | provisional/warn-not-wall, warn-not-wall-text | new issue | `issues/guards-warn.md` |
+| 52 | A test run that was cut off leaves programs running | Unfinished, one commit | provisional/test-leftovers | new issue, with three others on the running program | `issues/running-program.md` |
+| 53 | A line that only mentions an item counts as one | Built, read twice, not joined | provisional/items | new issue, with the messages | `issues/right-words.md` |
+| 54 | What a fresh agent stumbled over in chapter 1 | Three commits on the method cards; the port took the text of the canvas instead | provisional/method-cards | named in the same list | `issues/canvas-open.md` |
+| 55 | Forms for the steps | - | provisional/form-steps, forms-1-3 | settled: overtaken by the port; #2679 to #2711 close | - |
+| 56 | A setting by your word in the chat | A fixed question, answered by "yes 47" | provisional/settings-by-word | settled: GUARD1: an agent changes settings itself. The branch is named in the closing issue | - |
+| 57 | Paid agents: an amount in dollars, 0 at first | Only in the session session_01HPuFoGEGZ9maN3BsKPrPAE; the commit was refused, for it changes RULES.md. | provisional.md | let go: SE_PAID=1 covers the main part (#3042). A word on #2906 | `comments.md` |
+| 58 | Work in the session "Spike: form widgets" | Both branches were pushed on 23 December | #2986, OP14 | word on #2986: the point is answered | `comments.md` |
+| 59 | Requirements and register in single files | - | provisional/home-items, home-chapters, home-looks | word on #2635, #2636, #2637: they are being joined now (provisional/whole) | `comments.md` |
+| 60 | Finished work on other branches | #2864, #2904, #2914, #2651, #2543, #2614, #2902, #3028, #2734, the eleven of 23 December, the rules of #2382, nine old ones | provisional.md, close.md, all.md | word on each: which branch, and what is missing | `comments.md` |
+| 61 | #2760, the hook door | The waiting version holds, clashes in 15 files, and has an old text. A deleted project folder comes back: also on Linux | provisional.md, no-windows.md | word on #2760; the folder goes into the issue on the running program | `comments.md`, `issues/running-program.md` |
+| 62 | One line of a workflow test for #3030 | battery.yml in place of check.yml; one real test is red for it | provisional.md, all.md | word on #3030 | `comments.md` |
+| 63 | Numbers used twice (chk-100, cfg-053) | - | provisional.md | settled: resolved with the join | - |
+| 64 | Order of the joins, designs without a yes, texts of the sweep | - | provisional.md | settled: overtaken by provisional/all; the texts of the sweep that no issue has get a word on their issue | `comments.md` |
 
 ## Faults that no issue names
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
-| 63 | A program inside the hub can copy requests | JetStream lets it take a copy | provisional.md | the same new issue on the running program | `issues/running-program.md` |
-| 64 | A damage found at the start of a session stops each push | setup.broken, also on a phone | provisional.md | the same new issue on the running program | `issues/running-program.md` |
-| 65 | Three remedies of the hub name no command | hub-040, hub-041, hub-045. The test of #3041 leaves them out by name | provisional.md | the same new issue as the messages | `issues/right-words.md` |
-| 66 | A release whose tests did not run | - | provisional.md | settled: #3030 and #2917 | - |
-| 67 | One common way to start an agent | - | provisional.md | settled: #2985 and #2906 name it | - |
-| 68 | Some answers of SE name the project by its folder | Not begun | all.md | the same new issue as the messages | `issues/right-words.md` |
-| 69 | The script that writes the package table stops | cut64.py meets a folder | list.md | word on #2739, which takes the script away | `comments.md` |
-| 70 | The page can show only a part of "Done without you" | Held up by hand after each push of provisional/all | list.md | settled: repaired in se-flow with 25215d6 | - |
-| 71 | The choice of tests missed tests that read other folders | - | list.md | settled: READS1 | - |
-| 72 | se.md and the README of the tests say old things | "only se push writes that one"; the loads of SE count | provisional.md | word on #2819 (the rules) and #2904 (the loads) | `comments.md` |
-| 73 | Small faults left at #2644 and #2917 | R1 and R01 count as two; Valgrind in another folder; and others | round/2644-build.md, 2917-build.md on provisional/all | word on each of the two, before it closes | `comments.md` |
+| 65 | A program inside the hub can copy requests | JetStream lets it take a copy | provisional.md | the same new issue on the running program | `issues/running-program.md` |
+| 66 | A damage found at the start of a session stops each push | setup.broken, also on a phone | provisional.md | the same new issue on the running program | `issues/running-program.md` |
+| 67 | Three remedies of the hub name no command | hub-040, hub-041, hub-045. The test of #3041 leaves them out by name | provisional.md | the same new issue as the messages | `issues/right-words.md` |
+| 68 | A release whose tests did not run | - | provisional.md | settled: #3030 and #2917 | - |
+| 69 | One common way to start an agent | - | provisional.md | settled: #2985 and #2906 name it | - |
+| 70 | Some answers of SE name the project by its folder | Not begun | all.md | the same new issue as the messages | `issues/right-words.md` |
+| 71 | The script that writes the package table stops | cut64.py meets a folder | list.md | word on #2739, which takes the script away | `comments.md` |
+| 72 | The page can show only a part of "Done without you" | Held up by hand after each push of provisional/all | list.md | settled: repaired in se-flow with 25215d6 | - |
+| 73 | The choice of tests missed tests that read other folders | - | list.md | settled: READS1 | - |
+| 74 | se.md and the README of the tests say old things | "only se push writes that one"; the loads of SE count | provisional.md | word on #2819 (the rules) and #2904 (the loads) | `comments.md` |
+| 75 | Small faults left at #2644 and #2917 | R1 and R01 count as two; Valgrind in another folder; and others | round/2644-build.md, 2917-build.md on provisional/all | word on each of the two, before it closes | `comments.md` |
 
 ## The 27 that wait for the person
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
-| 74 | 27 issues that ask something | 2 questions on 3 issues are left for the person | cards-27.md | word on each, with its reason | `waiting-27.md`, `comments.md` |
-| 75 | Quotes of the person in a public file | cards-27.md has several, word for word, and has been on GitHub since 28 December | cards-27.md | settled: the words are out of the file since 29 December; the history keeps them | - |
-| 76 | May an agent switch off a guard that protects the outside | - | provisional.md | settled: GUARD1, the first decision | - |
-| 77 | Does a release need a pressed yes | A clear yes in the chat counts for a chapter; for a release nobody said it | provisional.md | the same new issue as the questions | `issues/canvas-open.md` |
-| 78 | Does "se services" stay | - | provisional.md | word on #2651 | `comments.md` |
-| 79 | Not tested | macOS; the real programs in one wide run; obs | all.md | the walk, and the issue that brings the branch to main | `issues/all-into-main.md` |
-| 80 | Windows | Nothing requires SE to run there. The call listener stays | no-windows.md | an issue of the guard worker; #2031 and #2362 close | the guard worker has the draft |
-| 81 | RULES.md names Windows in two lines | Only the person changes that file | no-windows.md | the issue of the guard worker names it | - |
+| 76 | 27 issues that ask something | 1 question on 1 issue is left for the person | cards-27.md | word on each, with its reason | `waiting-27.md`, `comments.md` |
+| 77 | Quotes of the person in a public file | cards-27.md has several, word for word, and has been on GitHub since 28 December | cards-27.md | settled: the words are out of the file since 29 December; the history keeps them | - |
+| 78 | May an agent switch off a guard that protects the outside | - | provisional.md | settled: GUARD1, the first decision | - |
+| 79 | Does a release need a pressed yes | A yes in the chat is enough | provisional.md | settled: answer q21 of 24 December | - |
+| 80 | The 65 answers of 24 December | They stood only on an old branch | claude/elegant-cerf-hx6mrg | a file for provisional/all | `decisions-2026-12-24.md` |
+| 81 | Does "se services" stay | - | provisional.md | word on #2651 | `comments.md` |
+| 82 | Not tested | macOS; the real programs in one wide run; obs | all.md | the walk, and the issue that brings the branch to main | `issues/all-into-main.md` |
+| 83 | Windows | Nothing requires SE to run there. The call listener stays | no-windows.md | an issue of the guard worker; #2031 and #2362 close | the guard worker has the draft |
+| 84 | RULES.md names Windows in two lines | Only the person changes that file | no-windows.md | the issue of the guard worker names it | - |
 
 ## Not read
 

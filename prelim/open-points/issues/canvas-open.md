@@ -6,7 +6,7 @@ element: Process
 serves: [F61.i, F31.b]
 blocked_by: 
 where: ["se/process/chapters/", "se/process/cards/", "use-cases/"]
-refs: ["canvas-open.md: all 68 places, by chapter"]
+refs: ["canvas-open.md: all 67 places, by chapter"]
 corrects:
 inherited:
 guidance: [work agent, RULES.md]
@@ -29,7 +29,7 @@ estimate_min: 180
 
 ## Overview
 
-**What this is.** SE's process follows your canvas word for word, and at 68 places the canvas is silent or says two things. Each of them has a reading that holds until you say another, so nothing waits for an answer. Each comes up when its chapter is walked with you.
+**What this is.** SE's process follows your canvas word for word, and at 67 places the canvas is silent or says two things. Each of them has a reading that holds until you say another, so nothing waits for an answer. Each comes up when its chapter is walked with you.
 
 **The five that weigh most:**
 
@@ -37,9 +37,9 @@ estimate_min: 180
 2. **Which of these parts does every project fill?** *Held:* all of them.
 3. **A part of a chapter is missing at its gate. Does the gate fail at once, or do you decide?** *Held:* the report says that the gate fails, with what is missing first, and you say the word.
 4. **May an agent bless the design of a spike or a tool?** One place says yes, another says that no agent blesses. *Held:* yes, for spikes, tools and enablers only.
-5. **Does a clear yes in the chat count for a release, as it does for a chapter?** *Held:* yes, when the agent writes it on the issue.
+5. **Who blesses what a spike or a tool brought, when it is done?** The canvas names an agent for its design and nobody for its result. *Held:* you.
 
-The other 63 stand by chapter in the file `canvas-open.md` of the project, with the list of what agents had added to the steps and took out again.
+The other 62 stand by chapter in the file `canvas-open.md` of the project, with the list of what agents had added to the steps and took out again.
 
 Outcome: each place has an answer, or the reading that is held now stands as the rule.
 

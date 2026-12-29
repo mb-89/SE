@@ -63,7 +63,7 @@ A build of 23 December exists and was never joined. It is kept under the tag `ar
 
 ## #2986
 
-**OP14 is answered:** `work/PG4` and `work/PG12` were pushed on 23 December, 15:10 UTC. Nobody has to open that session. OP2 is overtaken: chapters 1 to 7 follow the canvas, and the 34 forms close.
+**OP14 is answered:** `work/PG4` and `work/PG12` were pushed on 23 December, 15:10 UTC. Nobody has to open that session. OP2 is overtaken: chapters 1 to 7 follow the canvas, and the 34 forms close. OP10 is answered: the agent takes a new SE by itself, and a running session waits for the next one.
 
 ## #2985
 
@@ -97,7 +97,7 @@ This goes in with #2572, the page of the retro. Neither is built.
 
 ## #2906
 
-Decided on 27 December: paid agents run only at an overhaul or at a release, and only with `SE_PAID=1`. That is built, so this issue needs no amount in dollars and no second switch.
+Nothing is asked of the person any more. Answers q41 and r5 of 24 December: paid agents test SE at an overhaul, without a question, and a plain retro starts none. They run only with `SE_PAID=1`; that is built, so this issue needs no amount in dollars and no second switch. It is ordinary work.
 
 ## #2904
 
@@ -113,7 +113,7 @@ The finished work stands on a branch and not on `provisional/all`: `provisional/
 
 ## #2834
 
-**One question, together with #2906:** may each big look of SE at itself, about every third retro, use a part of your plan? A model reads the recent issues, and two small agents try SE. It never runs at any other time. Nobody knows the amount before the first run. The free count that this needs first belongs into the flow tool.
+Nothing is asked of the person any more. Answers q41 and r5 of 24 December: paid agents run at an overhaul without a question, and a plain retro starts none. So this is ordinary work. The amount is not known before the first run; the report says it. The free count that this needs first belongs into the flow tool.
 
 ## #2819
 
@@ -253,7 +253,7 @@ The finished work stands on a branch and not on `provisional/all`: `work/CK6.2`,
 
 ## #2541
 
-**One question, and only the person can answer it:** when you release a version, may SE make the download page on GitHub with your account? Held until then: no, SE prints the command and you run it. A no also lets go of #2475 and #2490.
+**One question, and only the person can answer it:** when you release a version, may SE make the download page on GitHub with your account? Held until then: no, SE prints the command and you run it. A no also lets go of #2475 and #2490. Then nothing in SE publishes the files and pages of a release, which F15.f asks for, so that requirement gets a sentence. Answer q38 of 24 December speaks only of issues, and r1 only of who says yes to a release.
 
 ## #2521
 
