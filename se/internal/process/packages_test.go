@@ -44,7 +44,9 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		return before + "## " + heading + "\n\n" + now + "\n\n## " + rest
 	}
 	spike := under(under(good[cards+"W1.md"], "Files", "none"), "Tests", "none")
-	noCode := under(good[build+"W1.md"], "Code", "none")
+	why := under(under(good[cards+"W1.md"], "Files", "None, the trial is thrown away."), "Tests", "none: nothing stays")
+	noCode := under(under(good[build+"W1.md"], "Code", "none"), "Test command", "none")
+	noCommand := under(good[build+"W1.md"], "Test command", "none")
 	noTests := under(good[design+"W1.md"], "Tests", "none")
 	for name, c := range map[string]struct {
 		step  string
@@ -100,10 +102,14 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		"a finding that goes into one package":     {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], "## Goes into\n\n", "## Goes into\n\nW3\n\n## Old\n\n", 1)}, ""},
 		"no learnings":                             {"7.2", map[string]string{build + "W1.md": strings.Replace(good[build+"W1.md"], "## Learnings\n\n", "## Learnings\n\nnone\n\n## Old\n\n", 1)}, ""},
 		"a spike first, with a result and no code": {"7.2", map[string]string{cards + "W1.md": spike, build + "W1.md": noCode, build + "out.md": "Test command: none\n", "src/out-more.md": ""}, ""},
+		"a spike first, whose nones have a reason": {"7.2", map[string]string{cards + "W1.md": why, build + "W1.md": noCode, "src/out-more.md": ""}, ""},
+		"a spike first, with nones and no tests":   {"7.1", map[string]string{cards + "W1.md": why, design + "W1.md": noTests}, ""},
+		"a card whose none names a file":           {"7.2", map[string]string{cards + "W1.md": under(why, "Files", "None, but src/app.py stays."), build + "W1.md": noCode}, `ch7/build/W1.md says none below "Code"`},
+		"a package with code and no test command":  {"7.2", map[string]string{build + "W1.md": noCommand}, `ch7/build/W1.md says none below "Test command"`},
 		"a spike first, with no result":            {"7.2", map[string]string{cards + "W1.md": spike, build + "W1.md": under(noCode, "Result", "none"), build + "out.md": "Test command: none\n", "src/out-more.md": ""}, `ch7/build/W1.md says too little below "Result"`},
 		"a spike first, which names no tests":      {"7.1", map[string]string{cards + "W1.md": spike, design + "W1.md": noTests}, ""},
-		"a package with files that has no code":    {"7.2", map[string]string{build + "W1.md": noCode}, `ch7/build/W1.md says too little below "Code"`},
-		"a package with files and no tests named":  {"7.1", map[string]string{design + "W1.md": noTests}, `ch7/design-input/W1.md says too little below "Tests"`},
+		"a package with files that has no code":    {"7.2", map[string]string{build + "W1.md": noCode}, `ch7/build/W1.md says none below "Code", and ch6/work-packages/W1.md does not say none for its files and its tests`},
+		"a package with files and no tests named":  {"7.1", map[string]string{design + "W1.md": noTests}, `ch7/design-input/W1.md says none below "Tests", and ch6/work-packages/W1.md does not say none for its files and its tests`},
 		"a card with files and no tests":           {"7.2", map[string]string{cards + "W1.md": under(good[cards+"W1.md"], "Tests", "none"), build + "W1.md": noCode, "src/out-more.md": ""}, "src/ says nothing"},
 		"a package with code after a spike":        {"7.2", map[string]string{cards + "W1.md": spike, build + "W1.md": noCode, cards + "W2.md": good[cards+"W1.md"], design + "W2.md": good[design+"W1.md"], build + "W2.md": good[build+"W1.md"], "src/out-more.md": ""}, "src/ says nothing"},
 		"a green point that nobody speaks of":      {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], "## Green points", "## Other points", 1)}, `ch7/output-and-merge/W1.md has no heading "Green points"`},
@@ -122,8 +128,8 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		if err != nil || c.want == "" && said != "" || !strings.Contains(said, c.want) {
 			t.Errorf("%s: %q; want %q (%v)", name, said, c.want, err)
 		}
-		if want, command, err := state.TestCommand(holds["7.2"], f); err != nil || (command == "") != (strings.HasPrefix(name, "every package is away") || strings.HasPrefix(name, "a spike first")) {
-			t.Errorf("%s: the tests are %q %q (%v)", name, want, command, err)
+		if want, runs, err := state.TestRuns(holds["7.2"], f); err != nil || (len(runs) == 0) != (strings.HasPrefix(name, "every package is away") || strings.HasPrefix(name, "a spike first")) {
+			t.Errorf("%s: the tests are %q %v (%v)", name, want, runs, err)
 		}
 	}
 }
@@ -169,8 +175,18 @@ func TestTheTestsOfThePlanAreGreenAtTheEnd(t *testing.T) {
 		if err != nil || command != c.want || c.want != "" && want != "pass" {
 			t.Errorf("%s: %q %q (%v), want %q to pass", name, want, command, err, c.want)
 		}
-		if in := map[string]string{"make all": "ch6/package-verification/", "make few": "ch7/gate-prep/"}[c.want]; in != "" && state.CommandFile(holds, f) != in {
-			t.Errorf("%s: the command stands in %q, want %q", name, state.CommandFile(holds, f), in)
+		if in := map[string]string{"make all": "ch6/package-verification/", "make few": "ch7/gate-prep/"}[c.want]; in != "" && fileOf(t, holds, f) != in {
+			t.Errorf("%s: the command stands in %q, want %q", name, fileOf(t, holds, f), in)
 		}
 	}
+}
+
+// fileOf gives the file with the one test command that counts now.
+func fileOf(t *testing.T, holds []msg.Hold, f *files.Fake) string {
+	t.Helper()
+	_, runs, err := state.TestRuns(holds, f)
+	if err != nil || len(runs) != 1 {
+		t.Fatalf("%v, %v", runs, err)
+	}
+	return runs[0].File
 }

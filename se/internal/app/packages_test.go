@@ -9,6 +9,7 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
+	"se/internal/io/vcs"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testsel"
@@ -23,8 +24,7 @@ uses: {
 		names: [{prefix: "W", from: "ch6/cards/", files: true, below: "Streams", later: "Backlog"}]}]}
 	"7.1": #Step & {name: "Design input", inputs: ["6.7"], owns: ["ch7/design/"], holds: [{in: "ch7/design/", files: _go & {says: "the design input", one: true, parts: [{name: "Change", says: "the change"}]}}]}
 	"7.2": #Step & {name: "Build", inputs: ["7.1"], owns: ["ch7/build/", "src/"], holds: [{in: "ch7/build/"
-		files: _go & {says: "the output", after: "ch7/design/", parts: [{name: "Code", says: "the code"}, {name: "Checks handed on", says: "the checks for later packages", none: true}]}
-		lines: [{name: "Test command", says: "the command"}]}, {in: "src/", tests: "pass", command: "ch7/build/"}]}
+		files: _go & {says: "the output", after: "ch7/design/", parts: [{name: "Code", says: "the code"}, {name: "Checks handed on", says: "the checks for later packages", none: true}, {name: "Test command", says: "the command", short: true}]}}, {in: "src/", tests: "pass", command: "ch7/build/"}]}
 	"7.3": #Step & {name: "Merge", inputs: ["7.2"], owns: ["ch7/merge/"], holds: [{in: "ch7/merge/"
 		files: _go & {says: "the merge", after: "ch7/build/", parts: [{name: "Merge", says: "the commit", commit: true}, {name: "Handed forward", says: "the findings", none: true}]}}]}
 	"7.4": #Step & {name: "When stuck", inputs: ["7.2", "7.3"], owns: ["ch7/stuck/"], holds: [{in: "ch7/stuck/", sections: [{name: "Parked", says: "the packages"}], skip: ["When nothing is stuck."]}]}
@@ -65,8 +65,7 @@ func TestThePackagesGoOneAfterTheOther(t *testing.T) {
 	build := func(w string) {
 		t.Helper()
 		write("src/"+w+".py", "# reads each line of the file, also an empty file\n")
-		write("ch7/build/run.md", "Test command: `make test`\n")
-		write("ch7/build/"+w+".md", "## Code\n\nIt reads all lines, and its tests are green.\n\n## Checks handed on\n\n- W1: an empty file\n- W2: Code: an empty file\n- W4: an empty file\n")
+		write("ch7/build/"+w+".md", "## Code\n\nIt reads all lines, and its tests are green.\n\n## Checks handed on\n\n- W1: an empty file\n- W2: Code: an empty file\n- W4: an empty file\n\n## Test command\n\n`make test`\n")
 		ends(t, x, "", "7.2", "committed")
 	}
 	merge := func(w string) {
@@ -147,8 +146,7 @@ func TestTheTestsOfAPackageStandBesideItsCode(t *testing.T) {
 	write("ch7/design/W1.md", "## Change\n\nA reader for each line of the file.\n")
 	ends(t, x, "", "7.1", "committed")
 	write("src/reader.py", "# reads each line of the file, also an empty file\n")
-	write("ch7/build/run.md", "Test command: `make test`\n")
-	write("ch7/build/W1.md", "## Code\n\nIt reads all lines, and its tests are green.\n\n## Checks handed on\n\nnone\n")
+	write("ch7/build/W1.md", "## Code\n\nIt reads all lines, and its tests are green.\n\n## Checks handed on\n\nnone\n\nTest command: `make test`\n")
 	const text = "def test_reader():\n    assert lines() == 2\n"
 	write("tests/reader_test.py", text)
 	_, out, warned := run(x, "", "7.2")
@@ -162,7 +160,7 @@ func TestTheTestsOfAPackageStandBesideItsCode(t *testing.T) {
 	if _, err := x.VCS.Commit("a test, by plain Git", nil, []string{"tests/reader_test.py"}); err != nil {
 		t.Fatal(err)
 	}
-	write("ch7/build/W1.md", "## Code\n\nIt reads all lines, the empty ones too, and its tests are green.\n\n## Checks handed on\n\nnone\n")
+	write("ch7/build/W1.md", "## Code\n\nIt reads all lines, the empty ones too, and its tests are green.\n\n## Checks handed on\n\nnone\n\nTest command: `make test`\n")
 	if _, out, warned := run(x, "", "7.2"); !strings.Contains(out+warned, "tests/reader_test.py is in the place of step 6.8") {
 		t.Errorf("a test there that Git has already: %s%s", out, warned)
 	}
@@ -177,15 +175,20 @@ func TestTheTestsOfAPackageStandBesideItsCode(t *testing.T) {
 	states("it stands beside the code", "7.3", false)
 }
 
+// withBare is byPackage where a package whose card says none for its files has no code.
+func withBare() string {
+	return strings.NewReplacer(`parts: [{name: "Does", says: "what it does"}]`, `parts: [{name: "Does", says: "what it does"}, {name: "Files", says: "its files", none: true}]`,
+		`after: "ch7/design/", parts: [{name: "Code", says: "the code"}`, `after: "ch7/design/", bare: ["Files"], parts: [{name: "Code", says: "the code", bare: true}`,
+		`{name: "Test command", says: "the command", short: true}`, `{name: "Test command", says: "the command", short: true, bare: true}`).Replace(byPackage)
+}
+
 // A package with no code, such as a spike, ends with its result, and no test runs. So nothing is known of the tests: the findings of the red ones stay
 // open. What the trial wrote is no code of the project: it does not go in with no test asked for it, whoever committed it.
 //
 // serves: F57.a, F61.i
 func TestAPackageWithNoCode(t *testing.T) {
 	x, write := gates(t, nil, false)
-	bare := strings.NewReplacer(`parts: [{name: "Does", says: "what it does"}]`, `parts: [{name: "Does", says: "what it does"}, {name: "Files", says: "its files", none: true}]`,
-		`after: "ch7/design/", parts: [{name: "Code", says: "the code"}`, `after: "ch7/design/", bare: ["Files"], parts: [{name: "Code", says: "the code", bare: true}`,
-		`lines: [{name: "Test command", says: "the command"}]`, `lines: [{name: "Test command", says: "the command", none: true}]`).Replace(byPackage)
+	bare := withBare()
 	write(fivesteps.Path, bare)
 	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
 		t.Fatal(err)
@@ -204,8 +207,7 @@ func TestAPackageWithNoCode(t *testing.T) {
 		t.Helper()
 		write("ch7/design/"+w+".md", "## Change\n\nA reader for each line of the file.\n")
 		ends(t, x, "", "7.1", "committed")
-		write("ch7/build/"+w+".md", "## Code\n\n"+code+"\n\n## Checks handed on\n\nnone\n")
-		write("ch7/build/run.md", "Test command: "+command+"\n")
+		write("ch7/build/"+w+".md", "## Code\n\n"+code+"\n\n## Checks handed on\n\nnone\n\nTest command: "+command+"\n")
 	}
 	merged := func(w string) {
 		t.Helper()
@@ -261,5 +263,122 @@ func TestAPackageWithNoCode(t *testing.T) {
 	write("src/other.py", "# a trial that stayed\n")
 	if code, out, warned := run(x, "", "7.2"); code != 0 || !strings.Contains(out, "committed") || !strings.Contains(warned, "src/other.py goes in with W3, whose card says none for its files") {
 		t.Errorf("a trial beside a package with code: %d %q %q", code, out, warned)
+	}
+}
+
+// Each package that is built has tests of its own, and the end of the build runs those of every one: no package answers for another, whatever stands in the
+// file of the first one. A refusal names the file with the command.
+//
+// serves: F57.a, F61.i
+func TestTheBuildRunsTheTestsOfEachPackage(t *testing.T) {
+	for _, trial := range []bool{false, true} { // the first package has code, or is a trial with none
+		x, write := gates(t, nil, false)
+		write(fivesteps.Path, withBare())
+		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+			t.Fatal(err)
+		}
+		p := x.Programs.(*programs.Fake)
+		p.Teach("sh -c make one", sio.Result{Stdout: "Ran 1 test"})
+		p.Teach("sh -c make two", sio.Result{Exit: 1, Stdout: "FAILED src/two_test.py::test_two\n1 failed"})
+		first, code, command := "src/one.py", "It reads all lines, and its tests are green.", "`make one`"
+		if trial {
+			first, code, command = "none", "none", "none"
+		}
+		write("ch6/cards/W1.md", "## Does\n\nIt reads each line of one file.\n\n## Files\n\n"+first+"\n")
+		write("ch6/cards/W2.md", "## Does\n\nIt prints each line of one file.\n\n## Files\n\nsrc/two.py\n")
+		ends(t, x, "", "6.4", "committed")
+		write("ch6/plan/plan.md", "## Streams\n\nFirst W1, which reads, then W2.\n\n## Backlog\n\nnone\n")
+		ends(t, x, "", "6.7", "committed")
+		design := func(w string) {
+			t.Helper()
+			write("ch7/design/"+w+".md", "## Change\n\nIt works on each line of the file.\n")
+			ends(t, x, "", "7.1", "committed")
+		}
+		build := func(w, code, command string) {
+			write("ch7/build/"+w+".md", "## Code\n\n"+code+"\n\n## Checks handed on\n\nnone\n\nTest command: "+command+"\n")
+		}
+		design("W1")
+		if !trial {
+			write("src/one.py", "# reads each line of the file\n")
+		}
+		build("W1", code, command)
+		ends(t, x, "", "7.2", "committed")
+		c, err := x.VCS.Head("")
+		if err != nil {
+			t.Fatal(err)
+		}
+		write("ch7/merge/W1.md", "## Merge\n\n"+c.ID+", with its result.\n\n## Handed forward\n\nnone\n")
+		ends(t, x, "", "7.3", "committed")
+
+		design("W2")
+		write("src/two.py", "# prints each line of the file\n")
+		build("W2", "It prints all lines, and its tests are green.", "`make two`")
+		refuses(t, x, "", "7.2", "the tests of ch7/build/W2.md fail: make two")
+		build("W2", "It prints all lines, and its tests are green.", "none")
+		refuses(t, x, "", "7.2", "ch7/build/W2.md")
+		build("W2", "It prints all lines, and its tests are green.", "`make two`")
+		p.Teach("sh -c make two", sio.Result{Stdout: "Ran 2 tests"})
+		if !trial { // the tests of the first one run again too
+			p.Teach("sh -c make one", sio.Result{Exit: 1, Stdout: "1 failed"})
+			refuses(t, x, "", "7.2", "the tests of ch7/build/W1.md fail: make one")
+			p.Teach("sh -c make one", sio.Result{Stdout: "Ran 1 test"})
+		}
+		ends(t, x, "", "7.2", "committed")
+		if c, err = x.VCS.Head(""); err != nil || !strings.Contains(c.Trailers.Get("SE-Tests"), "make two") {
+			t.Errorf("the commit does not name the tests that ran: %v, %v", c.Trailers, err)
+		}
+		if got, want := testsel.Command(x), map[bool]string{false: "(make one) && (make two)", true: "make two"}[trial]; got != want { // a push runs them all too
+			t.Errorf("a push runs %q, want %q", got, want)
+		}
+	}
+}
+
+// A package counts as merged when main has the commit that its text names: main here, or as it was fetched last. A commit that stands on the branch of
+// the package alone is none. Where nobody can tell what main is, the step ends, and SE says that it did not look.
+//
+// serves: F57.a
+func TestAMergeIsACommitOfMain(t *testing.T) {
+	x, write := gates(t, nil, false)
+	g := x.VCS.(*vcs.Fake)
+	write(fivesteps.Path, byPackage)
+	if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.VCS.CheckoutNew("w1"); err != nil {
+		t.Fatal(err)
+	}
+	x.Programs.(*programs.Fake).Teach("sh -c make test", sio.Result{Stdout: "Ran 2 tests"})
+	write("ch6/cards/W1.md", "## Does\n\nIt reads each line of one file.\n")
+	ends(t, x, "", "6.4", "committed")
+	write("ch6/plan/plan.md", "## Streams\n\nFirst W1, which reads the file, and no other comes.\n\n## Backlog\n\nnone\n")
+	ends(t, x, "", "6.7", "committed")
+	write("ch7/design/W1.md", "## Change\n\nA reader for each line of the file.\n")
+	ends(t, x, "", "7.1", "committed")
+	write("src/reader.py", "# reads each line of the file\n")
+	write("ch7/build/W1.md", "## Code\n\nIt reads all lines, and its tests are green.\n\n## Checks handed on\n\nnone\n\nTest command: `make test`\n")
+	ends(t, x, "", "7.2", "committed")
+	c, err := x.VCS.Head("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	main, _, err := g.DefaultBranch()
+	if at, berr := g.Branch(); err != nil || berr != nil || at == main {
+		t.Fatalf("on %s, and main is %s: %v %v", at, main, err, berr)
+	}
+	write("ch7/merge/W1.md", "## Merge\n\n"+c.ID+", with ten tests.\n\n## Handed forward\n\nnone\n")
+	refuses(t, x, "", "7.3", "ch7/merge/W1.md names no commit that "+main+" has ("+c.ID[:7])
+	if err := g.AddRemote("origin", "/nowhere"); err != nil { // main may be further there, and nobody can look
+		t.Fatal(err)
+	}
+	if code, out, errs := run(x, "", "7.3"); code != 0 || !strings.Contains(out, "committed") || !strings.Contains(errs, "SE cannot tell whether main has the commit that ch7/merge/W1.md names") {
+		t.Errorf("a remote that does not answer: %d %q %q", code, out, errs)
+	}
+	far := g.InitBare("/nowhere") // it answers now, and somebody merged there
+	if err := g.Push("origin", c.ID+":refs/heads/"+main); err != nil || far.Refs[main] != c.ID {
+		t.Fatal(err)
+	}
+	write("ch7/merge/W1.md", "## Merge\n\n"+c.ID+", with ten tests that passed.\n\n## Handed forward\n\nnone\n")
+	if code, out, errs := run(x, "", "7.3"); code != 0 || !strings.Contains(out, "committed") || strings.Contains(errs, "cannot tell") {
+		t.Errorf("main of the remote has it: %d %q %q", code, out, errs)
 	}
 }

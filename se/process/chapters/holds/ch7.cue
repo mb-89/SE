@@ -25,9 +25,9 @@ uses: {
 			{name: "Deviations", says: "the deviations; or none", none: true},
 			{name: "Checks handed on", says: "the checks handed to later packages; or none", none: true},
 			{name: "Learnings", says: "the learnings", none: true},
+			{name: "Test command", says: "the one command that runs the tests of this package, from the top folder: SE runs that of each package that is built", short: true, bare: true},
 		]}
-		lines: [{name: "Test command", says: "the one command that runs the tests of the packages that are built, from the top folder: SE needs it to run them; or none while no package with code is built", none: true}]
-		open: ["where SE may ask for the command that runs the tests. Until then here, on the line \"Test command\"", "what a package gives whose card says none for its files and its tests, such as a spike. Until then its result: \"Code\" may say none, nothing that it tried stays in src/, and no test is asked for"]
+		open: ["where SE may ask for the command that runs the tests. Until then in the file of each package, below \"Test command\"", "what a package gives whose card says none for its files and its tests, such as a spike. Until then its result: \"Code\", \"Tests\" and \"Test command\" may say none, nothing that it tried stays in src/, and no test is asked for"]
 	}, {
 		in:      "src/"
 		tests:   "pass"
