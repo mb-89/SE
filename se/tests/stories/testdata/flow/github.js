@@ -75,8 +75,9 @@ function answer(method, url, body) {
   // The folder of the flow tool on the main branch: each project of the story holds the copy of this repository, so its tool is not old.
   if (p === 'contents/.flow') return [{ name: 'flow.html', type: 'file', sha: blob(path.join(__dirname, '../../../../../.flow/flow.html')) }];
   if (p === 'issues') {
-    const [labels, page] = [url.searchParams.get('labels').split(','), Number(url.searchParams.get('page') || 1)];
-    return repo.issues.filter((i) => i.state === 'open' && labels.every((name) => i.labels.some((l) => l.name === name))).slice((page - 1) * 100, page * 100).map(shown);
+    // As GitHub: with no labels each issue, open ones alone unless the question names another state.
+    const [labels, state, page] = [(url.searchParams.get('labels') || '').split(',').filter(Boolean), url.searchParams.get('state') || 'open', Number(url.searchParams.get('page') || 1)];
+    return repo.issues.filter((i) => (state === 'all' || i.state === state) && labels.every((name) => i.labels.some((l) => l.name === name))).slice((page - 1) * 100, page * 100).map(shown);
   }
   if (p === 'issues/comments') return Object.values(repo.comments).flat().filter((c) => c.created_at >= url.searchParams.get('since'));
   // The project has the flow's workflows, and no Claude sign-in for their runs: each worker is a session.
