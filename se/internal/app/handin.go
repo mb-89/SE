@@ -272,9 +272,14 @@ func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 	if len(asks) == 0 {
 		return nil
 	}
+	shown, places, err := behindQuestion(x, s)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read what "+s.ID+" asks the person about ("+err.Error()+")", "se "+s.ID+" again")
+		return &a
+	}
 	if !ownTerminal(x, t) {
-		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: the person decides here: "+strings.Join(asks, "; ")+why,
-			"send them what "+state.Places(s)+" says; then they type "+command+" in a terminal of their own and answer yes"+state.Caller(x).Below())
+		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: the person decides here: "+strings.Join(slices.Concat(asks, shown), "; ")+why,
+			"send them what "+places+" says; then they type "+command+" in a terminal of their own and answer yes"+state.Caller(x).Below())
 		return &a
 	}
 	read, err := outputOf(x, s)
@@ -282,10 +287,12 @@ func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 		return &a
 	}
-	switch strings.ToLower(t.Ask("**You decide in " + s.Label() + ".** Read " + state.Places(s) + ".\n\n- " + strings.Join(asks, "\n- ") + strings.ReplaceAll(why, "they", "you") + "\n\nyes ends the step, and anything else leaves it open:")) {
+	switch strings.ToLower(t.Ask("**You decide in " + s.Label() + ".** Read " + places + ".\n\n- " + strings.Join(slices.Concat(asks, shown), "\n- ") + strings.ReplaceAll(why, "they", "you") + "\n\nyes ends the step, and anything else leaves it open:")) {
 	case "y", "yes":
-		if now, err := outputOf(x, s); err != nil || now != read { // their yes is for what they read
-			a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+state.Places(s)+" changed while you answered",
+		now, err := outputOf(x, s)
+		still, _, err2 := behindQuestion(x, s)
+		if err != nil || err2 != nil || now != read || !slices.Equal(still, shown) { // their yes is for what they read
+			a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+places+" changed while you answered",
 				"read it again, then se "+s.ID)
 			return &a
 		}
@@ -293,6 +300,30 @@ func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
 	}
 	a := cli.Result(s.ID + " waits; tell the agent what you want instead")
 	return &a
+}
+
+// behindQuestion gives what the person needs to see for their word on the step s, a line for each thing, and the places where they read it: the
+// packages that the plan puts off, and the ratings that stand in the register.
+func behindQuestion(x sio.IO, s state.Step) (shown []string, places string, err error) {
+	places = state.Places(s)
+	off, asked, err := wstate.PutOff(s.Holds, x.Files)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, p := range off {
+		shown = append(shown, "not built now: "+strings.TrimSpace(p.ID+" "+p.What)+": "+cmp.Or(p.Why, "no reason given"))
+	}
+	if asked && len(off) == 0 {
+		shown = append(shown, "no package is put off")
+	}
+	ratings, where, err := wstate.Ratings(s.Holds, x.Files)
+	if err != nil {
+		return nil, "", err
+	}
+	if where != "" {
+		places += " and " + where
+	}
+	return append(shown, ratings...), places, nil
 }
 
 // noYesBefore says whether the output of the step s can take a question from the person, as a skip or a line that says none does: the gate of its

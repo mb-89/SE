@@ -105,7 +105,7 @@ package model
 		verdict:  true
 		open: [
 			"how many reviewers a gate has: one for round 1 and one for the rounds after it, or one for each round. Until then it is the first",
-			"who sees that the listed fixes were made. Until then they are one ordinary issue, and the next chapter waits for it",
+			"who sees that the listed fixes were made. Until then: with the flow they are one ordinary issue, and the next chapter waits for it; without it nothing waits for them, and the next gate names them to you until a gate preparation says \"gate-\(with.chapter) fixes: done\". SE takes that word and does not look",
 			"who writes the short text that you read. Until then a reviewer writes its first sentence, and SE the rest",
 			"whether a missing output fails the gate at once, or goes to you. Until then the report says that the gate fails, and you say the word",
 		]

@@ -1143,3 +1143,135 @@ func TestNoCommandEndsAStepOfThePersonUnasked(t *testing.T) {
 		t.Errorf("an agent marks another text done: %d %q %q", code, out, errs)
 	}
 }
+
+// serves: F61.d, F53.d, Q20
+// Only the person puts a package off, so they hear of each, with what it does and why: where they say yes to the plan, and at each gate from then on.
+func TestThePersonHearsOfEachPackageThatIsPutOff(t *testing.T) {
+	const off = "W3 It prints a page: nobody asks for it"
+	plan := strings.Replace(strings.Replace(twoGates, `"6.1": #Step & {inputs: ["5.1"], owns: ["ch6/a/"]}`,
+		`"6.1": #Step & {inputs: ["5.1"], owns: ["ch6/a/"], holds: [{in: "ch6/a/", sections: [{name: "Streams", says: "the order", short: true}, {name: "Backlog", says: "what is not done now", none: true, short: true}], names: [{prefix: "W", from: "ch6/cards/", files: true, below: "Streams", later: "Backlog"}], person: ["Is it the plan?"]}]}`, 1), "uses: {", "uses: {\n\t\"5.0\": #Step & {owns: [\"ch6/cards/\"]}", 1)
+	for _, flow := range []bool{false, true} {
+		x, write := gates(t, nil, flow)
+		x.Programs = programs.NewFake()
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		write(fivesteps.Path, plan)
+		pass := func(gate string) (text string) {
+			t.Helper()
+			if !flow {
+				_, text, _ = run(x, "yes\n", gate)
+				return text
+			}
+			ends(t, x, "", gate, "as an issue")
+			b, err := x.Files.Read(".se/issues/" + gate + ".md")
+			if err != nil {
+				t.Fatal(err)
+			}
+			blesses(t, x, gate)
+			return string(b)
+		}
+		for w, does := range map[string]string{"W1": "It reads a line.", "W3": "It prints a page."} {
+			write("ch6/cards/"+w+".md", "## Does\n\n"+does+"\n\n## Output\n\nA file.\n")
+		}
+		write("ch5/a/a.md", "the text of the chapter")
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "handed over")
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", review())
+		if text := pass("gate-5"); strings.Contains(text, "W3 It") {
+			t.Errorf("flow %v: gate-5 comes before the plan: %s", flow, text)
+		}
+		write("ch6/a/a.md", "## Streams\n\nW1\n\n## Backlog\n\n- W3: nobody asks for it\n")
+		if flow {
+			ends(t, x, "", "6.1", "committed")
+		} else {
+			x.Env["SE_CHAT"] = "c1"
+			refuses(t, x, "", "6.1", "not built now: "+off)
+			delete(x.Env, "SE_CHAT")
+			ends(t, x, "yes\n", "6.1", "- not built now: "+off)
+		}
+		for _, ch := range []string{"6", "7"} {
+			if ch == "7" {
+				write("ch7/a/a.md", "the text of the chapter")
+				ends(t, x, "", "7.1", "committed")
+			}
+			write("ch"+ch+"/gate-prep/p.md", "handed over")
+			ends(t, x, "", ch+".2", "committed")
+			write("ch"+ch+"/gate/r.md", review())
+			if text := pass("gate-" + ch); !strings.Contains(text, "**In the backlog.**") || !strings.Contains(text, "- "+off) || strings.Contains(text, "W1 It reads") {
+				t.Errorf("flow %v: gate-%s does not name W3 alone: %s", flow, ch, text)
+			}
+		}
+		if flow {
+			continue
+		}
+		write("ch6/a/a.md", "## Streams\n\nW1, W3\n\n## Backlog\n\nnone\n")
+		ends(t, x, "no\n", "6.1", "no package is put off")
+	}
+}
+
+// serves: F61.d, Q20
+// A rating stands in the register: the question shows it and names that place, and a rating that changes while they answer takes no yes.
+func TestTheQuestionShowsTheRatings(t *testing.T) {
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", register: [{prefix: "DEC", says: "each decision", high: true}], person: ["Is each rating right?"]}], `, 1))
+	raid := func(p, i string) {
+		write("docs/raid.md", "| id | type | entry | probability | impact | tripwire | fallback | source | check |\n|---|---|---|---|---|---|---|---|---|\n"+
+			"| DEC1 | decision | Ring with the bell | "+p+" | "+i+" | it is silent | a lamp | 5.4 | |\n| DEC2 | decision | Another | 1 | 1 | | | 5.4 | |\n")
+	}
+	raid("2", "5")
+	write("ch5/a/a.md", "- DEC1: the bell\n")
+	const shown = "Read ch5/a/ and docs/raid.md.\n\n- Is each rating right?\n- DEC1 Ring with the bell: probability 2, impact 5, tripwire: it is silent, fallback: a lamp"
+	ends(t, x, "", "5.1", shown)
+	if _, out, _ := run(x, "", "5.1"); strings.Contains(out, "DEC2") {
+		t.Errorf("a decision of another step: %q", out)
+	}
+	var out, errs strings.Builder
+	if code := Run([]string{"5.1"}, &atTheirs{Reader: strings.NewReader("yes\n"), meanwhile: func() { raid("1", "1") }}, &out, &errs, x); code == 0 || !strings.Contains(errs.String(), "changed while you answered") {
+		t.Errorf("a rating changes: %d %q %q", code, out.String(), errs.String())
+	}
+	ends(t, x, "yes\n", "5.1", "probability 1, impact 1")
+}
+
+// serves: F61.d, Q20
+// Without the flow nothing waits for the listed fixes. The next gate names them to the person until a preparation says that they are made.
+func TestTheNextGateNamesFixesThatNobodySaysAreMade(t *testing.T) {
+	const names = "The listed fixes of gate-5, which passed: no preparation says that they are made: name the unit, ch5/a/a.md"
+	for _, flow := range []bool{false, true} {
+		x, write := gates(t, nil, flow)
+		x.Programs = programs.NewFake()
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		write("ch5/a/a.md", "the text of the chapter")
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "handed over")
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", fixing("name the unit, ch5/a/a.md"))
+		if flow {
+			ends(t, x, "", "gate-5", "as an issue")
+			blesses(t, x, "gate-5")
+		} else {
+			ends(t, x, "yes\n", "gate-5", "gate-5: passed")
+			if _, out, _ := run(x, "", "gate-5"); !strings.Contains(out, `write "gate-5 fixes: done" into the next gate preparation`) {
+				t.Errorf("the agent does not hear how to say it: %q", out)
+			}
+		}
+		for prep, want := range map[string]bool{"handed over\n": !flow, "handed over\n\ngate-5 fixes: open\n": !flow, "handed over\n\n- gate-5 fixes: done, the unit is there\n": false} {
+			write("ch6/a/a.md", "the text of the chapter, for "+prep)
+			ends(t, x, "", "6.1", "committed")
+			write("ch6/gate-prep/p.md", prep)
+			ends(t, x, "", "6.2", "committed")
+			write("ch6/gate/r.md", review()+prep)
+			_, out, _ := run(x, "", "gate-6")
+			if b, err := x.Files.Read(".se/issues/gate-6.md"); err == nil {
+				out += string(b)
+			}
+			if strings.Contains(out, names) != want {
+				t.Errorf("flow %v, %q: want named: %v: %s", flow, prep, want, out)
+			}
+		}
+	}
+}

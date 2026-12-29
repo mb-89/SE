@@ -116,6 +116,7 @@ uses: {
 		person: [
 			"the plan: the packages in their streams, their order, their reviewers, the hand-offs between the streams, the green points and the projection against the deadline",
 			"the packages below \"Trivial packages\": they go from the plan to the merge under this bless, with no review of their own. Name each of them to the person, or say that there is none",
+			"the packages below \"Backlog\": they are not built now. Name each of them to the person with what it does and why, or say that there is none",
 		]
 		open: ["from what the first projection is made, when there are no estimates and nothing is measured yet. Until then from the number of the packages and the longest chain, and it says so", "where the projection stands, when it rests on measured times. Until then here, with no measured time in it", "how many workers there are when nobody says it. Until then as many as the settings of the flow allow, and without the flow one", "what the projection is made against when you gave no deadline. Until then against none: it says only the order", "which tool schedules the packages. Until then you do it by hand, by the three rules of this step"]
 	}]
