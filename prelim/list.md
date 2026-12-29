@@ -212,3 +212,11 @@ What no test proves any more since each project walks the chapters (it stood in 
 **Until it is mended in se-flow:** the newest commit of each push to `provisional/all` holds that line again, with the same start. `prelim/list-cuts/page-reads.js` reads the list as the page does, and says when the page shows less than the branch holds. Run it after each push, beside `rows.js`.
 
 **For se-flow** (`pieces()` in `src/provisional.js`): as long as no start was read, a commit that is no word of the list is no end. The page reads on until it finds the start, or until the history or its ten reads end.
+
+## Three small things in the texts of the page "Done without you"
+
+Found on 29 December at 04:30 UTC, on the live page. All 49 pieces show, open and close. Nothing here is repaired: the last push to `provisional/all` had gone out.
+
+- TOP1 to TOP8: the ones that are questions have no "?" at the end of the first line, so on a phone they read like broken statements.
+- TOP1 says "This page" and names `prelim/list.md` on `provisional/overview`. In the cockpit that is another page, and the path cannot be tapped.
+- CH7, GATES1 and CH5 are two to four screens long. One or two sentences at their start would help.
