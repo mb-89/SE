@@ -1,3 +1,5 @@
+**An old walk: do not follow it.** Its branch and its five small steps are gone. The issue on a walk through chapters 2 to 7 takes its place.
+
 # Try the first story
 
 An empty folder, one wish, and a small tool that works. It takes five to ten minutes. Your installed SE stays as it is:

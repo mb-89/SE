@@ -1,10 +1,12 @@
 # Everything that is built and waits for you, in one place
 
-**Bottom line: this branch, `provisional/all`, holds SE with the pieces below. Each choice in it is provisional: you can say no to each one.** `main` stays as it is.
+**Bottom line: SE holds the pieces below. Each choice in them is provisional: you can say no to each one.**
+
+"Your canvas" is your method as you drew it, chapter by chapter. Its steps stand in `se/process/chapters/`.
 
 ## Where it stands
 
-**What is in:** 49 pieces with 55 decisions, in the order of the cockpit's page. First come nine questions that weigh most ("Look at these first"), then your process, chapter by chapter, then the rest. 31 smaller decisions of agents stand in `prelim/list.md` on the branch `provisional/overview`, each with what a no would change.
+**What is in:** 49 pieces with 55 decisions, in the order of the cockpit's page. First come nine questions that weigh most ("Look at these first"), then your process, chapter by chapter, then the rest. The smaller decisions of agents stand on that page too, and what agents found and did not repair becomes issues.
 
 **What is missing:** chapter 8 of your canvas. The check of each requirement on the finished program stands there, so nothing asks for it today.
 
@@ -24,6 +26,8 @@
 | the counts of a merge take no test result from before | `merge-test-on-package` |
 | a test run that was cut off leaves nothing running (unfinished) | `test-leftovers` |
 
+These branches may be gone later. Then the issue counts, where the row names one.
+
 Not joined either: #2543, #2614, #2902 and #3028. Not begun: some answers of SE name the project by its folder and not by its name.
 
 **What was not tested:**
@@ -33,19 +37,21 @@ Not joined either: #2543, #2614, #2902 and #3028. Not begun: some answers of SE 
 - Story 8, the documents read without SE: the tool that reads them (obs) is not here. With a stand-in for it the walk passes, and each link leads somewhere. Nobody saw the page that obs itself makes of them.
 - Since the small process is gone, no test goes from a wish to a program that runs in one session.
 - With the release rule switched off, a push should pass: no test shows it.
-- Four texts wait for a look, for something that they rest on has changed: use cases 11 and 16, and two parts of the old plan. `se check --trace` names each.
+- Texts wait for a look, for something that they rest on has changed. `prelim/whole-looks.md` names each, with what became of it.
 - A real agent: nobody saw how one goes through all chapters with this state. Two reviewers of se-flow read work with it.
-- A yes that you typed: nobody plays it for you. A few rare cases are known where SE does not see an old yes of yours in a project without the flow; they stand in `prelim/list.md` on the branch `provisional/overview`.
+- A yes that you typed: nobody plays it for you. A few rare cases are known where SE does not see an old yes of yours in a project without the flow, such as a shortened copy of the project.
 
 ## How to try it
 
 On your own computer. Your installed SE stays as it is:
 
 ```
-git clone -b provisional/all https://github.com/mb-89/SE.git se-all
+git clone https://github.com/mb-89/SE.git se-all
 cd se-all
 ./RUNME.cmd setup list
 ```
+
+Is this state not in `main` yet? Then the first line needs `-b provisional/all` after `clone`.
 
 On Windows the last line is `.\RUNME.cmd setup list`. It builds SE into the folder `.build` of the clone, and installs nothing. Then make a small project beside it:
 
