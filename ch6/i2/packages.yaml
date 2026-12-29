@@ -27,7 +27,7 @@
 person_facing: [IF4, IF5, IF8, F4.c, F15, F56, F60, F61, F62, F64, Q9, Q20]
 
 # Met by every package rather than one: each design input names how it keeps them.
-cross_cutting: [C5, C6, C10, C12, Q5, Q8, Q11, Q17]
+cross_cutting: [C5, C6, C10, C12, C15, Q5, Q8, Q11, Q17]
 
 # Every page of IF4.c is its own work package (DEC-U26).
 pages:
