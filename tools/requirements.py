@@ -5,7 +5,7 @@ is the template se/std/item/requirement, and SE checks each file against it.
 A requirement is {id, type, qualities, phases, from, text, verification, why, adds}. A text has a line for each paragraph and
 each entry of a list, and none is empty. The section "Proposed, not decided" is not in it: nobody decided what stands there.
 `from` is a list of names. A part whose source differs has an entry of its own, in quotes: "c: UC4, Guidance"."""
-import os, re
+import os, re, sys
 import yaml
 
 ORDER = ['F', 'IF', 'C', 'Q']   # the order in which the scripts list them
@@ -21,10 +21,13 @@ def read(page):
 
 
 def load(root):
-    """Every requirement, in the order of ORDER and their numbers."""
+    """Every requirement, in the order of ORDER and their numbers. With none it ends the program: a script that goes on would
+    write its outputs empty."""
     d = os.path.join(root, 'requirements')
     out = []
     for f in os.listdir(d):
         with open(os.path.join(d, f), encoding='utf-8') as h:
             out.append(read(h.read()))
+    if not out:
+        sys.exit('error: no requirement found in requirements/; nothing was written')
     return sorted(out, key=lambda r: (ORDER.index(r['id'].rstrip('0123456789')), int(re.sub(r'\D', '', r['id']))))
