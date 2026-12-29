@@ -280,7 +280,8 @@ func fixesFirst(x sio.IO, g state.Step) string {
 	if err != nil || len(said.Fixes) == 0 || wstate.NoIssue(x.Files, remotes) == "" {
 		return ""
 	}
-	return "\nthe listed fixes of " + g.ID + " come before the next chapter, with no review of their own: " + strings.Join(said.Fixes, "; ")
+	return "\nthe listed fixes of " + g.ID + " come before the next chapter, with no review of their own: " + strings.Join(said.Fixes, "; ") +
+		". Nothing waits for them: when they are made, write \"" + g.ID + " fixes: done\" into the next gate preparation, else the next gate names them to the person"
 }
 
 // there gives the paths of a brief as they are in the project: a folder stays, and a file or a pattern of the top (*.py) becomes

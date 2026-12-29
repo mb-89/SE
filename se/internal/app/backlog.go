@@ -3,6 +3,7 @@ package app
 import (
 	"cmp"
 	"regexp"
+	"slices"
 	"strings"
 
 	"se/internal/checks"
@@ -12,7 +13,7 @@ import (
 	wstate "se/internal/work/state"
 )
 
-// This file gives what is in the backlog at a gate (F53.d): the items of the project, the points that reviews sent there, and the notes
+// This file gives what is in the backlog at a gate (F53.d): the items of the project, the packages that a plan puts off, the points that reviews sent there, and the notes
 // that a preparation put there. Each gate asks for each of them.
 
 // parked is a thing in the backlog.
@@ -38,6 +39,15 @@ func backlogged(x sio.IO, g state.Step) ([]parked, error) {
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil {
 		return nil, err
+	}
+	off, err := putOffUpTo(x, model, g)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range off {
+		if !slices.ContainsFunc(out, func(o parked) bool { return o.Name == p.Name }) { // its own page can say so too
+			out = append(out, p)
+		}
 	}
 	said := "" // what the preparations up to now say
 	for _, s := range model {
@@ -73,6 +83,25 @@ func backlogged(x sio.IO, g state.Step) ([]parked, error) {
 	for _, p := range sent {
 		if w, _ := became(said, p.Name); w != "done" && w != "dropped" {
 			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+// putOffUpTo gives the packages that a plan puts off, in the chapters up to the gate g: each gate from the plan on names them until they are built.
+func putOffUpTo(x sio.IO, model []state.Step, g state.Step) (out []parked, err error) {
+	for _, e := range model {
+		if !e.Gate || chapterNumber(e) == 0 || chapterNumber(e) > chapterNumber(g) {
+			continue
+		}
+		for _, s := range state.ChapterSteps(model, e) {
+			off, _, err := wstate.PutOff(s.Holds, x.Files)
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range off {
+				out = append(out, parked{Name: p.ID, What: p.What, Reason: p.Why})
+			}
 		}
 	}
 	return out, nil
