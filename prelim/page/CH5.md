@@ -6,6 +6,7 @@ Where 4.1 was left out, a requirement may name its element directly. Each open p
 
 Provisional decisions:
 - You say yes to the matrix of 5.1 before the spikes, also to a close call that rests only on weights, and again when the text of 5.1 changes after them; instead of one yes after the spikes, and a question of its own for such a call; why: the spikes start from a finished matrix, and no spike tests a weight, so 5.2 may be left out for it; if no: 5.1 and 5.2 become one step with one yes at its end, or 5.2 cannot be left out for such a call
+- The agent writes the budget of a spike down before the run and keeps to it, and asks you first only for one that costs money or takes more than a day; instead of a budget that you give before each spike, as your canvas has it; why: SE asks you only at the end of the step, when the results are there; if no: SE asks you for the budget before the first spike
 - In 5.6 a situation from your quality list that nothing in the design takes care of is a failure, and you decide what becomes of it; instead of an agent that sends the work back; why: your canvas says that a failure sends the work back, and not what one is or who does it; if no: you say what a failure is, and the agent acts on it
 
 Theme Your process, chapter by chapter: CH5
