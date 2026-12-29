@@ -26,10 +26,15 @@ package msg
 		ask: {args: question: "DSM", actor: "person", proof: "typed command"}
 		answer: link: #Text
 	}
-	examples: "gate has no exact entry": {
-		from: {story: "story-03-continue-a-project", line: "se help gate"}
+	examples: "what Claude Code itself stops": {
+		from: {story: "story-03.1-change-how-se-behaves", line: "se help auto mode"}
 		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}
-		ask: {args: question: "gate", actor: "person", proof: "typed command"}
+		ask: {args: question: "auto mode", actor: "person", proof: "typed command"}
+	}
+	examples: "review has no exact entry": {
+		from: {story: "story-03-continue-a-project", line: "se help review"}
+		given: "registry/manifests": #Fixture & {fixture: "item/registry-help-entries.yaml"}
+		ask: {args: question: "review", actor: "person", proof: "typed command"}
 		answer: lines: [_, ...]
 	}
 	examples: "what do we do next": {

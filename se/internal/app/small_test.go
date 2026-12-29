@@ -1,6 +1,9 @@
 package app
 
 import (
+	"fmt"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -8,14 +11,16 @@ import (
 	"se/internal/checks"
 	sio "se/internal/io"
 	"se/internal/io/programs"
-	"se/internal/process"
+	"se/internal/msg"
 	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/outputs"
+	"se/internal/testkit/ownsteps"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
-// The outputs of the small process for a small tool, one per step, as a person or an agent writes them.
+// The outputs of a process of a project's own (testkit/ownsteps) for a small tool, one per step, as a person or an agent writes them.
 const (
 	goodNeed = `# Find duplicate photos
 
@@ -63,7 +68,7 @@ class Dupes(unittest.TestCase):
 
 const testLine = "sh -c python3 -m unittest discover -s tests"
 
-// small is a new project of the small process, with the test runner's answers taught.
+// small is a project with a process of its own of five steps (testkit/ownsteps), with the test runner's answers taught.
 func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out string)) {
 	t.Helper()
 	x, tree := worldWith(t, true, false)
@@ -74,6 +79,10 @@ func small(t *testing.T) (sio.IO, func(p, text string), func(exit int, out strin
 		if err := tree.Seed(path, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
+	}
+	write(ownsteps.Path, ownsteps.CUE)
+	if _, err := x.VCS.Commit("the process of the project", nil, []string{ownsteps.Path}); err != nil {
+		t.Fatal(err)
 	}
 	return x, write, func(exit int, out string) { p.Teach(testLine, sio.Result{Exit: exit, Stderr: out}) }
 }
@@ -89,7 +98,7 @@ func green(t *testing.T, x sio.IO) []string {
 
 // A new project goes from the need to the acceptance with one call per step: each checkpoint names the next step and
 // what its output must hold.
-func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
+func TestOwnProcessFromNeedToAcceptance(t *testing.T) {
 	x, write, tests := small(t)
 	code, out, _ := run(x, "", "need")
 	if code != 0 || !strings.Contains(out, "docs/need.md") || !strings.Contains(out, "Who and why") || !strings.Contains(out, "Check") {
@@ -117,10 +126,157 @@ func TestSmallProcessFromNeedToAcceptance(t *testing.T) {
 	if got := green(t, x); !slices.Equal(got, []string{"need", "shape", "red", "build", "acceptance"}) {
 		t.Errorf("green: %v", got)
 	}
+	// the step of the build ran the tests: who asks whether a requirement holds gets that pass, while the code is the same
+	pass := func() string {
+		got, err := testsel.HoldsCall(x, []byte(`{"tests": ["tests/test_dupes.py::test_finds"]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got.(map[string]string)["tests/test_dupes.py::test_finds"]
+	}
+	if got := pass(); got != "pass" {
+		t.Errorf("after the build: %q", got)
+	}
+	write("src/dupes.py", goodCode+"\n# more\n")
+	if got := pass(); got != "" {
+		t.Errorf("the code changed since: %q", got)
+	}
+}
+
+// installed is a project with the installed process and the places of its outputs, how one writes a file and a whole output, and
+// how one ends a step.
+func installed(t *testing.T) (x sio.IO, set func(places string), write func(p, text string), text func(step string) string, ends func(step string)) {
+	t.Helper()
+	x, tree := worldWith(t, true, false)
+	write = func(p, text string) {
+		t.Helper()
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set = func(places string) { write("se.yaml", "project: {}\nprocess:\n  outputs: "+places+"\n") }
+	text = func(step string) string {
+		t.Helper()
+		model, err := state.Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := ""
+		for _, s := range model {
+			if s.ID == step {
+				for _, h := range s.Holds {
+					out += outputs.Text(h)
+				}
+			}
+		}
+		return out
+	}
+	ends = func(step string) {
+		t.Helper()
+		if code, out, errs := run(x, "", step); code != 0 || !strings.Contains(out, "committed") {
+			t.Fatalf("se %s: %d %q %q", step, code, out, errs)
+		}
+	}
+	return x, set, write, text, ends
+}
+
+// A project may name the place of a step's output: the step asks for it there, commits it there, and the steps after it read
+// it there. A place that is set later leaves the step open until the output stands at it.
+func TestOutputsStandWhereTheProjectSays(t *testing.T) {
+	x, set, write, text, ends := installed(t)
+	set("1.0 = goals/, 1.1 = vision.md")
+	if code, out, errs := run(x, "", "1.0"); code != 0 || !strings.Contains(out, "goals/") || strings.Contains(out, "ch1/kickoff/") {
+		t.Fatalf("se 1.0: %d %q %q", code, out, errs)
+	}
+	write("ch1/kickoff/a.md", text("1.0")) // the old place counts for nothing
+	if got := green(t, x); len(got) != 0 {
+		t.Fatalf("green with the output at the old place: %v", got)
+	}
+	for _, s := range []struct{ id, path string }{{"1.0", "goals/a.md"}, {"1.1", "vision.md"}, {"1.2", "ch1/as-is/a.md"}} {
+		write(s.path, text(s.id))
+		ends(s.id)
+	}
+	if got := green(t, x); !slices.Equal(got, []string{"1.0", "1.1", "1.2"}) {
+		t.Errorf("green: %v", got)
+	}
+
+	set("1.0 = goals/, 1.1 = plans/vision.md")
+	if got := green(t, x); slices.Contains(got, "1.1") || !slices.Contains(got, "1.0") {
+		t.Errorf("green after the vision got another place: %v", got)
+	}
+	write("plans/vision.md", text("1.1"))
+	ends("1.1")
+
+	set("1.0 = ../elsewhere/, 1.1 = plans/vision.md")
+	code, _, errs := run(x, "", "1.2")
+	if code != 0 || !strings.Contains(errs, "se.yaml") || !strings.Contains(errs, "not below the folder of the project; SE takes ch1/kickoff/ for 1.0") {
+		t.Errorf("a place outside: %d %q", code, errs)
+	}
+	if _, _, errs := run(x, "", "state"); !strings.Contains(errs, "SE takes ch1/kickoff/ for 1.0") {
+		t.Errorf("se state: %q", errs)
+	}
+}
+
+// Several steps may write in one file, each below its heading. A step rests on its part alone: the text of another part opens
+// it not, and one that another step's commit took along ends all the same.
+func TestStepsInPartsOfOneFile(t *testing.T) {
+	x, set, write, text, ends := installed(t)
+	set("1.0 = SPEC.md#1. Goals, 1.1 = SPEC.md#2. Vision, 1.2 = SPEC.md#3. Today")
+	spec := func(parts ...string) {
+		all := "# Spec\n"
+		for i, name := range []string{"1. Goals", "2. Vision", "3. Today"} {
+			all += "\n## " + name + "\n"
+			if i < len(parts) {
+				all += strings.ReplaceAll("\n"+parts[i], "\n## ", "\n#### ")
+			}
+		}
+		write("SPEC.md", all)
+	}
+	is := func(when string, want ...string) {
+		t.Helper()
+		if got := green(t, x); !slices.Equal(got, want) {
+			t.Errorf("%s: green %v, want %v", when, got, want)
+		}
+	}
+	if _, out, _ := run(x, "", "1.0"); !strings.Contains(out, `SPEC.md below the heading "1. Goals"`) {
+		t.Errorf("se 1.0: %q", out)
+	}
+	goals, vision, today := text("1.0"), text("1.1"), text("1.2")
+	spec(goals)
+	ends("1.0")
+	is("after the goals", "1.0")
+	if _, out, _ := run(x, "", "1.1"); strings.Contains(out, "committed") {
+		t.Errorf("se 1.1 with nothing written: %q", out)
+	}
+	spec(goals, vision)
+	is("the vision is written", "1.0")
+	if _, err := x.VCS.Commit("by hand", nil, []string{"SPEC.md"}); err != nil { // the file is in Git, and the step did not end yet
+		t.Fatal(err)
+	}
+	ends("1.1")
+	is("after the vision", "1.0", "1.1")
+	spec(goals, vision, today)
+	is("the third part is written", "1.0", "1.1")
+	mark := func(step string) (int, string) { // the unfinished third part is no matter of another step
+		code, out, errs := run(x, "", "step", "done", step, "--reason", "it holds")
+		return code, out + errs
+	}
+	if code, said := mark("1.1"); code != 0 || !strings.Contains(said, "marked done") {
+		t.Errorf("1.1 marked beside an open part: %d %q", code, said)
+	}
+	if code, said := mark("1.2"); code != 2 || !strings.Contains(said, "is in no commit") {
+		t.Errorf("1.2 marked with its part in no commit: %d %q", code, said)
+	}
+	ends("1.2")
+	is("at the end", "1.0", "1.1", "1.2")
+	spec(goals, vision+"\nOne word more.\n", today)
+	if got := green(t, x); !slices.Contains(got, "1.0") || slices.Contains(got, "1.1") {
+		t.Errorf("after a change in the vision: green %v", got)
+	}
 }
 
 // No step of the way ends on "{}", "x" or a filler: SE commits nothing and names what is missing.
-func TestSmallProcessRefusesEmptyOutputs(t *testing.T) {
+func TestOwnProcessRefusesEmptyOutputs(t *testing.T) {
 	x, write, tests := small(t)
 	tests(1, "Ran 1 test in 0.000s\nFAILED (failures=1)")
 	good := map[string]string{"docs/need.md": goodNeed, "docs/shape.md": goodShape, "tests/test_dupes.py": goodTest,
@@ -168,6 +324,9 @@ func TestRedAndGreen(t *testing.T) {
 		{5, "Ran 0 tests in 0.000s\nNO TESTS RAN", "runs no test"},
 		{2, "/usr/bin/sh: 1: Syntax error: EOF in backquote substitution", "does not run"},
 		{1, "SyntaxError: invalid syntax\nRan 1 test in 0.000s", "wrong reason"},
+		{2, "usage: python3 -m unittest discover [-h] [-v]\npython3 -m unittest discover: error: argument -t: expected one argument", "called wrongly"},
+		{2, "make: *** No rule to make target 'test'.  Stop.", "called wrongly"},
+		{1, "npm error Missing script: \"test\"", "called wrongly"},
 	} {
 		tests(c.exit, c.out)
 		if code, _, errs := run(x, "", "red"); code != 2 || !strings.Contains(errs, c.want) {
@@ -205,6 +364,134 @@ func TestRedAndGreen(t *testing.T) {
 	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")
 	if code, _, errs := run(x, "", "red"); code != 0 {
 		t.Errorf("a repaired test after the build: %q", errs)
+	}
+}
+
+// Red means that a test failed. Where the output names the code that is not there, it is red too. Where SE cannot tell, as in
+// a language that it does not know, the step ends, and the answer and the commit say that SE saw no test.
+func TestRedThatSEDoesNotSee(t *testing.T) {
+	for _, c := range []struct {
+		exit int
+		out  string
+		seen bool
+	}{
+		{1, "Ran 2 tests in 0.001s\nFAILED (failures=2)", true},
+		{2, "ImportError: cannot import name 'dupes'\n1 error during collection", true},
+		{1, "# demo\n./a_test.go:7:9: undefined: Dupes\nFAIL\tdemo [build failed]", true},
+		{101, "error[E0432]: unresolved import `dupes`\nerror: could not compile `demo`", true},
+		{3, "kaputt", false},
+		{1, "", false},
+	} {
+		x, write, tests := small(t)
+		write("docs/need.md", goodNeed)
+		run(x, "", "need")
+		write("docs/shape.md", goodShape)
+		run(x, "", "shape")
+		write("tests/test_dupes.py", goodTest)
+		tests(c.exit, c.out)
+		code, _, errs := run(x, "", "red")
+		if code != 0 || strings.Contains(errs, "saw no test") == c.seen || !c.seen && !strings.Contains(errs, c.out) {
+			t.Errorf("%q: %d %q; want a test seen: %v", c.out, code, errs, c.seen)
+		}
+		log, err := x.VCS.Log("HEAD")
+		if err != nil || len(log) == 0 || strings.Contains(log[0].Trailers.Get("SE-Tests"), "no test seen") == c.seen {
+			t.Errorf("%q: the commit says %+v %v", c.out, log, err)
+		}
+	}
+}
+
+// A step that is marked done runs its tests too: "it holds" is no word against a command that does not run, or against
+// tests that fail after the build.
+func TestAStepMarkedDoneRunsItsTests(t *testing.T) {
+	x, write, tests := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/shape.md", goodShape)
+	run(x, "", "shape")
+	write("tests/test_dupes.py", goodTest)
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+	run(x, "", "red")
+	write("src/dupes.py", goodCode)
+	tests(0, "Ran 2 tests in 0.001s\nOK")
+	run(x, "", "build")
+	done := func(id string) (int, string) {
+		code, _, errs := run(x, "", "step", "done", id, "--reason", "it holds")
+		return code, errs
+	}
+	for _, id := range []string{"red", "build"} { // the code is there now, so the tests of red pass
+		if code, errs := done(id); code != 0 {
+			t.Errorf("%s with green tests: %d %q", id, code, errs)
+		}
+	}
+	tests(2, "usage: python3 -m unittest discover [-h]")
+	for _, id := range []string{"red", "build"} {
+		if code, errs := done(id); code != 2 || !strings.Contains(errs, "called wrongly") {
+			t.Errorf("%s with a wrong command: %d %q", id, code, errs)
+		}
+	}
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=1)")
+	if code, errs := done("build"); code != 2 || !strings.Contains(errs, "the tests fail") {
+		t.Errorf("build with red tests: %d %q", code, errs)
+	}
+}
+
+// A new test command makes each step that runs it out of date, also where the file that names it is no input of the step: the
+// red of the old command says nothing of the new one. Another edit of that file changes nothing for the step.
+func TestANewTestCommandOpensItsSteps(t *testing.T) {
+	x, tree := worldWith(t, true, false)
+	_ = tree.Seed(fivesteps.Path, []byte(`package model
+uses: {
+	c: #Step & {owns: ["c/"], holds: [{in: "c/", lines: [{name: "Test command", says: "the command"}]}]}
+	r: #Step & {owns: ["tests/"], holds: [{in: "tests/", tests: "fail", command: "c/"}]}
+}
+`))
+	p := programs.NewFake()
+	x.Programs = p
+	p.Teach("sh -c make old", sio.Result{Exit: 1, Stdout: "2 failed"})
+	command := func(line string) {
+		t.Helper()
+		_ = tree.Seed("c/c.md", []byte(line))
+		if code, _, errs := run(x, "", "c"); code != 0 {
+			t.Fatal(errs)
+		}
+	}
+	command("Test command: make old\n")
+	_ = tree.Seed("tests/a_test.py", []byte("def test_a(): assert dupes() == 2\n"))
+	if code, _, errs := run(x, "", "r"); code != 0 {
+		t.Fatal(errs)
+	}
+	command("Test command: make old\n\nIt takes a minute.\n")
+	if got := green(t, x); !slices.Equal(got, []string{"c", "r"}) {
+		t.Errorf("a new remark beside the command: green %v", got)
+	}
+	command("Test command: make new\n")
+	if got := green(t, x); !slices.Equal(got, []string{"c"}) {
+		t.Errorf("a new command: green %v; want r to run it", got)
+	}
+}
+
+// What a test run leaves behind opens no step again, and no checkpoint takes it, also where .gitignore does not name it: a
+// project that was there before SE has a .gitignore of its own.
+func TestWhatATestRunLeavesIsNoOutput(t *testing.T) {
+	x, write, tests := small(t)
+	write("docs/need.md", goodNeed)
+	run(x, "", "need")
+	write("docs/shape.md", goodShape)
+	run(x, "", "shape")
+	write("tests/test_dupes.py", goodTest)
+	tests(1, "Ran 2 tests in 0.001s\nFAILED (failures=2)")
+	run(x, "", "red")
+	const left = "tests/__pycache__/test_dupes.cpython-313.pyc"
+	write(left, "x")
+	if got := green(t, x); !slices.Contains(got, "red") {
+		t.Errorf("green %v; want red to stay", got)
+	}
+	write("tests/test_dupes.py", goodTest+"\n    # clearer\n")
+	if code, _, errs := run(x, "", "red"); code != 0 {
+		t.Fatal(errs)
+	}
+	if log, err := x.VCS.Log("HEAD"); err != nil || slices.Contains(log[0].Files, left) {
+		t.Errorf("the checkpoint took %v %v", log[0].Files, err)
 	}
 }
 
@@ -290,26 +577,12 @@ func TestANewRequirementIsNoErrorOfTheNextSteps(t *testing.T) {
 	}
 }
 
-// A project that outgrows the small process gets the full one proposed, in one sentence; the person decides.
-func TestGrownProjectGetsTheFullProcessProposed(t *testing.T) {
-	x, write, _ := small(t)
-	many := goodNeed
-	for i := 3; i < 16; i++ {
-		many += "- R" + string(rune('0'+i/10)) + string(rune('0'+i%10)) + ": It does one more thing. Check: run it once and see that thing.\n"
-	}
-	write("docs/need.md", strings.Replace(many, "## Not in it", "## Left out", 1)+"\n## Not in it\n\nNo similar photos are found.\n")
-	code, out, errs := run(x, "", "need")
-	if code != 0 || strings.Count(out, "has grown") != 1 || !strings.Contains(out, "process.size full") {
-		t.Errorf("a grown project: %d %q %q", code, out, errs)
-	}
-}
-
 // se new answers in the shell (F4): it names the process in one sentence, and the first step.
 func TestNewNamesTheProcess(t *testing.T) {
 	x, _ := world(t, false)
 	defer answering(t, x)()
 	code, out, errs := run(x, "", "new", "dupes")
-	if code != 0 || !strings.Contains(out, "process: small, need, shape, red, build, acceptance") || !strings.Contains(out, "se need") {
+	if code != 0 || !strings.Contains(out, "steps in chapters with gates; it starts with se 1.0") {
 		t.Fatalf("se new dupes: %d %q %q", code, out, errs)
 	}
 	if code, out, errs = run(x, "", "new"); code != 0 || !strings.Contains(out, "se.yaml") {
@@ -392,7 +665,7 @@ func TestSeveralStepsWrittenAtOnce(t *testing.T) {
 // one after the step before it, and each gate stands open, then passed.
 func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	x, tree := worldWith(t, false, false)
-	if err := tree.Seed("se.yaml", []byte("project: {}\nprocess:\n  size: full\n")); err != nil {
+	if err := tree.Seed("se.yaml", []byte("project: {}\n")); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := x.VCS.Commit("start", nil, []string{"se.yaml"}); err != nil {
@@ -400,112 +673,170 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 	}
 	p := programs.NewFake()
 	x.Programs = p
+	localNotes(t, x, nil)
 	model, err := state.Model(x.Files, x.VCS)
 	if err != nil || len(model) < 50 {
 		t.Fatalf("%d steps, %v", len(model), err)
 	}
+	if err := tree.Seed("docs/raid.md", []byte(outputs.Register)); err != nil {
+		t.Fatal(err)
+	}
+	var decides []string // the steps that wait for the person
 	for i, s := range model {
 		st, err := state.ReadStatus(x)
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
 		}
+		if s.ID == "gate-7" { // the preparation says that the tests of the plan are green: a change of them, or of the plan, asks for that again
+			for _, p := range []string{"tests/out-more.md", "ch6/work-plan/out.md"} {
+				was, err := x.Files.Read(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = tree.Seed(p, append(slices.Clone(was), "\nAnother line.\n"...))
+				if st, err := state.ReadStatus(x); err != nil || st.Is("7.5", "green") {
+					t.Errorf("7.5 stays green after a change of %s (%v)", p, err)
+				}
+				_ = tree.Seed(p, was)
+			}
+		}
+		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
+			code, out, _ := run(x, "", s.ID)
+			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context for round 1, and give it only this:")
+			n := strings.TrimPrefix(s.ID, "gate-")
+			for _, w := range []string{"Review " + s.ID, "ch" + n + "/gate-prep/", "\n1 Understandable and in form\n", "\n8 Verdict, by the person\n", "Write your report into ch" + n + "/gate/round-1.md",
+				"start a second reviewer with a fresh context", "Write your report into ch" + n + "/gate/report.md"} {
+				ok = ok && strings.Contains(brief, w)
+			}
+			for m := '1'; m <= '7'; m++ {
+				ok = ok && (string(m) <= n || !strings.Contains(brief, "ch"+string(m)+"/")) // the earlier ones are for round 4
+			}
+			if code != 0 || !ok {
+				t.Errorf("se %s before its review: %d %q", s.ID, code, out)
+			}
+		}
+		if want := map[string]string{"1.1": "The cards for 1.1:", "4.1": "How 4.1 is done:"}[s.ID]; want != "" { // a step with cards and no way of its own says so
+			if _, out, _ := run(x, "", s.ID); !strings.Contains(out, want) {
+				t.Errorf("se %s: %q; want %q", s.ID, out, want)
+			}
+		}
+		if s.ID == "7.5" {
+			if _, out, _ := run(x, "", s.ID); !strings.Contains(out, "se 7.5 runs the test command of ch6/package-verification/, not the one here") {
+				t.Errorf("se 7.5 does not say which command it runs: %q", out)
+			}
+		}
 		exit := 0
-		for _, h := range s.Holds {
-			path := h.In
-			if strings.HasSuffix(path, "/") {
-				path += "out.md"
-			}
-			if err := tree.Seed(path, []byte(outputs.Text(h))); err != nil {
-				t.Fatal(err)
-			}
+		for n, h := range s.Holds { // a folder can hold the answers to several
+			head, _ := x.VCS.Head("")
+			outputs.Write(h, "out"+strings.Repeat("-more", n)+".md", func(p, text string) {
+				if err := tree.Seed(p, []byte(strings.ReplaceAll(text, outputs.Commit, head.ID))); err != nil {
+					t.Fatal(err)
+				}
+			})
 			if h.Tests == "fail" {
 				exit = 1
 			}
 		}
+		if s.ID == "7.5" { // the tests of chapter 6 are still red: chapter 7 does not end, whatever the line here says
+			text, _ := x.Files.Read("ch7/gate-prep/out.md")
+			if err := tree.Seed("ch7/gate-prep/out.md", []byte(strings.NewReplacer("Test command: `make test`", "Test command: none", "Left out: `make test`", "Left out: none").Replace(string(text)))); err != nil {
+				t.Fatal(err)
+			}
+			p.Teach("sh -c make test", sio.Result{Exit: 1, Stdout: "FAILED tests/out_test.py::test_all\n1 failed, 1 passed"})
+			refuses(t, x, "", s.ID, "nothing committed: the tests fail: make test")
+			p.Teach("sh -c make test", sio.Result{Exit: 127, Stderr: "sh: make: not found"})
+			refuses(t, x, "", s.ID, "repair the command in ch6/package-verification/")
+		}
 		p.Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
-		if code, out, errs := run(x, "", s.ID); code != 0 || !strings.Contains(out, "committed") {
+		says := ""
+		if slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return len(h.Person) > 0 }) { // the person decides here, in their own terminal
+			says = "yes\n"
+			decides = append(decides, s.ID)
+			if wstate.OneByOne(s.Holds) { // the packages go on while one waits for an answer
+				says = ""
+			} else if _, out, _ := run(x, "", s.ID); strings.Contains(out, "committed") || !strings.Contains(out, s.ID+" waits") {
+				t.Errorf("se %s without the word of the person: %q", s.ID, out)
+			}
+		}
+		if code, out, errs := run(x, says, s.ID); code != 0 || !strings.Contains(out, "committed") {
 			t.Fatalf("se %s (%d of %d): %d %q %q", s.ID, i+1, len(model), code, out, errs)
+		}
+		if s.Gate {
+			st, err := state.ReadStatus(x)
+			if err != nil || st.Gate[s.ID] != "open" || st.Next == nil || st.Next.ID != s.ID { // nothing after it starts meanwhile
+				t.Fatalf("%s passed with no bless of the person, or does not hold: %q, next %+v, %v", s.ID, st.Gate[s.ID], st.Next, err)
+			}
+			blesses(t, x, s.ID)
 		}
 	}
 	if code, out, _ := run(x, "", "state"); code != 0 || !strings.Contains(out, "the work is done") {
 		t.Errorf("at the end: %d %q", code, out)
 	}
-	// a gate whose review failed is not passed
-	if err := tree.Seed("ch1/gate/out.md", []byte("Verdict: failed, by Kim\n")); err != nil {
-		t.Fatal(err)
-	}
-	if code, _, errs := run(x, "", "gate-1"); code != 2 || !strings.Contains(errs, "verdict \"failed\"") {
-		t.Errorf("a failed gate: %d %q", code, errs)
+	for _, id := range []string{"4.1", "4.2", "4.4", "5.1", "5.2", "5.3", "5.4", "5.5", "5.6"} {
+		if !slices.Contains(decides, id) {
+			t.Errorf("%s does not wait for the person: %v", id, decides)
+		}
 	}
 }
 
-// The verdict of a gate is the person's (F61.d): the checkpoint of an agent says that its verdict is a proposal.
-func TestAgentsVerdictIsAProposal(t *testing.T) {
-	for _, by := range []string{"agent", "person"} {
-		x, tree := worldWith(t, true, false)
-		_ = tree.Seed(fivesteps.Path, []byte(`package model
-uses: g: #Step & {kind: "gate", owns: ["g/"], holds: [{in: "g/", verdict: true}]}
-`))
-		if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+// serves: F61.a, F61.b
+// The brief alone is enough: it says what SE asks of the report, it names each file that the chapter has, also the program at the
+// top of the project, and it puts the report in place of the last one.
+func TestTheBriefSaysAllThatTheReviewerNeeds(t *testing.T) {
+	x, tree := worldWith(t, false, false)
+	for p, text := range map[string]string{"se.yaml": "project: {}\n", "main.py": "print(1)\n", "go.mod": "module x\n", "notes.txt": "mine\n"} {
+		if err := tree.Seed(p, []byte(text)); err != nil {
 			t.Fatal(err)
 		}
-		if by == "agent" {
-			x.Env["SE_CHAT"] = "c1"
+	}
+	if _, err := x.VCS.Commit("start", nil, []string{"se.yaml", "main.py", "go.mod", "notes.txt"}); err != nil {
+		t.Fatal(err)
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := func(id string) string {
+		return brief(x, model[slices.IndexFunc(model, func(s state.Step) bool { return s.ID == id })], false)
+	}
+	text := of("gate-7")
+	for _, w := range []string{"ch7/kickoff/", "src/", "main.py", "go.mod", `a heading "Understandable and in form"`, `a heading "Rate every finding"`, `a heading "Listed fixes"`, `a heading "Open points"`} {
+		if !strings.Contains(text, w) {
+			t.Errorf("the brief of gate-7 has no %s:\n%s", w, text)
 		}
-		_ = tree.Seed("g/gate.md", []byte("Verdict: passed, by the reviewer\n"))
-		code, _, errs := run(x, "", "g")
-		if code != 0 || strings.Contains(errs, "a proposal until the person") != (by == "agent") {
-			t.Errorf("%s: %d %q", by, code, errs)
+	}
+	first, second, _ := strings.Cut(text, "start a second reviewer") // each has its rounds, and only these
+	if strings.Contains(first, "2 Verify") || strings.Contains(first, `a heading "Red team"`) || strings.Contains(second, "1 Understandable") {
+		t.Errorf("the rounds of the two reviewers are mixed:\n%s", text)
+	}
+	for _, w := range []string{"notes.txt", "*.py", "Cargo.toml", "in place of the last one"} {
+		if strings.Contains(text, w) {
+			t.Errorf("the brief of gate-7 has %s:\n%s", w, text)
 		}
+	}
+	if text := of("gate-6"); strings.Contains(text, "main.py") {
+		t.Errorf("the brief of gate-6 has the program:\n%s", text)
+	}
+	if err := tree.Seed("ch7/gate/r.md", []byte("The last review.\n")); err != nil {
+		t.Fatal(err)
+	}
+	if text := of("gate-7"); !strings.Contains(text, "Write your report into ch7/gate/report.md, in place of an older one") {
+		t.Errorf("the brief says nothing of an older report:\n%s", text)
 	}
 }
 
-// A project that worked in the full process before there were sizes sets none: its commits say it, so it does not start
-// again at the first step of the small one. The first start says so once, with the name of the setting.
-func TestAProjectOfTheFullProcessGoesOn(t *testing.T) {
-	for _, c := range []struct{ name, step, output, yaml, want string }{
-		{"a step of the full process", "6.4", "ch6/work-packages/a.md", "project: {}\n", process.Full},
-		{"a step with no output in its commit", "6.4", "notes/a.txt", "project: {}\n", process.Small},
-		{"a step of the process before the sizes, with the id of another one now", "6.1", "ch6/contracts.json", "project: {}\n", process.Small},
-		{"a step of the small process", "need", "docs/need.md", "project: {}\n", process.Small},
-		{"the person took the small one", "6.4", "ch6/work-packages/a.md", "project: {}\nprocess:\n  size: small\n", process.Small},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			x, write, _ := small(t)
-			write("se.yaml", c.yaml)
-			write(c.output, "a\n")
-			if _, err := x.VCS.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: c.step}}, []string{"se.yaml", c.output}); err != nil {
-				t.Fatal(err)
-			}
-			st, err := state.ReadStatus(x)
-			if err != nil || st.Size != c.want || (len(st.Model) > 50) != (c.want == process.Full) {
-				t.Errorf("size %q with %d steps, %v; want %s", st.Size, len(st.Model), err, c.want)
-			}
-			said := 0
-			for range 2 {
-				a := new(Desk).Answer(x, sio.Event{Kind: "session-start", Dialect: "claude", Chat: "c1", Raw: []byte(`{"source":"startup"}`)})
-				if n := strings.Count(a.Notice, process.SizeKey); n != strings.Count(a.Context, process.SizeKey) {
-					t.Errorf("the person reads %q, the agent %q", a.Notice, a.Context)
-				} else {
-					said += n
-				}
-			}
-			if want := map[string]int{process.Full: 1}[c.want]; said != want {
-				t.Errorf("two starts say it %d times; want %d", said, want)
-			}
-		})
+// A project that walked the five steps that SE had before keeps its history: none of them is strange, and it goes on at the first
+// step of chapter 1. Its old setting gets one line that says it means nothing any more.
+func TestAProjectOfTheOldFiveStepsGoesOn(t *testing.T) {
+	x, tree := worldWith(t, true, false)
+	for p, s := range map[string]string{"docs/need.md": goodNeed, "se.yaml": "project: {}\nprocess:\n  size: small\n"} {
+		if err := tree.Seed(p, []byte(s)); err != nil {
+			t.Fatal(err)
+		}
 	}
-}
-
-// A project that takes the full process keeps its history: no step of the small one is unknown, and it goes on at the
-// first step of chapter 1.
-func TestFromSmallToFull(t *testing.T) {
-	x, write, _ := small(t)
-	write("docs/need.md", goodNeed)
-	if code, _, errs := run(x, "", "need"); code != 0 {
-		t.Fatal(errs)
+	if _, err := x.VCS.Commit("a step", sio.Trailers{{Key: "SE-Step", Value: "need"}}, []string{"se.yaml", "docs/need.md"}); err != nil {
+		t.Fatal(err)
 	}
-	write("se.yaml", "project: {}\nprocess:\n  size: full\n")
 	code, out, errs := run(x, "", "state")
 	if code != 0 || errs != "" || !strings.Contains(out, "next: 1.0") || strings.Contains(findingsOf(x), "chk-040") {
 		t.Errorf("after the change: %d %q %q %s", code, out, errs, findingsOf(x))
@@ -545,6 +876,94 @@ func TestARequirementWithNoExampleIsAWarning(t *testing.T) {
 	write("docs/need.md", strings.Replace(need, "look whether the rig holds the pressure", "set 200 bar and read 200 bar after a minute", 1))
 	if w := warnings(); len(w) != 0 {
 		t.Errorf("with the example: %q", w)
+	}
+}
+
+// A requirement in a line of chapter 3 is held to its form as soon as it is saved: an error for each thing that it lacks, in the file
+// that defines it. It is what the end of the step refuses, word for word, in every case: both read the whole output. What the output
+// as a whole lacks is no finding yet.
+func TestASavedRequirementOffItsForm(t *testing.T) {
+	const (
+		dir   = "ch3/functional-requirements/"
+		whole = "# Requirements\n\n- F1: The rig shall hold the pressure. Kind: functional. Phase: 5a. Verification: test. Why: a leak hurts people. From: UC1. Adds: for one minute.\n"
+		off   = "- F2: The rig shall show the pressure. Kind: functional. Phase: 12. Verification: test. From: UC1. Adds: in bar.\n"
+	)
+	for name, c := range map[string]struct {
+		places string
+		files  map[string]string
+		want   []string // file:line and the item, and a word of the fault
+	}{
+		"a whole one":              {files: map[string]string{"a.md": whole}},
+		"none yet":                 {files: map[string]string{"a.md": "Ideas for later, and nothing yet.\n"}},
+		"no reason, and a phase":   {files: map[string]string{"a.md": whole + off}, want: []string{`a.md:4 F2 "Phase:" has none of`, `a.md:4 F2 no "Why: ..."`}},
+		"the line ends of Windows": {files: map[string]string{"a.md": strings.ReplaceAll(whole+off, "\n", "\r\n")}, want: []string{`a.md:4 F2 "Phase:" has none of`, `a.md:4 F2 no "Why: ..."`}},
+		"a table beside it":        {files: map[string]string{"a.md": whole, "z.md": "| F1 | UC1 |\n|---|---|\n"}},
+		"a mention in a list":      {files: map[string]string{"a.md": whole, "z.md": "- F1: see a.md\n"}},
+		"a wrapped line":           {files: map[string]string{"a.md": whole, "z.md": "Of all that the rig does,\nF1 comes before the rest.\n"}},
+		"an example in code":       {files: map[string]string{"a.md": whole, "z.md": "```\nF1: example\n```\n"}},
+		"the second file is off":   {files: map[string]string{"a.md": whole, "z.md": "More.\n\n" + off}, want: []string{`z.md:3 F2 "Phase:" has none of`, `z.md:3 F2 no "Why: ..."`}},
+		"a file of its own": {files: map[string]string{"a.md": "---\nid: F2\ntype: functional\nphases: [5a]\nfrom: [UC1]\n---\n\nThe rig shall show the pressure.\n\nVerification: test\n\nWhy: nobody guesses whether the rig is safe to open.\n"},
+			want: []string{`a.md:1 F2 no "Adds: ..."`}},
+		"a part of a file": {places: "3.2 = SPEC.md#Requirements", files: map[string]string{"SPEC.md": "# Spec\n\nWords.\n\n## Requirements\n\n" + off + "\n## After\n\n- F3: no part of it\n"},
+			want: []string{`SPEC.md:7 F2 "Phase:" has none of`, `SPEC.md:7 F2 no "Why: ..."`}},
+	} {
+		x, set, write, _, _ := installed(t)
+		at := func(p string) string { return dir + p }
+		if c.places != "" {
+			set(c.places)
+			at = func(p string) string { return p }
+		}
+		names := slices.Sorted(maps.Keys(c.files))
+		for _, p := range names {
+			write(at(p), c.files[p])
+		}
+		for _, p := range names {
+			run(x, "", "check", at(p))
+		}
+		o, err := checks.Open(x)
+		if err != nil {
+			t.Fatal(err)
+		}
+		step := "" // what the end of 3.2 refuses with; it is asked here, for se 3.2 itself waits for two gates
+		model, err := state.Model(x.Files, x.VCS)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range model {
+			if s.ID == "3.2" {
+				lacks, err := wstate.Missing(s.Holds, x.Files)
+				if err != nil {
+					t.Fatal(err)
+				}
+				step = strings.Join(lacks, "; ")
+			}
+		}
+		if step == "" {
+			t.Fatalf("%s: the end of 3.2 has nothing to say, and each case lacks something as a whole", name)
+		}
+		got := 0
+		for _, f := range o.Findings {
+			if f.Rule != "chk-105" {
+				continue
+			}
+			got++
+			if f.Severity != "error" || !strings.Contains(step, f.Cause) {
+				t.Errorf("%s: the finding %s %q, and the end of the step says %q", name, f.Severity, f.Cause, step)
+			}
+			if !slices.ContainsFunc(c.want, func(w string) bool {
+				place, rest, _ := strings.Cut(w, " ")
+				id, fault, _ := strings.Cut(rest, " ")
+				return fmt.Sprintf("%s:%d", f.Path, f.Line) == at(place) && strings.HasPrefix(f.Cause, id+" of ") && strings.Contains(f.Cause, fault)
+			}) {
+				t.Errorf("%s: %s:%d %s; want one of %q", name, f.Path, f.Line, f.Cause, c.want)
+			}
+		}
+		if got != len(c.want) {
+			t.Errorf("%s: %d findings; want %q", name, got, c.want)
+		}
+		if n := len(regexp.MustCompile(`F[0-9]+ of (ch3/|SPEC)`).FindAllString(step, -1)); n != len(c.want) {
+			t.Errorf("%s: the end of the step names %d faults of requirements, and the check %d: %q", name, n, len(c.want), step)
+		}
 	}
 }
 
@@ -590,7 +1009,7 @@ func TestAFolderWithNoTestBesideTestsThatRan(t *testing.T) {
 	}
 }
 
-// In the small process the shape names each file with the requirement that it serves, and a test names its requirement in
+// Where a project's own process has a shape, it names each file with the requirement that it serves, and a test names its requirement in
 // its code: that is the trace. A file that no document names is a finding, with the place to name it.
 func TestTheShapeIsTheTraceOfASmallProject(t *testing.T) {
 	x, write, _ := small(t)

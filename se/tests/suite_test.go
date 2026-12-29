@@ -11,6 +11,8 @@ import (
 	"sync"
 )
 
+// se: reads ../internal/io ../internal/cli ../internal/checks/boundary contracts
+
 // A suite run ({"suite": "files", "test": "write then read"}) runs one case of an I/O module's contract suite
 // (C9, E10): against the fake in memory, against the real module in real mode (SE_REAL=1). The suites live with the
 // modules (se/internal/io/<module>/contract_test.go); a table case names the suite case that checks its contract

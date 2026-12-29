@@ -18,7 +18,7 @@ import (
 func terminal(io.Reader) bool { return true }
 func piped(io.Reader) bool    { return false }
 
-var projectSetting = []string{"cfg", "set", "rule.chk-001.level", "warn", "--project", "--why", "old requirements"}
+var projectSetting = []string{"cfg", "set", "guard.git.force-push", "warn", "--project", "--why", "one person works here"} // a wall
 
 // Y2 (card): a reserved act asks y/N; y sends the proof shell prompt, anything else sends nothing. A session
 // setting asks nothing.
@@ -65,9 +65,10 @@ func TestReservedActNeedsThePrompt(t *testing.T) {
 // Y3 (card): piped input is refused before any prompt, even when it holds y; so is a line with no stdin.
 func TestPipedInputIsRefused(t *testing.T) {
 	for name, l := range map[string]cli.Line{
-		"a pipe":   {Stdin: strings.NewReader("y\n"), Terminal: piped},
-		"no stdin": {Terminal: terminal},
-		"no check": {Stdin: strings.NewReader("y\n")},
+		"a pipe":                  {Stdin: strings.NewReader("y\n"), Terminal: piped},
+		"a terminal of a session": {Stdin: strings.NewReader("y\n"), Terminal: terminal, Caller: func() sio.Caller { return sio.Caller{By: "agent", Within: true} }},
+		"no stdin":                {Terminal: terminal},
+		"no check":                {Stdin: strings.NewReader("y\n")},
 	} {
 		h := fakehub.New(t, "shell")
 		l.Tools, l.Hub = tools(t), h.Hub()
@@ -137,5 +138,51 @@ func TestAnAgentsShellCallIsTheAgents(t *testing.T) {
 	var sent msg.Request
 	if json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Actor != "agent" || sent.Session != "c-1" {
 		t.Errorf("sent %s; want the actor agent and the session c-1", h.Made()[0].Ask)
+	}
+}
+
+// A question of SE for the person is no refusal: the agent gets its text, and the exit code still says that nothing is
+// done. The shell call of an agent meets no y/N prompt, for the owner of the settings asks the person itself.
+func TestAQuestionForThePersonIsNoRefusal(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.Script(fakehub.Call{Name: "cfg/set", Reply: json.RawMessage(`{"refused":{"id":"cfg-056","cause":"nothing is changed yet","expectation":"a yes",` +
+		`"remedy":"send it.\nSet it?"}}`)})
+	l := cli.Line{Tools: tools(t), Hub: h.Hub(), Stdin: strings.NewReader(""), Terminal: piped,
+		Caller: func() sio.Caller { return sio.Caller{By: "agent", Chat: "c-1"} }}
+	code, out, errs := run(l, projectSetting...)
+	h.Done()
+	if code != 2 || out != "nothing is changed yet. send it.\nSet it?\n" || errs != "" {
+		t.Errorf("%d %q %q; want the question on standard output, and a code that stops the next command", code, out, errs)
+	}
+	if _, ok := cli.AskLines(io.EOF); ok {
+		t.Error("another error is a question")
+	}
+}
+
+// The request names who asks as the caller does: a shell of a session with no chat is the agent's, and its note has the session that the harness
+// names, else "agent".
+//
+// serves: F64.a
+func TestTheRequestNamesTheAgentOfAShell(t *testing.T) {
+	for _, c := range []struct {
+		starter, session string
+		words            []string
+	}{
+		{"s-1", "", []string{"cfg", "set", "process.outputs", "2.1 = a/", "--project", "--why", "a test"}},
+		{"s-1", "s-1", []string{"note", "a text"}},
+		{"", "agent", []string{"note", "a text"}},
+	} {
+		name := map[bool]string{true: "cfg/set", false: "notes/add"}[c.words[0] == "cfg"]
+		h := fakehub.New(t, "shell")
+		reply, _ := sample(t, map[bool]string{true: "settings", false: "answer"}[c.words[0] == "cfg"])
+		h.Script(fakehub.Call{Name: name, Reply: reply})
+		l := cli.Line{Tools: tools(t), Hub: h.Hub(), Stdin: strings.NewReader(""), Terminal: piped,
+			Caller: func() sio.Caller { return sio.Caller{By: "agent", Within: true} }, Starter: func() string { return c.starter }}
+		code, _, errs := run(l, c.words...)
+		h.Done()
+		var sent msg.Request
+		if code != 0 || len(h.Made()) != 1 || json.Unmarshal(h.Made()[0].Ask, &sent) != nil || sent.Actor != "agent" || sent.Session != c.session {
+			t.Errorf("%v: %d %q %+v; want the agent and the session %q", c.words, code, errs, sent, c.session)
+		}
 	}
 }

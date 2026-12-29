@@ -96,12 +96,16 @@ for u in missing_units:
     errors.append(f'{u}: served by no package')
 known_units = {u for u, _ in units} | {u.split('.')[0] for u, _ in units}
 records = open(os.path.join(R, 'ch5', 'i2', 'records.md')).read()
-work = open(os.path.join(R, 'board-export', 'work.md')).read()
+sys.path.insert(0, os.path.join(R, 'tools'))
+import raid  # noqa: E402
+register = {e['file'] for e in raid.load(os.path.join(R, 'raid')) if e['type'] == 'decision'}
+if not register:
+    sys.exit('error: no decision found in raid/; nothing was written')
 decisions = sorted(set(re.findall(r'\bDEC-\d+[a-z]\b', records)))
 missing_decs = [d for d in decisions if d not in served]
 for d in missing_decs:
     errors.append(f'{d}: decision served by no package')
-known_decs = set(decisions) | set(re.findall(r'\bDEC-U\d+\b', records)) | set(re.findall(r'\| (DEC\d+) \|', work))
+known_decs = set(decisions) | set(re.findall(r'\bDEC-U\d+\b', records)) | register
 for s, ps in served.items():
     if s.startswith('DEC'):
         if s not in known_decs:
@@ -109,18 +113,18 @@ for s, ps in served.items():
     elif s not in known_units:
         errors.append(f'{s}: unknown requirement or facet, served by {ps}')
 
-def cue_export(d):
-    """The concrete view of the contracts: `cue export` of contracts.cue. No JSON copy is kept (MSG1.4)."""
-    import shutil, subprocess
-    c = shutil.which('cue') or os.path.expanduser('~/go/bin/cue')
-    r = subprocess.run([c, 'export', '.', '--out', 'json'], cwd=d, capture_output=True, text=True)
+def contracts_view():
+    """The concrete view of the contracts that SE runs, a family as its members (MSG2). No copy of it is kept."""
+    import subprocess
+    r = subprocess.run(['go', 'run', './tests/contracts/write', '-view'], cwd=os.path.join(R, 'se'), capture_output=True,
+                       encoding='utf-8')
     if r.returncode:
-        sys.exit('error: cue export of ' + d + ' failed:\n' + r.stderr)
+        sys.exit('error: the view of the contracts failed:\n' + r.stderr)
     return json.loads(r.stdout)
 
 
 # standard names: each written or answered by exactly one package
-names_y = cue_export(os.path.join(R, 'ch6', 'i2', 'contracts'))
+names_y = contracts_view()
 std_names = list(names_y['values']) + list(names_y['requests'])
 owner = defaultdict(list)
 for p in P.values():
@@ -131,7 +135,7 @@ for n in std_names:
         errors.append(f'name {n}: owned by {owner[n] or "no package"}')
 for n in owner:
     if n not in std_names:
-        errors.append(f'name {n}: not in contracts.json ({owner[n]})')
+        errors.append(f'name {n}: not in the contracts ({owner[n]})')
 
 # pages: each page of IF4.c is its own page package
 for page, pid in (Y.get('pages') or {}).items():
@@ -147,7 +151,9 @@ for p in P.values():
 # interfaces: reviewed by the person, no page or spike, no person channel, no command or page action, no spike input
 FACING = tuple(Y.get('person_facing') or [])
 tool_elements = set()   # side tools the person runs as `se tool <name>` in a story: a command outside the hub
-for f in os.listdir(os.path.join(R, 'stories')):
+for f in sorted(os.listdir(os.path.join(R, 'stories'))):
+    if not f.endswith('.md'):
+        continue
     for t in re.findall(r'se tool ([a-z][a-z-]*)', open(os.path.join(R, 'stories', f)).read()):
         tool_elements.add(t.replace('-', ' ').capitalize())
 facing_names = {n for sec in ('values', 'requests') for n, s in (names_y.get(sec) or {}).items()

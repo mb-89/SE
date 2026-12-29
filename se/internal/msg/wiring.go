@@ -2,7 +2,7 @@ package msg
 
 // The wiring (MSG1 D1, MOD1.2). Each module names its ports locally in its module.yaml, each with its standard
 // names of the catalog; the resolver (se/internal/resolve) builds the declarations. The start refuses bad wiring: a
-// port with no name, a type mismatch, two writers or two responders on one name, a needed name with none. The checks are those of ch6/i2/contracts63.py; the shape, every fault at once, is
+// port with no name, a type mismatch, two writers or two responders on one name, a needed name with none. The shape, every fault at once, is
 // quackitect's (src/q/wiring.go).
 
 import (

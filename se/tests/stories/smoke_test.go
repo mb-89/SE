@@ -19,35 +19,41 @@ const pugh = `{"title":"Which pump?"}`
 // fails the test: whoever adds a command says how it answers.
 func shellSmoke() map[string][]string {
 	return map[string][]string{
-		"cfg get":    {"process.size"},
-		"cfg renew":  {},
-		"cfg set":    {"tests.quiet", "6", "--project"},
-		"cockpit":    {},
-		"doc create": {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
-		"doc get":    {"docs/pump.md"},
-		"doc patch":  {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
-		"doc render": {"docs/pump.md"},
-		"help":       {"step"},
-		"id":         {"REQ"},
-		"new":        {}, // in a repository with no name: the files that an SE project lacks
-		"next":       {},
-		"note":       {"the pump is loud"},
-		"push":       {},
-		"retro":      {},
-		"release":    {},
-		"status":     {},
-		"trust":      {"acme@v1.0.0"},
+		"cfg get":                   {"process.outputs"},
+		"cfg renew":                 {},
+		"cfg set":                   {"tests.quiet", "6", "--project", "--why", "a try"},
+		"cfg undo":                  {"1"}, // what cfg set changed
+		"cockpit":                   {},
+		"doc create":                {"pugh", "docs/pump.md", "--draft", "--instance", pugh},
+		"doc get":                   {"docs/pump.md"},
+		"doc patch":                 {"docs/pump.md", "--patch", `[{"op":"replace","path":"/title","value":"Which pump of the two?"}]`},
+		"doc render":                {"docs/pump.md"},
+		"help":                      {"step"},
+		"id":                        {"REQ"},
+		"new":                       {}, // in a repository with no name: the files that an SE project lacks
+		"next":                      {},
+		"note":                      {"the pump is loud"},
+		"push":                      {},
+		"retro":                     {},
+		"release":                   {},
+		"status":                    {},
+		"tool call-listener check":  {},
+		"tool call-listener start":  {},
+		"tool call-listener status": {},
+		"tool call-listener stop":   {},
+		"trust":                     {"acme@v1.0.0"},
 	}
 }
 
 // person are the commands whose act a person proves at a terminal (F64.b): here, with none, the refusal is their answer.
-func person() []string { return []string{"cfg set", "cfg renew", "trust"} }
+func person() []string { return []string{"trust"} }
 
-// toolSmoke gives the same for each tool of the agent. The agent changes no setting: that refusal is the answer.
+// toolSmoke gives the same for each tool of the agent. The agent changes a setting and takes it back.
 func toolSmoke() map[string]map[string]any {
 	return map[string]map[string]any{
-		"se_cfg_get":    {"query": "process.size"},
-		"se_cfg_set":    {"key": "tests.quiet", "value": "6"},
+		"se_cfg_get":    {"query": "process.outputs"},
+		"se_cfg_set":    {"key": "tests.quiet", "value": "6", "why": "a try"},
+		"se_cfg_undo":   {},
 		"se_cockpit":    {},
 		"se_doc_create": {"template": "pugh", "path": "docs/tool.md", "instance": pugh},
 		"se_doc_get":    {"path": "docs/tool.md"},
@@ -67,7 +73,10 @@ func toolSmoke() map[string]map[string]any {
 // refusals are the refusals that are the right answer here, by command or tool. A release takes no warning, and the
 // documents of this test trace to nothing.
 func refusals() map[string]string {
-	return map[string]string{"se_cfg_set": "/se:cfg set", "se_release": "no tag: ", "release": "no tag: "}
+	const windows = "call-listener.unsupported-system" // these walks run on Linux alone
+	return map[string]string{"tool call-listener check": windows, "tool call-listener start": windows,
+		"tool call-listener status": windows, "tool call-listener stop": windows,
+		"se_release": "no tag: ", "release": "no tag: "}
 }
 
 // dead says that nobody answers.
@@ -127,6 +136,9 @@ func TestEachCommandAndToolAnswers(t *testing.T) {
 		delete(inputs, name)
 		out, refused := a.mcp.call(t, name, in)
 		want := refusals()[name]
+		if name == "se_cfg_set" && !strings.Contains(out, "; undo: se cfg undo ") {
+			t.Errorf("%s does not name the way back: %s", name, out)
+		}
 		if refused != (want != "") || !strings.Contains(out, want) || dead.MatchString(out) {
 			t.Errorf("%s %v: refused %v %s", name, in, refused, out)
 		}
@@ -209,7 +221,7 @@ func TestTwoSessionsShareOneAnswer(t *testing.T) {
 		t.Errorf("se status N: %d %s; want the three notes, each once", code, out)
 	}
 	next, _ := one.mcp.call(t, "se_next", nil)
-	if other, _ := two.mcp.call(t, "se_next", nil); next != other || !strings.HasPrefix(next, "next: need") {
+	if other, _ := two.mcp.call(t, "se_next", nil); next != other || !strings.HasPrefix(next, "next: 1.0") {
 		t.Errorf("the sessions get %q and %q", next, other)
 	}
 	if _, err := exec.LookPath("pgrep"); err == nil {

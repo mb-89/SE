@@ -15,27 +15,10 @@ func chapters1to7(t *testing.T) []process.Use {
 	return loadChapters(t, "chapters/1-4/", "chapters/5-8/")
 }
 
-var titleLine = regexp.MustCompile(`^\| ([567]\.\d+) (.+) \| Step model: `)
-
-// boardTitles gives the title of each step model table of chapters 5 to 7, by step id.
-func boardTitles(text string) map[string]string {
-	out := map[string]string{}
-	for _, l := range strings.Split(text, "\n") {
-		if m := titleLine.FindStringSubmatch(l); m != nil {
-			out[m[1]] = m[2]
-		}
-	}
-	return out
-}
-
-// C-1 (the card): chapters 5 to 7 resolve with no finding; uses 5.0 to 7.4 are there, each step with the board's title
-// as its name and a model, each kickoff a #Kickoff use of its chapter.
+// C-1 (the card): chapters 5 to 7 resolve with no finding; uses 5.0 to 7.4 are there, each step with a
+// name and a model, each kickoff a #Kickoff use of its chapter.
 func TestChapters5to8Resolve(t *testing.T) {
 	uses := chapters1to7(t)
-	titles := boardTitles(export(t))
-	if len(titles) != 18 {
-		t.Fatalf("the export gave %d step models in chapters 5 to 7, want 18", len(titles))
-	}
 	var got []string
 	byID := map[string]process.Use{}
 	for _, u := range uses {
@@ -61,59 +44,19 @@ func TestChapters5to8Resolve(t *testing.T) {
 			}
 			continue
 		}
-		if u.Name != titles[id] || u.Kind != "step" || u.Model == nil || u.Repeatable || u.Template != "" {
-			t.Errorf("%s: name %q (want %q), kind %q, repeatable %v, template %q, model %v", id, u.Name, titles[id],
+		if u.Name == "" || u.Kind != "step" || u.Model == nil || u.Repeatable || u.Template != "" {
+			t.Errorf("%s: name %q, kind %q, repeatable %v, template %q, model %v", id, u.Name,
 				u.Kind, u.Repeatable, u.Template, u.Model != nil)
-		}
-	}
-}
-
-// C-2 (the card): each row of each step model table of 5.x to 7.x is, line by line, in the matching field of exactly
-// one use's model (or in each of the steps whose table holds the same row); no use of 5 to 7 has a model the export lacks.
-func TestStepModelRowsInOneStep5to8(t *testing.T) {
-	uses := chapters1to7(t)
-	tables := boardModels(t, export(t), 5, 7)
-	if len(tables) != 18 {
-		t.Fatalf("the export gave %d tables, want 18", len(tables))
-	}
-	for id, rows := range tables {
-		for f, want := range rows {
-			var in []string
-			for _, u := range uses {
-				if u.Model != nil && reflect.DeepEqual(fields(u.Model)[f], want) {
-					in = append(in, u.ID)
-				}
-			}
-			// A row of the same words may stand in several steps ("Skip: Never."): the same steps as in the export.
-			var same []string
-			for id2, rows2 := range tables {
-				if reflect.DeepEqual(rows2[f], want) {
-					same = append(same, id2)
-				}
-			}
-			slices.Sort(in)
-			slices.Sort(same)
-			if !reflect.DeepEqual(in, same) {
-				t.Errorf("row %s of %s is in uses %v, want %v", f, id, in, same)
-			}
-		}
-	}
-	for _, u := range uses {
-		if u.Model == nil || u.ID[0] < '5' {
-			continue
-		}
-		rows, ok := tables[u.ID]
-		if !ok {
-			t.Errorf("use %s has a step model the export lacks", u.ID)
-		} else if len(fields(u.Model)) != len(rows) {
-			t.Errorf("use %s has %d rows, the export %d", u.ID, len(fields(u.Model)), len(rows))
 		}
 	}
 }
 
 var supplierSteps = regexp.MustCompile(`^(\d+\.\d+)(?: and (\d+\.\d+))?[: ]`)
 
-// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines, in their order.
+// chapterSuppliers are the steps behind a supplier line that names a whole chapter: "Chapter 3: the requirements".
+var chapterSuppliers = map[string][]string{"6.1": {"2.1", "2.3", "3.2", "3.3"}, "6.5": {"3.2", "3.3"}}
+
+// C-3 (C6): each use's inputs are its kickoff and the step ids that start its supplier lines. chapterSuppliers has the others.
 func TestSupplierStepsAreInputs5to8(t *testing.T) {
 	n := 0
 	for _, u := range chapters1to7(t) {
@@ -122,15 +65,26 @@ func TestSupplierStepsAreInputs5to8(t *testing.T) {
 		}
 		want := []string{u.ID[:1] + ".0"}
 		for _, s := range u.Model.Suppliers {
-			if m := supplierSteps.FindStringSubmatch(s); m != nil {
-				for _, id := range m[1:] {
-					if id != "" && !slices.Contains(want, id) {
-						want = append(want, id)
-					}
+			m := supplierSteps.FindStringSubmatch(s)
+			for _, by := range [][]string{{"Chapter 3: the requirements, each", "3.2", "3.3"}, {"RAID register: open", "3.4"}, {"The RAID register", "3.4"},
+				{"What exists today: its elements", "1.2"}} { // a supplier that names no step
+				if u.ID[0] == '5' && strings.HasPrefix(s, by[0]) {
+					m = by
+				}
+			}
+			for _, id := range m[min(1, len(m)):] {
+				if id != "" && !slices.Contains(want, id) {
+					want = append(want, id)
 				}
 			}
 		}
+		want = append(want, chapterSuppliers[u.ID]...)
+		if u.ID == "5.6" { // it asks for each function of 4.1
+			want = append(want, "4.1")
+		}
 		n += len(want) - 1
+		slices.Sort(want)
+		slices.Sort(u.Inputs)
 		if !reflect.DeepEqual(u.Inputs, want) {
 			t.Errorf("%s: inputs %v, want %v", u.ID, u.Inputs, want)
 		}

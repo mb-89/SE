@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -19,12 +20,19 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/learn"
+	"se/internal/settings"
 	"se/internal/state"
 	"se/internal/testsel"
+	wstate "se/internal/work/state"
 )
 
 // Settings are the settings E8 reads, with their defaults (C04).
-func Settings() map[string]any { return map[string]any{"release.branch": "release"} }
+func Settings() map[string]any {
+	return map[string]any{releaseBranch: "release"}
+}
+
+// releaseBranch is the setting of the release branch.
+const releaseBranch = "release.branch"
 
 // owner is E8 as the files module names the owner of .se/releases/ (C02).
 const owner = checks.ModuleName
@@ -41,6 +49,9 @@ const releases = ".se/releases/"
 // on yes it commits the record (.se/releases/<version>.yaml), pushes the release branch and tags its tip, with the release
 // notes in the tag's message (notes), and pushes the tag. At the end the branch of the call is checked out again.
 func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
+	if t.In != nil && !state.ByPerson(x) { // an agent can give a program a terminal (script): its y is no yes
+		t.In = nil
+	}
 	x = NoChat(x)
 	if state.Mode(x) != "SE" {
 		return state.Foreign(x, "SE does not release here", "tag with git")
@@ -49,7 +60,19 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 	if err != nil {
 		return cli.Refuse(errid.VcDefaultNone, vcs.Line(err), state.NameDefault+", then se release")
 	}
-	v, _ := state.Read(x, schema, "").Get("release.branch")
+	in := state.Read(x, schema, "")
+	v, err := in.Get(releaseBranch)
+	if _, known := schema[releaseBranch]; known && err != nil { // the default alone could be another branch than the project's
+		return cli.Refuse(errid.SettingsFileUnreadable, "cannot read the settings of the project ("+err.Error()+")", "repair what the cause names, then se release")
+	}
+	b, _ := x.Files.Read("se.yaml")
+	set, _ := settings.ParseProject(b)
+	for _, key := range slices.Sorted(maps.Keys(set)) { // a slip here would send the release to the default branch with no word
+		if at, err := in.Get(key); (strings.HasPrefix(key, "release.") || key == "release" || key == "branch") && (err != nil || at.Scope != "project" || key == releaseBranch && at.Value == "") {
+			return cli.Refuse(errid.SettingsKeyUnknown, "se.yaml sets "+key+", and SE does not take it: the release would go to "+fmt.Sprint(v.Value),
+				"write release.branch: <branch> under components.se.config.checks, or take "+key+" out; then se release")
+		}
+	}
 	branch, _ := v.Value.(string)
 	return inTree(x, "se release", func() cli.Answer { return toRelease(x, schema, t, main, branch, remote) })
 }
@@ -57,20 +80,33 @@ func Release(x sio.IO, schema state.Schema, t cli.Term) cli.Answer {
 // toRelease does the push to release from the branch of the call. It leaves the release tree checked out: inTree checks
 // that branch out again.
 func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote string) cli.Answer {
-	switch _, dirty, err := local(x.VCS); { // every refusal that needs no check comes first: it changes nothing
+	untracked, dirty, err := local(x.VCS)
+	switch { // every refusal that needs no check comes first: it changes nothing
 	case err != nil:
 		return cli.Fail(errid.VcGit, "cannot list the local changes ("+vcs.Line(err)+")", "se release again")
 	case len(dirty) > 0:
 		return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("uncommitted changes in %d files (%s)", len(dirty), testsel.Brief(dirty)),
-			"commit them and se push, or stash them, then se release")
+			"commit them and "+state.IntoMain+main+", or stash them, then se release")
 	}
+	drafts := unkept(x, untracked) // the release tree does not show them
 	start, err := x.VCS.Branch()
 	if err != nil {
 		return cli.Refuse(errid.VcBranchNone, vcs.Line(err), "check out a branch, then se release")
 	}
-	dev, err := x.VCS.Head(main)
-	if err != nil {
-		return cli.Fail(errid.VcGit, "cannot read "+main+" ("+vcs.Line(err)+")", "se release again")
+	dev, no := newest(x.VCS, main, remote, start)
+	if no != nil {
+		return *no
+	}
+	if start != main && start != branch && !wstate.HasFlow(x.Files) { // the branches of the cards are no work of the person's
+		n, err := missingOn(x.VCS, dev)
+		if err != nil {
+			return cli.Fail(errid.VcGit, "cannot read "+start+" ("+vcs.Line(err)+")", "se release again")
+		}
+		if n > 0 {
+			return cli.Refuse(errid.LandUncommitted, fmt.Sprintf("%d %s not on %s, so the release would lack them", n,
+				map[bool]string{true: "commit of " + start + " is", false: "commits of " + start + " are"}[n == 1], main),
+				"se push, then se release; to release without them: git checkout "+main+", then se release")
+		}
 	}
 	base, far, apart, err := level(x.VCS, branch, remote)
 	switch {
@@ -80,7 +116,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", branch, remote, branch),
 			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", branch, remote, branch, start))
 	}
-	tip := cmp.Or(base, dev.ID) // no release branch yet: it starts from the dev branch
+	tip := cmp.Or(base, dev) // no release branch yet: it starts from the dev branch
 	way := state.UnderWay{Branch: start, At: tip, Making: "push " + main + " to " + branch}
 	if err := mark(x, way); err != nil {
 		return cli.Fail(errid.StateWrite, "cannot write "+state.UnderWayPath+" ("+err.Error()+")", "se release again")
@@ -89,12 +125,12 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Refuse(errid.LandCheckout, "cannot check out "+branch+" ("+vcs.Line(err)+")",
 			"move the untracked files that "+branch+" also holds out of the way, then se release")
 	}
-	merged, err := holds(x.VCS, tip, dev.ID)
+	merged, err := holds(x.VCS, tip, dev)
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read "+branch+" ("+vcs.Line(err)+")", "se release again")
 	}
 	if !merged {
-		id, conflicts, err := x.VCS.Merge(main, way.Making, nil)
+		id, conflicts, err := x.VCS.Merge(dev, way.Making, nil)
 		switch {
 		case err != nil:
 			return cli.Fail(errid.VcGit, "cannot merge "+main+" into "+branch+" ("+vcs.Line(err)+")", "se release again")
@@ -114,7 +150,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	last, since := lastTag(tags, log)
 	if last != "" && len(since) == 0 {
-		fix := "se push, then se release"
+		fix := state.IntoMain + main + ", then se release"
 		if remote != "" { // a release that was ended before its last push
 			fix += "; if " + remote + " lacks the tag, a person runs git push " + remote + " " + last
 		}
@@ -125,7 +161,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return cli.Fail(errid.VcGit, "cannot list the release tree ("+vcs.Line(err)+")", "se release again")
 	}
 	// the project settings and the defaults only (Q9); the findings of files that are gone close
-	if _, err := checks.Whole(x, "", files); err != nil {
+	if err := checks.Release(x, files); err != nil {
 		return stopped(err, "check the release tree")
 	}
 	suite, err := testsel.All(x, files, tip)
@@ -150,7 +186,8 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	}
 	open := slices.DeleteFunc(o.Findings, func(f checks.Finding) bool {
 		own := f.Rule == checks.FailRule && f.Path == "se push" // closes when this push answers
-		return f.Severity == "info" || own
+		untested := f.Rule == string(errid.SystemUntested)      // the full tests of this release run on this system now
+		return f.Severity == "info" || own || untested
 	})
 	risks, err := learn.HighRisks(x.Files)
 	if err != nil {
@@ -163,6 +200,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 			items = append(items, "tested on: "+name)
 		}
 	}
+	if len(drafts) > 0 {
+		items = append(items, "not in it, for no step has ended with it: "+testsel.Brief(drafts))
+	}
 	fmt.Fprintln(t.Out, strings.Join(items, "\n")) // what passes and what does not, also when it stops (S5)
 	if a := refuseRelease(open, suite); a.Kind != cli.Done {
 		return a
@@ -172,7 +212,7 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		return stuck(branch, err, "se release")
 	}
 	if t.In == nil { // an agent or a pipe: the yes is a person's
-		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal"
+		a.Result = "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" + state.Caller(x).Below()
 		return a
 	}
 	if !t.Confirm("Push and tag?") {
@@ -192,8 +232,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 	}
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
-		if cause, moved := publish(x.VCS, remote, branch, id, far); moved {
+		if cause, what := publish(x.VCS, remote, branch, id, far); what == errid.LandRemoteMoved {
 			return cli.Refuse(errid.LandRemoteMoved, "no tag: "+branch+" not pushed: "+cause, "se release")
+		} else if what == errid.LandRemoteSilent {
+			return cli.Refuse(what, "no tag: "+cause, answerFirst+"se release")
 		} else if cause != "" {
 			return cli.Refuse(errid.LandRemoteRefused, "no tag: "+branch+" not pushed: "+cause, "se release, once the remote takes the push")
 		}
@@ -207,10 +249,64 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
-	} else if err := x.VCS.Push(remote, name); err != nil {
+	} else if err := x.VCS.Push(remote, name); errors.Is(err, vcs.ErrSilent) {
+		a = a.Warn("tagged "+name+"; "+mayHave(remote, "tag", err), "a person runs git ls-remote --tags "+remote+" "+name+" a while later, and git push "+remote+" "+name+" when it is not there")
+	} else if err != nil {
 		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
 	}
 	return a
+}
+
+// newest gives the commit of the branch main that a release takes: that of the remote, unless this repository has more. A clone
+// of one branch has no main of its own.
+func newest(g sio.VersionControl, main, remote, start string) (string, *cli.Answer) {
+	refuse := func(a cli.Answer) (string, *cli.Answer) { return "", &a }
+	id, _, apart, err := level(g, main, remote)
+	switch {
+	case err != nil:
+		return refuse(cli.Refuse(errid.LandRemoteSilent, "cannot read "+main+" of "+cmp.Or(remote, "this repository")+" ("+vcs.Line(err)+")", "make it answer, then se release"))
+	case apart:
+		return refuse(cli.Refuse(errid.LandApart, fmt.Sprintf("%s and %s/%s each have commits that the other lacks", main, remote, main),
+			fmt.Sprintf("git checkout %s, git merge %s/%s, git checkout %s, then se release", main, remote, main, start)))
+	case id == "":
+		return refuse(cli.Refuse(errid.VcRefUnknown, "there is no branch "+main+" to release, neither here nor on the remote", state.IntoMain+main+" on the branch with the work, then se release"))
+	}
+	return id, nil
+}
+
+// missingOn counts the commits of the branch of the call that the branch main does not hold.
+func missingOn(g sio.VersionControl, main string) (int, error) {
+	mine, err := g.Log("HEAD")
+	if err != nil {
+		return 0, err
+	}
+	there, err := g.Log(main)
+	if err != nil {
+		return 0, err
+	}
+	known := map[string]bool{}
+	for _, c := range there {
+		known[c.ID] = true
+	}
+	return len(slices.DeleteFunc(mine, func(c sio.Commit) bool { return known[c.ID] })), nil
+}
+
+// unkept gives the untracked files that a step of the process wrote and that its end would commit. They stop no release: a
+// draft can wait. The person reads them before the question.
+func unkept(x sio.IO, untracked []string) []string {
+	st, err := state.ReadStatus(x)
+	if err != nil || len(untracked) == 0 { // a state that does not read has its own answer in se state
+		return nil
+	}
+	var out []string
+	for _, id := range st.Open {
+		for _, p := range st.Changed[id] {
+			if slices.Contains(untracked, p) {
+				out = append(out, p)
+			}
+		}
+	}
+	return out
 }
 
 // NoChat gives x as a release sees it: the caller has no chat, so no level and no on/off of any rule, SE's own

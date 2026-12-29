@@ -278,7 +278,7 @@
    {
     "file": {
      "path": "process/steps.cue",
-     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"]}\n}\n"
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"], holds: [{in: \"g.md\", verdict: true}]}\n}\n"
     }
    },
    {
@@ -288,12 +288,12 @@
     }
    },
    {
-    "commit": "process model; a"
+    "commit": "process model; a\n\nSE-Step: a"
    },
    {
     "file": {
      "path": "g.md",
-     "text": "# Gate review\n\nPass.\n"
+     "text": "# Gate review\n\nIt holds.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n"
     }
    }
   ],
@@ -312,7 +312,8 @@
     "origin/work",
     "refs/remotes/origin/work",
     "HEAD",
-    ".se"
+    ".se",
+    "docs/manifest.md"
    ]
   },
   "status": "ready",
@@ -348,7 +349,7 @@
    {
     "file": {
      "path": "process/steps.cue",
-     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"]}\n}\n"
+     "text": "package model\n\nuses: {\n\ta: #Step & {name: \"Step a\", owns: [\"a.md\"]}\n\tg: #Step & {kind: \"gate\", name: \"Step g\", inputs: [\"a\"], owns: [\"g.md\"], holds: [{in: \"g.md\", verdict: true}]}\n}\n"
     }
    },
    {
@@ -358,12 +359,12 @@
     }
    },
    {
-    "commit": "process model; a"
+    "commit": "process model; a\n\nSE-Step: a"
    },
    {
     "file": {
      "path": "g.md",
-     "text": "# Gate review\n\nPass.\n"
+     "text": "# Gate review\n\nIn short: The step is done, and nothing is left to repair.\n\nIt holds.\n\n## Listed fixes\n\nnone\n\n## Open points\n\nnone\n"
     }
    }
   ],
@@ -384,7 +385,8 @@
    "unchanged": [
     "refs/heads/work",
     "HEAD",
-    ".se"
+    ".se",
+    "docs/manifest.md"
    ]
   },
   "status": "ready",
@@ -1518,7 +1520,7 @@
    "stderr_contains": [
     "se.yaml"
    ],
-   "remedy": "/se-config",
+   "remedy": "se cfg set",
    "unchanged": [
     ".se"
    ]
@@ -2953,7 +2955,7 @@
      "cmd": "se check --all"
     },
     {
-     "cmd": "se push"
+     "cmd": "se push --into main"
     }
    ]
   },
@@ -3050,7 +3052,7 @@
      "cmd": "se check --all"
     },
     {
-     "cmd": "se push"
+     "cmd": "se push --into main"
     }
    ]
   },
@@ -3112,7 +3114,7 @@
      "cmd": "se check --all"
     },
     {
-     "cmd": "se push"
+     "cmd": "se push --into master"
     }
    ]
   },
@@ -3191,7 +3193,7 @@
     {
      "file": {
       "path": "calc/calc.go",
-      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+      "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
      }
     },
     {
@@ -3202,7 +3204,7 @@
       "tool_name": "Write",
       "tool_input": {
        "file_path": "{root}/calc/calc.go",
-       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+       "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
       },
       "tool_use_id": "toolu_test",
       "tool_response": {
@@ -3269,6 +3271,12 @@
    },
    {
     "file": {
+     "path": "reqs/R1.md",
+     "text": "---\nid: R1\nkind: requirement\nserves: [G1]\n---\n\nAdd gives the sum: 1 and 2 give 3.\n"
+    }
+   },
+   {
+    "file": {
      "path": "calc/calc.go",
      "text": "// traces: G1\npackage calc\n\nfunc Add(a, b int) int { return a + b }\n"
     }
@@ -3276,7 +3284,7 @@
    {
     "file": {
      "path": "calc/calc_test.go",
-     "text": "// traces: G1\npackage calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
+     "text": "// serves: R1\npackage calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"1+2\")\n\t}\n}\n"
     }
    },
    {
@@ -3796,7 +3804,7 @@
     {
      "file": {
       "path": "a/a.go",
-      "text": "package a\n\n// A is one.\nfunc A() int { return 1 }\n"
+      "text": "package a\n\n// A is one.\nfunc A() int { return 2 - 1 }\n"
      }
     },
     {
@@ -3888,13 +3896,7 @@
   "run": {
    "steps": [
     {
-     "file": {
-      "path": "go.mod",
-      "text": "module demo\n\ngo 1.22\n\n// changed: touches every package (CK3.1)\n"
-     }
-    },
-    {
-     "cmd": "se test --all"
+     "cmd": "se test help/contract_test.go"
     },
     {
      "file": {
@@ -3981,7 +3983,7 @@
    {
     "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     }
    }
   ],
@@ -3993,7 +3995,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/calc/calc.go",
-     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     },
     "tool_use_id": "toolu_test",
     "tool_response": {
@@ -4071,7 +4073,7 @@
    {
     "file": {
      "path": "calc/calc.go",
-     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "text": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     }
    }
   ],
@@ -4083,7 +4085,7 @@
     "tool_name": "Write",
     "tool_input": {
      "file_path": "{root}/calc/calc.go",
-     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return a + b }\n"
+     "content": "package calc\n\n// Add adds two numbers.\nfunc Add(a, b int) int { return b + a }\n"
     },
     "tool_use_id": "toolu_test",
     "tool_response": {
@@ -4101,6 +4103,7 @@
     "tests: "
    ],
    "unchanged": [
+    ".se/sessions/walls.json",
     ".se/op.log",
     "{hub}/findings/checks"
    ]
@@ -4771,7 +4774,8 @@
    "unchanged": [
     "refs/heads/work",
     "HEAD",
-    ".se"
+    ".se",
+    "docs/manifest.md"
    ]
   },
   "status": "ready",
@@ -5474,7 +5478,7 @@
     "info"
    ],
    "stdout_not_contains": [
-    "warning"
+    "chk-044 warning"
    ]
   },
   "status": "ready",

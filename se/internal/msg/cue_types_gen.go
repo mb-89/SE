@@ -212,6 +212,12 @@ type Settings struct {
 
 	Was any/* CUE top */ `json:"was,omitzero"`
 
+	Project string `json:"project,omitzero"`
+
+	Number int `json:"number,omitzero"`
+
+	Note string `json:"note,omitzero"`
+
 	Session string `json:"session,omitzero"`
 }
 
@@ -226,10 +232,12 @@ type Step struct {
 
 	ID string `json:"id"`
 
+	Name string `json:"name,omitzero"`
+
 	Kind string `json:"kind"`
 
-	// A step carries no state: the Work queue derives it (WQ1.1, DEC-6c) and writes it in work/state. A gate keeps
-	// its gate state here until PS5.1. The rule per kind is in #types.
+	// A step carries no state, and SE writes none for a gate: the Work queue derives both (WQ1.1, DEC-6c, PS5.1) and writes
+	// them in work/state. The rule per kind is in #types.
 	State string `json:"state,omitzero"`
 
 	Inputs []string `json:"inputs,omitzero"`
@@ -246,7 +254,7 @@ type Step struct {
 
 	Tools []string `json:"tools"`
 
-	// model: the step model of the board (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
+	// model: the step model (PS1.3), each row as its lines; texts: the text of each note, by name (AB1.4)
 	Model map[string][]string `json:"model,omitzero"`
 
 	Texts map[string]string `json:"texts,omitzero"`
@@ -255,13 +263,34 @@ type Step struct {
 
 	Templates map[string]string `json:"templates"`
 
-	OpenPoints *int `json:"open_points,omitzero"`
+	OpenPoints []OpenPoint `json:"open_points,omitzero"`
 
 	Changes []string `json:"changes,omitzero"`
 
 	Fixes []string `json:"fixes,omitzero"`
 
 	Holds []Hold `json:"holds,omitzero"`
+}
+
+// What a piece of work could not settle, in the one shape of the issues, the notes and the gates (PS2.12). Its table is in
+// openpoint.go.
+type OpenPoint struct {
+	ID string `json:"id"`
+
+	Point string `json:"point"`
+
+	Problem string `json:"problem"`
+
+	Needs string `json:"needs"`
+
+	WhyNot string `json:"why_not"`
+
+	Proposal string `json:"proposal"`
+
+	Criticality string `json:"criticality"`
+
+	// Where it goes: an issue, a later chapter, the backlog, or the person, who still has to say it. None: nowhere yet.
+	Disposition string `json:"disposition,omitzero"`
 }
 
 // One thing that the output of a step must say. A step whose output lacks it is not green, and a finding names it.
@@ -274,15 +303,41 @@ type Hold struct {
 
 	Items *HoldItems `json:"items,omitzero"`
 
+	Files *HoldFiles `json:"files,omitzero"`
+
 	Names []HoldRef `json:"names,omitzero"`
 
-	Skip bool `json:"skip,omitzero"`
+	Named *HoldNamed `json:"named,omitzero"`
+
+	Titles []HoldTitle `json:"titles,omitzero"`
+
+	Table *HoldTable `json:"table,omitzero"`
+
+	Register []HoldEntry `json:"register,omitzero"`
+
+	// The rules that let the output go, each in its words. A line "Skipped: ..." stands for the output only when it holds the
+	// words of one of them and why it holds here. No rule: it cannot be left out.
+	Skip []string `json:"skip,omitzero"`
+
+	SkipPart []HoldPart `json:"skip_part,omitzero"`
+
+	Through *HoldThrough `json:"through,omitzero"`
+
+	IfAny bool `json:"if_any,omitzero"`
+
+	Person []string `json:"person,omitzero"`
+
+	PersonIf string `json:"person_if,omitzero"`
+
+	Open []string `json:"open,omitzero"`
 
 	Verdict bool `json:"verdict,omitzero"`
 
 	Tests string `json:"tests,omitzero"`
 
 	Command string `json:"command,omitzero"`
+
+	But *HoldBut `json:"but,omitzero"`
 }
 
 type Named struct {
@@ -293,6 +348,69 @@ type Named struct {
 	Short bool `json:"short,omitzero"`
 
 	Example bool `json:"example,omitzero"`
+
+	Facets bool `json:"facets,omitzero"`
+
+	Register bool `json:"register,omitzero"`
+
+	Table bool `json:"table,omitzero"`
+
+	OneOf []string `json:"one_of,omitzero"`
+
+	None bool `json:"none,omitzero"`
+
+	Commit bool `json:"commit,omitzero"`
+
+	Two bool `json:"two,omitzero"`
+
+	NoneIf *HoldRef `json:"none_if,omitzero"`
+
+	Fresh string `json:"fresh,omitzero"`
+
+	Bare bool `json:"bare,omitzero"`
+}
+
+type HoldPart struct {
+	Part string `json:"part"`
+
+	Sections []string `json:"sections,omitzero"`
+
+	Rule string `json:"rule"`
+}
+
+// Each item of names stands on a line of the section with one of by. A line that has one of not instead jumps over them.
+type HoldThrough struct {
+	Section string `json:"section"`
+
+	By []HoldRef `json:"by"`
+
+	Not HoldRef `json:"not"`
+}
+
+type HoldTable struct {
+	Says string `json:"says"`
+
+	Rows []string `json:"rows"`
+
+	Columns []string `json:"columns"`
+
+	Settled string `json:"settled,omitzero"`
+}
+
+type HoldNamed struct {
+	Says string `json:"says"`
+
+	Number string `json:"number,omitzero"`
+
+	Labels []Named `json:"labels"`
+}
+
+type HoldTitle struct {
+	By string `json:"by"`
+
+	From string `json:"from"`
+
+	Also string `json:"also,omitzero"`
 }
 
 type HoldItems struct {
@@ -303,12 +421,81 @@ type HoldItems struct {
 	Labels []Named `json:"labels,omitzero"`
 
 	Results bool `json:"results,omitzero"`
+
+	OneOf []string `json:"one_of,omitzero"`
+
+	Optional bool `json:"optional,omitzero"`
+
+	Saved bool `json:"saved,omitzero"`
+}
+
+type HoldEntry struct {
+	Prefix string `json:"prefix"`
+
+	Says string `json:"says"`
+
+	Optional bool `json:"optional,omitzero"`
+
+	High bool `json:"high,omitzero"`
+
+	None bool `json:"none,omitzero"`
+}
+
+// Items with a file each, which go through several outputs one after the other. An item is there when its file is, whatever a text says.
+type HoldFiles struct {
+	Prefix string `json:"prefix"`
+
+	Says string `json:"says"`
+
+	Parts []Named `json:"parts"`
+
+	Of string `json:"of,omitzero"`
+
+	After string `json:"after,omitzero"`
+
+	Done string `json:"done,omitzero"`
+
+	One bool `json:"one,omitzero"`
+
+	Later string `json:"later,omitzero"`
+
+	Order string `json:"order,omitzero"`
+
+	Last string `json:"last,omitzero"`
+
+	Bare []string `json:"bare,omitzero"`
+}
+
+// #HoldBut lets a test command stand in place of the one of the hold: only where an item is in the backlog, and where a line says that it leaves out
+// the tests of such an item. With every item there nothing is run.
+type HoldBut struct {
+	Prefix string `json:"prefix"`
+
+	Of string `json:"of"`
+
+	Later string `json:"later"`
+
+	Command string `json:"command"`
+
+	Names string `json:"names"`
 }
 
 type HoldRef struct {
 	Prefix string `json:"prefix"`
 
 	From string `json:"from"`
+
+	Also string `json:"also,omitzero"`
+
+	Files bool `json:"files,omitzero"`
+
+	Below string `json:"below,omitzero"`
+
+	Later string `json:"later,omitzero"`
+
+	Per string `json:"per,omitzero"`
+
+	One bool `json:"one,omitzero"`
 }
 
 type Trace struct {
@@ -440,3 +627,7 @@ type Refusal struct {
 }
 
 type DocPath string
+
+// The settings that open a way into the outside world, or to a yes in the name of the person: reserved: of cfg set in the
+// manifest of the settings has the same list.
+type Walls string

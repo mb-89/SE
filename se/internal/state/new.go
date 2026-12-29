@@ -14,7 +14,7 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/vcs"
-	"se/internal/process"
+	"se/internal/keep"
 	"se/internal/resolve"
 	"se/internal/settings"
 	wstate "se/internal/work/state"
@@ -128,16 +128,13 @@ func empty(f sio.Files) bool {
 	return errors.Is(err, sio.ErrNotFound) || err == nil && !slices.ContainsFunc(names, func(n string) bool { return !strings.HasPrefix(n, ".") })
 }
 
-// Choice says in one sentence which process the project has, and when the larger one comes.
+// Choice says in one sentence which process the project has.
 func Choice(f sio.Files, g wstate.Git) string {
 	model, err := Model(f, g)
 	if err != nil || len(model) == 0 {
 		return ""
 	}
-	if process.SizeOf(f, g) == process.Full {
-		return fmt.Sprintf("process: full, %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
-	}
-	return "process: small, " + strings.Join(ids(model), ", ") + "; SE proposes the full process, with chapters and gates, when the project outgrows it; it starts with se " + model[0].ID
+	return fmt.Sprintf("process: %d steps in chapters with gates; it starts with se %s", len(model), model[0].ID)
 }
 
 // here is `se new` with no name: the missing files of an SE project in the repository of the call.
@@ -162,9 +159,25 @@ func here(x sio.IO, starters []Starter) cli.Answer {
 	return cli.Result("SE project: wrote " + strings.Join(paths, ", ") + "; commit " + them + "\n" + Choice(x.Files, x.VCS))
 }
 
-// projectName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
-// linked work tree has a name of its own, such as the one of a branch: there it is the name of the repository's main folder.
+// projectName gives the name of the repository on the remote, for a clone can stand in a folder of any name; without a remote it is
+// folderName.
 func projectName(x sio.IO) string {
+	rs, _ := x.VCS.Remotes()
+	i := slices.IndexFunc(rs, func(r sio.Remote) bool { return r.Name == "origin" || len(rs) == 1 })
+	if i >= 0 {
+		parts := strings.FieldsFunc(rs[i].URL, func(r rune) bool { return strings.ContainsRune(`/\:`, r) })
+		if n := len(parts); n > 0 {
+			if name := strings.TrimSuffix(parts[n-1], ".git"); strings.Trim(name, ".") != "" {
+				return name
+			}
+		}
+	}
+	return folderName(x)
+}
+
+// folderName gives the name of the repository's top folder, from the folder of the call and its path in the repository. A
+// linked work tree has a name of its own, such as the one of a branch: there it is the name of the repository's main folder.
+func folderName(x sio.IO) string {
 	top := path.Clean(filepath.ToSlash(x.Dir))
 	if rel, err := x.Files.Rel(x.Dir); err == nil && rel != "." {
 		top = strings.TrimSuffix(top, "/"+rel)
@@ -196,9 +209,9 @@ func marked(old []byte, name string) ([]byte, error) {
 func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string, error) {
 	var paths []string
 	if b, err := f.Read(projectFile); err == nil && sio.MarkOf(b) != sio.Marked || errors.Is(err, sio.ErrNotFound) {
-		b, err := marked(b, name)
+		now, err := marked(b, name)
 		if err == nil {
-			err = f.Write(projectFile, b, settings.ModuleName)
+			err = keep.Replace(f, projectFile, settings.ModuleName, b, now)
 		}
 		if err != nil {
 			return nil, err
@@ -233,7 +246,7 @@ func missing(f sio.Files, name string, starters []Starter, fresh bool) ([]string
 		if len(junk) > 0 {
 			text += "# files that a build or a test run makes\n" + strings.Join(junk, "\n") + "\n"
 		}
-		if err := f.Write(".gitignore", []byte(text), owner); err != nil {
+		if err := keep.Replace(f, ".gitignore", owner, old, []byte(text)); err != nil {
 			return nil, err
 		}
 		paths = append(paths, ".gitignore")

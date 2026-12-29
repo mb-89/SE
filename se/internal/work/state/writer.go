@@ -201,13 +201,13 @@ func (w Writer) Write() (*msg.State, error) {
 		if err != nil {
 			return nil, err
 		}
-		switch { // the step in work; between two steps, the next one: the status bar and the agent's guidance follow it
+		switch { // the step that se next names, also when a later one has changed files, as code from before SE: the status bar and the agent's guidance follow it
 		case w.Flow:
 			v["flow"] = true
-		case len(st.Open) > 0:
-			v["step"] = st.Open[0]
 		case st.Next != "":
 			v["step"] = st.Next
+		case len(st.Open) > 0:
+			v["step"] = st.Open[0]
 		}
 		if len(st.OutOfDate) > 0 && !w.Flow {
 			v["out_of_date"] = st.OutOfDate

@@ -18,6 +18,8 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
+	"se/internal/learn/retro"
+	"se/internal/msg"
 	"se/internal/state"
 )
 
@@ -251,7 +253,7 @@ type Result struct {
 	Found  []Finding `json:"found"`
 	Read   int       `json:"read"`
 	Missed []Missed  `json:"missed"`
-	Due    int       `json:"due"`             // the files that the owner did not check yet: ask again
+	Due    int       `json:"due"`             // the files that the owner did not check yet, or 1 while the open looks are not known: ask again
 	Nodes  []Node    `json:"nodes,omitempty"` // the trace of the project, for an ask with trace
 	Looks  []Look    `json:"looks,omitempty"` // its open looks, for an ask with looks
 }
@@ -331,7 +333,7 @@ func paths(x sio.IO, chat string, ps []string, tree, whole bool) (Result, error)
 	res, err := unfolded(x, chat, ps, tree, whole)
 	if x.Hub != nil && len(ps) > 0 {
 		// Without an answer there is no owner, and one that comes later reads each file after this run.
-		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true})
+		_, _ = items.AskRecord[Result](x.Hub, cli.ModuleName, chat, RunName, map[string]any{"paths": ps, "kept": true, "all": whole})
 	}
 	res.fold()
 	return res, err
@@ -358,41 +360,28 @@ func unfolded(x sio.IO, chat string, ps []string, tree, whole bool) (Result, err
 	return res, t.flush(whole)
 }
 
-// looked adds the open looks to the findings of a check of the whole tree, and gives what to keep of them: the looks of
-// each file, and none of a file that had one.
+// looked adds the open looks and the findings of the rules of the graph to those of a check of the whole tree, and gives
+// what to keep of them: those of each file, and none of a file that had one.
 func (t *checkRun) looked(chat string, res *Result) ([]keptFile, error) {
-	severity, on := level(t.layers(chat), lookRule, "")
-	var open []Look
-	if on {
-		var err error
-		if open, _, err = looks(t, t.graph()); err != nil {
-			return nil, err
+	in, rules := t.layers(chat), append(graphIDs(), lookRule)
+	now := []Finding{}
+	if slices.ContainsFunc(rules, func(id string) bool { _, on := level(in, id, ""); return on }) {
+		g := t.graph()
+		if _, on := level(in, lookRule, ""); on {
+			open, _, err := looks(t, g)
+			if err != nil {
+				return nil, err
+			}
+			now = lookFound(open)
 		}
+		now = atLevel(in, append(now, g.judged()...))
 	}
-	fs, err := lookChanges(t.x, open)
+	fs, err := graphChanges(t.x, rules, now)
 	if err != nil {
 		return nil, err
 	}
-	return keptLooks(fs, severity, res)
-}
-
-// keptLooks gives the findings fs of the looks as they are kept, at the severity, and adds the open ones to res.
-func keptLooks(fs []Finding, severity string, res *Result) (out []keptFile, err error) {
-	by := map[string][]Finding{}
-	for _, f := range fs {
-		if by[f.Path] = by[f.Path]; f.Severity != "" {
-			f.Severity = severity
-			by[f.Path], res.Found = append(by[f.Path], f), append(res.Found, f)
-		}
-	}
-	for _, p := range slices.Sorted(maps.Keys(by)) {
-		shaped, err := ShapeAll(by[p])
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, keptFile{p: p, ids: []string{lookRule}, shaped: shaped})
-	}
-	return out, nil
+	res.Found = append(res.Found, now...)
+	return keptGraph(rules, fs)
 }
 
 // checkAll runs the checks of ps, and keeps nothing before a flush.
@@ -535,6 +524,8 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, places: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
+		{id: string(errid.StoredEntry), reads: func(p string) bool { return stored(p) != nil },
+			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return wrongStored(formats, p, b) }, places: byText},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},
 		{id: string(errid.ModuleBlock), reads: isCode, find: blockUse, places: byText},
@@ -543,10 +534,13 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.TestMissing), reads: contracts, find: untested, tree: true, places: byCause},
 		{id: string(errid.IdTwice), reads: md, find: duplicateID, tree: true, places: byItem},
 		{id: string(errid.IdByHand), reads: md, find: notTaken, tree: true},
+		{id: string(errid.RetroTracked), reads: retro.IsFile, find: aRetro, places: byCause},
 		{id: ExampleRule, reads: md, find: noExample},
+		{id: string(errid.RequirementForm), reads: md, find: offForm, places: byCause},
 		{id: issuerefs.Defers, reads: md, find: issueRefs(issuerefs.Defers)},
 		{id: issuerefs.Bare, reads: md, find: issueRefs(issuerefs.Bare)},
 		{id: ErrRule, reads: isGo, find: errShape, tree: true},
+		{id: noLinkRule, reads: testsLink, find: testLinks, places: byText},
 	}
 }
 
@@ -587,7 +581,7 @@ func level(in state.Layers, id, reported string) (string, bool) {
 
 // Settings are the settings E6 reads, with their defaults (C04).
 func Settings() map[string]any {
-	m := map[string]any{"rule.all.on": true}
+	m := map[string]any{"rule.all.on": true, state.LandingKey: ""}
 	for id, level := range levels() {
 		m["rule."+id+".on"], m["rule."+id+".level"] = true, level
 	}
@@ -634,8 +628,8 @@ func (t *checkRun) checkFile(chat, p string, tree bool) (found []Finding, ok boo
 			found = append(found, f)
 		}
 	}
-	if t.se() {
-		err = t.keep(p, ids, alone(found))
+	if t.se() { // what a rule that did not check found before stays open
+		err = t.keep(p, slices.DeleteFunc(ids, t.didNot), alone(found))
 	}
 	return found, true, err
 }
@@ -684,7 +678,7 @@ func lineOf(b []byte, s string) int {
 }
 
 // summary is the answer of a run: a count that lacks rules says so in the same line, for a caller may read no other.
-// CI reads the count from this line (check.yml).
+// CI reads the count from this line (battery.yml).
 func (r Result) summary() string {
 	n := 0
 	for _, m := range r.Missed {
@@ -727,7 +721,7 @@ func lines(fs []Finding) []string {
 	for _, f := range fs {
 		cause := ""
 		if f.Cause != "" {
-			cause = " (" + f.Cause + ")"
+			cause = " (" + msg.First(f.Cause) + ")"
 		}
 		out = append(out, fmt.Sprintf("%s:%d: %s %s%s; remedy: %s", f.Path, f.Line, f.Rule, f.Severity, cause, f.Remedy))
 	}

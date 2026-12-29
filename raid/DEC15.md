@@ -1,0 +1,17 @@
+---
+id: DEC15
+template: se-std/item/raid
+type: decision
+probability: 2
+impact: 3
+state: open
+from: The person; C13
+---
+
+SE relies on no CI, because the hosting organization does not offer it
+
+## Proposed, not decided
+
+What SE does today and the text does not say. No person decided it, so it is no part of the entry above. Found on 29 December:
+
+- the work goes into the main branch by a job on GitHub, which an agent, the integrator, starts. Nothing tests the joined result before a release. We hold for now: a session of the integrator joins, tests and pushes one package after the other, and no test runs on GitHub. This is planned and not built.

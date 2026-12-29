@@ -7,6 +7,8 @@ import (
 
 	"se/internal/api"
 	"se/internal/cli"
+	"se/internal/errid"
+	"se/internal/install"
 	sio "se/internal/io"
 	"se/internal/io/osdoor"
 )
@@ -29,7 +31,7 @@ func TestStartRunsTheOSSuite(t *testing.T) {
 		}}
 		a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
 		got := slices.ContainsFunc(a.Findings, func(f api.Finding) bool { return f.Rule == "chk-044" })
-		if got != c.runs || (c.runs && (len(asked) != 1 || asked[0] != "linux")) || a.Kind != cli.Done {
+		if got != c.runs || (c.runs && (!slices.Equal(asked, install.TestedOn()))) || a.Kind != cli.Done {
 			t.Errorf("%v: findings %+v, asked %v, kind %v", c.door, a.Findings, asked, a.Kind)
 		}
 	}
@@ -59,5 +61,29 @@ func TestStartKeepsTheOSSuiteResult(t *testing.T) {
 	kept = append(kept, api.Finding{Rule: "chk-044", Path: "os/windows", Severity: "warning"})
 	if a := Start(x, schema, ev); runs != 2 || a.Kind != cli.Done {
 		t.Fatalf("runs %d, %+v", runs, a)
+	}
+}
+
+// F1.d: a faked system the release does not list warns at start, and work goes on. On a Linux no suite runs: its last step installs a package,
+// and the start would wait for it.
+func TestStartWarnsOnAnUntestedSystem(t *testing.T) {
+	for _, c := range []struct {
+		version string
+		warns   bool
+	}{{"Debian 13", true}, {"Ubuntu 24.04", false}} {
+		x, _, _ := project(t, "work")
+		o := osdoor.NewFake("linux")
+		o.Version = c.version
+		x.OS = o
+		suite := 0
+		x.Calls = sio.Calls{"E7.os_suite": func(sio.IO, json.RawMessage) (any, error) {
+			suite++
+			return api.Finding{Rule: string(errid.TestOs), Path: "os/linux", Severity: "info", Remedy: "none"}, nil
+		}}
+		a := Start(x, schema, sio.Event{Chat: "c1", Dialect: "claude", Kind: "session-start"})
+		got := slices.ContainsFunc(a.Findings, func(f api.Finding) bool { return f.Rule == string(errid.SystemUntested) })
+		if got != c.warns || suite != 0 || a.Kind != cli.Done {
+			t.Errorf("%s: findings %+v, %d suites, kind %v", c.version, a.Findings, suite, a.Kind)
+		}
 	}
 }

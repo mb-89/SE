@@ -6,6 +6,7 @@ package notes
 // when a forge is there, and its notes are deleted from the note stores and from notes/open.
 
 import (
+	"cmp"
 	"fmt"
 	"maps"
 	"slices"
@@ -15,6 +16,7 @@ import (
 
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/private"
 )
@@ -27,27 +29,45 @@ const (
 	IssuesName     = "host/issues"
 )
 
-// Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, and
-// the values its field state takes (none: it has no state).
+// OpenPoint is the disposition of a note that stays open: its entry is an open point in the one shape (msg.OpenPoint).
+const OpenPoint = "open point"
+
+// Backlogged is the disposition of a note that goes into the backlog: each gate shows it there.
+const Backlogged = "backlogged"
+
+// ByField is the line of an entry that says who gave the answer. SE alone writes it (Signed).
+const ByField = "by"
+
+// Disposition is one row of the dispositions table: its name, what it says, the fields an entry of it needs, those it may
+// have, and the values its field state takes (none: it has no state).
 type Disposition struct {
-	Name   string
-	Says   string
-	Needs  []string
-	States []string
+	Name     string
+	Says     string
+	Needs    []string
+	Optional []string
+	States   []string
 }
 
 // Dispositions gives the dispositions table (LN1.4, the person's change at bless: "keep the possible dispositions
-// dynamic"). A row added or removed here changes no other code. Every note gets one; no note stays open.
+// dynamic"). A row added or removed here changes no other code. Every note gets one.
 func Dispositions() []Disposition {
 	return []Disposition{
-		{Name: "learning", Says: "a learning (DEC-U29)", Needs: []string{"wrong", "fix", "owner", "place", "state"},
+		{Name: learning, Says: "a learning (DEC-U29)", Needs: []string{"wrong", "fix", "owner", "place", "state"},
 			States: []string{"done", "proposed"}},
 		{Name: "applied", Says: "done already", Needs: []string{"reason"}},
 		{Name: "dropped", Says: "not worth doing", Needs: []string{"reason"}},
-		{Name: "backlogged", Says: "parked in backlog.md (DEC-U74)", Needs: []string{"reason"}},
-		{Name: "decision", Says: "an open point: a decision to take", Needs: []string{"question", "state"},
-			States: []string{"open"}},
+		{Name: Backlogged, Says: "parked in the backlog: each gate shows it (DEC-U74)", Needs: []string{"reason"}},
+		{Name: OpenPoint, Says: "what this work cannot settle; needs is decision, mechanism, access or design, criticality is high, medium or low, " +
+			"goes_to is an issue (#12), a later chapter (chapter 6), backlog or person", Needs: []string{"point", "problem", "needs", "why_not", "proposal", "criticality"},
+			Optional: []string{"goes_to"}},
 	}
+}
+
+const learning = "learning"
+
+// AtGate gives the dispositions that a note can have before a gate: applied, dropped, backlogged, or open point.
+func AtGate() []Disposition {
+	return slices.DeleteFunc(Dispositions(), func(d Disposition) bool { return d.Name == learning })
 }
 
 // Entry is the entry of one note in the report: its disposition and the fields the disposition needs.
@@ -57,6 +77,24 @@ type Entry struct {
 	Fields      map[string]string
 }
 
+// point gives the entry as an open point.
+func (e Entry) point(id string) msg.OpenPoint {
+	f := func(k string) string { return strings.TrimSpace(e.Fields[k]) }
+	return msg.OpenPoint{ID: id, Point: f("point"), Problem: f("problem"), Needs: f("needs"), WhyNot: f("why_not"), Proposal: f("proposal"),
+		Criticality: f("criticality"), Disposition: f("goes_to")}
+}
+
+// Points gives the open points of the report, OP1, OP2 and so on in the order of its entries.
+func (r Report) Points() []msg.OpenPoint {
+	var out []msg.OpenPoint
+	for _, e := range r.Entries {
+		if e.Disposition == OpenPoint {
+			out = append(out, e.point(fmt.Sprintf("OP%d", len(out)+1)))
+		}
+	}
+	return out
+}
+
 // Report is the report of one package (Package, the field report) or of one gate or retro (At).
 type Report struct {
 	Package string
@@ -64,10 +102,11 @@ type Report struct {
 	Entries []Entry
 }
 
-// Path gives the path of the report: docs/findings/field-report-<package>.md, or docs/retro/notes-<at>.md.
+// Path gives the path of the report: docs/findings/field-report-<package>.md, or .se/retros/notes-<at>.md: what a
+// retro or a gate says of the notes stays out of Git.
 func (r Report) Path() string {
 	if r.Package == "" {
-		return "docs/retro/notes-" + r.At + ".md"
+		return ".se/retros/notes-" + r.At + ".md"
 	}
 	return "docs/findings/field-report-" + r.Package + ".md"
 }
@@ -101,9 +140,6 @@ func Draft(pkg string, notes []*msg.Note) (r Report, ok bool) {
 	}
 	return r, true
 }
-
-// Check is CheckWith on the dispositions table.
-func Check(r Report, notes []*msg.Note) []msg.Finding { return CheckWith(r, notes, Dispositions()) }
 
 // CheckWith gives a finding of RuleIncomplete for each note with no entry, each entry for no note or a second entry
 // for a note, and each entry whose disposition is not in table or whose fields do not meet its row. A report that
@@ -155,6 +191,9 @@ func names(table []Disposition) string {
 // problems gives what is wrong with e under table, as "has no owner".
 func (e Entry) problems(table []Disposition) []string {
 	i := slices.IndexFunc(table, func(d Disposition) bool { return d.Name == e.Disposition })
+	if i < 0 && e.Disposition == "decision" { // the word for it until PS2.12
+		return []string{`has the disposition "decision"; write "` + OpenPoint + `", with the fields it needs`}
+	}
 	if i < 0 {
 		return []string{fmt.Sprintf("has the disposition %q, not one of %s", e.Disposition, names(table))}
 	}
@@ -169,9 +208,12 @@ func (e Entry) problems(table []Disposition) []string {
 		out = append(out, fmt.Sprintf("has the state %q, not one of %s", v, strings.Join(d.States, ", ")))
 	}
 	for _, k := range slices.Sorted(maps.Keys(e.Fields)) {
-		if strings.TrimSpace(e.Fields[k]) != "" && !slices.Contains(d.Needs, k) {
+		if k != ByField && strings.TrimSpace(e.Fields[k]) != "" && !slices.Contains(d.Needs, k) && !slices.Contains(d.Optional, k) {
 			out = append(out, fmt.Sprintf("has the field %s, which %s does not take", k, d.Name))
 		}
+	}
+	if d.Name == OpenPoint && len(out) == 0 {
+		out = e.point("OP1").Faults()
 	}
 	return out
 }
@@ -185,14 +227,21 @@ type front struct {
 
 // Render gives the file of r: front matter {package or at, notes}, a line per disposition of the table, then one
 // section per entry, headed by the note id, with the line "disposition:" and one "key: value" line per field. The
-// agent fills the empty values of a draft. The file never holds the text of a note.
+// agent fills the empty values of a draft. The open points stand at the end once more, as the table of the issues. The file never holds the text of a note.
 func (r Report) Render() string {
 	fm, _ := yaml.Marshal(front{Package: r.Package, At: r.At, Notes: r.notes()})
 	var b strings.Builder
 	b.WriteString("---\n" + string(fm) + "---\n\n# Notes report of " + r.name() + "\n\n")
 	b.WriteString("Give each note one disposition and the fields it needs:\n\n")
-	for _, d := range Dispositions() {
-		b.WriteString("- " + d.Name + " (" + d.Says + "): " + strings.Join(d.Needs, ", "))
+	table := Dispositions()
+	if r.At != "" {
+		table = AtGate()
+	}
+	for _, d := range table {
+		b.WriteString("- " + d.Name + " (" + d.Says + "): " + cmp.Or(strings.Join(d.Needs, ", "), "no field"))
+		if len(d.Optional) > 0 {
+			b.WriteString("; it may have " + strings.Join(d.Optional, ", "))
+		}
 		if len(d.States) > 0 {
 			b.WriteString("; state " + strings.Join(d.States, " or "))
 		}
@@ -208,7 +257,77 @@ func (r Report) Render() string {
 			b.WriteString(k + ": " + strings.TrimSpace(e.Fields[k]) + "\n")
 		}
 	}
+	if ps := r.Points(); len(ps) > 0 {
+		b.WriteString("\n## " + msg.PointsHeading + "\n\n" + msg.PointTable(ps))
+	}
 	return b.String()
+}
+
+// With gives the file of a report with an empty entry for each of the notes ids, before the table of the open points. All that
+// stands in the file stays byte for byte; an empty file is the draft of r.
+func (r Report) With(file []byte, ids []string) ([]byte, error) {
+	if len(file) == 0 {
+		for _, id := range ids {
+			r.Entries = append(r.Entries, Entry{Note: id})
+		}
+		return []byte(r.Render()), nil
+	}
+	page, ok := keep.Cut(file)
+	head, body := page.Open+strings.TrimRight(page.Head, "\r\n"), page.Body
+	var f front
+	if !ok || yaml.Unmarshal([]byte(page.Head), &f) != nil {
+		return nil, parseRefusal(0, "has no front matter")
+	}
+	lines := strings.Split(head, "\n")
+	at := slices.IndexFunc(lines, func(l string) bool { return strings.HasPrefix(l, "notes:") })
+	switch {
+	case at < 0:
+		at, lines = len(lines), append(lines, "notes:")
+	case strings.TrimSpace(strings.TrimPrefix(lines[at], "notes:")) != "": // a list on one line, as [] or [n-1]
+		lines[at] = "notes:"
+		for i, id := range f.Notes {
+			lines = slices.Insert(lines, at+1+i, "    - "+id)
+		}
+	}
+	indent := "    "
+	for at++; at < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[at]), "- "); at++ {
+		indent, _, _ = strings.Cut(lines[at], "- ")
+	}
+	text := ""
+	for i, id := range ids {
+		lines = slices.Insert(lines, at+i, indent+"- "+id)
+		text += "## " + id + "\n\ndisposition:\n\n"
+	}
+	rows := strings.SplitAfter(body, "\n")
+	if i := slices.IndexFunc(rows, func(l string) bool { return strings.TrimSpace(l) == "## "+msg.PointsHeading }); i >= 0 {
+		body = strings.Join(rows[:i], "") + text + strings.Join(rows[i:], "")
+	} else {
+		if body != "" && !strings.HasSuffix(body, "\n") {
+			body += "\n"
+		}
+		body += "\n" + strings.TrimSuffix(text, "\n")
+	}
+	return []byte(strings.Join(lines, "\n") + "\n" + page.Close + body), nil
+}
+
+// Signed gives the file of a report with the line "by: <who>" in the entry of each of the notes ids, in place of any that stands there.
+func Signed(file []byte, ids []string, who string) []byte {
+	var out []string
+	mine, points := false, false
+	for _, l := range strings.Split(string(file), "\n") {
+		if id, ok := strings.CutPrefix(l, "## "); ok {
+			points = points || strings.TrimSpace(id) == msg.PointsHeading
+			mine = !points && slices.Contains(ids, strings.TrimSpace(id))
+		}
+		k, _, _ := strings.Cut(l, ":")
+		if mine && strings.TrimSpace(k) == ByField {
+			continue
+		}
+		if out = append(out, l); mine && strings.TrimSpace(k) == "disposition" {
+			out = append(out, ByField+": "+who)
+		}
+	}
+	return []byte(strings.Join(out, "\n"))
 }
 
 // fieldOrder gives the fields of e: those its disposition needs, in the table's order, then the others, sorted.
@@ -216,7 +335,7 @@ func fieldOrder(e Entry) []string {
 	var out []string
 	for _, d := range Dispositions() {
 		if d.Name == e.Disposition {
-			for _, k := range d.Needs {
+			for _, k := range slices.Concat(d.Needs, d.Optional) {
 				if _, ok := e.Fields[k]; ok {
 					out = append(out, k)
 				}
@@ -234,18 +353,20 @@ func fieldOrder(e Entry) []string {
 // Parse reads a report file that Render wrote and the agent filled. A line under a note that is not "key: value"
 // is refused.
 func Parse(text string) (Report, error) {
-	rest, ok := strings.CutPrefix(text, "---\n")
-	fm, body, ok2 := strings.Cut(rest, "\n---\n")
-	if !ok || !ok2 {
+	cut, ok := keep.Cut([]byte(text))
+	if !ok {
 		return Report{}, parseRefusal(0, "has no front matter")
 	}
 	var f front
-	if err := yaml.Unmarshal([]byte(fm), &f); err != nil {
+	if err := yaml.Unmarshal([]byte(cut.Head), &f); err != nil {
 		return Report{}, parseRefusal(0, "has a front matter that is not YAML")
 	}
 	r := Report{Package: f.Package, At: f.At}
 	var cur *Entry
-	for i, line := range strings.Split(body, "\n") {
+	for i, line := range strings.Split(keep.LF(cut.Body), "\n") {
+		if strings.TrimSpace(line) == "## "+msg.PointsHeading { // SE makes this part from the entries
+			break
+		}
 		if id, ok := strings.CutPrefix(line, "## "); ok {
 			r.Entries = append(r.Entries, Entry{Note: strings.TrimSpace(id), Fields: map[string]string{}})
 			cur = &r.Entries[len(r.Entries)-1]
@@ -293,7 +414,7 @@ func (rp Reporter) File(r Report, notes []*msg.Note, issue int) ([]msg.Finding, 
 	if len(notes) == 0 && len(r.Entries) == 0 {
 		return nil, nil
 	}
-	if fs := Check(r, notes); len(fs) > 0 {
+	if fs := CheckWith(r, notes, Dispositions()); len(fs) > 0 {
 		return fs, nil
 	}
 	body, err := rp.put(r)
@@ -352,8 +473,8 @@ func (rp Reporter) issue(number int, body string) error {
 // reportBody gives the report for the issue: the file without its front matter and title, with each note heading
 // one level down.
 func reportBody(file string) string {
-	_, body, _ := strings.Cut(strings.TrimPrefix(file, "---\n"), "\n---\n")
-	_, body, _ = strings.Cut(body, "\n# ")
+	f, _ := keep.Cut([]byte(file))
+	_, body, _ := strings.Cut("\n"+keep.LF(f.Body), "\n# ")
 	_, body, _ = strings.Cut(body, "\n")
 	body = strings.ReplaceAll(strings.TrimSpace(body), "\n## ", "\n### ")
 	return body + "\n"

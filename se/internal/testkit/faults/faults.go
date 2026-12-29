@@ -59,24 +59,35 @@ func (d *Doors) Wrap(x sio.IO) sio.IO {
 // a world of its own: some run at once. That takes time, so a run without SE_REAL=1 takes the last call of each kind only.
 func Each(t *testing.T, run func(d *Doors)) {
 	t.Helper()
+	each(t, os.Getenv("SE_REAL") == "1", run)
+}
+
+// All is Each with every call in each run of the tests, also without SE_REAL=1: for a command whose world is quick to make.
+func All(t *testing.T, run func(d *Doors)) {
+	t.Helper()
+	each(t, true, run)
+}
+
+func each(t *testing.T, all bool, run func(d *Doors)) {
+	t.Helper()
 	var good Doors
 	run(&good)
 	if len(good.seen) < 2 {
 		t.Fatal("the command makes one call at most: it does not use these doors")
 	}
 	slots := make(chan struct{}, runtime.GOMAXPROCS(0))
-	var all sync.WaitGroup
+	var running sync.WaitGroup
 	for i, name := range good.seen {
-		if os.Getenv("SE_REAL") != "1" && slices.Contains(good.seen[i+1:], name) {
+		if !all && slices.Contains(good.seen[i+1:], name) {
 			continue
 		}
 		slots <- struct{}{}
-		all.Go(func() {
+		running.Go(func() {
 			run(&Doors{At: i + 1})
 			<-slots
 		})
 	}
-	all.Wait()
+	running.Wait()
 }
 
 // Command runs a command under each fault, as Each does, and then once more with none. world
@@ -271,6 +282,13 @@ func (g git) DefaultBranch() (r0 string, r1 string, err error) {
 		return
 	}
 	return g.VersionControl.DefaultBranch()
+}
+
+func (g git) SetHook(name, script string) (r0 string, err error) {
+	if err = g.d.fails("SetHook"); err != nil {
+		return
+	}
+	return g.VersionControl.SetHook(name, script)
 }
 
 func (g git) Shallow() (r0 bool, err error) {

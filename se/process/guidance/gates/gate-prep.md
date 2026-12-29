@@ -1,12 +1,13 @@
 ---
 name: gate preparation
-description: How to prepare a gate, the last step that changes the chapter.
+description: The last step before every gate.
 kind: rule
 tags: [gate-prep]
 ---
 
-1. Check each item of the Passes-when list against the outputs, and fill the gaps.
-2. Run the review rounds on your own work, and repair each finding.
-3. Remove what no reader needs, and each fact that stands twice. No draft stays.
-4. Check that a fresh agent can go on from the written outputs alone.
-5. List each item with a link to the output that shows it. Then the gate starts a reviewer with a fresh context.
+The last step before every gate, always done: prune, read what the gate checks, and fix what can be fixed. List the open points and notes of the last review, each with its state. Run the trace tool: every requirement reaches the chapter's level, checked both ways, with no error. A trace error fails the gate. It is the last step that changes the work before the gate. The gate should find nothing.
+
+Remove what no consumer needs, and each repeated fact. No drafts stay. Of every item in the gated work ask "what do we lose without it?", and fold or remove each item without an answer.
+Before the gate opens, every open note has one disposition: applied, dropped, backlogged, or open point for a later chapter. Only open points enter the gate, and they do not block it.
+
+How SE takes it: the review rounds stand in the answer of the gate, se gate- with the number of the chapter. The person alone changes or removes a requirement, so ask them before you prune one. The end of this step names each open note, and the file that takes its disposition. A point of an earlier gate stands in a line with its name and its state, such as `gate-5 OP1: done, table 2`.

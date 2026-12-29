@@ -65,7 +65,7 @@
  {"number":2793,"title":"Issue 2793","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-22T21:50:59Z"},
  {"number":2792,"title":"Issue 2792","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-22T21:50:57Z"},
  {"number":2785,"title":"Issue 2785","labels":"se:iter-2 se:package se:wait-output se:with-person","updated":"2026-12-22T21:29:54Z"},
- {"number":2777,"title":"ER1.0 Error shape, manifest field and check","labels":"se:iter-2 se:package se:wait-output","updated":"2026-12-22T19:34:59Z"},
+ {"number":2777,"title":"ER1.0 Error shape, manifest field and check","outcome":"every error of SE has an ID and says what to do","labels":"se:iter-2 se:package se:wait-output","updated":"2026-12-22T19:34:59Z"},
  {"number":2775,"title":"Issue 2775","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-23T09:28:22Z","waits_on":[2772,2773,2774,2777]},
  {"number":2774,"title":"Issue 2774","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-23T09:28:21Z","waits_on":[2773,2777]},
  {"number":2773,"title":"Issue 2773","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-23T09:28:19Z","waits_on":[2777]},
@@ -162,7 +162,7 @@
  {"number":2563,"title":"Issue 2563","labels":"se:iter-2 se:package se:wait-input se:with-person","updated":"2026-12-22T17:32:35Z","waits_on":[2512,2661]},
  {"number":2560,"title":"Issue 2560","labels":"se:iter-2 se:package se:wait-input se:with-person","updated":"2026-12-22T17:34:36Z","waits_on":[2558,2559,2661]},
  {"number":2559,"title":"Issue 2559","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-22T17:29:31Z","waits_on":[2558,2661]},
- {"number":2558,"title":"PG2.1 Widgets per field type","labels":"se:iter-2 se:package se:wait-output","updated":"2026-12-22T21:43:16Z"},
+ {"number":2558,"title":"PG2.1 Widgets per field type","outcome":"a person fills each kind of field with a control of its own","labels":"se:iter-2 se:package se:wait-output","updated":"2026-12-22T21:43:16Z"},
  {"number":2553,"title":"Issue 2553","labels":"se:iter-2 se:package se:wait-output se:with-person","updated":"2026-12-21T10:49:00Z"},
  {"number":2543,"title":"Issue 2543","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-21T19:32:53Z","waits_on":[2542]},
  {"number":2542,"title":"Issue 2542","labels":"se:iter-2 se:package se:wait-output se:with-person","updated":"2026-12-22T21:47:51Z"},
@@ -180,7 +180,7 @@
  {"number":2516,"title":"Issue 2516","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-22T17:33:16Z","waits_on":[2512,2515]},
  {"number":2515,"title":"Issue 2515","labels":"se:iter-2 se:package se:wait-input","updated":"2026-12-22T17:40:30Z","waits_on":[2503]},
  {"number":2513,"title":"Issue 2513","labels":"se:iter-2 se:package se:wait-output se:with-person","updated":"2026-12-22T19:01:29Z"},
- {"number":2512,"title":"PS3.5 Reserved acts","labels":"se:iter-2 se:package se:wait-output","updated":"2026-12-22T18:57:04Z"},
+ {"number":2512,"title":"PS3.5 Reserved acts","outcome":"only a person can bless, send back or release","labels":"se:iter-2 se:package se:wait-output","updated":"2026-12-22T18:57:04Z"},
  {"number":2511,"title":"Issue 2511","labels":"se:iter-2 se:package se:wait-input se:with-person","updated":"2026-12-22T21:48:27Z","waits_on":[2901]},
  {"number":2510,"title":"Issue 2510","labels":"se:iter-2 se:package se:wait-input se:with-person","updated":"2026-12-22T22:51:49Z","waits_on":[2511]},
  {"number":2507,"title":"Issue 2507","labels":"se:iter-2 se:package se:wait-output","updated":"2026-12-22T21:34:35Z"},
@@ -195,5 +195,5 @@
 "mb-89/rig": {"looks": [
 ],
 "issues": [
- {"number":12,"title":"The rig counts its strokes","labels":"se:package","updated":"2026-12-22T09:00:00Z"},
- {"number":9,"title":"The limit of the pressure","labels":"se:package se:wait-input","updated":"2026-12-22T10:00:00Z"}]}}}
+ {"number":12,"title":"The rig counts its strokes","outcome":"the rig shows how many strokes it made","labels":"se:package","updated":"2026-12-22T09:00:00Z"},
+ {"number":9,"title":"The limit of the pressure","outcome":"the rig stops before the pressure is too high","labels":"se:package se:wait-input","updated":"2026-12-22T10:00:00Z"}]}}}

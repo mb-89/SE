@@ -54,7 +54,7 @@ func TestCommandsWithAFault(t *testing.T) {
 		"a step": {
 			given:   output,
 			command: func(x sio.IO) cli.Answer { return CommitStep(x, "s3") },
-			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md") },
+			check:   func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3", "ch3/f.md", manifestPath) },
 			done:    "committed already"},
 		"step done": {
 			given: func(tree *files.Fake, g *vcs.Fake) { output(tree, g); _, _ = g.CommitAll("squashed", false) },
@@ -64,14 +64,14 @@ func TestCommandsWithAFault(t *testing.T) {
 			check: func(_ sio.IO, g *vcs.Fake) error { return headAdds(g, "step s3 (marked done)") }},
 		"a setting of the project": {
 			command: func(x sio.IO) cli.Answer {
-				return config(x, schema, "", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
+				return config(x, schema, "", "person", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
 			},
 			check: func(x sio.IO, g *vcs.Fake) error {
 				return errors.Join(holds(x, "se.yaml", "rule.chk-035.level"), headAdds(g, "settings: rule.chk-035.level = warning", "se.yaml"))
 			}},
 		"a setting of the chat": {
 			command: func(x sio.IO) cli.Answer {
-				return config(x, schema, "c1", "cli", "se config set", []string{"set", "learn.retro_every", "7"})
+				return config(x, schema, "c1", "person", "cli", "se config set", []string{"set", "learn.retro_every", "7"})
 			},
 			check: func(x sio.IO, _ *vcs.Fake) error { return holds(x, ".se/sessions/c1.yaml", "7") }},
 		"a new project": {

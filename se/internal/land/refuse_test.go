@@ -30,7 +30,7 @@ func TestPushDevNumbersEachPush(t *testing.T) {
 		if _, err := g.Commit("work", sio.Trailers{{Key: "SE-Push-Dev", Value: "many"}}, []string{"notes/a.md"}); err != nil {
 			t.Fatal(err)
 		}
-		if a := Push(x, schema()); a.Kind != cli.Done {
+		if a := Into(x, schema(), "main"); a.Kind != cli.Done {
 			t.Fatalf("push %d: %+v", want, a)
 		}
 		log, _ := g.Log("main")
@@ -45,7 +45,7 @@ func refusedDev(t *testing.T, x sio.IO, cause, remedy string) {
 	t.Helper()
 	before, _ := x.VCS.Log("main")
 	on, _ := x.VCS.Branch()
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, cause) || !strings.Contains(a.Note.Remedy, remedy) {
 		t.Errorf("got %+v; want the refusal %q with %q", a, cause, remedy)
 	}
@@ -61,7 +61,7 @@ func refusedDev(t *testing.T, x sio.IO, cause, remedy string) {
 func TestPushDevWithNothingToPush(t *testing.T) {
 	x, _, g := world(t)
 	_ = g.Checkout("main")
-	refusedDev(t, x, "on main: no work branch to push", "on the work branch")
+	refusedDev(t, x, "the project has no remote", "git remote add origin") // main lands on main at the remote alone
 	if err := g.CheckoutNew("idle"); err != nil {
 		t.Fatal(err)
 	}
@@ -115,7 +115,7 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 	result = "FAILED"
 	refusedDev(t, x, "1 of 1 selected tests fail on the merged tree (test_a.py::test_a)", "make the tests pass")
 	result = "PASSED"
-	if a := Push(x, schema()); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done || !strings.Contains(a.Result, "1 of 1 selected tests pass") {
 		t.Errorf("with the test repaired: %+v", a)
 	}
 	_ = tree.Seed("test_a.py", []byte("# traces: app\ndef test_a(): assert True\n"))
@@ -123,7 +123,7 @@ func TestPushDevStopsAtAFailedTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	x.Programs.(*programs.Fake).Missing("pytest") // a machine without the tool pushes, and says it
-	if a := Push(x, schema()); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "the tests did not run: pytest is not installed") {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done || len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0].Cause, "the tests did not run: pytest is not installed") {
 		t.Errorf("with no pytest: %+v", a)
 	}
 }
@@ -167,7 +167,7 @@ func TestPushDevStopsAtATestWithNoPass(t *testing.T) {
 		of(testsel.AffectedRule, "error", "TestA has no pass since a change it builds from"))
 	refusedDev(t, x, "error chk-003 in a/a_test.go:1: TestA has no pass since a change it builds from", "se test")
 	given(t, x, api.Closed(testsel.AffectedRule, "a/a_test.go"))
-	if a := Push(x, schema()); a.Kind != cli.Done {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
 		t.Errorf("with the note alone: %+v", a)
 	}
 }
@@ -200,19 +200,19 @@ func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
 	}
 	t.Run("it passes", func(t *testing.T) {
 		x, _ := start(t, "PASSED")
-		if a := Push(x, schema()); a.Kind != cli.Done || open(t, x) != 0 {
+		if a := Into(x, schema(), "main"); a.Kind != cli.Done || open(t, x) != 0 {
 			t.Errorf("%+v, %d open; want the push done and nothing open", a, open(t, x))
 		}
 	})
 	t.Run("it fails", func(t *testing.T) {
 		x, _ := start(t, "FAILED")
-		if a := Push(x, schema()); a.Kind != cli.Refusal || open(t, x) == 0 {
+		if a := Into(x, schema(), "main"); a.Kind != cli.Refusal || open(t, x) == 0 {
 			t.Errorf("%+v, %d open; want a refusal, and the failure open", a, open(t, x))
 		}
 	})
 	t.Run("it does not run", func(t *testing.T) {
 		x, _ := start(t, "STOPPED")
-		if a := Push(x, schema()); a.Kind != cli.Refusal || open(t, x) != len(waits) {
+		if a := Into(x, schema(), "main"); a.Kind != cli.Refusal || open(t, x) != len(waits) {
 			t.Errorf("%+v, %d open; want a refusal, and all of it open", a, open(t, x))
 		}
 	})
@@ -223,7 +223,7 @@ func TestATestThatPassesInThePushDoesNotStopIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		x.Programs.(*programs.Fake).TeachProgram("sh", func([]string, string) sio.Result { return sio.Result{Stdout: "1 test\n"} })
-		if a := Push(x, schema()); a.Kind != cli.Done || open(t, x) != 1 {
+		if a := Into(x, schema(), "main"); a.Kind != cli.Done || open(t, x) != 1 {
 			t.Errorf("%+v, %d open; want the push done, and only the note open", a, open(t, x))
 		}
 	})
@@ -241,6 +241,78 @@ func TestReleaseStopsAtUncommittedChanges(t *testing.T) {
 	}
 	if tags, _ := g.Tags(); len(tags) != 0 || mustLog(t, g, "release") != rel {
 		t.Errorf("tags %v, or the release branch moved", tags)
+	}
+}
+
+// Story 5, played: a release takes what the default branch holds. The work of the branch of the call that is not there
+// stops it; from the default branch the person releases without that work. What a step wrote and nobody committed is named.
+// serves: F15.e
+func TestReleaseStopsWhenTheWorkIsNotOnMain(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
+	if _, err := g.CommitAll("an SE project", false); err != nil {
+		t.Fatal(err)
+	}
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	if err := g.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	commit(t, tree, g, "notes/b.txt", "feat: b")
+	a, out := release(x, "y\n")
+	if a.Kind != cli.Refusal || a.Note.Cause != "1 commit of work is not on main, so the release would lack them" ||
+		!strings.HasPrefix(a.Note.Remedy, "se push, then se release") || out != "" {
+		t.Errorf("work that is not on main: %+v, said %q", a, out)
+	}
+	if tags, _ := g.Tags(); len(tags) != 0 {
+		t.Errorf("tags %v", tags)
+	}
+	if err := g.Checkout("main"); err != nil {
+		t.Fatal(err)
+	}
+	_ = tree.Seed("ch1/kickoff/goals.md", []byte("# Kickoff\n"))
+	if a, out = release(x, "y\n"); !strings.HasPrefix(a.Result, "tagged v0.1.0") ||
+		!strings.Contains(out, "not in it, for no step has ended with it: ch1/kickoff/goals.md\nPush and tag?") {
+		t.Errorf("from main, with a step that nobody ended: %+v, said %q", a, out)
+	}
+}
+
+// Stories 3 and 5, played: a push runs the test command that a step of the process names, once the code is there. Without the
+// setting tests.command it said "no test ran" and took code whose own tests fail.
+// serves: F29.b
+func TestPushRunsTheTestCommandOfTheProcess(t *testing.T) {
+	x, tree, g := world(t)
+	x.Clock = clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	p := programs.NewFake()
+	runs := 0
+	p.TeachProgram("sh", func(args []string, _ string) sio.Result {
+		if strings.HasSuffix(args[1], "\nmake check") {
+			runs++
+		}
+		return sio.Result{Exit: 1, Stdout: "1 failed\n"}
+	})
+	x.Programs = p
+	push := func(f, s string) cli.Answer {
+		_ = tree.Seed(f, []byte(s))
+		if _, err := g.CommitAll("work", false); err != nil {
+			t.Fatal(err)
+		}
+		return Into(x, schema(), "main") // the landing: with no remote, a push of the own branch has nowhere to go
+	}
+	_ = tree.Seed("se.yaml", []byte("project: {name: a}\n"))
+	if a := push("ch6/package-verification/tests.md", "# Tests\n\nTest command: make check\n"); a.Kind != cli.Done || runs != 0 {
+		t.Fatalf("with no code yet: %+v, %d runs", a, runs)
+	}
+	if err := g.CheckoutNew("work2"); err != nil {
+		t.Fatal(err)
+	}
+	if a := push("src/a.txt", "the code\n"); a.Kind != cli.Refusal || runs != 1 || !strings.Contains(a.Note.Cause, "make check ended with exit 1") {
+		t.Errorf("a red command: %+v, %d runs", a, runs)
+	}
+	for _, p := range []string{"ch6/work-packages/W1.md", "ch7/design-input/W1.md"} { // a package that is built names the command of its tests
+		_ = tree.Seed(p, []byte("## Files\n\nsrc/a.txt\n"))
+	}
+	if a := push("ch7/build/W1.md", "Test command: make built\n"); a.Kind != cli.Refusal || runs != 1 || !strings.Contains(a.Note.Cause, "make built ended with exit 1") {
+		t.Errorf("the build names its own command: %+v, %d runs", a, runs)
 	}
 }
 
@@ -378,7 +450,7 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 		}
 	}
 	work(map[string]string{"src/a.rs": "// traces: app\nfn a() {}\n", "modules.yaml": "format: modules/1\nmodule:\n  - {name: app, folder: app}\n"})
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	const why = "the tests did not run: SE has no test runner for rust" // in each push: else it looks as if they passed
 	if n := slices.IndexFunc(a.Warnings, func(n cli.Note) bool { return n.Cause == why }); a.Kind != cli.Done || n < 0 ||
 		a.Warnings[n].Remedy != testsel.SetCommand || runs != 0 || !strings.Contains(a.Result, ", no test ran, ") {
@@ -388,7 +460,7 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 		t.Fatal(err)
 	}
 	work(map[string]string{"src/a.rs": "// traces: app\nfn a() { c() }\n"})
-	if a = Push(x, schema()); a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Cause == why }) {
+	if a = Into(x, schema(), "main"); a.Kind != cli.Done || !slices.ContainsFunc(a.Warnings, func(n cli.Note) bool { return n.Cause == why }) {
 		t.Errorf("the next push does not say it: %+v", a)
 	}
 	if err := g.CheckoutNew("work3"); err != nil {
@@ -396,23 +468,57 @@ func TestPushRunsTheTestCommandOfTheProject(t *testing.T) {
 	}
 	work(map[string]string{"src/a.rs": "// traces: app\nfn a() { b() }\n", "docs/handover.md": "Next.\n",
 		"se.yaml": "components: {se: {config: {checks: {tests.command: make check}}}}\n"})
-	a = Push(x, schema())
+	a = Into(x, schema(), "main")
 	if a.Kind != cli.Refusal || len(a.Each) != 2 || !strings.HasPrefix(a.Each[1].Cause, "the project's tests fail: make check ended with exit 1: 1 failed: total") {
 		t.Errorf("it fails: %+v", a)
 	}
 	result = sio.Result{Exit: 127, Stderr: "sh: make: not found\n"}
-	a = Push(x, schema())
+	a = Into(x, schema(), "main")
 	if a.Kind != cli.Refusal || len(a.Each) != 2 || !strings.HasPrefix(a.Each[1].Cause, "the project's tests cannot run: make check: sh: make: not found") {
 		t.Errorf("it cannot run: %+v", a)
 	}
 	result, runs = sio.Result{Stdout: "2 tests\n"}, 0
-	if a = Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "handover") || runs != 1 {
+	if a = Into(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "handover") || runs != 1 {
 		t.Errorf("it passes: %+v, %d runs", a, runs)
 	}
 	tree.Delete("docs/handover.md")
 	work(map[string]string{"a.md": "a page\n"})
-	a = Push(x, schema())
+	a = Into(x, schema(), "main")
 	if a.Kind != cli.Done || !strings.Contains(a.Result, "the project's tests passed on this code before (make check)") || runs != 1 {
 		t.Errorf("the same code again: %+v, %d runs", a, runs)
 	}
+}
+
+// A choice of tests that breaks is SE's own fault, and nobody knows which tests the change touches: the push stops with the cause, and does
+// not say that no test is touched.
+func TestPushDevStopsWhenTheChoiceOfTestsBreaks(t *testing.T) {
+	x, tree, g := world(t)
+	p := programs.NewFake()
+	p.TeachProgram("go", func(args []string, _ string) sio.Result {
+		if slices.Contains(args, "-export") {
+			panic("planted")
+		}
+		return sio.Result{Stdout: `{"ImportPath": "m/a", "Dir": "a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"], "TestImports": ["testing"]}` + "\n" +
+			`{"ImportPath": "m/a.test", "Dir": "/tmp/b", "Deps": ["m/a", "testing"]}` + "\n"}
+	})
+	x.Programs, x.Clock = p, clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))
+	commit := func(f, text string) {
+		t.Helper()
+		_ = tree.Seed(f, []byte(text))
+		if _, err := g.Commit(f, nil, []string{f}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := g.Checkout("main"); err != nil { // a change of the module file touches every test, with no choice
+		t.Fatal(err)
+	}
+	commit("go.mod", "module m\n\ngo 1.24\n")
+	if err := g.Checkout("work"); err != nil {
+		t.Fatal(err)
+	}
+	for f, text := range map[string]string{"a/a.go": "package a\n\nfunc F() {}\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestF(t *testing.T) { F() }\n"} {
+		commit(f, text)
+	}
+	refusedDev(t, x, "SE's choice of the tests broke (panic: planted", "make se test run them")
 }

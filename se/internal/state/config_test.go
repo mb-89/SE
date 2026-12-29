@@ -15,6 +15,7 @@ import (
 	"se/internal/io/clock"
 	"se/internal/io/files"
 	"se/internal/io/harness"
+	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
 	"se/internal/settings"
@@ -50,7 +51,7 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 	x, tree, g := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("rule.chk-031.on: false\nlearn.x: 3\n"))
 	_ = tree.Seed("notes/wip.md", []byte("wip\n"))
-	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
+	a := config(x, schema, "", "person", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
 	if a.Kind != cli.Done || len(a.Warnings) != 0 {
 		t.Fatalf("got %+v", a)
 	}
@@ -67,22 +68,22 @@ func TestSetProjectAfterHandEdit(t *testing.T) {
 	}
 }
 
-// C02 error 4 (CR-5 D16): a project setting on the default branch is refused, and nothing changes. A project with no
-// remote is one person's own: there the default branch is the work branch.
+// A project setting on the default branch is set, and the answer warns: the commit stands on main here, and se push takes none
+// from there. A project with no remote is one person's own: there the default branch is the work branch.
 func TestSetProjectOnDefaultBranch(t *testing.T) {
 	x, tree, g := project(t, "main")
-	if _, _, refused := OnDefault(g); refused {
+	if _, _, refused := OnDefault(sio.IO{VCS: g}); refused {
 		t.Fatal("no remote: the default branch takes the checkpoint")
 	}
 	if err := g.AddRemote("origin", "/o"); err != nil {
 		t.Fatal(err)
 	}
-	a := config(x, schema, "", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
-	if a.Kind != cli.Refusal || a.Note.Cause != "main is the default branch; only se push writes it" {
+	a := config(x, schema, "", "person", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning", "--project", "--reason", "r"})
+	if a.Kind != cli.Done || len(a.Warnings) != 1 || a.Warnings[0].Cause != "main is the default branch; only se push --into main writes it" {
 		t.Fatalf("got %+v", a)
 	}
-	if b, _ := tree.Read("se.yaml"); strings.Contains(string(b), "chk-035") {
-		t.Fatalf("se.yaml changed: %q", b)
+	if b, _ := tree.Read("se.yaml"); !strings.Contains(string(b), "chk-035") {
+		t.Fatalf("se.yaml has no change: %q", b)
 	}
 }
 
@@ -91,7 +92,7 @@ func TestSetInForeignProject(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	x := sio.IO{Files: tree, VCS: vcs.NewFake(tree), Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)),
 		Env: map[string]string{}}
-	a := config(x, schema, "c1", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning"})
+	a := config(x, schema, "c1", "person", "cli", "se config set", []string{"set", "rule.chk-035.level", "warning"})
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "foreign project") {
 		t.Fatalf("got %+v", a)
 	}
@@ -103,15 +104,25 @@ func TestSetInForeignProject(t *testing.T) {
 }
 
 // Finding 15 of the wave 1 review (CR-5 D5): the harness names the caller. A call with the chat of an agent's shell
-// call is the agent's, and its `se config set` is refused; the person's call has no chat.
+// call is the agent's: its `se config set` applies and names it, but for a wall towards the outside. The person's call has no chat.
 func TestConfigCaller(t *testing.T) {
-	x, _, _ := project(t, "work")
+	x, tree, _ := project(t, "work")
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if a := Config(x, schema, []string{"set", "rule.chk-035.level", "warning"}); a.Kind != cli.Refusal ||
-		!strings.Contains(a.Note.Cause, "only the person changes settings") {
+	if a := Config(x, schema, []string{"set", "rule.chk-035.level", "warning"}); a.Kind != cli.Done {
 		t.Fatalf("agent: %+v", a)
 	}
-	x.Env = map[string]string{}
+	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "rule.chk-035.level: {value: warning, by: agent, was: error, at: \"2026-12-08T00:00:00Z\"}\n" {
+		t.Fatalf("the agent's change: %q", b)
+	}
+	for _, args := range [][]string{{"set", "guard.git.force-push", "off", "--reason", "r"}, {"reset", "guard.git.force-push"}, {"set", "--project", "release.branch", "x", "--reason", "r"}} {
+		if a := Config(x, schema, args); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se cfg set") || strings.Contains(a.Note.Remedy, "--reason") {
+			t.Errorf("%v: %+v; want the way to the question for the person", args, a)
+		}
+	}
+	x.Env = map[string]string{} // a shell that names no agent: se cfg set asks there
+	if a := Config(x, schema, []string{"set", "guard.git.force-push", "off", "--project", "--reason", "r"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Remedy, "se cfg set") {
+		t.Errorf("a wall in a shell: %+v", a)
+	}
 	if a := Config(x, schema, []string{"set", "rule.chk-035.level", "warning"}); a.Kind != cli.Refusal ||
 		!strings.Contains(a.Note.Cause, "no chat to set it for") {
 		t.Fatalf("person: %+v", a)
@@ -160,7 +171,7 @@ func TestStartNamesTheWorkBranchBeforeTheFirstCommit(t *testing.T) {
 		if err := g.AddRemote("origin", "/o"); err != nil {
 			t.Fatal(err)
 		}
-		const want = "main is the default branch; only se push writes it: before the first commit, switch to a work branch (git checkout -b <name>)"
+		const want = "main is the default branch; only se push --into main writes it: before the first commit, switch to a work branch (git checkout -b <name>)"
 		if a := Start(x, schema, startEvent(src)); !strings.Contains(a.Result, want) {
 			t.Errorf("%s on main: %q; want %q", src, a.Result, want)
 		}
@@ -267,12 +278,13 @@ func TestStartSaysWhenSECannotRun(t *testing.T) {
 }
 
 // Finding 1 of the wave 2 review (C39 use 5, CR-5 D5): a call that carries the chat the door added is the agent's,
-// so the agent's `se config set` is refused.
+// so the agent's `se config set` changes the layer of that chat.
 func TestAgentCallNamesTheChat(t *testing.T) {
 	x, _, _ := project(t, "work")
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if a := Config(x, schema, []string{"set", "rule.chk-035.level", "warning"}); a.Kind != cli.Refusal {
-		t.Fatalf("the agent's set: %+v", a)
+	a := Config(x, schema, []string{"set", "rule.chk-035.level", "warning"})
+	if v, err := Read(x, schema, "c1").Get("rule.chk-035.level"); a.Kind != cli.Done || err != nil || v != (Value{"warning", "chat"}) {
+		t.Fatalf("the agent's set: %+v, %v %v", a, v, err)
 	}
 }
 
@@ -327,8 +339,9 @@ func TestSetKeepsTheLayout(t *testing.T) {
 	set("learn.retro_every", "12")
 	set("rule.chk-035.level", "error")
 	set("rule.chk-031.on", "true")
-	want := "# why: the team agreed\nlearn.retro_every: 12 # every ten\nrule:\n  chk-035:\n    # warnings only for now\n    level: error\n" +
-		"  chk-031.on: true\n"
+	want := "# why: the team agreed\nlearn.retro_every: {value: 12, why: r, by: person, was: 10, at: \"2026-12-08T00:00:00Z\"} # every ten\nrule:\n  chk-035:\n" +
+		"    # warnings only for now\n    level: {value: error, why: r, by: person, was: warning, at: \"2026-12-08T00:00:00Z\"}\n" +
+		"  chk-031.on: {value: true, why: r, by: person, was: true, at: \"2026-12-08T00:00:00Z\"}\n"
 	if b, _ := tree.Read("se.yaml"); string(b) != want {
 		t.Fatalf("se.yaml:\n%s", b)
 	}
@@ -340,7 +353,7 @@ func TestSetKeepsTheLayout(t *testing.T) {
 
 // Finding 8 of the wave 5 review (C33, C04): `/se-config reset <key>` removes the key from the chat layer, logged
 // with the file's hash, so the project value or the default holds again. A key the chat does not set changes
-// nothing; an unknown key is refused with the closest keys; the agent's reset is refused like its set.
+// nothing; an unknown key is refused with the closest keys; the agent's reset applies like its set.
 func TestResetRemovesTheChatSetting(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	typed := func(args string) cli.Answer {
@@ -352,10 +365,10 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 			t.Fatalf("%s: %+v", args, a)
 		}
 	}
-	if a := typed("reset rule.chk-031.on"); a.Kind != cli.Done || a.Result != "reset for this chat; logged" {
+	if a := typed("reset rule.chk-031.on"); a.Kind != cli.Done || a.Result != "reset for this chat; logged; #3; undo: se cfg undo 3" {
 		t.Fatalf("reset: %+v", a)
 	}
-	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "rule.chk-035.level: warning\n" {
+	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "rule.chk-035.level: {value: warning, by: person, was: error, at: \"2026-12-08T00:00:00Z\"}\n" {
 		t.Fatalf("chat layer %q", b)
 	}
 	in := Read(x, schema, "c1")
@@ -383,8 +396,7 @@ func TestResetRemovesTheChatSetting(t *testing.T) {
 		t.Fatalf("no key: %+v", a)
 	}
 	x.Env = map[string]string{"SE_CHAT": "c1"}
-	if a := Config(x, schema, []string{"reset", "rule.chk-035.level"}); a.Kind != cli.Refusal ||
-		a.Note.Cause != "only the person changes settings: type /se-config reset rule.chk-035.level" {
+	if a := Config(x, schema, []string{"reset", "rule.chk-035.level"}); a.Kind != cli.Done || a.Result != "reset for this chat; logged; #4; undo: se cfg undo 4" {
 		t.Fatalf("the agent's reset: %+v", a)
 	}
 }
@@ -412,7 +424,7 @@ func TestGuardNeedsItsReason(t *testing.T) {
 	if a := typed("set guard.files.outside off --reason \"a spike\""); a.Kind != cli.Done || level() != "off" {
 		t.Errorf("for the chat: %+v, level %v", a, level())
 	}
-	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "guard.files.outside: {value: off, why: a spike, by: person}\n" {
+	if b, _ := tree.Read(".se/sessions/c1.yaml"); string(b) != "guard.files.outside: {value: off, why: a spike, by: person, was: block, at: \"2026-12-08T00:00:00Z\"}\n" {
 		t.Errorf("chat layer %q", b)
 	}
 	if a := typed("reset guard.files.outside"); a.Kind != cli.Done || level() != "block" {
@@ -468,8 +480,8 @@ func TestSettingsAreYAML(t *testing.T) {
 	}
 	get("learn.retro_every", Value{12, "project"})
 	get("rule.chk-035.level", Value{"info", "project"})
-	if b, _ := tree.Read("se.yaml"); !strings.Contains(string(b), "why: old book") {
-		t.Fatalf("the long form lost its reason: %s", b)
+	if b, _ := tree.Read("se.yaml"); !strings.Contains(string(b), "level: {value: info, why: r, by: person, was: warning,") {
+		t.Fatalf("the long form has not the words of the new value: %s", b)
 	}
 	_ = tree.Seed("se.yaml", []byte("learn.retro_every: [\n"))
 	if _, err := g.CommitAll("broken", false); err != nil {
@@ -531,7 +543,7 @@ func TestChatLayerFromTheTranscript(t *testing.T) {
 		}
 	}
 	tree.Delete(".se/sessions/c1.yaml")
-	if a := config(x, schema, "c1", "prompt", "/se-config set", []string{"set", "rule.chk-035.level", "info"}); a.Kind != cli.Done {
+	if a := config(x, schema, "c1", "person", "prompt", "/se-config set", []string{"set", "rule.chk-035.level", "info"}); a.Kind != cli.Done {
 		t.Fatalf("set: %+v", a)
 	}
 	if b, _ := tree.Read(".se/sessions/c1.yaml"); !strings.Contains(string(b), "learn.retro_every: 9") {
@@ -555,11 +567,11 @@ func TestCfgSetWritesNewPlace(t *testing.T) {
 	x, tree, _ := project(t, "work")
 	_ = tree.Seed("se.yaml", []byte("rule.chk-031.on: false\nrelease.branch: old\n"))
 	s := NewSchema(schema, Schema{"release.branch": "release"})
-	if a := config(x, s, "", "cli", "se config set", []string{"set", "release.branch", "stable", "--project", "--reason", "r"}); a.Kind != cli.Done {
+	if a := config(x, s, "", "person", "cli", "se config set", []string{"set", "release.branch", "stable", "--project", "--reason", "r"}); a.Kind != cli.Done {
 		t.Fatalf("got %+v", a)
 	}
 	b, _ := tree.Read("se.yaml")
-	want := "rule.chk-031.on: false\ncomponents:\n  se:\n    config:\n      checks:\n        release.branch: stable\n"
+	want := "rule.chk-031.on: false\ncomponents:\n  se:\n    config:\n      checks:\n        release.branch: {value: stable, why: r, by: person, was: release, at: \"2026-12-08T00:00:00Z\"}\n"
 	if string(b) != want {
 		t.Fatalf("se.yaml is\n%s\nwant\n%s", b, want)
 	}
@@ -575,5 +587,56 @@ func TestOldPlaceNotRead(t *testing.T) {
 	s := NewSchema(schema, Schema{"release.branch": "release"})
 	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "release" {
 		t.Errorf("read %v; want the default release", v.Value)
+	}
+}
+
+// The readers beside the owner see a wall as it holds: a release branch that a change by hand renamed is still the one that the
+// person agreed to, also when its entry is gone.
+func TestReadKeepsAWallWithNoYes(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	s := NewSchema(schema, Schema{"release.branch": "release"})
+	entry := func(e string) []byte {
+		return []byte("components: {se: {config: {checks: {release.branch: " + e + "}}}}\n")
+	}
+	for _, c := range []struct{ entry, want string }{
+		{"stable", "stable"}, {"{value: other, why: x}", "stable"}, {`{value: other, why: x, by: person, at: "2026-12-28T09:00:00Z"}`, "other"},
+	} {
+		_ = tree.Seed("se.yaml", entry(c.entry))
+		_ = tree.Seed(".se/sessions/walls.json", []byte(`{"":{"release.branch":{"value":"stable"}}}`))
+		if v, err := Read(x, s, "").Get("release.branch"); err != nil || v.Value != c.want {
+			t.Errorf("%s: %v %v; want %s", c.entry, v, err, c.want)
+		}
+	}
+	_ = tree.Seed("se.yaml", []byte("project:\n"))
+	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "stable" {
+		t.Errorf("with no entry: %v", v)
+	}
+	_ = tree.Seed(".se/sessions/walls.json", []byte(`{"":{"release.branch":{"value":"release","default":true}}}`)) // nobody ever set it
+	_ = tree.Seed("se.yaml", entry("x"))
+	if v, _ := Read(x, s, "").Get("release.branch"); v.Value != "release" {
+		t.Errorf("a first entry by hand: %v", v)
+	}
+}
+
+// A shell of a session with no chat is the agent's in the entry too, also where only a program above it has the marks.
+//
+// serves: F64.a, F51.a
+func TestConfigOfAShellOfASession(t *testing.T) {
+	x, tree, _ := project(t, "work")
+	p := programs.NewFake()
+	x.Programs = p
+	for name, c := range map[string]struct {
+		env   map[string]string
+		above []sio.Running
+	}{"CLAUDECODE alone": {map[string]string{"CLAUDECODE": "1"}, nil}, "the marks taken away": {map[string]string{}, []sio.Running{{Name: "claude"}}}} {
+		x.Env, p.Over = c.env, c.above
+		level := map[bool]string{true: "warning", false: "info"}[c.above == nil]
+		a := Config(x, schema, []string{"set", "rule.chk-035.level", level, "--project", "--reason", "r"})
+		if a.Kind != cli.Done {
+			t.Fatalf("%s: %+v", name, a)
+		}
+		if b, _ := tree.Read("se.yaml"); !strings.Contains(string(b), "by: agent") || strings.Contains(string(b), "by: person") {
+			t.Errorf("%s: %+v: %s", name, a, b)
+		}
 	}
 }

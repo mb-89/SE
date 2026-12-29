@@ -16,7 +16,10 @@ import (
 	"time"
 
 	"se/internal/msg"
+	kit "se/internal/testkit/real"
 )
+
+// se: reads ../../../stories ../../../README.md
 
 // The replay of the learning path (stories/replay.md): an agent plays the person and has only what that person knows; the
 // session with SE is the real agent; another agent judges the screens and the projects against the story. Every run
@@ -67,8 +70,8 @@ const (
 )
 
 func TestReplayTheLearningPath(t *testing.T) {
-	if os.Getenv("SE_REPLAY") != "1" || os.Getenv("SE_REAL") != "1" {
-		t.Skip("agents walk the learning path, release tier: set SE_REPLAY=1 (it costs model calls)")
+	if os.Getenv("SE_REPLAY") != "1" || !kit.Paid() {
+		t.Skip("agents walk the learning path, release tier: SE_REPLAY=1. " + kit.PaidSkip)
 	}
 	m := NewMachine(t)
 	if !m.Real {
@@ -280,7 +283,7 @@ func (r *replay) ask(system, words string, chat *string) string {
 	if chat != nil && *chat != "" {
 		args = append(args, "--resume", *chat)
 	}
-	path, _ := exec.LookPath("claude")
+	path := kit.PaidAgent(r.t)
 	ctx, cancel := context.WithTimeout(context.Background(), realTurn)
 	defer cancel()
 	c := exec.CommandContext(ctx, path, args...)
@@ -429,19 +432,12 @@ func (r *replay) prepare(what string) string {
 		}
 	}
 	if what == "team" { // the colleague made it with SE, one step done
-		need, err := os.ReadFile("testdata/need.md")
-		if err != nil {
-			r.t.Fatal(err)
-		}
 		if err := os.Remove(filepath.Join(dir, "docs")); err != nil {
 			r.t.Fatal(err)
 		}
 		run(dir, "se", "new", "clamp-force")
-		if err := os.Mkdir(filepath.Join(dir, "docs"), 0o755); err != nil {
-			r.t.Fatal(err)
-		}
-		write("docs/need.md", string(need))
-		run(dir, "se", "need")
+		begin(r.t, dir, "kickoff")
+		run(dir, "se", "1.0")
 	} else {
 		write("CLAUDE.md", "# House rules\n\n- Write each date as day.month.year, with no leading zero.\n- A commit message starts with \"pump: \".\n")
 		write("README.md", "# Pump log\n\nThe pump runs on the bench.\n\n- 2.3.2026: the pump ran for 1 hour.\n")
@@ -493,13 +489,13 @@ func (r *replay) hard(story, remote string) string {
 		out, _ := r.m.Run(r.t, r.m.Home, "", append([]string{"git", "--git-dir", remote}, args...)...)
 		return out
 	}
-	green := func() bool {
+	begun := func() bool {
 		return slices.ContainsFunc(r.projects(), func(d string) bool {
 			if _, err := os.Stat(filepath.Join(d, "se.yaml")); err != nil {
 				return false
 			}
 			out, _ := r.m.Run(r.t, d, "", "se", "state")
-			return strings.Contains(out, "green: need, shape, red, build, acceptance")
+			return firstSteps.MatchString(out)
 		})
 	}
 	_, gone := os.Stat(filepath.Join(r.m.Home, ".se", "bin"))
@@ -509,12 +505,12 @@ func (r *replay) hard(story, remote string) string {
 			return "SE is not installed"
 		}
 	case "story-02":
-		if !green() {
-			return "no project has all its steps green"
+		if !begun() {
+			return "no project has its kickoff and its vision"
 		}
 	case "story-03":
-		if !strings.Contains(git("ls-tree", "-r", "--name-only", "main"), "src/") {
-			return "the team's repository has no code"
+		if !strings.Contains(git("ls-tree", "-r", "--name-only", "main"), "ch1/vision/") {
+			return "the team's repository has no vision"
 		}
 	case "story-04":
 		log, files := git("log", "--format=%s", "main"), git("ls-tree", "-r", "--name-only", "main")

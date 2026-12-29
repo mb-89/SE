@@ -8,42 +8,59 @@ import (
 	"se/internal/state"
 )
 
-// Items reads the trace data (C30) of the Markdown files below the folders dirs: each file whose front matter names
-// an id is an item, with its kind, its gate (a decision) and the ids it traces to. A missing folder holds none.
-func Items(f sio.Files, dirs []string) ([]state.Item, error) {
+// Items gives the nodes of the trace, each with what it rests on (C30), for the change requests (state.Change). A decision
+// has the gate that its front matter names.
+func Items(x sio.IO) ([]state.Item, error) {
+	t := newRun(x)
+	g := t.graph()
+	if t.broken != nil {
+		return nil, t.broken
+	}
 	var out []state.Item
-	for _, d := range dirs {
-		got, err := itemsIn(f, strings.TrimSuffix(d, "/"))
-		if err != nil {
-			return nil, err
+	for i, n := range g.nodes {
+		it := state.Item{ID: n.ID, Kind: n.Kind, Path: n.Path}
+		for _, e := range g.above[i] {
+			if e.part == "" {
+				it.Traces = append(it.Traces, g.nodes[e.to].ID)
+			}
+			for _, c := range e.part {
+				it.Traces = append(it.Traces, g.nodes[e.to].ID+"."+string(c))
+			}
 		}
-		out = append(out, got...)
+		if n.Kind == "decision" {
+			b, err := t.read(n.Path)
+			if err != nil {
+				return nil, err
+			}
+			keys, _ := state.FrontMatter(b)
+			if keys["id"] == n.ID { // the page is the decision itself
+				it.Gate = keys["gate"]
+			}
+		}
+		out = append(out, it)
 	}
 	return out, nil
 }
 
-func itemsIn(f sio.Files, p string) ([]state.Item, error) {
-	if b, err := f.Read(p); err == nil {
-		keys, _ := state.FrontMatter(b)
-		if !strings.HasSuffix(p, ".md") || keys["id"] == "" {
-			return nil, nil
-		}
-		return []state.Item{{ID: keys["id"], Kind: keys["kind"], Gate: keys["gate"], Path: p, Traces: state.List(keys["traces"])}}, nil
-	}
-	names, err := f.List(p)
-	if errors.Is(err, sio.ErrNotFound) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
+// Backlog gives the items in the backlog, wherever their page stands in the project: the front matter of each names its id, its title and
+// the reason. The trace leaves them out, so they are read from the pages.
+func Backlog(x sio.IO) ([]state.Item, error) {
+	t := newRun(x)
 	var out []state.Item
-	for _, n := range names {
-		got, err := itemsIn(f, p+"/"+n)
+	for _, p := range t.tree() {
+		if !strings.HasSuffix(p, ".md") {
+			continue
+		}
+		b, err := t.read(p)
+		if errors.Is(err, sio.ErrNotFound) { // deleted, and not committed yet
+			continue
+		}
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, got...)
+		if keys, _ := state.FrontMatter(b); keys["id"] != "" && keys["state"] == "backlogged" {
+			out = append(out, state.Item{ID: keys["id"], Path: p, Title: keys["title"], Reason: keys["reason"]})
+		}
 	}
-	return out, nil
+	return out, t.broken
 }

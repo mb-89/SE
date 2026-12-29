@@ -523,20 +523,48 @@ func suite(t *testing.T, make func(t *testing.T) rig) {
 		r.remote("origin")
 		want("main", "origin") // the only remote
 		r.remote("backup")
-		want("main", "") // two remotes, no upstream
+		want("main", "origin") // two remotes, and no branch follows one
 		r.config("branch.main.remote", "backup")
 		want("main", "backup") // the upstream remote
 		r.config("init.defaultBranch", "nope")
 		want("main", "backup") // a branch that does not exist is not the default branch
 		r.branch("trunk")
 		r.config("init.defaultBranch", "trunk")
-		want("trunk", "")
+		want("trunk", "origin") // neither trunk nor the branch that is checked out follows one
 		if err := r.g.Push("origin", "main"); err != nil {
 			t.Fatal(err)
 		}
 		r.head("origin", "main")
 		want("main", "backup") // origin/HEAD beats init.defaultBranch
+		r = make(t)
+		r.remote("backup")
+		r.remote("mirror")
+		want("main", "") // several, no origin, and none that a branch follows
+		r.config("branch.main.remote", ".")
+		want("main", "") // a branch here is no remote
 		if _, _, err := make(t).norepo(t).DefaultBranch(); !errors.Is(err, ErrNoRepo) {
+			t.Fatalf("not a repository: %v", err)
+		}
+	})
+	t.Run("a hook of SE", func(t *testing.T) {
+		r := make(t)
+		const mine, newer = "#!/bin/sh\n# This hook is SE's: 1\n", "#!/bin/sh\n# This hook is SE's: 2\n"
+		for _, script := range []string{mine, mine, newer} { // a new SE replaces the hook of the old one
+			if other, err := r.g.SetHook("pre-push", script); other != "" || err != nil {
+				t.Fatalf("%q %v", other, err)
+			}
+		}
+		if other, err := r.g.SetHook("pre-push", "#!/bin/sh\n# another one\n"); other != "" || err != nil {
+			t.Fatalf("%q %v", other, err)
+		}
+		if other, err := r.g.SetHook("pre-push", mine); !strings.HasSuffix(other, "hooks/pre-push") || err != nil {
+			t.Fatalf("a hook of the repository itself: %q %v; want its path", other, err)
+		}
+		r.config("core.hooksPath", ".husky")
+		if other, err := r.g.SetHook("commit-msg", mine); other != ".husky" || err != nil {
+			t.Fatalf("a folder of hooks: %q %v; want its name", other, err)
+		}
+		if _, err := make(t).norepo(t).SetHook("pre-push", mine); !errors.Is(err, ErrNoRepo) {
 			t.Fatalf("not a repository: %v", err)
 		}
 	})

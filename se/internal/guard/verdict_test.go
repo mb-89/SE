@@ -6,6 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	sio "se/internal/io"
+	"se/internal/io/files"
+	"se/internal/io/harness"
+	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
 	"se/internal/testkit/fakehub"
@@ -165,7 +169,7 @@ func TestWarnLetsThroughAndTellsWhy(t *testing.T) {
 	h.GivenMessages(SettingsName, &msg.Settings{Key: "guard.git.no-verify", Value: "warn", Source: "project", By: "person"})
 	v := verdict(t, h, action("agent", "hook", "git", "push", "--no-verify", "origin", "work"))
 	r := registered(t, "git.no-verify")
-	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the pre-push checks" ||
+	if !v.Allow || v.Guard != "git.no-verify" || v.Cause != "--no-verify skips the hooks of Git that judge a commit and a push" ||
 		v.Expectation != r.Expectation || v.Remedy != r.Remedy || !strings.Contains(v.Reason, v.Cause) ||
 		!strings.Contains(v.Reason, r.Remedy) || v.Override != `se cfg set guard.git.no-verify off --why "<why>"` {
 		t.Errorf("the verdict: %+v; want let through by git.no-verify with its cause, expectation and remedy", v)
@@ -239,6 +243,67 @@ func TestAPatternThatDoesNotHold(t *testing.T) {
 		}
 		if v := ms[0].(*msg.Verdict); v.Allow != c.allow {
 			t.Errorf("%q: %+v; want allow %v", c.line, v, c.allow)
+		}
+	}
+}
+
+// In a place with files, the reader of the line and the scripts that it runs meet the same rules once more: a pattern that
+// does not hold refuses there neither, the other rules hold, and the question is asked and logged once for each pattern.
+func TestAPatternThatDoesNotHoldInAPlace(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}, Repo: "/w/proj", Temp: "/tmp/se"})
+	for p, text := range map[string]string{"py.sh": "pytest -q\n", "both.sh": "pytest -q\ngo test ./...\n"} {
+		if err := tree.Seed(p, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	const direct, push = "tests.direct", "git.force-push"
+	for _, c := range []struct{ no, line, guard string }{ // no: the pattern that does not hold; guard: what refuses, "" for a pass
+		{"pytest", "pytest -q", ""},
+		{"pytest", "pytest -q; pytest -q a_test.py", ""},
+		{"pytest", "N=$(pytest -q)", ""},
+		{"pytest", "bash py.sh", ""},
+		{"pytest", "pytest -q && bash py.sh", ""},
+		{"go test", "go test ./...", ""},
+		{"pytest", "go test ./...", direct},
+		{"pytest", "pytest -q; go test ./...", direct},
+		{"pytest", "bash both.sh", direct},
+		{"pytest", "pytest -q && git push -f origin main", push},
+		{"pytest", "bash py.sh && git push -f origin main", push},
+	} {
+		h := fakehub.New(t, Instance)
+		h.Given(SettingsName, "settings/all-defaults-from-manifests.yaml")
+		asked := map[string]int{}
+		e := NewFrom(h.Port(), Instance, manifests(t)).Unless(func(rule, match string) string {
+			asked[rule+" "+match]++
+			if rule == direct && match == c.no {
+				return "se test cannot run these tests here"
+			}
+			return ""
+		}).In(func(*msg.Action) (Place, func()) {
+			return Place{IO: sio.IO{Files: tree, VCS: g, Harness: harness.NewFake(nil), Dir: "/w/proj", Env: map[string]string{"HOME": "/home/p"}}}, func() {}
+		})
+		ms, err := e.Check(action("agent", "hook", "bash", c.line))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v := ms[0].(*msg.Verdict); v.Allow != (c.guard == "") || v.Guard != c.guard {
+			t.Errorf("%q: %+v; want the refusal of %q", c.line, v, c.guard)
+		}
+		for q, n := range asked {
+			if n != 1 {
+				t.Errorf("%q: %q was asked %d times; want once", c.line, q, n)
+			}
+		}
+		passed := 0
+		for _, l := range logs(t, h) {
+			if l.Kind == "override" {
+				passed++
+			}
+		}
+		if want := asked[direct+" "+c.no]; passed != want {
+			t.Errorf("%q: %d log lines of a pattern that does not hold; want %d", c.line, passed, want)
 		}
 	}
 }

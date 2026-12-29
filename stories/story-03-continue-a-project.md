@@ -33,8 +33,9 @@ git clone https://github.com/<owner>/<project>.git && cd <project> && claude
 The status bar above the prompt shows that SE runs; there is no start report. From left to right:
 - `SE 0`: SE and its major version, in every folder, as one link: a click prints the versions of SE and of each installed
   component, as `se/RUNME setup list` does. Behind the version of SE stands the day of the installed code. A `*` behind it
-  marks an update, and the list then shows what is new. Ask for it in your words: the agent runs `se update`, and the
-  session goes on with the new version.
+  marks an update, and the list then shows what is new. The agent runs `se update` by itself between two pieces
+  of work, or when you ask for it, and the session goes on with the new version. Changed on 28 December 2026. Before: "Ask for it in your
+  words: the agent runs `se update`".
 - `Q3`: the items that wait for you, only while the work has a queue for you.
 - `N2`: the open notes, as a link that opens them.
 - `S4`: the specification issues up to the step in work: trace errors, suspects and what no requirement needs; a link
@@ -63,7 +64,7 @@ se -h
 # expect: prints the help of se and lists its commands
 se help DSM
 # expect: the glossary entry's line, then its link
-se help gate
+se help review
 # expect: no exact entry: lists the entries that match, one line each
 ```
 

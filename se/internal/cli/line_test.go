@@ -22,6 +22,8 @@ import (
 	"se/internal/testkit/fakehub"
 )
 
+// se: reads ../../../stories/story-*.md
+
 // The tests of RG1.2: the se commands generated from the registry.
 
 func tools(t *testing.T) *resolve.Registry {
@@ -228,6 +230,7 @@ func TestParserIsGenerated(t *testing.T) {
 		{"id RSK --for", "--for"},
 		{"note", "text"},
 		{"cfg set a b --why", "--why"},
+		{"cfg set a b --why we use it", "in quotes"}, // story 3.1, played: "use it" became a part of the value
 	} {
 		w := strings.Fields(c.line)
 		name, _ := l.Find(w)
@@ -466,7 +469,8 @@ func TestStatusFilter(t *testing.T) {
 		Remedy: "fix the link", Link: "se help chk-002"})
 	l := cli.Line{Tools: reg, Hub: h.Hub()}
 	const (
-		s = "S00  specification issues: trace errors, suspects, unneeded items; more: /se:cockpit (the trace)\n"
+		s = "S00  specification issues: trace errors, suspects, unneeded items; more: the findings below\n" +
+			"     no findings\n"
 		w = "W01  open findings: warnings; more: the findings below\n" +
 			"     chk-002  docs/plan.md:14: a link has no target; remedy: fix the link\n"
 		e = "E00  open findings: errors; more: the findings below\n" +
@@ -536,6 +540,28 @@ func TestStatusListsTheFindings(t *testing.T) {
 	if code, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "C"); code != 0 ||
 		out != "C00  open findings: critical; more: the findings below\n     no findings\n" {
 		t.Errorf("no findings: %d %q", code, out)
+	}
+}
+
+// F31.c: under S stand the findings of the trace rules, and below one with parts each part.
+func TestStatusListsTheTraceFindings(t *testing.T) {
+	h := fakehub.New(t, "shell")
+	h.GivenMessages("work/state", &msg.State{Kind: "status", Values: map[string]any{"S": 3}})
+	f := func(id, rule, path, cause string) *msg.Finding {
+		return &msg.Finding{ID: id, Rule: rule, Severity: "warning", Path: path, Line: 1, Cause: cause, Expectation: "a link",
+			Remedy: "add it", Link: "se help " + rule}
+	}
+	h.GivenMessages("findings/checks", f("a", "chk-100", "tests/test_fee.py", "2 tests name no requirement\na. test_lost (serves D1)\nb. test_free"),
+		f("b", "chk-028", "tools/clean.py", "tools/clean.py has no serves line"), f("c", "chk-002", "docs/plan.md", "a link has no target"),
+		f("d", "chk-028", "the code", "the project has no item"))
+	_, out, _ := run(cli.Line{Tools: tools(t), Hub: h.Hub()}, "status", "S")
+	want := "S03  specification issues: trace errors, suspects, unneeded items; more: the findings below\n" +
+		"     chk-100  tests/test_fee.py:1: 2 tests name no requirement; remedy: add it\n" +
+		"       a. test_lost (serves D1)\n" +
+		"       b. test_free\n" +
+		"     chk-028  tools/clean.py:1: tools/clean.py has no serves line; remedy: add it\n"
+	if out != want {
+		t.Errorf("got\n%s\nwant\n%s", out, want)
 	}
 }
 

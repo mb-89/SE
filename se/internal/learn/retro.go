@@ -331,18 +331,19 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) {
+	place := raidPlace(x.Files)
+	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) && place == raidPath {
 		not("the risks that came true", "there is no "+raidPath, "se raid add makes it")
 	} else {
 		came, err := cameTrue(x)
 		r.CameTrue = came
 		if err != nil {
-			not("some risks of "+raidPath, err.Error(), "fix the check of the entry")
+			not("some risks of "+place, err.Error(), "fix the check of the entry")
 		}
 	}
 	r.MissedTests = missed(x)
 	r.SwitchedOff = switchedOff(x, ask.Rules)
-	left, err := leftover(x.VCS)
+	left, err := leftover(x)
 	r.Leftover = left
 	if err != nil {
 		not("the leftover branches", err.Error(), "git branch --merged lists them")
@@ -395,21 +396,29 @@ func learnPort(x sio.IO) (sio.HubPort, error) {
 	return x.Hub.Port(ModuleName)
 }
 
-// leftover gives the branches whose every commit the default branch holds, without the default branch and the one
-// checked out. It removes none (LN2.11).
-func leftover(g sio.VersionControl) ([]string, error) {
+// leftover gives the branches whose every commit the default branch holds, or the branch that work lands in (state.Target),
+// without these two and the one checked out. It removes none (LN2.11).
+func leftover(x sio.IO) ([]string, error) {
+	g := x.VCS
 	def, _, err := g.DefaultBranch()
 	if err != nil {
 		return nil, err
+	}
+	var to struct{ Branch string }
+	if callInto(x, "E2.target", `{}`, &to) != nil || to.Branch == "" {
+		to.Branch = def
 	}
 	cur, _ := g.Branch()
 	bs, err := g.Branches()
 	var out []string
 	for _, b := range bs { // unbatched: git compares one branch with the default branch per call
-		if b == def || b == cur {
+		if b == def || b == to.Branch || b == cur {
 			continue
 		}
-		left, e := g.Unpushed(def, b)
+		left, e := g.Unpushed(to.Branch, b)
+		if to.Branch != def && (e != nil || len(left) > 0) {
+			left, e = g.Unpushed(def, b)
+		}
 		if e == nil && len(left) == 0 {
 			out = append(out, b)
 		}
@@ -496,7 +505,7 @@ func overhaul(x sio.IO, ask Ask, why string, now time.Time, r *retro.Report) *re
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
 	not("the speed of SE and of the agent", "a measurement of time costs tokens, and it is the benchmark's", "se bench")
-	not("the full test suite", "a retro runs no tests", "se test --all")
+	not("the full test suite", "a retro runs no tests", "a release runs it: se release")
 	not("the sunset of rules and guidance", "no rule states when it ends", "the rules that never fired stand in for it")
 	paths, err := x.VCS.Files("HEAD")
 	if err != nil {
@@ -709,7 +718,7 @@ func principleSource(files map[string][]byte) principles.Source {
 	return s
 }
 
-var mainPackage = regexp.MustCompile(`(?m)^package main$`)
+var mainPackage = regexp.MustCompile(`(?m)^package main\r?$`)
 
 // aside says whether p is test data or test support, which meets the world on purpose.
 func aside(p string) bool {
@@ -780,6 +789,15 @@ func cleaner(x sio.IO) (func(string) string, error) {
 		out, _ := list.Scrub(home(text))
 		return out
 	}, nil
+}
+
+// Scrubbed gives a text for the person or for an issue without private data (F54.d).
+func Scrubbed(x sio.IO, text string) (string, error) {
+	clean, err := cleaner(x)
+	if err != nil {
+		return "", err
+	}
+	return clean(text), nil
 }
 
 // The files that obs makes of the vault.

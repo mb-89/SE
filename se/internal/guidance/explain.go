@@ -3,12 +3,14 @@ package guidance
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"se/internal/api"
 	"se/internal/cli"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/keep"
 	"se/internal/state"
 )
 
@@ -36,7 +38,7 @@ func ledger(b []byte) ([]entry, error) {
 	if b == nil {
 		return nil, nil
 	}
-	ls := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	ls := strings.Split(strings.TrimRight(keep.LF(string(b)), "\n"), "\n")
 	format, _ := strings.CutPrefix(ls[0], "# format: ")
 	if err := api.Format(ledgerPath, strings.TrimSpace(format), ledgerFormat); err != nil {
 		return nil, err
@@ -78,8 +80,15 @@ func load(x sio.IO, step string, notes []entry) error {
 // Explain is `se explain` (C27): the guidance loaded for this step in the caller's chat, from the load ledger:
 // "loaded for this step: skill interfaces (why: ..., source: ...), rule chk-029 (...)". Where the harness sent no
 // load event and the chat has none in the ledger, the guidance of the open step's context (C15). No step open: a
-// refusal (C27 error 1).
-func Explain(x sio.IO) cli.Answer {
+// refusal (C27 error 1). With a step it says what that one has. A step model is named as the way of the step: the agent gets
+// it with the step context, and se <step> -h shows it.
+func Explain(x sio.IO, args ...string) cli.Answer {
+	if len(args) > 1 {
+		return cli.Refuse(errid.CliUsage, "se explain takes one step", "se explain "+args[0])
+	}
+	if len(args) == 1 {
+		return explainStep(x, args[0])
+	}
 	b, err := x.Files.Read(ledgerPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return cli.Fail(errid.StateRead, "cannot read "+ledgerPath+" ("+err.Error()+")", "check the file and run se explain again")
@@ -113,15 +122,50 @@ func Explain(x sio.IO) cli.Answer {
 			loaded = append(loaded, ns...)
 		}
 	}
-	if len(loaded) == 0 && next != "" {
-		return cli.Result("loaded for this step: nothing for " + next + "; follow the answer of se " + next)
+	if next != "" {
+		return said(x, next, loaded)
 	}
 	if len(loaded) == 0 {
 		return cli.Refuse(errid.GuidanceNoStep, "no step open; explain works once a step starts", "start the next step (se <step>), then run se explain")
 	}
-	parts := make([]string, len(loaded))
-	for i, e := range loaded {
-		parts[i] = fmt.Sprintf("%s %s (why: %s, source: %s)", e.kind, e.name, e.why, e.source)
+	return cli.Result("loaded for this step: " + strings.Join(named(loaded), ", "))
+}
+
+// explainStep says what the step has, whatever the chat loaded.
+func explainStep(x sio.IO, step string) cli.Answer {
+	model, _ := state.Model(x.Files, x.VCS) // a model that does not load has no step
+	if !slices.ContainsFunc(model, func(s state.Step) bool { return s.ID == step }) {
+		ids := make([]string, len(model))
+		for i, s := range model {
+			ids[i] = s.ID
+		}
+		return cli.Refuse(errid.GuidanceNoStep, "no step "+step+" in the process", "name a step, such as "+strings.Join(cli.Closest(step, ids), " or "))
+	}
+	ns, _, err := notes(x, step)
+	if err != nil {
+		return cli.Fail(errid.GuidanceBroken, "cannot read the installed guidance ("+err.Error()+")", "RUNME setup repair")
+	}
+	return said(x, step, ns)
+}
+
+// said names the notes ns of the step, and its way when it has one.
+func said(x sio.IO, step string, ns []entry) cli.Answer {
+	parts := named(ns)
+	model, _ := state.Model(x.Files, x.VCS)
+	if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == step }); i >= 0 && len(model[i].Model) > 0 {
+		parts = append(parts, "the way of "+step+" (why: the process says how it is done; se "+step+" -h shows it)")
+	}
+	if len(parts) == 0 {
+		return cli.Result("loaded for this step: nothing for " + step + "; follow the answer of se " + step)
 	}
 	return cli.Result("loaded for this step: " + strings.Join(parts, ", "))
+}
+
+// named gives the notes, each with why it was loaded and its source.
+func named(ns []entry) []string {
+	out := make([]string, len(ns))
+	for i, e := range ns {
+		out[i] = fmt.Sprintf("%s %s (why: %s, source: %s)", e.kind, e.name, e.why, e.source)
+	}
+	return out
 }

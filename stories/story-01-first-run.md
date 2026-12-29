@@ -14,9 +14,13 @@ As someone curious about SE, I want to try it with one line and no setup, so tha
 |---|---|
 | Copy the line for your system from SE's README on GitHub |  |
 | Run it; it needs only the system's shell and package manager | Fetches itself, installs what is missing, and starts a session with your agent. The status bar shows that SE is there, says what comes next, and has a link to the help |
-| Later: run RUNME again, or name a version | Skips what is installed and starts the session. A newer version exists: tells you, and updates only on your yes, or moves to the version you named |
+| Later: run RUNME again, or name a version | Skips what is installed and starts the session. A newer version exists: the agent takes it between two pieces of work and tells you, or moves to the version you named |
 
-Assumes: PowerShell and winget on Windows; bash and a package manager on Linux.
+Assumes: bash and a package manager on Linux.
+
+Changed on 29 December 2026. Before: "PowerShell and winget on Windows; bash and a package manager on Linux".
+
+Changed on 28 December 2026, the row of a newer version. Before: "tells you, and updates only on your yes, or moves to the version you named".
 
 ## Usage
 
@@ -27,8 +31,9 @@ git clone --branch release https://github.com/<owner>/<repository>.git se && se/
 # expect: says "showcase project: <folder>"
 # expect: starts your agent with SE on the showcase prompt
 ```
-The same line runs in sh, cmd and PowerShell 7. `RUNME` is one file for all three (C14). Only the README writes the
-repository's real address; SE reads it from the clone's remote everywhere else.
+The line runs in sh. Only the README writes the repository's real address; SE reads it from the clone's remote everywhere else.
+
+Changed on 29 December 2026. Before: "The same line runs in sh, cmd and PowerShell 7. `RUNME` is one file for all three (C14)".
 
 ### Later: run RUNME again, or name a version
 ```shell
@@ -46,6 +51,8 @@ When a newer version exists:
 > please update SE
 # expect: SE builds and installs the new version, and this session works with it; the star goes
 ```
-SE only tells, until the person asks. Then the agent runs `se update`, which calls the RUNME that installed SE. In a shell,
+SE tells, and the agent takes it by itself; you can ask for it, too. The agent runs `se update`, which calls the RUNME that installed SE. In a shell,
 `se/RUNME update` does the same, and `se/RUNME update --dry-run` only says what is new. New is what the clone's branch has:
 the clone of a release looks at the releases. In a cloud session SE has a clone of its own for this, on main.
+
+Changed on 28 December 2026. Before: "SE only tells, until the person asks. Then the agent runs `se update`".

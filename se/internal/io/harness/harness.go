@@ -80,6 +80,9 @@ func parse(stdin []byte) (sio.Event, error) {
 		return ev, ErrUnknown
 	}
 	k, ok := kinds()[m.Hook]
+	if m.Hook == "PostToolUseFailure" { // the end of a call whose tool failed: a shell line that gives an error did its work all the same
+		k, ok = "post-tool", true
+	}
 	if !ok || (k == "pre-tool" || k == "post-tool") && m.Tool == "" {
 		return ev, ErrUnknown
 	}
@@ -114,14 +117,19 @@ func answer(a sio.Answer) (int, string, string) {
 	}
 	if a.Notice != "" { // a line for the person (AB1.3 I6): JSON on any event, the context as additionalContext
 		out := map[string]any{"systemMessage": a.Notice}
-		if a.Context != "" {
-			out["hookSpecificOutput"] = map[string]any{"hookEventName": name(a.Event), "additionalContext": a.Context}
+		if spec := specific(a); len(spec) > 1 {
+			out["hookSpecificOutput"] = spec
 		}
 		return 0, encode(out), ""
 	}
 	if a.Context == "" && a.Input == "" || a.Event != "pre-tool" && a.Event != "post-tool" {
 		return 0, a.Context, ""
 	}
+	return 0, encode(map[string]any{"hookSpecificOutput": specific(a)}), ""
+}
+
+// specific gives what the answer has for its event: the context for the agent, and the new input of a call.
+func specific(a sio.Answer) map[string]any {
 	spec := map[string]any{"hookEventName": name(a.Event)}
 	if a.Context != "" {
 		spec["additionalContext"] = a.Context
@@ -129,7 +137,7 @@ func answer(a sio.Answer) (int, string, string) {
 	if a.Input != "" && a.Event == "pre-tool" {
 		spec["updatedInput"] = json.RawMessage(a.Input)
 	}
-	return 0, encode(map[string]any{"hookSpecificOutput": spec}), ""
+	return spec
 }
 
 // encode gives the hook JSON of v on one line, with no HTML escapes.
@@ -142,7 +150,7 @@ func encode(v any) string {
 }
 
 // chatVar names the chat of a call of se: se sets it from its option --chat, which the door puts after each se in
-// a shell call of the agent (C39 caller, CR-13 #815); a call without it is the person's.
+// a shell call of the agent (C39 caller, CR-13 #815).
 const chatVar = "SE_CHAT"
 
 // door gives the input of the agent's shell call of a pre-tool Bash event with the command cmd in place of its own,
@@ -184,20 +192,25 @@ const depthVar = "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH"
 // SessionVar names the session to a program that Claude Code starts, such as the MCP server.
 const SessionVar = "CLAUDE_CODE_SESSION_ID"
 
-// withinVar is set in each program that a Claude Code session starts.
-const withinVar = "CLAUDECODE"
-
-// caller gives who made a CLI call: a call with the chat variable is the agent's, any other the person's. One that a
-// session started with no chat says so (Within).
+// caller gives who made a CLI call: a call with the chat variable is the agent's, and so is one that a session started with no chat
+// (Within): the hook that names the chat is not installed in every session. Any other is the person's.
 func caller(env map[string]string) sio.Caller {
 	if c := env[chatVar]; c != "" {
 		return sio.Caller{Chat: c, By: "agent"}
 	}
-	return sio.Caller{By: "person", Within: env[sessionVar] != "" || env[withinVar] != ""}
+	if slices.ContainsFunc(sio.Marks(), func(n string) bool { return env[n] != "" }) || env[sio.Spawned] != "" && !editor(env) {
+		return sio.Caller{By: "agent", Within: true}
+	}
+	return sio.Caller{By: "person"}
 }
 
-// sessionVar is Claude Code's own variable of a program that a session starts: the id of that session.
-const sessionVar = "CLAUDE_CODE_SESSION_ID"
+// editor says whether the variables are those of a terminal in an editor that has an extension of Claude Code: VS Code and the
+// programs made from it, or one of JetBrains. A tmux in it has a TERM_PROGRAM of its own, and keeps the other variables of VS Code. The hook of Git
+// (guard/hook.sh) asks the same.
+func editor(env map[string]string) bool {
+	return env["TERM_PROGRAM"] == "vscode" || strings.HasPrefix(env["TERMINAL_EMULATOR"], "JetBrains") ||
+		slices.ContainsFunc([]string{"VSCODE_INJECTION", "VSCODE_IPC_HOOK_CLI", "VSCODE_GIT_IPC_HANDLE"}, func(n string) bool { return env[n] != "" })
+}
 
 // spawnDepth gives the spawn depth: the setting's whole number, else 1.
 func spawnDepth(env map[string]string) (int, string) {
@@ -241,7 +254,7 @@ type dialect struct{}
 func (dialect) Event(stdin []byte) (sio.Event, error)   { return parse(stdin) }
 func (dialect) Caller(env map[string]string) sio.Caller { return caller(env) }
 func (dialect) Starter(env map[string]string) string {
-	return cmp.Or(env[chatVar], env[sessionVar])
+	return cmp.Or(env[chatVar], env[SessionVar])
 }
 func (dialect) Door(ev sio.Event, cmd string) (string, error)  { return door(ev, cmd) }
 func (dialect) SpawnDepth(env map[string]string) (int, string) { return spawnDepth(env) }
@@ -391,6 +404,19 @@ func (r Real) Version(env map[string]string, chat, at string) string {
 		}
 	}
 	return named(env)
+}
+
+// marksFrom is the first version of Claude Code that sets one of the marks of a session (sio.Marks) in the shell of the agent.
+const marksFrom = "2.1.132"
+
+// Unmarked says whether the version is older than that: a program that such an agent starts cannot tell it from the person.
+func Unmarked(version string) bool {
+	part := func(v string) (out [3]int) {
+		_, _ = fmt.Sscanf(v, "%d.%d.%d", &out[0], &out[1], &out[2])
+		return out
+	}
+	v, from := part(version), part(marksFrom)
+	return v != [3]int{} && slices.Compare(v[:], from[:]) < 0
 }
 
 // tail is the part of a transcript that newest reads first, in bytes.

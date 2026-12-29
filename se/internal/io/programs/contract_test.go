@@ -192,6 +192,42 @@ func TestRealSealed(t *testing.T) {
 	}
 }
 
+// test.link: the sealed run makes no link, which a normal user on Windows cannot do. A sealed Go test reads its PATH: no
+// folder of it holds a link to the program, and none holds git.
+func TestSealedMakesNoLink(t *testing.T) {
+	if os.Getenv("SE_REAL") != "1" {
+		t.Skip("real module: set SE_REAL=1")
+	}
+	dir := t.TempDir()
+	_ = os.WriteFile(dir+"/go.mod", []byte("module m\n\ngo 1.22\n"), 0o644)
+	_ = os.WriteFile(dir+"/m_test.go", []byte(`package m
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestPath(t *testing.T) {
+	for _, d := range filepath.SplitList(os.Getenv("PATH")) {
+		for _, n := range []string{"go", "go.exe"} {
+			if fi, err := os.Lstat(filepath.Join(d, n)); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+				t.Error("a link to the program in " + d)
+			}
+		}
+		for _, n := range []string{"git", "git.exe"} {
+			if _, err := os.Lstat(filepath.Join(d, n)); err == nil {
+				t.Error("git in " + d)
+			}
+		}
+	}
+}
+`), 0o644)
+	if res, err := (Real{Dir: dir}).Sealed("go", []string{"test", "./..."}, ""); err != nil || res.Exit != 0 {
+		t.Fatalf("the sealed PATH: %+v %v", res, err)
+	}
+}
+
 // The real go answers `go list -deps -test -json` and `go test -json` in the form the case runner's go fake gives
 // (CR-13 #836, tests/gofake_test.go): the fields SE's Go adapter reads, a test binary "<path>.test" whose Deps name
 // the packages it builds from, and one event per test with Action, Package, Test and Elapsed.
@@ -263,6 +299,9 @@ func TestRealGoAdapter(t *testing.T) {
 	t.Cleanup(func() { _ = g.Close() })
 	x := sio.IO{Files: files.Real{Root: dir, Rules: files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Temp: t.TempDir()}, Clock: clock.Real{}},
 		VCS: g, Programs: Real{Dir: dir}, Clock: clock.Real{}, Harness: harness.NewFake(nil)}
+	if err := os.WriteFile(dir+"/go.mod", []byte("module m\n\ngo 1.22\n\n// changed: touches every package (CK3.1)\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	a := testsel.Test(x, []string{"--all"}, nil)
 	for _, want := range []string{"a/a_test.go::TestPass: pass", "a/a_test.go::TestFail: fail\n        a_test.go:7: no\n", "1 suite-only test left",
 		"b/b_test.go::TestB: fail\n", "\n    b/b_test.go:5:28: undefined: gone\n", "1 passed, 4 failed, 1 not run",

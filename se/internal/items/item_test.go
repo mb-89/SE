@@ -123,7 +123,7 @@ func (s *server) file(p string) string {
 
 // G1 to G4: items/get answers each example from the index.
 func TestContractItemsGetAnswersExamples(t *testing.T) {
-	for _, ex := range []string{"open WP-12", "the design input of WP-12", "open WP-14", "the review of gate 6"} {
+	for _, ex := range []string{"open WP-12", "the design input of WP-12", "open WP-14", "the issue of gate 6"} {
 		t.Run(ex, func(t *testing.T) {
 			ask := contract(t, "items/get", "examples", ex)
 			p := ask.Args["path"].(string)
@@ -238,7 +238,7 @@ func TestContractItemsPutRefusesNonOwner(t *testing.T) {
 	}{
 		{"benchmark in docs", "benchmark", put(map[string]any{}, "path", "docs/plan.md")},
 		{"process in findings", "process", put(map[string]any{}, "path", "docs/findings/a.md")},
-		{"process in retro", "process", put(map[string]any{}, "path", "docs/retro/r.md")},
+		{"process in retro", "process", put(map[string]any{}, "path", ".se/retros/r.md")},
 		{"process outside docs", "process", put(map[string]any{}, "path", "src/a.md")},
 		{"learn out by dots", "learn", put(map[string]any{}, "path", "docs/findings/../requirements/F12.md")},
 		{"learn absolute", "learn", put(map[string]any{}, "path", "/r/docs/findings/a.md")},

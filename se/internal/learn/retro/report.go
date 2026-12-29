@@ -3,11 +3,22 @@ package retro
 import (
 	"encoding/csv"
 	"fmt"
+	"path"
+	"regexp"
 	"strings"
 	"time"
 
 	"se/internal/learn/principles"
 )
+
+// IsFile says whether p is a report of a retro, which no commit adds (F57.h): a file in docs/retros/ or docs/retro/, or one
+// named retro.md or retro-<n>.md in any folder. The reports that SE keeps in .se/ are none: Git ignores them.
+func IsFile(p string) bool {
+	p = strings.ToLower(path.Clean(strings.ReplaceAll(p, "\\", "/")))
+	return !strings.HasPrefix(p, ".se/") && (strings.HasPrefix(p, "docs/retros/") || strings.HasPrefix(p, "docs/retro/") || reportName.MatchString(path.Base(p)))
+}
+
+var reportName = regexp.MustCompile(`^retro(-\d+)?\.md$`)
 
 // Report is all that one retro read and measured. Vault writes it; nothing in it is a model's judgement.
 type Report struct {
@@ -132,7 +143,7 @@ func BottomLine(r Report) string {
 			break
 		}
 	}
-	if refusals, _, _ := Guards(r.Chats, r.Ops); len(refusals) > 0 {
+	if refusals, _ := Guards(r.Chats, r.Ops); len(refusals) > 0 {
 		calls := count(total(refusals), "call", "calls")
 		if len(refusals) == 1 {
 			out = append(out, fmt.Sprintf("The guard %s refused %s.", code(refusals[0].Name), calls))
@@ -419,31 +430,26 @@ func (b *book) repeats(r Report) note {
 
 func (b *book) guards(r Report) note {
 	n := note{slug: "guards", title: "Guards"}
-	refusals, overrides, unseen := Guards(r.Chats, r.Ops)
+	refusals, overrides := Guards(r.Chats, r.Ops)
 	var s strings.Builder
 	s.WriteString(bluf(fmt.Sprintf("Guards refused %s. The person overrode a guard %s.", count(total(refusals), "call", "calls"), count(total(overrides), "time", "times"))))
-	list := func(title, file, what, none string, gs []Guard) {
+	list := func(title, file, none string, gs []Guard) {
 		s.WriteString("## " + title + "\n\n")
 		if len(gs) == 0 {
 			s.WriteString(none + "\n\n")
 			return
 		}
-		head := []string{what, "Calls", "What it said of one"}
-		if what == "Program" { // its name says it all
-			head = head[:2]
-		}
 		var rows [][]string
 		for _, g := range gs {
-			rows = append(rows, []string{code(g.Name), fmt.Sprint(g.Count), code(short(g.Sample, 120))}[:len(head)])
+			rows = append(rows, []string{code(g.Name), fmt.Sprint(g.Count), code(short(g.Sample, 120))})
 		}
-		s.WriteString(b.table(file, head, rows) + "\n")
+		s.WriteString(b.table(file, []string{"Guard", "Calls", "What it said of one"}, rows) + "\n")
 	}
-	list("Refusals", "refusals", "Guard", "No guard refused a call.", refusals)
+	list("Refusals", "refusals", "No guard refused a call.", refusals)
 	if len(refusals) > 0 {
 		s.WriteString("A refusal that is wrong becomes a test.\n\n")
 	}
-	list("Overrides", "overrides", "Guard", "The operation log holds no override.", overrides)
-	list("Calls that the guard could not read", "unread", "Program", "The guard read every call.", unseen)
+	list("Overrides", "overrides", "The operation log holds no override.", overrides)
 	n.body = s.String()
 	return n
 }

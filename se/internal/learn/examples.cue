@@ -36,19 +36,12 @@ package msg
 
 #requests: "notes/list": {
 	examples: "a click on N": {
-		calls:  [{name: "notes/artifact", ask: {op: "return", id: "n-1"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}}]
+		calls: [
+			{name: "notes/local", ask: {op: "list", id: "*", session: "*"}, reply: answer: {id: "n-1", session: "s-41"}},
+			{name: "notes/local", ask: {op: "return", id: "n-1", session: "s-41"}, reply: answer: {id: "n-1", session: "s-41", text: "check whether the cold start test needs a climate chamber"}},
+		]
 		ask:    {args: {}, actor: "person", proof: "page button"}
 		answer: {id: "n-1", text: #Text}
-	}
-}
-
-#requests: "notes/collect": {
-	examples: "a worker finishes WP-12": {
-		calls: [
-			{name: "items/put", ask: {source: "learn", args: {path: "docs/findings/field-report-WP-12.md", template: "finding"}}, reply: answer: {path: "docs/findings/field-report-WP-12.md", template: "finding", hash: "b1", fields: {}, body: ""}},
-		]
-		ask: {args: package: "WP-12", actor: "worker", session: "w-12"}
-		answer: text: =~"to fill"
 	}
 }
 
@@ -59,7 +52,7 @@ package msg
 		given: "settings/effective": #Fixture & {fixture: "settings/all-defaults-from-manifests.yaml"}
 		calls: [
 			{name: "log/read", ask: {args: {}}, reply: answer: [{type: "log", v: 1, session: "s-41", kind: "override", text: "guard.no-example off"}]},
-			{name: "items/put", ask: {source: "learn", args: {path: "docs/retro/retro-3.md", template: "retro-report"}}, reply: answer: {path: "docs/retro/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
+			{name: "items/put", ask: {source: "learn", args: {path: ".se/retros/retro-3.md", template: "retro-report"}}, reply: answer: {path: ".se/retros/retro-3.md", template: "retro-report", hash: "b2", fields: {}, body: ""}},
 		]
 		ask: {args: {}, actor: "person", proof: "typed command", session: "s-41"}
 		answer: link: #Text

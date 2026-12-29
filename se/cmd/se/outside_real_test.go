@@ -101,7 +101,8 @@ func TestRealCommandsChangeNothingOutside(t *testing.T) {
 		{"note the build is slow", 0, "note"},
 		{"cfg set rule.chk-001.level warn", 2, "the shell has no chat"},
 		{"cfg get rule.chk-001.level", 0, "rule.chk-001.level = warning (default, se)"},
-		{"push", 0, "to main: checks 0 error"},
+		{"push", 0, "to work: checks 0 error"},
+		{"push --into main", 0, "to main: checks 0 error"},
 	} {
 		if out, code := sh(se, strings.Fields(c.args)...); code != c.exit || !strings.Contains(out, c.says) {
 			t.Errorf("se %s: exit %d, %q; want exit %d and %q", c.args, code, out, c.exit, c.says)

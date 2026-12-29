@@ -1,9 +1,11 @@
 package checks
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"path"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +17,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/items"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // The ripple of a change (stories 3 and 3.2). When the text of a node changed, each node that rests on it is open: look
@@ -22,7 +25,7 @@ import (
 // opens the look at its design, its code and its tests. When it still fits, the ripple ends there.
 //
 // Only a change since the last push counts, so the history of a project is quiet. Nothing is stored: Git tells what the
-// texts were, and a person's "it still fits" is a commit.
+// texts were, and "it still fits" is a commit of a person or an agent, with the reason.
 
 // lookRule is the rule of an open look.
 const lookRule = string(errid.TraceLook)
@@ -41,6 +44,8 @@ type Look struct {
 	Was string `json:"was"`
 	Why string `json:"why"`
 	Via string `json:"via,omitempty"` // what At rests on, when that still fits On
+	// Beside says that At is a requirement on a page where no step of the process keeps them: it can be a draft.
+	Beside bool `json:"beside,omitempty"`
 }
 
 // Seen is what one kept run of se test saw (E7.seen): the text of each requirement that a test serves, and the hash of
@@ -86,7 +91,7 @@ func (t *checkRun) graph() *graph {
 	}
 	var all []Node
 	for _, p := range t.tree() {
-		if path.Ext(p) != ".md" && !isCode(p) {
+		if !hasNodes(p) {
 			continue
 		}
 		if b, err := t.read(p); err == nil {
@@ -105,16 +110,19 @@ type past struct {
 	log     []sio.Commit
 	logRead bool
 	seen    []Seen
-	files   map[string][]Node // "<commit>:<file>" -> its nodes then
-	place   map[string]string // an ID -> the page that changed since and held it at the base
+	files   map[string][]Node   // "<commit>:<file>" -> its nodes then
+	place   map[string]string   // an ID -> the page that changed since and held it at the base
+	held    map[string][]string // a node, by its ID and file -> its places
 }
 
 // lastPush gives the commit up to which everything is settled: the newest commit of the work that the dev branch has, at
-// the remote or, without one, here. On the dev branch itself with no remote it is the last merge of se push, else the
+// the remote or, without one, here. The dev branch is the one that work lands in (state.Target, by the settings in): a push of the own branch
+// settles nothing, so what the work brought stays new until it lands. On the dev branch itself with no remote it is the last merge of se push, else the
 // commit that made the repository an SE project. "" with no commit. A remote with no dev branch yet got no push: the dev
 // branch here counts then, and not the merge that se push is about to send. sure is false where Git did not answer on the way:
 // the commit can then be too new.
-func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
+func lastPush(x sio.IO, in state.Layers) (id string, sure bool, err error) {
+	g := x.VCS
 	head, err := g.Tip("HEAD")
 	if errors.Is(err, sio.ErrNotFound) {
 		return "", true, nil
@@ -123,7 +131,8 @@ func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 		return "", false, err
 	}
 	branch, noBranch := g.Branch()
-	main, remote, noMain := g.DefaultBranch()
+	to, noMain := state.TargetIn(x, in, "")
+	main, remote := to.Branch, to.Remote
 	sure = noMain == nil
 	var devs []string
 	if noMain == nil && remote != "" {
@@ -131,6 +140,14 @@ func lastPush(g sio.VersionControl) (id string, sure bool, err error) {
 	}
 	if noMain == nil && branch != main {
 		devs = append(devs, "refs/heads/"+main)
+	}
+	if noMain == nil && main != to.Default { // the branch of the setting is not there yet: it starts from the default one
+		if remote != "" {
+			devs = append(devs, "refs/remotes/"+remote+"/"+to.Default)
+		}
+		if branch != to.Default {
+			devs = append(devs, "refs/heads/"+to.Default)
+		}
 	}
 	for _, dev := range devs {
 		far, err := g.Tip(dev)
@@ -221,7 +238,7 @@ func Line(x sio.IO) (id string, recorded bool, err error) {
 }
 
 // settled gives the commit up to which nothing is open: the last push, or the line where that is newer. "" with no commit.
-func settled(x sio.IO) (string, error) {
+func settled(x sio.IO, in state.Layers) (string, error) {
 	if _, err := x.VCS.Tip("HEAD"); errors.Is(err, sio.ErrNotFound) {
 		return "", nil
 	}
@@ -229,7 +246,7 @@ func settled(x sio.IO) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	base, _, err := lastPush(x.VCS)
+	base, _, err := lastPush(x, in)
 	if err != nil || base == "" || line == base {
 		return base, err
 	}
@@ -264,11 +281,11 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 		}
 		return nil, true, nil
 	}
-	base, err := settled(x)
+	base, err := settled(x, t.layers(t.chat))
 	if err != nil || base == "" {
 		return nil, false, err
 	}
-	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}}
+	h := &past{x: x, needs: t.needs, base: base, files: map[string][]Node{}, place: map[string]string{}, held: map[string][]string{}}
 	if h.changed, err = x.VCS.Changed(base); err != nil {
 		return nil, false, err
 	}
@@ -299,6 +316,38 @@ func looks(t *checkRun, g *graph) (open []Look, still bool, err error) {
 	}
 	open, err = h.open(g, moved)
 	return open, still, err
+}
+
+// since gives those of the looks ls, which were open in g, that are still open in the graph now: neither the text, nor what
+// rests on it, changed since g. A test that changed can stand for the others of its text. same says that no node changed at all.
+// A node that only stands on another line now did not.
+func (g *graph) since(now *graph, ls []Look) (open []Look, same bool) {
+	changed := func(i int) bool {
+		n := now.nodes[i]
+		k, ok := g.at[n.ID]
+		if !ok {
+			return true
+		}
+		was := g.nodes[k]
+		was.Line = n.Line
+		return !reflect.DeepEqual(was, n)
+	}
+	for _, l := range ls {
+		at, there := now.at[l.At.ID]
+		on, stands := now.at[l.On.ID]
+		from, via := now.at[cmp.Or(l.Via, l.On.ID)]
+		if !there || !stands || !via || changed(at) || changed(on) || changed(from) ||
+			slices.ContainsFunc(now.below[from], func(e edge) bool { return changed(e.to) }) {
+			continue
+		}
+		l.At.Line, l.On.Line = now.nodes[at].Line, now.nodes[on].Line
+		open = append(open, l)
+	}
+	same = len(now.nodes) == len(g.nodes)
+	for i := range now.nodes {
+		same = same && !changed(i)
+	}
+	return open, same
 }
 
 // wants says whether the node is a text that others can rest on, and no code or test.
@@ -363,7 +412,7 @@ func (h *past) step(g *graph, on, from int, done map[int]bool) (open []Look, fit
 		if err != nil {
 			return nil, nil, err
 		}
-		l := Look{At: at, On: to, Was: was, Why: e.why}
+		l := Look{At: at, On: to, Was: was, Why: e.why, Beside: h.beside(at)}
 		if from != on {
 			l.Via = g.nodes[from].ID
 		}
@@ -453,8 +502,13 @@ func (h *past) version(rev, p string) string {
 	return h.base
 }
 
-// places gives the files that can hold the node n at a commit since the base, its file of today first.
+// places gives the files that can hold the node n at a commit since the base, its file of today first. It works them out
+// once: the walk over the commits asks at each one, and there can be hundreds of each.
 func (h *past) places(n Node) []string {
+	k := n.ID + " " + n.Path
+	if ps, ok := h.held[k]; ok {
+		return ps
+	}
 	ps := []string{n.Path}
 	more := []string{h.place[n.ID]}
 	if n.Kind == kindTest || n.Kind == kindCode {
@@ -465,6 +519,7 @@ func (h *past) places(n Node) []string {
 			ps = append(ps, p)
 		}
 	}
+	h.held[k] = ps
 	return ps
 }
 
@@ -558,6 +613,15 @@ func (h *past) born(n Node, log []sio.Commit) (int, error) {
 	return max(born, 0), nil
 }
 
+// beside says whether n is a requirement on a page where no step of the process keeps them, and whose name does not tell of them.
+func (h *past) beside(n Node) bool {
+	if n.Kind != items.KindRequirement || items.PageKind(n.Path) != "" {
+		return false
+	}
+	at := h.needs()
+	return len(at) > 0 && wstate.OwnerOf(at, n.Path) == ""
+}
+
 // tested gives the text of on that the kept runs of se test saw first with the test in its present form, when it is not
 // the text now. They tell the order of two changes that are not committed.
 func (h *past) tested(at, on Node) string {
@@ -624,9 +688,13 @@ func (l Look) finding() Finding {
 	if l.Via != "" {
 		on = l.Via + ", which rests on " + on
 	}
+	draft := ""
+	if l.Beside {
+		draft = "; if " + l.At.Path + " is a draft, begin it with a front matter that says state: draft"
+	}
 	return Finding{Rule: lookRule, Path: l.At.Path, Line: l.At.Line, Severity: levels()[lookRule],
 		Cause:  fmt.Sprintf("look again at %s: it %s %s, whose text changed from %q to %q", name, why, on, was, now),
-		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"`, name, quoted(l.At.ID))}
+		Remedy: fmt.Sprintf(`change %s, or say that it still fits: se fits %s --why "<reason>"%s`, name, quoted(l.At.ID), draft)}
 }
 
 // Trace is `se trace <id>`: what the item, the code file or the test rests on, and what hangs on it, over every step of
@@ -640,21 +708,24 @@ func Trace(x sio.IO, args []string) cli.Answer {
 	if t.broken != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the trace ("+t.broken.Error()+")", "se trace "+args[0])
 	}
-	i, near := g.named(args[0])
+	i, part, near := g.named(args[0])
 	if i < 0 {
 		if len(near) == 0 {
 			return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], fmt.Sprintf("give the item its ID: a line of its own (- %[1]s: <text>), or the front matter of a Markdown file (id: %[1]s)", args[0]))
 		}
 		return cli.Refuse(errid.ChecksTraceUnknown, "nothing has the ID "+args[0], "se trace "+strings.Join(near, " or se trace "))
 	}
-	return cli.Result(g.told(i))
+	if n := g.nodes[i]; part != "" && !hasFacet(n.Text, part) {
+		return cli.Refuse(errid.ChecksTraceUnknown, n.ID+" has no facet "+part, "se trace "+n.ID)
+	}
+	return cli.Result(g.told(i, part))
 }
 
-// named gives the node that a person means: by its ID, by its path, or by the name of a test. near are the IDs that are
-// close when there is none.
-func (g *graph) named(id string) (i int, near []string) {
-	if i, _, ok := g.find(id); ok {
-		return i, nil
+// named gives the node that a person means: by its ID, by its path, or by the name of a test, and the letter of the facet
+// where the ID is one (F31.a). near are the IDs that are close when there is none.
+func (g *graph) named(id string) (i int, part string, near []string) {
+	if i, part, ok := g.find(id); ok {
+		return i, part, nil
 	}
 	var all, tests []string
 	for _, n := range g.nodes {
@@ -664,22 +735,28 @@ func (g *graph) named(id string) (i int, near []string) {
 		}
 	}
 	if len(tests) == 1 {
-		return g.at[tests[0]], nil
+		return g.at[tests[0]], "", nil
 	}
 	if len(tests) > 1 {
-		return -1, tests[:min(len(tests), 3)]
+		return -1, "", tests[:min(len(tests), 3)]
 	}
-	return -1, cli.Closest(id, all)
+	return -1, "", cli.Closest(id, all)
 }
 
-// told is the answer about the node i.
-func (g *graph) told(i int) string {
+// told is the answer about the node i, or about its facet part: what names another facet of it does not hang on this one.
+func (g *graph) told(i int, part string) string {
 	n := g.nodes[i]
 	head := n.label()
 	if n.ID == n.Path || n.Kind == kindTest {
 		head += " (" + kindName(n.Kind) + ")"
 	} else {
 		head = strings.Replace(head, "("+n.Path, "("+kindName(n.Kind)+", "+n.Path, 1)
+	}
+	below := g.below
+	if part != "" {
+		head = n.ID + "." + part + " of " + head
+		below = slices.Clone(below)
+		below[i] = slices.DeleteFunc(slices.Clone(below[i]), func(e edge) bool { return e.part != "" && !strings.Contains(e.part, part) })
 	}
 	lines := []string{head}
 	up := g.reach(i, g.above)
@@ -700,7 +777,7 @@ func (g *graph) told(i int) string {
 			lines = append(lines, g.row(u)+": "+g.because(g.below[u], in, u, true))
 		}
 	}
-	down := g.reach(i, g.below)
+	down := g.reach(i, below)
 	if len(down) == 0 {
 		gap := ""
 		if n.Kind == items.KindRequirement || n.Kind == items.KindUseCase || n.Kind == items.KindStory {
@@ -726,6 +803,7 @@ func (g *graph) told(i int) string {
 		down = down[n:]
 	}
 	switch alone := g.alone(i, in[:len(in)-1]); {
+	case part != "": // the other facets stay
 	case len(alone) == len(in)-1:
 		lines = append(lines, "without "+g.short(i)+" nothing needs them")
 	case len(alone) > 0:
@@ -855,14 +933,19 @@ func Fits(x sio.IO, args []string) cli.Answer {
 		}
 		said = append(said, n+word)
 	}
-	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Harness.Caller(x.Env).Said()})
+	tr = append(tr, sio.Trailer{Key: SaidBy, Value: x.Caller().Said()})
 	what := strings.Join(said, ", ")
 	if _, err := x.VCS.CommitEmpty(what+"\n\n"+why, tr); err != nil {
 		return cli.Fail(errid.VcGit, "cannot commit it ("+err.Error()+")", usage)
 	}
 	g, left, err := looksIn(x)
+	var kept OpenFindings
 	if err == nil {
-		err = publishTrace(x, g, left) // the status counts them: a commit with no file wakes nobody
+		kept, err = Open(x)
+	}
+	if err == nil {
+		_, on := level(state.Read(x, Settings(), ""), testRule, "")
+		err = publishTrace(x, g, left, orphansOf(g, kept.Findings, on)) // the status counts them: a commit with no file wakes nobody
 	}
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot read the open looks ("+err.Error()+")", "se check --trace")
@@ -880,7 +963,7 @@ func Fits(x sio.IO, args []string) cli.Answer {
 // AgentFits gives the looks that an agent closed since the last push, each with its reason, for the person to read; "" for
 // none.
 func AgentFits(x sio.IO) (string, error) {
-	base, err := settled(x)
+	base, err := settled(x, state.Read(x, Settings(), ""))
 	if err != nil || base == "" {
 		return "", err
 	}
@@ -891,13 +974,17 @@ func AgentFits(x sio.IO) (string, error) {
 	n := 0
 	var out []string
 	for _, c := range slices.Backward(log) {
-		if c.Trailers.Get(SaidBy) != "agent" {
-			continue
+		if c.Trailers.Get(SaidBy) == "person" {
+			continue // only a record that says so is the person's
 		}
+		was := n
 		for _, t := range c.Trailers {
 			if t.Key == FitsTrailer {
 				n++
 			}
+		}
+		if n == was {
+			continue
 		}
 		what, rest, _ := strings.Cut(c.Message, "\n")
 		why, _, _ := strings.Cut(strings.TrimSpace(rest), "\n")
@@ -930,7 +1017,13 @@ func lookFindings(now, was []Look) []Finding {
 			out = append(out, api.Closed(lookRule, l.At.Path))
 		}
 	}
-	for _, l := range now {
+	return append(out, lookFound(now)...)
+}
+
+// lookFound gives the finding of each look.
+func lookFound(ls []Look) []Finding {
+	out := []Finding{}
+	for _, l := range ls {
 		out = append(out, l.finding())
 	}
 	return out

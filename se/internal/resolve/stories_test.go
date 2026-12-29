@@ -14,6 +14,8 @@ import (
 	"se/internal/resolve"
 )
 
+// se: reads ../../../stories/story-*.md
+
 // The tests of MF1.2: each command and parameter of the stories is in one manifest. The stories are read as
 // ch6/i2/usage61.py reads them: the "## Usage" section of each stories/story-*.md that is not backlogged, and in it
 // the fenced blocks. A `shell` block line `se ...` and a `session` block line `/se:...` are commands of SE.
@@ -35,8 +37,7 @@ var fence = regexp.MustCompile("(?s)```(\\w*)\n(.*?)```")
 // removed names the story commands that SE does not offer; the stories are not this package's to change. Remove an
 // entry once the story follows (UN1 Open), or once the command works.
 var removed = map[string]string{"se tool undo": "DEC-U83",
-	"se tool call-listener": "tools/ holds no call-listener",
-	"se benchmark":          "nothing answers session/start", "/se:benchmark": "nothing answers session/start"}
+	"se benchmark": "nothing answers session/start", "/se:benchmark": "nothing answers session/start"}
 
 // isRemoved says whether the line calls a removed command.
 func isRemoved(line string) bool {

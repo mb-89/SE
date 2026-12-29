@@ -88,6 +88,13 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 			}
 		}
 	}
+	if b, err := x.Files.Read(allGreen); err == nil && string(b) == code+"\n" { // the command names no test, and it runs them all
+		for _, id := range a.Tests {
+			if out[id] == "" {
+				out[id] = "pass"
+			}
+		}
+	}
 	open := slices.DeleteFunc(slices.Clone(a.Tests), func(id string) bool {
 		file, _, _ := strings.Cut(id, "::")
 		return out[id] != "" || language(file) != "go"
@@ -100,7 +107,7 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 		return out, nil // go does not run: its tests have no result
 	}
 	for id, why := range r.left {
-		if _, ok := out[id]; !ok && (why == ReasonPassed || why == ReasonContract) {
+		if _, ok := out[id]; !ok && why == ReasonPassed {
 			out[id] = "pass"
 		}
 	}
@@ -108,13 +115,16 @@ func HoldsCall(x sio.IO, args json.RawMessage) (any, error) {
 }
 
 // codeHash is the hash of the files a test can depend on: every file of the tree but the pages, which hold no code, and
-// what the tools of the languages leave behind. A page among the tests is their data.
+// what the tools of the languages leave behind, and the one-off scripts. A page among the tests is their data.
 func codeHash(x sio.IO) (string, error) {
 	tree, err := checks.Tree(x.VCS)
 	if err != nil {
 		return "", err
 	}
 	return filesHash(x.Files, slices.DeleteFunc(tree, func(p string) bool {
+		if oneOff(p) {
+			return true
+		}
 		for _, d := range strings.Split(p, "/") {
 			if slices.Contains([]string{"__pycache__", ".pytest_cache", "node_modules", "coverage", ".coverage", ".se"}, d) ||
 				strings.HasPrefix(d, ".testmondata") {

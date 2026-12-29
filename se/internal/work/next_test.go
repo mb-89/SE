@@ -75,7 +75,7 @@ func TestTheEarliestOutOfDateStep(t *testing.T) {
 	r.all()
 	_ = r.tree.Seed("3.1.md", []byte("# 3.1 changed\n"))
 	a := r.answer()
-	want := "next: 3.1: out of date (changed: 3.1.md)\nthen: 3.2 3.3 wait until 3.1 is green"
+	want := "next: 3.1: out of date (changed: 3.1.md)\n3.1: write 3.1.md, then se 3.1\nthen: 3.2 3.3 wait until 3.1 is green"
 	if got := a.Text(); got != want {
 		t.Fatalf("text = %q, want %q", got, want)
 	}
@@ -139,8 +139,8 @@ func broken(t *testing.T, a Answer, what string) {
 // flowLine is the first line of se next in a project that se-flow manages.
 const flowLine = "flow: se-flow has the next step of this project: to go on with it, call the tool how of the server flow (mcp__flow__how) with role dispatcher"
 
-// In a project that se-flow manages the flow has the next step: se next says it first, in one sentence, and names no step
-// of SE and no handover. What SE has to say comes after it, and only when it is there: a conflict, a broken state. A
+// In a project that se-flow manages the flow has the next step: se next says it first, in one sentence, and names the step
+// of SE after it, and no handover. What SE has to say comes after it, and only when it is there: a conflict, a broken state. A
 // session with a role in the flow is not called back to the dispatcher.
 func TestTheFlowHasTheNextStep(t *testing.T) {
 	flow := func(x *bus) { _ = x.tree.Seed(state.FlowTool, []byte("the tool")) }
@@ -157,13 +157,17 @@ func TestTheFlowHasTheNextStep(t *testing.T) {
 	if first, _, _ := strings.Cut(got, "\n"); first != flowLine {
 		t.Errorf("se next says %q first; want %q", first, flowLine)
 	}
-	for _, not := range []string{"next: ", "then: ", "3.1", "handover", "broken", "remedy"} {
+	for _, not := range []string{"next: ", "then: ", "Next: 3.1", "handover", "broken", "remedy"} {
 		if strings.Contains(got, not) {
 			t.Errorf("se next holds %q in a project of the flow: %q", not, got)
 		}
 	}
 	if !strings.Contains(got, "a worker or an integrator of the flow goes on with its own role") {
 		t.Errorf("se next calls each session to the dispatcher: %q", got)
+	}
+
+	if !strings.Contains(got, "\nthe step of SE that comes next, for the card of the flow that does it: 3.1 (") {
+		t.Errorf("se next does not name the step of SE: %q", got)
 	}
 
 	torn := newBus(t, newRig(t))

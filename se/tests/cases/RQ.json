@@ -149,7 +149,7 @@
    }
   ],
   "run": {
-   "cmd": "se push"
+   "cmd": "se push --into main"
   },
   "want": {
    "exit": 0,
@@ -514,7 +514,7 @@
      "by": "agent"
     },
     {
-     "cmd": "se push",
+     "cmd": "se push --into main",
      "by": "agent"
     },
     {
@@ -578,7 +578,7 @@
   "kind": "cli",
   "setup": [
    {
-    "sh": "git clone -q \"$SE_SOURCE\" ."
+    "sh": "git clone -q \"$SE_SOURCE\" . && printf '\\n// changed: touches every package (CK3.1)\\n' >> se/go.mod"
    }
   ],
   "run": {

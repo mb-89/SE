@@ -3,7 +3,6 @@ title: The first night run of iteration 2
 document type: Field report
 ---
 
-- [[retro|Retro]]
 - [[packages|The packages of the night]]
 
 What we did: one night with no person in the loop. Agent sessions built 43 SE packages, then ran a reduced

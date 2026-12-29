@@ -1,0 +1,409 @@
+package state
+
+import (
+	"cmp"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	sio "se/internal/io"
+	"se/internal/msg"
+	"se/internal/vc"
+)
+
+// This file reads how a gate passes. A gate is an issue like every other: its steps are done before it, the agents work it, the person blesses
+// it, and the flow tool merges its branch. The message of that merge records the bless, and nothing else passes a gate (F61.d); without issues
+// the person says it in a terminal of their own. A report gives findings and no verdict.
+
+// The words of the person for a chapter that goes on. Their yes to a report with listed fixes says WithFixes, for the text that they read says
+// so. For the third one, failed, they send the issue back, and it is worked again.
+const (
+	Passed    = "passed"
+	WithFixes = "passed, once the listed fixes are made"
+)
+
+// Bless is the bless of the person on the issue of a step, as the merge of its branch records it.
+type Bless struct {
+	By, Issue string
+	Commit    string // the merge
+	At        time.Time
+}
+
+// BlessIn gives the bless that the mark c records; false for none.
+func BlessIn(c sio.Commit) (Bless, bool) {
+	by := strings.TrimSpace(c.Trailers.Get(vc.TrailerBlessed))
+	if by == "" {
+		return Bless{}, false
+	}
+	b := Bless{By: by, Issue: c.Trailers.Get(vc.TrailerIssue), Commit: c.ID, At: c.Date}
+	if i := strings.LastIndex(by, " "); i > 0 { // a name of Git can hold blanks, the login of an issue has none
+		if t, err := time.Parse(time.RFC3339, by[i+1:]); err == nil {
+			b.By, b.At = by[:i], t
+		}
+	}
+	return b, true
+}
+
+// Point is an open point of a report: it is carried, with where, and does not stop the pass.
+type Point struct{ ID, Point, Impact, Difficulty, Fix, Where string }
+
+// Blocks says whether the point is a blocking one, which is a listed fix: impact H, or M with difficulty H.
+func (p Point) Blocks() bool { return p.Impact == "H" || p.Impact == "M" && p.Difficulty == "H" }
+
+// Chapter gives the number of the later chapter that the point goes to, or "".
+func (p Point) Chapter() string {
+	if m := toChapter.FindStringSubmatch(p.Where); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// Backlogged says whether the point goes to the backlog.
+func (p Point) Backlogged() bool { return strings.EqualFold(p.Where, "backlog") }
+
+// Words gives the texts of the point on one line.
+func (p Point) Words() string { return p.Point + " | " + p.Fix }
+
+var toChapter = regexp.MustCompile(`(?i)^chapter ([0-9]+)$`)
+
+// The headings of a report for what comes out of its rounds.
+const (
+	FixesHeading = "Listed fixes"
+	noneThere    = "none"
+	pointsHead   = "| ID | Point | Impact | Difficulty | Fix | Where |"
+)
+
+// Points gives the open points of a report, from the table in its section "Open points", and what is wrong with the table. The columns go by
+// their names, so the table of an older report counts too: its Disposition is Where, and its Proposal is Fix.
+func Points(text string) (ps []Point, faults []string) {
+	body, ok := section(text, msg.PointsHeading)
+	if !ok {
+		return nil, nil
+	}
+	var head []string
+	first := ""
+	for _, l := range strings.Split(body, "\n") {
+		l = strings.TrimSpace(l)
+		if !strings.HasPrefix(l, "|") {
+			if head == nil && first == "" {
+				first = l
+			}
+			continue
+		}
+		cells := msg.Cells(l)
+		if head == nil {
+			for _, c := range cells {
+				head = append(head, strings.ToLower(c))
+			}
+			if !slices.Contains(head, "id") || !slices.Contains(head, "point") || !slices.Contains(head, "where") && !slices.Contains(head, "disposition") {
+				return nil, []string{"has a table with another header; the header is " + pointsHead}
+			}
+			continue
+		}
+		if strings.Trim(strings.Join(cells, ""), "-: ") == "" {
+			continue
+		}
+		if len(cells) != len(head) {
+			faults = append(faults, "has a row of "+cells[0]+` with another number of cells; the header is `+pointsHead+` and a | in a cell is \|`)
+			continue
+		}
+		cell := func(names ...string) string {
+			i := slices.IndexFunc(head, func(h string) bool { return slices.Contains(names, h) })
+			if i < 0 {
+				return ""
+			}
+			return cells[i]
+		}
+		p := Point{cell("id"), cell("point"), level(cell("impact")), level(cell("difficulty")), cell("fix", "proposal"), cell("where", "disposition")}
+		if slices.ContainsFunc(ps, func(o Point) bool { return o.ID == p.ID }) {
+			faults = append(faults, "has two rows "+p.ID)
+		}
+		ps = append(ps, p)
+	}
+	if head == nil && !strings.EqualFold(strings.Trim(first, " .*_-"), noneThere) {
+		faults = append(faults, "has no table and does not say none; the header of the table is "+pointsHead)
+	}
+	return ps, faults
+}
+
+// level gives H, M or L for a rating in any spelling, such as "high"; another text stays.
+func level(cell string) string {
+	switch w := strings.ToUpper(strings.Trim(cell, " .*_`")); w {
+	case "H", "HIGH":
+		return "H"
+	case "M", "MEDIUM":
+		return "M"
+	case "L", "LOW":
+		return "L"
+	default:
+		return w
+	}
+}
+
+// ReportFaults gives what the listed fixes and the open points of a report lack, for each hold with a verdict. The end of the gate asks for
+// them (Missing does not): an older report that has its yes stays as it is.
+func ReportFaults(holds []msg.Hold, f sio.Files) ([]string, error) {
+	var out []string
+	for _, h := range holds {
+		if !h.Verdict {
+			continue
+		}
+		text, err := textOf(f, h.In)
+		if err != nil {
+			return nil, err
+		}
+		for _, x := range [][2]string{{FixesHeading, fixesSay}, {msg.PointsHeading, pointsSay}} {
+			if n := len(heads(text, x[0])); n == 0 {
+				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, x[0], x[1]))
+			} else if n > 1 {
+				out = append(out, fmt.Sprintf("%s has %d headings %q: a gate has one", h.In, n, x[0]))
+			}
+		}
+		if body, ok := section(text, FixesHeading); ok && len(SaidIn(text).Fixes) == 0 && !strings.EqualFold(strings.Trim(body, " .*_-\n"), noneThere) {
+			out = append(out, fmt.Sprintf("%q of %s has no line \"Fix: ...\" and does not say none", FixesHeading, h.In))
+		}
+		ps, faults := Points(text)
+		for _, x := range faults {
+			out = append(out, fmt.Sprintf("%q of %s %s", msg.PointsHeading, h.In, x))
+		}
+		for _, p := range ps {
+			of := p.ID + " of " + h.In
+			for _, x := range [][2]string{{"ID", p.ID}, {"point", p.Point}, {"fix", p.Fix}, {"where", p.Where}} {
+				if strings.TrimSpace(x[1]) == "" {
+					out = append(out, of+" has no "+x[0])
+				}
+			}
+			for _, x := range [][2]string{{"impact", p.Impact}, {"difficulty", p.Difficulty}} {
+				if !slices.Contains([]string{"H", "M", "L"}, x[1]) {
+					out = append(out, of+" has no "+x[0]+": write H, M or L")
+				}
+			}
+			if p.Blocks() && p.Chapter() == "" { // one about a later chapter is a note for its review, and does not count here
+				out = append(out, of+` is blocking, and a blocking point is a listed fix: write it as a line "Fix: ..." below "`+FixesHeading+`"`)
+			}
+		}
+	}
+	return out, nil
+}
+
+// fixesSay and pointsSay tell what stands below the two headings of a report.
+const (
+	fixesSay  = `each blocking point (impact H, or M with difficulty H) on a line "Fix: ..." with its place, which is the file and the ID of the item; or the word none`
+	pointsSay = `each other finding, in the table "` + pointsHead + `" with the IDs OP1, OP2 and so on, H, M or L for the impact and the difficulty, and in Where an issue such as #12, backlog or another place; a finding about a later chapter goes here as a note for its review, with its true rating and "chapter 6" in Where; or the word none`
+)
+
+// Said is what a report says to the person beside its findings.
+type Said struct {
+	Fixes []string // the listed fixes
+	Fails []string // why the gate fails, as the reviewers see it: the word itself is the person's
+	Short string   // what the chapter says, in one or two sentences for the person; "" in a report without the line
+}
+
+// Word is what the person says with their yes to the report.
+func (v Said) Word() string {
+	if len(v.Fixes) > 0 {
+		return WithFixes
+	}
+	return Passed
+}
+
+var (
+	// fixLine is a line "Fix:" of a report, also in a list; failLine is a line "The gate fails:".
+	fixLine  = regexp.MustCompile(`(?im)^[\s>#*-]*Fix\**\s*:\**[ \t]*(\S.*?)\s*$`)
+	failLine = regexp.MustCompile(`(?im)^[\s>#*-]*The gate fails\**\s*:\**[ \t]*(\S.*?)\s*$`)
+)
+
+// FailSay says how a reviewer writes that the gate fails.
+const FailSay = `"The gate fails: ..." with the reason, for each thing that fails the gate; the person gives the verdict`
+
+// ShortLine begins the line of a report that says to the person what the chapter says.
+const ShortLine = "In short"
+
+// ShortSay says how that line is.
+const ShortSay = `"In short: ..." with one or two sentences for the person: what the chapter says and what they agree to with their yes, in plain words, with no ID and no path`
+
+// SaidIn gives what a report says.
+func SaidIn(text string) Said {
+	v := Said{Short: line(text, ShortLine)}
+	body, _ := section(text, FixesHeading)
+	for _, m := range fixLine.FindAllStringSubmatch(body, -1) {
+		v.Fixes = append(v.Fixes, m[1])
+	}
+	for _, m := range failLine.FindAllStringSubmatch(text, -1) {
+		v.Fails = append(v.Fails, m[1])
+	}
+	return v
+}
+
+// SaidOf gives what the report of a gate says in the files f; nothing for a step with no report.
+func SaidOf(holds []msg.Hold, f sio.Files) (Said, error) {
+	for _, h := range holds {
+		if h.Verdict {
+			text, err := textOf(f, h.In)
+			return SaidIn(text), err
+		}
+	}
+	return Said{}, nil
+}
+
+// Judged says whether the person decides on the step: it is a gate whose report has a verdict.
+func (s Step) Judged() bool {
+	return slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Verdict })
+}
+
+// judge finds the bless of the person for each gate among the marks, which are the checkpoints and the merges of blessed steps, the newest first; ids
+// gives the step of a trailer, and since the files that differ now from those of a commit. A bless counts for exactly the report that stands in the
+// commit that brings it, and for the preparation there. After that the gate stays passed, whatever changes later. st.Since has what changed since the
+// reviewers looked: at the preparation, or at a late change, whose review ends the gate once more.
+func (st *States) judge(steps []Step, marks []sio.Commit, ids map[string]string, g Git, f sio.Files, done map[string]bool, since func(commit string, read []Step) ([]string, error)) error {
+	for _, s := range steps {
+		if !s.Judged() {
+			continue
+		}
+		read := []Step{s}
+		for _, in := range steps {
+			if slices.Contains(s.Inputs, in.ID) {
+				read = append(read, in)
+			}
+		}
+		why, looked := "", sio.Commit{} // the newest checkpoint of the gate
+		for i, c := range marks {
+			if ids[c.Trailers.Get(vc.TrailerStep)] != s.ID {
+				continue
+			}
+			b, ok := BlessIn(c)
+			if !ok {
+				if looked.ID == "" {
+					looked = c
+				}
+				continue
+			}
+			changed, err := since(c.ID, read)
+			if err != nil {
+				return err
+			}
+			there := f
+			if slices.ContainsFunc(changed, func(p string) bool { return Owned(read, p) }) {
+				if there, err = AtCommit(g, c.ID); err != nil {
+					return err
+				}
+			}
+			_, inputs, err := InputHash(steps, s, there)
+			if err != nil {
+				return err
+			}
+			if slices.ContainsFunc(read[1:], func(in Step) bool { return Files(there, in.Owns[0]) == 0 && Files(f, in.Owns[0]) > 0 }) {
+				inputs = c.Trailers.Get(vc.TrailerInputs) // the process gave the preparation another place since, so nothing is there to compare
+			}
+			output, err := OutputHash(s, there)
+			if err != nil {
+				return err
+			}
+			if Files(there, s.Owns[0]) > 0 && c.Trailers.Get(vc.TrailerOutput) == output && c.Trailers.Get(vc.TrailerInputs) == inputs {
+				st.Blessed[s.ID] = b
+				for _, m := range marks[i:] { // the preparation that the report was on
+					if looked.ID == "" && slices.ContainsFunc(read[1:], func(in Step) bool { return ids[m.Trailers.Get(vc.TrailerStep)] == in.ID }) {
+						looked = m
+					}
+				}
+				at := cmp.Or(looked.ID, c.ID)
+				if changed, err = since(at, read); err != nil {
+					return err
+				}
+				if at == c.ID { // a squash holds the chapter and the preparation in one commit
+					more, err := unseen(steps, read[1:], looked, c.ID, g, f)
+					if err != nil {
+						return err
+					}
+					changed = append(slices.Clone(changed), more...)
+				}
+				st.Looked[s.ID], st.Since[s.ID] = at, changed
+				break
+			}
+			if looked.ID == "" && why == "" {
+				why = fmt.Sprintf("the bless in the commit %.7s passes nothing: it was given for another report or another preparation than those in that commit", c.ID)
+			}
+		}
+		switch _, passed := st.Blessed[s.ID]; {
+		case passed:
+		case !done[s.ID] && why != "":
+			st.Waits[s.ID] = why
+		case done[s.ID]:
+			st.Waits[s.ID] = strings.Trim(WaitsForYou+"; "+why, "; ")
+		}
+	}
+	return nil
+}
+
+// unseen gives every file of the chapter where the squash at commit brought another chapter than the one that the mark of its preparation names:
+// which file it was, no commit says any more. preps are the preparations of the gate.
+func unseen(steps, preps []Step, mark sio.Commit, commit string, g Git, f sio.Files) (out []string, err error) {
+	for _, p := range preps {
+		if mark.Trailers.Get(vc.TrailerInputs) == "" || mark.Trailers.Get(vc.TrailerStep) != p.ID {
+			continue
+		}
+		there, err := AtCommit(g, commit)
+		if err != nil {
+			return nil, err
+		}
+		paths, hash, err := InputHash(steps, p, there)
+		if err != nil {
+			return nil, err
+		}
+		for _, o := range paths {
+			if hash != mark.Trailers.Get(vc.TrailerInputs) {
+				out = append(out, FilesBelow(f, o)...)
+			}
+		}
+	}
+	return out, nil
+}
+
+// WaitsForYou is what a gate waits for whose report is ready.
+const WaitsForYou = "waits for the verdict of the person"
+
+// ratingHead is the section of a report that has each finding of the review, with its impact and its repair (#Rounds).
+const ratingHead = "Rate every finding"
+
+var (
+	listMark  = regexp.MustCompile(`^\s{0,3}(?:[-*+]|\d+[.)])\s+`)
+	tableRule = regexp.MustCompile(`^\s*\|?[\s:|-]*-[\s:|-]*$`)
+)
+
+// RatedFindings gives each finding in the section "Rate every finding" of a report on one line: a row of its list or table, or a paragraph. A line
+// "Fix:" is none.
+func RatedFindings(text string) []string { return Listed(text, ratingHead) }
+
+// Listed is RatedFindings for the section with the heading.
+func Listed(text, heading string) []string {
+	body, _ := section(text, heading)
+	var out []string
+	open := false // the last finding can go on
+	ls := strings.Split(body, "\n")
+	for i, l := range ls {
+		flat := strings.TrimSpace(l)
+		switch {
+		case flat == "" || tableRule.MatchString(l) || fixLine.MatchString(l) || failLine.MatchString(l):
+			open = false
+		case strings.HasPrefix(flat, "|"):
+			if open = false; i+1 < len(ls) && tableRule.MatchString(ls[i+1]) { // the head of the table
+				continue
+			}
+			cells := strings.Split(strings.Trim(flat, "|"), "|")
+			for n := range cells {
+				cells[n] = strings.TrimSpace(cells[n])
+			}
+			out = append(out, strings.Join(cells, ", "))
+		case open && !listMark.MatchString(l):
+			out[len(out)-1] += " " + flat
+		default:
+			out, open = append(out, strings.TrimSpace(listMark.ReplaceAllString(l, ""))), true
+		}
+	}
+	return out
+}
+
+// Text gives the text of the file p, or of every text file below the folder p.
+func Text(f sio.Files, p string) (string, error) { return textOf(f, p) }

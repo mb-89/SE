@@ -33,7 +33,7 @@
   "want": {
    "exit": 0,
    "stdout_contains": [
-    "SE 7.4.0 installed; no harness found: SE is not registered in an agent (install Claude Code or Copilot, then run RUNME setup install again)"
+    "SE 7.4.0 installed; no harness found: SE is not registered in an agent (install Claude Code: https://code.claude.com/docs/en/setup; or Copilot; then run RUNME setup install again)"
    ]
   },
   "status": "ready",

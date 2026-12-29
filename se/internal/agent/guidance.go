@@ -15,6 +15,7 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/msg"
+	wstate "se/internal/work/state"
 )
 
 // guidanceRule is the step context rule: the order, the headings and the words. Go holds none of them.
@@ -28,7 +29,7 @@ const (
 	StepsName = "steps/resolved"
 )
 
-// StepContext gives the step in work and the lines of its step context: its step model, the text of each of its
+// StepContext gives the step in work and the lines of its step context: what to do, how it is done, the text of each of its
 // notes and the names of its tool notes. No step in work, no steps/resolved or the step not in it: no lines. An
 // error is a port error, or a broken rule.
 func StepContext(p sio.HubPort) (step string, lines []string, err error) {
@@ -53,9 +54,7 @@ func StepContext(p sio.HubPort) (step string, lines []string, err error) {
 		if s, ok := m.(*msg.Step); ok && s.ID == step {
 			in["found"] = true
 			in["guidance"], in["tools"] = nonNil(s.Guidance), nonNil(s.Tools)
-			if s.Model != nil {
-				in["model"] = s.Model
-			}
+			in["do"], in["way"] = wstate.Do(s.ID, s.Name, s.Owns, s.Holds), nonNil(msg.WayLines(s.Model))
 			if s.Texts != nil {
 				in["texts"] = s.Texts
 			}

@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -28,6 +29,8 @@ import (
 
 	sio "se/internal/io"
 	"se/internal/io/statedir"
+	"se/internal/items/values"
+	"se/internal/keep"
 	"se/internal/msg"
 	"se/internal/vc"
 )
@@ -36,7 +39,7 @@ import (
 const File = "index.json"
 
 // Version is the format version of the saved index. A saved index of another version is rebuilt.
-const Version = 9
+const Version = 11
 
 // Store is the door of the saved index: whole files in the state folder (statedir.Real, statedir.Fake).
 type Store interface {
@@ -111,6 +114,7 @@ type Index struct {
 	byID    lookup          // id to the paths that have it
 	byName  lookup          // file name without .md to the paths that have it
 	ids     lookup          // an ID as written, of an item or of a part of a page, to the paths that hold it
+	kinds   lookup          // the letters of an ID (Letters) to the paths that hold one with them
 	items   lookup          // an item's ID in its normal form to the paths that name it (ids.go)
 	used    map[string]bool // each ID in its normal form that an item or a file name uses, or used since the start (ids.go)
 	counts  map[string]int  // the number of used by prefix
@@ -417,6 +421,9 @@ func parse(p string, data []byte) Entry {
 	if len(e.Links) == 0 {
 		e.Links = nil
 	}
+	for i, l := range e.Links {
+		e.Links[i] = values.FromTop(p, l)
+	}
 	return e
 }
 
@@ -440,44 +447,22 @@ func firstLine(s string) string {
 	return l
 }
 
-const openFence = "---\n"
-
 // fenced gives the text between the two front matter rulers and the body after them. A text with no front matter
 // gives its whole text as the body. Ported from quackitect (src/index/front.go).
 func fenced(text string) (head, body string, ok bool) {
-	said := strings.ReplaceAll(text, "\r\n", "\n")
-	if !strings.HasPrefix(said, openFence) {
-		return "", said, false
-	}
-	start := len(openFence)
-	end := strings.Index(said[start:], "\n---")
-	if end < 0 {
-		return "", said, false
-	}
-	head = said[start : start+end]
-	body = said[start+end+len("\n---"):]
-	if cut := strings.IndexByte(body, '\n'); cut >= 0 {
-		body = body[cut+1:]
-	} else {
-		body = ""
-	}
-	return head, body, true
+	f, ok := keep.Cut([]byte(text))
+	return strings.TrimSuffix(keep.LF(f.Head), "\n"), keep.Plain(f.Body), ok
 }
+
+// quotes are the marks of a quotation at the start of a line.
+var quotes = regexp.MustCompile(`^(?:[ \t]*> ?)+`)
 
 // uncoded gives a Markdown text without its fenced code, and with a space for each code span.
 func uncoded(body string) string {
 	var out strings.Builder
-	marks := "" // those that began the block of code
+	var fence keep.Fence
 	for l := range strings.Lines(body) {
-		t := strings.Trim(l, "> \t\r\n")
-		if marks != "" {
-			if strings.HasPrefix(t, marks) && strings.Trim(t, marks[:1]) == "" {
-				marks = ""
-			}
-			continue
-		}
-		if m := fenceMarks.FindStringSubmatch(t); m != nil {
-			marks = m[1] + m[2]
+		if fence.In(quotes.ReplaceAllString(l, "")) { // also in a quotation
 			continue
 		}
 		out.WriteString(codeSpan.ReplaceAllString(l, " "))
@@ -537,6 +522,7 @@ func (x *Index) keys(e *Entry, do func(l lookup, key string)) {
 	do(x.byName, strings.TrimSuffix(path.Base(e.Path), ".md"))
 	for _, id := range e.defines() {
 		do(x.ids, id)
+		do(x.kinds, Letters(id))
 	}
 	if e.names() {
 		do(x.items, vc.NormalID(e.Named))
@@ -602,7 +588,7 @@ func (x *Index) derive() {
 	x.mu.Lock()
 	defer x.mu.Unlock()
 	x.gen++
-	x.byID, x.byName, x.ids, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
+	x.byID, x.byName, x.ids, x.kinds, x.items, x.valued = lookup{}, lookup{}, lookup{}, lookup{}, lookup{}, map[string]bool{}
 	es := x.entries
 	x.entries = make(map[string]*Entry, len(es))
 	for _, p := range slices.Sorted(maps.Keys(es)) {

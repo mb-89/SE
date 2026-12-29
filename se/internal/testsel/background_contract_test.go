@@ -80,7 +80,7 @@ func TestBackgroundStartOnTheHub(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer stop()
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	h.GivenMessages(MinuteName, clock.Message(c.Now()))
 	c.Advance(5 * time.Minute)
 	h.GivenMessages(MinuteName, clock.Message(c.Now()))

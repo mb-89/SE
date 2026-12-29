@@ -89,9 +89,8 @@ type Mutation struct {
 	Took                                  time.Duration
 }
 
-// Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD (all of them
-// with Every), and gives the breaks that no test sees. One run at a time: a second one waits for the lock of the work
-// folder, and after its limit the files door names it.
+// Mutate breaks the functions that the ask names, or for an ask with no name those that differ from HEAD, and gives
+// the breaks that no test sees. One run at a time: a second one waits for the lock of the work folder, and after its limit the files door names it.
 func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 	err = x.Files.Update(mutateDir+"lock", owner, func([]byte) ([]byte, error) {
 		defer func() {
@@ -108,7 +107,11 @@ func Mutate(x sio.IO, ask Ask, changed []string) (out Mutation, err error) {
 func mutate(x sio.IO, ask Ask, changed []string) (Mutation, error) {
 	out := Mutation{NotAsked: map[string]bool{}}
 	start := x.Clock.Now()
-	for _, m := range goModules(x, changed) {
+	mods, err := goModules(x, changed)
+	if err != nil {
+		return out, err
+	}
+	for _, m := range mods {
 		w, err := mutateWorldOf(x, m, changed)
 		if err != nil {
 			return out, err
@@ -197,7 +200,7 @@ func mutateWorldOf(x sio.IO, m string, changed []string) (*mutateWorld, error) {
 		if dirs[ip] == "." {
 			w.root = abs
 		}
-		all, _, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		all, _, _, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return nil, err
 		}
@@ -236,9 +239,18 @@ func (w *mutateWorld) copyTree() error {
 	return nil
 }
 
+// testFiles gives the files of the tests, for a line of se test that runs them changed or not.
+func testFiles(tests []goTest) string {
+	var out []string
+	for _, t := range tests {
+		out = append(out, t.file)
+	}
+	return strings.Join(slices.Compact(slices.Sorted(slices.Values(out))), " ")
+}
+
 // chosen gives the breaks that the ask names; with no name, those in a function that differs from HEAD.
 func (w *mutateWorld) chosen(all []Break, files map[string][]byte, ask Ask) []Break {
-	if len(ask.Names) > 0 || ask.Every {
+	if len(ask.Names) > 0 {
 		return slices.DeleteFunc(slices.Clone(all), func(b Break) bool { return !ask.Wants(b.File + "::" + b.Func) })
 	}
 	touched := map[string]bool{}
@@ -309,7 +321,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		kept, err := w.try(ip, u, files, all, todo, until)
 		if err != nil {
 			out.Notes = append(out.Notes, cli.Note{Cause: "the breaks of " + ip + " not tried on the tests of " + u + ": " + err.Error(),
-				Remedy: "se test " + w.dirs[u] + ", then se test --mutate " + w.dirs[ip]})
+				Remedy: "se test " + testFiles(w.tests[u]) + ", then se test --mutate " + w.dirs[ip]})
 			for _, b := range todo {
 				later[b.n] = true
 			}
@@ -332,7 +344,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 		if len(alone) > 0 {
 			slices.Sort(alone)
 			out.Notes = append(out.Notes, cli.Note{Cause: fmt.Sprintf("%d %s of %s left out, for they do not pass with no break in a copy of the tree (it keeps no file modes): %s",
-				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + w.dirs[u]})
+				len(alone), plural(len(alone), "test"), u, Brief(alone)), Remedy: "se test " + testFiles(w.tests[u])})
 		}
 		todo = slices.DeleteFunc(todo, func(b Break) bool {
 			if slices.Contains(kept.Unbuilt, b.id) {
@@ -362,7 +374,7 @@ func (w *mutateWorld) breakPackage(ip string, ask Ask, until time.Time, out *Mut
 // try runs the breaks todo of the package ip on the tests of the package u, but those with a kept try, and keeps what
 // it finds.
 func (w *mutateWorld) try(ip, u string, files map[string][]byte, all, todo []Break, until time.Time) (mutateKept, error) {
-	sum, _, err := goInputs(w.x, w.m, w.dirs[u], w.built[u], nil, nil)
+	sum, err := goInputs(w.x, w.m, w.built[u])
 	if err != nil {
 		return mutateKept{}, err
 	}

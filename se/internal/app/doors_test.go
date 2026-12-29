@@ -195,9 +195,10 @@ func TestFlowDoors(t *testing.T) {
 		}},
 		{door: "se push on a branch of no card", do: func(t *testing.T, p flowProject) {
 			p.git("checkout", "-qb", "side")
-			push(2, "you are on side", "git switch -c work/<id>")(t, p)
-			if at := p.at("side"); at != "" {
-				t.Errorf("side is on the remote: %s", at)
+			main := p.at("main")
+			push(0, "to side", "no card names the branch side")(t, p)
+			if at := p.at("side"); at == "" || p.at("main") != main {
+				t.Errorf("side is on the remote: %q; main moved: %t", at, p.at("main") != main)
 			}
 		}},
 		{door: "se push on a branch from before the flow", do: func(t *testing.T, p flowProject) {
@@ -252,9 +253,9 @@ func TestFlowDoors(t *testing.T) {
 		}},
 		{door: "the checkpoint of a step on main", do: func(t *testing.T, p flowProject) {
 			p.git("checkout", "-q", "main")
-			p.write(t, "docs/need.md", "# Need\n")
-			if code, out, errs := run(p.x, "", "need"); code == 0 || !strings.Contains(out+errs, "the merge of the flow") {
-				t.Errorf("se need: %d %q %q", code, out, errs)
+			p.write(t, "ch1/kickoff/kickoff.md", "# Kickoff\n\n## Goals\n\n- The force of the clamp is known before the test.\n")
+			if code, out, errs := run(p.x, "", "1.0"); code == 0 || !strings.Contains(out+errs, "the merge of the flow") {
+				t.Errorf("se 1.0: %d %q %q", code, out, errs)
 			}
 		}},
 	} {
@@ -272,17 +273,24 @@ func TestFlowDoors(t *testing.T) {
 	}
 }
 
-// Without the flow, se push stays the way into the default branch.
+// Without the flow, se push writes the branch that is checked out, and by its name the work goes into the default branch.
 func TestPushWithoutTheFlow(t *testing.T) {
 	if os.Getenv("SE_REAL") != "1" {
 		t.Skip("real git: set SE_REAL=1")
 	}
 	p := newFlowProject(t, false)
-	if code, out, errs := run(p.x, "", "push"); code != 0 || !strings.Contains(out, "to main") || strings.Contains(out, "mcp__flow__push") {
+	main := p.at("main")
+	if code, out, errs := run(p.x, "", "push"); code != 0 || !strings.Contains(out, "to work/12: ") || !strings.Contains(out, "se push --into main") || strings.Contains(out, "mcp__flow__push") {
 		t.Errorf("se push: %d %q %q", code, out, errs)
 	}
-	if out := p.git("--git-dir", p.far, "log", "--format=%s", "main"); !strings.Contains(out, "docs: docs/a.md") {
-		t.Errorf("the remote's main: %s", out)
+	if p.at("work/12") != p.git("rev-parse", "HEAD") || p.at("main") != main {
+		t.Errorf("the remote has work/12 at %s and main at %s; want the work, and main as before", p.at("work/12"), p.at("main"))
+	}
+	if code, out, errs := run(p.x, "", "push", "--into", "main"); code != 0 || !strings.Contains(out, "to main: ") {
+		t.Errorf("se push --into main: %d %q %q", code, out, errs)
+	}
+	if got := p.git("--git-dir", p.far, "log", "-1", "--format=%s", "main"); got != "push work/12 to dev" {
+		t.Errorf("the remote's main: %s", got)
 	}
 }
 

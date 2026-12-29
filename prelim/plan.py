@@ -2,8 +2,8 @@
 # traces: F54.e
 """Check and schedule the preliminary package plan (plan.yaml).
 
-Checks: every `in` names a package, no cycles, every package has the card's fields, every requirement of the
-board export (board-export/work.md) is served by a package or listed as not served, every 5.4 decision is served.
+Checks: every `in` names a package, no cycles, every package has the card's fields, every requirement
+in requirements/ is served by a package or listed as not served, every 5.4 decision is served.
 Enabler phase: the plan has enablers (phase: enabler) or enabler_phase.none says why.
 Schedule: list scheduling on N workers, enablers first, then earliest milestone, then longest remaining chain, then id (as the flow
 direction says). Writes plan.md and schedule.svg next to this file. Usage: plan.py [workers]
@@ -63,14 +63,14 @@ while i:
     cp.append(i)
     users = [q for q in P if i in P[q]['in']]
     i = max(users, key=lambda u: memo[u]) if users else None
-# coverage against the board export
-work = open(os.path.join(R, 'board-export', 'work.md')).read()
+# coverage of the requirements
+sys.path.insert(0, os.path.join(R, 'tools'))
+import requirements
 reqs = {}
-for l in work.splitlines():
-    m = re.match(r'\| ((?:F|IF|C|Q)\d+) \| ([^|]*)', l)
-    if m:
-        facets = re.findall(r'<br>([a-z])\. ', m.group(2))
-        reqs[m.group(1)] = (facets, 'Backlogged' in m.group(2)[:40] or ': Backlogged' in m.group(2))
+for r in requirements.load(R):
+    reqs[r['id']] = (re.findall(r'^(?:- )?([a-z])\. ', r['text'], re.M), 'Backlogged' in r['text'][:40] or ': Backlogged' in r['text'])
+if not reqs:
+    errs.append('no requirement read from requirements/')
 served = {}
 for p in P.values():
     for s in p['serves']:

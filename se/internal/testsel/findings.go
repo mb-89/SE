@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -29,6 +30,51 @@ const (
 	twoResults = " gave a pass and a fail on the same inputs"
 )
 
+// notMeasured starts the reason with which a test, or a case of one, skips itself because the machine cannot measure
+// (cost.NotMeasured): "not measured: <cause>; remedy: <remedy>".
+const notMeasured = "not measured: "
+
+// unmeasured gives for each test that measured nothing its first reason; skipped holds the reasons of the tests and cases.
+func unmeasured(skipped map[string]string) map[string]string {
+	out := map[string]string{}
+	for _, id := range slices.Sorted(maps.Keys(skipped)) {
+		test := id
+		if t, sub := caseOf(id); sub {
+			test = t
+		}
+		if out[test] == "" && strings.HasPrefix(skipped[id], notMeasured) {
+			out[test] = skipped[id]
+		}
+	}
+	return out
+}
+
+// measuring gives a finding chk-042 for each of the tests that measured nothing, with the reason in skipped (F10.a): a
+// release waits until it measured.
+func measuring(tests []Result, skipped map[string]string) []api.Finding {
+	why := unmeasured(skipped)
+	var out []api.Finding
+	for _, t := range tests {
+		if why[t.ID] == "" {
+			continue
+		}
+		file, name, _ := strings.Cut(t.ID, "::")
+		cause, remedy, _ := strings.Cut(why[t.ID], "; remedy: ")
+		out = append(out, api.Finding{Rule: NotRunRule, Path: file, Line: t.line, Severity: "warning", Cause: name + " " + cause,
+			Remedy: strings.TrimPrefix(remedy+", then se test "+t.ID, ", then ")})
+	}
+	return out
+}
+
+// measuredBy gives the id of the test that a finding of measuring is about; "" for another finding.
+func measuredBy(f api.Finding) string {
+	name, _, ok := strings.Cut(f.Cause, " "+notMeasured)
+	if f.Rule != NotRunRule || !ok {
+		return ""
+	}
+	return f.Path + "::" + name
+}
+
 // Waits says whether a finding of the rule waits for a pass of its test: se test runs the test again, and a pass closes
 // the finding.
 func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
@@ -36,8 +82,19 @@ func Waits(rule string) bool { return rule == TestRule || rule == AffectedRule }
 // Judged says whether a run of the tests judges the findings of the rule.
 func Judged(rule string) bool { return Waits(rule) || rule == FlakyRule }
 
-// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed.
+// allGreen holds the hash of the code on which the test command of the process passed last: every test passed there.
+const allGreen = resultsDir + "all.green.txt"
+
+// AllPass closes the findings that wait for a pass: the test command of the project ran, and the tests passed. A question for a
+// test finds the pass while the code stays as it is (HoldsCall).
 func AllPass(x sio.IO) error {
+	code, err := codeHash(x)
+	if err == nil {
+		err = x.Files.Write(allGreen, []byte(code+"\n"), owner)
+	}
+	if err != nil {
+		return err
+	}
 	open, err := checks.Open(x)
 	if err != nil {
 		return err

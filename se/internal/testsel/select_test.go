@@ -38,9 +38,9 @@ func goWorld(t *testing.T) (sio.IO, *files.Fake, *programs.Fake, *clock.Fake) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{
 		"se.yaml": "{}\n", "go.mod": "module m\n\ngo 1.24\n",
-		"a/a.go": "package a\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n\nfunc TestA2(t *testing.T) {}\n\nfunc Testhelper(t *testing.T) {}\n",
-		"b/b.go": "package b\n", "b/b_test.go": "package b_test\n\nimport \"testing\"\n\nfunc TestB(t *testing.T) {}\n",
-		"c/c.go": "package c\n",
+		"a/a.go": "package a\n\nfunc F() int { return 0 }\n", "a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n\nfunc TestA2(t *testing.T) { F() }\n\nfunc Testhelper(t *testing.T) {}\n",
+		"b/b.go": "package b\n\nfunc F() int { return 0 }\n", "b/b_test.go": "package b_test\n\nimport (\n\t\"testing\"\n\n\t\"m/b\"\n\t\"m/c\"\n)\n\nfunc TestB(t *testing.T) { t.Log(b.F(), c.F()) }\n",
+		"c/c.go": "package c\n\nfunc F() int { return 0 }\n",
 	} {
 		if err := tree.Seed(p, []byte(s)); err != nil {
 			t.Fatal(err)
@@ -77,7 +77,7 @@ not an event
 {"Action":"pass","Package":"m/b"}
 `}
 	})
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed.\") }\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "1 selected of 3 (changed: 1 file); 1 passed in 9 s\nb/b_test.go::TestB: pass\n"+
 		"2 not run: not touched by the change" {
@@ -95,7 +95,7 @@ not an event
 	}
 	// The inputs of a test are the files it builds from: a change to them changes the hash.
 	before := r.Tests[0].Inputs
-	_ = tree.Seed("c/c.go", []byte("package c\n\n// C changed again.\n"))
+	_ = tree.Seed("c/c.go", []byte("package c\n\nfunc F() int { return len(\"C changed again.\") }\n"))
 	if a := Test(x, nil, nil); a.Kind != cli.Done {
 		t.Fatalf("got %+v", a)
 	}
@@ -157,7 +157,7 @@ func TestGoModAffectsAll(t *testing.T) {
 func TestNotes(t *testing.T) {
 	x, tree, p, _ := goWorld(t)
 	p.Missing("go")
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A.\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"A.\") }\n"))
 	_ = tree.Seed("src/lib.rs", []byte("pub fn a() {}\n"))
 	a := Test(x, nil, nil)
 	if a.Kind != cli.Done || a.Result != "0 selected (changed: 2 files); go and rust tests not run" || len(a.Warnings) != 2 ||
@@ -228,7 +228,7 @@ func TestJestOfTheProject(t *testing.T) {
 func TestGoModuleInASubfolder(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
 	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n",
-		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n"} {
+		"se/a/a.go": "package a\n", "se/a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) { F() }\n"} {
 		_ = tree.Seed(p, []byte(s))
 	}
 	g := vcs.NewFake(tree)
@@ -251,10 +251,43 @@ func TestGoModuleInASubfolder(t *testing.T) {
 	}
 }
 
+// Two Go modules joined by a go.work: `go list -deps` of the second also gives the packages of the first that it builds
+// from. Each test runs once, in its own module.
+func TestEachTestRunsInItsOwnModule(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local, Repo: "/r"})
+	test := "\n\nimport \"testing\"\n\n"
+	for p, s := range map[string]string{"se.yaml": "{}\n", "se/go.mod": "module m\n\ngo 1.24\n", "se/inst/go.mod": "module m/inst\n\ngo 1.24\n",
+		"se/a/a.go": "package a\n\nfunc F() int { return 1 }\n", "se/a/a_test.go": "package a" + test + "func TestA(t *testing.T) { F() }\n",
+		"se/inst/i.go": "package inst\n\nimport \"m/a\"\n\nfunc G() int { return a.F() }\n", "se/inst/i_test.go": "package inst" + test + "func TestI(t *testing.T) { G() }\n"} {
+		_ = tree.Seed(p, []byte(s))
+	}
+	g := vcs.NewFake(tree)
+	g.Init("main")
+	if _, err := g.CommitAll("start", false); err != nil {
+		t.Fatal(err)
+	}
+	a := `{"ImportPath": "m/a", "Dir": "/r/se/a", "GoFiles": ["a.go"], "TestGoFiles": ["a_test.go"]}` + "\n"
+	p := programs.NewFake()
+	p.Teach(programs.Line("go", append([]string{"-C", "se"}, goListArgs()...)), sio.Result{Stdout: a +
+		`{"ImportPath": "m/a.test", "Dir": "/tmp/go-build", "Deps": ["m/a [m/a.test]", "testing"]}` + "\n"})
+	p.Teach(programs.Line("go", append([]string{"-C", "se/inst"}, goListArgs()...)), sio.Result{Stdout: a +
+		`{"ImportPath": "m/inst", "Dir": "/r/se/inst", "GoFiles": ["i.go"], "TestGoFiles": ["i_test.go"]}` + "\n" +
+		`{"ImportPath": "m/inst.test", "Dir": "/tmp/go-build", "Deps": ["m/a", "m/inst [m/inst.test]", "testing"]}` + "\n"})
+	p.Teach("go -C se test -json -count=1 m/a", sio.Result{Stdout: `{"Action":"pass","Package":"m/a","Test":"TestA"}` + "\n"})
+	p.Teach("go -C se/inst test -json -count=1 m/inst", sio.Result{Stdout: `{"Action":"pass","Package":"m/inst","Test":"TestI"}` + "\n"})
+	_ = tree.Seed("se/a/a.go", []byte("package a\n\nfunc F() int { return 2 }\n"))
+	x := sio.IO{Files: tree, VCS: g, Programs: p, Clock: clock.NewFake(time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC))}
+	r, err := goTests(x, selection{changed: []string{"se/a/a.go"}}) // the second module builds from the changed file
+	if err != nil || r.total != 2 || len(r.tests) != 2 || r.tests[0].ID != "se/a/a_test.go::TestA" ||
+		r.tests[1].ID != "se/inst/i_test.go::TestI" || r.tests[1].Result != "pass" {
+		t.Fatalf("%+v %v; want TestA and TestI once each", r, err)
+	}
+}
+
 // C43 use 8, Q15 (CR-13 #825): a run longer than 1 s prints a progress line on stderr at least once a minute.
 func TestProgress(t *testing.T) {
 	x, tree, p, c := goWorld(t)
-	_ = tree.Seed("a/a.go", []byte("package a\n\n// A changed.\n"))
+	_ = tree.Seed("a/a.go", []byte("package a\n\nfunc F() int { return len(\"A changed.\") }\n"))
 	calls := 0
 	p.TeachProgram("go", func(args []string, _ string) sio.Result {
 		calls++

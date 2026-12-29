@@ -131,6 +131,46 @@ a change touches: nothing`,
 	}
 }
 
+// A facet is a question of its own (F31.a): what names another facet does not hang on it, and what names the whole does.
+func TestTraceOfAFacet(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"reqs/F1.md": "---\nid: F1\ntemplate: se-std/item/requirement\nkind: requirement\ntype: functional\nfrom: [UC1]\n---\n\nSE shall trace:\n\na. Design: each element.\n\n" +
+			"b. Tests: each test.\n\nc. Gaps: each gap.\n\n## Verification\n\na. Test\n\n## Proposed, not decided\n\nd. Later: nobody decided it.\n",
+		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [F1.a, F1.b]\n---\n",
+		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [F1.b]\n---\n",
+		"src/a.go":     "// traces: D1\npackage src\n",
+	})
+	for id, want := range map[string]string{
+		"F1.a": "a change touches 2, in the order of work:\n  element     D1 (design/D1.md:6): serves F1.a, F1.b\n  code        src/a.go: serves D1",
+		"F1.c": "a change touches: nothing (a gap: nothing serves it)",
+	} {
+		want = id + " of F1 SE shall trace: a. Design: each element. b. Tests: each test. c. Ga... (requirement, reqs/F1.md:9)\nrests on: nothing\n" + want
+		if a := Trace(x, []string{id}); a.Result != want {
+			t.Errorf("got\n%s\nwant\n%s", a.Result, want)
+		}
+	}
+	if a := Trace(x, []string{"F1.d"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet d") || a.Note.Remedy != "se trace F1" {
+		t.Errorf("a facet that is not there: %+v", a)
+	}
+}
+
+// A page with a table of questions F1, F2 takes no place of a requirement: F1 is the file of the requirement, whatever page
+// comes before it, and F2 is a row of a table and no requirement (F31.e).
+func TestAQuestionIsNoRequirement(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"prelim/round/1-result.md":  "---\nid: X1\nkind: work-item\n---\n\n## Closing questions\n\n| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | Where did your time go? |  | b. Work. |\n| F2 | What was unclear? |  | None. |\n",
+		"prelim/design-input/X2.md": "# X2 A design input\n\n| ID | Question |\n|---|---|\n| F1 | Is it one thing? |\n",
+		"requirements/F1.md":        "---\nid: F1\ntemplate: se-std/item/requirement\nkind: requirement\ntype: functional\nfrom: [UC1]\n---\n\nSE shall start.\n",
+		"src/a.go":                  "// serves: F1\npackage src\n",
+	})
+	if a := Trace(x, []string{"F1"}); !strings.HasPrefix(a.Result, "F1 SE shall start. (requirement, requirements/F1.md:9)") {
+		t.Errorf("F1 is %s", a.Result)
+	}
+	if a := Trace(x, []string{"F2"}); !strings.HasPrefix(a.Result, "F2 What was unclear? None. (item, prelim/round/1-result.md:11)") {
+		t.Errorf("F2 is %s", a.Result)
+	}
+}
+
 // The question goes over the items of a project as they are: an item in front matter, a gap, a loop, a file that is gone and
 // what no other item needs (F37.d).
 func TestTraceOfItems(t *testing.T) {
@@ -299,12 +339,23 @@ func TestWhereTheLooksBegin(t *testing.T) {
 func TestAScriptInASessionIsNoPerson(t *testing.T) {
 	x, write, _ := chain(t)
 	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
-	x.Env = map[string]string{"CLAUDECODE": "1"}
+	x.Env = map[string]string{"CLAUDE_CODE_CHILD_SESSION": "1"}
 	if a := Fits(x, []string{"R1", "--why", "the cap is the same"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	if got, err := AgentFits(x); err != nil || !strings.Contains(got, "R1 still fits UC1 (the cap is the same)") {
 		t.Errorf("%q %v; want the word of the agent", got, err)
+	}
+}
+
+// A record that does not say who gave the word is no word of the person: an agent could leave the line out.
+func TestAWordOfNobodyIsNoPerson(t *testing.T) {
+	x, _, _ := chain(t)
+	if _, err := x.VCS.CommitEmpty("a look closed by hand", sio.Trailers{{Key: FitsTrailer, Value: "R1 UC1 4decda102c8f"}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := AgentFits(x); err != nil || !strings.Contains(got, "1 look closed by the agent") || !strings.Contains(got, "a look closed by hand") {
+		t.Errorf("%q %v; want it as the word of an agent", got, err)
 	}
 }
 
@@ -321,6 +372,9 @@ func TestWhoSaidThatItFits(t *testing.T) {
 	x.Env = map[string]string{"SE_CHAT": "c1"}
 	if a := Fits(x, []string{"R2", "--why", "the first hour has no cap"}); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
+	}
+	if _, err := x.VCS.CommitEmpty("feat: ordinary work", nil); err != nil {
+		t.Fatal(err)
 	}
 	want := "1 look closed by the agent, with its reasons: R2 still fits UC1 (the first hour has no cap)"
 	if got, err := AgentFits(x); err != nil || got != want {
@@ -357,6 +411,28 @@ func TestTheFindingOfALook(t *testing.T) {
 	if f != want {
 		t.Errorf("got  %+v\nwant %+v", f, want)
 	}
+}
+
+// A requirement on a page beside the places of the process gets the usual look, and its remedy names the mark of a draft. With
+// the mark the page lists nothing: no look, and no item.
+func TestADraftIsAskedForNoLook(t *testing.T) {
+	const page, text = "prelim/drafts/3.2.md", "# Requirements\n\n- R9: each day stands in one row\n  From: UC1. Check: a test\n"
+	x, write, commit := chain(t)
+	write(page, text)
+	commit("a draft")
+	write("docs/use-cases.md", strings.Replace(useCases, "at most 15 euros", "at most 20 euros", 1))
+	wantOpen(t, x, "not marked", "R1<UC1 R2<UC1 R9<UC1")
+	ls, err := Looks(x)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range ls {
+		if got := strings.Contains(l.finding().Remedy, page+" is a draft, begin it with a front matter that says state: draft"); got != (l.At.ID == "R9") {
+			t.Errorf("%s: %s", l.At.ID, l.finding().Remedy)
+		}
+	}
+	write(page, "---\nstate: draft\n---\n\n"+text)
+	wantOpen(t, x, "marked", "R1<UC1 R2<UC1")
 }
 
 // se fits keeps a person's word in a commit: the lower end, the upper end and the text it fits. It wants a reason and an open

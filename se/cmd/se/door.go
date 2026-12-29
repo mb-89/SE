@@ -26,13 +26,14 @@ import (
 	"se/internal/io/vcs"
 	"se/internal/msg"
 	"se/internal/resolve"
+	"se/internal/settings"
 	"se/internal/state"
 )
 
 // localDoor is the part of the daemon that runs SE's local door (AB1.5) with the agent's hook route and the
 // route of the language server. The program
 // hands it to hub.Serve; the hub names neither (DEC-U88).
-func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above) hub.Part {
+func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar.Above, words *settings.Words) hub.Part {
 	return func(h hub.Host) (func(), error) {
 		var mu sync.Mutex
 		// the band's notes, also when a hook writes the feed (AB5.7)
@@ -50,10 +51,12 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 		}
 		// The manifests load once, at the first call from a folder of no SE project.
 		foreign := sync.OnceValue(func() func(*msg.Action) *msg.Verdict {
-			return app.Foreign(sio.IO{Files: disk(h.Memory, env, ""), Env: env})
+			return app.Foreign(nil, sio.IO{Files: disk(h.Memory, env, ""), Env: env})
 		})
 		missed := &bridgehead.Missed{Read: harness.Unanswered, Tell: func(n int) { h.Finding(unanswered(n)) }}
-		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Paths: new(sync.Map), Seen: below(h, env, above), Holder: disk(h.Memory, env, "").Holder, At: func(cwd string) (bridgehead.Place, bool) {
+		leaving := make(chan struct{})
+		anywhere := disk(h.Memory, env, "")
+		b := bridgehead.Bridge{Env: env, Clock: clock.Real{}, Session: h.Session, Missed: missed, Words: words, Paths: new(sync.Map), Shut: new(sync.Map), Leaving: leaving, Seen: below(h, env, above), Holder: func() func(string) (sio.Holder, bool) { return glance(anywhere).Holder }, At: func(cwd string) (bridgehead.Place, bool) {
 			if cwd == "" {
 				return bridgehead.Place{}, false
 			}
@@ -77,7 +80,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 				hb, ok = h.Workspace(top)
 			}
 			if !ok && top == "" {
-				return bridgehead.Place{}, false
+				return bridgehead.Place{Late: !seen}, false
 			}
 			fs := disk(h.Memory, env, top)
 			x := sync.OnceValue(func() sio.IO { // one for all events: its git module ends its process when nothing is read
@@ -98,7 +101,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			if !ok { // not cached: the next call tries again. The hook says that this one was not checked
 				return p, true
 			}
-			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: fs, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
+			p.Hub, p.Notes, p.Clock, p.Feed = hb, stateNotes(env, top), clock.Real{}, &statusbar.Writer{Files: ofProject{fs}, Clock: clock.Real{}, Notes: notes(top), Took: func(f statusbar.Feed) { _ = above.Take(top, f) }}
 			p.Guide = &agent.Guide{}
 			p.Prompt = func(chat, prompt string) (string, bool) {
 				if text, ok := app.Prompt(x, chat, prompt); ok {
@@ -117,6 +120,7 @@ func localDoor(env map[string]string, socket *localdoor.Socket, above *statusbar
 			func(r *msg.Refusal) { h.Finding(machineFinding(r)) })
 		return func() { // first the posts that wait for a finding: the door waits for each post in hand
 			editors.Close()
+			close(leaving)
 			stop()
 		}, err
 	}
@@ -162,6 +166,14 @@ func disk(mem *files.Memory, env map[string]string, top string) sio.Files {
 	owned := resolve.BuiltinTable() // the owned and local paths of the modules (MOD1.5)
 	return files.Real{Root: top, Rules: files.Rules{NoRepo: top == "", Owners: files.Owners(owned.Owners), Local: owned.Local, Temp: os.TempDir(), Install: h + "/.se", Home: h},
 		Clock: clock.Real{}, Memory: mem}
+}
+
+// glance gives fs for the check of one tool call, which asks the disk once for each path (files.Real.Glance).
+func glance(fs sio.Files) sio.Files {
+	if r, ok := fs.(files.Real); ok {
+		return r.Glance()
+	}
+	return fs
 }
 
 // envOS is the operating system with the environment env, the one SE was given.

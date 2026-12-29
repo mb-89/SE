@@ -85,6 +85,18 @@
   v: 1
   value: block
 - by: se
+  key: guard.git.record
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
+  key: guard.git.retro
+  source: default
+  type: settings
+  v: 1
+  value: block
+- by: se
   key: guard.no-example
   source: default
   type: settings
@@ -169,6 +181,12 @@
   v: 1
   value: warn
 - by: se
+  key: landing.branch
+  source: default
+  type: settings
+  v: 1
+  value: ""
+- by: se
   key: plan.deadline
   source: default
   type: settings
@@ -181,11 +199,11 @@
   v: 1
   value: ~/.se/private.local
 - by: se
-  key: process.size
+  key: process.outputs
   source: default
   type: settings
   v: 1
-  value: small
+  value: ""
 - by: se
   key: project.name
   source: default
@@ -266,6 +284,12 @@
   value: warning
 - by: se
   key: rule.cfg-052.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.cfg-053.level
   source: default
   type: settings
   v: 1
@@ -511,18 +535,6 @@
   v: 1
   value: warning
 - by: se
-  key: rule.chk-045.level
-  source: default
-  type: settings
-  v: 1
-  value: warning
-- by: se
-  key: rule.chk-046.level
-  source: default
-  type: settings
-  v: 1
-  value: error
-- by: se
   key: rule.chk-047.level
   source: default
   type: settings
@@ -536,6 +548,42 @@
   value: error
 - by: se
   key: rule.chk-099.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-100.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-101.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-102.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-103.level
+  source: default
+  type: settings
+  v: 1
+  value: warning
+- by: se
+  key: rule.chk-104.level
+  source: default
+  type: settings
+  v: 1
+  value: error
+- by: se
+  key: rule.chk-105.level
   source: default
   type: settings
   v: 1

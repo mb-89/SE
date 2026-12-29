@@ -275,6 +275,30 @@ func TestEachCommandOfARemedyRuns(t *testing.T) {
 	}
 }
 
+// Q17.a: a remedy that needs an install names the setup command. The parts of SE get one version only by an install, so
+// each remedy of a manifest that asks for one version names RUNME setup, with a command that it has.
+func TestARemedyThatNeedsAnInstallNamesTheSetupCommand(t *testing.T) {
+	reg, err := resolve.Load(resolve.Builtin())
+	if err != nil {
+		t.Fatal(err)
+	}
+	setup, met := regexp.MustCompile(`\bRUNME setup (install|upgrade|repair)\b`), 0
+	for _, m := range reg {
+		for _, e := range m.Errors {
+			if !strings.Contains(e.Remedy, "one version") {
+				continue
+			}
+			met++
+			if !setup.MatchString(e.Remedy) {
+				t.Errorf("%s: the remedy %q names no setup command", e.ID, e.Remedy)
+			}
+		}
+	}
+	if met == 0 {
+		t.Error("no remedy asks for one version: the test looks at nothing")
+	}
+}
+
 // inText is a command of SE as a text names it: se <words> in a shell, /se:<words> in a session.
 var inText = regexp.MustCompile(`(^|[^\w./:">-])(se |/se:|/se-)([a-z][a-z0-9-]*)((?: [a-z][a-z0-9-]*)*)`)
 
@@ -337,11 +361,11 @@ func TestTheCommandsOfTheTextsExist(t *testing.T) {
 	for _, c := range oldTools() {
 		old = append(old, strings.Fields(c.Name)[0])
 	}
-	small, probs := process.Installed(process.Small)
+	installed, probs := process.Installed()
 	if len(probs) > 0 {
 		t.Fatal(probs)
 	}
-	for _, u := range small.Uses() { // the agent file names the steps of a new project
+	for _, u := range installed.Uses() { // the agent file names the steps of a new project
 		old = append(old, u.ID)
 	}
 	seen := 0

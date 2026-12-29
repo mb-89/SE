@@ -26,7 +26,7 @@ tests:
   IT3:
     serves: F1.d
     kind: test
-    given: "a release whose record lists only Windows 11 and Ubuntu 24.04, the systems its suite ran on; a faked operating system Debian 13; then a faked Ubuntu 24.04"
+    given: "a release whose record lists only Ubuntu 24.04, the system its suite ran on; a faked operating system Debian 13; then a faked Ubuntu 24.04"
     when: "a session starts and a step runs on each faked system"
     then: "the release record lists the systems its suite ran on; on Debian 13 the status bar (until SP6 holds, the start report) warns once and names Debian 13, and the step finishes as on a listed system; on Ubuntu 24.04 there is no warning"
 

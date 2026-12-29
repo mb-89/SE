@@ -20,6 +20,7 @@ import (
 	"se/internal/cli"
 	"se/internal/delegate"
 	"se/internal/errid"
+	"se/internal/guard"
 	"se/internal/guidance"
 	"se/internal/install"
 	sio "se/internal/io"
@@ -27,6 +28,7 @@ import (
 	"se/internal/land"
 	"se/internal/learn"
 	"se/internal/module"
+	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/state"
 	"se/internal/testsel"
@@ -57,15 +59,17 @@ func commands() map[string]command {
 		"fits":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Fits(x, args) },
 		"version":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return version(x) },
 		"showcase": showcase,
-		"step":     func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.StepCmd(x, args) },
+		"step":     stepDone,
 		"findings": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Findings(x, args) },
-		"state":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.State(x, args, checks.Critical(x)) },
-		"check":    func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
-		"config":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
-		"correct":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
-		"explain":  func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return guidance.Explain(x) },
-		"mode":     func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
-		"test":     func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
+		"state": func(x sio.IO, args []string, _ cli.Term) cli.Answer {
+			return placesWarned(x, state.State(x, args, checks.Critical(x)))
+		},
+		"check":   func(x sio.IO, args []string, _ cli.Term) cli.Answer { return checks.Check(x, args) },
+		"config":  func(x sio.IO, args []string, _ cli.Term) cli.Answer { return state.Config(x, schema(), args) },
+		"correct": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Correct(x, args) },
+		"explain": func(x sio.IO, args []string, _ cli.Term) cli.Answer { return guidance.Explain(x, args...) },
+		"mode":    func(x sio.IO, _ []string, _ cli.Term) cli.Answer { return cli.Result(state.Mode(x)) },
+		"test":    func(x sio.IO, args []string, t cli.Term) cli.Answer { return testsel.Test(x, args, t.Err) },
 	}
 }
 
@@ -79,7 +83,10 @@ func here(x sio.IO, source string) map[string]cli.Here {
 		}
 	}
 	add(newName, "new", x, func(args map[string]any, _ cli.Term) cli.Answer { return newProject(x, args) })
-	add("push/package", "push", x, func(map[string]any, cli.Term) cli.Answer { return land.PushWork(x, schema()) })
+	add("push/package", "push", x, func(args map[string]any, _ cli.Term) cli.Answer {
+		into, _ := args["into"].(string)
+		return land.PushWork(x, schema(), into)
+	})
 	add("retro/run", "retro", x, func(args map[string]any, t cli.Term) cli.Answer { return retro(x, args, t) })
 	y := land.NoChat(x) // the findings of a release are kept at the project's levels too (Q9)
 	add("release/start", "release", y, func(_ map[string]any, t cli.Term) cli.Answer { return land.Release(y, schema(), t) })
@@ -116,8 +123,11 @@ func foreign(x sio.IO) string {
 
 // schema is the key schema (C04): each element declares the settings it reads, with their defaults. The parameters
 // of the built-in manifests come first, so that the old elements' own defaults win where a key is in both (AB5.5).
-func schema() state.Schema {
-	return state.NewSchema(manifestSettings(), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
+func schema() state.Schema { return schemaOf(nil) }
+
+// schemaOf is schema for a caller that has the built-in manifests ms already; nil: it reads them.
+func schemaOf(ms []*resolve.Manifest) state.Schema {
+	return state.NewSchema(manifestSettings(ms), checks.Settings(), delegate.Settings(), learn.Settings(), land.Settings())
 }
 
 // OldSettings gives the function that says whether key is a setting with a reader of se.yaml of its own: the old
@@ -133,11 +143,13 @@ func OldSettings() func(key string) bool {
 
 // manifestSettings gives the parameters of the built-in manifests and the levels of their sentinel rules, with their
 // defaults; none when they cannot load.
-func manifestSettings() map[string]any {
+func manifestSettings(ms []*resolve.Manifest) map[string]any {
 	out := map[string]any{}
-	ms, err := resolve.Load(resolve.Builtin())
-	if err != nil {
-		return out
+	if ms == nil {
+		var err error
+		if ms, err = resolve.Load(resolve.Builtin()); err != nil {
+			return out
+		}
 	}
 	for _, m := range ms {
 		for _, p := range m.Parameters {
@@ -154,6 +166,7 @@ func manifestSettings() map[string]any {
 // gives the findings it met; the call reports them, as a command does (C05).
 func calls() sio.Calls {
 	c := sio.Calls{
+		"E2.target": func(x sio.IO, _ json.RawMessage) (any, error) { return state.Target(x, "") },
 		"E2.setting": func(x sio.IO, args json.RawMessage) (any, error) {
 			v, found, err := state.SettingCall(x, schema(), args)
 			return v, errors.Join(err, checks.Apply(x, found))
@@ -208,8 +221,13 @@ func Run(args []string, stdin io.Reader, stdout, stderr io.Writer, x sio.IO) int
 	if len(args) == 0 {
 		return cli.Refuse(errid.CliUsage, "no command", "se -h lists the commands").Write(cmd, stdout, stderr)
 	}
-	if ps := below(x, args); len(ps) > 0 {
-		return each(args, ps, stdin, stdout, stderr, x)
+	if ps, asks := below(x, args); asks != nil {
+		return asks.Write(cmd, stdout, stderr)
+	} else if len(ps) > 0 {
+		return each(ps, stdin, stdout, stderr, x)
+	}
+	if len(args) > 1 && args[0] == "hook" && guard.GitHooks()[args[1]] != "" {
+		return gitHook(x, args[2:], stderr)
 	}
 	if args[0] == "hook" {
 		a, kind, y := hook(x, cmd, stdin)
@@ -242,7 +260,8 @@ func commandLine(x sio.IO) (cli.Line, error) {
 	l := cli.Line{Tools: reg, Hub: x.Hub, Clock: x.Clock, Here: here(x, "cli"),
 		Theirs: func() bool { return state.Theirs(x) }}
 	if x.Harness != nil { // an agent's shell call is the agent's
-		l.Caller = func() sio.Caller { return x.Harness.Caller(x.Env) }
+		l.Caller = x.Caller
+		l.Starter = func() string { return x.Harness.Starter(x.Env) }
 	}
 	if x.Copy != "" && x.CopyFiles != nil && x.Programs != nil { // se tool: the side tools of SE's copy (TL1.1)
 		l.Side = side.Launcher{Copy: x.Copy, Files: x.CopyFiles, Programs: x.Programs}.Launch
@@ -258,7 +277,7 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 	all, corrected := tools(), ""
 	run := commands()[args[0]]
 	if !slices.Contains(all, args[0]) {
-		model, _ := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
+		model, unread := state.Model(x.Files, x.VCS) // a model it cannot read has no steps to name
 		names := slices.Clone(all)
 		for _, s := range model {
 			names = append(names, s.ID)
@@ -274,6 +293,9 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 				return code
 			}
 			fixed, ok := caseFix(args[0], names)
+			if id, cause, remedy, is := api.AsRefusal(unread); !ok && is { // the name may be a step of it
+				return cli.Refuse(id, cause, remedy).Write(cmd, stdout, stderr)
+			}
 			if !ok {
 				near := cli.Closest(args[0], append(shell, names...))
 				return cli.Refuse(errid.CliCommandUnknown, "unknown command "+args[0], "use "+strings.Join(near, " or ")+"; se -h lists the commands").Write(cmd, stdout, stderr)
@@ -285,7 +307,9 @@ func old(x sio.IO, args []string, stdin io.Reader, stdout, stderr io.Writer, lin
 		run = commands()[args[0]]
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[0] }); i >= 0 && !slices.Contains(all, args[0]) {
 			s := model[i] // a step target (C42)
-			run = func(x sio.IO, args []string, _ cli.Term) cli.Answer { return target(x, s, model, args) }
+			run = func(x sio.IO, args []string, t cli.Term) cli.Answer {
+				return placesWarned(x, target(x, s, model, args, t))
+			}
 		}
 	}
 	if slices.ContainsFunc(args[1:], cli.HelpWord) {
@@ -370,7 +394,9 @@ func usage(x sio.IO, name string) cli.Answer {
 	model, _ := state.Model(x.Files, x.VCS) // old found name in the model
 	i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == name })
 	s := model[i]
-	return cli.Result("usage: se " + name + "\nstep " + s.Label() + ": write " + strings.Join(s.Owns, ", ") + ", then se " + name)
+	do := s.Do()
+	do[0] = "step " + do[0]
+	return cli.Result("usage: se " + name + "\n" + strings.Join(append(do, state.Way(x, s)...), "\n"))
 }
 
 // results name the kind of an answer in the op log.
@@ -412,7 +438,14 @@ func answer(x sio.IO, ev sio.Event, kept *testsel.Kept) cli.Answer {
 	case "typed-command":
 		return state.Typed(x, schema(), ev)
 	case "session-start":
-		return state.Start(x, schema(), ev)
+		a := state.Start(x, schema(), ev)
+		if line := setHooks(x, ev.Chat); line != "" {
+			a.Result = strings.TrimPrefix(a.Result+"\n"+line, "\n")
+		}
+		if v := x.Harness.Version(x.Env, ev.Chat, ev.Transcript); harness.Unmarked(v) && state.Mode(x) == "SE" {
+			a = a.Warn("Claude Code "+v+" does not mark what an agent starts: SE judges the words of its git commands only, and a script passes for the person", "update Claude Code (claude update)")
+		}
+		return a
 	case "session-end":
 		return state.End(x, ev)
 	case "pre-compact":
@@ -457,11 +490,7 @@ func (d *Desk) Answer(x sio.IO, ev sio.Event) sio.Answer {
 			// No daemon ran when the context went: the project is as it was then, so the handover is too.
 			hooked(x, state.Handover(x), "hook pre-compact")
 		}
-		out := hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
-		if line := state.SizeNote(x); line != "" { // for the person, and the agent knows it too
-			out.Notice, out.Context = strings.TrimPrefix(out.Notice+"\n"+line, "\n"), strings.TrimPrefix(out.Context+"\n"+line, "\n")
-		}
-		return out
+		return hooked(x, answer(x, ev, &d.kept), "hook "+ev.Kind).Event(ev.Kind)
 	}
 	if ev.Kind == "session-end" && ev.Args != "clear" {
 		return sio.Answer{Event: ev.Kind} // the agent's context goes with the session
@@ -519,4 +548,15 @@ func version(x sio.IO) cli.Answer {
 		return cli.Result(state.Version + ", " + d)
 	}
 	return cli.Result(state.Version)
+}
+
+// placesWarned adds to the answer a what is wrong with the places that the project sets for the outputs of its steps.
+func placesWarned(x sio.IO, a cli.Answer) cli.Answer {
+	if x.Files == nil || state.Mode(x) != "SE" {
+		return a
+	}
+	for _, w := range process.PlaceFaults(x.Files, x.VCS) {
+		a = a.Warn(w.Path+": "+w.Cause, w.Remedy)
+	}
+	return a
 }

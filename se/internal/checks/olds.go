@@ -10,6 +10,7 @@ import (
 	sio "se/internal/io"
 	"se/internal/io/vcs"
 	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/vc"
 )
 
@@ -96,7 +97,7 @@ func byCause(_ *checkRun, _ string, _ []byte, found []Finding) []string {
 func byFile(_ *checkRun, _ string, b []byte, found []Finding) []string {
 	out := byCause(nil, "", nil, found)
 	for i := range out {
-		out[i] += "\x00" + string(b)
+		out[i] += "\x00" + keep.LF(string(b)) // Git gives the line ends of the system to each checkout
 	}
 	return out
 }
@@ -152,7 +153,7 @@ func (t *checkRun) past() (*checkRun, error) {
 		t.headID = head
 	}
 	if t.pushedAt != t.headID {
-		rev, sure, err := lastPush(t.x.VCS)
+		rev, sure, err := lastPush(t.x, t.layers(t.chat))
 		if err != nil {
 			return nil, err
 		}

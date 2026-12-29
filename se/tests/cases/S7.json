@@ -274,7 +274,7 @@
   "want": {
    "exit": 0,
    "files": {
-    "docs/retros/retro-1.md": "accepted"
+    ".se/retros/retro-1/manifest.md": "accepted"
    }
   },
   "status": "ready",

@@ -1,7 +1,10 @@
 package vc
 
 import (
+	"cmp"
 	"path"
+	"regexp"
+	"slices"
 	"strings"
 
 	"se/internal/errid"
@@ -14,8 +17,67 @@ import (
 const (
 	TrailerStep    = "SE-Step"
 	TrailerInputs  = "SE-Inputs"
+	TrailerOutput  = "SE-Output"
 	TrailerVersion = "SE-Version"
 )
+
+// The trailers that the flow tool writes for a blessed issue. A step names itself after them, with its evidence: the
+// SE-Inputs and SE-Output of its checkpoint on the branch.
+const (
+	TrailerIssue   = "SE-Issue"   // owner/name#n
+	TrailerBlessed = "SE-Blessed" // "<login> <time>"
+	// TrailerBlessedBy says who wrote the bless down: the person, or a session that has their yes. Only the flow tool writes it.
+	TrailerBlessedBy = "SE-Blessed-By"
+)
+
+// recordLine is a line that Git reads as a trailer of SE. An option can stand before it in its word, and a line break can be written
+// as \n, for printf.
+var recordLine = regexp.MustCompile(`(?m)(?:^|\\n|^-[a-zA-Z]+|^--[a-z-]+=)[ \t"']*(SE-[A-Za-z][A-Za-z-]*)[ \t]*[:=]`)
+
+// byHand is the trailer that a person or an agent writes: the decision of a retro that a commit builds.
+const byHand = "SE-Decision"
+
+// RecordIn gives the name of the record of SE (SE-Fits, SE-Step) that a text holds at the start of a line, or "". The bless comes
+// first, for it is the gravest.
+func RecordIn(text string) string {
+	first := ""
+	for _, m := range recordLine.FindAllStringSubmatch(text, -1) {
+		if m[1] == TrailerBlessed || m[1] == TrailerBlessedBy {
+			return m[1]
+		}
+		if m[1] != byHand {
+			first = cmp.Or(first, m[1])
+		}
+	}
+	return first
+}
+
+// Marks gives each checkpoint and each bless of commits as a commit of its own, newest first, with the ID of the commit that
+// holds it. A squash drops the commits of a branch, so its message holds their checkpoints, oldest first, and then the bless.
+func Marks(commits []sio.Commit) []sio.Commit {
+	var out []sio.Commit
+	for _, c := range commits {
+		var parts []sio.Trailers
+		named := true // the part has its step
+		for _, t := range c.Trailers {
+			if t.Key == TrailerIssue || t.Key == TrailerStep && named {
+				parts, named = append(parts, nil), false
+			}
+			if len(parts) == 0 {
+				continue
+			}
+			parts[len(parts)-1] = append(parts[len(parts)-1], t)
+			named = named || t.Key == TrailerStep
+		}
+		for _, p := range slices.Backward(parts) {
+			if p.Get(TrailerStep) != "" {
+				c.Trailers = p
+				out = append(out, c)
+			}
+		}
+	}
+	return out
+}
 
 // Checkpoint is one checkpoint of a step on the work branch (VC2.1, DEC-4b). Step "" is a handover-only checkpoint
 // (before a compaction or a clear): it commits no file and marks no step.

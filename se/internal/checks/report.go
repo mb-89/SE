@@ -7,6 +7,8 @@ import (
 	"path"
 	"slices"
 	"strings"
+
+	"se/internal/msg"
 )
 
 // The answer of a check with more findings than a reader takes in: a count for each rule in place of a list. A project that
@@ -23,7 +25,7 @@ const noItem = "write the first item: se id REQ gives an ID; a page in docs/requ
 	"kind: requirement); then name it in the code with the comment line serves: <id>, or name the folder in the code: of a module.yaml"
 
 // codePath is the path of the one finding for all code of a project with no item.
-const codePath = "the code"
+const codePath = msg.CodePath
 
 // fold makes the findings of the code of a project with no item one finding, with their count: they have one cause and one
 // remedy, and each file with a finding of its own would hide the rest.

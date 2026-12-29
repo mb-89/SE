@@ -12,7 +12,7 @@ import (
 func TestResultsFormat(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = tree.Seed(resultsDir+"a1.json", []byte(`{"format": "results/2", "passed": 3}`))
-	if _, err := ResultsFor(tree, "a1"); err == nil || !strings.HasSuffix(err.Error(), "results/2 is newer than this SE reads; run RUNME --upgrade") {
+	if _, err := ResultsFor(tree, "a1"); err == nil || !strings.HasSuffix(err.Error(), "results/2 is newer than this SE reads; run RUNME update") {
 		t.Fatalf("newer: %v", err)
 	}
 	_ = tree.Seed(resultsDir+"a1.json", []byte(`{"format": "results/0", "passed": 3}`))

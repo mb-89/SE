@@ -52,6 +52,10 @@ RULES = {
  "C12": "one-process rule: SE's repository is an ordinary project; a function knows only whether a project is an SE project or foreign (F13)",
  "Q11": "ports and adapters with contract tests: every function is tested alone against its contract and stand-ins",
 }
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.join("..", "..", "..", "tools"))
+import requirements as _requirements  # noqa: E402
+_reqs = _requirements.load(_os.path.join("..", "..", ".."))   # before the first write: with none it ends here
 json.dump({"messages": M, "functions": FN, "side": SIDE, "rules": RULES}, open("model.json", "w"), indent=1)
 # checks
 fr = ["F1","F4","F7","F8","F10","F11","F13","F15","F17","F22","F26","F29","F31","F32","F33","F37","F43","F44","F51","F53","F54","F55","F56","F57","F58","F59","F60","F61","F62","F63","F64"]
@@ -60,9 +64,7 @@ miss = [r for r in fr if not any(q == r or q.startswith(r + ".") for q in allr)]
 pubs = {m for f in FN for m in f["pub"]}; subs = {m for f in FN for m in f["sub"] if m != "*"}
 print("functions", len(FN), "+ side", len(SIDE), "| message types", len(M))
 print("F without function:", miss)
-import re as _re
-_work = open("../../../board-export/work.md").read()
-_ids = sorted(set(_re.findall(r"^\| ((?:IF|C|Q)\d+) \|", _work, _re.M)))
+_ids = sorted(r["id"] for r in _reqs if not r["id"].startswith("F"))
 print("IF, C and Q without function or design rule:", [r for r in _ids if r not in RULES and not any(q == r or q.startswith(r + ".") for q in allr)])
 print("published, never read:", sorted(pubs - subs), "| read, never published:", sorted(subs - pubs))
 print("hub links (one per function):", len(FN) - 1, "| doors to outside:", sum(1 for f in FN if f["outside"]))

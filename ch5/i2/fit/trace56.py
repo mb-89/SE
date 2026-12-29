@@ -13,20 +13,19 @@ Writes trace.md and trace.json beside this file. Usage: trace56.py
 """
 import json, os, re, sys, yaml
 D = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(os.path.dirname(os.path.dirname(D)))
-work = open(os.path.join(R, 'board-export', 'work.md')).read()
+sys.path.insert(0, os.path.join(R, 'tools'))
+import requirements  # noqa: E402
 model = json.load(open(os.path.join(R, 'ch4', 'i2', 'v2', 'model.json')))
 dmm = json.load(open(os.path.join(R, 'ch5', 'i2', 'elements', 'dmm.json')))
 chosen = json.load(open(os.path.join(R, 'ch5', 'i2', 'elements', 'chosen.json')))
 rules = model.get('rules', {})
 
 reqs = {}
-for l in work.splitlines():
-    m = re.match(r'\| ((?:F|IF|C|Q)\d+) \| (.*?) \| (.*?) \|', l)
-    if m and m.group(1) not in reqs:
-        text = m.group(2)
-        reqs[m.group(1)] = {'facets': re.findall(r'<br>([a-z]{1,2})\. ', text),
-                            'backlogged': bool(re.search(r'[Bb]acklogged', text[:200])),
-                            'kind': m.group(3), 'title': re.split(r'[.:]', re.sub(r'<br>.*', '', text))[0][:70]}
+for r in requirements.load(R):
+    text = r['text']
+    reqs[r['id']] = {'facets': re.findall(r'^([a-z]{1,2})\. ', text, re.M),
+                     'backlogged': bool(re.search(r'[Bb]acklogged', text[:200])),
+                     'kind': r['type'], 'title': re.split(r'[.:]', text.split('\n')[0])[0][:70]}
 funcs = {f['id']: f for f in model['functions']}
 for s in model.get('side', []):
     funcs[s[0]] = {'id': s[0], 'name': s[1], 'reqs': s[2]}

@@ -12,7 +12,6 @@ import (
 	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/msg"
-	"se/internal/process"
 	wstate "se/internal/work/state"
 )
 
@@ -33,8 +32,13 @@ type Status struct {
 	Inputs    map[string]string   // the SE-Inputs trailer of each step's latest checkpoint (C42)
 	Early     []string            // "5.3 done before its input 5.2"
 	Missing   map[string][]string // what the output of a step does not say (the holds of the step)
-	Size      string              // the size of the installed process: small or full
+	Waits     map[string]string   // what a step waits for: the bless of its issue, a report or a repair (PS5.2)
+	Blessed   map[string]wstate.Bless
+	Late      map[string][]string // the files of its chapter that changed since the reviewers of a passed gate looked
+	Looked    map[string]string   // the commit that they looked at
+	Gate      map[string]string   // the state of each gate
 	Next      *Step               // the earliest out-of-date step; nil: the work is done
+	Behind    *Step               // the same in a project of the flow, which has the next step: then Next is nil
 	Local     string              // "not pushed: ..." when the branch is not on its remote (C26 error 1), or a push ended half way
 	Flow      bool                // se-flow manages the project: it has the next step (wstate.HasFlow)
 	Found     []api.Finding       // the finding of the unknown steps, to keep or to close (C42 error 1)
@@ -59,11 +63,22 @@ func ReadStatus(x sio.IO) (Status, error) {
 	}
 	st.Done, st.Green, st.OutOfDate, st.Unknown, st.Open = ws.Done, ws.Green, ws.OutOfDate, ws.Unknown, ws.Open
 	st.Changed, st.Inputs = ws.Changed, ws.Inputs
-	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && !st.Flow {
+	if i := slices.IndexFunc(model, func(s Step) bool { return s.ID == ws.Next }); ws.Next != "" && i >= 0 && st.Flow {
+		st.Behind = &st.Model[i]
+	} else if ws.Next != "" && i >= 0 {
 		st.Next = &st.Model[i]
 	}
-	st.Missing = ws.Missing
-	st.Size = process.SizeOf(x.Files, x.VCS)
+	st.Missing, st.Waits, st.Blessed, st.Gate = ws.Missing, ws.Waits, ws.Blessed, ws.Gate
+	st.Late, st.Looked = map[string][]string{}, ws.Looked
+	for _, gate := range model {
+		for _, s := range ChapterSteps(model, gate) {
+			for _, p := range ws.Since[gate.ID] {
+				if s.owned(p) && !slices.Contains(st.Late[gate.ID], p) {
+					st.Late[gate.ID] = append(st.Late[gate.ID], p)
+				}
+			}
+		}
+	}
 	for _, e := range ws.Early {
 		st.Early = append(st.Early, e.Step+" done before its input "+e.Input+`; if its output still holds: se step done `+e.Step+` --reason "<why>"`)
 	}
@@ -78,13 +93,22 @@ func ReadStatus(x sio.IO) (Status, error) {
 			}
 		}
 	}
-	st.Local = unpushed(x.VCS)
+	st.Local = unpushed(x)
 	if u, ok, _ := ReadUnderWay(x.Files); ok {
 		cause, fix := u.Said()
 		st.Local = cause + "; remedy: " + fix
 	}
 	st.Found = append([]api.Finding{unknownFinding(ws.Strange)}, outputFindings(st)...)
 	return st, nil
+}
+
+// LateLine says that the chapter of the gate changed since it passed, and how the change gets its small review; none for no change.
+func (st Status) LateLine(gate string) []string {
+	if len(st.Late[gate]) == 0 {
+		return nil
+	}
+	return []string{gate + " has passed and stays so, and its chapter changed after the reviewers looked (" + strings.Join(st.Late[gate], ", ") + "): se " + gate +
+		" gives the task for the small review"}
 }
 
 // workSteps gives the steps as the Work queue's derivation takes them.
@@ -119,16 +143,32 @@ func held(g sio.VersionControl, s Step) (bool, error) {
 	return wstate.Holds(g, c.ID, workStep(s))
 }
 
-// unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has.
-func unpushed(g sio.VersionControl) string {
+// unpushed says "not pushed" when a remote exists and the branch's commit is not the one the remote has. Of a pushed work
+// branch it says that the work is not in the branch that it lands in, and how it gets there.
+func unpushed(x sio.IO) string {
+	g := x.VCS
 	branch, err := g.Branch()
-	_, remote, _ := g.DefaultBranch()
+	to, _ := Target(x, "")
+	remote := to.Remote
 	near, nerr := g.Head("HEAD")
 	if err != nil || nerr != nil || remote == "" {
 		return ""
 	}
-	if far, err := g.Head("refs/remotes/" + remote + "/" + branch); err == nil && far.ID == near.ID {
-		return ""
+	in := func() bool { // the branch that work lands in has it all
+		ahead, err := g.Unpushed("refs/remotes/"+remote+"/"+to.Branch, "HEAD")
+		return err != nil || len(ahead) == 0
+	}
+	far, err := g.Head("refs/remotes/" + remote + "/" + branch)
+	if err != nil && to.Own(branch) && !Flow(g) {
+		if _, e := g.Head("refs/remotes/" + remote + "/" + to.Branch); e == nil && in() {
+			return "" // it landed, and its branch was never on the remote
+		}
+	}
+	if err == nil && far.ID == near.ID {
+		if !to.Own(branch) || Flow(g) || in() {
+			return ""
+		}
+		return fmt.Sprintf("pushed to %s/%s, and not in %s yet: %s%s lands it there", remote, branch, to.Branch, IntoMain, to.Branch)
 	}
 	return fmt.Sprintf("not pushed: %s does not have the branch %s as it is here", remote, branch)
 }
@@ -178,33 +218,9 @@ func outputFindings(st Status) []api.Finding {
 	return out
 }
 
-// The sizes at which the small process stops to be enough: SE then proposes the full one, and the person decides.
-const (
-	grownItems = 12
-	grownFiles = 40
-)
-
-// Grown gives the one sentence that proposes the full process to a project that grew past the small one, or "".
-func Grown(f sio.Files, st Status) string {
-	if st.Size != process.Small || !slices.ContainsFunc(st.Model, func(s Step) bool { return s.ID == "need" }) {
-		return ""
-	}
-	why := ""
-	if n := wstate.Count(f, "docs/need.md", "R"); n > grownItems {
-		why = fmt.Sprintf("%d requirements", n)
-	} else if n := wstate.Files(f, "src/"); n > grownFiles {
-		why = fmt.Sprintf("%d files of code", n)
-	}
-	if why == "" {
-		return ""
-	}
-	return "this project has grown to " + why + ": the full process, with chapters and gates, may serve it better; the person decides with /se-config set " +
-		process.SizeKey + " " + process.Full + ` --project --reason "it grew"`
-}
-
 // Lines gives the state as text (C03): "green: 4.1-4.4, 6.1; out of date: 6.2; unknown: 6.3; open: 6.2; next: 6.2
 // Designs", then the steps done before an input, then the changed files of each open step (the resume point after
-// a crash). In a project that se-flow manages the lines of the flow come first, and no step of SE is next.
+// a crash). In a project that se-flow manages the lines of the flow come first, and then the step of SE.
 func (st Status) Lines() []string {
 	var parts []string
 	if len(st.Done) == 0 {
@@ -225,13 +241,25 @@ func (st Status) Lines() []string {
 	switch {
 	case st.Flow:
 		lines = []string{wstate.FlowNext, wstate.FlowRole, strings.Join(parts, "; ")}
+		if st.Behind != nil {
+			lines = append(lines, wstate.FlowStep(st.Behind.Label(), st.Waits[st.Behind.ID]))
+		}
 	case st.Next != nil:
-		lines = append([]string{strings.Join(append(parts, "next: "+st.Next.Label()), "; ")}, st.Early...)
+		next := "next: " + st.Next.Label()
+		if w := st.Waits[st.Next.ID]; w != "" {
+			next += ": " + w
+		}
+		lines = append([]string{strings.Join(append(parts, next), "; ")}, st.Early...)
 	default:
 		lines = append([]string{strings.Join(append(parts, "next: none, the work is done"+changeLine(st)), "; ")}, st.Early...)
 	}
 	if st.Local != "" {
 		lines = append(lines, st.Local)
+	}
+	for _, s := range st.Model { // with the flow no step is next, so nothing above says what a gate waits for
+		if w := st.Waits[s.ID]; st.Flow && s.Gate && w != "" {
+			lines = append(lines, s.ID+": "+w)
+		}
 	}
 	for _, s := range st.Model {
 		if m := st.Missing[s.ID]; len(m) > 0 {
@@ -311,7 +339,11 @@ func State(x sio.IO, args []string, failures []cli.Note) cli.Answer {
 		b, _ := json.Marshal(v)
 		a = cli.Result(string(b))
 	} else {
-		a = cli.Result(strings.Join(st.Lines(), "\n"))
+		lines := st.Lines()
+		for _, s := range st.Model {
+			lines = append(lines, st.LateLine(s.ID)...)
+		}
+		a = cli.Result(strings.Join(lines, "\n"))
 	}
 	for _, n := range failures {
 		a = a.Warn(n.Cause, n.Remedy)

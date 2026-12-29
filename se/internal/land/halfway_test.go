@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/io/osdoor"
@@ -136,7 +137,7 @@ func TestPushEndedHalfWay(t *testing.T) {
 			}
 			_ = tree.Seed("a.md", []byte("changed\n"))
 			return x, g
-		}, func(x sio.IO) cli.Answer { return Push(x, schema()) }, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
+		}, func(x sio.IO) cli.Answer { return Into(x, schema(), "main") }, func(x sio.IO, g *vcs.Fake, a cli.Answer) error {
 			return pushed(x, g, a, remote)
 		})
 	}
@@ -206,7 +207,7 @@ func half(t *testing.T) (sio.IO, *files.Fake, *vcs.Fake) {
 	func() {
 		defer func() { _ = recover() }()
 		x.VCS = &ended{Fake: g, at: 4} // probe, stash, checkout, merge
-		Push(x, schema())
+		Into(x, schema(), "main")
 	}()
 	x.VCS = g
 	if _, err := g.Branch(); err == nil {
@@ -225,7 +226,7 @@ func TestPushAfterAPersonWentOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, mine[:7]) || !strings.HasPrefix(a.Note.Remedy, "git branch <name> "+mine[:7]+", git checkout work, then se push") {
 		t.Fatalf("a commit on no branch: %+v", a)
 	}
@@ -233,7 +234,7 @@ func TestPushAfterAPersonWentOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = g.Checkout("work")
-	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "a push was ended half way: work is checked out, and the uncommitted changes of work are back; merged ") {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "a push was ended half way: work is checked out, and the uncommitted changes of work are back; merged ") {
 		t.Errorf("back on work: %+v", a)
 	}
 
@@ -241,7 +242,7 @@ func TestPushAfterAPersonWentOn(t *testing.T) {
 	if err := g.CheckoutNew("other"); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema()); !strings.Contains(a.Note.Cause, "other is checked out, and the uncommitted changes of work are back") {
+	if a := Into(x, schema(), "main"); !strings.Contains(a.Note.Cause, "other is checked out, and the uncommitted changes of work are back") {
 		t.Errorf("on another branch: %+v", a)
 	}
 	if b, _ := tree.Read("a.md"); string(b) != "changed\n" {
@@ -254,7 +255,7 @@ func TestPushWaitsForAnother(t *testing.T) {
 	x, _, g := world(t)
 	door := osdoor.NewFake("linux")
 	x.OS, x.Dir = door, t.TempDir()
-	if a := Push(x, schema()); a.Kind != cli.Done {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
 	}
 	free, held := lock(x)
@@ -263,7 +264,7 @@ func TestPushWaitsForAnother(t *testing.T) {
 	}
 	defer free()
 	before, _ := g.Head("HEAD")
-	if a := Push(x, schema()); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "another se push or se release") {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "another se push or se release") {
 		t.Errorf("%+v", a)
 	}
 	if now, _ := g.Head("HEAD"); now.ID != before.ID {
@@ -296,7 +297,7 @@ func TestPushAfterAnotherPersonPushed(t *testing.T) {
 	x, _, g := world(t)
 	b := far(t, g)
 	machine(t, g)("c.md", "c\n")
-	if a := Push(x, schema()); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done || !strings.HasPrefix(a.Result, "pushed ") {
 		t.Fatalf("%+v", a)
 	}
 	for _, p := range []string{"c.md", "notes/a.md"} {
@@ -311,7 +312,7 @@ func TestPushAfterAnotherPersonPushedAConflict(t *testing.T) {
 	x, tree, g := world(t)
 	far(t, g)
 	machine(t, g)("notes/a.md", "Their note.\n")
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	if a.Kind != cli.Refusal || !strings.HasPrefix(a.Note.Cause, "merge conflict with main in notes/a.md") || !strings.HasPrefix(a.Note.Remedy, "merge main into work") {
 		t.Fatalf("%+v", a)
 	}
@@ -326,7 +327,7 @@ func TestPushAfterAnotherPersonPushedAConflict(t *testing.T) {
 	if _, err := g.Commit("mine", nil, []string{"notes/b.md"}); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema()); a.Kind != cli.Done {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
 		t.Errorf("%+v", a)
 	}
 }
@@ -348,20 +349,44 @@ func (l late) Push(remote, ref string) error {
 	return err
 }
 
+// C1.b: the branch moved while SE tested the merge, so SE merges and tests again, with what is there now. When it moves each
+// time, SE stops, and the work is nowhere but on its branch.
 func TestPushWhileTheRemoteMoves(t *testing.T) {
 	x, _, g := world(t)
-	far(t, g)
-	x.VCS = late{Fake: g, before: func() error { machine(t, g)("c.md", "c\n"); return nil }}
-	before, _ := g.Head("main")
-	a := Push(x, schema())
-	if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "moved on meanwhile") || a.Note.Remedy != "se push" {
-		t.Fatalf("%+v", a)
+	b := far(t, g)
+	pushes, moves := 0, 1
+	x.VCS = late{Fake: g, before: func() error {
+		if pushes++; pushes <= moves {
+			machine(t, g)("c.md", fmt.Sprintln("c", pushes))
+		}
+		return nil
+	}}
+	a := Into(x, schema(), "main")
+	if a.Kind != cli.Done || pushes != 2 || !strings.Contains(a.Result, "main moved on meanwhile, so the work was merged and tested 2 times") {
+		t.Fatalf("%d pushes, %+v", pushes, a)
 	}
-	if now, _ := g.Head("main"); now.ID != before.ID {
-		t.Error("main moved")
+	for _, p := range []string{"c.md", "notes/a.md"} { // the work of both
+		if _, err := g.Show(b.Refs["main"], p); err != nil {
+			t.Errorf("the remote's main lacks %s", p)
+		}
+	}
+
+	x, _, g = world(t)
+	far(t, g)
+	pushes, moves = 0, 100
+	x.VCS = late{Fake: g, before: func() error { pushes++; machine(t, g)("c.md", fmt.Sprintln("c", pushes)); return nil }}
+	a = Into(x, schema(), "main")
+	if a.Kind != cli.Refusal || pushes != landTries || !strings.Contains(a.Note.Cause, "moved on meanwhile, each of 5 times") || a.Note.Remedy != "wait until the others have pushed, then se push --into main" {
+		t.Fatalf("%d pushes, %+v", pushes, a)
+	}
+	if _, err := g.Show("main", "notes/a.md"); err == nil { // it follows the others, and has nothing of the work
+		t.Error("main here has work that did not land")
+	}
+	if at, _ := g.Branch(); at != "work" {
+		t.Errorf("on %s", at)
 	}
 	x.VCS = g
-	if a := Push(x, schema()); a.Kind != cli.Done {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
 		t.Errorf("the remedy: %+v", a)
 	}
 }
@@ -371,9 +396,34 @@ func TestPushWhoseAnswerIsLost(t *testing.T) {
 	x, _, g := world(t)
 	b := far(t, g)
 	x.VCS = late{Fake: g, after: func() error { return errors.New("fatal: the remote end hung up unexpectedly") }}
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	if now, _ := g.Head("main"); a.Kind != cli.Done || b.Refs["main"] != now.ID {
 		t.Errorf("%+v", a)
+	}
+}
+
+// The same, and somebody pushed on top before SE asked again: the work is in main, so the push is done, and nothing is to be merged
+// once more.
+func TestPushWhoseAnswerIsLostUnderAnotherPush(t *testing.T) {
+	x, _, g := world(t)
+	b := far(t, g)
+	pushes := 0
+	x.VCS = late{Fake: g, after: func() error {
+		pushes++
+		machine(t, g)("c.md", "c\n")
+		return errors.New("fatal: the remote end hung up unexpectedly")
+	}}
+	a := Into(x, schema(), "main")
+	if a.Kind != cli.Done || pushes != 1 || !strings.HasPrefix(a.Result, "pushed ") || strings.Contains(a.Result, "times") {
+		t.Fatalf("%d pushes, %+v", pushes, a)
+	}
+	for _, p := range []string{"c.md", "notes/a.md"} {
+		if _, err := g.Show(b.Refs["main"], p); err != nil {
+			t.Errorf("the remote's main lacks %s", p)
+		}
+	}
+	if _, err := g.Show("main", "notes/a.md"); err != nil {
+		t.Error("main here lacks the work that landed")
 	}
 }
 
@@ -402,7 +452,7 @@ func TestPushWithTwoMains(t *testing.T) {
 	if _, _, err := g.Merge("origin/main", "join", nil); err != nil {
 		t.Fatal(err)
 	}
-	if a := Push(x, schema()); a.Kind != cli.Done {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
 		t.Errorf("after the merge: %+v", a)
 	}
 }
@@ -429,12 +479,12 @@ func TestReleaseAfterARefusedPush(t *testing.T) {
 func TestPushEndedInsideAMerge(t *testing.T) {
 	x, _, g := half(t)
 	x.VCS = open{g}
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	if a.Kind != cli.Critical || !strings.HasPrefix(a.Note.Remedy, "git merge --abort, if a merge is open; git checkout work; then se push") {
 		t.Errorf("%+v", a)
 	}
 	x.VCS = g
-	if a := Push(x, schema()); a.Kind != cli.Done {
+	if a := Into(x, schema(), "main"); a.Kind != cli.Done {
 		t.Errorf("after the abort: %+v", a)
 	}
 }
@@ -478,7 +528,7 @@ func TestPushWhoseTestsWriteATrackedFile(t *testing.T) {
 		_ = tree.Seed("a.md", []byte("changed\n"))
 		w := &writer{Fake: g, tree: tree, p: p}
 		x.VCS = w
-		a := Push(x, schema())
+		a := Into(x, schema(), "main")
 		if a.Kind != cli.Done || len(a.Warnings) == 0 {
 			t.Fatalf("%s: %+v", p, a)
 		}
@@ -489,7 +539,7 @@ func TestPushWhoseTestsWriteATrackedFile(t *testing.T) {
 	_ = tree.Seed("a.md", []byte("by a test\n"))
 	w := &writer{Fake: g, tree: tree, p: "report.txt"} // an untracked file is in nobody's way
 	x.VCS = w
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	if a.Kind != cli.Done || len(a.Warnings) == 0 {
 		t.Fatalf("after a kill: %+v", a)
 	}
@@ -524,8 +574,87 @@ func TestPushNamesWhatDoesNotComeBack(t *testing.T) {
 	if err := x.Files.(*files.Fake).Seed("a.md", []byte("a\n")); err != nil {
 		t.Fatal(err)
 	}
-	a := Push(x, schema())
+	a := Into(x, schema(), "main")
 	if a.Kind != cli.Done || len(a.Warnings) == 0 || !strings.HasPrefix(a.Warnings[len(a.Warnings)-1].Cause, "a.md ") {
 		t.Errorf("%+v", a)
 	}
+}
+
+// The remote takes the call and says nothing until SE ends it, and it does not say afterwards what it has. The push does not claim that the
+// remote refused anything: it says that it is silent, that the push may have arrived, and that the same command tells.
+func TestPushWithARemoteThatFallsSilent(t *testing.T) {
+	for name, push := range map[string]func(x sio.IO) cli.Answer{ // each with a remote that stays silent, and with one that answers again and has nothing yet
+		"into main":            func(x sio.IO) cli.Answer { return Into(x, schema(), "main") },
+		"the own branch":       func(x sio.IO) cli.Answer { return Push(x, schema()) },
+		"into main, late":      func(x sio.IO) cli.Answer { return Into(x, schema(), "main") },
+		"the own branch, late": func(x sio.IO) cli.Answer { return Push(x, schema()) },
+	} {
+		x, _, g := world(t)
+		far(t, g)
+		silent := fmt.Errorf("git push: %w", vcs.ErrSilent)
+		x.VCS = &mute{Fake: g, says: silent, back: strings.HasSuffix(name, "late")}
+		a := push(x)
+		if a.Kind != cli.Refusal || a.Note.ID != errid.LandRemoteSilent || !strings.Contains(a.Note.Cause, "the remote does not answer") ||
+			!strings.Contains(a.Note.Cause, "it may still take the work") || strings.Contains(a.Note.Cause, "not pushed") || strings.Contains(a.Note.Remedy, "fix what the remote names") || !strings.Contains(a.Note.Remedy, "se push") {
+			t.Errorf("%s: %+v", name, a)
+		}
+		x.VCS = g // it answers again, and the remedy works
+		if a := push(x); a.Kind != cli.Done {
+			t.Errorf("%s, once more: %+v", name, a)
+		}
+	}
+	// The first push of the default branch has no fetch after it.
+	x, _, g := world(t)
+	_ = g.Checkout("main")
+	g.InitBare("/far") // with nothing in it
+	if err := g.AddRemote("origin", "/far"); err != nil {
+		t.Fatal(err)
+	}
+	x.VCS = &mute{Fake: g, says: fmt.Errorf("git push: %w", vcs.ErrSilent)}
+	if a := PushWork(x, schema(), ""); a.Kind != cli.Refusal || a.Note.ID != errid.LandRemoteSilent || !strings.Contains(a.Note.Cause, "it may still take the work") {
+		t.Errorf("the first push: %+v", a)
+	}
+}
+
+// mute is a remote that falls silent with the push.
+type mute struct {
+	*vcs.Fake
+	says   error
+	back   bool // it answers again after the push
+	pushed bool
+}
+
+func (m *mute) Push(string, string) error { m.pushed = true; return m.says }
+
+func (m *mute) Fetch(remote, branch string) error {
+	if m.pushed && !m.back {
+		return m.says
+	}
+	return m.Fake.Fetch(remote, branch)
+}
+
+// The tag of a release whose push fell silent may be there: the answer does not say that it is not pushed.
+func TestAReleaseWhoseTagFallsSilent(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	far(t, g)
+	x.VCS = tagMute{g}
+	a, _ := release(x, "y\n")
+	if len(a.Warnings) == 0 {
+		t.Fatalf("%+v", a)
+	}
+	w := a.Warnings[len(a.Warnings)-1]
+	if a.Kind != cli.Done || strings.Contains(w.Cause, "not pushed") || !strings.Contains(w.Cause, "it may still take the tag") || !strings.Contains(w.Remedy, "git ls-remote --tags origin v0.1.0") {
+		t.Errorf("%+v", a)
+	}
+}
+
+// tagMute is a remote that falls silent with the push of a tag.
+type tagMute struct{ *vcs.Fake }
+
+func (m tagMute) Push(remote, ref string) error {
+	if strings.Contains(ref, ":") {
+		return m.Fake.Push(remote, ref)
+	}
+	return fmt.Errorf("git push: %w", vcs.ErrSilent)
 }

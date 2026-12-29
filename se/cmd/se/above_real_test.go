@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,16 +62,16 @@ func TestRealTheBandAboveProjects(t *testing.T) {
 	if p := f.Projects; p[0].Name != "proj" || p[1].Name != "rig" || p[2].Name != "theirs" || p[2].Step != statusbar.Flow || f.Counts["I"] != p[0].Counts["I"]+p[1].Counts["I"] {
 		t.Error("the feed is not the sum of its projects")
 	}
-	link := filepath.Join(folder, "run", "up") // the person's name of the folder is not the one that git gives
-	if os.Symlink(folder, link) == nil {       // Windows may refuse it
-		r.post(link, "SessionStart", "", nil)
-		r.until("the feed under the other name has the same counts", 30*time.Second, func() bool {
-			b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
-			all := map[string]statusbar.Feed{}
-			_ = json.Unmarshal(b, &all)
-			return all[link].Counts["Q"] == 7 && all[folder].Counts["Q"] == 7
-		})
-	}
+	// The person's name of the folder is not the one that git gives. It is written another way: a link would need a
+	// right that a normal user on Windows has not (chk-101), and the unit test of statusbar covers names that differ more.
+	other := folder + "/."
+	r.post(other, "SessionStart", "", nil)
+	r.until("the feed under the other name has the same counts", 30*time.Second, func() bool {
+		b, _ := os.ReadFile(filepath.Join(folder, "home", ".se", statusbar.FoldersFile))
+		all := map[string]statusbar.Feed{}
+		_ = json.Unmarshal(b, &all)
+		return all[other].Counts["Q"] == 7 && all[folder].Counts["Q"] == 7
+	})
 	if _, err := os.Stat(filepath.Join(folder, ".se")); err == nil {
 		t.Error("SE wrote in the folder above the projects")
 	}
@@ -109,7 +110,7 @@ func TestRealACallAboveProjectsIsOfItsProject(t *testing.T) {
 		{folder, "git push --force origin main", false},
 		{folder, "ls proj", false},
 	} {
-		if got := bash(c.cwd, c.line); strings.Contains(got, "deny") != c.denied {
+		if got := bash(c.cwd, c.line); strings.HasPrefix(got, noAnswer) || strings.Contains(got, "deny") != c.denied {
 			t.Errorf("in %s, %s: %s; want denied %v", c.cwd, c.line, got, c.denied)
 		}
 	}
@@ -143,12 +144,35 @@ func TestRealTheStatusAboveProjects(t *testing.T) {
 			t.Errorf("se %v: %s; want the lines of proj and rig", args, got)
 		}
 		for _, l := range strings.Split(strings.TrimSpace(got), "\n") {
-			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") {
+			flow := strings.HasPrefix(l, "theirs: ") && slices.Contains(args, "status") // the one that only se-flow manages
+			if !strings.HasPrefix(l, "rig: ") && !strings.HasPrefix(l, "proj: ") && !flow {
 				t.Errorf("se %v: the line %q names no project", args, l)
 			}
 		}
 	}
 	if got := in(r.proj, "status"); strings.HasPrefix(got, "proj: proj") || !strings.HasPrefix(got, "proj") {
 		t.Errorf("in the project: %s", got)
+	}
+}
+
+// SE_REAL=1: from the folder above, an agent switches no guard of a project off, whatever the words of the call name: the hook
+// refuses the call, or se does nothing and names the projects.
+func TestRealNoGuardGoesOffFromAbove(t *testing.T) {
+	r, folder := aboveRig(t)
+	for _, words := range []string{"config set guard.git.force-push off --project --reason proj", "config set guard.git.force-push off --project --reason proj/x",
+		"cfg set guard.git.force-push off --project --why proj"} {
+		if r.post(folder, "PreToolUse", "Bash", map[string]any{"command": "se " + words}) == "deny" {
+			continue
+		}
+		c := exec.Command(r.se, strings.Fields(words)...)
+		c.Dir, c.Env = folder, r.env
+		if out, err := c.CombinedOutput(); err == nil || !strings.Contains(string(out), "proj, rig, theirs") {
+			t.Errorf("se %s: %v %s; want a refusal that names the projects", words, err, out)
+		}
+	}
+	for _, n := range []string{"proj", "rig"} {
+		if b, _ := os.ReadFile(filepath.Join(folder, n, "se.yaml")); strings.Contains(string(b), "force-push") {
+			t.Errorf("a guard of %s is off: %s", n, b)
+		}
 	}
 }

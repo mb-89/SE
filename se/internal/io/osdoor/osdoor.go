@@ -118,6 +118,7 @@ type Fake struct {
 	Version   string            // the version Name gives
 	Fail      []string          // package operations that fail: "install git", "remove git"
 	Installed map[string]string // packages on the machine, with their versions
+	Offers    map[string]string // the version that the package manager has of a package, for an install that names none
 	NoManager bool              // the machine has no package manager
 	Takes     map[string]int    // the seconds a package operation takes on the fake clock: "install git": 130 (C40, C43.u8)
 	FailOut   map[string]string // the output a failing package operation gives: "install git": "E: ..." (C21.e2)
@@ -132,7 +133,7 @@ type Fake struct {
 // NewFake gives the fake of the operating system name.
 func NewFake(name string) *Fake {
 	v := map[string]string{"linux": "Ubuntu 24.04", "windows": "11 24H2"}[name]
-	return &Fake{OS: name, Version: v, Installed: map[string]string{}, Takes: map[string]int{}, FailOut: map[string]string{},
+	return &Fake{OS: name, Version: v, Installed: map[string]string{}, Offers: map[string]string{"git": "2.43", "Git.Git": "2.43", "Microsoft.PowerShell": "7.6.6"}, Takes: map[string]int{}, FailOut: map[string]string{},
 		taught: map[string]sio.Result{}, env: map[string]string{}, locked: map[string]bool{}}
 }
 
@@ -234,7 +235,7 @@ func (f *Fake) Mode(path string, mode uint32) error {
 func (f *Fake) Lines(b []byte) ([]string, error) { return sys(f.OS).lines(b), nil }
 
 // Install starts the package manager of the system as a taught program; untaught, it installs; "git=2.43" names
-// the version. A package told to fail gives its output (FailOut, or the manager's "unable to locate" line).
+// the version, else it is the one on offer (Offers), also over an older one. A package told to fail gives its output (FailOut, or the manager's "unable to locate" line).
 func (f *Fake) Install(pkg string) error {
 	name, version, _ := strings.Cut(pkg, "=")
 	m, args := sys(f.OS).manager(pkg)
@@ -246,6 +247,8 @@ func (f *Fake) Install(pkg string) error {
 	switch {
 	case version != "":
 		f.Installed[name] = version
+	case f.Offers[name] != "":
+		f.Installed[name] = f.Offers[name]
 	case f.Installed[name] == "":
 		f.Installed[name] = "1.0"
 	}

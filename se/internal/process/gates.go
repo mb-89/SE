@@ -2,7 +2,7 @@ package process
 
 import (
 	"fmt"
-	"path"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,7 +54,8 @@ func inChapters(uses []Use) {
 
 // gateFindings checks the gates of a model that has gate preparations. F61.a: each step of a chapter is an input of
 // its gate preparation, directly or through other steps, and only the gate takes the preparation. F61.c: a gate owns
-// only the folder of its report. A gate of a project's own process, with no chapter, is not checked.
+// only the folder of its report. A gate of a project's own process, with no chapter, is not checked for these two. F61.d: each gate asks
+// for a verdict, for one that asks for none would pass with no reviewer and no bless.
 func gateFindings(uses []Use) []msg.Finding {
 	byID, prep := map[string]Use{}, map[int]Use{}
 	for _, u := range uses {
@@ -68,6 +69,10 @@ func gateFindings(uses []Use) []msg.Finding {
 		out = append(out, finding(ruleModel, u.Pos.File, u.Pos.Line, u.ID+" "+cause, expect, remedy))
 	}
 	for _, u := range uses {
+		if u.Kind == "gate" && len(u.Owns) > 0 && !slices.ContainsFunc(u.Holds, func(h msg.Hold) bool { return h.Verdict && ownsPath(u.Owns, h.In) }) {
+			bad(u, "is a gate and asks for no verdict in its report", "each gate has the report of its reviewers, and then the verdict of the person (F61.d)",
+				fmt.Sprintf("add {in: %q, verdict: true} to the holds of %s", u.Owns[0], u.ID))
+		}
 		if u.Chapter == 0 {
 			continue
 		}
@@ -101,6 +106,11 @@ func gateFindings(uses []Use) []msg.Finding {
 	return out
 }
 
+// ownsPath says whether the path p is one of owns, or in a folder of them.
+func ownsPath(owns []string, p string) bool {
+	return slices.ContainsFunc(owns, func(o string) bool { return p == o || strings.HasSuffix(o, "/") && strings.HasPrefix(p, o) })
+}
+
 // reaches says whether the step from reads the step to, directly or through other steps.
 func reaches(byID map[string]Use, from, to string, seen map[string]bool) bool {
 	if seen[from] {
@@ -115,30 +125,84 @@ func reaches(byID map[string]Use, from, to string, seen map[string]bool) bool {
 	return false
 }
 
-// Brief is all that the fresh reviewer of a gate gets (F61.b): the chapter's files, the method and the folder of the
+// Brief is all that the fresh reviewers of a gate get (F61.b): the chapter's files, the method and the folder of the
 // report. It holds no chat, no note and no path of another chapter.
 type Brief struct {
 	Gate   string
 	Paths  []string // the owned paths of the chapter's steps, the gate preparation included
 	Method []Note   // the notes of the gate, in the order of the resolution
 	Report string   // the folder that the gate owns
+	// AsksFirst and Asks are what SE asks of the report at the end of the gate, a line for each thing: of round 1, and of the rest.
+	AsksFirst, Asks []string
+	Earlier         []string // where the earlier chapters stand, for round 4
 }
 
-// BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over.
+// FirstPage is the page of the report with round 1; the other rounds have a page of their own.
+const FirstPage = "round-1.md"
+
+// Texts gives the brief as the tasks of the two reviewers: one for round 1, and one for the rounds after it, who rates the findings of both.
+func (b Brief) Texts() []string { return []string{b.text(true), b.text(false)} }
+
+func (b Brief) text(first bool) string {
+	page, rounds, paths, asks := b.Report+FirstPage, "round 1", b.Paths, b.AsksFirst
+	if !first {
+		page, rounds, asks = b.Report+"report.md", "rounds 2 to 7", b.Asks
+		paths = slices.Clone(b.Paths)
+		if len(b.Earlier) > 0 {
+			paths = append(paths, "for round 4 also the earlier chapters in "+strings.Join(b.Earlier, " and "))
+		}
+		paths = append(paths, "for round 7 also "+b.Report+FirstPage)
+	}
+	lines := []string{"Review " + b.Gate + ", " + rounds + ". Read only these files: " + strings.Join(paths, ", ") + "."}
+	for _, n := range b.Method {
+		round, isRound := strings.CutPrefix(n.Name, "round ")
+		if n.Text != "" && (!isRound || (round == "1") == first) && n.Name != LateNote {
+			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
+		}
+	}
+	if len(asks) > 0 {
+		lines = append(append(lines, "", "SE takes the report only with all of this:"), asks...)
+	}
+	return strings.Join(append(lines, "", "Write your report into "+page+", in place of an older one. The gate changes nothing: it only writes its report."), "\n")
+}
+
+// Late gives the task of the small review of a late change: the paths changed since the commit that the reviewers looked at (F37.e). The gate
+// stays passed, so its answer is a page beside the report, and a note on the issue of the gate.
+func (b Brief) Late(since string, changed []string) string {
+	lines := []string{"Review a late change of the chapter of " + b.Gate + ". The reviewers looked at the commit " + since + ". Review what changed since then in " + strings.Join(changed, ", ") +
+		", which git diff " + since + " shows, and what that change touches."}
+	for _, n := range b.Method {
+		if n.Text != "" && n.Name == LateNote {
+			lines = append(lines, "", n.Name, strings.TrimSpace(n.Text))
+		}
+	}
+	return strings.Join(append(lines, "", "Write into "+b.Report+LatePage+" what changed and what you found: each finding with its place, its impact and its difficulty. Change nothing else."), "\n")
+}
+
+// LatePage is the page beside the report with the small review of a late change.
+const LatePage = "late.md"
+
+// LateNote is the note of the method for the review of a late change; the gate itself does not get it.
+const LateNote = "the review of a late change"
+
+// ofChapter is the folder of a chapter.
+var ofChapter = regexp.MustCompile(`^ch[0-9]+/`)
+
+// BriefOf gives the brief of the gate. The caller reads the files as the gate preparation handed them over: Paths can hold a file
+// or a pattern of the top of the project, such as go.mod or *.py, that this project does not have.
 func BriefOf(r *Resolution, gate string) (Brief, error) {
 	g, ok := r.Use(gate)
 	if !ok || g.Kind != "gate" || g.Chapter == 0 {
 		return Brief{}, msg.Refuse(errid.ProcessGate, gate+" is no gate of a chapter", "a gate of the process",
 			"se state names the gates")
 	}
-	b := Brief{Gate: gate, Method: g.Notes, Report: g.Owns[0]}
+	b := Brief{Gate: gate, Report: g.Owns[0], Method: g.Notes}
 	for _, u := range r.Uses() {
 		if u.Chapter == g.Chapter && u.Kind != "gate" {
-			for _, p := range u.Owns {
-				if strings.HasPrefix(p, fmt.Sprintf("ch%d/", g.Chapter)) || path.Dir(p) != "." || strings.HasSuffix(p, "/") {
-					b.Paths = append(b.Paths, p)
-				}
-			}
+			b.Paths = append(b.Paths, u.Owns...)
+		}
+		if place := ofChapter.FindString(u.Owns[0]); place != "" && u.Chapter > 0 && u.Chapter < g.Chapter && !slices.Contains(b.Earlier, place) {
+			b.Earlier = append(b.Earlier, place)
 		}
 	}
 	return b, nil

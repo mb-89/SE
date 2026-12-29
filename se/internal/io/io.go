@@ -5,8 +5,10 @@
 package io
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	stdio "io"
 	"path"
 	"path/filepath"
@@ -28,6 +30,14 @@ var (
 	ErrNotMerged = errors.New("the branch does not hold the remote's commit: fetch and merge first")
 )
 
+// The folders of the one-off scripts (F54.e). ScratchDir is for one that nobody needs again: each checkout has its own, and
+// Git ignores it. ScriptsDir is for one that made a result: the agent commits it there with its output, in a folder for each
+// branch. No rule for the project's code, prose or items reads that folder, and se test runs nothing in it: a script stays as it ran.
+const (
+	ScratchDir = ".se/scratch/"
+	ScriptsDir = "docs/scripts/"
+)
+
 // Refused is the error of a module that will not do what was asked (an owned path, a program not on the list).
 // The text is the contract's text.
 type Refused struct{ Msg string }
@@ -37,6 +47,9 @@ func (r *Refused) Error() string { return r.Msg }
 // Files (C36). A write names the element that asks; the module checks the owned paths (C02).
 type Files interface {
 	Read(path string) ([]byte, error)
+	// Small is Read for a plain file of at most max bytes. For any other it gives an error and does not open it: a pipe
+	// would wait for a writer.
+	Small(path string, max int64) ([]byte, error)
 	// Write replaces the file whole: a reader at the same time reads the old or the new bytes, never a part.
 	Write(path string, data []byte, by string) error
 	// Update changes a file under the file's lock: change gets the bytes there (nil for no file) and gives the new
@@ -182,7 +195,7 @@ type VersionControl interface {
 	Tips() (map[string]string, error)
 	// DefaultBranch gives the default branch and its remote: the branch of origin/HEAD when set, else the branch
 	// init.defaultBranch names, else main or master, whichever exists (a named branch must exist). The remote
-	// is the branch's upstream remote, else the only remote, else "".
+	// is the branch's upstream remote, else that of the branch that is checked out, else the only remote, else origin, else "".
 	DefaultBranch() (branch, remote string, err error)
 	// Shallow says whether the repository holds only the newest commits (a shallow clone), also asked in a linked worktree.
 	Shallow() (bool, error)
@@ -210,6 +223,11 @@ type VersionControl interface {
 	FastForward(branch, id string) error
 
 	// Exchange.
+
+	// SetHook makes script the hook name of Git (githooks(5)) in the repository, for all its working trees. It replaces only a hook
+	// with the same second line, which is one that SE wrote. other is what the repository has in place of it, and SetHook then
+	// changes nothing: a hook of its own, or a folder of hooks that its settings name.
+	SetHook(name, script string) (other string, err error)
 
 	// Remotes gives the remotes with their URLs, sorted by name.
 	Remotes() ([]Remote, error)
@@ -302,7 +320,7 @@ type Process interface {
 // Programs (C38): one adapter per program behind it.
 type Programs interface {
 	Run(name string, args []string, stdin string) (Result, error)
-	// Sealed runs a program as Run does, cut off from git and the network: no git on its PATH, every proxy
+	// Sealed runs a program as Run does, cut off from git and the network: a PATH with no program (no git), every proxy
 	// variable leads nowhere, no cgo (C9: the tests outside the I/O modules' suites run so).
 	Sealed(name string, args []string, stdin string) (Result, error)
 	// Interactive runs a program with the terminal handed over: stdin, stdout and stderr go straight through, and
@@ -317,6 +335,9 @@ type Programs interface {
 	// Terminal says whether stdin is a terminal: false headless (a pipe, a file, a benchmark), where no person can
 	// answer and no interactive program can run.
 	Terminal(stdin stdio.Reader) bool
+	// Above gives each program above this one, the nearest first: the shell, and what started it. A system that does not tell
+	// them gives none.
+	Above() []Running
 	// OnPath says whether the program name is found on the PATH that env gives (its PATH variable), as a shell
 	// finds it. Any program: this runs nothing.
 	OnPath(name string, env map[string]string) bool
@@ -361,16 +382,57 @@ type Caller struct {
 	Chat string // "" for none
 	By   string // "agent" or "person"
 	// Within says that a session of the harness started the call and no chat is named: a script of the agent, or the
-	// person's own shell in the session. SE cannot tell which. By stays "person" there, for the guards.
+	// person's own shell in the session. SE cannot tell which, so By is "agent" there.
 	Within bool
+	// Above is the program that brought the session's marks here, "bash (PID 12)"; "" where they are on the call alone.
+	Above string
+}
+
+// Below says how the person gets on in a terminal that counts as one of a session: a tmux server or an editor that a session once started
+// passes its marks on. "" for any other caller. It goes behind a remedy.
+func (c Caller) Below() string {
+	if !c.Within {
+		return ""
+	}
+	what := "this terminal has the marks of an agent's session"
+	if c.Above != "" {
+		what = "this terminal hangs below " + c.Above + " of an agent's session"
+	}
+	return "; " + what + ": a login by ssh, a new console, or a tmux server started there is free of it"
+}
+
+// Running is a program that runs, with the variables that it was started with; nil where the system does not tell them.
+type Running struct {
+	PID  int
+	Name string
+	Env  map[string]string
 }
 
 // Said gives who a record names, "agent" or "person". It names the person only for a call that no session started.
 func (c Caller) Said() string {
-	if c.By == "agent" || c.Within {
-		return "agent"
+	if c.By == "person" && !c.Within {
+		return "person"
 	}
-	return "person"
+	return "agent"
+}
+
+// sessionProgram is the name of Claude Code as the system lists it. A shell that replaced itself (exec) takes its marks along, and Claude
+// Code itself has none.
+const sessionProgram = "claude"
+
+// Caller gives who made the call, by its own variables and by the programs above it: an agent that takes the marks of its session out
+// of a command still stands below its own shell. A session that runs beside, in the same editor, is above nothing.
+func (x IO) Caller() Caller {
+	c := x.Harness.Caller(x.Env)
+	if c.By == "agent" && !c.Within || x.Programs == nil { // a chat, also one that a release does not look at
+		return c
+	}
+	for _, p := range x.Programs.Above() {
+		if p.Name == sessionProgram || x.Harness.Caller(p.Env).By != "person" { // the last one is where it began
+			c.By, c.Within, c.Above = "agent", true, fmt.Sprintf("%s (PID %d)", p.Name, p.PID)
+		}
+	}
+	return c
 }
 
 // Harness (C39): one adapter per dialect. Only this module reads the harness's environment variables; the
@@ -621,4 +683,17 @@ type Value struct {
 	// Fixture names the recorded fixture of a default (contracts.cue `default.fixture`). Messages hold it when the
 	// hub could load it.
 	Fixture string
+}
+
+// Marks are the variables that Claude Code sets in what a tool call or a hook starts, and nowhere else. CLAUDECODE is none of them: an
+// extension of an editor sets it in the terminal of the person too (code.claude.com/docs/en/env-vars).
+func Marks() []string { return []string{"CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_CHILD_SESSION"} }
+
+// Spawned is in all that Claude Code starts, and in the terminal of an editor with its extension, where the person types.
+const Spawned = "CLAUDECODE"
+
+// SameText says whether a and b are one text. Git gives a file other ends of lines than its commit has, where core.autocrlf says so.
+func SameText(a, b []byte) bool {
+	lf := func(t []byte) []byte { return bytes.ReplaceAll(t, []byte("\r\n"), []byte("\n")) }
+	return bytes.Equal(lf(a), lf(b))
 }

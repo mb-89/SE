@@ -35,13 +35,20 @@ func languages() map[string]string {
 	}
 }
 
-// language gives the language of the file p, or "". go.mod and go.sum are Go's.
+// language gives the language of the file p, or "". go.mod and go.sum are Go's. A one-off script in docs/scripts/ (F54.e) has
+// none: it is no code of the project.
 func language(p string) string {
+	if oneOff(p) {
+		return ""
+	}
 	if b := path.Base(p); b == "go.mod" || b == "go.sum" {
 		return "go"
 	}
 	return languages()[path.Ext(p)]
 }
+
+// oneOff says whether p is a one-off script or its output, which no test run reads.
+func oneOff(p string) bool { return strings.HasPrefix(p, sio.ScriptsDir) }
 
 // selection is what a run asks a language's adapter: every test (all), or the tests the changed files affect, the
 // changes being against the commit base. passed holds the passes kept before, by id and inputs: fresh leaves out
@@ -50,15 +57,20 @@ func language(p string) string {
 type selection struct {
 	all, fresh, reuse, work, dry bool
 	update                       bool
-	ask                          Ask // the caller's ask (CK3.1 S9); the zero ask is all
+	rerun                        bool // a test that the ask names by its id or file runs again after a pass, though fresh
+	ask                          Ask  // the caller's ask (CK3.1 S9); the zero ask is all
 	base                         string
 	changed                      []string
-	open                         []string // the tests with an open finding, which run also when no change affects them
+	open, red                    []string // the tests with an open finding, which run also when no change affects them; red: those that failed
 	passed                       map[Result]bool
 	loose, whole                 string    // the hashes of the tree (treeHashes); "" in a dry run
 	progress                     io.Writer // the progress lines of a long run (C43 use 8); nil: none
+	until                        time.Time // when the wait of an edit for the types ends (readWait)
 	kept                         *Kept     // the answers of go list to use again; nil: go is asked
 }
+
+// exact says whether a test runs although no change touches it: the ask names it by its id or its file (Ask.Exact).
+func (s selection) exact(id string) bool { return s.all && s.ask.Exact(id) }
 
 // ran is what one language's adapter gives: the number of tests it knows, the result of each it ran or reused, the
 // number reused, the suite-only tests it found, and each known test that was not selected, with its reason. skipped
@@ -91,12 +103,12 @@ type adapter func(x sio.IO, s selection) (ran, error)
 
 // adapters are the languages with a selector and a runner (C19 standard: Go, pytest-testmon, Jest).
 func adapters() map[string]adapter {
-	return map[string]adapter{"go": goTests, "python": pyTests, "javascript": jestTests}
+	return map[string]adapter{"go": goTests, "python": named(pyTests), "javascript": named(jestTests)}
 }
 
 // Outcome is one run of tests: the results kept for the tree (C10), the tests known, what did not run, and the
 // time it took. In the release suite, NotRun names the languages whose tests did not run and Found holds a finding
-// chk-042 for each.
+// chk-042 for each, and one for each test that measured nothing.
 type Outcome struct {
 	Results
 	Total  int
@@ -105,6 +117,8 @@ type Outcome struct {
 	NotRun []string
 	// Stopped gives each language whose tool is here and stopped, so that its tests did not run, with the cause.
 	Stopped []string
+	// Broken gives each language whose choice of tests broke (Broke). Each is in Stopped too.
+	Broken []string
 	// OverTime gives each Go package that reached its time limit, with the tests that had not finished. Nobody knows whether
 	// they pass, so the run is red, but none of them failed.
 	OverTime []string
@@ -123,6 +137,8 @@ type Outcome struct {
 	none   []string // the languages that SE has no runner for
 	built  []string // the folders of the packages that were only compiled, and build
 	asked  []string // the tests and files that ran for their open finding
+	// skipped holds the reason of each test, or case of one, that skipped itself.
+	skipped map[string]string
 }
 
 // skip is a language whose tests did not run, and why.
@@ -132,31 +148,52 @@ type skip struct{ lang, cause, remedy string }
 // base, and keeps the results for the tree (C10): SelectAsk with the ask "all". A language with no selector
 // affects none of its tests: a note says its tests run in the release suite (R4).
 func Select(x sio.IO, base string, changed []string, tree string) (Outcome, error) {
-	return selectTests(x, AskAll(), base, changed, nil, tree, nil)
+	return selectTests(x, AskAll(), base, changed, nil, nil, tree, nil)
 }
 
-// selectTests is SelectAsk with the progress lines on progress. An ask for every test, or by name, does not look at
-// the change: it takes the languages of the whole tree. The tests open run too.
-func selectTests(x sio.IO, ask Ask, base string, changed, open []string, tree string, progress io.Writer) (Outcome, error) {
-	files, all := changed, ask.Every || len(ask.Names) > 0
+// selectTests is SelectAsk with the progress lines on progress. An ask by name takes
+// the languages of the whole tree: a test named by its id or file runs, changed or not. The tests open run too.
+func selectTests(x sio.IO, ask Ask, base string, changed, open, red []string, tree string, progress io.Writer) (Outcome, error) {
+	changed = slices.DeleteFunc(slices.Clone(changed), oneOff)
+	files, all := changed, len(ask.Names) > 0
 	if all {
 		committed, err := x.VCS.Files("HEAD")
 		if err != nil {
-			return Outcome{}, err
+			return Outcome{}, unknown{err}
+		}
+		if foldersOnly(x, ask) { // the change says which tools run; go list also says whether a folder has tests
+			committed = slices.DeleteFunc(committed, func(p string) bool { return language(p) != "go" })
 		}
 		files = slices.Concat(committed, changed)
 	}
 	langs, none := split(files)
-	if !slices.Contains(langs, "go") && goReach(x, files) {
-		langs = append(langs, "go")
+	if !slices.Contains(langs, "go") {
+		switch reach, err := goReach(x, files); {
+		case err != nil: // the fault is of git or of the disk, and of no language: a project with no Go has it too
+			return Outcome{}, unknown{err}
+		case reach:
+			langs = append(langs, "go")
+		}
 	}
-	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, work: true,
-		fresh: len(ask.Names) == 0, progress: progress}, tree)
+	o, err := run(x, langs, selection{ask: ask, all: all, base: base, changed: changed, open: open, red: red, work: true,
+		fresh: true, rerun: true, progress: progress}, tree)
 	if len(ask.Names) == 0 {
 		o.Notes, o.none = append(o.Notes, noRunner(none)...), none
 	}
 	return o, err
 }
+
+// unknown is the error of git when it does not list the files, or of a go.mod that does not read: nobody knows which tests there are.
+type unknown struct{ error }
+
+func (e unknown) Error() string {
+	if errors.As(e.error, new(noRead)) {
+		return e.error.Error()
+	}
+	return "git cannot list the files: " + e.error.Error()
+}
+
+func (e unknown) Unwrap() error { return e.error }
 
 // noRunnerFor is why the tests of a language with no runner did not run, before the name of the language.
 const noRunnerFor = "SE has no test runner for "
@@ -172,7 +209,7 @@ func noRunner(langs []string) []cli.Note {
 
 // All runs every test of every language of the files (the release suite, F15) and keeps the results for the tree.
 // The tests of a language SE has no runner for, or whose runner did not run, did not run: a note, and a finding
-// chk-042 on the language's first file (C32 error 2).
+// chk-042 on the language's first file (C32 error 2). A test that measured nothing here gives one too (F10.a).
 func All(x sio.IO, files []string, tree string) (Outcome, error) {
 	langs, none := split(files)
 	o, err := run(x, langs, selection{all: true, reuse: true}, tree)
@@ -188,6 +225,7 @@ func All(x sio.IO, files []string, tree string) (Outcome, error) {
 		o.Found = append(o.Found, api.Finding{Rule: NotRunRule, Path: files[i], Severity: "warning",
 			Cause: "tests not run: " + s.cause, Remedy: s.remedy})
 	}
+	o.Found = append(o.Found, measuring(o.Tests, o.skipped)...)
 	return o, err
 }
 
@@ -230,18 +268,27 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 	for _, l := range langs {
 		var r ran
 		err := cli.Slow(x.Clock, s.progress, start, l+" tests", func() (err error) {
-			if slices.Contains(touched, l) {
-				r, err = adapters()[l](x, s)
-			}
-			if err != nil {
-				return err
-			}
-			return r.again(x, s, l)
+			return unbroken(func() (err error) {
+				if slices.Contains(touched, l) {
+					r, err = adapters()[l](x, s)
+				}
+				if err != nil {
+					return err
+				}
+				return r.again(x, s, l)
+			})
 		})
 		switch {
+		case errors.As(err, new(Broke)): // SE's own fault: it is told also where nothing else is
+			o.Broken = append(o.Broken, l)
+			o.failed = append(o.failed, skip{l, err.Error(), brokeRemedy})
+			o.Notes = append(o.Notes, cli.Note{Cause: err.Error() + ": no " + l + " test ran", Remedy: brokeRemedy})
+			o.Stopped = append(o.Stopped, err.Error()+": no "+l+" test ran")
+			all.add(r)
+			continue
 		case errors.Is(err, sio.ErrNotImplemented):
 			return o, err
-		case err != nil && !hasTests(x, s, l) && !(s.all && s.ask.All && o.files(x, s.changed, l)):
+		case err != nil && !hasTests(x, s, l) && !(s.ask.All && errors.Is(err, sio.ErrNotInstalled) && changedTest(x, s.changed, l)):
 			continue
 		case err != nil:
 			cause, remedy, ok := strings.Cut(err.Error(), "; remedy: ") // the form of the programs door
@@ -259,16 +306,16 @@ func run(x sio.IO, langs []string, s selection, tree string) (Outcome, error) {
 			all.add(r) // what it ran before it stopped
 			continue
 		}
-		if s.all && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
+		if s.all && !foldersOnly(x, s.ask) && l != "go" && r.total == 0 && len(r.tests) == 0 && hasTests(x, s, l) { // a run of every test that ran none
 			none := skip{l, tools()[l] + " found no test in the project's test files", "check the test files and the settings of " + tools()[l]}
-			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test --all"})
+			o.Notes = append(o.Notes, cli.Note{Cause: l + " tests not run: " + none.cause, Remedy: none.remedy + ", then se test"})
 			o.failed = append(o.failed, none)
 			continue
 		}
 		all.add(r)
 	}
 	o.Total, o.Reused, o.SuiteOnly, o.Left, o.Tests = all.total, all.reused, all.suiteOnly, all.left, all.tests
-	o.built, o.asked, o.OverTime = all.built, all.asked, all.overTime
+	o.built, o.asked, o.skipped, o.OverTime = all.built, all.asked, all.skipped, all.overTime
 	o.Selected = len(o.Tests)
 	if slices.Contains(langs, "python") && !s.all && s.ask.All && len(o.failed) == 0 {
 		o.Held = held(x, o.Tests)
@@ -307,10 +354,13 @@ const Usage = "se test, se test --all, se test <test, file or folder>..., se tes
 // listed is the number of passed tests up to which se test names each.
 const listed = 50
 
-// Test is `se test` (C19, CK3.1). With no argument it runs the tests that the files changed since HEAD touch. --all
-// asks for every test. Neither runs a test with a pass kept for its inputs, nor a user of a module whose contract
-// suite passes (DEC-8g). A name asks for a test id ("<file>::<Test>"), a test file or a folder: its tests run, changed
-// or not. With no name, a test with an open finding runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests first. The
+// Test is `se test` (C19, CK3.1). With no argument it runs the tests that the files changed since HEAD touch. --all is
+// the same ask: every test runs only in the release suite (CK3.1 S9). A name asks for a test id ("<file>::<Test>"), a test
+// file or a folder. A test named by its id or file runs, changed or not. Of a folder run the tests that the change
+// touches, for a folder can hold every test. But for a test named by its id or file, no test with a pass kept for its
+// inputs runs, nor a user of a module whose contract suite passes (F29.c). With no name, a test with an open finding
+// runs too, changed or not. A suite-only test never runs here (C6). --update renews the golden files of the named tests
+// first, and of the tests in a named folder but not below it. The
 // results are kept for the tree they ran on (C10): HEAD's commit, with the hash of the changes when there are any.
 // Each test that ran reports to E6 (C05, F27): a failed test is the error finding chk-034; a pass closes it, and chk-003 of a
 // test that had none since a change; a test with two results on the same inputs is the note chk-004. The exit
@@ -320,8 +370,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	ask, update, mutate := AskAll(), false, false
 	for _, a := range args {
 		switch {
-		case a == "--all":
-			ask.Every = true
+		case a == "--all": // the ask all, as with no name
 		case a == "--update":
 			update = true
 		case a == "--mutate":
@@ -332,6 +381,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 			ask = Ask{Names: append(ask.Names, strings.ReplaceAll(a, `\`, "/"))} // a Windows shell completes a path with backslashes
 		}
 	}
+	ask.Here = update
 	if update && len(ask.Names) == 0 {
 		return cli.Refuse(errid.CliUsage, "--update with no test named", "se test --update <golden test>...")
 	}
@@ -366,15 +416,17 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.VcGit, "cannot read the changed files ("+err.Error()+")", "se test")
 	}
-	var again []string
+	var again, broken []string
 	if ask.All { // no hub, no findings: the end says so
 		open, _ := checks.Open(x)
-		again = openIDs(open.Findings)
+		again, broken = openIDs(open.Findings)
 	}
-	o, err := selectTests(x, ask, "HEAD", changed, again, tree, progress)
+	o, err := selectTests(x, ask, "HEAD", changed, again, broken, tree, progress)
 	switch {
 	case errors.Is(err, sio.ErrNotImplemented):
 		return cli.Stub()
+	case errors.As(err, new(unknown)):
+		return cli.Fail(errid.TestselFailed, "cannot tell which tests there are ("+err.Error()+")", "se test again")
 	case err != nil:
 		return cli.Fail(errid.TestselResultsUnkept, "cannot keep the test results ("+err.Error()+")", "se test")
 	}
@@ -389,7 +441,7 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if !ask.All {
 		scope = "asked: " + ask.String() + "; " + scope
 	}
-	missing := slices.DeleteFunc(slices.Clone(ask.Names), func(n string) bool { return len(o.failed) > 0 || o.knows(n) })
+	missing := slices.DeleteFunc(slices.Clone(ask.Names), func(n string) bool { return len(o.failed) > 0 || o.knows(n) || hasNamed(x, n, changed) })
 	if len(missing) > 0 && o.Selected == 0 {
 		return cli.Refuse(errid.TestselUnknown, "no test matches "+strings.Join(missing, " "), "name a test, a test file or a folder by its path from the top of the repository")
 	}
@@ -407,22 +459,9 @@ func Test(x sio.IO, args []string, progress io.Writer) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.ChecksTraceUnread, "cannot check the requirements ("+err.Error()+")", "se check --trace")
 	}
-	var own string // the test command of the project
-	var red *cli.Note
-	if ask.Every {
-		if own, red, err = everyTest(x, o); err != nil {
-			return cli.Fail(errid.TestselResultsUnkept, "cannot keep the result of the project's test command ("+err.Error()+")", "se test --all")
-		}
-		if own != "" {
-			lines = append(lines, own)
-		}
-	}
 	a := Tell(cli.Result(strings.Join(append(lines, traced...), "\n")), o)
-	if red != nil {
-		a = a.Warn(red.Cause, red.Remedy+", then se test --all")
-	}
 	switch {
-	case o.Failed > 0 || red != nil || len(o.OverTime) > 0: // a script and a chain with && stop here
+	case o.Failed > 0 || len(o.OverTime) > 0 || len(o.Broken) > 0: // a script and a chain with && stop here
 		a.Exit = exitFailed
 	case checks.ExitsRed(x):
 		a.Exit = o.exit(x, ask, changed)
@@ -489,6 +528,12 @@ func (k *Kept) AfterChange(x sio.IO, _, p string) ([]api.Finding, string) {
 		return nil, "warning: SE cannot say which tests the change of " + p + " affects (" + no.Error() +
 			"; when go is there: start a new session, which gives SE its PATH)"
 	}
+	if errors.As(err, new(Broke)) {
+		return found, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: " + brokeRemedy
+	}
+	if err = loud(err); err != nil {
+		return found, "warning: SE cannot say which tests the change of " + p + " affects: " + err.Error() + "; remedy: se test, when the cause is gone"
+	}
 	return found, effectiveMode(x).Line(len(found))
 }
 
@@ -506,16 +551,21 @@ func effectiveMode(x sio.IO) Mode {
 }
 
 // pending gives the findings of the Go tests that the changed file p affects and that have no pass kept for their
-// inputs (F27): the PostToolUse hook reports them. None outside an SE project, and with the error when go does not run.
+// inputs (F27): the PostToolUse hook reports them. None outside an SE project. An error: what go could not say, with the findings of the
+// other modules.
 func (k *Kept) pending(x sio.IO, p string) ([]api.Finding, error) {
 	if language(p) != "go" || state.Mode(x) != "SE" {
 		return nil, nil
 	}
-	r, err := goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k})
-	if err != nil {
+	var r ran
+	err := unbroken(func() (err error) {
+		r, err = goTests(x, selection{changed: []string{p}, fresh: true, work: true, dry: true, passed: passed(x.Files), kept: k, until: x.Clock.Now().Add(readWait)})
+		return err
+	})
+	if len(r.tests) == 0 {
 		return nil, err
 	}
-	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), nil
+	return slices.DeleteFunc(leveled(x, findings(r.tests)), func(f api.Finding) bool { return f.Severity == "" }), err
 }
 
 // Line gives the results of a run that ran tests: "; 34 passed in 9 s", with the failed ones; "" for none.

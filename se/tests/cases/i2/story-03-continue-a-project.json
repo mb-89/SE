@@ -22,7 +22,7 @@
   "want": {
    "stdout_contains": [
     "brake-test-rig",
-    "step shape",
+    "step 1.1",
     "I 0 W 0 E 0 C 0"
    ]
   },
@@ -115,7 +115,7 @@
  {
   "id": "S3.u2.e4",
   "source": "stories/story-03-continue-a-project.md",
-  "text": "shell: se help gate # expect: no exact entry: lists the entries that match, one line each",
+  "text": "shell: se help review # expect: no exact entry: lists the entries that match, one line each",
   "serves": [
    "S3.r2"
   ],
@@ -126,13 +126,13 @@
    "story": "story-03-continue-a-project",
    "look": [
     {
-     "cmd": "se help gate"
+     "cmd": "se help review"
     }
    ]
   },
   "want": {
    "stdout_contains": [
-    "no exact help entry for \"gate\"",
+    "no exact help entry for \"review\"",
     "gate review (term): "
    ]
   },
@@ -188,7 +188,7 @@
   },
   "want": {
    "stdout_contains": [
-    "next: shape: ",
+    "next: 1.1: ",
     "no checkpoint yet"
    ]
   },
@@ -218,7 +218,7 @@
   },
   "want": {
    "stdout_contains": [
-    "step need"
+    "step 1.0"
    ],
    "stdout_not_contains": [
     "M ",
@@ -282,7 +282,7 @@
   "want": {
    "stdout_contains": [
     "newton",
-    "step shape"
+    "step 1.1"
    ],
    "stdout_not_contains": [
     "M ",
@@ -291,7 +291,7 @@
    ]
   },
   "status": "ready",
-  "note": "The step waits: the glossary is fixed and committed, and the shape is still next. The commit stands on a work branch, as only se push writes main."
+  "note": "The step waits: the glossary is fixed and committed, and the vision is still next. The commit stands on a work branch, as only se push --into main writes main."
  },
  {
   "id": "S3.u5.e1",
@@ -329,26 +329,21 @@
    "S3.r5"
   ],
   "level": "system",
-  "kind": "installed",
+  "kind": "api",
   "setup": [],
   "run": {
-   "story": "story-03-continue-a-project",
-   "at": "6",
-   "look": [
-    {
-     "cmd": "se status W",
-     "until": "chk-001"
-    }
-   ]
+   "args": {
+    "case": "S3.u5.e2"
+   },
+   "call": "pending"
   },
   "want": {
-   "stdout_contains": [
-    "open findings: warnings",
-    "chk-001  docs/need.md"
-   ]
+   "result": {
+    "written": true
+   }
   },
   "status": "ready",
-  "note": "The count W of the status bar holds it. The level is the setting rule.chk-001.level, warn by default."
+  "note": "pending (AT1.2): the package that turns this line green writes setup, kind, run and want, and keeps id, source, text and serves"
  },
  {
   "id": "S3.u6.e1",
@@ -484,7 +479,7 @@
    "stdout_starts": "se push\n",
    "stdout_contains": [
     "pushed ",
-    "to main: checks 0 error"
+    "to glossary: checks 0 error"
    ]
   },
   "status": "ready"

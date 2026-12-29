@@ -19,6 +19,7 @@ import (
 	"se/internal/process"
 	"se/internal/resolve"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // itemsPart is the part of the daemon that runs the item index in each workspace it opens (IT1.1, IT1.2): it answers
@@ -119,7 +120,8 @@ func followSteps(p sio.HubPort) (owned func(path string) bool, stop func()) {
 		for _, m := range v.Messages {
 			if s, ok := m.(*msg.Step); ok {
 				for _, q := range s.Owns {
-					o[q] = s.ID
+					file, _ := wstate.PlaceOf(q)
+					o[file] = s.ID
 				}
 			}
 		}

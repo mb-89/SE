@@ -329,7 +329,7 @@
   },
   "want": {
    "stdout_contains": [
-    "Started flow-merge for #2490",
+    "It merges what the person blessed, once its check is green: ER1.4 (#2490)",
     "\"title\":\"worker mb-89/SE#2503\"",
     "\"title\":\"worker mb-89/SE#2524\""
    ]

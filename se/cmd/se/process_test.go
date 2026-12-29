@@ -3,6 +3,8 @@ package main
 import (
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,37 +48,55 @@ func TestProcessPartWritesSteps(t *testing.T) {
 	t.Errorf("steps after the change %v; want the step b", ids())
 }
 
-// PS1.4, C42: the size of the process changes while the daemon runs, and the steps are then those of the new size: the
-// chapters come with full, and go with small. A setting of a session, and one of another key, change nothing.
-func TestTheStepsFollowTheSize(t *testing.T) {
+// The gates stand on the hub as they are defined, each with its preparation and the folder of its report (F61.a, F61.c). An old
+// process.size in se.yaml changes nothing.
+func TestTheGatesStandOnTheHub(t *testing.T) {
 	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
-	size := func(s string) {
-		if err := tree.Seed("se.yaml", []byte("project:\n  name: p\ncomponents: {se: {config: {process: {process.size: "+s+"}}}}\n")); err != nil {
-			t.Fatal(err)
-		}
+	if err := tree.Seed("se.yaml", []byte("project:\n  name: p\nprocess:\n  size: small\n")); err != nil {
+		t.Fatal(err)
 	}
 	h := fakehub.New(t, process.ModuleName)
-	tell := func(source, value string) {
-		h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.SizeKey,
-			Value: value, Source: source, By: "se", Why: "a test"})
-	}
-	size("small")
-	tell("project", "small")
 	defer startSteps(tree, nil, h.Hub())()
-	has := func(id string) bool {
-		return slices.ContainsFunc(h.Read("steps/resolved").Messages, func(m msg.Message) bool { return m.(*msg.Step).ID == id })
+	if !slices.ContainsFunc(h.Read("steps/resolved").Messages, func(m msg.Message) bool { return m.(*msg.Step).ID == "5.1" }) {
+		t.Error("no step 5.1")
 	}
-	if !has("need") || has("5.1") {
-		t.Fatal("the small process has the step need, and no step 5.1")
+	gates := h.Read("steps/gates").Messages
+	if len(gates) != 7 {
+		t.Fatalf("%d gates; want 7", len(gates))
 	}
-	for _, c := range []struct{ size, step, gone string }{{"full", "5.1", "need"}, {"small", "need", "7.4"}} {
-		size(c.size)
-		tell("project", c.size)
-		for end := time.Now().Add(5 * time.Second); !(has(c.step) && !has(c.gone)) && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	for i, m := range gates {
+		g, prep := m.(*msg.Step), []string{"1.10", "2.4", "3.5", "4.5", "5.7", "6.9", "7.5"}[i]
+		if n := strconv.Itoa(i + 1); g.ID != "gate-"+n || g.State != "" || !slices.Equal(g.Inputs, []string{prep}) || !slices.Equal(g.Owns, []string{"ch" + n + "/gate/"}) {
+			t.Errorf("gate %d: %+v", i+1, g)
 		}
-		if !has(c.step) || has(c.gone) {
-			t.Errorf("size %s: step %s is there: %t, step %s: %t; want the first only", c.size, c.step, has(c.step), c.gone, has(c.gone))
+	}
+}
+
+// The person names another place for the output of a step, and the steps follow with no edit of the process.
+func TestTheStepsFollowThePlaces(t *testing.T) {
+	tree := files.NewFake(files.Rules{Owners: files.Owners{files.Root: "test"}})
+	h := fakehub.New(t, process.ModuleName)
+	defer startSteps(tree, nil, h.Hub())()
+	owns := func() string {
+		for _, m := range h.Read("steps/resolved").Messages {
+			if s := m.(*msg.Step); s.ID == "2.1" {
+				return strings.Join(s.Owns, ",")
+			}
 		}
+		return ""
+	}
+	if got := owns(); got != "ch2/user-stories/" {
+		t.Fatalf("with no setting: %q", got)
+	}
+	if err := tree.Seed("se.yaml", []byte("project: {}\nprocess:\n  outputs: 2.1 = requirements/\n")); err != nil {
+		t.Fatal(err)
+	}
+	h.GivenMessages("settings/effective", &msg.Settings{Type: "settings", V: msg.Version("settings"), Key: process.OutputsKey,
+		Value: "need = requirements/", Source: "project", By: "se", Why: "a test"})
+	for end := time.Now().Add(5 * time.Second); owns() != "requirements/" && time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	}
+	if got := owns(); got != "requirements/" {
+		t.Errorf("after the setting: %q", got)
 	}
 }
 

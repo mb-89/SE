@@ -28,6 +28,8 @@ type Line struct {
 	Tools *resolve.Registry
 	// Caller gives who runs the command (C39): an agent's shell names its chat. nil: a person with no chat.
 	Caller func() sio.Caller
+	// Starter gives the session that the harness names to what it starts, for a call that names no chat; "" for none.
+	Starter func() string
 	// Here gives the requests that this process answers itself, by name.
 	Here map[string]Here
 	// Hub is the machine's hub. nil: this run has none.
@@ -134,14 +136,25 @@ func (l Line) Run(args []string, stdout, stderr io.Writer) (int, bool) {
 	if l.Caller != nil {
 		caller = l.Caller()
 	}
+	session := caller.Chat
+	if t.Request == "notes/add" && session == "" && caller.By == "agent" { // a note tells the session that it is from
+		if l.Starter != nil {
+			session = l.Starter()
+		}
+		session = cmp.Or(session, "agent")
+	}
 	var ms []msg.Message
 	err = resolve.Progress(l.Clock, func(d time.Duration) { // Q15: an operation over a second reports (RG1.5)
 		fmt.Fprintf(stderr, "se: progress: %s, %d s\n", t.Name, int(d.Seconds()))
 	}, func() (err error) {
 		ms, err = p.Call(t.Request, &msg.Request{Kind: t.Request, Args: in, Actor: cmp.Or(caller.By, "person"),
-			Proof: proof, Session: caller.Chat})
+			Proof: proof, Session: session})
 		return err
 	})
+	if text, ok := AskLines(err); ok { // the exit code says that nothing is done, so that no command after it goes on
+		fmt.Fprintln(stdout, text)
+		return Refusal.exit(), true
+	}
 	if err != nil {
 		return refuse(stderr, err), true
 	}
@@ -222,7 +235,8 @@ func (l Line) under(prefix []string) []resolve.Tool {
 
 // Usage is se -h: how to call se, and each shell command with its purpose.
 func (l Line) Usage() string {
-	return table("usage: se <command> [inputs]; se <command> -h gives its usage\ncommands:", l.Tools.In(resolve.PlaceShell))
+	return table("usage: se <command> [inputs]; se <command> -h gives its usage\ncommands:", l.Tools.In(resolve.PlaceShell)) +
+		"steps: each step of the process is a command too, such as se 1.0. se next gives the next one, and se <step> -h says how it is done\n"
 }
 
 // table gives a head line and one row per tool, its name and its purpose, in two columns.
@@ -332,9 +346,13 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 		return msg.Refuse(errid.CliUsage, cause, usage, "se "+t.Name+" -h gives the inputs")
 	}
 	var loose []string
+	last := "" // the flag after which each positional input has its word already: more words were meant for the flag
 	for i := 0; i < len(words); i++ {
 		w := words[i]
 		if !strings.HasPrefix(w, "--") || len(w) == 2 {
+			if last != "" {
+				return nil, nil, bad(last + ` takes one word, and "` + w + `" comes after it; put a text of several words in quotes`)
+			}
 			loose = append(loose, w)
 			continue
 		}
@@ -371,6 +389,9 @@ func parse(t resolve.Tool, words []string, src *Input) (map[string]any, []resolv
 				return nil, nil, err
 			}
 			word = txt
+			if len(loose) >= len(pos) {
+				last = w
+			}
 		}
 		v, fix, err := corrected(in, w, word)
 		if err != nil {
@@ -555,6 +576,16 @@ func refuse(stderr io.Writer, err error) int {
 	return Refusal.exit()
 }
 
+// AskLines gives the text of a question that SE has for the person before it does what an agent asked: it is no refusal.
+// false: err is none.
+func AskLines(err error) (string, bool) {
+	var r *msg.Refusal
+	if !errors.As(err, &r) || r.ID == nil || r.ID.String() != errid.SettingsAsk.String() {
+		return "", false
+	}
+	return r.Cause + ". " + r.Remedy, true
+}
+
 // RefusedLine gives an error as the refusal line (resolve.RefusedLine).
 func RefusedLine(err error) string { return resolve.RefusedLine(err) }
 
@@ -668,7 +699,7 @@ func kinds() []kind {
 	return []kind{
 		{"Q", "items wait for you", "/se:cockpit (the queue)"},
 		{"N", "open notes", "se retro (the next retro reads them)"},
-		{"S", "specification issues: trace errors, suspects, unneeded items", "/se:cockpit (the trace)"},
+		{"S", "specification issues: trace errors, suspects, unneeded items", ""},
 		{"I", "open findings: info", ""},
 		{"W", "open findings: warnings", ""},
 		{"E", "open findings: errors", ""},
@@ -729,14 +760,19 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 		if x, err := strconv.Atoi(n); err == nil {
 			cell = fmt.Sprintf("%02d", x)
 		}
+		list := fs[k.letter]
+		if k.letter == "S" {
+			list = specification(fs)
+		}
 		more := k.more
 		if more == "" {
 			more = "the findings below"
 		}
 		fmt.Fprintf(&b, "%s%s  %s; more: %s\n", k.letter, cell, k.what, more)
 		if k.more == "" { // a finding count: its items are in the findings family
-			list := fs[k.letter]
 			switch {
+			case len(list) == 0 && cell == "??" && k.letter == "S":
+				b.WriteString("     not known: no part of SE gave this count\n")
 			case len(list) == 0 && cell == "??":
 				b.WriteString("     not known: no check of the whole tree ran; se check --all runs it\n")
 			case len(list) == 0:
@@ -744,6 +780,11 @@ func counts(s *msg.State, fs map[string][]msg.Finding, sel *filter.Node, f, age 
 			}
 			for _, x := range list {
 				fmt.Fprintf(&b, "     %s  %s: %s; remedy: %s\n", x.Rule, place(x), msg.First(x.Cause), msg.First(x.Remedy))
+				if k.letter == "S" {
+					for _, part := range strings.Split(x.Cause, "\n")[1:] {
+						b.WriteString("       " + part + "\n")
+					}
+				}
 			}
 			continue
 		}
@@ -768,6 +809,27 @@ func noQueue(s *msg.State) string {
 		return "this is a foreign project: SE counts no queue there"
 	}
 	return "SE found no saved queue of se-flow for the GitHub origin of this project; run se-flow's command waiting; if that does not help, update se-flow and SE"
+}
+
+// specification gives the findings that count under S: those of the rules whose name begins with trace., by ID. The one
+// finding for all code of a project with no item is advice, and counts under its severity only.
+func specification(fs map[string][]msg.Finding) []msg.Finding {
+	trace := map[string]bool{}
+	for _, e := range errid.Rules() {
+		if strings.HasPrefix(e.Name, "trace.") {
+			trace[e.ID.String()] = true
+		}
+	}
+	var out []msg.Finding
+	for _, l := range fs {
+		for _, f := range l {
+			if trace[f.Rule] && f.Path != msg.CodePath {
+				out = append(out, f)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b msg.Finding) int { return strings.Compare(a.ID, b.ID) })
+	return out
 }
 
 // letter gives the count letter of a finding severity (DEC-U17).
@@ -837,14 +899,28 @@ func Show(m msg.Message) string {
 		}
 		return strings.Join(lines, "\n")
 	case *msg.Settings:
-		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, a.Source)
+		s := fmt.Sprintf("%s = %v (%s", a.Key, a.Value, strings.TrimSpace(a.Source+" "+a.Project))
 		if a.By != "" && a.By != a.Source { // a source as the setter: SE does not know who wrote the file
 			s += ", " + a.By
 		}
 		if a.Why != "" {
 			s += ": " + a.Why
 		}
-		return s + ")"
+		s += ")"
+		if a.Number > 0 { // a set: the change in one line, and how to go back
+			was, place := fmt.Sprint(a.Was), "this chat"
+			if a.Was == nil || was == "" {
+				was = "empty"
+			}
+			if a.Source == "project" {
+				place = strings.TrimSpace("the project " + a.Project)
+			}
+			s = fmt.Sprintf("set %s from %s to %v for %s; #%d; undo: se cfg undo %d", a.Key, was, a.Value, place, a.Number, a.Number)
+		}
+		if a.Note != "" {
+			s += "; " + a.Note
+		}
+		return s
 	case *msg.Verdict: // a refusal and a warning have lines of their own; an allowed act says what it did
 		if a.Allow {
 			return cmp.Or(a.Reason, "done")

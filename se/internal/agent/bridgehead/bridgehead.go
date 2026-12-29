@@ -7,9 +7,9 @@ package bridgehead
 
 import (
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
-	"time"
 
 	"se/internal/agent"
 	"se/internal/agent/doors"
@@ -28,9 +28,6 @@ import (
 
 // Instance is the element instance of the client in the wiring.
 const Instance = agent.ModuleName
-
-// Wait is how long a call waits for its answer (AB1 D2).
-const Wait = 2 * time.Second
 
 // The names the client uses.
 const (
@@ -98,6 +95,16 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return ad.Answer(a)
 	}
 	if ev.Kind == "post-tool" {
+		if a, ok := doors.Ended(ev); ok { // the sentinel looks at what the call left, also when that is no se.yaml any more
+			if v, err := check(h, a); err == nil && v.Cause != "" {
+				r, what := refusal(ev, v), "refused"
+				if v.Allow {
+					what = "warning"
+				}
+				return 0, "[SE] " + what + " after the call: " + r.Reason + "; remedy: " + r.Remedy, ""
+			}
+			return 0, "", ""
+		}
 		return ad.Answer(p.work(ev, env))
 	}
 	a, ok := Action(ev)
@@ -113,8 +120,17 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		return 0, "", ""
 	}
 	out := sio.Answer{Event: ev.Kind}
+	if p.Asked != nil {
+		p.Asked()
+	}
 	v, err := check(h, a)
+	var big *msg.Refusal
 	switch {
+	case errors.As(err, new(sio.Silent)): // the check has the call and does not come back: that is no verdict to let it pass
+		return ad.Answer(hung(ev.Kind, err.Error()))
+	case errors.As(err, &big) && big.ID == errid.HubMessageSize: // no length of a call gets it past the rules
+		return ad.Answer(sio.Answer{Event: ev.Kind, Refuse: true, Reason: "the call is too long for SE to read: " + big.Cause + "; expected: SE reads each call before it runs",
+			Remedy: "make several calls of it, or write the text into files, one part at a time"})
 	case err != nil: // no verdict: the call passes (DEC-U84), says so, and SE counts it
 		out = unchecked(ev.Kind, err.Error(), p.Missed)
 	case !v.Allow:
@@ -123,12 +139,27 @@ func RunAt(stdin []byte, env map[string]string, p Place) (int, string, string) {
 		out.Context = v.Reason
 	}
 	if a.Tool == "bash" { // each se of the line gets the chat ID, so that se knows the agent's call (C39 door)
-		out.Input, _ = ad.Door(ev, line.WithChat(a.Args[0], env, ev.Chat)) // Claude Code takes a rewrite
+		input, no := chatID(ad, ev, a.Args[0], env)
+		if no != nil && err == nil { // with no verdict the call passes all the same
+			return ad.Answer(*no)
+		}
+		out.Input = input
 	}
 	if out.Context == "" && out.Input == "" {
 		return 0, "", ""
 	}
 	return ad.Answer(out)
+}
+
+// chatID gives the input of the agent's shell call ev with the chat ID in each se of its line cmd. A harness that cannot change a call gets no
+// shell: an se with no chat ID would not know the settings of the chat.
+func chatID(ad harness.Real, ev sio.Event, cmd string, env map[string]string) (input string, no *sio.Answer) {
+	input, err := ad.Door(ev, line.WithChat(cmd, env, ev.Chat))
+	if errors.Is(err, sio.ErrNoRewrite) {
+		return "", &sio.Answer{Event: ev.Kind, Refuse: true, Reason: "this harness cannot give the chat ID to a shell call",
+			Remedy: "run SE's commands through the tools of se mcp"}
+	}
+	return input, nil
 }
 
 // work gives the answer of the elements to the event (Place.Work).
@@ -156,6 +187,13 @@ func refusal(ev sio.Event, v *msg.Verdict) sio.Answer {
 		reason += "; expected: " + v.Expectation
 	}
 	return sio.Answer{Event: ev.Kind, Refuse: true, Reason: reason, Remedy: v.Remedy}
+}
+
+// hung refuses a tool call whose check began and did not come back in a minute. The hub ends a check that hangs with its process, and a
+// new one stands a moment later: so the same call, sent again, gets its verdict.
+func hung(event, cause string) sio.Answer {
+	return sio.Answer{Event: event, Refuse: true, Reason: "SE's check of this call hangs or was cut, so the call did not run: " + cause + "; expected: a verdict before each call",
+		Remedy: "SE starts its check again by itself: wait some seconds and send the same call again; if that is refused so too, tell the person to run RUNME setup repair in a terminal"}
 }
 
 // unchecked is the answer of a tool call that no rule looked at. The call passes: with a broken SE the agent must be

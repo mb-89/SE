@@ -1,13 +1,16 @@
 package testsel
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
 
 	"se/internal/cli"
 	sio "se/internal/io"
+	"se/internal/msg"
 	"se/internal/state"
+	wstate "se/internal/work/state"
 )
 
 // The test command of the project (tests.command): the line that a person of the project types to run its tests, in any
@@ -21,13 +24,39 @@ const (
 	commandOutput = resultsDir + "command.output.txt" // what it printed when it failed last
 )
 
-// Command gives the test command that the project declares; "" for none.
+// Command gives the test command that the project declares: the setting, else the line "Test command:" of the step that builds the
+// code, once that code is there, or of an earlier step while it has none. "" for none.
 func Command(x sio.IO) string {
 	v, _ := state.Read(x, state.Schema{commandKey: ""}, "").Get(commandKey)
-	if v.Value == nil {
+	if v.Value != nil {
+		if c := strings.TrimSpace(fmt.Sprint(v.Value)); c != "" {
+			return c
+		}
+	}
+	if x.Files == nil || state.Mode(x) != "SE" {
 		return ""
 	}
-	return strings.TrimSpace(fmt.Sprint(v.Value))
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil { // se state says why
+		return ""
+	}
+	known := "" // the command of an earlier step: code that is there before its own step names one is not taken with no test
+	for _, s := range model {
+		_, command, err := wstate.TestCommand(s.Holds, x.Files)
+		if err != nil {
+			continue
+		}
+		known = cmp.Or(known, command)
+		if !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) || known == "" {
+			continue
+		}
+		for _, h := range s.Holds {
+			if h.In != "" && wstate.Files(x.Files, h.In) > 0 {
+				return cmp.Or(command, known)
+			}
+		}
+	}
+	return ""
 }
 
 // RunCommand runs the test command of the project on the files as they are now, and answers why they are not green: nil
@@ -61,39 +90,11 @@ func RunCommand(x sio.IO, command string) (ran bool, no *cli.Note, err error) {
 	return true, nil, x.Files.Write(commandGreen, key, owner)
 }
 
-// covered says whether the run o of every test did what the command does: a bare call of a runner of SE, and all passed.
-func covered(command string, o Outcome) bool {
-	bare := []string{"go test ./..."}
-	for _, c := range []string{"pytest", "python -m pytest", "python3 -m pytest"} {
-		bare = append(bare, c, c+" -q")
-	}
-	return slices.Contains(bare, command) && o.Passed > 0 && o.Failed == 0 && len(o.OverTime) == 0 && o.silent() == ""
-}
-
-// everyTest runs the test command after a run of every test, so that the push of the same code need not run it again.
-func everyTest(x sio.IO, o Outcome) (line string, no *cli.Note, err error) {
-	command := Command(x)
-	if command == "" || state.Mode(x) != "SE" {
-		return "", nil, nil
-	}
-	if covered(command, o) {
-		code, err := codeHash(x)
-		if err == nil {
-			err = x.Files.Write(commandGreen, greenKey(code, command), owner)
-		}
-		return "", nil, err
-	}
-	if _, no, err = RunCommand(x, command); no != nil || err != nil {
-		return "", no, err
-	}
-	return "the project's tests pass: " + command, nil, nil
-}
-
 // greenKey is what commandGreen holds.
 func greenKey(code, command string) []byte { return []byte(code + " " + command + "\n") }
 
 // SetCommand is the command with which a person declares it.
-const SetCommand = `se config set tests.command "<command>" --project --reason "<why>"`
+const SetCommand = `se cfg set tests.command "<command>" --project --why "<why>"`
 
 // Unproven says why a changed code file has no test run behind it: a tool that did not run, a language that SE has no runner
 // for, or no test at all; the project declares no command that would stand for them. "" when the tests ran, or no code

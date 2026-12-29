@@ -12,6 +12,7 @@ import (
 	"se/internal/hub"
 	sio "se/internal/io"
 	"se/internal/io/clock"
+	"se/internal/io/files"
 	"se/internal/io/harness"
 	"se/internal/msg"
 	"se/internal/msg/kit"
@@ -79,6 +80,7 @@ func TestARecordedSessionPassesThrough(t *testing.T) {
 	h := fakehub.New(t, Instance)
 	h.Script(
 		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
+		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"bash","args":["git status"],"paths":[],"cwd":"/work/proj","act":"after the call","session":"s-41"}`), Reply: reply(allow())}, // its end
 		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"ToolSearch","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 		fakehub.Call{Name: "guard/check", Ask: json.RawMessage(`{"type":"action","v":1,"actor":"agent","via":"hook","tool":"mcp__se__se_ping","args":[],"paths":[],"cwd":"/work/proj","session":"s-41"}`), Reply: reply(allow())},
 	)
@@ -116,6 +118,19 @@ func TestARefusalIsTheAnswer(t *testing.T) {
 		t.Errorf("a refusal: exit %d, stdout %q, stderr %q; want exit 2 with cause and remedy", code, out, errs)
 	}
 	h.Done()
+}
+
+// What the look after a call found reaches the agent, at block and at warn, and also when the call took se.yaml away.
+func TestTheLookAfterACallReachesTheAgent(t *testing.T) {
+	for _, allow := range []bool{false, true} {
+		h := fakehub.New(t, Instance)
+		h.Script(fakehub.Call{Name: "guard/check", Reply: reply(&msg.Verdict{Allow: allow, Guard: "settings.files", Cause: "se.yaml changed", Expectation: "e", Remedy: "tell the person", Reason: "r"})})
+		ev := bytes.Replace(pre("Bash", map[string]any{"command": "tool se.yaml"}), []byte("PreToolUse"), []byte("PostToolUse"), 1)
+		if _, out, _ := Run(ev, map[string]string{}, h.Hub(), files.NewFake(files.Rules{})); !strings.Contains(out, "se.yaml changed") || !strings.Contains(out, "tell the person") {
+			t.Errorf("allow %v: %q", allow, out)
+		}
+		h.Done()
+	}
 }
 
 // T2b (PS3.1): a verdict that lets the call through with a warning passes, and its reason reaches the agent as the
@@ -209,7 +224,7 @@ func TestUnderTheBudget(t *testing.T) {
 // allowingBus gives a hub whose guard/check allows every action.
 func allowingBus(t *testing.T) sio.Hub {
 	t.Helper()
-	h, b := static(t, Wait)
+	h, b := static(t, 2*time.Second)
 	p, err := b.Port("process")
 	if err != nil {
 		t.Fatal(err)
@@ -224,7 +239,7 @@ func allowingBus(t *testing.T) sio.Hub {
 // in silence: the agent and the person read that nobody checked it. No responder of guard/check, a refusal of the ask,
 // and a workspace that does not open are alike.
 func TestSentinelDownPassesAndSaysSo(t *testing.T) {
-	h, _ := static(t, Wait)
+	h, _ := static(t, 2*time.Second)
 	f := fakehub.New(t, Instance)
 	f.Script(fakehub.Call{Name: "guard/check", Reply: json.RawMessage(`{"refused":{"cause":"the settings cannot be read","expectation":"a settings value","remedy":"se doctor"}}`)})
 	for _, c := range []struct {
@@ -266,19 +281,23 @@ func TestAHookAlwaysGetsAnAnswer(t *testing.T) {
 	never := make(chan struct{})
 	defer close(never)
 	c := clock.NewFake(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
-	told := 0
-	missed := &Missed{Tell: func(n int) { told = n }}
+	told := make(chan int, 9)
+	missed := &Missed{Tell: func(n int) { told <- n }}
 	stuck := Bridge{Clock: due{c}, Missed: missed, At: func(string) (Place, bool) { <-never; return Place{}, false }}
 	broken := Bridge{Missed: missed, At: func(string) (Place, bool) { panic("planted") }}
 	tool := pre("Bash", map[string]any{"command": "git push -f"})
-	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 1.8s")
+	saysUnchecked(t, "stuck", stuck.Route("claude", tool, noHeader), "no answer within 2m10s")
 	saysUnchecked(t, "broken", broken.Route("claude", tool, noHeader), "planted")
 	end := []byte(`{"session_id":"s-1","hook_event_name":"SessionEnd","reason":"exit"}`)
 	if got := string(broken.Route("claude", end, noHeader)); got != "{}" {
 		t.Errorf("the end of a session: %s; want {}", got)
 	}
-	if told != 2 {
-		t.Errorf("%d calls counted; want the two tool calls", told)
+	if n := <-told + <-told; n != 3 || len(told) > 0 {
+		t.Errorf("the counts give %d, and %d more; want 1 and 2, for the two tool calls", n, len(told))
+	}
+	deaf := Bridge{Missed: &Missed{Tell: func(int) { <-never }}, At: func(string) (Place, bool) { panic("planted") }}
+	for range 2 { // nobody takes the count
+		saysUnchecked(t, "deaf", deaf.Route("claude", tool, noHeader), "planted")
 	}
 	// Silence would look like an edit with no finding, and like a session that SE knows.
 	for event, want := range map[string]string{"PostToolUse": "not checked yet", "SessionStart": "se status", "PreCompact": "",

@@ -20,11 +20,12 @@ type Fault struct {
 // Answer is the answer of next/get. Exactly one holds: Broken, Next or Done.
 type Answer struct {
 	Next   string   // the earliest out-of-date step
+	Do     []string // what to do for Next: its output, its command and what the output must hold
 	Reason string   // why Next is out of date; "" when the reason is not known
 	Then   []string // the steps that read from Next and are not green, in model order: they wait for it
 	Done   bool     // no step is out of date
 	Broken []Fault
-	// Flow says that se-flow manages the project. It has the next step, so the text names none of SE: only what is broken.
+	// Flow says that se-flow manages the project. It has the next step, so the text names it first, and the step of SE after it.
 	Flow bool
 	// Foreign is the folder of a foreign project (no se.yaml marks it, C13): SE keeps no state there (WQ1.7).
 	Foreign string
@@ -75,6 +76,13 @@ func Next(st state.States, steps []state.Step) Answer {
 	a.Next, a.Reason = st.Next, reason(st, st.Next)
 	readers := readersOf(steps, st.Next)
 	for _, s := range steps {
+		if s.ID == st.Next && st.Waits[s.ID] == "" {
+			do := state.Do
+			if a.Reason == rested && len(s.Owns) > 0 && !s.Gate {
+				do = state.Again
+			}
+			a.Do = do(s.ID, s.Name, s.Owns, s.Holds)
+		}
 		if readers[s.ID] && st.Of[s.ID] != state.Green && st.Of[s.ID] != "" {
 			a.Then = append(a.Then, s.ID)
 		}
@@ -85,6 +93,8 @@ func Next(st state.States, steps []state.Step) Answer {
 // reason says why the step is out of date. States read back from work/state carry no reason: "".
 func reason(st state.States, id string) string {
 	switch {
+	case st.Waits[id] != "":
+		return st.Waits[id]
 	case len(st.Missing[id]) > 0:
 		return "its output is not enough: " + strings.Join(st.Missing[id], "; ")
 	case len(st.Changed[id]) > 0:
@@ -94,8 +104,11 @@ func reason(st state.States, id string) string {
 	case !slices.Contains(st.Done, id):
 		return "no checkpoint yet"
 	}
-	return "its inputs or its definition changed"
+	return rested
 }
+
+// rested is the reason of a step that was done and whose output is as it was.
+const rested = "its inputs or its definition changed"
 
 // readersOf gives the steps that read from id, directly or through other steps.
 func readersOf(steps []state.Step, id string) map[string]bool {
@@ -156,7 +169,7 @@ func cycle(steps []state.Step) []string {
 }
 
 // Text gives the answer's lines: "next:" and "then:", or "done:", or a "broken:" and "remedy:" pair per fault. In a
-// project that se-flow manages the lines of the flow come first, and no step of SE follows.
+// project that se-flow manages the lines of the flow come first.
 func (a Answer) Text() string {
 	var lines []string
 	if a.Flow {
@@ -165,6 +178,9 @@ func (a Answer) Text() string {
 			if !f.wait {
 				lines = append(lines, "broken: "+f.Cause, "remedy: "+f.Remedy)
 			}
+		}
+		if a.Next != "" {
+			lines = append(lines, state.FlowStep(a.Next, a.Reason))
 		}
 		return strings.Join(lines, "\n")
 	}
@@ -185,7 +201,7 @@ func (a Answer) Text() string {
 		if a.Reason != "" {
 			l += " (" + a.Reason + ")"
 		}
-		lines = append(lines, l)
+		lines = append(append(lines, l), a.Do...)
 		if len(a.Then) > 0 {
 			lines = append(lines, fmt.Sprintf("then: %s wait until %s is green", strings.Join(a.Then, " "), a.Next))
 		}

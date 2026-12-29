@@ -33,7 +33,8 @@ type owned struct {
 	told  chan []string
 	o     *Owner
 	git   *comparing
-	slow  atomic.Bool // each batch takes as long as an ask for every file may take
+	stood atomic.Int32 // the turns in which the clock stood for a look (whenIdle)
+	slow  atomic.Bool  // each batch takes as long as an ask for every file may take
 }
 
 // newOwned gives the owner of a project with the files fs, after its first check of the tree.
@@ -71,12 +72,25 @@ func unowned(t *testing.T, fs map[string]string, src *watch.Fake) *owned {
 // comparing counts the compares of the files with an older commit: each starts programs.
 type comparing struct {
 	sio.VersionControl
-	n atomic.Int32
+	n    atomic.Int32
+	hold atomic.Pointer[func()] // called at each such compare; nil: nothing
+	read atomic.Pointer[func()] // called once git gave a log; nil: nothing
+}
+
+func (g *comparing) Log(ref string) ([]sio.Commit, error) {
+	cs, err := g.VersionControl.Log(ref)
+	if read := g.read.Load(); read != nil {
+		(*read)()
+	}
+	return cs, err
 }
 
 func (g *comparing) Changed(base string) ([]string, error) {
 	if base != "HEAD" {
 		g.n.Add(1)
+		if hold := g.hold.Load(); hold != nil {
+			(*hold)()
+		}
 	}
 	return g.VersionControl.Changed(base)
 }
@@ -102,7 +116,11 @@ func (w *owned) start(x sio.IO) {
 }
 
 // wait moves the clock until the owner has nothing more to check, and gives the files that it checked. The wait is a hang guard.
-func (w *owned) wait() []string {
+func (w *owned) wait() []string { return w.waits(false) }
+
+// waits is wait. With still, the clock stands while the owner is at work and once a file is checked: a look takes no time, so no rule is
+// left out for it, whether it follows the check or runs already when waits begins.
+func (w *owned) waits(still bool) []string {
 	w.t.Helper()
 	var got []string
 	for range 5000 {
@@ -114,17 +132,41 @@ func (w *owned) wait() []string {
 			}
 			got = append(got, ps...)
 		case <-time.After(time.Millisecond):
-			w.x.Clock.(*clock.Fake).Advance(items.Window)
+			if !still {
+				w.x.Clock.(*clock.Fake).Advance(items.Window)
+			} else if len(got) == 0 {
+				w.whenIdle()
+			}
 		}
 	}
 	w.t.Fatal("the owner did nothing")
 	return nil
 }
 
+// whenIdle moves the clock, unless the owner is at work or a look runs.
+func (w *owned) whenIdle() {
+	if !w.o.mu.TryLock() {
+		return
+	}
+	defer w.o.mu.Unlock()
+	if w.o.looking != nil {
+		w.stood.Add(1)
+		return
+	}
+	w.x.Clock.(*clock.Fake).Advance(items.Window)
+}
+
 func (w *owned) disk() *files.Fake { return w.reads.Files.(*files.Fake) }
 
 // edit writes the file p, or removes it when text is "", and gives the files the owner checked for it.
 func (w *owned) edit(p, text string) []string {
+	w.t.Helper()
+	w.put(p, text)
+	return w.wait()
+}
+
+// put writes the file p, or removes it when text is "", and says so to the owner.
+func (w *owned) put(p, text string) {
 	w.t.Helper()
 	if text == "" {
 		w.disk().Delete(p)
@@ -133,7 +175,6 @@ func (w *owned) edit(p, text string) []string {
 	}
 	clear(w.reads.reads)
 	w.src.Emit(p)
-	return w.wait()
 }
 
 func words(fs []Finding) []string {
@@ -312,6 +353,38 @@ func TestOwnerChecksWhatAChangeAlters(t *testing.T) {
 		}
 		if got, want := w.open(), w.tree(); !slices.Equal(got, want) {
 			t.Errorf("%s: the open findings are %v; a check of the tree gives %v", c.name, got, want)
+		}
+	}
+}
+
+// The items of an output are judged over all its files, as the end of the step does: a change of one file, also of one that no rule
+// reads, checks the files beside it. The same bytes check nothing.
+func TestOwnerReadsAnOutputTogether(t *testing.T) {
+	const whole = "- R1: It holds it. Why: a leak hurts people.\n"
+	w := newOwned(t, map[string]string{
+		"process/steps.cue": "package model\n\nuses: x: #Step & {name: \"X\", owns: [\"reqs/\"], holds: [{in: \"reqs/\", items: {prefix: \"R\", says: \"one\", labels: [{name: \"Why\", says: \"the reason\"}], saved: true}}]}\n",
+		"reqs/b.md":         "- R1: It holds it.\n",
+		"docs/other.md":     "Other.\n",
+	})
+	const off = "chk-105 reqs/b.md"
+	if got := w.open(); !slices.Contains(got, off) {
+		t.Fatalf("the open findings are %v; want %q", got, off)
+	}
+	for _, c := range []struct {
+		name, path, text string
+		beside, off      bool
+	}{
+		{"a file before it takes the item", "reqs/a.md", whole, true, false},
+		{"and gives it back", "reqs/a.md", "", true, true},
+		{"one that no rule reads takes it", "reqs/a.txt", whole, true, false},
+		{"and goes", "reqs/a.txt", "", true, true},
+		{"a file elsewhere", "docs/other.md", "More.\n", false, true},
+	} {
+		if got := w.edit(c.path, c.text); slices.Contains(got, "reqs/b.md") != c.beside {
+			t.Errorf("%s: checked %q; want reqs/b.md in it: %v", c.name, got, c.beside)
+		}
+		if got := w.open(); slices.Contains(got, off) != c.off || !slices.Equal(got, w.tree()) {
+			t.Errorf("%s: the open findings are %v; want %q in them: %v, as in a check of the tree: %v", c.name, got, off, c.off, w.tree())
 		}
 	}
 }

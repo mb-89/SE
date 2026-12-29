@@ -36,6 +36,7 @@ parameters:
     help: the path of your private list - one term per line, matched before a field report or an issue leaves the session; keep it outside every repository
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [6, 8, 10]
 errors:
   - id: lrn-001
     name: learn.report-incomplete
@@ -66,36 +67,18 @@ errors:
     remedy: write the note again; if the line comes again, run RUNME setup install
     level: error
     fixed: the request lacks what SE needs to do it
-  - id: lrn-006
-    name: notes.no-target
-    description: SE collects notes for a gate or for a retro, and the request names neither.
-    remedy: name the gate or the retro, or collect from within the session
-    level: error
-    fixed: the request lacks what SE needs to do it
   - id: lrn-007
     name: notes.person-only
     description: The list of your open notes is for you alone. An agent does not read it.
     remedy: look at the notes in the cockpit; se status N gives their number
     level: error
     fixed: only the person decides this
-  - id: lrn-008
-    name: notes.report.unreadable
-    description: SE cannot open the report that it drafted from the notes.
-    remedy: check that the file is there and that you may read it, then collect again
-    level: error
-    fixed: SE cannot read what it needs
   - id: lrn-009
     name: notes.report.form
     description: SE cannot read the report on the notes, because its form was changed.
     remedy: "keep the headings of the draft, and write one line key: value for each field"
     level: error
     fixed: the command stopped here, and nothing after it ran
-  - id: lrn-010
-    name: notes.report.incomplete
-    description: The report on the notes still has empty fields.
-    remedy: fill the fields that the line names, then collect again
-    level: error
-    fixed: the request lacks what SE needs to do it
   - id: lrn-011
     name: notes.report.issue
     description: The report names an issue that SE could not read.
@@ -117,7 +100,7 @@ errors:
   - id: lrn-014
     name: learn.raid.unknown
     description: The list of risks has no entry of this number.
-    remedy: use the number that the line proposes; docs/raid.md has the list
+    remedy: use the number that the line proposes; docs/raid.md or the folder raid/ has the list
     level: error
     fixed: what the command needs is not there
   - id: lrn-015
@@ -141,6 +124,17 @@ help:
     kind: term
     text: The retro looks back over the work since the last retro and proposes changes to guidance, tools and guardrails, each with its evidence. You accept or reject each proposal.
     see: [retro]
+  - topic: scratch
+    kind: term
+    text: The scratch folder .se/scratch/ is the place for a script that nobody needs again. Git ignores it. A script that made a result goes with its small output into docs/scripts/<branch>/, and both are committed with the work, so that you can find later where a result came from. No rule for the code and the prose of the project reads that folder, and se test runs nothing in it. Nothing clears it by itself.
+    see: [push]
+
+# The guard rules of the sentinel (ST1.1): the setting guard.<name> switches each one.
+sentinel:
+  - name: git.retro
+    help: A retro and its times are private, so no commit adds a retro report.
+    expectation: a commit adds no retro report (F57.h)
+    remedy: take it out of the commit (git rm --cached <file>); SE keeps its retros in .se/retros/, which Git ignores
 
 # The ports, the outside things and the proofs (MOD1.2). Each port names its standard name; se.yaml
 # changes it with components.se.connect.<element>.<port>.
@@ -153,7 +147,6 @@ ports:
   sessions: {port: in session, name: session/events}
   add: {port: answer request answer, name: notes/add}
   list: {port: answer request note, name: notes/list}
-  collect: {port: answer request answer, name: notes/collect}
   retro: {port: answer request answer, name: retro/run}
   accept: {port: answer request answer, name: retro/accept}
   store-best: {port: call note note, name: notes/artifact}
@@ -170,9 +163,11 @@ owns:
   - {path: ".se/bench/", format: bench/1, local: true}
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
+  - {path: "raid/"} # the register of a project that has a file for each entry
   - {path: ".se/retros/", format: retro/1, local: true}
+  - {path: ".se/retros/", items: true} # what the retro says of the notes
+  - {path: ".se/scratch/", local: true}
   - {path: "docs/findings/", items: true, remedy: "write the field report under docs/findings/"}
-  - {path: "docs/retro/", items: true}
 
 # The package folders of the module, from se/ (MOD1.8): they open only its hub port.
 code: [internal/learn]

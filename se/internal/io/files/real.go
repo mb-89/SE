@@ -29,7 +29,8 @@ type Real struct {
 	Clock sio.Clock
 	// Memory is what the process remembers of the files that it read; nil: nothing.
 	Memory  *Memory
-	patient bool // Patient made it
+	patient bool    // Patient made it
+	seen    *glance // Glance made it; nil: each path is resolved anew
 	// Private makes folders (privateFolder) and files that only the user reads: the hub's runtime folder, which holds
 	// tokens. Else folders get mode 0755 and files 0644.
 	Private bool
@@ -60,20 +61,28 @@ func (r Real) rules() Rules {
 			r.Repo = filepath.ToSlash(abs)
 		}
 	}
-	r.Rules.real = realPath
+	if r.Rules.real == nil { // a test of the door gives its own: it makes no link (test.link)
+		if r.Rules.real = realPath; r.seen != nil {
+			r.Rules.real = r.seen.real
+		}
+	}
 	return r.Rules
 }
 
 // realPath gives the absolute path p with its symbolic links resolved and, on Windows, its short 8.3 names made
 // long (CI1.5): the longest part of it that exists is resolved, and the rest (a file not written yet) is added as it
 // is. A link to a target that does not exist yet leads there all the same (up to 40 such links, as the disk allows).
-func realPath(p string) string {
+func realPath(p string) string { return follow(p, filepath.EvalSymlinks, os.Readlink) }
+
+// follow is realPath on a disk that eval and readlink look at: a test of the ways of a link gives its own, as it makes none
+// (test.link).
+func follow(p string, eval, readlink func(string) (string, error)) string {
 	dir, rest := long(filepath.FromSlash(p)), ""
 	for links := 0; ; {
-		if d, err := filepath.EvalSymlinks(dir); err == nil {
+		if d, err := eval(dir); err == nil {
 			return filepath.ToSlash(filepath.Join(d, rest))
 		}
-		if to, err := os.Readlink(dir); err == nil && links < 40 {
+		if to, err := readlink(dir); err == nil && links < 40 {
 			if !filepath.IsAbs(to) {
 				to = filepath.Join(filepath.Dir(dir), to)
 			}
@@ -126,12 +135,19 @@ func (r Real) Within(p string, dirs []string) bool { return r.rules().within(p, 
 
 // Holder finds the repository by its .git (a folder, or a file in a worktree) and an SE project by the mark in its se.yaml.
 func (r Real) Holder(p string) (sio.Holder, bool) {
-	return r.rules().holder(p, func(dir string) (bool, bool) {
+	at := func(dir string) (bool, bool) {
 		if _, err := os.Lstat(filepath.Join(filepath.FromSlash(dir), ".git")); err != nil {
 			return false, false
 		}
+		if fi, err := os.Stat(filepath.Join(filepath.FromSlash(dir), sio.ProjectFile)); err == nil && !fi.Mode().IsRegular() {
+			return true, false // a pipe would hold the one who reads it
+		}
 		return true, sio.IsProject(Real{Root: filepath.FromSlash(dir), Memory: r.Memory})
-	})
+	}
+	if r.seen != nil {
+		return r.rules().holder(p, func(dir string) (bool, bool) { return r.seen.top(dir, at) })
+	}
+	return r.rules().holder(p, at)
 }
 
 func (r Real) Read(p string) ([]byte, error) {
@@ -149,6 +165,28 @@ func (r Real) Read(p string) ([]byte, error) {
 		return nil, sio.ErrNotFound
 	}
 	return b, err
+}
+
+// Small gives the bytes of a plain file of at most max bytes; it opens no other.
+func (r Real) Small(p string, max int64) ([]byte, error) {
+	q, a, err := r.rules().where(p)
+	if err != nil {
+		return nil, err
+	}
+	switch fi, err := os.Stat(r.full(q, a)); {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, sio.ErrNotFound
+	case err != nil:
+		return nil, err
+	case !fi.Mode().IsRegular() || fi.Size() > max:
+		return nil, large(p, max)
+	}
+	return r.Read(p)
+}
+
+// large is the error of Small for a file that it does not open.
+func large(p string, max int64) error {
+	return fmt.Errorf("%s is no plain file of at most %d bytes", p, max)
 }
 
 // target checks a write of p by the element by and gives the file on the disk. It makes no folder: a write that

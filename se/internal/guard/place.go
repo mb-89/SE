@@ -20,6 +20,7 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	if at.Files == nil {
 		return nil
 	}
+	at.Harness = &onceHarness{Harness: at.Harness}
 	rel := func(t string) (string, bool) {
 		p, err := at.Files.Rel(at.Path(t))
 		return p, err == nil
@@ -29,29 +30,42 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	case a.Tool == "bash" && len(a.Args) > 0:
 		rd = line.Read(a.Args[0], at.Env, rel, e.writes, e.commands)
 	case slices.Contains(writeTools(), a.Tool) && len(a.Paths) > 0:
-		rd = line.Written(a.Paths[0], rel, e.writes)
+		for _, p := range a.Paths { // the tool writes one of them, and only the harness knows which
+			w := line.Written(p, rel, e.writes)
+			w.Hits, w.Targets = append(rd.Hits, w.Hits...), append(rd.Targets, w.Targets...)
+			rd = w
+		}
 	default:
 		return nil
 	}
 	var out []line.Entry
+	if rd.Unread {
+		out = append(out, line.Entry{Rule: unparsed, Cause: "the line has too much to read", Remedy: plainer})
+	}
 	release := ""
 	if len(rd.Hits) > 0 && at.Release != nil {
 		release = at.Release()
 	}
-	for _, h := range rd.Standing(at.VCS, release, at.flow) {
+	for _, h := range rd.Standing(at.VCS, release, at.landing, at.flow) {
 		out = append(out, h.Entry)
 	}
-	if rd.Commits && at.Handover != nil { // HND1: a commit adds no handover file
-		if cause := at.Handover(); cause != "" {
-			out = append(out, line.Entry{Rule: handover, Cause: cause})
-		}
+	if at.Unhooked {
+		out = append(out, e.unhooked(rd, rel, at)...)
+	}
+	if rd.Commits && at.Adds != nil {
+		out = append(out, at.Adds(rd)...)
 	}
 	if rd.Commits && at.Home != nil {
 		if cause, remedy := at.Home(rd); cause != "" {
 			out = append(out, line.Entry{Rule: home, Cause: cause, Remedy: remedy})
 		}
 	}
+	done := map[string]bool{}
 	for _, t := range slices.Concat(rd.Targets, rd.Folders) { // git's own changes in the repository stay allowed
+		if done[t] {
+			continue
+		}
+		done[t] = true
 		if x := e.outside(at, at.Path(t)); x != nil {
 			out = append(out, *x)
 		}
@@ -64,6 +78,22 @@ func (e *Element) read(a *msg.Action, at Place) []line.Entry {
 	}
 	return out
 }
+
+// onceHarness is the harness of one check: it reads the settings of the harness once, however many files the line names.
+type onceHarness struct {
+	sio.Harness
+	folders, work []string
+	known         bool
+}
+
+func (h *onceHarness) look(env map[string]string) {
+	if !h.known {
+		h.folders, h.work, h.known = h.Harness.Folders(env), h.Harness.WorkFolders(env), true
+	}
+}
+
+func (h *onceHarness) Folders(env map[string]string) []string     { h.look(env); return h.folders }
+func (h *onceHarness) WorkFolders(env map[string]string) []string { h.look(env); return h.work }
 
 // outside judges a write of the file abs outside the repository; nil: it passes. The repository that holds abs judges
 // it (#2943): an SE project by the same guarded paths, as its own guard does; any other repository lets it through, as

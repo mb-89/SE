@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -19,7 +20,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"se/internal/checks"
 	sio "se/internal/io"
 )
 
@@ -33,6 +33,7 @@ type goPackage struct {
 	// What the //go:embed lines name.
 	EmbedPatterns, TestEmbedPatterns, XTestEmbedPatterns []string
 	Error                                                *struct{ Err string }
+	DepsErrors                                           []struct{ Err string }
 	// The other files of its folder that a build can take: cgo, C and assembler, and the Go files that this system or
 	// its cgo leaves out (a sealed run has no cgo, go list has).
 	CgoFiles, IgnoredGoFiles, CFiles, CXXFiles, MFiles, HFiles, FFiles, SFiles, SwigFiles, SwigCXXFiles, SysoFiles []string
@@ -65,24 +66,72 @@ func inModule(dir string, args []string) []string {
 	return append([]string{"-C", dir}, args...)
 }
 
+// goListAllArgs is goListArgs for a module that go does not list whole: each package that go can list, with the faults.
+func goListAllArgs() []string {
+	args := slices.Insert(goListArgs(), 1, "-e")
+	i := slices.IndexFunc(args, func(a string) bool { return strings.HasPrefix(a, "-json=") })
+	args[i] += ",Error,DepsErrors"
+	return args
+}
+
 // goModules gives the folders of the Go modules of the repository: each folder with a go.mod, committed or changed,
-// but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod.
-func goModules(x sio.IO, changed []string) []string {
-	files, _ := x.VCS.Files("HEAD")
+// but under vendor/ or testdata/ (Go reads no module there). None: the root, where go names the missing go.mod. An error: git lists no
+// file, or a go.mod does not read, so nobody knows the modules.
+func goModules(x sio.IO, changed []string) ([]string, error) {
+	files, err := x.VCS.Files("HEAD")
+	if err != nil {
+		if _, none := x.VCS.Tip("HEAD"); !errors.Is(none, sio.ErrNotFound) { // else there is no commit yet
+			return nil, err
+		}
+	}
 	var dirs []string
 	for _, p := range slices.Concat(files, changed) {
-		if path.Base(p) != "go.mod" || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
+		if path.Base(p) != "go.mod" || oneOff(p) || slices.ContainsFunc(strings.Split(p, "/"), func(e string) bool { return e == "vendor" || e == "testdata" }) {
 			continue
 		}
-		if _, err := x.Files.Read(p); err == nil {
+		switch there, err := isModule(x, path.Dir(p)); {
+		case err != nil:
+			return nil, err
+		case there:
 			dirs = append(dirs, path.Dir(p))
 		}
 	}
 	slices.Sort(dirs)
 	if dirs = slices.Compact(dirs); len(dirs) == 0 {
-		return []string{"."}
+		return []string{"."}, nil
 	}
-	return dirs
+	return dirs, nil
+}
+
+// moduleOf gives the folder of the Go module that holds the folder dir: the deepest of mods above it; "." when none is.
+func moduleOf(mods []string, dir string) string {
+	best := "."
+	for _, m := range mods {
+		if (dir == m || strings.HasPrefix(dir, m+"/")) && (best == "." || len(m) > len(best)) {
+			best = m
+		}
+	}
+	return best
+}
+
+// noRead is the error of a file that is there and does not read.
+type noRead struct {
+	file string
+	error
+}
+
+func (e noRead) Error() string { return "cannot read " + e.file + ": " + e.error.Error() }
+
+func (e noRead) Unwrap() error { return e.error }
+
+// isModule says whether the folder m has a go.mod that SE may read. An error: it does not read, which is not the same as none.
+func isModule(x sio.IO, m string) (bool, error) {
+	p := path.Join(m, "go.mod")
+	_, err := x.Files.Read(p)
+	if err == nil || errors.Is(err, sio.ErrNotFound) || errors.As(err, new(*sio.Refused)) {
+		return err == nil, nil
+	}
+	return false, noRead{p, err}
 }
 
 // moduleFiles gives the paths of the files that rule the build of every package of the module in the folder m: its
@@ -98,7 +147,7 @@ func moduleFiles(m string) []string {
 }
 
 // goTests is the Go adapter (C19 standard: `go test` with `go list -deps`): a package's tests are affected when a
-// changed file is in a package its test binary builds from (one of moduleFiles changed: every package of the module).
+// declaration that it uses changed (reached; one of moduleFiles changed: every test of the module).
 // It runs the selected tests of each module of the repository with `go test -json`, in the module's folder, and keeps
 // per test the hash of the files it builds from. A file that changes meanwhile takes from a result what it says of the
 // files (goModuleTests, and here of the rest of the tree): nobody knows which content the test read.
@@ -115,26 +164,132 @@ func goTests(x sio.IO, s selection) (ran, error) {
 			}
 		}()
 	}
-	for _, m := range goModules(x, s.changed) {
-		r, err := goModuleTests(x, s, m)
+	mods, err := goModules(x, s.changed)
+	if err != nil {
+		return out, err
+	}
+	var failed failures
+	for _, m := range mods { // one that go cannot list hides no test of another one
+		r, err := goModuleTests(x, s, m, mods)
 		out.add(r)
 		if err != nil {
-			return out, err
+			failed = append(failed, err)
+		}
+		if errors.As(err, new(noStart)) || errors.Is(err, sio.ErrNotInstalled) || errors.Is(err, sio.ErrNotImplemented) || errors.As(err, new(Broke)) {
+			break // nor does it for another one
 		}
 	}
-	return out, nil
+	switch len(failed) {
+	case 0:
+		return out, nil
+	case 1:
+		return out, failed[0]
+	}
+	return out, failed
+}
+
+// failures are the errors of several modules.
+type failures []error
+
+func (f failures) Error() string {
+	var out []string
+	for _, e := range f {
+		out = append(out, e.Error())
+	}
+	return strings.Join(out, "; ")
+}
+
+func (f failures) Unwrap() []error { return f }
+
+// loud gives the error without what only says that the tree is in the middle of an edit (unlisted): the edits after an edit bring that in
+// order. nil: it says no more.
+func loud(err error) error {
+	if f := (failures{}); errors.As(err, &f) {
+		var out failures
+		for _, e := range f {
+			if loud(e) != nil {
+				out = append(out, e)
+			}
+		}
+		if len(out) == 0 {
+			return nil
+		}
+		return out
+	}
+	if errors.As(err, new(unlisted)) {
+		return nil
+	}
+	return err
 }
 
 // goReach says whether a changed file that is not Go's can touch Go tests: it lies in the folder of a Go module (an
-// embedded file, a testdata file, a C file; CK3.1 S3). The Go adapter then decides which tests it touches.
-func goReach(x sio.IO, changed []string) bool {
-	mods := goModules(x, changed)
-	return slices.ContainsFunc(changed, func(c string) bool {
-		return slices.ContainsFunc(mods, func(m string) bool {
-			_, err := x.Files.Read(path.Join(m, "go.mod"))
-			return err == nil && (m == "." || strings.HasPrefix(c, m+"/"))
-		})
+// embedded file, a testdata file, a C file; CK3.1 S3), or a Go test names it, wherever it lies. The Go adapter then decides which
+// tests it touches. An error: git lists no file, or a go.mod does not read, so nobody knows whether there is a module.
+func goReach(x sio.IO, changed []string) (bool, error) {
+	in, err := anyModule(x, changed, func(m string) bool {
+		return slices.ContainsFunc(changed, func(c string) bool { return m == "." || strings.HasPrefix(c, m+"/") })
 	})
+	if in || err != nil {
+		return in, err
+	}
+	if there, err := anyModule(x, changed, func(string) bool { return true }); !there || err != nil {
+		return false, err
+	}
+	return testsName(x, changed)
+}
+
+// testsName says whether a Go test can name one of the changed files: its text has the name of the file, a line "se: reads" covers
+// it, or its code names a folder that holds it (opened).
+func testsName(x sio.IO, changed []string) (bool, error) {
+	tests, err := x.VCS.Files("HEAD")
+	if err != nil {
+		if _, none := x.VCS.Tip("HEAD"); errors.Is(none, sio.ErrNotFound) { // there is no commit yet
+			return false, nil
+		}
+		return false, err
+	}
+	for _, p := range tests {
+		if !strings.HasSuffix(p, "_test.go") || oneOff(p) {
+			continue
+		}
+		b, err := x.Files.Read(p)
+		if errors.Is(err, sio.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		reads := readsOf(p, b)
+		if bytes.Contains(b, []byte(`"..`)) {
+			if f, err := parser.ParseFile(token.NewFileSet(), p, b, parser.SkipObjectResolution); err == nil {
+				if named := opened(path.Dir(p), f, reads); slices.ContainsFunc(changed, func(c string) bool {
+					return slices.ContainsFunc(named, func(n string) bool { return names(n, c) })
+				}) {
+					return true, nil
+				}
+			}
+		}
+		for _, c := range changed {
+			if bytes.Contains(b, []byte(path.Base(c))) || slices.ContainsFunc(reads, func(r string) bool { return covers(r, c) }) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+// anyModule says whether one of the Go modules of the repository is one that is wanted.
+func anyModule(x sio.IO, changed []string, wanted func(m string) bool) (bool, error) {
+	mods, err := goModules(x, changed)
+	if err != nil {
+		return false, err
+	}
+	for _, m := range mods { // the root stands there also with no go.mod
+		if there, err := isModule(x, m); err != nil || there && wanted(m) {
+			return err == nil, err
+		}
+	}
+	return false, nil
 }
 
 // goTest is one test function (a Test, a Fuzz function, or an Example with an output): its package, name, file and line, and whether its file is suite-only (C6).
@@ -158,15 +313,24 @@ type goPkg struct {
 	tests []goTest
 }
 
-// runs says whether the package runs a test of the suite file.
-func (g goPkg) runs(suite string) bool {
-	return slices.ContainsFunc(g.tests, func(t goTest) bool { return t.file == suite })
+// runs says whether the package runs a test of one of the suite files.
+func (g goPkg) runs(suites ...string) bool {
+	return slices.ContainsFunc(g.tests, func(t goTest) bool { return slices.Contains(suites, t.file) })
 }
 
 // noStart is the error of a program that did not start: another tree would not help.
 type noStart struct{ error }
 
 func (e noStart) Unwrap() error { return e.error }
+
+// unlisted is the error of a tree that go cannot list, as in the middle of an edit: an import of a package that comes next.
+type unlisted struct{ said string }
+
+func (u unlisted) Error() string { return "go list: " + u.said }
+
+// inCode is a place in a Go file, as go names it before what is wrong there. Any other error of go list is none of an edit that goes on,
+// as a go.mod that needs an update, or a crash with its trace: no edit of a Go file ends it.
+var inCode = regexp.MustCompile(`(?m)^\S.*\.go:\d+(:\d+)?: `)
 
 // goPackages reads `go list` of the module in the folder m: its packages as built for use, by import path, the test
 // binary of each package with tests, by the package's import path, and the folder of each in the repository.
@@ -175,12 +339,28 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 	if err != nil {
 		return nil, nil, nil, noStart{err}
 	}
+	var fault error = unlisted{strings.TrimSpace(r.Stderr)}
+	if !inCode.MatchString(r.Stderr) {
+		fault = errors.New(fault.Error())
+	}
+	asked := r.Exit != 0 && slices.ContainsFunc(below(x.Files, sio.ScriptsDir, maxDepth), func(p string) bool { return path.Ext(p) == ".go" })
+	if asked { // the fault can be of a one-off script: go has no word that leaves out a folder
+		if r, err = x.Programs.Run("go", inModule(m, goListAllArgs()), ""); err != nil {
+			return nil, nil, nil, noStart{err}
+		}
+	}
 	if r.Exit != 0 {
-		return nil, nil, nil, fmt.Errorf("go list: %s", strings.TrimSpace(r.Stderr))
+		return nil, nil, nil, fault
 	}
 	pkgs, err := decodeAll[goPackage](r.Stdout)
 	if err != nil {
 		return nil, nil, nil, fmt.Errorf("go list: %w", err)
+	}
+	if asked && slices.ContainsFunc(pkgs, func(p goPackage) bool {
+		dir, err := x.Files.Rel(p.Dir)
+		return p.Dir != "" && err == nil && !oneOff(dir+"/") && (p.Error != nil || len(p.DepsErrors) > 0)
+	}) {
+		return nil, nil, nil, fault
 	}
 	plain, mains, dirs = map[string]goPackage{}, map[string]goPackage{}, map[string]string{}
 	for _, p := range pkgs {
@@ -190,7 +370,7 @@ func goPackages(x sio.IO, m string) (plain, mains map[string]goPackage, dirs map
 		case isMain:
 			mains[under] = p
 		case !p.Standard:
-			if dir, err := x.Files.Rel(p.Dir); err == nil { // else a package outside the repository (the module cache)
+			if dir, err := x.Files.Rel(p.Dir); err == nil && !oneOff(dir+"/") { // else a package outside the repository (the module cache)
 				plain[p.ImportPath], dirs[p.ImportPath] = p, dir
 			}
 		}
@@ -228,11 +408,11 @@ func goneFiles(x sio.IO, changed []string, dirs map[string]string) map[string]st
 	return out
 }
 
-// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (modules.yaml)
-// run first: a user of the module builds from its suite's result in place of its code (F29: a change that keeps
-// the suite's result leaves the users closed). A suite that does not run in this call holds by its kept results
-// (CK3.2, keptContracts).
-func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
+// goModuleTests is goTests for the module in the folder m. The packages of a module's contract suite (partsOf)
+// run first: a change that keeps the suite's result leaves the users of the module closed (F29.c). A suite that does not
+// run in this call holds by its kept results (CK3.2, keptContracts). mods are all module folders: with a go.work, go list -deps
+// also gives the packages of the other modules that m builds from. They count as built, and their tests run in their own module only.
+func goModuleTests(x sio.IO, s selection, m string, mods []string) (ran, error) {
 	list := goPackages
 	if s.kept != nil {
 		list = func(x sio.IO, m string) (_, _ map[string]goPackage, _ map[string]string, _ error) {
@@ -243,11 +423,11 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	if err != nil {
 		return ran{}, err
 	}
-	every := s.all || slices.ContainsFunc(s.changed, func(c string) bool {
+	every := s.all && len(s.ask.Names) == 0 || slices.ContainsFunc(s.changed, func(c string) bool {
 		return slices.Contains(moduleFiles(m), c)
 	})
-	modules, err := checks.Modules(x.Files) // for the order of the runs: with no list, all at once
-	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+	modules, err := partsOf(x, s.changed) // for the order of the runs: with none, all at once
+	if err != nil {
 		return ran{}, err
 	}
 	data, gone := testdata(x, s, dirs), goneFiles(x, s.changed, dirs)
@@ -255,31 +435,31 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 	var todo []goPkg
 	built := map[string][]string{} // per package with tests: the files of the repository its test binary builds from
 	known := map[string][]goTest{} // per package with tests: its tests
+	touch := map[string][]string{} // per package: the changed files that it is built from
+	var cs []candidate             // the packages with tests
 	rest := map[string]string{}    // per package with tests: the hash of what its tests can read beside those files
 	leaving := map[string]bool{}   // per package that only a test builds from: whether its code leaves the folder
 	var build []string             // the packages to compile, because no test does
-	for _, ip := range slices.Sorted(maps.Keys(plain)) {
+	order := slices.DeleteFunc(slices.Sorted(maps.Keys(plain)), func(ip string) bool { return moduleOf(mods, dirs[ip]) != m })
+	for _, ip := range order {
 		p := plain[ip]
-		tests, leaves, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
+		tests, leaves, reads, err := goTestNames(x, ip, dirs[ip], slices.Concat(p.TestGoFiles, p.XTestGoFiles))
 		if err != nil {
 			return ran{}, err
 		}
 		deps := goDeps(plain, mains, ip)
 		files := buildFiles(plain, dirs, deps, data[ip])
-		touched := every || slices.ContainsFunc(s.changed, func(c string) bool {
+		for _, c := range s.changed {
 			was, isGone := gone[c]
-			return slices.Contains(files, c) || isGone && (was == dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
-				slices.ContainsFunc(deps, func(d string) bool { return dirs[d] == was }))
-		})
-		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
-			return s.ask.Wants(path.Join(dirs[ip], f) + "::" + buildName)
-		})
-		if len(tests) == 0 {
-			if touched && wanted {
-				build = append(build, ip)
+			if slices.Contains(files, c) || isGone && (was == dirs[ip] || !strings.HasSuffix(c, "_test.go") &&
+				slices.ContainsFunc(deps, func(d string) bool { return dirs[d] == was })) {
+				touch[ip] = append(touch[ip], c)
 			}
+		}
+		if len(tests) == 0 {
 			continue
 		}
+		cs = append(cs, candidate{ip, dirs[ip], deps, tests, touch[ip], reads})
 		built[ip], known[ip], rest[ip] = files, tests, s.loose
 		for _, d := range deps[1:] {
 			if leaves || s.dry {
@@ -299,6 +479,27 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		if leaves {
 			rest[ip] = s.whole
 		}
+	}
+	touches, uses, broke := reasonsOf(x, s, m, every, plain, dirs, cs)
+	if files, folders := filesOf(x, s.ask); broke != nil && s.all && len(files) > 0 { // tests named by their files run without the choice
+		if len(folders) == 0 {
+			broke = nil
+		}
+	} else if broke != nil {
+		return ran{}, broke
+	}
+	for _, ip := range order {
+		p, tests, deps := plain[ip], known[ip], goDeps(plain, mains, ip)
+		wanted := slices.ContainsFunc(append(p.GoFiles, "."), func(f string) bool {
+			id := path.Join(dirs[ip], f) + "::" + buildName
+			return s.ask.Wants(id) && (f != "." && s.exact(id) || every || uses(ip, touch[ip])) // "." is the folder
+		})
+		if len(tests) == 0 {
+			if wanted {
+				build = append(build, ip)
+			}
+			continue
+		}
 		byID := map[string]goTest{}
 		var ids []string
 		for _, t := range tests {
@@ -310,8 +511,8 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 				out.total++
 			}
 		}
-		// The AND of the ask and the touched set, then the suite-only filter of a work run (C6).
-		c := Choose(s.ask, ids, func(string) bool { return touched }, func(id string) string {
+		// The AND of the ask and the touched set (a test named by its id or file counts as touched), then the suite-only filter of a work run (C6).
+		c := Choose(s.ask, ids, func(id string) bool { return every || len(touches[id]) > 0 || s.exact(id) }, func(id string) string {
 			if s.work && byID[id].suiteOnly {
 				return ReasonSuiteOnly
 			}
@@ -325,20 +526,45 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		switch {
 		case len(g.tests) > 0:
 			todo = append(todo, g)
-		case wanted && len(s.ask.Names) > 0: // its code is named, and no test of it
+		case wanted && (len(s.ask.Names) > 0 || uses(ip, touch[ip])): // its code is named or changed, and no test of it
 			build = append(build, ip)
 		}
 	}
-	kept := func(ip, id, inputs string) bool { // a pass is kept; for every test, it holds for the rest of the tree too
+	// A pass is kept. For every test, and for one that reads a changed file which it is not built from, it holds only with the same
+	// rest of the tree: the inputs do not know that file.
+	kept := func(ip, id, inputs string) bool {
 		r := Result{ID: id, Result: "pass", Inputs: inputs}
-		if s.all {
+		beside := slices.ContainsFunc(touches[id], func(c reason) bool { return !slices.Contains(built[ip], c.file) })
+		if s.all && (len(s.ask.Names) == 0 || s.exact(id)) || beside {
 			r.Rest = rest[ip]
 		}
 		return s.passed[r]
 	}
-	suiteOK := map[string]bool{} // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
-	if err := keptContracts(x, s, m, modules, todo, known, dirs, built, suiteOK, kept); err != nil {
+	skipsItself := map[string]bool{} // the tests that skipped themselves, as a test of the real system does without SE_REAL
+	partly := map[string]bool{}      // the tests with a case that skipped itself
+	suiteOK := map[string]bool{}     // module name -> its suite passes for its inputs now, in this call or kept (absent: not known)
+	if err := keptContracts(x, s, m, modules, todo, known, built, suiteOK, kept); err != nil {
 		return ran{}, err
+	}
+	// closed says whether each change that touches the test lies in another module whose contract did not change, uses what
+	// changed and passes (F29.c): then the change does not reach the test, whether it has a pass or not.
+	closed := func(ip, id string) bool {
+		own, _ := partOf(modules, dirs[ip]+"/")
+		return !every && !s.reuse && !s.exact(id) && len(touches[id]) > 0 && !slices.ContainsFunc(touches[id], func(c reason) bool {
+			md, ok := partOf(modules, c.file)
+			return !ok || md.name == own.name || !suiteOK[md.name] || strings.HasPrefix(c.file, dirs[ip]+"/") ||
+				slices.ContainsFunc(md.contract, func(f string) bool { return slices.Contains(s.changed, f) }) ||
+				slices.ContainsFunc(cs, func(k candidate) bool { // so did what it expects
+					return slices.ContainsFunc(k.tests, func(t goTest) bool {
+						return slices.Contains(md.suites, t.file) && slices.ContainsFunc(touches[t.id()], func(r reason) bool { return expects(r.file) })
+					})
+				}) ||
+				!slices.ContainsFunc(cs, func(k candidate) bool {
+					return slices.ContainsFunc(k.tests, func(t goTest) bool {
+						return slices.Contains(md.suites, t.file) && slices.Contains(touches[t.id()], c) && !skipsItself[t.id()] && !partly[t.id()]
+					})
+				})
+		})
 	}
 	for len(todo) > 0 {
 		group := slices.Clone(goReady(todo, modules, dirs)) // DeleteFunc below clears what it removes
@@ -348,7 +574,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		var sel []goTest
 		inputs := map[string]string{}
 		for _, g := range group {
-			sum, contract, err := goInputs(x, m, dirs[g.ip], built[g.ip], modules, suiteOK)
+			sum, err := goInputs(x, m, built[g.ip])
 			if err != nil {
 				return ran{}, err
 			}
@@ -356,18 +582,18 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 			for _, t := range g.tests {
 				pass := Result{ID: t.id(), Result: "pass", Inputs: sum, Rest: rest[g.ip]}
 				holds := kept(g.ip, pass.ID, sum)
-				if holds && contract && !slices.Contains(build, g.ip) {
-					build = append(build, g.ip) // the suite stands for what the module does, not for its names and types
-				}
 				switch {
+				case !holds && !slices.Contains(s.red, pass.ID) && closed(g.ip, pass.ID): // the ripple stops at a passing contract (F29.c), but a failure counts
+					out.left[pass.ID] = ReasonContract
+					if !slices.Contains(build, g.ip) {
+						build = append(build, g.ip) // the contract stands for what the module does, not for its names and types
+					}
 				case !holds:
 					sel = append(sel, t)
 				case s.reuse:
 					out.tests, out.reused = append(out.tests, pass), out.reused+1
-				case !s.fresh:
+				case !s.fresh || s.rerun && s.exact(pass.ID):
 					sel = append(sel, t)
-				case contract: // the ripple stops at a passing contract (DEC-8g, CK3.1 S8)
-					out.left[pass.ID] = ReasonContract
 				default:
 					out.left[pass.ID] = ReasonPassed
 				}
@@ -387,7 +613,7 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		}
 		report.explain(sel)
 		for ip, before := range inputs {
-			if now, _, err := goInputs(x, m, dirs[ip], built[ip], modules, suiteOK); !s.dry && (err != nil || now != before) {
+			if now, err := goInputs(x, m, built[ip]); !s.dry && (err != nil || now != before) {
 				inputs[ip] = ""
 			}
 		}
@@ -397,27 +623,43 @@ func goModuleTests(x sio.IO, s selection, m string) (ran, error) {
 		for _, t := range sel {
 			res, text := report.of(t)
 			switch {
+			case res == "skip" && report.result[t.key()] == "skip" && inputs[t.pkg] != "":
+				skipsItself[t.id()] = true
 			case res == "skip" && report.result[t.key()] == "":
 				out.skipped[t.id()] = "go gave no result for it"
 			case res == "pass" && inputs[t.pkg] == "":
 				res, out.skipped[t.id()] = "skip", "a file it builds from or reads changed while it ran"
 			}
-			out.tests = append(out.tests, Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]})
+			r := Result{ID: t.id(), Result: res, Inputs: inputs[t.pkg], Rest: rest[t.pkg], line: t.line, out: slashed(text), took: report.took[t.key()]}
 			for id, why := range report.skipped {
 				if rest, ok := strings.CutPrefix(id, t.key()); ok && (rest == "" || rest[0] == '/') {
+					partly[t.id()] = true
 					out.skipped[t.id()+rest] = why
+					if strings.HasPrefix(why, notMeasured) {
+						r.Rest = "" // the pass counts for a change, and never for a run of every test: a release measures
+					}
 				}
 			}
+			out.tests = append(out.tests, r)
 		}
 		for _, md := range modules {
-			if slices.ContainsFunc(group, func(g goPkg) bool { return g.runs(md.Suite) }) {
-				suiteOK[md.Name] = !slices.ContainsFunc(out.tests, func(r Result) bool {
-					return strings.HasPrefix(r.ID, md.Suite+"::") && r.Result != "pass"
-				})
+			if slices.ContainsFunc(group, func(g goPkg) bool { return g.runs(md.suites...) }) {
+				passed := 0 // in this run, or before on the same files
+				suiteOK[md.name] = md.holds(known, func(_ string, t goTest) bool {
+					i := slices.IndexFunc(out.tests, func(r Result) bool { return r.ID == t.id() })
+					if i < 0 && (out.left[t.id()] == ReasonPassed || out.left[t.id()] == ReasonContract) || i >= 0 && out.tests[i].Result == "pass" {
+						if !partly[t.id()] { // the case that uses the change can be the one that did not run
+							passed++
+						}
+						return true
+					}
+					return i >= 0 && md.manifest && skipsItself[t.id()] ||
+						out.left[t.id()] == ReasonNotTouched && !slices.Contains(s.red, t.id()) // the change leaves its result as it was
+				}) && passed > 0
 			}
 		}
 	}
-	return out, goBuild(x, s, m, build, plain, dirs, &out)
+	return out, cmp.Or(goBuild(x, s, m, build, plain, dirs, &out), broke)
 }
 
 // goBuild compiles the packages, which no test of this call compiles, and adds to out the folder of each one that
@@ -491,20 +733,26 @@ func firstLine(s string) string {
 }
 
 // goReady gives the packages of todo whose test binaries build from no package of another module whose suite is
-// still to run: a user runs after the suites it builds from (F29). With none ready (a loop), all of todo.
-func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []goPkg {
+// still to run: a user runs after the suites it builds from (F29). With none ready (a loop), the packages with a suite,
+// so that their results can still close the users.
+func goReady(todo []goPkg, modules []part, dirs map[string]string) []goPkg {
 	var out []goPkg
 	for _, g := range todo {
-		own, _ := checks.ModuleOf(modules, dirs[g.ip]+"/")
+		own, _ := partOf(modules, dirs[g.ip]+"/")
 		if !slices.ContainsFunc(g.deps[1:], func(d string) bool {
-			md, ok := checks.ModuleOf(modules, dirs[d]+"/")
-			return ok && md.Name != own.Name && slices.ContainsFunc(todo, func(g goPkg) bool { return g.runs(md.Suite) })
+			md, ok := partOf(modules, dirs[d]+"/")
+			return ok && md.name != own.name && slices.ContainsFunc(todo, func(g goPkg) bool { return g.runs(md.suites...) })
 		}) {
 			out = append(out, g)
 		}
 	}
-	if len(out) == 0 {
-		return todo
+	if len(out) > 0 {
+		return out
+	}
+	for _, g := range todo {
+		if slices.ContainsFunc(modules, func(md part) bool { return g.runs(md.suites...) }) {
+			out = append(out, g)
+		}
 	}
 	return out
 }
@@ -513,8 +761,11 @@ func goReady(todo []goPkg, modules []checks.Module, dirs map[string]string) []go
 // network, so with it no test runs sealed.
 const RealVar = "SE_REAL"
 
+// paidVar lets a test start the real agent, beside RealVar (internal/testkit/real). Without it a stand-in answers.
+const paidVar = "SE_PAID"
+
 // realLimit is the time limit of go for one package in such a run. These tests start git, the hub and a browser, so on a
-// slow machine they need more than the 10 minutes of go. The job "real" of check.yml reads it here.
+// slow machine they need more than the 10 minutes of go. The job "real" of battery.yml reads it here.
 const realLimit = "30m"
 
 // maxPattern is the length of the -run pattern after which the next package gets a `go test` of its own: Windows
@@ -524,14 +775,14 @@ const maxPattern = 8000
 // goRun runs the tests with `go test -json` in the module folder m and gives its report. The suites of the I/O
 // modules reach git and the network; every other test runs sealed (C9). Each test runs once: SE runs none
 // again to find a flaky one: the kept results show it (markFlaky). In s.dry nothing runs: each test is "pending".
-func goRun(x sio.IO, s selection, m string, tests []goTest, modules []checks.Module) (goReport, error) {
+func goRun(x sio.IO, s selection, m string, tests []goTest, modules []part) (goReport, error) {
 	out := newGoReport()
 	var reach, sealed []goTest
 	for _, t := range tests {
 		switch {
 		case s.dry:
 			out.result[t.key()] = "pending"
-		case x.Env[RealVar] == "1" || slices.ContainsFunc(modules, func(md checks.Module) bool { return md.IO && md.Suite == t.file }):
+		case x.Env[RealVar] == "1" || slices.ContainsFunc(modules, func(md part) bool { return md.io && slices.Contains(md.suites, t.file) }):
 			reach = append(reach, t)
 		default:
 			sealed = append(sealed, t)
@@ -586,19 +837,22 @@ var leavesFolder = regexp.MustCompile("[\"`/\\\\]\\.\\.\\.?[\"`/\\\\]|\\b(Getwd|
 // *testing.T)`, `func FuzzXxx(f *testing.F)` with its seeds, and an Example with an output. A name is the prefix, or
 // the prefix and a name that does not start with a lower-case letter (the `go test` rule). A file with the line
 // `se: suite-only` holds suite-only tests (C6). leaves says whether a file reads outside the folder (leavesFolder).
-func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leaves bool, err error) {
-	fset := token.NewFileSet()
+func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leaves bool, reads map[string][]string, err error) {
+	fset, reads := token.NewFileSet(), map[string][]string{}
 	for _, f := range files {
 		p := path.Join(dir, f)
 		b, err := x.Files.Read(p)
 		if err != nil {
-			return nil, false, err
+			return nil, false, nil, err
 		}
 		file, err := parser.ParseFile(fset, p, b, parser.SkipObjectResolution|parser.ParseComments)
 		if err != nil {
-			return nil, false, err
+			return nil, false, nil, unlisted{err.Error()}
 		}
 		leaves = leaves || leavesFolder.Match(b)
+		if ps := readsOf(p, b); len(ps) > 0 {
+			reads[p] = ps
+		}
 		only := suiteOnly.Match(b)
 		add := func(name string, at token.Pos) {
 			out = append(out, goTest{pkg, name, p, fset.Position(at).Line, only})
@@ -626,7 +880,7 @@ func goTestNames(x sio.IO, pkg, dir string, files []string) (out []goTest, leave
 		}
 	}
 	slices.SortFunc(out, func(a, b goTest) int { return strings.Compare(a.name, b.name) })
-	return out, leaves, nil
+	return out, leaves, reads, nil
 }
 
 // takesM says whether the function takes a *testing.M: the TestMain of its package, no test.
@@ -642,26 +896,19 @@ func takesM(fn *ast.FuncDecl) bool {
 // suiteOnly is the line that marks a test file suite-only (C6).
 var suiteOnly = regexp.MustCompile(`(?m)^\s*(//|#)\s*se: suite-only\s*$`)
 
-// goInputs is the hash of the files built, which the test binary of the package in the folder dir builds from: the
-// Go files of the module's packages it builds from, the test files and testdata of the package under test, the
-// files they embed, and the moduleFiles of the module in the folder m. A package of another module of
-// modules.yaml whose suite passed counts as that suite's file (F29, DEC-8g): contract says whether one did.
-func goInputs(x sio.IO, m, dir string, built []string, modules []checks.Module, suiteOK map[string]bool) (
-	sum string, contract bool, err error) {
-	files := moduleFiles(m)
-	own, _ := checks.ModuleOf(modules, dir+"/")
-	for _, f := range built {
-		if md, ok := checks.ModuleOf(modules, f); ok && md.Name != own.Name && suiteOK[md.Name] && !strings.HasPrefix(f, dir+"/") {
-			f, contract = md.Suite, true
-		}
-		files = append(files, f)
-	}
-	slices.Sort(files)
-	sum, err = filesHash(x.Files, slices.Compact(files))
+// goInputs is the hash of the files built, which the test binary of a package builds from: the Go files of the module's
+// packages it builds from, the test files and testdata of the package under test, the files they embed, and the
+// moduleFiles of the module in the folder m. A contract changes nothing here: a result is one of the code (F29.c).
+func goInputs(x sio.IO, m string, built []string) (string, error) {
+	files := slices.Sorted(slices.Values(slices.Concat(moduleFiles(m), built)))
+	sum, err := filesHash(x.Files, slices.Compact(files))
 	if v := x.Env[RealVar]; v != "" { // a pass without the real modules is no pass with them
 		sum = hash([]byte(sum + " " + RealVar + "=" + v))
+		if v := x.Env[paidVar]; v != "" { // nor is one with the stand-in a pass with the real agent
+			sum = hash([]byte(sum + " " + paidVar + "=" + v))
+		}
 	}
-	return sum, contract, err
+	return sum, err
 }
 
 // buildFiles gives the files of the repository the test binary of deps[0] builds from or reads: the sources and
@@ -695,7 +942,7 @@ func treeHashes(x sio.IO) (loose, whole string) {
 		}
 	}
 	for _, p := range slices.Compact(slices.Sorted(slices.Values(slices.Concat(committed, changed)))) {
-		if strings.HasPrefix(p, ".se/") {
+		if strings.HasPrefix(p, ".se/") || oneOff(p) {
 			continue
 		}
 		data, err := x.Files.Read(p)
@@ -913,37 +1160,28 @@ func decodeAll[T any](s string) ([]T, error) {
 	}
 }
 
-// The contract shortcut (F29, DEC-8g, CK3.1 S8, CK3.2): a user of a module of modules.yaml builds from the module's
-// contract suite in place of its code while the suite holds. Then a change to the module that keeps the suite's
-// result leaves its users closed.
-
 // keptContracts sets held for each module whose suite does not run in this call (no package of todo holds it) and
-// holds by its kept results (C2): each test of the suite has a kept pass for its inputs now (C5). A suite's inputs
-// can go through the contract of another module, so the rule repeats until nothing changes. The suite is never
+// holds by its kept results (CK3.2 C2): each test of the suite has a kept pass for its code now (C5). The suite is never
 // added to the ask (C3).
-func keptContracts(x sio.IO, s selection, m string, modules []checks.Module, todo []goPkg,
-	tests map[string][]goTest, dirs map[string]string, files map[string][]string, held map[string]bool,
-	kept func(ip, id, inputs string) bool) error {
-	for changed := len(s.passed) > 0; changed; {
-		changed = false
-		for _, md := range modules {
-			if held[md.Name] || md.Suite == "" || slices.ContainsFunc(todo, func(g goPkg) bool { return g.runs(md.Suite) }) {
-				continue
+func keptContracts(x sio.IO, s selection, m string, modules []part, todo []goPkg, tests map[string][]goTest,
+	files map[string][]string, held map[string]bool, kept func(ip, id, inputs string) bool) error {
+	if len(s.passed) == 0 {
+		return nil
+	}
+	sums := map[string]string{}
+	for _, md := range modules {
+		if slices.ContainsFunc(todo, func(g goPkg) bool { return g.runs(md.suites...) }) {
+			continue
+		}
+		var no error
+		held[md.name] = md.holds(tests, func(ip string, t goTest) bool {
+			if sums[ip] == "" && no == nil {
+				sums[ip], no = goInputs(x, m, files[ip])
 			}
-			for ip, ts := range tests { // the package of the module's suite file
-				suite := slices.DeleteFunc(slices.Clone(ts), func(t goTest) bool { return t.file != md.Suite })
-				if dirs[ip] != path.Dir(md.Suite) || len(suite) == 0 {
-					continue
-				}
-				sum, _, err := goInputs(x, m, dirs[ip], files[ip], modules, held)
-				if err != nil {
-					return err
-				}
-				if !slices.ContainsFunc(suite, func(t goTest) bool { return !kept(ip, t.id(), sum) }) {
-					held[md.Name], changed = true, true
-				}
-				break
-			}
+			return no == nil && kept(ip, t.id(), sums[ip])
+		})
+		if no != nil {
+			return no
 		}
 	}
 	return nil

@@ -9,7 +9,7 @@ import (
 	"se/internal/api"
 	sio "se/internal/io"
 	"se/internal/io/files"
-	"se/internal/process"
+	"se/internal/msg"
 	"se/internal/resolve"
 )
 
@@ -19,7 +19,7 @@ const projectSteps = `package model
 uses: {
 	plan: #Step & {name: "Plan", owns: ["plan.md"], template: "plan", renamed_from: ["p"]}
 	build: #Step & {name: "Build", inputs: ["plan"], owns: ["src/"], repeatable: true}
-	ship: #Step & {kind: "gate", name: "Ship", inputs: ["build"], owns: ["release.md"]}
+	ship: #Step & {kind: "gate", name: "Ship", inputs: ["build"], owns: ["release.md"], holds: [{in: "release.md", verdict: true}]}
 }
 `
 
@@ -35,7 +35,8 @@ func TestProjectProcessCUE(t *testing.T) {
 	want := []Step{
 		{ID: "plan", Name: "Plan", Inputs: []string{}, Owns: []string{"plan.md"}, RenamedFrom: []string{"p"}, Template: "plan"},
 		{ID: "build", Name: "Build", Inputs: []string{"plan"}, Owns: []string{"src/"}, Repeatable: true, RenamedFrom: []string{}},
-		{ID: "ship", Name: "Ship", Inputs: []string{"build"}, Owns: []string{"release.md"}, Gate: true, RenamedFrom: []string{}},
+		{ID: "ship", Name: "Ship", Inputs: []string{"build"}, Owns: []string{"release.md"}, Gate: true, RenamedFrom: []string{},
+			Holds: []msg.Hold{{In: "release.md", Verdict: true}}},
 	}
 	for i := range got {
 		// WQ1.1 W3: a step of a CUE process carries the hash of its definition.
@@ -68,7 +69,7 @@ func TestProjectProcessCUE(t *testing.T) {
 	old := files.NewFake(files.Rules{Owners: files.Owners(resolve.BuiltinTable().Owners), Local: resolve.BuiltinTable().Local})
 	_ = old.Seed("process/model.toml", []byte("format = \"process/1\"\n[[step]]\nid = \"x\"\n"))
 	got, err = Model(old, nil)
-	inst, _ := installedModel(process.Small)
+	inst, _ := installedModel(files.NewFake(files.Rules{}), nil)
 	if err != nil || !reflect.DeepEqual(got, inst) {
 		t.Errorf("model.toml alone: %+v %v", got, err)
 	}

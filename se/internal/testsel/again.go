@@ -1,6 +1,7 @@
 package testsel
 
 import (
+	"bytes"
 	"path"
 	"slices"
 	"strings"
@@ -10,15 +11,17 @@ import (
 	sio "se/internal/io"
 )
 
-// openIDs gives the ids of the tests with an open finding that waits for a pass.
-func openIDs(open []checks.Finding) []string {
-	var out []string
+// openIDs gives the ids of the tests with an open finding that waits for a pass, and red those of them that failed.
+func openIDs(open []checks.Finding) (out, red []string) {
 	for _, f := range open {
+		if f.Rule == TestRule {
+			red = append(red, idOf(f))
+		}
 		if Waits(f.Rule) {
 			out = append(out, idOf(f))
 		}
 	}
-	return out
+	return out, red
 }
 
 // idOf gives the id of the test, or of the build, that a finding of the tests is about: the reverse of findings.
@@ -32,7 +35,8 @@ func idOf(f api.Finding) string {
 
 // again runs by its name each test of s.open in the language that the run left out: its finding names se test as the
 // remedy, also when nothing changed since HEAD. A test with a kept pass or a passing contract needs no run, and a work
-// run has no suite-only test.
+// run has no suite-only test. A test that failed (s.red) is not closed by a contract, so it ran already when the change
+// touches it.
 func (r *ran) again(x sio.IO, s selection, lang string) error {
 	var names []string
 	for _, id := range s.open {
@@ -86,7 +90,7 @@ func settled(reason string) bool {
 }
 
 // KeepFindings reports the run to E6. A close is for a whole file, so an open finding of the file that this run says
-// nothing of is reported again.
+// nothing of is reported again. A measurement that did not run stays open until its test ran and measured.
 func KeepFindings(x sio.IO, o Outcome) error {
 	open, err := checks.Open(x)
 	if err != nil {
@@ -105,6 +109,17 @@ func KeepFindings(x sio.IO, o Outcome) error {
 		file, _, _ := strings.Cut(id, "::")
 		met[file] = true
 	}
+	missing := unmeasured(o.skipped)
+	waits := func(f api.Finding) bool { // whether a finding chk-042 stays; a new one takes the place of a missing measurement
+		id := measuredBy(f)
+		if id == "" {
+			return true
+		}
+		_, name, _ := strings.Cut(id, "::")
+		b, err := x.Files.Read(f.Path)
+		there := err == nil && bytes.Contains(b, []byte("func "+name+"(")) // the run can say nothing of a test that it did not ask for
+		return there && result[id] != "pass" && missing[id] == ""
+	}
 	stays := func(f api.Finding) bool {
 		id := idOf(f)
 		if strings.HasSuffix(id, "::"+buildName) && slices.Contains(o.built, path.Dir(f.Path)) {
@@ -113,7 +128,9 @@ func KeepFindings(x sio.IO, o Outcome) error {
 		if r := result[id]; r != "" {
 			return r == "skip" || r == "stopped"
 		}
-		if why := o.Left[id]; why != "" {
+		if why := o.Left[id]; why == ReasonContract { // it waits for no pass, and a contract repairs no failure
+			return f.Rule == TestRule
+		} else if why != "" {
 			return !settled(why)
 		}
 		_, err := x.Files.Read(f.Path)
@@ -121,7 +138,15 @@ func KeepFindings(x sio.IO, o Outcome) error {
 	}
 	var closed, kept []api.Finding
 	for _, f := range open.Findings {
-		if !Judged(f.Rule) {
+		switch {
+		case f.Rule == NotRunRule:
+			if waits(f) {
+				kept = append(kept, f)
+			} else {
+				closed = append(closed, api.Closed(f.Rule, f.Path))
+			}
+			continue
+		case !Judged(f.Rule):
 			continue
 		}
 		if stays(f) {
@@ -130,5 +155,5 @@ func KeepFindings(x sio.IO, o Outcome) error {
 			closed = append(closed, api.Closed(f.Rule, f.Path))
 		}
 	}
-	return checks.Apply(x, slices.Concat(closed, leveled(x, findings(o.Tests)), kept))
+	return checks.Apply(x, slices.Concat(closed, leveled(x, findings(o.Tests)), measuring(o.Tests, o.skipped), kept))
 }

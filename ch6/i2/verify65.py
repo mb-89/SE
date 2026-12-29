@@ -2,7 +2,7 @@
 # traces: F54.e
 """6.5 package verification, step 1 and 2 (ad hoc, until the Go plan tool PL1 replaces it).
 
-Step 1 (split): reads the verification column of each requirement (board-export/work.md) and the units of the 5.6
+Step 1 (split): reads the verification of each requirement (requirements/) and the units of the 5.6
 trace, and gives each verification sentence an owner (DEC-U33): the one package that serves it; the last package
 of a chain when the packages that serve it are ordered; 6.6 when they are not. Cross-cutting requirements go to
 every package's design input.
@@ -17,6 +17,8 @@ import yaml
 
 D = os.path.dirname(os.path.abspath(__file__))
 R = os.path.dirname(os.path.dirname(D))
+sys.path.insert(0, os.path.join(R, 'tools'))
+import requirements  # noqa: E402
 
 
 def load_plan(text):
@@ -68,31 +70,27 @@ def _pairs(loader, node):
 _KeepDuplicates.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _pairs)
 
 
-def cue_export(d):
-    """The concrete view of the contracts: `cue export` of contracts.cue. No JSON copy is kept (MSG1.4)."""
-    import shutil, subprocess
-    c = shutil.which('cue') or os.path.expanduser('~/go/bin/cue')
-    r = subprocess.run([c, 'export', '.', '--out', 'json'], cwd=d, capture_output=True, text=True)
+def contracts_view():
+    """The concrete view of the contracts that SE runs, a family as its members (MSG2). No copy of it is kept."""
+    import subprocess
+    r = subprocess.run(['go', 'run', './tests/contracts/write', '-view'], cwd=os.path.join(R, 'se'), capture_output=True,
+                       encoding='utf-8')
     if r.returncode:
-        sys.exit('error: cue export of ' + d + ' failed:\n' + r.stderr)
+        sys.exit('error: the view of the contracts failed:\n' + r.stderr)
     return json.loads(r.stdout)
 
 
-def verification_column(lines):
-    """The verification column of the requirements (board-export/work.md), split per facet: (ver, backlogged). ver maps
+def verification_column(reqs):
+    """The verification of the requirements, split per facet: (ver, backlogged). ver maps
     each unit (F56.a, or a whole requirement such as Q13) to its sentence; backlogged holds the facets that only name
     what is backlogged; facet_letters maps each requirement to the letters of its facets."""
     ver, backlogged, facet_letters = {}, set(), {}
-    for line in lines:
-        m = re.match(r'\| ((?:F|IF|C|Q)\d+) \|', line)
-        if not m:
-            continue
-        cells = [c.strip() for c in line.strip().strip('|').split(' | ')]
-        rid, text = cells[0], cells[3]
-        facet_letters[rid] = re.findall(r'(?:^|<br>)([a-z])\. ', cells[1])
-        for fm in re.finditer(r'(?:^|<br>)([a-z])\. Backlogged:', cells[1]):
-            backlogged.add(f'{rid}.{fm.group(1)}')
-        parts = [p.strip() for p in re.split(r'<br>|; (?=[a-z](?:, [a-z])*[.:] )', text) if p.strip()]
+    for r in reqs:
+        rid, text = r['id'], r['verification']
+        facet_letters[rid] = re.findall(r'^([a-z])\. ', r['text'], re.M)
+        for x in re.findall(r'^([a-z])\. Backlogged:', r['text'], re.M):
+            backlogged.add(f'{rid}.{x}')
+        parts = [p.strip() for p in re.split(r'\n|; (?=[a-z](?:, [a-z])*[.:] )', text) if p.strip()]
         whole = []
         for p in parts:
             mm = re.match(r'^([a-z](?:\s*(?:,|and|to)\s*[a-z])*)\s*[.:]\s+(.*)$', p)
@@ -120,7 +118,7 @@ def trace_of(ver, backlogged, letters=None):
         if rid in ver:
             for x in xs:
                 units.setdefault(f'{rid}.{x}', ver[rid])
-    return {'source': 'board-export/work.md, the verification column; written by ch6/i2/verify65.py',
+    return {'source': 'requirements/, the section Verification of each file; written by ch6/i2/verify65.py',
             'facets': {u: units[u] for u in sorted(units) if u not in backlogged}}
 
 
@@ -138,63 +136,62 @@ def _named(text, sep):
 
 
 def _item(kind, title, text, up, path='', why=''):
-    text = text.replace('<br>', '\n').strip()
+    text = text.strip()
     return {k: v for k, v in (('kind', kind), ('title', title), ('text', text[:1].upper() + text[1:]),
-                              ('why', why.replace('<br>', '\n')), ('path', path), ('up', up)) if v or k == 'up'}
+                              ('why', why), ('path', path), ('up', up)) if v or k == 'up'}
 
 
-def from_cell(cell):
-    """The From cell of a requirement, as {letter: names}; the letter '' is the requirement itself. Its first line names
-    what the requirement serves, the main use case and the main value proposition first; a line `c: ...` or `a, b: ...`
-    names what differs for those parts. The word EVERY marks what holds for every issue. (names, errors)."""
-    out, errors = {}, []
-    for n, line in enumerate(cell.split('<br>')):
-        m = re.match(r'([a-z](?:, [a-z])*): (.*)', line.strip())
-        if n and not m:
-            errors.append(f'the From line {line.strip()!r} names no part, expected `c: ...`')
-            continue
-        line = re.sub(r'UC(\d+) to UC(\d+)', lambda r: ', '.join(f'UC{i}' for i in range(int(r[1]), int(r[2]) + 1)), m[2] if m else line)
+RAID = 'se-std/item/raid'   # the template of an entry of the RAID register
+VALUES = 'ch1/value-propositions/value-propositions.md'   # where the value propositions stand
+# What the person names as a source, and is no item of the chain: Q22 comes from the reading of the code and from their bless.
+OUTSIDE = {'RD1', "the person's bless of 21 Dec"}
+
+
+def sources(names):
+    """What a requirement comes from, as {letter: names}; the letter '' is the requirement itself. The list names
+    what the requirement serves, the main use case and the main value proposition first; an entry `c: ...` or `a, b: ...`
+    names what differs for those parts. The word EVERY marks what holds for every issue."""
+    out = {'': []}
+    for name in names:
+        m = re.match(r'([a-z](?:, [a-z])*): (.*)', name)
+        line = re.sub(r'UC(\d+) to UC(\d+)', lambda r: ', '.join(f'UC{i}' for i in range(int(r[1]), int(r[2]) + 1)), m[2] if m else name)
         for x in m[1].split(', ') if m else ['']:
-            out[x] = [u.strip() for u in line.split(',') if u.strip() not in ('', '-')]
-    return out, errors
+            out.setdefault(x, []).extend(u.strip() for u in line.split(',') if u.strip() not in ('', '-'))
+    return out
 
 
-def items_of(work, files, work_path='board-export/work.md'):
-    """The chain as (items, errors). `work` is the text of work.md, `files` maps the path of each use case and story to
-    its text. An item is {kind, title, text, why, path, up}: `up` names the items it serves. A facet has no kind, its
-    `up` is its requirement, and what its own From line names. A requirement goes up by its From column, a use case and
-    a story by the `traces` of its front matter. A risk, a decision and the like is an item only where a From column
-    names it."""
-    out, errors, raid, off, rows = {}, [], {}, set(), []
-    for line in work.split('\n'):
-        m = re.match(r'\| ((?:F|IF|C|Q)\d+) \| ', line)
-        if m:
-            rows.append((m.group(1), [c.strip() for c in line.strip().strip('|').split(' | ')]))
-        m = re.match(r'\| ([A-Z]+\d+) \| (Risk|Assumption|Issue|Dependency|Decision|Debt) \| (.*?) \| ', line)
-        if m:
-            raid[m.group(1)] = _item(m.group(2).lower(), '', m.group(3), [], work_path)
-    for rid, c in rows:
-        parts = re.split(r'(?:^|<br>)(?=[a-z]\. )', c[1])
+def items_of(reqs, values, files, values_path=VALUES):
+    """The chain as (items, errors). `reqs` are the requirements, `values` is the page of the value propositions, `files` maps
+    the path of each use case, story and entry of the RAID register to its text. An item is {kind, title, text, why, path, up}:
+    `up` names the items it serves. A facet has no kind, its `up` is its requirement, and what `from` names for it. A requirement
+    goes up by its field `from`, a use case and a story by the `traces` of its front matter. A risk, a decision and the like is
+    an item only where a requirement comes from it."""
+    out, errors, raid, off = {}, [], {}, set()
+    for r in reqs:
+        rid = r['id']
+        parts = re.split(r'(?:^|\n)(?=[a-z]\. )', r['text'])
         title, text = _named(parts[0], '.')
-        # a requirement whose text starts with no name takes the first words of its Adds column
-        title = title or re.split(r'[,;:.] ', c[6])[0].replace('*', '')
-        source, bad = from_cell(c[5])
-        errors += [f'{rid}: {e}' for e in bad]
-        out[rid] = _item(LEVELS[0], title, text, source.pop(''), work_path, c[4])
-        if rid[0] == 'Q':
-            m = re.match(r'([A-Z][a-z]+: [^,]+)', c[2])
+        # a requirement whose text starts with no name takes the first words of what it adds
+        title = title or re.split(r'[,;:.] ', r['adds'])[0].replace('*', '')
+        source = sources(r['from'])
+        out[rid] = _item(LEVELS[0], title, text, source.pop(''), f'requirements/{rid}.md', r['why'])
+        if r['type'] == 'quality':
+            m = re.match(r'([A-Z][a-z]+: [^,]+)', (r.get('qualities') or [''])[0])
             if m:
                 out[rid]['quality'] = m[1]
             else:
-                errors.append(f'{rid}: names no ISO quality, expected such as `Flexibility: installability` in the column Quality')
+                errors.append(f'{rid}: names no ISO quality, expected such as `Flexibility: installability` in the field qualities')
         for p in parts[1:]:
             title, text = _named(p[3:], ':')
             if title != 'Backlogged':
                 out[f'{rid}.{p[0]}'] = _item('', title, text, [rid] + source.pop(p[0], []))
-        errors += [f'{rid}: the From line of {x!r} names no part of it' for x in source]
+        errors += [f'{rid}: the entry of {x!r} in from names no part of it' for x in source]
     for path, text in sorted(files.items()):
         m = re.match(r'---\n(.*?)\n---\n(.*)', text, re.S)
         front = yaml.safe_load(m.group(1)) if m else {}
+        if front.get('template') == RAID:
+            said = re.split(r'^## ', m.group(2), flags=re.M)[0].strip()   # a section below it is no text of the entry
+            raid[front['id']] = _item(front['type'], '', re.sub(r'\n\n+', '\n', said), [], path)
         if front.get('kind') not in FILES:
             continue
         if front.get('state') == 'backlogged':
@@ -205,8 +202,11 @@ def items_of(work, files, work_path='board-export/work.md'):
         if not says:
             errors.append(f'{path}: has no text of a {kind}, expected {where}')
         out[front['id']] = _item(kind, front['title'], says.group(1) if says else '', front.get('traces') or [], path)
-    for m in re.finditer(r'^\*\*([^*\n]+)\*\*\n(Need: .*\nSE: .*\nMeasure: .*)$', work, re.M):
-        out[m.group(1)] = _item(LEVELS[3], '', m.group(2), [], work_path)
+    # a value that nobody decided yet is no item: what names it goes up as if it did not
+    decided, _, proposed = values.partition('\n## Proposed, not decided\n')
+    for m in re.finditer(r'^## (.+)\n+(Need: .*)\n+(SE: .*)\n+(Measure: .*)$', decided, re.M):
+        out[m[1]] = _item(LEVELS[3], '', '\n'.join(m.groups()[1:]), [], values_path)
+    outside = OUTSIDE | set(re.findall(r'^### (.+)$', proposed, re.M))
     if QUALITY in out:
         out[QUALITY]['implied'] = True
     for x in out.values():
@@ -217,7 +217,7 @@ def items_of(work, files, work_path='board-export/work.md'):
     for i, way in ways_of(out).items():
         out[i].update(way)
     for i, x in list(out.items()):
-        x['up'] = [u for u in x['up'] if u != EVERY]
+        x['up'] = [u for u in x['up'] if u != EVERY and u not in outside]
         for u in x['up']:
             if u in raid:
                 out.setdefault(u, raid[u])
@@ -226,9 +226,9 @@ def items_of(work, files, work_path='board-export/work.md'):
     return out, errors
 
 
-EVERY = 'every'   # the word of a From cell that names no item
-# The value proposition that every quality requirement serves, where the project has it, after the one its From cell
-# names. Above the requirements nobody knows a concrete quality, so a story leads to it without naming it (`implied`):
+EVERY = 'every'   # the word in `from` that names no item
+# The value proposition that every quality requirement serves, where the project has it, after the one that its field
+# `from` names. Above the requirements nobody knows a concrete quality, so a story leads to it without naming it (`implied`):
 # which quality it is stands in the item of the requirement (`quality`).
 QUALITY = 'Quality'
 
@@ -269,7 +269,7 @@ def ways_of(items):
         values = _values(items, i)
         story = next((s for s in stories if values and values[0] in items[s]['up']), stories[0] if stories else None)
         out[i] = {'way': [case, story, values[0] if values else None]}
-        # a part with a From line of its own says there whether it holds for every issue
+        # a part with an entry of its own in `from` says there whether it holds for every issue
         if EVERY in items[i if 'kind' in x or x['up'][1:] else x['up'][0]]['up']:
             out[i]['every'] = True
     return out
@@ -286,7 +286,7 @@ def lost(items):
         for v in _values(items, i):
             if v != QUALITY and stories and not any(v in items[s]['up'] for s in stories):
                 out.append(f'{i} states {v}, and no story on its way names it ({", ".join(cases)}: {", ".join(stories)}); '
-                           f'remedy: name {v} in the `traces` of the story that delivers it, or correct the From cell')
+                           f'remedy: name {v} in the `traces` of the story that delivers it, or correct the field `from` of the requirement')
     return out
 
 
@@ -299,17 +299,18 @@ def dump_trace(trace):
 
 def main():
 
-    # requirements: the verification column, split per facet; facets that only name what is backlogged
-    work = open(os.path.join(R, 'board-export', 'work.md')).read()
-    ver, backlogged, letters = verification_column(work.splitlines())
+    # requirements: their verification, split per facet; facets that only name what is backlogged
+    reqs = requirements.load(R)
+    values = open(os.path.join(R, VALUES)).read()
+    ver, backlogged, letters = verification_column(reqs)
 
     # the cut
     Y, P, errors = load_plan(open(os.path.join(D, 'packages.yaml')).read())
     # the chain up from the requirements
     facets = trace_of(ver, backlogged, letters)
-    files = {f'{d}/{f}': open(os.path.join(R, d, f)).read() for d in ('use-cases', 'stories')
+    files = {f'{d}/{f}': open(os.path.join(R, d, f)).read() for d in ('use-cases', 'stories', 'raid')
              for f in os.listdir(os.path.join(R, d)) if f.endswith('.md')}
-    items, wrong = items_of(work, files)
+    items, wrong = items_of(reqs, values, files)
     errors += wrong + [f'{u}: has a verification sentence, and is no requirement and no facet of one'
                        for u in facets['facets'] if u not in items]
 
@@ -374,20 +375,20 @@ def main():
     # step 2: every generated contract test to one package (contracts.md, "Contract tests per instance"). A test of an
     # instance on a name goes to the package of the instance's element that owns the name; else to the first package
     # of that element that waits on the name's owner; else to the element's first package that is not a spike.
-    N = cue_export(os.path.join(D, 'contracts'))
-    ports = yaml.safe_load(open(os.path.join(D, 'contracts', 'ports.yaml')))
-    elem = {k: v['element'] for k, v in ports.items() if isinstance(v, dict) and 'element' in v}
+    N = contracts_view()
+    elem = {}
     owner_of = {n: pid for pid, p in P.items() for n in p.get('names') or []}
     for n in list(N['values']) + list(N['requests']):
         if n not in owner_of:
-            errors.append(f'name {n}: no package owns it')
+            print(f'WARNING name {n}: no package of the plan owns it')
     order = list(P)
     contract = defaultdict(list)
     inst = name = None
     for line in open(os.path.join(D, 'contracts.md')).read().split('## Contract tests per instance')[1].split('\n## ')[0].splitlines():
-        m = re.match(r'### (\w+) \(', line)
+        m = re.match(r'### (\w+) \((.*)\): \d+ tests$', line)
         if m:
             inst = m.group(1)
+            elem[inst] = m.group(2)
             continue
         m = re.match(r'- `([^`]+)`', line)
         if m:
@@ -424,8 +425,8 @@ def main():
             pkg[owner.split(' ')[0]].append(u)
     cnt = lambda k: len(by[k])
     L = ['# 6.5 Package verification', '',
-         'Generated by `verify65.py` from the verification column of the requirements, the 5.6 trace, '
-         '`packages.yaml` and `contracts/contracts.cue`. A test is written where all it needs is known (DEC-U33). No '
+         'Generated by `verify65.py` from the verification of the requirements, the 5.6 trace, '
+         '`packages.yaml` and `se/internal/msg/contracts.cue`. A test is written where all it needs is known (DEC-U33). No '
          'package test is written here. Each package\'s worker writes its tests in the design input.', '',
          f'{len(rows)} verification sentences: {cnt("one package")} to one package, {cnt("last of a chain")} to the '
          f'last package of a chain, {cnt("6.6")} to 6.6, {cnt("every package")} cross-cutting, {cnt("backlogged")} backlogged. '

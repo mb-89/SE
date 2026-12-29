@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -39,27 +40,46 @@ type Real struct {
 	// Hurry says that the caller has little time, as a hook of a tool call: r takes what another part knows, and never waits
 	// for the git of another part.
 	Hurry bool
-	alone bool          // a variable that binds git to another repository does not count (Bound)
-	kept  kept          // the kept process of the object reads (kept.go)
-	once  sync.Once     // makes own
-	own   *facts        // what git said of the repository, by facts()
-	late  bool          // git did not tell At in time where the repository is
-	limit time.Duration // the longest that a read may take, in place of limitOf; 0: none
+	alone bool      // a variable that binds git to another repository does not count (Bound)
+	kept  kept      // the kept process of the object reads (kept.go)
+	once  sync.Once // makes own
+	own   *facts    // what git said of the repository, by facts()
+	late  bool      // git did not tell At in time where the repository is
+	hooks struct {  // the hooks that r set (SetHook)
+		sync.Mutex
+		set map[string]hook
+	}
+	limit   time.Duration // the longest that a command may take, in place of limitOf; 0: none
+	silence time.Duration // how long nothing may move between git and a remote, in place of a minute; 0: none
 }
 
 // ErrLate: git did not end in time, and SE ended it.
 var ErrLate = errors.New("git did not end in time, so SE ended it")
 
+// ErrSilent: the remote did not answer in time, and the call was ended. Nobody knows then whether it took a push.
+var ErrSilent = errors.New("the remote does not answer, so SE ended the call")
+
+// ofRemote are the commands that wait for a remote.
+func ofRemote(name string) bool { return name == "push" || name == "fetch" || name == "ls-remote" }
+
+// silent are the settings that make git give up a remote of the web that takes the call and sends nothing. A slow one that still moves goes on.
+func (r *Real) silent() []string {
+	most := cmp.Or(r.silence, time.Minute)
+	return []string{"http.lowSpeedLimit=1", fmt.Sprintf("http.lowSpeedTime=%d", int(most.Seconds()))}
+}
+
 // limitOf gives the longest that git may take for the command name: a git that never ends would hold the callers that wait
 // for the same answer, for as long as the daemon lives. A question that git answers from a few files is quick, also where
-// each start of a program is slow; a compare of the working tree, or a read of the history, can take minutes there. 0: no
-// limit, for a command that writes, or that waits for a remote or a hook.
+// each start of a program is slow; a compare of the working tree, or a read of the history, can take minutes there, and so
+// can a remote. A push has more, for a hook of the project can run its tests in it. 0: no limit, for a command that writes here.
 func (r *Real) limitOf(name string) time.Duration {
 	switch name {
 	case "rev-parse", "config", "cat-file", "symbolic-ref":
 		return cmp.Or(r.limit, 20*time.Second)
-	case "diff", "log", "ls-files", "status", "for-each-ref", "cherry", "merge-base", "merge-tree":
+	case "diff", "log", "ls-files", "status", "for-each-ref", "cherry", "merge-base", "merge-tree", "fetch", "ls-remote":
 		return cmp.Or(r.limit, 10*time.Minute)
+	case "push":
+		return cmp.Or(r.limit, 30*time.Minute)
 	}
 	return 0
 }
@@ -144,6 +164,9 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 	if slices.Contains([]string{"cat-file", "diff", "ls-files", "status", "update-index"}, args[0]) {
 		set = append(set, quiet()...)
 	}
+	if ofRemote(args[0]) {
+		set = append(set, r.silent()...)
+	}
 	for _, s := range set {
 		at = append(at, "-c", s)
 	}
@@ -155,7 +178,11 @@ func (r *Real) command(env, at []string, args ...string) *exec.Cmd {
 			return slices.Contains(Bound(), name)
 		})
 	}
-	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env) // SE knows a refusal by its words
+	// SE knows a refusal by its words, and SE's own Git is no act of the agent whose shell SE runs in (SetHook).
+	c.Env = slices.Concat(here, []string{"LANGUAGE=C"}, r.Env, env)
+	for _, n := range append(sio.Marks(), sio.Spawned) {
+		c.Env = append(c.Env, n+"=")
+	}
 	return c
 }
 
@@ -178,6 +205,12 @@ func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, er
 	if err == nil {
 		late := within(limit, c)
 		if err = c.Wait(); late() {
+			if args[0] == "push" {
+				return "", fmt.Errorf("git push: %w after %s, or a hook of the project takes longer than that", ErrSilent, limit)
+			}
+			if ofRemote(args[0]) {
+				return "", fmt.Errorf("git %s: %w", args[0], ErrSilent)
+			}
 			return "", fmt.Errorf("git %s: %w", args[0], ErrLate)
 		}
 	}
@@ -185,6 +218,9 @@ func (r *Real) gitAt(env, at []string, stdin string, args ...string) (string, er
 		msg := causeFirst(strings.TrimSpace(e.String()))
 		if strings.Contains(msg, "not a git repository") {
 			return "", ErrNoRepo
+		}
+		if ofRemote(args[0]) && strings.Contains(msg, "Operation too slow") { // the words of the library that git calls the web with
+			return "", fmt.Errorf("git %s: %w", args[0], ErrSilent)
 		}
 		if msg == "" {
 			msg = strings.TrimSpace(o.String())
@@ -241,16 +277,25 @@ func Line(err error) string {
 	return ""
 }
 
-// Message joins a message and its trailers, in their order, the way both modules write them.
+var (
+	// breaks are the characters that end a line for a reader of a commit.
+	breaks = regexp.MustCompile(`[\r\n\v\f\x{85}\x{2028}\x{2029}]+`)
+	// ownLine is a line of a text that Git would read as a record of SE.
+	ownLine = regexp.MustCompile(`(?m)^[ \t]*SE-[A-Za-z-]+[ \t]*:`)
+)
+
+// Message joins a message and its trailers, in their order, the way both modules write them. Only the trailers become records
+// of SE. A value is one line, and a line of the message that looks like a record is quoted: else a reason with a line
+// break would write a trailer of its own, such as a yes that nobody gave.
 func Message(message string, trailers sio.Trailers) string {
-	msg := strings.TrimSpace(message)
+	msg := ownLine.ReplaceAllString(strings.TrimSpace(message), "> $0")
 	if len(trailers) == 0 {
 		return msg
 	}
 	var b strings.Builder
 	b.WriteString(msg + "\n")
 	for _, t := range trailers {
-		fmt.Fprintf(&b, "\n%s: %s", t.Key, t.Value)
+		fmt.Fprintf(&b, "\n%s: %s", t.Key, strings.TrimSpace(breaks.ReplaceAllString(t.Value, " ")))
 	}
 	return b.String()
 }
@@ -839,11 +884,29 @@ func (r *Real) DefaultBranch() (string, string, error) {
 	} else {
 		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
-	remote := c.get("branch." + branch + ".remote")
-	if rs := c.remotes(); remote == "" && len(rs) == 1 {
-		remote = rs[0]
+	rs := c.remotes()
+	now := ""
+	if len(rs) > 1 {
+		now, _ = r.Branch() // no branch is checked out: none is followed
 	}
-	return branch, remote, nil
+	return branch, theRemote(rs, c.get("branch."+branch+".remote"), c.get("branch."+now+".remote")), nil
+}
+
+// theRemote gives the remote that counts among names: the first that a branch follows, else the only one, else origin; "" when
+// there is none, or none of several says that it is the one. A branch that follows one here ("." for Git) follows no remote.
+func theRemote(names []string, followed ...string) string {
+	for _, f := range followed {
+		if f != "" && f != "." {
+			return f
+		}
+	}
+	switch {
+	case len(names) == 1:
+		return names[0]
+	case slices.Contains(names, "origin"):
+		return "origin"
+	}
+	return ""
 }
 
 // New: see sio.VersionControl.

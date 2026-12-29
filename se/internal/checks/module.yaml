@@ -16,6 +16,9 @@ parameters:
   - key: release.branch
     schema: 'string | *"release"'
     help: the branch se release merges the default branch into; only the project's value counts, never a chat's
+  - key: landing.branch
+    schema: 'string | *""'
+    help: the branch that work lands in, such as iteration/2, for a project that keeps its default branch as it is for a while; empty means the default branch. Your own branch is checked against it before each push, and the work lands there with se push --into <branch>. A release still takes the default branch. Only the project's value counts, never a chat's; in a project that se-flow manages it does not count
   - key: checks.background
     schema: '"off" | *"on"'
     help: whether SE checks each file by itself as soon as it changes, so the status bar shows the findings (a project setting)
@@ -37,7 +40,7 @@ sentinel:
     expectation: each requirement has an example before a push
     remedy: add the example, or switch the rule off with se cfg set guard.no-example off --project --why
   - name: tests.direct
-    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). The rule holds where se test can run the language in the project now, and always where the project sets step.test.manual to refuse.
+    help: A test run by hand runs every test; se test runs only the tests that the change touches (F29.a). A test run in a shell script that the line runs counts too. The rule holds where se test can run the language in the project now, and always where the project sets guard.tests.direct to block.
     match:
       - {pattern: go test, cause: "go test by hand, a test run outside SE's test tool"}
       - {pattern: pytest, cause: "pytest by hand, a test run outside SE's test tool"}
@@ -54,6 +57,7 @@ sentinel:
     remedy: copy the file into the repository, or leave it where it is
 # The errors and the rules of the module (ER1.7). A number that was used is never given again: the one of an entry that
 # goes stands in gone.
+gone: [45, 46]
 errors:
   - id: chk-001
     name: requirement.example
@@ -214,7 +218,7 @@ errors:
   - id: chk-027
     name: trace.look
     description: What rests on a use case, a requirement or a design fits the text it has now. A finding says that this text changed since the last push, and that the named item, code or test was not changed after it.
-    remedy: change what the finding names; when it fits as it is, a person says se fits <id> --why "<reason>"
+    remedy: change what the finding names; when it fits as it is, say so with se fits <id> --why "<reason>"; a page of drafts begins with a front matter whose state is draft
     level: error
     expects: what rests on a text was looked at after the text changed
     was: trc-002
@@ -318,7 +322,7 @@ errors:
     was: se-006
   - id: chk-042
     name: test.not-run
-    description: A check needed test results, and the tests did not run.
+    description: A check needed test results, and the tests did not run. A test that measures says here what it lacks on this machine. The finding closes when the test ran and measured, and a release waits for it.
     remedy: run se test
     level: warning
     expects: the tests run when a check needs their results
@@ -337,16 +341,6 @@ errors:
     level: warning
     expects: the suite of the OS door passes on this machine
     was: se-009
-  - id: chk-045
-    name: trace.orphan
-    description: Every code file, element and test traces to a requirement or to an element. One that traces to nothing has no reason to exist, or its link is missing.
-    remedy: add the link
-    level: warning
-  - id: chk-046
-    name: trace.unknown
-    description: Every ID in a trace names an item that exists.
-    remedy: correct the ID, or add the item
-    level: error
   - id: chk-047
     name: trace.clipped
     description: A requirement in the backlog is out of the work, and so is all that serves it. The finding names a link into the backlog from work that goes on.
@@ -420,7 +414,7 @@ errors:
     fixed: what the command needs is not there
   - id: chk-059
     name: land.remote.silent
-    description: SE cannot read the project on its remote.
+    description: The remote gives no answer. SE cannot read the project there, or does not know whether it took a push.
     remedy: check your network and your login, then run the command again
     level: error
     fixed: the command stopped here, and nothing after it ran
@@ -432,8 +426,8 @@ errors:
     fixed: the command stopped here, and nothing after it ran
   - id: chk-061
     name: land.remote.moved
-    description: Somebody else pushed in the meantime, so the release was not pushed.
-    remedy: run se release again
+    description: Somebody else pushed in the meantime, so nothing was pushed. What SE tested is not what would stand there then.
+    remedy: run the command again; it merges and tests with what is there now
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-062
@@ -541,7 +535,7 @@ errors:
   - id: chk-079
     name: testsel.stopped
     description: The tests could not run, so nobody knows whether they pass.
-    remedy: make them run as the line says, or name your own test command with se config set tests.command
+    remedy: make them run as the line says, or name your own test command with se cfg set tests.command
     level: error
     fixed: the command stopped here, and nothing after it ran
   - id: chk-080
@@ -662,6 +656,42 @@ errors:
     description: Each row of the list of files in another data language covers a file, so that the list only shrinks.
     remedy: take the row off
     level: error
+  - id: chk-100
+    name: trace.test-not-requirement
+    description: A test names the requirement it verifies, so that you see for each requirement whether it holds. The finding names the test file, and each of its tests without one. A file with no such line at all is told by trace.nothing.
+    remedy: "write above each test the comment line serves: <id>, with the ID of its requirement"
+    level: warning
+    expects: each test names the requirement it verifies
+  - id: chk-101
+    name: test.link
+    description: No test makes a link, symbolic or hard, because Windows gives a normal user no right to make a symbolic one. A finding names the file, the line and the call.
+    remedy: "copy the file, or use a stand-in: a normal user on Windows cannot make a link"
+    level: error
+    expects: no test makes a link
+  - id: chk-102
+    name: retro.tracked
+    description: A retro holds measured times, so it stays out of the repository. SE keeps its retros in .se/retros/, which Git ignores.
+    remedy: take the file out with git rm --cached
+    level: error
+    expects: a retro report and its times stay out of the repository (F57.h)
+  - id: chk-103
+    name: system.untested
+    description: The tests of SE ran on certain systems only. On another one, or another version of one, SE says so once in each project, and work goes on. A release does not wait for it.
+    remedy: go on; report what does not work to the SE maintainers
+    level: warning
+    expects: the release of SE was tested on this system
+  - id: chk-104
+    name: stored.entry
+    description: Every entry of a file that SE keeps for you holds what its template allows, also one that somebody typed by hand. A row that SE cannot read would be lost without a word. A finding names the entry, the line and what to do. The register of risks, docs/raid.md, is such a file.
+    remedy: correct the entry as the finding says, or let se raid write it
+    level: error
+    expects: each entry of a stored file holds what its template allows
+  - id: chk-105
+    name: requirement.form
+    description: A requirement that you save says all that its form asks for, such as why it is there and how it is verified. The step that writes the requirements asks for the same at its end; so you see it while you write. A finding names the requirement, its line and what is missing.
+    remedy: write what the finding names into the requirement
+    level: error
+    expects: each saved requirement has the fields of its form
 help:
   - topic: finding
     kind: term

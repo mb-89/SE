@@ -30,6 +30,7 @@ type checkRun struct {
 	asked map[string]bool     // the IDs that the index was asked for
 	known map[string]bool     // those that the project holds
 	twice map[string][]string // an ID in its normal form -> the items that name it, when they are two or more
+	kinds map[string]bool     // the letters of the IDs that were asked for and that an ID of the project has (items.Letters)
 	index error               // why the index did not answer; nil: it did
 	ages  map[string]int      // the first commit of each file, read once per run and only for an ID that two items name
 	kept  []keptFile          // the findings the run keeps, written once at its end (flush)
@@ -40,11 +41,12 @@ type checkRun struct {
 	ledger  map[string]bool
 	changed map[string]bool
 	idRead  bool
-	missed  []Missed             // the rules that could not do their work on the file in work
-	broken  error                // an input that is there and cannot be read: the run gives no answer
-	was     map[string]*checkRun // the project at a commit of its past, by the commit (past)
-	headID  string               // the head commit, once past asked for it
-	listed  []string             // the files of the project (tree)
+	missed  []Missed                            // the rules that could not do their work on the file in work
+	broken  error                               // an input that is there and cannot be read: the run gives no answer
+	was     map[string]*checkRun                // the project at a commit of its past, by the commit (past)
+	headID  string                              // the head commit, once past asked for it
+	listed  []string                            // the files of the project (tree)
+	saved   map[string]map[string][]wstate.Lack // what the items of an output lack, by the file, read once (savedFaults)
 }
 
 // project is what every file of a run needs of the project, each part read at its first use. The owner of the findings
@@ -73,12 +75,15 @@ type project struct {
 // rests is what the findings of one file rest on, besides its own bytes and the project: a change of it alters them.
 type rests struct {
 	ids   []string // the IDs that the index was asked for
+	kinds []string // the letters of the IDs that no item has
 	twice string   // its own ID, in the normal form
 	links []string // the paths that it links to
-	suite string   // the I/O module that holds it
-	none  bool     // whether the project holds any item
-	uses  bool     // the contract uses that the code serves
-	git   bool     // the history: the first commit of a file, or whether a file differs from HEAD
+	// output are the files and the folders of the outputs that it is read together with
+	output []string
+	suite  string // the I/O module that holds it
+	none   bool   // whether the project holds any item
+	uses   bool   // the contract uses that the code serves
+	git    bool   // the history: the first commit of a file, or whether a file differs from HEAD
 	// doors is the folder of the package whose doors its errors use; "" for none
 	doors string
 }
@@ -91,8 +96,8 @@ type Missed struct {
 
 // newRun gives a run on x.
 func newRun(x sio.IO) *checkRun {
-	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{},
-		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, project: newProject()}
+	return &checkRun{x: x, texts: map[string][]byte{}, asked: map[string]bool{}, known: map[string]bool{}, kinds: map[string]bool{},
+		twice: map[string][]string{}, stale: map[string]bool{}, was: map[string]*checkRun{}, saved: map[string]map[string][]wstate.Lack{}, project: newProject()}
 }
 
 func newProject() *project {
@@ -190,7 +195,7 @@ func (t *checkRun) gather(ps []string) {
 			ids = append(ids, vc.ItemID(b))
 		}
 		_, to := tracesOf(p, b)
-		ids = append(ids, traceIDs(to)...)
+		ids = append(append(ids, traceIDs(to)...), wholeIDs(to)...)
 	}
 	t.look(ids)
 }
@@ -211,23 +216,39 @@ func (t *checkRun) look(ids []string) {
 		if t.index != nil {
 			return
 		}
-		known, twice, err := items.AskIDs(t.x.Hub, ModuleName, part)
-		if err != nil && !t.se() { // no program keeps an index there: to run it again gives the same
-			t.index = sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
-			return
-		}
+		got, err := items.AskIDs(t.x.Hub, ModuleName, part)
 		if err != nil {
-			cause, _, _ := strings.Cut(err.Error(), "\n")
-			t.index = sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err)}
+			t.index = t.noIndex(err)
 			return
 		}
-		for _, id := range known {
+		for _, id := range got.Known {
 			t.known[id] = true
 		}
-		for id, ps := range twice {
+		for _, k := range got.Kinds {
+			t.kinds[k] = true
+		}
+		for id, ps := range got.Twice {
 			t.twice[id] = ps
 		}
 	}
+}
+
+// noIndex is the missing input of a rule that asked the item index and got err.
+func (t *checkRun) noIndex(err error) error {
+	if !t.se() { // no program keeps an index there: to run it again gives the same
+		return sio.NotChecked{Input: "the item index of an SE project", Remedy: state.NewRemedy(t.x.VCS)}
+	}
+	cause, _, _ := strings.Cut(err.Error(), "\n")
+	var r *msg.Refusal
+	if errors.As(err, &r) {
+		cause = r.Cause
+	}
+	return sio.NotChecked{Input: "the item index (" + cause + ")", Remedy: remedyOf(err), Later: true}
+}
+
+// didNot says whether rule did not check the file of now, for an input was not there.
+func (t *checkRun) didNot(rule string) bool {
+	return slices.ContainsFunc(t.missed, func(m Missed) bool { return slices.Contains(m.Rules, rule) })
 }
 
 // remedyOf gives the remedy of a refusal of the hub.
@@ -251,18 +272,27 @@ func (t *checkRun) holds(rule string, ids []string) (one, ok bool) {
 	return slices.ContainsFunc(ids, func(id string) bool { return t.known[id] }), true
 }
 
-// anItem says whether the project holds an item to trace to. An index that does not answer counts as one that has some.
-func (t *checkRun) anItem() bool {
+// anItem says whether the project holds an item to trace to, for rule. ok is false when the index does not say: the rule then
+// did not check. A folder that is no SE project has no index, and counts as one that has some.
+func (t *checkRun) anItem(rule string) (some, ok bool) {
 	t.rests.none = true
-	if t.some == nil {
-		n, err := items.AskItems(t.x.Hub, ModuleName)
-		some := err != nil || n > 0
-		if err != nil {
-			return true
-		}
-		t.some = &some
+	if !t.se() {
+		return true, true
 	}
-	return *t.some
+	if t.some == nil {
+		if t.index == nil {
+			n, err := items.AskItems(t.x.Hub, ModuleName)
+			if err == nil {
+				some = n > 0
+				t.some = &some
+				return some, true
+			}
+			t.index = t.noIndex(err)
+		}
+		t.miss(rule, t.index)
+		return false, false
+	}
+	return *t.some, true
 }
 
 // same gives the items that name id, the oldest first by their first commit, when they are two or more; for rule.

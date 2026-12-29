@@ -13,7 +13,7 @@
 #   out      what it delivers, in a few words
 #   where    the files or folders it owns
 #   test     the checks that show it, as short phrases
-#   names    the standard names of ch6/i2/contracts/contracts.cue it writes or answers (6.3)
+#   names    the standard names of se/internal/msg/contracts.cue it writes or answers (6.3)
 #   refs     only where the inputs do not lead there: a source and what to look for in it
 #   open     inherited open points, each with where it came from
 #   trivial  true for boilerplate: it goes from the plan to the merge under the plan bless (F56.g)
@@ -27,7 +27,7 @@
 person_facing: [IF4, IF5, IF8, F4.c, F15, F56, F60, F61, F62, F64, Q9, Q20]
 
 # Met by every package rather than one: each design input names how it keeps them.
-cross_cutting: [C5, C6, C10, C12, Q5, Q8, Q11, Q17]
+cross_cutting: [C5, C6, C10, C12, C15, Q5, Q8, Q11, Q17]
 
 # Every page of IF4.c is its own work package (DEC-U26).
 pages:
@@ -714,7 +714,8 @@ groups:
     packages:
       WQ2.1: {title: Plan from the issues, kind: feature, serves: [IF6.b, DEC-9d], in: [VC3.1, IS1.1], estimate_min: 60, do: "Read the packages, links and assignees of an iteration.", out: plan reader, where: [se/internal/work/plan/read.go], test: "a plan of ten packages round-trips", trivial: true}
       WQ2.2: {title: Output into the issue, kind: feature, serves: [IF6.b], in: [WQ2.1, PS2.6], estimate_min: 60, do: "Write design input and output into the issue body once.", out: issue body writer, where: [se/internal/work/plan/write.go], test: "a change made during the work is merged before the write", trivial: true}
-      WQ2.3: {title: Only SE closes, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], estimate_min: 45, do: "Close an issue only after its pull request merged.", out: close rule, where: [se/internal/work/plan/close.go], test: "an agent's close is blocked; SE closes after the merge", trivial: true}
+      # WQ2.3 changed on 28 December 2026. Before: "Only SE closes", with the test "an agent's close is blocked; SE closes after the merge".
+      WQ2.3: {title: SE closes after the merge, kind: feature, serves: [IF6.b], in: [WQ2.1, PS3.1], estimate_min: 45, do: "SE closes an issue after its pull request merged; agents may close.", out: close rule, where: [se/internal/work/plan/close.go], test: "SE closes after the merge, not before; an agent's close goes through", trivial: true}
 
   WQ3:
     title: The dispatcher
@@ -799,7 +800,8 @@ groups:
       IN1.2: {title: Dependencies from official sources, kind: port, serves: [IF2.a, Q7, Q2, IF10], in: [IN1.1], estimate_min: 90, do: "Install every dependency through winget or apt, PowerShell 7 included.", out: dependency install, where: [se/internal/install/deps.go], test: "a clean machine gets a session within 5 minutes"}
       IN1.3: {title: Later runs, kind: feature, serves: [F1.c, IF2.b], in: [IN1.2], estimate_min: 45, do: "Skip installed dependencies silently; upgrade after confirmation.", out: later runs, where: [se/internal/install/later.go], test: "a second run prints no install lines; an upgrade waits for yes"}
       IN1.4: {title: Untested systems, kind: feature, serves: [F1.d], in: [IN1.1], estimate_min: 30, do: "Warn at start on a system the release was not tested on.", out: system warning, where: [se/internal/install/systems.go], test: "a faked system warns and work goes on"}
-      IN1.5: {title: Updates and downgrades, kind: feature, serves: [F1.e], in: [IN1.3], estimate_min: 60, do: "Announce new versions; update only on setup upgrade; warn before a downgrade.", out: update rules, where: [se/internal/install/update.go], test: "nothing changes without a yes; a downgrade warns"}
+      # IN1.5 changed on 28 December 2026. Before: "update only on setup upgrade", with the test "nothing changes without a yes".
+      IN1.5: {title: Updates and downgrades, kind: feature, serves: [F1.e], in: [IN1.3], estimate_min: 60, do: "Announce new versions; the agent takes them; warn before a downgrade.", out: update rules, where: [se/internal/install/update.go], test: "the agent takes SE with no question; other programs wait for a yes; a downgrade warns"}
       IN1.6: {title: Project version and replay, kind: port, serves: [Q6, DEC-4e, F4.d], in: [IN1.3, PS2.1, MSG1.2], estimate_min: 90, do: "Record the project's SE version and replay template changes on yes.", out: version record and replay, where: [se/internal/install/replay.go], test: "an update with a changed template replays the answers", names: [install/record]}
       IN1.7: {title: Uninstall, kind: feature, serves: [F17.a, F17.b, F17.c, IF2.c], in: [IN1.2, AB1.1], estimate_min: 60, do: "Remove what no other program uses and name each leftover.", out: uninstall, where: [se/internal/install/remove.go], test: "nothing of SE remains; a locked file is named with its remedy", names: [findings/install]}
       IN1.8: {title: Components, kind: feature, serves: [Q17.a, Q17.b, Q17.c], in: [IN1.3, ST1.6], estimate_min: 90, do: "Install, remove, list, repair and upgrade components.", out: component setup, where: [se/internal/install/components.go], test: "with all removed only RUNME and the folders in use remain; a missing one is named"}
@@ -817,8 +819,8 @@ groups:
     element: Call listener
     review: person
     packages:
-      TL2.1: {title: Call listener as a side tool, kind: port, serves: [F60.b, F60.d, IF8.a], in: [TL1.2], estimate_min: 45, do: "Move the call listener into tools, declared Windows only.", out: call listener tool, where: [tools/call-listener/], test: "its unit tests pass on Linux; on Linux it says Windows only"}
-      TL2.2: {title: Call microphone, kind: feature, serves: [F60.a, F60.c, IF8.b], in: [TL2.1], estimate_min: 90, do: "Offer one device with both sides; restore every default.", out: call microphone, where: [tools/call-listener/tee/], test: "both sides arrive in dictation; defaults are back after a killed process"}
+      TL2.1: {title: Call listener as a side tool, kind: port, serves: [F60.b, F60.d], in: [TL1.2], estimate_min: 45, do: "Move the call listener into tools, declared Windows only.", out: call listener tool, where: [tools/call-listener/], test: "its unit tests pass on Linux; on Linux it says Windows only"}
+      TL2.2: {title: Call microphone, kind: feature, serves: [F60.a, F60.c, IF8.a, IF8.b], in: [TL2.1], estimate_min: 90, do: "Offer one device with both sides; restore every default.", out: call microphone, where: [tools/call-listener/tee/], test: "both sides arrive in dictation; defaults are back after a killed process"}
       TL2.3: {title: Control and work-in, kind: feature, serves: [F60.e, F60.f], in: [TL2.2], estimate_min: 90, do: "Start and stop from the editor; map what was said to open items.", out: call control, where: [tools/call-listener/control/], test: "a recorded transcript gives proposed answers"}
 
   UN1:

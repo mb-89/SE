@@ -15,6 +15,8 @@ import (
 	"se/internal/api"
 	"se/internal/errid"
 	sio "se/internal/io"
+	"se/internal/items"
+	"se/internal/keep"
 	"se/internal/state"
 	"se/internal/vc"
 	wstate "se/internal/work/state"
@@ -86,24 +88,23 @@ func isCode(p string) bool {
 
 var (
 	facetOf   = regexp.MustCompile(`^(.*\d)\.?([a-z])$`) // a facet of an item: F31.a
-	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?$`)
+	commentAt = regexp.MustCompile(`(?m)^\s*(?://|#|--|/?\*)\s*((?i:traces|serves)):\s*(.+?)\s*(?:\*/)?\s*$`)
 )
 
-// item is the front matter of a Markdown item (C30): id, kind, state, and what it traces to (`traces` or `serves`, D2).
+// item is the front matter of a Markdown item (C30): id, kind, state, template, and what it traces to (`traces` or `serves`, D2).
 type item struct {
-	id, kind, state string
-	traces          []string
+	id, kind, state, template string
+	traces                    []string
 }
 
 // itemOf reads the front matter of a Markdown file; false when it is no item (vc.ItemID).
 func itemOf(b []byte) (item, bool) {
-	s, ok := strings.CutPrefix(string(b), "---\n")
+	f, ok := keep.Cut(b)
 	if !ok {
 		return item{}, false
 	}
-	s, _, ok = strings.Cut(s, "\n---")
 	var it item
-	for _, l := range strings.Split(s, "\n") {
+	for l := range strings.Lines(f.Head) {
 		k, v, _ := strings.Cut(l, ":")
 		v = strings.TrimSpace(v)
 		switch strings.TrimSpace(k) {
@@ -113,11 +114,13 @@ func itemOf(b []byte) (item, bool) {
 			it.kind = v
 		case "state":
 			it.state = v
+		case "template":
+			it.template = v
 		case "traces", "serves":
 			it.traces = append(it.traces, state.List(v)...)
 		}
 	}
-	return it, ok && vc.ItemID(b) != ""
+	return it, vc.ItemID(b) != ""
 }
 
 // ids splits a list of ids: "R1, R2" or "R1 R2", quotes taken off.
@@ -138,6 +141,9 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 		return nil
 	}
 	code := path.Ext(p) != ".md"
+	if code && len(bytes.TrimSpace(b)) == 0 { // an empty __init__.py: it does nothing that a requirement could ask for
+		return nil
+	}
 	inModule := func() bool {
 		_, in := ModuleOf(append(t.modules(""), t.elements()...), p)
 		return in
@@ -155,19 +161,28 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 				Remedy: "name the file in " + doc + ", with what it does and the requirement it serves; or delete it"}}
 		}
 		remedy := "name its folder in the code: of the module.yaml that owns it, or add the comment line serves: <id>"
-		if len(t.modules("")) == 0 && len(t.elements()) == 0 && !t.anItem() {
-			remedy = noItem
+		if len(t.modules("")) == 0 && len(t.elements()) == 0 {
+			switch some, ok := t.anItem(string(errid.TraceNothing)); {
+			case !ok:
+				return nil
+			case !some:
+				remedy = noItem
+			}
 		}
 		return []Finding{{Cause: p + " has no serves line", Remedy: remedy}}
 	}
 	if code && to == nil {
 		return bare()
 	}
-	if slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) }) {
+	module := slices.ContainsFunc(t.modules(""), func(m Module) bool { return slices.Contains(to, m.Name) })
+	if module && !slices.ContainsFunc(to, vc.ItemForm) {
 		return nil
 	}
-	if one, ok := t.holds(string(errid.TraceNothing), traceIDs(to)); one || !ok {
+	switch one, ok := t.holds(string(errid.TraceNothing), traceIDs(to)); {
+	case !ok:
 		return nil
+	case one || module:
+		return t.unknown(p, to)
 	}
 	if code && len(comments(b, "traces")) == 0 && inModule() { // it names a use of a contract, and its module is its trace
 		return nil
@@ -190,11 +205,71 @@ func untraced(_ sio.IO, t *checkRun, p string, b []byte) []Finding {
 	return []Finding{{Cause: cause, Remedy: remedy}}
 }
 
+// noItemHas is in the cause of trc-001 for a file that serves something, and names what nobody has beside it.
+const noItemHas = ", and no item has the ID"
+
+// unknown is the part of trc-001 for a file that serves something: the IDs of its line to that no item has. A part of an
+// item without parts is the item (R1.a). An ID is silent while the project holds none of its kind, for nothing tells then
+// that it is wrong; and so is the use of a contract, which tst-002 reads.
+func (t *checkRun) unknown(p string, to []string) []Finding {
+	var maybe, out []string
+	for _, id := range to {
+		if vc.ItemForm(id) && !contractUse.MatchString(id) && !slices.Contains(maybe, id) &&
+			!slices.ContainsFunc(traceIDs([]string{id}), func(id string) bool { return t.known[id] }) {
+			maybe = append(maybe, id)
+		}
+	}
+	if len(maybe) == 0 {
+		return nil
+	}
+	wholes := wholeIDs(maybe)
+	t.rests.ids = append(t.rests.ids, wholes...)
+	t.look(append(wholes, maybe...))
+	for _, id := range maybe {
+		t.rests.kinds = append(t.rests.kinds, items.Letters(id))
+		w := wholeIDs([]string{id})
+		if t.kinds[items.Letters(id)] && !(len(w) > 0 && t.known[w[0]] && !t.known[w[1]]) {
+			out = append(out, id)
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	word := " traces to "
+	if path.Ext(p) != ".md" {
+		word = " serves "
+	}
+	s := ""
+	if len(out) > 1 {
+		s = "s"
+	}
+	list := strings.Join(out, ", ")
+	return []Finding{{Cause: p + ":" + word + list + noItemHas + s + " " + list,
+		Remedy: "write the ID of the item it serves; or drop the link"}}
+}
+
+// wholeIDs gives for each of to that is a part of an item (R1.b) the ID of the item, and of its first part, which says
+// whether the item has parts.
+func wholeIDs(to []string) []string {
+	var out []string
+	for _, id := range to {
+		if m := facetOf.FindStringSubmatch(id); m != nil {
+			out = append(out, m[1], m[1]+".a")
+		}
+	}
+	return out
+}
+
 // shaped says whether a document of the process traces the code file p (wstate.Traced), and where it can be named.
 func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
 	return wstate.Traced(t.outputs(), p, string(b), func(p string) string {
+		p, heading := wstate.PlaceOf(p)
 		t.rests.links = append(t.rests.links, p)
 		text, _ := t.read(p) // a document that is not there names nothing
+		if heading != "" {
+			part, _, _ := wstate.Below(string(text), heading)
+			return part
+		}
 		return string(text)
 	})
 }
@@ -204,7 +279,7 @@ func (t *checkRun) shaped(p string, b []byte) (doc string, ok bool) {
 func tracesOf(p string, b []byte) (name string, to []string) {
 	if path.Ext(p) == ".md" {
 		it, ok := itemOf(b)
-		if !ok || it.kind == "story" || it.state == "backlogged" {
+		if !ok || it.kind == "story" || it.state == "backlogged" || items.Lists(it.template) { // it says from what it comes, and need not serve an item
 			return "", nil
 		}
 		return it.id, it.traces

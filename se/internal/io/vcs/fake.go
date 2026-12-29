@@ -257,7 +257,7 @@ func (f *Fake) resolve(ref string) (string, error) {
 	} else if ref == "" {
 		ref = "HEAD"
 	}
-	for _, name := range []string{ref, "refs/heads/" + ref, "refs/remotes/" + ref, "refs/tags/" + ref} {
+	for _, name := range []string{ref, "refs/tags/" + ref, "refs/heads/" + ref, "refs/remotes/" + ref} /* the order of Git */ {
 		if id, ok := f.refs[name]; ok {
 			return id, nil
 		}
@@ -815,11 +815,7 @@ func (f *Fake) DefaultBranch() (string, string, error) {
 	if branch == "" {
 		return "", "", errors.New("no default branch: no origin/HEAD, no init.defaultBranch, no main or master")
 	}
-	remote := f.config["branch."+branch+".remote"]
-	if remote == "" && len(f.remotes) == 1 {
-		remote = slices.Collect(maps.Keys(f.remotes))[0]
-	}
-	return branch, remote, nil
+	return branch, theRemote(slices.Collect(maps.Keys(f.remotes)), f.config["branch."+branch+".remote"], f.config["branch."+f.head+".remote"]), nil
 }
 
 // Stash: see sio.VersionControl. The fake has no index: staged and unstaged are one.
@@ -1148,7 +1144,7 @@ func (f *Fake) Clone(url string, tree *files.Fake) (*Fake, error) {
 		c.refs["refs/remotes/origin/"+branch] = at
 	}
 	c.refs["refs/heads/main"] = id
-	c.config["branch.main.remote"] = "origin"
+	c.config["branch.main.remote"], c.config["branch.main.merge"] = "origin", "refs/heads/main"
 	for p, data := range c.treeOf(id) {
 		if err := tree.Seed(p, data); err != nil {
 			return nil, err

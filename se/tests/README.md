@@ -31,9 +31,9 @@ folder. A case of `cases/i2` with the kind `installed` says what it looks at (`r
 number of a turn, or nothing for the end). One walk serves all the cases of its story; the runner of the tables skips them.
 
 The agent is a recorded stand-in (`walks/<story>.json`) that plays Claude Code. It runs the hooks, the MCP server and
-the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1` and
+the tools as the installed plugin declares them. What the person says is recorded there too. With `SE_REAL=1`, `SE_PAID=1` and
 `claude` on `PATH` the agent is the real one, and it costs model calls. A case about the words of the agent proves the
-agent only in a real walk. Run the recorded walks with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories`: a sealed
+agent only in a real walk. Run the recorded walks with `SE_REAL=1 SE_AGENT=recorded se test se/tests/stories/*_test.go`: a sealed
 run has no Git and skips them. The variables:
 
 - `SE_AGENT=recorded` keeps the stand-in.
@@ -43,8 +43,9 @@ run has no Git and skips them. The variables:
 
 A card's proof in a real agent session needs no person. Write a test for the one run in `tests/stories`, and do not
 commit it. It takes `NewMachine`, installs the SE of your checkout with `Setup`, makes a project, and speaks to the
-agent with `(&real{m: m, dir: dir}).Say`. Run it with `SE_REAL=1 se test <file>`. `se test` hides the log of a test that
-passes, so write what the agent did to a file. A few turns cost some cents.
+agent with `(&real{m: m, dir: dir}).Say`. Run it with `SE_REAL=1 SE_PAID=1 se test <file>`: without `SE_PAID=1` a stand-in
+answers, and the run proves nothing. `se test` hides the log of a test that passes, so write what the agent did to a file.
+Each such run is paid; a few turns cost some cents.
 
 `smoke_test.go` runs each shell command and each tool of the agent once. A command that nobody answers has `waits-for` in
 its manifest, and SE offers it nowhere.
@@ -77,6 +78,13 @@ with its file and line. First come those that tests reach and still pass, then t
 - Suite-only tests and tests that skip themselves say nothing. The answer names them when a break survives.
 - A survivor is a question, not a fault: would a person be hurt if the code did this? If so, write a better test. If
   not, leave it. There is no score to reach.
+
+## A start of the real agent is paid
+
+`SE_REAL=1` runs the tests that meet the real machine, and starts no paid session. A test that starts the real agent with a
+prompt takes it from `real.PaidAgent` (`internal/testkit/real`), and that wants `SE_PAID=1` too. Without it the test says so
+and is not run. A test that only loads the plugin takes `real.FreeAgent`, which has no way to a model. `paid_test.go` holds
+that no other test finds the agent by itself.
 
 ## Runs
 
@@ -119,7 +127,7 @@ of skip by name (todo, real-mode only, memory only, release tier, overhaul tier)
 
 | Unit | Is |
 |---|---|
-| `S<story>.r<n>` | A story row, numbered as `ch7/board-export.json` lists the rows of each story, from 1 (`S3.1.r2`) |
+| `S<story>.r<n>` | A story row, numbered from 1 as the table of the story had it when the case was written (`S3.1.r2`). Rows came in since, so in stories 3 and 3.1 the numbers no longer fit the table: the `text` of the case says which row it is |
 | `<req>.v` | The verification sentence of a requirement verified by test or demonstration (`F16.v`) |
 | `<C..>.u<n>`, `<C..>.e<n>` | A use or an error of a contract (`C18.u1`) |
 | `<E..>.b<n>` | A behaviour of a design (`E8.b3`) |

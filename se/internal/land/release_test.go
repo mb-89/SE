@@ -2,6 +2,7 @@ package land
 
 import (
 	"bytes"
+	"fmt"
 	"path"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 	"se/internal/api"
 	"se/internal/checks"
 	"se/internal/cli"
+	"se/internal/errid"
 	sio "se/internal/io"
 	"se/internal/io/clock"
 	"se/internal/io/files"
@@ -67,7 +69,7 @@ func TestReleaseNeedsAPerson(t *testing.T) {
 	x, _, g, _ := releaseWorld(t)
 	var out bytes.Buffer
 	a := Release(x, schema(), cli.Term{Out: &out})
-	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal" ||
+	if a.Kind != cli.Done || a.Result != "no push, no tag: a release needs the yes of a person; the person runs se release in a terminal of their own" ||
 		strings.Contains(out.String(), "Push and tag?") {
 		t.Fatalf("got %+v\n%q", a, out.String())
 	}
@@ -134,6 +136,17 @@ func TestReleaseOpenWarning(t *testing.T) {
 	}
 }
 
+// F1.d: the warning of a system that nobody tested stops no release: its suite runs on that system now.
+func TestReleaseOnAnUntestedSystem(t *testing.T) {
+	x, _, _, _ := releaseWorld(t)
+	if err := checks.Apply(x, []api.Finding{{Rule: string(errid.SystemUntested), Path: "system/linux Debian 13", Severity: "warning", Cause: "SE runs on Debian 13", Remedy: "none"}}); err != nil {
+		t.Fatal(err)
+	}
+	if a, out := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
+		t.Fatalf("got %+v\n%s", a, out)
+	}
+}
+
 // Q9: a rule a chat switched off still finds its breach at release; a release from a work branch releases the dev
 // branch and comes back to the work branch.
 func TestReleaseChecksWithProjectSettings(t *testing.T) {
@@ -155,11 +168,57 @@ func TestReleaseChecksWithProjectSettings(t *testing.T) {
 	if err := g.CheckoutNew("work"); err != nil {
 		t.Fatal(err)
 	}
+	delete(x.Env, "SE_CHAT") // the yes is the person's
 	if a, _ := release(x, "y\n"); a.Kind != cli.Done || a.Result != "tagged v0.1.0 on release; not pushed: no remote" {
 		t.Fatalf("got %+v", a)
 	}
 	if h, _ := g.Branch(); h != "work" {
 		t.Fatalf("head %s", h)
+	}
+}
+
+// A clone of one branch has no main of its own: the release takes that of the remote. It takes the remote's too when main here is
+// behind it. Where the two went apart, or nobody has a main, it says how to go on, and nothing moves.
+func TestReleaseTakesTheMainOfTheRemote(t *testing.T) {
+	for name, c := range map[string]struct {
+		do    func(g *vcs.Fake)
+		cause string
+	}{
+		"no main here":     {func(g *vcs.Fake) { g.SetRemoteHEAD("origin", "main"); _ = g.BranchDelete("main") }, ""},
+		"main here behind": {func(*vcs.Fake) {}, ""},
+		"apart": {func(g *vcs.Fake) {
+			_ = g.Checkout("main")
+			_, _ = g.CommitEmpty("mine", nil)
+			_ = g.Checkout("walk")
+		}, "main and origin/main each have commits that the other lacks"},
+	} {
+		x, tree, g, _ := releaseWorld(t)
+		b := far(t, g)
+		if err := g.CheckoutNew("walk"); err != nil {
+			t.Fatal(err)
+		}
+		commit(t, tree, g, "notes/new.txt", "feat: new")
+		if err := g.Push("origin", "walk:refs/heads/main"); err != nil { // somebody else landed it
+			t.Fatal(err)
+		}
+		c.do(g)
+		a, out := release(x, "y\n")
+		if c.cause != "" {
+			if a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, c.cause) || !strings.Contains(a.Note.Remedy, "git merge origin/main") || len(b.Tags) != 0 {
+				t.Errorf("%s: %+v", name, a)
+			}
+			continue
+		}
+		if a.Kind != cli.Done || !strings.Contains(a.Result, "tagged v0.1.0 on release") {
+			t.Errorf("%s: %+v\n%s", name, a, out)
+			continue
+		}
+		if _, err := g.Show("v0.1.0", "notes/new.txt"); err != nil {
+			t.Errorf("%s: the release lacks the newest work: %v", name, err)
+		}
+		if on, _ := g.Branch(); on != "walk" {
+			t.Errorf("%s: on %s", name, on)
+		}
 	}
 }
 
@@ -304,6 +363,55 @@ func TestReleaseIgnoresTheChat(t *testing.T) {
 	}
 }
 
+// A project whose settings do not read has no release: on the default alone it would go to the branch release, and the project may
+// name another one.
+//
+// serves: F15
+func TestNoReleaseOnSettingsThatDoNotRead(t *testing.T) {
+	x, tree, g, _ := releaseWorld(t)
+	commit(t, tree, g, "notes/a.txt", "feat: a")
+	_ = tree.Seed("se.yaml", []byte("release: [\n"))
+	if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
+		t.Fatal(err)
+	}
+	was, _ := g.Head("release")
+	a, out := release(x, "y\n")
+	if now, _ := g.Head("release"); a.Kind != cli.Refusal || out != "" || now.ID != was.ID ||
+		!strings.HasPrefix(a.Note.Cause, "cannot read the settings of the project (") {
+		t.Fatalf("got %+v\n%q; release was %s, is %s", a, out, was.ID, now.ID)
+	}
+}
+
+// A slip in the settings of the release stops it: the project named a branch, and the release would go to another one with no word. A rule that the
+// project switched off stops none.
+//
+// serves: F15
+func TestNoReleaseOnASettingThatSEDoesNotTake(t *testing.T) {
+	const nested = "components: {se: {config: {checks: {%s}}}}\n"
+	for text, key := range map[string]string{
+		fmt.Sprintf(nested, "release.brunch: live"):         "release.brunch",
+		fmt.Sprintf(nested, "release.branch: {valu: live}"): "release.branch.valu",
+		fmt.Sprintf(nested, "release.branch: "):             "release.branch",
+		fmt.Sprintf(nested, `release.branch: ""`):           "release.branch",
+		fmt.Sprintf(nested, "release: {branch: live}"):      "",
+		fmt.Sprintf(nested, "release: live"):                "release",
+		fmt.Sprintf(nested, "branch: live"):                 "branch",
+		"release.branch: live\n":                            "release.branch", // at the top a key of a module does not count
+		fmt.Sprintf(nested, "rule.chk-031.on: false"):       "",
+		fmt.Sprintf(nested, "release.branch: release"):      "",
+	} {
+		x, tree, g, _ := releaseWorld(t)
+		_ = tree.Seed("se.yaml", []byte(text))
+		if _, err := g.Commit("setting", nil, []string{"se.yaml"}); err != nil {
+			t.Fatal(err)
+		}
+		a, _ := release(x, "y\n")
+		if tags, _ := g.Tags(); (key != "") != (a.Kind == cli.Refusal) || (key != "") != (len(tags) == 0) || key != "" && !strings.HasPrefix(a.Note.Cause, "se.yaml sets "+key+", and SE does not take it") {
+			t.Errorf("%s: %+v, tags %v", text, a, tags)
+		}
+	}
+}
+
 // C32 use 5 (F15, F25): a release stopped by failed suite-only tests logs them as suite-only=<ids>, which E9 reads
 // for the overhaul; other failed tests are not named there.
 func TestSuiteOnlyFailed(t *testing.T) {
@@ -345,5 +453,27 @@ func TestSuiteOnlyFailedWithFindings(t *testing.T) {
 	o.Tests[0].Result = "pass"
 	if a := refuseRelease(nil, o); a.Kind != cli.Done {
 		t.Fatalf("%+v", a)
+	}
+}
+
+// The y of an agent releases nothing, also in a terminal that it made itself, with the marks of its session or without them. That of the person
+// does.
+//
+// serves: F15.e, F64.a
+func TestAnAgentReleasesNothing(t *testing.T) {
+	mark := map[string]string{"CLAUDE_CODE_SESSION_ID": "s"}
+	for name, c := range map[string]struct {
+		own    map[string]string
+		above  []sio.Running
+		person bool
+	}{"the marks": {mark, nil, false}, "one mark": {map[string]string{"CLAUDECODE": "1"}, nil, false}, "the marks taken away": {nil, []sio.Running{{Name: "script"}, {Name: "sh", Env: mark}}, false}, "the shell gone": {nil, []sio.Running{{Name: "script"}, {Name: "claude"}}, false}, "the person": {nil, []sio.Running{{Name: "sh"}}, true}} {
+		x, tree, g, p := releaseWorld(t)
+		commit(t, tree, g, "notes/a.txt", "feat: a")
+		x.Env, p.Over = c.own, c.above
+		a, said := release(x, "y\n")
+		tags, err := g.Tags()
+		if err != nil || (len(tags) == 1) != c.person || strings.Contains(said, "Push and tag?") != c.person {
+			t.Errorf("%s: %+v, tags %v, asked %q; want a release: %v", name, a, tags, said, c.person)
+		}
 	}
 }

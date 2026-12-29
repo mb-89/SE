@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	sio "se/internal/io"
 	"se/internal/io/files"
 	"se/internal/testkit/cost"
 )
@@ -182,7 +183,7 @@ func TestARuleOfSEsProjectsIsForThemAlone(t *testing.T) {
 	}
 	_, body, _ := strings.Cut(string(b), "You are SE")
 	its := []string{"se push", "se test", "se trace", "se check", "se fits", "se note", "se step", "se <step>", "corrections.yaml", "serves:",
-		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement ", "/se-config"}
+		"work branch", "walk SE's process", "next step", "docs/manifest.md", "A requirement ", "/se-config", "se cfg"}
 	heading := ""
 	for _, part := range strings.Split(body, "\n- ") {
 		text, next, _ := strings.Cut(part, "\n\n") // the heading of the next section follows the last rule of this one
@@ -241,5 +242,51 @@ func TestTheAgentAsksForAnExample(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), "Never make up an example of your own and go on") {
 		t.Error("the agent file does not make the agent ask for the example of a requirement")
+	}
+}
+
+// F54.e: the agent keeps a script that made a result, with its output, in the one folder; and no recording of a test there.
+func TestTheAgentKeepsTheScriptOfAResult(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"A one-off script that made a result goes, with its output, into `" + sio.ScriptsDir + "<branch>/`: `count.py`, and its small output `count.txt` beside it",
+		"Commit both with the work", "name them in F9 of the field report", "A recording of a test does not go there",
+	} {
+		if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), want) {
+			t.Errorf("the agent file does not say %q", want)
+		}
+	}
+}
+
+// The agent takes a newer SE by itself, in one call of its own and between two pieces of work, and the person hears of it.
+func TestTheAgentUpdatesBetweenTwoPiecesOfWork(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"between two pieces of work and never in the middle of one", "run `se update` alone in one call", "Tell the person in one sentence which version you took"} {
+		if !strings.Contains(strings.Join(strings.Fields(string(b)), " "), want) {
+			t.Errorf("the agent file does not say %q", want)
+		}
+	}
+}
+
+// GUARD1: the agent changes a setting by itself, SE keeps the record, and only the person loosens the few that open a way out.
+func TestTheAgentChangesASettingByItself(t *testing.T) {
+	b, err := os.ReadFile("../agents/se.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(string(b)), " ")
+	for _, want := range []string{"you may change a setting yourself", "`se cfg undo <number>` takes it back", "Only the person loosens a few of them"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the agent file does not say %q", want)
+		}
+	}
+	if strings.Contains(text, "only the person changes a setting") {
+		t.Error("the agent file keeps every setting for the person")
 	}
 }

@@ -3,6 +3,8 @@ title: Worker brief for the night run
 ---
 # Worker brief for the night run
 
+**History: the brief of one night.** Take no step from it: your steps come from the flow tool (`how`, role `agent`).
+
 You build one work package of SE, iteration 2, chapter 7. The person reviews it twice, in the cockpit: its design
 input before you build, its output before it is merged. Between the two reviews, nobody waits for a person.
 

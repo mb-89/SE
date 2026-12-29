@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 
+	"se/internal/keep"
+	"se/internal/sedoc"
+	"se/internal/templates"
 	"se/internal/vc"
 )
 
@@ -25,6 +28,7 @@ type Requirement struct {
 	On       []string // the IDs that it names as what it rests on: serves, traces, use case, story, from
 	Under    string   // the ID of the section that it stands in
 	Own      bool     // the item of the page itself, not a part of it
+	Later    bool     // its text begins with "Backlogged:": it is known, and out of the work
 }
 
 // The kinds of the chain, from what a person wants to what SE is built of. Any other kind of an item is one of design.
@@ -34,6 +38,9 @@ const (
 	KindRequirement = "requirement"
 	KindDesign      = "design"
 )
+
+// draft is the state of a page that nobody works by yet: what it lists is no item, so nothing rests on it and no look is asked of it.
+const draft = "draft"
 
 const (
 	// IDText is the form of the ID of a requirement.
@@ -49,7 +56,7 @@ var (
 	reqPage    = regexp.MustCompile(`(?i)requirement|(?:^|[/_.-])(?:reqs?|srs|specs?|specification)(?:[/_.-]|$)`)
 	usePage    = regexp.MustCompile(`(?i)use[ _-]?cases?(?:[/_.-]|$)`)
 	storyPage  = regexp.MustCompile(`(?i)(?:^|[/_.-])(?:user[ _-]?)?stor(?:y|ies)(?:[/_.-]|$)`)
-	designPage = regexp.MustCompile(`(?i)(?:^|[/_.-])(?:design|architecture)(?:[/_.-]|$)`)
+	designPage = regexp.MustCompile(`(?i)(?:^|[/_.-])(?:design|architecture|work[ _-]?packages?)(?:[/_.-]|$)`)
 	// restName are the names of a column, or of a line below an item, that hold what the item rests on.
 	restName  = regexp.MustCompile(`(?i)^(?:serves|traces(?: to)?|use cases?|stor(?:y|ies)|from|source)$`)
 	restLine  = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?[*_]*(serves|traces(?: to)?|use cases?|stor(?:y|ies)|from|source)[*_]*\s*:[*_]*\s*(.+)$`)
@@ -58,11 +65,16 @@ var (
 	headingAt = regexp.MustCompile(`^(#+)\s+(.*)$`)
 	listAt    = regexp.MustCompile(`^(\s*)(?:[-*+]|\d+[.)])\s+`)
 	ruleRow   = regexp.MustCompile(`^\s*\|?[\s:|-]*-[\s:|-]*$`)
-	// asideName are the names of a column, or of a line below a requirement, that is about it and not its text.
-	asideName = regexp.MustCompile(`(?i)^(?:status|state|tests?|tested by|verified by|verification|priority|prio|owner|source|traces?|serves)$`)
+	// asideName are the names of a column, or of a line below a requirement, that is about it and not its text. A file of its own
+	// has them in fields and sections (said), so a row that becomes a file has the same text.
+	asideName = regexp.MustCompile(`(?i)^(?:status|state|type|(?:kind|quality)(?:, phases?)?|tests?|tested by|verified by|verification(?:, pass)?|why|adds|p|i|probability|impact|priority|prio|owner|source|traces?|serves)$`)
 	asideLine = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?[*_]*(?:status|state|tests?|tested by|verified by|priority|prio|owner|source|traces?|serves)[*_]*\s*:`)
 	// reqColumn is the head of the IDs of a table of requirements; isIDColumn is the one of any table.
 	reqColumn = regexp.MustCompile(`(?i)^(?:req(?:uirement)?(?: ?id)?|nr|no\.?|#|key)$`)
+	// later begins the text of a requirement that is in the backlog, where it has no front matter for state: backlogged.
+	later = regexp.MustCompile(`(?i)^backlogged\s*:`)
+	// matrix is the fence of a decision matrix. Its page restates what its options are judged by, with IDs of its own.
+	matrix = regexp.MustCompile("(?m)^```pugh\\s*$")
 	// noID are the names of standards that look like an ID.
 	noID = regexp.MustCompile(`^(?:UTF|ISO|SHA|RFC|MD|IPv|IP|HTTP|AES|X|WCAG|IEEE|EN|DIN)[-_]?\d`)
 )
@@ -73,8 +85,8 @@ func Requirements(p string, b []byte) []Requirement {
 	return slices.DeleteFunc(Definitions(p, b), func(r Requirement) bool { return r.Own && r.Kind != KindRequirement })
 }
 
-// pageKind gives the kind of what a page or a section with the name lists; "" for none.
-func pageKind(name string) string {
+// PageKind gives the kind of what a page or a section with the name lists; "" for none.
+func PageKind(name string) string {
 	switch {
 	case reqPage.MatchString(name):
 		return KindRequirement
@@ -108,14 +120,19 @@ func restsOn(s string) []string {
 // sections of it. A row of any table headed ID and a section with an ID of two parts are in it too, with no kind. needs are
 // the places where the process of the project keeps the requirements: a page there lists them, whatever its name.
 func Definitions(p string, b []byte, needs ...string) []Requirement {
+	b = said([]byte(keep.Plain(string(b))))
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	var out []Requirement
 	first := 0 // the first line below the front matter
-	page := pageKind(p)
+	page := PageKind(p)
+	judges := matrix.Match(b)
 	if slices.ContainsFunc(needs, func(n string) bool { return p == n || strings.HasSuffix(n, "/") && strings.HasPrefix(p, n) }) {
 		page = KindRequirement
 	}
 	id, kind, state, title, on := itemHead(b)
+	if state == draft {
+		return nil
+	}
 	if id != "" {
 		for first = 1; first < len(lines) && !strings.HasPrefix(lines[first], "---"); first++ {
 		}
@@ -127,17 +144,20 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			page = ""
 		}
 	}
-	open := -1                // the requirement whose text goes on, an index of out
-	level, indent := 0, 0     // of the open one: its heading level (0: a line), and the indent of its line
-	gap := false              // a blank line came after the open one's text
-	above := map[int]string{} // heading level -> the kind that its title names
-	under := map[int]string{} // heading level -> the ID that the heading defines
-	fence, item := false, -1  // in a code block; the item itself, an index of out
-	var asides map[int]bool   // the columns of the table that are no text
-	var rests map[int]bool    // those of them that hold what a row rests on
-	defines := false          // the head of the table says that its first column holds the IDs of its rows
-	var record [7]bool        // heading level -> its text is a record, of bugs or of what was removed
-	place := func() string {  // the kind of what stands here
+	open := -1                      // the requirement whose text goes on, an index of out
+	level, indent := 0, 0           // of the open one: its heading level (0: a line), and the indent of its line
+	gap := false                    // a blank line came after the open one's text
+	above := map[int]string{}       // heading level -> the kind that its title names
+	under := map[int]string{}       // heading level -> the ID that the heading defines
+	fence, item := keep.Fence{}, -1 // the blocks of code; the item itself, an index of out
+	var asides map[int]bool         // the columns of the table that are no text
+	var rests map[int]bool          // those of them that hold what a row rests on
+	defines := false                // the head of the table says that its first column holds the IDs of its rows
+	var record [7]bool              // heading level -> its text is a record, of bugs or of what was removed
+	place := func() string {        // the kind of what stands here
+		if judges {
+			return ""
+		}
 		k, at := page, 0
 		for lv, a := range above {
 			if a != "" && lv > at {
@@ -172,11 +192,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 	}
 	for i := first; i < len(lines); i++ {
 		l := lines[i]
-		if t := strings.TrimSpace(l); strings.HasPrefix(t, "```") || strings.HasPrefix(t, "~~~") {
-			fence = !fence
-			continue
-		}
-		if fence {
+		if fence.In(l) {
 			continue
 		}
 		blank := strings.TrimSpace(l) == ""
@@ -195,9 +211,15 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 				record[n] = aRecord.MatchString(h[2])
 				clear(record[n+1:])
 			}
-			above[len(h[1])] = headKind(h[2])
+			above[len(h[1])] = ""
+			if !sectionID.MatchString(h[2]) { // a title with an ID is about that item, and names no list: "### DEC-1 Time in the requirements"
+				above[len(h[1])] = headKind(h[2])
+			}
 			if open >= 0 && (level == 0 || len(h[1]) <= level) {
 				open = -1
+			}
+			if m := reqHeading.FindStringSubmatch(l); m != nil && id != "" && m[2] == id { // the title of the item itself: what follows is its text
+				continue
 			}
 			if m := reqHeading.FindStringSubmatch(l); m != nil && !noID.MatchString(m[2]) && !slices.Contains(record[:], true) &&
 				(listed() || sectionID.MatchString(h[2])) {
@@ -275,6 +297,7 @@ func Definitions(p string, b []byte, needs ...string) []Requirement {
 			}
 		}
 		out[i].Text = plain(out[i].Text)
+		out[i].Later = later.MatchString(out[i].Text)
 	}
 	return out
 }
@@ -313,11 +336,52 @@ func headKind(title string) string {
 	return ""
 }
 
+// The templates of an item that has a file of its own in a list of the project: a requirement, and an entry of the RAID
+// register. Such an item says in its field from what it comes from, and its text ends at its first heading: a section
+// below it is about the item, such as its verification or a change that nobody decided yet.
+const (
+	requirementTemplate = sedoc.Module + "/item/requirement"
+	raidTemplate        = sedoc.Module + "/item/raid"
+)
+
+// Lists says whether the reference of an item to its template names the one of a requirement or of an entry of the register.
+func Lists(ref string) bool {
+	return slices.Contains([]string{requirementTemplate, raidTemplate}, templates.NameOf(ref))
+}
+
+// said gives the page without the sections that are no text of its item; every page of another template as it is.
+func said(b []byte) []byte {
+	f, ok := keep.Cut(b)
+	if !ok || !Lists(fieldOf(f.Head, "template")) {
+		return b
+	}
+	fence, n := keep.Fence{}, 0
+	for l := range strings.Lines(f.Body) {
+		if !fence.In(l) && headingAt.MatchString(strings.TrimRight(l, "\r\n")) && !strings.HasPrefix(l, "# ") {
+			f.Body = f.Body[:n]
+			return f.Bytes()
+		}
+		n += len(l)
+	}
+	return b
+}
+
+// fieldOf gives the text of a field of the front matter head that stands on one line; "" for none.
+func fieldOf(head, name string) string {
+	for l := range strings.Lines(head) {
+		if v, ok := strings.CutPrefix(l, name+":"); ok {
+			return strings.Trim(strings.TrimSpace(v), `"'`)
+		}
+	}
+	return ""
+}
+
 // itemHead gives the ID, the kind, the state and the title that the front matter of a page names, and the IDs that it
-// serves or traces to. The kind is that of the template when the item names none.
+// serves or traces to. The kind is that of the template when the item names none; an entry of the register is what its type says.
 func itemHead(b []byte) (id, kind, state, title string, on []string) {
 	head, _, _ := fenced(string(b))
 	template := ""
+	listed := Lists(fieldOf(head, "template"))
 	for l := range strings.Lines(head) {
 		k, v, _ := strings.Cut(l, ":")
 		switch v = strings.Trim(strings.TrimSpace(v), `"'`); k {
@@ -331,6 +395,14 @@ func itemHead(b []byte) (id, kind, state, title string, on []string) {
 			template, _, _ = strings.Cut(v, "/")
 		case "serves", "traces":
 			on = append(on, restsOn(v)...)
+		case "type":
+			if listed && kind == "" {
+				kind = v
+			}
+		case "from":
+			if listed {
+				on = append(on, restsOn(v)...)
+			}
 		}
 	}
 	return vc.ItemID(b), cmp.Or(kind, template), state, title, on

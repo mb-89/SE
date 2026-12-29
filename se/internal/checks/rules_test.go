@@ -2,6 +2,7 @@ package checks
 
 import (
 	"encoding/json"
+	"reflect"
 	"se/internal/errid"
 	"slices"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	"se/internal/io/programs"
 	"se/internal/io/vcs"
 	"se/internal/resolve"
+	"se/internal/testkit/ownsteps"
 )
 
 // ruleWorld is an SE project with the files, committed.
@@ -53,13 +55,15 @@ func rulesOf(t *testing.T, x sio.IO, p string) string {
 
 // chk-028 (C30): a code file with no serves line; an item whose traces name no item; a story traces to nothing by
 // design; a code file in a module folder of modules.yaml, or in a code folder of an element's manifest, traces to its
-// module. Test data is read by no rule.
+// module. Test data and a one-off script with its output (F54.e) are read by no rule: D9 of an output is no item.
 func TestTraces(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
 		"reqs/R1.md":   "---\nid: R1\nkind: requirement\ntraces: [S1]\n---\n",
 		"story/S1.md":  "---\nid: S1\nkind: story\ntraces: []\n---\n",
 		"story/2.md":   "---\nid: Story 2\nkind: story\n---\n",
-		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n", // an id may hold a space
+		"raid/A1.md":   "---\nid: A1\ntemplate: se-std/item/raid\ntype: assumption\nfrom: the person\n---\n\nIt holds.\n",
+		"reqs/F7.md":   "---\nid: F7\ntemplate: se-std/item/requirement\nkind: requirement\nfrom: [Tools]\n---\n\nSE shall do.\n", // it comes from a value, which is no item
+		"uc/U1.md":     "---\nid: U1\nkind: use-case\ntraces: [Story 2]\n---\n",                                                   // an id may hold a space
 		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [R1, R9]\n---\n",
 		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [R9]\n---\n",
 		"design/D3.md": "---\nid: D3\nkind: port\nserves: [F31.a, F99.b]\n---\n", // a facet of a requirement in a table
@@ -76,11 +80,18 @@ func TestTraces(t *testing.T) {
 		"src/testdata/bad.go":    "package bad\n",
 		"src/testdata/bad.md": "---\nid: D8\nkind: element\ntraces: []\n---\nThis sentence has far more than twenty-five words because " +
 			"it is planted here to show that the checks do not read the test data of a project as prose of the project.\n",
+		"docs/scripts/work/count.py": "# serves: R99\nx = 1\n",
+		"docs/scripts/work/count.md": "---\nid: D9\nkind: element\ntraces: []\n---\nThis output has far more than twenty-five words because " +
+			"it is planted here to show that the checks do not read what a one-off script wrote as prose of the project.\n",
 		"modules.yaml": "format: modules/1\nmodule:\n  - {name: m, folder: m, io: false, suite: m/m_test.go, blocks: []}\n",
 	})
-	for p, want := range map[string]string{"src/a.go": "", "design/D1.md": "", "design/D3.md": "", "design/D5.md": "", "design/D6.md": "",
-		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "uc/U1.md": "", "m/m.go": "",
+	for p, want := range map[string]string{"src/a.go": "",
+		"design/D1.md": "chk-028:design/D1.md: traces to R9, and no item has the ID R9",
+		"design/D3.md": "chk-028:design/D3.md: traces to F99.b, and no item has the ID F99.b",
+		"design/D5.md": "", "design/D6.md": "",
+		"design/D4.md": "chk-028:D4 traces to nothing (no item F99.b)", "story/S1.md": "", "raid/A1.md": "", "reqs/F7.md": "", "uc/U1.md": "", "m/m.go": "",
 		"app/internal/pump/deep/p.go": "", "app/internal/valve/v.go": "", "src/testdata/bad.go": "", "src/testdata/bad.md": "",
+		"docs/scripts/work/count.py": "", "docs/scripts/work/count.md": "",
 		"app/internal/tank/t.go": "chk-028:app/internal/tank/t.go has no serves line",
 		"src/b.go":               "chk-028:src/b.go has no serves line",
 		"src/c.go":               "chk-028:src/c.go serves nothing (no item D9)",
@@ -126,13 +137,22 @@ func TestNoItemNoTrace(t *testing.T) {
 	if got := rulesOf(t, x, "app.py"); got != "chk-028:app.py has no serves line" {
 		t.Errorf("with an item: %q", got)
 	}
+	// a requirement in the output of a step is one, as it is for the trace; and an empty file does nothing that one could ask for
+	x = ruleWorld(t, map[string]string{"app.py": "x = 1\n", "fee.py": "# serves: F1\nx = 1\n", "pkg/__init__.py": "\n",
+		"ch3/functions/functions.md": "# Functions\n\n| ID | Text |\n|---|---|\n| F1 | It counts the days. |\n"})
+	for p, want := range map[string]string{"app.py": "chk-028:app.py has no serves line", "fee.py": "", "pkg/__init__.py": ""} {
+		if got := rulesOf(t, x, p); got != want {
+			t.Errorf("with a requirement of a chapter: %s: %q, want %q", p, got, want)
+		}
+	}
 }
 
-// chk-028: a requirement of a small project is a line of docs/need.md, and no item of the index. A test that names one in
+// chk-028: a requirement of a project whose own process keeps them in docs/need.md is a line there, and no item of the index. A test that names one in
 // its line serves: is traced; one that names another is not.
 func TestServesNamesARequirementOfTheNeed(t *testing.T) {
 	x := ruleWorld(t, map[string]string{
-		"se.yaml":         "process:\n  size: small\n",
+		"se.yaml":         "project: {}\n",
+		ownsteps.Path:     ownsteps.CUE,
 		"docs/need.md":    "# Need\n\n- R1: It counts. Check: run it and see 3.\n",
 		"tests/test_a.py": "# serves: R1\n", "tests/test_b.py": "# serves: R9\n",
 	})
@@ -220,5 +240,42 @@ func TestAfterSkipsTreeRules(t *testing.T) {
 	a := After(x, sio.Event{Name: "Write", Args: `{"file_path": "src/b.go"}`}, nil)
 	if strings.Contains(a.Result, "chk-028") {
 		t.Fatal(a.Result)
+	}
+}
+
+// chk-102 (F57.h): a retro report in the repository is an error, so a new one stops a push too. The code of the retro is none.
+func TestARetroReportInTheRepository(t *testing.T) {
+	x := ruleWorld(t, map[string]string{"docs/retros/retro-1.md": "# Retro\n", "ch7/retro.md": "# Retro\n", "a/retro.txt": "x\n"})
+	for p, want := range map[string]string{"docs/retros/retro-1.md": "chk-102:docs/retros/retro-1.md is a retro report in the repository",
+		"ch7/retro.md": "chk-102:ch7/retro.md is a retro report in the repository", "a/retro.txt": ""} {
+		if got := rulesOf(t, x, p); !strings.Contains(got, want) || want == "" && strings.Contains(got, "chk-102") {
+			t.Errorf("%s: %s; want %q", p, got, want)
+		}
+	}
+	if err := x.VCS.CheckoutNew("work"); err != nil {
+		t.Fatal(err)
+	}
+	_ = x.Files.(*files.Fake).Seed("ch8/retro.md", []byte("# Retro\n"))
+	if _, err := x.VCS.(*vcs.Fake).CommitAll("a retro", true); err != nil {
+		t.Fatal(err)
+	}
+	_ = x.Files.(*files.Fake).Seed("ch7/retro.md", []byte("# Retro\n\nOne line more.\n"))
+	r, err := Blocking(x, []string{"ch7/retro.md", "ch8/retro.md"}) // the one of ch7 stood there before, also when it changes
+	if err != nil || len(r.Blocking) != 1 || r.Blocking[0].Rule != "chk-102" || r.Blocking[0].Path != "ch8/retro.md" {
+		t.Errorf("a push: %+v %v; want chk-102 for the new retro alone", r.Blocking, err)
+	}
+}
+
+// A file with the line ends of Windows is read as the same file: the item with its traces, and the place of a finding.
+func TestRulesTakeWindowsLineEnds(t *testing.T) {
+	page := "---\nid: R1\nkind: requirement\nstate: done\nserves: [F1, F2]\n---\n# T\n"
+	win := strings.ReplaceAll(page, "\n", "\r\n")
+	was, ok := itemOf([]byte(page))
+	if now, here := itemOf([]byte(win)); !ok || !here || !reflect.DeepEqual(now, was) {
+		t.Errorf("the item is %+v %v; want %+v", now, here, was)
+	}
+	found := []Finding{{Cause: "old"}}
+	if a, b := byFile(nil, "", []byte(page), found), byFile(nil, "", []byte(win), found); !slices.Equal(a, b) {
+		t.Errorf("another checkout makes the finding a new one: %q and %q", a, b)
 	}
 }
