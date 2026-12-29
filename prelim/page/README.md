@@ -4,7 +4,7 @@ From 46 pieces with 85 decisions to 49 pieces with 52. The texts of 33 pieces st
 
 Of the 85: 51 stay, 6 are joined with another one, 28 are moved to `prelim/list.md`, below "Decisions that agents took, not on the page".
 
-Later that night two more came with `provisional/final-5`: the budget of a spike (CH5), and what 5.5 reads without 4.1 (the list). So the page has 53 decisions, and the list has 29 of them.
+Later that night two more came with `provisional/final-5`: the budget of a spike (CH5), and what 5.5 reads without 4.1 (the list). `provisional/final-gates` brought one (the listed fixes without the flow, GATES1). `provisional/final-6-7` brings three: the code of a stuck package (CH7), and two for the list. So the page has 55 decisions, and the list has 31 of them.
 
 ## For the join worker
 

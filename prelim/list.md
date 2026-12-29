@@ -198,6 +198,8 @@ They say how something was repaired, or what only an agent notices. Each holds u
 - WALK6 (SE tells you when a setting has no effect): SE says this only for the setting that you ask for; instead of listing all misplaced settings each time; why: the list of findings shows them all already; if no: each answer about a setting lists all misplaced ones
 - WALK8 (The status shows the right next step): The earliest open step counts as the next one; instead of the first step with changed files; why: code from before SE made a late step look like the current one; if no: the status can again name a step far ahead
 - CH5: 5.5 names the requirements of 3.2 and 3.3 in its text for a project without 4.1; instead of two more inputs for every project; why: with 4.1 they come in through the functions, and 5.6 reads them all; if no: each change of a requirement opens 5.5 again
+- CH7: The file of each package names the command that runs its tests, and SE runs them all again at the end of each package; instead of one command for the whole project; why: with one command nobody sees that a package has no tests in it; if no: one command stands for all, and the reviewer of a package has to see that its tests are in it
+- CH7: SE asks the server when main here does not have the commit of a package; instead of taking any commit that exists; why: else a package counts as merged that stands only on its own branch; if no: SE takes the word of the agent
 
 What no test proves any more since each project walks the chapters (it stood in the row of chapter 1): the way from a wish to a program that runs, in one session; the steps red, build and acceptance in a walk; the warning of story 3 for a requirement with no example; a push that passes with the release rule at off.
 
