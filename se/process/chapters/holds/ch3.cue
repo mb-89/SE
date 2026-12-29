@@ -33,9 +33,10 @@ uses: {
 	"3.1": holds: [{
 		in: "ch3/applicability-matrix/"
 		table: {
-			says: "Rows: the use cases, and the quality characteristics of ISO/IEC 25010. Columns: the lifecycle phases 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Mark each cell that applies; a marked cell with no requirement is a gap"
+			says: "Rows: the use cases, and the quality characteristics of ISO/IEC 25010. Columns: the lifecycle phases 1 engineering, 2 manufacture, 3 delivery, 4 commissioning, 5a operation, 5b misuse, 6 maintenance, 7 refurbishment, 8 disposal. Mark each cell that applies; a marked cell with no requirement is a gap. A quality that \"Settled\" names needs no row"
 			rows: ["Functional suitability", "Performance efficiency", "Compatibility", "Interaction capability", "Reliability", "Security", "Maintainability", "Flexibility", "Safety"]
 			columns: #Phases
+			settled: "Settled"
 		}
 		lines: [{name: "Settled", says: "the phases and the qualities that never apply, each with its reason; none, when each applies", none: true}]
 		names: [{prefix: "UC", from: "ch2/use-cases/"}]

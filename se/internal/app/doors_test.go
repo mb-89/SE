@@ -253,9 +253,9 @@ func TestFlowDoors(t *testing.T) {
 		}},
 		{door: "the checkpoint of a step on main", do: func(t *testing.T, p flowProject) {
 			p.git("checkout", "-q", "main")
-			p.write(t, "docs/need.md", "# Need\n")
-			if code, out, errs := run(p.x, "", "need"); code == 0 || !strings.Contains(out+errs, "the merge of the flow") {
-				t.Errorf("se need: %d %q %q", code, out, errs)
+			p.write(t, "ch1/kickoff/kickoff.md", "# Kickoff\n\n## Goals\n\n- The force of the clamp is known before the test.\n")
+			if code, out, errs := run(p.x, "", "1.0"); code == 0 || !strings.Contains(out+errs, "the merge of the flow") {
+				t.Errorf("se 1.0: %d %q %q", code, out, errs)
 			}
 		}},
 	} {

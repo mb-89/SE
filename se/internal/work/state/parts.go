@@ -41,27 +41,24 @@ func throughSay(h msg.Hold) string {
 	for _, r := range h.Through.By {
 		by = append(by, r.Prefix+"<number> of "+r.From)
 	}
-	return fmt.Sprintf(`below %q a line for each of them such as "- %s1: %s1": what it is reached through, %s. SE refuses a line that goes straight to %s<number> of %s`,
-		h.Through.Section, h.Names[0].Prefix, h.Through.By[0].Prefix, strings.Join(by, " or "), h.Through.Not.Prefix, h.Through.Not.From)
+	return fmt.Sprintf(`below %q a line for each of them such as "- %s1: %s1": what it is reached through, %s. SE refuses a line that goes straight to %[5]s<number> of %[6]s, but where %[7]s has no %[3]s<number>: there the line names the %[5]s<number>`,
+		h.Through.Section, h.Names[0].Prefix, h.Through.By[0].Prefix, strings.Join(by, " or "), h.Through.Not.Prefix, h.Through.Not.From, h.Through.By[0].From)
 }
 
-// throughFaults gives the items that the section of a trace does not reach through one of by, and those that jump over them. Where nothing of by
-// is defined, as after a step that was left out by its rule, there is nothing to go through.
+// throughFaults gives the items that the section of a trace does not reach through one of by, and those that jump over them. Where the first
+// of by has no item, as after a step that was left out by its rule, there is nothing to go through: a rule that stands there alone carries not all.
 func throughFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 	ids := func(r msg.HoldRef) ([]string, error) {
 		t, err := textOf(f, r.From)
 		return itemIDs(t, r.Prefix), err
 	}
 	var by []string
-	for _, r := range h.Through.By {
+	for i, r := range h.Through.By {
 		found, err := ids(r)
-		if err != nil {
+		if err != nil || i == 0 && len(found) == 0 {
 			return nil, err
 		}
 		by = append(by, found...)
-	}
-	if len(by) == 0 {
-		return nil, nil
 	}
 	not, err := ids(h.Through.Not)
 	if err != nil {
