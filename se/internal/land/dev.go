@@ -272,13 +272,17 @@ type target struct{ main, remote, far, base, from, into string }
 
 // publish pushes the commit to the remote's dev branch, or answers why it is not there.
 func (to target) publish(x sio.IO, commit string) *cli.Answer {
-	cause, moved := publish(x.VCS, to.remote, to.main, commit, to.far)
+	cause, id := publish(x.VCS, to.remote, to.main, commit, to.far)
 	if cause == "" {
 		return nil
 	}
-	id, fix := errid.LandRemoteMoved, "se push"
-	if !moved {
-		id, fix = errid.LandRemoteRefused, "fix what the remote names, then se push"
+	fix := "se push"
+	switch id {
+	case errid.LandRemoteSilent:
+		a := cli.Refuse(id, to.main+" here is as before: "+cause, answerFirst+"se push, which says whether the work is there")
+		return &a
+	case errid.LandRemoteRefused:
+		fix = "fix what the remote names, then se push"
 		if to.from != "" {
 			fix += fmt.Sprintf("; a file that it refuses stays in its commit: git reset --soft %.7s, then commit again without it", to.from)
 		}

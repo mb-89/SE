@@ -367,7 +367,7 @@ const (
 	LandRemoteNone known = "chk-058"
 	// LandRemoteRefused: The remote did not take the push. Nothing changed there.
 	LandRemoteRefused known = "chk-060"
-	// LandRemoteSilent: SE cannot read the project on its remote.
+	// LandRemoteSilent: The remote gives no answer. SE cannot read the project there, or does not know whether it took a push.
 	LandRemoteSilent known = "chk-059"
 	// LandUncommitted: You changed files and did not commit them. A release takes only what is committed and pushed.
 	LandUncommitted known = "chk-052"

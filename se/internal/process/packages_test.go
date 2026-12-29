@@ -35,6 +35,17 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 	const form = `write each one as a line of its own: "W3: <why>"`
 	three := map[string]string{cards + "W2.md": good[cards+"W1.md"], cards + "W3.md": good[cards+"W1.md"], plan: strings.Replace(good[plan], "This is W1.", "This is W1. Then W3, and W2 last.", 1)}
 	two := map[string]string{cards + "W2.md": good[cards+"W1.md"]} // a second package that nobody began
+	under := func(text, heading, now string) string {              // the text with now below its heading
+		before, after, ok := strings.Cut(text, "## "+heading+"\n")
+		if !ok {
+			t.Fatalf("no heading %q", heading)
+		}
+		_, rest, _ := strings.Cut(after, "\n## ")
+		return before + "## " + heading + "\n\n" + now + "\n\n## " + rest
+	}
+	spike := under(under(good[cards+"W1.md"], "Files", "none"), "Tests", "none")
+	noCode := under(good[build+"W1.md"], "Code", "none")
+	noTests := under(good[design+"W1.md"], "Tests", "none")
 	for name, c := range map[string]struct {
 		step  string
 		files map[string]string // beside or in place of the good ones; "" takes a file away
@@ -88,6 +99,14 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		"a commit in capital letters":              {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], outputs.Commit, "ABC1234", 1)}, ""},
 		"a finding that goes into one package":     {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], "## Goes into\n\n", "## Goes into\n\nW3\n\n## Old\n\n", 1)}, ""},
 		"no learnings":                             {"7.2", map[string]string{build + "W1.md": strings.Replace(good[build+"W1.md"], "## Learnings\n\n", "## Learnings\n\nnone\n\n## Old\n\n", 1)}, ""},
+		"a spike first, with a result and no code": {"7.2", map[string]string{cards + "W1.md": spike, build + "W1.md": noCode, build + "out.md": "Test command: none\n", "src/out-more.md": ""}, ""},
+		"a spike first, with no result":            {"7.2", map[string]string{cards + "W1.md": spike, build + "W1.md": under(noCode, "Result", "none"), build + "out.md": "Test command: none\n", "src/out-more.md": ""}, `ch7/build/W1.md says too little below "Result"`},
+		"a spike first, which names no tests":      {"7.1", map[string]string{cards + "W1.md": spike, design + "W1.md": noTests}, ""},
+		"a package with files that has no code":    {"7.2", map[string]string{build + "W1.md": noCode}, `ch7/build/W1.md says too little below "Code"`},
+		"a package with files and no tests named":  {"7.1", map[string]string{design + "W1.md": noTests}, `ch7/design-input/W1.md says too little below "Tests"`},
+		"a card with files and no tests":           {"7.2", map[string]string{cards + "W1.md": under(good[cards+"W1.md"], "Tests", "none"), build + "W1.md": noCode, "src/out-more.md": ""}, "src/ says nothing"},
+		"a package with code after a spike":        {"7.2", map[string]string{cards + "W1.md": spike, build + "W1.md": noCode, cards + "W2.md": good[cards+"W1.md"], design + "W2.md": good[design+"W1.md"], build + "W2.md": good[build+"W1.md"], "src/out-more.md": ""}, "src/ says nothing"},
+		"a green point that nobody speaks of":      {"7.3", map[string]string{merge + "W1.md": strings.Replace(good[merge+"W1.md"], "## Green points", "## Other points", 1)}, `ch7/output-and-merge/W1.md has no heading "Green points"`},
 		"a spike with no contract":                 {"6.4", map[string]string{cards + "W1.md": strings.Replace(good[cards+"W1.md"], "## Contracts\n\n", "## Contracts\n\nnone\n\n## Old\n\n", 1)}, ""},
 	} {
 		f := files.NewFake(files.Rules{})
@@ -103,8 +122,55 @@ func TestWhatIsAPackageOfWork(t *testing.T) {
 		if err != nil || c.want == "" && said != "" || !strings.Contains(said, c.want) {
 			t.Errorf("%s: %q; want %q (%v)", name, said, c.want, err)
 		}
-		if want, command, err := state.TestCommand(holds["7.2"], f); err != nil || (command == "") != strings.HasPrefix(name, "every package is away") {
+		if want, command, err := state.TestCommand(holds["7.2"], f); err != nil || (command == "") != (strings.HasPrefix(name, "every package is away") || strings.HasPrefix(name, "a spike first")) {
 			t.Errorf("%s: the tests are %q %q (%v)", name, want, command, err)
+		}
+	}
+}
+
+// The tests of chapter 6 are green when chapter 7 ends, and SE runs them itself: with the command that ran them when they were red. A package that
+// the person put into the backlog has no code, so its tests can be left out: by a command that says which, and for such a package alone.
+//
+// serves: F61.i, F57.b
+func TestTheTestsOfThePlanAreGreenAtTheEnd(t *testing.T) {
+	var holds []msg.Hold
+	good := map[string]string{}
+	for _, u := range installedUses(t) {
+		if u.ID == "7.5" {
+			holds = u.Holds
+		}
+		for n, h := range u.Holds {
+			outputs.Write(h, "out"+strings.Repeat("-more", n)+".md", func(p, text string) { good[p] = text })
+		}
+	}
+	const cards, plan, prep = "ch6/work-packages/", "ch6/work-plan/z.md", "ch7/gate-prep/out.md"
+	const away = "## Backlog\n\nW2: nobody asks for it\n"
+	for name, c := range map[string]struct {
+		plan, prep, want string
+	}{
+		"nothing in the backlog":                 {"", "Test command: make few\nLeft out: tests/two_test.py, W2\n", "make all"},
+		"a package in the backlog, and no word":  {away, "Test command: none\nLeft out: none\n", "make all"},
+		"a package in the backlog, named":        {away, "Test command: make few\nLeft out: tests/two_test.py of W2\n", "make few"},
+		"another package named":                  {away, "Test command: make few\nLeft out: tests/two_test.py of W1\n", "make all"},
+		"a command that says not what it leaves": {away, "Test command: make few\nLeft out: none\n", "make all"},
+		"every package is in the backlog":        {away + "- W1: next year\n", "Test command: none\nLeft out: none\n", ""},
+	} {
+		f := files.NewFake(files.Rules{})
+		for p, text := range good {
+			_ = f.Seed(p, []byte(text))
+		}
+		_ = f.Seed("ch6/package-verification/out.md", []byte("Test command: make all\n"))
+		_ = f.Seed(cards+"W2.md", []byte(good[cards+"W1.md"]))
+		if c.plan != "" {
+			_ = f.Seed(plan, []byte(c.plan))
+		}
+		_ = f.Seed(prep, []byte(c.prep))
+		want, command, err := state.TestCommand(holds, f)
+		if err != nil || command != c.want || c.want != "" && want != "pass" {
+			t.Errorf("%s: %q %q (%v), want %q to pass", name, want, command, err, c.want)
+		}
+		if in := map[string]string{"make all": "ch6/package-verification/", "make few": "ch7/gate-prep/"}[c.want]; in != "" && state.CommandFile(holds, f) != in {
+			t.Errorf("%s: the command stands in %q, want %q", name, state.CommandFile(holds, f), in)
 		}
 	}
 }

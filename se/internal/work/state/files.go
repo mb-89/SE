@@ -296,6 +296,10 @@ func fileFaults(h msg.Hold, n itemsNow, f sio.Files) (out []string, err error) {
 		}
 		out = append(out, t)
 	}
+	bare, err := bareOnes(h, f)
+	if err != nil {
+		return nil, err
+	}
 	for _, id := range inOrder(n.files, i.Prefix) {
 		text, err := textOf(f, n.files[id])
 		if err != nil {
@@ -306,7 +310,7 @@ func fileFaults(h msg.Hold, n itemsNow, f sio.Files) (out []string, err error) {
 			switch {
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", n.files[id], p.Name, orNone(p)))
-			case p.None && isNone(body):
+			case (p.None || p.Bare && bare[id]) && isNone(body):
 			case p.Commit && len(aCommit.FindAllString(body, -1)) == 0:
 				out = append(out, fmt.Sprintf("%s names no commit below %q: %s", n.files[id], p.Name, p.Says))
 			case p.Short && !tells(body), !p.Short && !says(body), squeeze(body) == squeeze(p.Says):
@@ -350,7 +354,127 @@ func OneByOne(holds []msg.Hold) bool {
 	return slices.ContainsFunc(holds, func(h msg.Hold) bool { return h.Files != nil && h.Files.Done != "" })
 }
 
+// bareOnes gives the items with no code: those whose file in the folder of h.Files.Of says none below each heading of h.Files.Bare.
+func bareOnes(h msg.Hold, f sio.Files) (map[string]bool, error) {
+	i, out := h.Files, map[string]bool{}
+	if len(i.Bare) == 0 {
+		return out, nil
+	}
+	of, err := fileNames(f, cmp.Or(i.Of, h.In), i.Prefix)
+	if err != nil {
+		return nil, err
+	}
+	for id, name := range of {
+		text, err := textOf(f, name)
+		if err != nil {
+			return nil, err
+		}
+		out[id] = !slices.ContainsFunc(i.Bare, func(heading string) bool { body, ok := section(text, heading); return !ok || !isNone(body) })
+	}
+	return out, nil
+}
+
+// noCodeYet says whether something stands in the output of h, and all of it is of items with no code.
+func noCodeYet(h msg.Hold, f sio.Files) (bool, error) {
+	here, err := fileNames(f, h.In, h.Files.Prefix)
+	if err != nil || len(here) == 0 {
+		return false, err
+	}
+	bare, err := bareOnes(h, f)
+	for id := range here {
+		if !bare[id] {
+			return false, err
+		}
+	}
+	return true, err
+}
+
+// NoCode gives, of a step that ends item by item and whose tests must pass, the place of its texts and the headings below which the file of an item with
+// no code says none; every says that all items in that place are such ones. ok is false for any other step.
+func NoCode(holds []msg.Hold, f sio.Files) (in string, headings []string, every, ok bool, err error) {
+	i := slices.IndexFunc(holds, func(h msg.Hold) bool { return h.Files != nil && len(h.Files.Bare) > 0 })
+	if i < 0 || !slices.ContainsFunc(holds, func(t msg.Hold) bool { return t.Tests == "pass" && t.Command == holds[i].In }) {
+		return "", nil, false, false, nil
+	}
+	every, err = noCodeYet(holds[i], f)
+	return holds[i].In, holds[i].Files.Bare, every, true, err
+}
+
+// Bare gives the items with no code among the files changed, and whether one with code is among them.
+func Bare(holds []msg.Hold, f sio.Files, changed []string) (bare []string, code bool, err error) {
+	for _, h := range holds {
+		if h.Files == nil || len(h.Files.Bare) == 0 {
+			continue
+		}
+		all, err := bareOnes(h, f)
+		if err != nil {
+			return nil, false, err
+		}
+		here, err := fileNames(f, h.In, h.Files.Prefix)
+		if err != nil {
+			return nil, false, err
+		}
+		for _, id := range inOrder(here, h.Files.Prefix) {
+			switch {
+			case !slices.Contains(changed, here[id]):
+			case all[id]:
+				bare = append(bare, id)
+			default:
+				code = true
+			}
+		}
+	}
+	return bare, code, nil
+}
+
+// putOff gives the items of b that are in the backlog with a word why, and whether that is all of them.
+func putOff(b *msg.HoldBut, f sio.Files) (away []string, all bool, err error) {
+	of, err := fileNames(f, b.Of, b.Prefix)
+	if err != nil {
+		return nil, false, err
+	}
+	text, err := below(f, b.Later)
+	why, _ := putAway(text, b.Prefix)
+	for _, id := range inOrder(of, b.Prefix) {
+		if aWord(why[id]) {
+			away = append(away, id)
+		}
+	}
+	return away, len(away) > 0 && len(away) == len(of), err
+}
+
+// otherCommand gives the test command that stands in place of the one of the hold h; "" for none.
+func otherCommand(h msg.Hold, away []string, f sio.Files) (string, error) {
+	text, err := textOf(f, h.But.Command)
+	left := line(text, h.But.Names)
+	if !slices.ContainsFunc(away, func(id string) bool { return names(left, id) }) {
+		return "", err
+	}
+	return commandIn(line(text, "Test command")), err
+}
+
+// LeftOut gives the test command of a step that stands in place of the one of its hold, with the tests that it leaves out in the words of the output;
+// all says that no test is run, for every item is in the backlog.
+func LeftOut(holds []msg.Hold, f sio.Files) (command, left string, all bool, err error) {
+	for _, h := range holds {
+		if h.But == nil {
+			continue
+		}
+		away, all, err := putOff(h.But, f)
+		if err != nil || all {
+			return "", "", all, err
+		}
+		if command, err = otherCommand(h, away, f); command == "" || err != nil {
+			return "", "", false, err
+		}
+		text, err := textOf(f, h.But.Command)
+		return command, line(text, h.But.Names), false, err
+	}
+	return "", "", false, nil
+}
+
 // NothingDue says whether the hold h of a step asks for nothing, as each item is in the backlog: its own items, or those whose test command it runs.
+// It asks for no tests either while only items with no code are built.
 func NothingDue(holds []msg.Hold, h msg.Hold, f sio.Files) (bool, error) {
 	if h.Files == nil {
 		i := slices.IndexFunc(holds, func(o msg.Hold) bool { return h.Tests != "" && o.Files != nil && o.In == h.Command })
@@ -358,6 +482,9 @@ func NothingDue(holds []msg.Hold, h msg.Hold, f sio.Files) (bool, error) {
 			return false, nil
 		}
 		h = holds[i]
+		if none, err := noCodeYet(h, f); none || err != nil {
+			return none, err
+		}
 	}
 	n, err := nowOf(h, f)
 	return n.parked && h.Files.Of != "", err

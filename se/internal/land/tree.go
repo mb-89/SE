@@ -211,20 +211,30 @@ func holds(g sio.VersionControl, tip, id string) (bool, error) {
 
 // publish pushes the commit id to the remote's branch, which was at far. The local branch follows only after it, so a
 // push that is refused moves nothing here. It gives why the remote does not have the commit, "" when it has it, and
-// whether the remote's branch moved meanwhile.
-func publish(g sio.VersionControl, remote, branch, id, far string) (cause string, moved bool) {
+// what that is: its branch moved meanwhile, it refused the push, or it fell silent, and then nobody knows what it has.
+func publish(g sio.VersionControl, remote, branch, id, far string) (cause string, what errid.ID) {
 	err := g.Push(remote, id+":refs/heads/"+branch)
 	if err == nil {
-		return "", false
+		return "", what
 	}
 	switch now, ferr := fetched(g, branch, remote); {
 	case ferr == nil && now == id: // the remote took it, and only its answer was lost
-		return "", false
+		return "", what
 	case ferr == nil && now != far:
 		if in, herr := holds(g, now, id); herr == nil && in { // it took it too, and somebody pushed on top since
-			return "", false
+			return "", what
 		}
-		return branch + " of " + remote + " moved on meanwhile", true
+		return branch + " of " + remote + " moved on meanwhile", errid.LandRemoteMoved
+	case errors.Is(err, vcs.ErrSilent): // also when it answers again and has nothing yet: SE ended Git here, and not what the remote does
+		return mayHave(remote, "work", err), errid.LandRemoteSilent
 	}
-	return vcs.Line(err), false
+	return vcs.Line(err), errid.LandRemoteRefused
 }
+
+// mayHave says of a push of the work or of a tag that a silent remote did not answer what is known of it.
+func mayHave(remote, what string, err error) string {
+	return remote + ": " + vcs.Line(err) + "; it may have it already, or it may still take the " + what
+}
+
+// answerFirst is what helps with a silent remote: the same command, a while later, says or does the rest.
+const answerFirst = "look at your network and at the remote, and when it answers wait a minute and run "

@@ -48,8 +48,9 @@ package model
 	// each file. of: the folder whose files say which items there are. after: only those with a file there are due. done: those with a file there are
 	// finished; one: beside them only one more is due. later: the items in the backlog, on lines "W3: <why>" below the heading after "#". order: the text
 	// that names the items in their order. last: those
-	// named below the heading after "#" are due when no other is left.
-	files?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", parts!: [...#Named], of?: string & !="", after?: string & !="", done?: string & !="", one?: bool, later?: string & !="", order?: string & !="", last?: string & !=""})
+	// named below the heading after "#" are due when no other is left. bare: an item whose file in of says none below each of these headings has no
+	// code: "none" is an answer for its parts with bare, and while no other is built the tests of the code are not asked for.
+	files?: close({prefix!: =~"^[A-Z]+$", says!: string & !="", parts!: [...#Named], of?: string & !="", after?: string & !="", done?: string & !="", one?: bool, later?: string & !="", order?: string & !="", last?: string & !="", bare?: [string & !="", ...string & !=""]})
 	// The items of another file or folder that this output names, each at least once: the trace. One that the output also names counts too. files: each has a file of its
 	// own in the folder from. below: the heading below which it is named; later: the one below which
 	// a line "W3: <why>" puts it into the backlog instead.
@@ -60,7 +61,7 @@ package model
 	// The items of another output that are known by their names, each named here at least once; by is the first label of such an item.
 	titles?: [...close({by!: string & !="", from!: string & !="", also?: string & !=""})]
 	// A Markdown table with these rows and columns, by the start of their names, and with a mark in one of its cells.
-	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""]})
+	table?: close({says!: string & !="", rows!: [string & !="", ...string & !=""], columns!: [string & !="", ...string & !=""], settled?: string & !=""})
 	// The entries of the RAID register, docs/raid.md, that the output names by their IDs: at least one for each prefix that is not optional. Each entry
 	// that it names stands there with a probability, an impact and where it comes from.
 	register?: [...close({prefix!: =~"^[A-Z]+$", says!: string & !="", optional?: bool, high?: bool, none?: bool})]
@@ -86,6 +87,9 @@ package model
 	// names it, in a line "Test command: ...".
 	tests?:   "fail" | "pass"
 	command?: string & !=""
+	// Where an item of the folder of is in the backlog, on a line "W3: <why>" below the heading after "#" of later, the test command of the file
+	// command counts in place of the other one: when the line names there says which such items' tests it leaves out. With every item there nothing is run.
+	but?: close({prefix!: =~"^[A-Z]+$", of!: string & !="", later!: string & !="", command!: string & !="", names!: string & !=""})
 })
 
 // #Named is a part with a name. short: an id, a name or a number is enough for its value. facets: it names each facet a, b, c that
@@ -93,7 +97,13 @@ package model
 // item known by its name, a table with two columns stands for it. one_of: it has one of these words, or one that begins so. none: "none"
 // is an answer.
 #Named: close({name!: string & !="", says!: string & !="", short?: bool, example?: bool, facets?: bool, register?: bool, table?: bool,
-	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool})
+	one_of?: [string & !="", ...string & !=""], none?: bool, commit?: bool, two?: bool, bare?: bool,
+	// none_if: none is an answer only while the output from defines less than two items of the prefix; with per, less than two that have the same
+	// value of that label; with one, no item at all.
+	none_if?: close({prefix!: =~"^[A-Z]+$", from!: string & !="", per?: string & !="", one?: bool}),
+	// fresh: somebody with a fresh context did it, and this is all that they get. A line "Fresh context: yes, ..." below the heading says so.
+	// Where nobody could be started, "Fresh context: no, <why>" ends the step, and the gate of its chapter tells the person.
+	fresh?: string & !=""})
 
 // #StepModel holds a step model's rows, each as its lines. Every row but skip has at least one line.
 #StepModel: close({

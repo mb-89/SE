@@ -232,8 +232,10 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 		}
 	}
 	if remote != "" { // the branch here follows the remote's: a refused push moves nothing
-		if cause, moved := publish(x.VCS, remote, branch, id, far); moved {
+		if cause, what := publish(x.VCS, remote, branch, id, far); what == errid.LandRemoteMoved {
 			return cli.Refuse(errid.LandRemoteMoved, "no tag: "+branch+" not pushed: "+cause, "se release")
+		} else if what == errid.LandRemoteSilent {
+			return cli.Refuse(what, "no tag: "+cause, answerFirst+"se release")
 		} else if cause != "" {
 			return cli.Refuse(errid.LandRemoteRefused, "no tag: "+branch+" not pushed: "+cause, "se release, once the remote takes the push")
 		}
@@ -247,7 +249,9 @@ func toRelease(x sio.IO, schema state.Schema, t cli.Term, main, branch, remote s
 	a.Result = fmt.Sprintf("pushed %s %.6s; tagged %s on %s", branch, id, name, branch)
 	if remote == "" {
 		a.Result = fmt.Sprintf("tagged %s on %s; not pushed: no remote", name, branch)
-	} else if err := x.VCS.Push(remote, name); err != nil {
+	} else if err := x.VCS.Push(remote, name); errors.Is(err, vcs.ErrSilent) {
+		a = a.Warn("tagged "+name+"; "+mayHave(remote, "tag", err), "a person runs git ls-remote --tags "+remote+" "+name+" a while later, and git push "+remote+" "+name+" when it is not there")
+	} else if err != nil {
 		a = a.Warn("tagged "+name+"; tag not pushed: "+vcs.Line(err), "a person runs git push "+remote+" "+name)
 	}
 	return a

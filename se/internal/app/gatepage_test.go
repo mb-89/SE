@@ -11,13 +11,56 @@ import (
 
 	"se/internal/msg"
 	"se/internal/process"
+	"se/internal/state"
 	"se/internal/testkit/fivesteps"
 	"se/internal/testkit/golden"
 	wstate "se/internal/work/state"
 )
 
+// se: reads ../../../.flow/flow.html
+
 // gateIssue is the text of the issue of a gate, whole: with a listed fix, a finding, two open points and a backlog.
 const gateIssue = "testdata/gate-issue.md"
+
+// serves: F61.d
+// Where a package is in the backlog, chapter 7 can end with tests left out. SE cannot tell whether the command that ran is an honest one, so the
+// person reads which one it was and what it left out. With nothing left out they read nothing of it.
+func TestTheGateSaysWhichTestsWereLeftOut(t *testing.T) {
+	x, _, write, _, _ := installed(t)
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gate := model[slices.IndexFunc(model, func(s state.Step) bool { return s.ID == "gate-7" })]
+	for _, s := range state.ChapterSteps(model, gate) {
+		if s.Chapter != 7 {
+			t.Errorf("%s counts as a step of chapter 7, for its preparation reads it", s.ID)
+		}
+	}
+	write("ch6/work-packages/W1.md", "## Does\n\nIt reads.\n")
+	write("ch6/work-packages/W2.md", "## Does\n\nIt prints.\n")
+	write("ch6/package-verification/p.md", "Test command: `make all`\n")
+	write("ch7/gate-prep/p.md", "Test command: `make few`\nLeft out: tests/print_test.py of W2\n")
+	write("ch7/gate/r.md", review())
+	says := func(plan string) string {
+		t.Helper()
+		write("ch6/work-plan/p.md", plan)
+		p, err := pageOf(x, gate)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(p.changes, "\n")
+	}
+	if got := says("## Backlog\n\nnone\n"); strings.Contains(got, "make") {
+		t.Errorf("nothing left out: %s", got)
+	}
+	if got := says("## Backlog\n\nW2: next year\n"); !strings.Contains(got, "Not all tests of the plan ran. The command was `make few`, and it left out: tests/print_test.py of W2.") {
+		t.Errorf("one left out: %s", got)
+	}
+	if got := says("## Backlog\n\nW1: next year\nW2: next year\n"); !strings.Contains(got, "No test of the plan ran, for every package is in the backlog.") {
+		t.Errorf("all in the backlog: %s", got)
+	}
+}
 
 // serves: F61.d, F53.d
 // The person reads this text on a phone, so it stands here as they get it.
