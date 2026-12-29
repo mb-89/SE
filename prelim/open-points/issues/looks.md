@@ -4,7 +4,7 @@ template_version: 2
 kind: defect
 element: Checks
 serves: [F31.a, F37.c]
-blocked_by: 
+blocked_by: ["#3059"]
 where: ["se/internal/checks/ripple.go", "se/internal/checks/ripple_test.go", "se/internal/state/"]
 refs: ["whole-looks.md: the 84 looks, their places and their readings", "#2996: an agent does the look"]
 corrects:
@@ -25,9 +25,17 @@ estimate_min: 180
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
+
+**What it is.** A look is a place that somebody has to read again, for its requirement changed.
+
+**What changes for you.** SE still names after a merge what does not fit your text.
+
+**What you decide.** Nothing now.
+
+### For the builder
 
 **What a look is.** When a requirement changes, SE lists each text and each test that rests on it, until somebody has read the place. Two faults make such looks disappear.
 
@@ -50,6 +58,8 @@ estimate_min: 180
 - 1 is a place where SE is behind its text, and has work of its own.
 - 19 are open for the person in 7 questions, and are recorded as open.
 - 7 are lines of plans and old designs that an answer overtook: ST1.4, PS3.4, AB3.1, WQ5.5, IN1.5, SP7 and PS3.8. Change these lines; by answer q11 the design follows the requirement.
+
+**And eight more, which no list shows after the merge.** SE names eight requirements whose tests were written for another text: F4, F15, F37, F60, Q9, Q12, Q17 and Q20. In most of them only sentences were cut in another way; F15 and Q12 changed by a decision. No test is red for it. Read the tests of each against the text of today.
 
 Outcome: a look stays until somebody took it, also after a join, and a word closes only its own.
 

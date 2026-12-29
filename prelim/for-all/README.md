@@ -10,12 +10,12 @@
 
 ## The rows
 
-24 rows. All other rows of the page stay as they are. Each that is there already needs a take out before it. With them the page has 56 pieces and 101 decisions, 31 of these the small ones at the end.
+26 rows. All other rows of the page stay as they are. Each that is there already needs a take out before it. With them the page has 57 pieces and 101 decisions, 31 of these the small ones at the end.
 
 "Look at these first" stands on top, in this order: TOP0, TEXTS1, TOP1, SE1, TOP2, TOP3, TOP4, TOP5, TOP6, TOP7, TOP8.
 
 "Your process, chapter by chapter": GATES1, CH5 and CH7 in their old places.
 
-"Inside SE": LOOKS1 first, and OPEN1 last. OPEN1 has no decision; its lines begin with "- #" and stand above the theme, so look in the dry run whether the page shows them as text. "Installing SE and its side tools": IN1.2, IN1.4, TL2.2, UPD1. "Tests and checks": CK3.6.
+"Inside SE": LOOKS1 first; at the end FLOW4 in its old place, then NEXT1 (new), and OPEN1 last. NEXT1 and OPEN1 have no decision; their lines begin with "- #", with an empty line between them, so look in the dry run whether the page shows them as text. FLOW4 is there already and keeps its one decision, with new words; it holds after the merge. "Installing SE and its side tools": IN1.2, IN1.4, TL2.2, UPD1. "Tests and checks": CK3.6.
 
 "Smaller decisions of agents" stands last of all: SMALL1, SMALL2, SMALL3.

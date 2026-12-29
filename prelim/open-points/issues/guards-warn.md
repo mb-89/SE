@@ -4,8 +4,8 @@ template_version: 2
 kind: change
 element: Guard
 serves: [F51.a, F51.b, F64.a]
-blocked_by: 
-where: ["se/internal/guard/", "se/internal/settings/", "se/internal/checks/landing.go", "se/internal/learn/retro/work.go", "se/internal/agent/"]
+blocked_by: ["#3059"]
+where: ["se/internal/guard/", "se/internal/settings/", "se/internal/checks/landing.go (new)", "se/internal/learn/retro/work.go", "se/internal/agent/"]
 refs: ["branch provisional/warn-not-wall: prelim/warn-not-wall/build.md", "branch provisional/warn-not-wall-text: the list of all refusals and the new words", "#2734 and #2902: each has a branch that stands on this one"]
 corrects:
 inherited:
@@ -25,11 +25,19 @@ estimate_min: 300
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
 
-**What this is.** By your direction of 28 December SE warns an agent and stops only what cannot be undone or leaves the machine. On `provisional/all` the first part is in: agents change settings by themselves, and a short list still needs you (the row GUARD1). The rest stands on `provisional/warn-not-wall`, at b43c921d5, and is not joined.
+**What it is.** By your direction of 28 December SE warns an agent and stops only what cannot be undone or leaves the machine. The first part is in: agents change settings by themselves, and a short list still needs you. The rest is built and not joined.
+
+**What changes for you.** Agents stop less often, and what goes outside is still refused.
+
+**What you decide.** Nothing now.
+
+### For the builder
+
+**Where it stands.** The first part is on `provisional/all` (the row GUARD1), the rest on `provisional/warn-not-wall`, at b43c921d5.
 
 **Built there:**
 

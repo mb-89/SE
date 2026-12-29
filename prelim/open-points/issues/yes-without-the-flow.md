@@ -4,8 +4,8 @@ template_version: 2
 kind: defect
 element: Process
 serves: [F61.d, F64.c, Q9.b]
-blocked_by: 
-where: ["se/internal/state/", "se/internal/app/handin.go", "se/internal/app/gatepage.go"]
+blocked_by: ["#3059"]
+where: ["se/internal/state/", "se/internal/app/handin.go (new)", "se/internal/app/gatepage.go (new)"]
 refs: ["#2516: the verdict of a gate"]
 corrects:
 inherited:
@@ -25,11 +25,17 @@ estimate_min: 240
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
 
-**What this is.** In a project without the flow tool you say yes in your own terminal, and SE keeps it in a commit. In a few rare cases SE does not find an old yes again, or asks once too often. All were found by reading the code; none was tried. In each of them nothing passes that you did not say yes to, but for number 3.
+**What it is.** In a project without the flow tool you say yes in your own terminal, and SE keeps it in a commit. In a few rare cases SE does not find an old yes again, or asks once too often. All were found by reading the code; none was tried. In each of them nothing passes that you did not say yes to, but for number 3.
+
+**What changes for you.** You are not asked again for a yes that you gave.
+
+**What you decide.** Nothing now.
+
+### For the builder
 
 1. **A rating of 5.4 can change after the yes, and nobody hears of it.** The ratings stand in `docs/raid.md`, which 5.4 does not own, so a later change opens no step. Left: the register belongs to all steps, so each entry would need its owner. That is a design question.
 2. **A yes at a gate is lost when Git has no name for the person.** SE asks first and then says that the name is missing. Nothing passes; they set the name and answer again. Left: it costs one answer and takes nothing wrongly.

@@ -108,7 +108,7 @@ So that nothing is known only to a session, a branch or a page in `prelim/`. Rea
 | 68 | A release whose tests did not run | - | provisional.md | settled: #3030 and #2917 | - |
 | 69 | One common way to start an agent | - | provisional.md | settled: #2985 and #2906 name it | - |
 | 70 | Some answers of SE name the project by its folder | Not begun | all.md | the same new issue as the messages | `issues/right-words.md` |
-| 71 | The script that writes the package table stops | cut64.py meets a folder | list.md | word on #2739, which takes the script away | `comments.md` |
+| 71 | The script that writes the package table stops | cut64.py meets a folder | list.md | repaired since (98fb0599c); what it finds is #3064 | `open-points/issues/plan-checks.md` |
 | 72 | The page can show only a part of "Done without you" | Held up by hand after each push of provisional/all | list.md | settled: repaired in se-flow with 25215d6 | - |
 | 73 | The choice of tests missed tests that read other folders | - | list.md | settled: READS1 | - |
 | 74 | se.md and the README of the tests say old things | "only se push writes that one"; the loads of SE count | provisional.md | word on #2819 (the rules) and #2904 (the loads) | `comments.md` |

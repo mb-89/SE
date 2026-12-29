@@ -4,8 +4,8 @@ template_version: 2
 kind: change
 element: Process
 serves: [F31.b, F61.a]
-blocked_by: 
-where: ["se/process/chapters/5-8/", "se/process/chapters/holds/", "se/process/gates/"]
+blocked_by: ["#3059"]
+where: ["se/process/chapters/5-8/", "se/process/chapters/holds/ (new)", "se/process/gates/"]
 refs: ["#2503: closes; it left this chapter open"]
 corrects:
 inherited:
@@ -25,9 +25,17 @@ estimate_min: 240
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
+
+**What it is.** The process of SE goes on after gate 7, with the steps of your canvas.
+
+**What changes for you.** After gate 7 SE goes on and checks each of your requirements on the finished program.
+
+**What you decide.** Nothing now. Later you give the text of the steps, for only your canvas has it.
+
+### For the builder
 
 **What is missing.** Your canvas has a chapter 8, in which each requirement is checked on the finished program. SE's process ends with gate 7. So nothing asks today whether the program does what each requirement says, and nobody measures a number such as "starts in one second".
 

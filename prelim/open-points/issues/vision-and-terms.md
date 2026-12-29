@@ -4,8 +4,8 @@ template_version: 2
 kind: content
 element: Requirements
 serves: [F31.a, F61.i]
-blocked_by: 
-where: ["vision.md", "glossary.md", "use-cases/", "stories/", "board-export/", "ch6/i2/verify65.py", "se/process/chapters1to4_test.go", "se/process/chapters5to8_test.go", "se/process/passes_test.go"]
+blocked_by: ["#3059"]
+where: ["vision.md (new)", "glossary.md (new)", "use-cases/", "stories/", "board-export/", "ch6/i2/verify65.py", "se/process/chapters1to4_test.go", "se/process/chapters5to8_test.go", "se/process/passes_test.go (new)"]
 refs: ["#2635, #2636, #2637, #2643: the requirements and the register", "prelim/board-homes.md: all 165 parts of the export with their lines"]
 corrects:
 inherited:
@@ -25,11 +25,19 @@ estimate_min: 300
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
 
-**What this is.** `board-export/` is a copy of your canvas, made by a script. The requirements and the register have moved out of it, one file for each. The rest still stands only there.
+**What it is.** The project holds a copy of your canvas, made by a script. The requirements and the register have moved out of it, one file for each. The rest still stands only there.
+
+**What changes for you.** Your vision and your terms stand as pages of the project.
+
+**What you decide.** Nothing now.
+
+### For the builder
+
+The copy is the folder `board-export/`.
 
 **What moves:**
 

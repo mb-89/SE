@@ -4,8 +4,8 @@ template_version: 2
 kind: design
 element: Process
 serves: [F61.i, F31.b]
-blocked_by: 
-where: ["se/process/chapters/", "se/process/cards/", "use-cases/"]
+blocked_by: ["#3070"]
+where: ["se/process/chapters/", "se/process/cards/ (new)", "use-cases/"]
 refs: ["canvas-open.md: all 67 places, by chapter"]
 corrects:
 inherited:
@@ -25,11 +25,17 @@ estimate_min: 180
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
 
-**What this is.** SE's process follows your canvas word for word, and at 67 places the canvas is silent or says two things. Each of them has a reading that holds until you say another, so nothing waits for an answer. Each comes up when its chapter is walked with you.
+**What it is.** SE's process follows your canvas word for word, and at 67 places the canvas is silent or says two things. Each of them has a reading that holds until you say another, so nothing waits for an answer. Each comes up when its chapter is walked with you.
+
+**What changes for you.** The steps no longer say "open, the person decides" where you gave an answer.
+
+**What you decide.** Nothing now. Each place comes up at the walk of its chapter.
+
+### For the builder
 
 **The five that weigh most:**
 

@@ -4,7 +4,7 @@ What the person sees: This comes before anything else, also before a Bless on a 
 
 Four finished builds still ask you for a Bless: #2760, #2914, #2904 and #3028. Leave them for now. They come again after the button. The issues that are overtaken and still wait need nothing from you; the next agent closes them.
 
-After the tap, a new agent goes on from one state, with "let's continue with SE and se-flow".
+After the tap, a new agent goes on from one state, with "let's continue with SE and se-flow, begin with #3059 and take the new issues from tonight".
 
 Provisional decisions:
 - Everything goes into main in one piece, by your tap; instead of issue by issue, as you wanted it on 24 December (answer t1), which was said of an earlier branch; why: a fresh agent needs one state to go on from; if no: do not press the button, press "I don't like this" here and say so, and it comes in parts

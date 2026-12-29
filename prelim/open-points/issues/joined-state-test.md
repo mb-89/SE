@@ -4,7 +4,7 @@ template_version: 2
 kind: change
 element: Work
 serves: [F26.b, C13]
-blocked_by: 
+blocked_by: ["#3059"]
 where: ["se/internal/testsel/", "tools/", "flow.yaml"]
 refs: ["branch provisional/merge-test-on-package, commit df6475ff1", "#3029: the flow tool with the setting merge_test"]
 corrects:
@@ -25,9 +25,17 @@ estimate_min: 180
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
+
+**What it is.** A session tests exactly the joined state before it goes into main.
+
+**What changes for you.** Main stays green also when two agents finish at the same time.
+
+**What you decide.** Nothing now.
+
+### For the builder
 
 **What happens today.** The flow tool joins a finished branch with `main` and pushes. GitHub runs no tests any more, so nobody tests the joined state. Two branches that are green alone can be red together, and `main` shows it only at the next run.
 

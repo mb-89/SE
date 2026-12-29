@@ -4,8 +4,8 @@ template_version: 2
 kind: test
 element: Process
 serves: [F61.d, F31.b, F8.c]
-blocked_by: 
-where: ["se/tests/stories/", "prelim/readers/"]
+blocked_by: ["#3059"]
+where: ["se/tests/stories/", "prelim/readers/ (new)"]
 refs: ["prelim/readers/walk-ends.md on provisional/overview: how the ends were tried"]
 corrects:
 inherited:
@@ -25,9 +25,17 @@ estimate_min: 480
 
 | Version | Date | Event | By | What changed |
 | --- | --- | --- | --- | --- |
-| v1 | 2026-12-29 | Card |  | Written from the open points of 28 and 29 December. |
+| v1 | 2026-12-29 | Card |  | Made from the open points. |
 
 ## Overview
+
+**What it is.** One small project, walked with a real agent and with you at each gate.
+
+**What changes for you.** You walk one small project with SE and say yes at each gate yourself.
+
+**What you decide.** When you have the time for it. Nothing now.
+
+### For the builder
 
 **What nobody has seen.** SE's process is new in all seven chapters. What was tried: steps 1.0 to 1.10 with the program, and the ends of chapters 2 to 7 with outputs written by an agent that knew the checks. No gate was passed, no real agent went through, and no person said yes.
 

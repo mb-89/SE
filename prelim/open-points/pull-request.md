@@ -4,7 +4,7 @@
 
 **You want it by parts after all?** Do not press. Press "I don't like this" at the first row of "Done without you", and say so.
 
-**What comes next.** The cockpit. Then a new agent, with the sentence "let's continue with SE and se-flow".
+**What comes next.** The cockpit. Then a new agent, with the sentence "let's continue with SE and se-flow, begin with #3059 and take the new issues from tonight".
 
 **What is in it:** the process in all seven chapters, word for word from your canvas; your requirements and the register, one file for each; and what the rows say.
 
@@ -14,7 +14,7 @@
 
 ### After the merge, for the agent that comes next
 
-The same steps stand in the issue #3048, with all that they need.
+The same steps stand in the issue #3059, with all that they need.
 
 1. **The next session gets the new SE.** Propose the setup script of the environment anew, with the tool `update_environment`: only its line with the date changes, and the person allows it. A session that runs keeps the old SE.
 2. **Join `main` into `provisional/all` once, and leave that branch where it is.** The cockpit reads "Done without you" from it.
