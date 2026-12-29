@@ -4,7 +4,7 @@
 
 ## Where it stands
 
-**What is in:** 49 pieces with 52 decisions, in the order of the cockpit's page. First come nine questions that weigh most ("Look at these first"), then your process, chapter by chapter, then the rest. 28 smaller decisions of agents stand in `prelim/list.md` on the branch `provisional/overview`, each with what a no would change.
+**What is in:** 49 pieces with 55 decisions, in the order of the cockpit's page. First come nine questions that weigh most ("Look at these first"), then your process, chapter by chapter, then the rest. 31 smaller decisions of agents stand in `prelim/list.md` on the branch `provisional/overview`, each with what a no would change.
 
 **What is missing:** chapter 8 of your canvas. The check of each requirement on the finished program stands there, so nothing asks for it today.
 
@@ -70,14 +70,6 @@ What a whole project met on its way through the chapters before they were writte
 
 ### Look at these first
 
-#### TOP1: May the tests of a package be written after your yes
-
-You see: The design input of a package only names its tests. The worker writes them after your yes, before the code. Your canvas has them written and red before you say yes.
-
-- **Chosen: The design input of 7.1 only names its tests, and the worker writes them first, after your yes.** The other way: red tests that exist before you say yes. Why: your canvas has the red tests in the input, but in the flow the work on files begins only after your yes. With your no, the flow changes, and each package writes its tests before it comes to you.
-
-This row holds only the question; the code of it is in CH7.
-
 #### SE1: Three places where SE does something else than your text
 
 You see: In three places SE does something else than your own text says: what a release does to your working folder, where SE writes, and how joined work is tested. Nothing was changed for this; you only choose.
@@ -87,6 +79,14 @@ You see: In three places SE does something else than your own text says: what a 
 - **Chosen: Nothing tests work after it is joined into main, and we plan that a session joins, tests and pushes one card after the other.** The other way: tests on GitHub again. Why: you want this test and no tests on GitHub, and only this way gives both. With your no, GitHub runs these tests at each merge.
 
 This row holds only the question; no code hangs on it.
+
+#### TOP1: May the tests of a package be written after your yes
+
+You see: The design input of a package only names its tests. The worker writes them after your yes, before the code. Your canvas has them written and red before you say yes.
+
+- **Chosen: The design input of 7.1 only names its tests, and the worker writes them first, after your yes.** The other way: red tests that exist before you say yes. Why: your canvas has the red tests in the input, but in the flow the work on files begins only after your yes. With your no, the flow changes, and each package writes its tests before it comes to you.
+
+This row holds only the question; the code of it is in CH7.
 
 #### TOP2: May a step end though nobody with a fresh eye looked
 
@@ -148,13 +148,14 @@ This row holds only the question; the code of it is in CH1.
 
 #### GATES1: a gate is one issue, and nothing after it starts before you passed it
 
-You see: a gate is one more issue, and nothing after it starts until it has passed. Fresh reviewers go through the eight rounds of your method. What is not met stands first in your text, in their words, and SE does not stop your yes. Then you read what the chapter is, what they found, what stays open, and every item of the backlog with its reason. Bless passes the gate. Send it back, and the same issue is worked again. Listed fixes become one issue with no second review, and the next chapter waits for it. A gate that has passed stays passed. Your yes in the chat counts, and the agent writes it on the issue. In the first four chapters the agent stops after each step. Out went what agents had added: work behind an open gate, a "failed" of an agent that brought a new round without you, and the yes with a number in the chat.
+You see: a gate is one more issue, and nothing after it starts until it has passed. Fresh reviewers go through the eight rounds of your method. What is not met stands first in your text, in their words, and SE does not stop your yes. Then you read what the chapter is, what they found, what stays open, and every item of the backlog with its reason. Bless passes the gate. Send it back, and the same issue is worked again. With the flow the listed fixes become one issue with no second review, and the next chapter waits for it. Without the flow nothing waits for them. A gate that has passed stays passed. Your yes in the chat counts, and the agent writes it on the issue. In the first four chapters the agent stops after each step. Out went what agents had added: work behind an open gate, a "failed" of an agent that brought a new round without you, and the yes with a number in the chat.
 
 - **Chosen: Only a clear yes of the reviewers counts as met.** The other way: taking "yes, but" as met. Why: you should hear of each "but" before you decide. With your no, a "yes, but" counts as met.
 - **Chosen: SE does not check whether the reason for leaving a step out is true, and shows it to you at the gate.** The other way: asking you at the step. Why: a step that is left out has nothing to decide, and SE cannot judge the reason. With your no, SE waits for your yes at each such step again.
 - **Chosen: A gate that you passed stays passed when the work cannot be sent, and SE says why and how to send it later.** The other way: a gate that is open again. Why: your yes is on the work, and a server that does not answer changes nothing in it. With your no, the gate waits until the work is on the server.
+- **Chosen: Without the flow, the next gate names the listed fixes of the gate before until a gate preparation says that they are made, and SE takes that word.** The other way: a next chapter that waits for them. Why: nothing can hold them there, and else you never hear of them again. With your no, SE says only that nothing waits for them.
 
-To take it out: `git revert e0af4aa77`. Only GATES1, CH1, CH2 and CH3 together: each one alone does not build. The push at a gate and the step that is left out came later, in `a0209c8fc` and `c2dd91591`.
+To take it out: `git revert e0af4aa77`. Only GATES1, CH1, CH2 and CH3 together: each one alone does not build. The push at a gate and the step that is left out came later, in `a0209c8fc` and `c2dd91591`. The last repair of it is `2251a5b3e`.
 
 #### CH1: every project walks the chapters, from 1.0 on
 
@@ -189,18 +190,19 @@ To take it out: `git revert 51244d532`. Only CH4 and CH5 together: each one alon
 
 #### CH5: from the matrix to the elements, as your canvas has it
 
-You see: each step of chapter 5 says what your canvas says, row by row. It ends only when its output has all that the canvas asks for: the matrix, the spikes, the combinations, a record for each decision, the elements, and the fit with every requirement. You decide on the result of the matrix, the budget and the value calls of the spikes, the rating of each decision, and the choice among the groupings. SE refuses a direct link from a requirement to an element. A risky decision needs a tripwire and a fallback. "None" is an answer where a small project has nothing to say. Out went the short forms that agents wrote for these steps, and the skip of a step for a reason of one's own.
+You see: each step of chapter 5 says what your canvas says, row by row. It ends only when its output has all that the canvas asks for: the matrix, the spikes, the combinations, a record for each decision, the elements, and the fit with every requirement. You decide on the result of the matrix, the budget and the value calls of the spikes, the rating of each decision, and the choice among the groupings. The question of 5.4 shows each decision with its rating, and names the file where the ratings stand; a rating that changes after your yes opens no step. SE refuses a direct link from a requirement to an element. A risky decision needs a tripwire and a fallback. "None" is an answer where a small project has nothing to say. Out went the short forms that agents wrote for these steps, and the skip of a step for a reason of one's own.
 
 - **Chosen: You say yes to the matrix of 5.1 before the spikes, also to a close call that rests only on weights, and again when the text of 5.1 changes after them.** The other way: one yes after the spikes, and a question of its own for such a call. Why: the spikes start from a finished matrix, and no spike tests a weight, so 5.2 may be left out for it. With your no, 5.1 and 5.2 become one step with one yes at its end, or 5.2 cannot be left out for such a call.
+- **Chosen: The agent writes the budget of a spike down before the run and keeps to it, and asks you first only for one that costs money or takes more than a day.** The other way: a budget that you give before each spike, as your canvas has it. Why: SE asks you only at the end of the step, when the results are there. With your no, SE asks you for the budget before the first spike.
 - **Chosen: In 5.6 a situation from your quality list that nothing in the design takes care of is a failure, and you decide what becomes of it.** The other way: an agent that sends the work back. Why: your canvas says that a failure sends the work back, and not what one is or who does it. With your no, you say what a failure is, and the agent acts on it.
 
-To take it out: `git revert 319a1c77b`. Only CH4 and CH5 together: each one alone does not build.
+To take it out: `git revert 319a1c77b`. Only CH4 and CH5 together: each one alone does not build. The last repair of it is `12ebf50b0`.
 
 #### CH6: interfaces, integration tests and the plan, as your canvas has them
 
-You see: each step of chapter 6 says what your canvas says, row by row. It ends only when its output has all that the canvas asks for. You decide on the usage and on the plan: the step says so, and its issue waits for you. "None" is an answer where a small project has nothing to say. Out went the short forms that agents wrote for these steps, the notes about interfaces that no step reads, and "Skipped" with a reason of one's own.
+You see: each step of chapter 6 says what your canvas says, row by row. It ends only when its output has all that the canvas asks for. You decide on the usage and on the plan: the step says so, and its issue waits for you. The question of 6.7 names each package that the plan puts off, with what it does and why it waits. "None" is an answer where a small project has nothing to say. Out went the short forms that agents wrote for these steps, the notes about interfaces that no step reads, and "Skipped" with a reason of one's own.
 
-To take it out: `git revert afe08a46d`. Only CH6 and CH7 together: each one alone does not build.
+To take it out: `git revert afe08a46d`. Only CH6 and CH7 together: each one alone does not build. The packages that are put off came later, in `2251a5b3e`.
 
 #### CH7: one package after the other, as your canvas has it
 
@@ -213,8 +215,9 @@ You see: a package goes through design input, build and merge before SE asks for
 - **Chosen: In a project without the flow SE does not see whether you said yes to a package: the agent tells you what you decide, goes on with the next package that does not need your answer, and stops when none is left.** The other way: a stop until you answered. Why: your canvas says that the work never stops to wait for an answer, and only an issue keeps your yes. With your no, SE stops at each package until you answer in your terminal.
 - **Chosen: An extra step before the last gate reviews the texts of 7.2 and 7.3 together.** The other way: one review over the texts of the whole chapter. Why: your canvas wants it at the end of the implementation step, which can mean 7.2 or the whole chapter. With your no, the review also reads the design inputs and what got stuck.
 - **Chosen: Code that a trial leaves behind does not go in while no other package has code, and beside one with code SE only warns.** The other way: taking it in without a word. Why: no test looks at it, and beside other code SE cannot tell whose it is. With your no, SE takes it in and says so.
+- **Chosen: The code of a package that is stuck goes out of the project's code until it goes on, onto a branch of its own.** The other way: staying there. Why: the next package would take it along, untested. With your no, it stays, and its tests must pass with those of the others.
 
-To take it out: `git revert d159dbbf0`. Only CH6 and CH7 together: each one alone does not build. The end of the chapter came later, in `a266be102`.
+To take it out: `git revert d159dbbf0`. Only CH6 and CH7 together: each one alone does not build. The end of the chapter came later, in `a266be102`. The last repair of it is `4851c6ac0`.
 
 ### Installing SE and its side tools
 
@@ -484,6 +487,7 @@ All on Linux, with the real agent out of reach. None on Windows.
 - **Chapters 6 and 7:** the session that ported them ran 2461 tests on the state with all seven chapters: 2298 passed, none failed, 163 did not run. The join changed no code after that, only one test. Run once more on the joined state: 293 tests by name in the parts that the first run had not chosen, 246 passed, none failed, 47 did not run; the 67 files that read the source of other parts, 372 passed, none failed, 52 did not run; the walks of stories 2, 3 and 8, all 16 pass, story 8 with a stand-in for obs.
 - **The last batch (LAND2, FORM1, UPD1, GATEPUSH1, and what a newcomer found), on the joined state:** 2027 chosen, 1961 passed, none failed, 66 did not run. The 67 files that read the source of other parts: 376 passed, none failed, 52 did not run. The walks of stories 2, 3 and 8: all 16 pass, story 8 with a stand-in for obs.
 - **The night's last join (READS1, ENDS1, WALKREST1, SEAMS1), on the joined state:** in two runs, for the join came in two parts. The first: 2133 chosen, 1992 passed, none failed, 141 did not run. The second: 1848 chosen, 1748 passed, none failed, 100 did not run. The 67 files that read the source of other parts: 379 passed, none failed, 52 did not run. The walks of stories 2, 3 and 8: all 16 pass, story 8 with a stand-in for obs. The tests with the real programs: 335 passed, 1 failed, 32 did not run. The one asks for a line in a GitHub workflow that is left out on purpose.
+- **The last repairs of chapters 5 to 7 and of the gates, on the joined state:** 754 chosen, 745 passed, none failed, 9 did not run. The 67 files that read the source of other parts: 380 passed, none failed, 52 did not run. The walks of stories 2, 3 and 8: all 16 pass, story 8 with a stand-in for obs. The tests with the real programs: 335 passed, 1 failed, 32 did not run; the one is the same as before.
 - **The release (WALK3)** was tried in the project of the walk: it goes up to the question for your yes. Nobody answered it.
 
 What does not run needs mostly the real programs, a paid agent, or a tool that is not here.
