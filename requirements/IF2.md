@@ -7,7 +7,7 @@ phases: ["4", "6", "8"]
 from: [UC1, UC8, DEP2]
 ---
 
-Package managers. SE shall need on the machine only winget on Windows or the system package manager on Linux:
+Package managers. SE shall need on the machine only the system package manager on Linux:
 
 a. Install: the RUNME script installs every other dependency through a tool installed from there.
 
@@ -19,7 +19,7 @@ As defined in chapter 6.1.
 
 ## Verification
 
-Demonstration on a clean Linux machine that has only apt; on Windows (only winget) through F1.d
+Demonstration on a clean Linux machine that has only apt
 
 ## Why
 
@@ -27,7 +27,15 @@ The bare host: nothing to install by hand
 
 ## Adds
 
-Only winget or the system package manager is needed
+Only the system package manager is needed
+
+## Decided since 21 December
+
+29 December, said in a chat; Git shows only this note: nothing requires SE to run on Windows. The words before:
+
+- the text: "SE shall need on the machine only winget on Windows or the system package manager on Linux"
+- the verification: "Demonstration on a clean Linux machine that has only apt; on Windows (only winget) through F1.d"
+- the Adds: "Only winget or the system package manager is needed"
 
 ## Proposed, not decided
 
