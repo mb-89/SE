@@ -38,7 +38,7 @@ uses: {
 			{name: "Owner", says: "the element that owns it", short: true},
 			{name: "Version", says: "its version", short: true},
 			{name: "Fields", says: "its fields, written from the readers' side"},
-			{name: "Errors", says: "its errors"},
+			{name: "Errors", says: "its errors; or none", none: true},
 			{name: "Examples", says: "its examples"},
 			{name: "Schema", says: "where its schema stands", short: true},
 		]}

@@ -307,10 +307,18 @@ func fileFaults(h msg.Hold, n itemsNow, f sio.Files) (out []string, err error) {
 		}
 		for _, p := range i.Parts {
 			body, ok := section(text, p.Name)
+			if !ok && p.Name == testCommandName { // a line of that name does as well
+				body = line(text, p.Name)
+				ok = body != ""
+			} else if ok && p.Name != testCommandName && slices.ContainsFunc(i.Parts, func(o msg.Named) bool { return o.Name == testCommandName }) {
+				body = besideLines(body, []msg.Named{{Name: testCommandName}}) // such a line belongs to no heading that it stands below
+			}
 			switch {
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", n.files[id], p.Name, orNone(p)))
-			case (p.None || p.Bare && bare[id]) && isNone(body):
+			case p.None && isNone(body), p.Bare && bare[id] && noneWhy(body):
+			case p.Bare && noneWhy(body):
+				out = append(out, fmt.Sprintf("%s says none below %q, and %s%s.md does not say none for its %s: %s", n.files[id], p.Name, cmp.Or(i.Of, h.In), id, strings.ToLower(strings.Join(i.Bare, " and its ")), p.Says))
 			case p.Commit && len(aCommit.FindAllString(body, -1)) == 0:
 				out = append(out, fmt.Sprintf("%s names no commit below %q: %s", n.files[id], p.Name, p.Says))
 			case p.Short && !tells(body), !p.Short && !says(body), squeeze(body) == squeeze(p.Says):
@@ -369,24 +377,57 @@ func bareOnes(h msg.Hold, f sio.Files) (map[string]bool, error) {
 		if err != nil {
 			return nil, err
 		}
-		out[id] = !slices.ContainsFunc(i.Bare, func(heading string) bool { body, ok := section(text, heading); return !ok || !isNone(body) })
+		out[id] = !slices.ContainsFunc(i.Bare, func(heading string) bool { body, ok := section(text, heading); return !ok || !noneWhy(body) })
 	}
 	return out, nil
 }
 
 // noCodeYet says whether something stands in the output of h, and all of it is of items with no code.
 func noCodeYet(h msg.Hold, f sio.Files) (bool, error) {
-	here, err := fileNames(f, h.In, h.Files.Prefix)
-	if err != nil || len(here) == 0 {
+	n, err := nowOf(h, f)
+	if err != nil || len(n.files) == 0 { // what stands there of one that is parked, or in the backlog, is not built
 		return false, err
 	}
 	bare, err := bareOnes(h, f)
-	for id := range here {
+	for id := range n.files {
 		if !bare[id] {
 			return false, err
 		}
 	}
 	return true, err
+}
+
+// itemRuns gives the test command of each item with code that is built, as its own file names it.
+func itemRuns(h msg.Hold, f sio.Files) (runs []Run, err error) {
+	n, err := nowOf(h, f)
+	if err != nil {
+		return nil, err
+	}
+	bare, err := bareOnes(h, f)
+	if err != nil {
+		return nil, err
+	}
+	for _, id := range inOrder(n.files, h.Files.Prefix) {
+		if bare[id] {
+			continue
+		}
+		text, err := textOf(f, n.files[id])
+		if err != nil {
+			return nil, err
+		}
+		v := line(text, testCommandName)
+		if v == "" {
+			body, _ := section(text, testCommandName)
+			for _, l := range strings.Split(body, "\n") {
+				if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "```") {
+					v = l
+					break
+				}
+			}
+		}
+		runs = append(runs, Run{Command: commandIn(v), File: n.files[id], Item: true})
+	}
+	return runs, nil
 }
 
 // NoCode gives, of a step that ends item by item and whose tests must pass, the place of its texts and the headings below which the file of an item with
@@ -450,7 +491,7 @@ func otherCommand(h msg.Hold, away []string, f sio.Files) (string, error) {
 	if !slices.ContainsFunc(away, func(id string) bool { return names(left, id) }) {
 		return "", err
 	}
-	return commandIn(line(text, "Test command")), err
+	return commandIn(line(text, testCommandName)), err
 }
 
 // LeftOut gives the test command of a step that stands in place of the one of its hold, with the tests that it leaves out in the words of the output;
