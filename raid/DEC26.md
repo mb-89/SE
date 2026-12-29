@@ -32,3 +32,7 @@ Back-check: An optimistic push with a compare-and-swap on the branch is how most
 Agents changed the entry in later commits. No person decided on what follows, so it is no part of the entry above.
 
 - `7903d5091` (21 December) splits sentences in the entry. Only punctuation, the order and small words differ.
+
+What SE does today and the text does not say. No person decided it, so it is no part of the entry above. Found on 29 December:
+
+- the work goes into the main branch by a job on GitHub, which an agent, the integrator, starts. Nothing tests the joined result before a release. We hold for now: a session of the integrator joins, tests and pushes one package after the other, and no test runs on GitHub. This is planned and not built.
