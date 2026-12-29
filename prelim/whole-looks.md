@@ -318,7 +318,7 @@ The 15 texts, and F1.e, opened 23 looks at other places. 16 fit and are closed w
 - F26.e: a raw push of an agent's own branch passes with no warning, and one into the dev branch is refused. By q25 both get a warning that names `se push`.
 - F10.b: SE's check of its own parts before each push, merge and release, within one second.
 - 32: the code that opens a pull request, makes a release and sets up pages on GitHub has no caller. By q38 it can go. Then nothing in SE publishes a release's files and pages, which F15.f asks for.
-- F51.c still says that only a person overrides a guard. The word of 28 December names settings, and a guard is a setting (F11.i). F51 was not changed.
+- F51.c still says that only a person overrides a guard. The word of 28 December names settings, and a guard is a setting (F11.i). The text of F51 was not changed; a note below "Proposed, not decided" names it, and it hangs on the answer to GUARD1.
 
 ## What stands below "Proposed, not decided" now
 
