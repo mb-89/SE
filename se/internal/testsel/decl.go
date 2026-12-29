@@ -58,6 +58,7 @@ type parsed struct {
 	file  *ast.File
 	decls []decl
 	lines string
+	reads []string // what it states with "se: reads"
 }
 
 // parseDecls reads the Go file p with the bytes b.
@@ -66,7 +67,7 @@ func parseDecls(fset *token.FileSet, p string, b []byte) (parsed, error) {
 	if err != nil {
 		return parsed{}, err
 	}
-	out := parsed{path: p, file: f}
+	out := parsed{path: p, file: f, reads: readsOf(p, b)}
 	binds := map[ast.Spec][]string{}
 	for _, d := range f.Decls {
 		g, ok := d.(*ast.GenDecl)

@@ -21,6 +21,8 @@ import (
 	kit "se/internal/testkit/real"
 )
 
+// se: reads ../../../RUNME.cmd ../fake
+
 // exe is the ending of a program's file name.
 var exe = map[bool]string{true: ".exe"}[runtime.GOOS == "windows"]
 

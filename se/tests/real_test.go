@@ -31,6 +31,8 @@ import (
 	"se/tests/sandbox"
 )
 
+// se: reads fake
+
 var bin string // folder with se and the harness stand-in
 
 // tools are the host programs a case may need besides se and the stand-ins. The spawned se sees only these on

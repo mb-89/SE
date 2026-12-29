@@ -266,10 +266,11 @@ func TestAFileBesideTheModuleTouchesItsReaders(t *testing.T) {
 		"se/go.mod": "module m\n\ngo 1.24\n", "se/r/r_test.go": "package r\n\nimport \"testing\"\n\n// se: reads ../../stories/story-*.md\n\nfunc TestTables(t *testing.T) {}\n",
 		"se/n/n_test.go": "package n\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestNamed(t *testing.T) { t.Log(os.ReadFile(\"../../docs/a.md\")) }\n"})
 	tree.Delete("go.mod")
+	_ = tree.Seed("se/f/f_test.go", []byte("package f\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestFolder(t *testing.T) { t.Log(os.ReadDir(\"../../prelim\")) }\n"))
 	if _, err := x.VCS.(*vcs.Fake).CommitAll("the module in its folder", false); err != nil {
 		t.Fatal(err)
 	}
-	for f, want := range map[string]bool{"stories/story-1.md": true, "stories/story-2.md": true, "docs/a.md": true, "docs/b.md": false, "stories/readme.md": false} {
+	for f, want := range map[string]bool{"stories/story-1.md": true, "stories/story-2.md": true, "docs/a.md": true, "docs/b.md": false, "stories/readme.md": false, "prelim/x/new.md": true} {
 		if got, err := goReach(x, []string{f}); got != want || err != nil {
 			t.Errorf("%s: %v %v; want %v", f, got, err, want)
 		}
@@ -277,6 +278,42 @@ func TestAFileBesideTheModuleTouchesItsReaders(t *testing.T) {
 	tree.Delete("se/go.mod")
 	if got, err := goReach(x, []string{"docs/a.md"}); got || err != nil {
 		t.Errorf("with no module: %v %v", got, err)
+	}
+}
+
+// A test that names a folder above or beside its own, by a path with "..", reads each file below it, for nobody has to say so. A line
+// "se: reads" in its file stands in place of the folder, also for a test of another file that asks the same helper. A text that only looks
+// like such a path chooses nothing.
+func TestAFolderThatATestNamesIsRead(t *testing.T) {
+	head := func(pkg string) string {
+		return "package " + pkg + "\n\nimport (\n\t\"os\"\n\t\"path/filepath\"\n\t\"strings\"\n\t\"testing\"\n)\n\n"
+	}
+	code := map[string]string{
+		"a/b/b.go": "package b\n", "a/n.md": "n\n", "docs/a.md": "a\n", "docs/deep/b.md": "b\n", "top.md": "t\n",
+		"a/w/w_test.go": head("w") + "var _ = strings.Cut\n\nfunc TestUp(t *testing.T) { t.Log(os.ReadDir(\"..\")) }\n\n" +
+			"func TestTop(t *testing.T) { t.Log(filepath.Abs(\"../..\")) }\n\n" +
+			"func TestAdded(t *testing.T) { t.Log(os.ReadFile(\"../../docs/\" + t.Name() + \".md\")) }\n\n" +
+			"func TestJoined(t *testing.T) { t.Log(filepath.Join(\"..\", \"..\", \"docs\", t.Name())) }\n\n" +
+			"func TestThroughAHelper(t *testing.T) { docs() }\n\n" +
+			"func TestText(t *testing.T) { t.Log(t.Name()+\"..\"+t.Name(), strings.HasPrefix(t.Name(), \"../\"), filepath.Join(t.TempDir(), \"..\")) }\n",
+		"a/w/help_test.go": "package w\n\nimport \"os\"\n\nfunc docs() { _, _ = os.ReadDir(\"../../docs\") }\n",
+		"a/s/s_test.go":    "package s\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\n// se: reads ../../docs/*.md\n\nfunc top() { _, _ = os.ReadDir(\"../..\") }\n\nfunc TestStated(t *testing.T) { top() }\n",
+		"a/s/o_test.go":    "package s\n\nimport \"testing\"\n\nfunc TestOther(t *testing.T) { top() }\n\nfunc TestNone(t *testing.T) {}\n",
+	}
+	for f, want := range map[string][]string{
+		"top.md":         {"TestTop"},
+		"a/n.md":         {"TestTop", "TestUp"},
+		"a/b/b.go":       {"TestTop", "TestUp"},
+		"docs/a.md":      {"TestAdded", "TestJoined", "TestOther", "TestStated", "TestThroughAHelper", "TestTop"},
+		"docs/deep/b.md": {"TestAdded", "TestJoined", "TestThroughAHelper", "TestTop"},
+	} {
+		text := "changed\n"
+		if path.Ext(f) == ".go" {
+			text = "package b\n\nfunc New() {}\n"
+		}
+		if got := touchedBy(t, code, map[string]string{f: text}); !slices.Equal(got, want) {
+			t.Errorf("%s: ran %q, want %q", f, got, want)
+		}
 	}
 }
 

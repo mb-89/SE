@@ -116,7 +116,8 @@ func reasonsOf(x sio.IO, s selection, m string, every bool, plain map[string]goP
 }
 
 // byFiles gives the reasons of each test of the package p by files alone: those that it is built from, those that a test file states with
-// "se: reads", and those whose path stands in the code of its test files, which then count for each test of the package.
+// "se: reads", and those whose path, or a folder above them, stands in the code of its test files, which then count for each test of the
+// package.
 func (c candidate) byFiles(x sio.IO, p goPackage, changed []string) map[string][]reason {
 	var each []reason
 	for _, f := range c.files {
@@ -131,9 +132,9 @@ func (c candidate) byFiles(x sio.IO, p goPackage, changed []string) map[string][
 		if err != nil {
 			continue
 		}
-		names := opened(c.dir, f)
+		named := opened(c.dir, f, c.reads[path.Join(c.dir, n)])
 		for _, ch := range changed {
-			if slices.ContainsFunc(names, func(p string) bool { ok, _ := path.Match(p, ch); return ok }) {
+			if slices.ContainsFunc(named, func(p string) bool { return names(p, ch) }) {
 				each = append(each, reason{ch, -1})
 			}
 		}
@@ -169,12 +170,14 @@ func ofGo(t string, plain map[string]goPackage) bool {
 //     test reaches the type and a call through that interface. A new init runs in each program that holds the package.
 //   - A new constant touches each switch and each list that names at least half of the old constants of its type.
 //   - A comment and the form of the code touch nothing. A directive such as //go:build counts for its whole file.
-//   - A file of another folder touches the tests whose code names its path, and those that state it with "se: reads".
+//   - A file of another folder touches the tests whose code names its path, or with ".." a folder above it, and those that
+//     state it with "se: reads". In a file with such a line, the line stands in place of the folders.
 //   - A bound file touches the tests that reach the variable that binds it. An entry that was only added to a file of data,
 //     or to a generated table, touches the tests whose own code asks for the whole of it (wholes), or that state it.
 //
 // What it can miss: what only reflection, another program or another process reaches; a file that a test opens and does
-// not state; an old test that would find fault with a new entry; and a panic in the first value of a package variable
+// not state, by a path that code outside the tests makes, or one from the place where the program runs (os.Getwd,
+// runtime.Caller); an old test that would find fault with a new entry; and a panic in the first value of a package variable
 // that the test does not use. The release suite runs every test.
 func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs map[string]string, cs []candidate) (reach, error) {
 	base := s.base
@@ -206,7 +209,7 @@ func reached(x sio.IO, s selection, g *graph, plain map[string]goPackage, dirs m
 			whole[f] = true
 		}
 		for i, ps := range g.reads {
-			if slices.ContainsFunc(ps, func(p string) bool { ok, _ := path.Match(p, f); return ok }) {
+			if slices.ContainsFunc(ps, func(p string) bool { return names(p, f) }) {
 				mark(f, g.keys[i])
 			}
 		}

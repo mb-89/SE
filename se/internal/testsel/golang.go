@@ -238,8 +238,8 @@ func goReach(x sio.IO, changed []string) (bool, error) {
 	return testsName(x, changed)
 }
 
-// testsName says whether a Go test can name one of the changed files: its text has the name of the file, or a line "se: reads"
-// covers it.
+// testsName says whether a Go test can name one of the changed files: its text has the name of the file, a line "se: reads" covers
+// it, or its code names a folder that holds it (opened).
 func testsName(x sio.IO, changed []string) (bool, error) {
 	tests, err := x.VCS.Files("HEAD")
 	if err != nil {
@@ -260,6 +260,15 @@ func testsName(x sio.IO, changed []string) (bool, error) {
 			return false, err
 		}
 		reads := readsOf(p, b)
+		if bytes.Contains(b, []byte(`"..`)) {
+			if f, err := parser.ParseFile(token.NewFileSet(), p, b, parser.SkipObjectResolution); err == nil {
+				if named := opened(path.Dir(p), f, reads); slices.ContainsFunc(changed, func(c string) bool {
+					return slices.ContainsFunc(named, func(n string) bool { return names(n, c) })
+				}) {
+					return true, nil
+				}
+			}
+		}
 		for _, c := range changed {
 			if bytes.Contains(b, []byte(path.Base(c))) || slices.ContainsFunc(reads, func(r string) bool { return covers(r, c) }) {
 				return true, nil
