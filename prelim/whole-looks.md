@@ -1,18 +1,19 @@
 # The 92 open looks: what is left for the person
 
-**Bottom line: 92 = 35 fit + 38 settled by the person's own words + 19 open for the person. The 19 are 7 questions, of which the page already asks 2 in full (LOOK3 and LOOK5).** LOOK2 and LOOK9 are gone: an answer or the text itself decides them. Nothing here is decided for good; a no to a question changes what stands under it.
+**Bottom line: 92 = 35 fit + 34 settled by the person's own words + 3 settled by our reading + 1 where the text holds and SE is behind + 19 open for the person.** The 19 are 7 questions, and the page already asks 2 of them in full (LOOK3 and LOOK5). What the person decided is now written into 15 texts; the piece TEXTS1 below lists them.
 
-An open look is a place whose requirement got another text since the place was last read. The numbers are those of `prelim/looks/list.md` on `provisional/overview`, the IDs such as q25 and s5 those of the 65 answers of 24 December (`prelim/decisions-2026-12-24.md` at `ce8de001c`). Each open look was held against all 65; those below are covered by none. Files and lines are those of `provisional/home-looks` at `39d843f90`; the code was compared with `provisional/all` at `1c9f71fe5`.
+An open look is a place whose requirement got another text since the place was last read. The numbers are those of `prelim/looks/list.md` on `provisional/overview`. The IDs such as q25 are those of the 65 answers of 24 December (`ch5/i2/decisions-2026-12-24.md`). Each open look was held against all 65; those that are left are covered by none. Files and lines are those of this branch; the code was compared with `provisional/all` at `1c9f71fe5`.
 
-| What became of it | Looks | In SE's own list |
-|---|---|---|
-| Fits, and closed with a reason (`se fits`) | 7 | gone |
-| Fits: only the wording differs, but SE cannot close it alone | 28 | still open |
-| Settled by a word of the person | 38 | still open, for the texts do differ |
-| Open for the person, in 7 questions | 19 | still open |
-| **Together** | **92** | **85 open** |
+| What became of it | Looks | Closed with `se fits` | Still in SE's list |
+|---|---|---|---|
+| Fits | 35 | 7 | 28 |
+| Settled by a word of the person | 34 | 8 | 26 |
+| Settled by our reading | 3 | 0 | 3 |
+| The text holds, SE is behind | 1 | 0 | 1 |
+| Open for the person, in 7 questions | 19 | 0 | 19 |
+| **Together** | **92** | **15** | **77** |
 
-**After the join into main, SE lists none of the 85.** Then this file is the only place that names them. The issue at the end asks for the repair.
+The changed texts opened 7 looks more, named below. So SE lists 84. **After the join into main, SE lists none of them.** Then this file is the only place that names them. The issue at the end asks for the repair.
 
 ## The 7 questions
 
@@ -140,28 +141,29 @@ Places:
 |---|---|---|---|
 | 117 | AB4 | prelim/design-input/AB4.md:10 | F10.a |
 
-## Texts that follow an answer
+## The piece TEXTS1, for the page
 
-These texts still say the old thing, and an answer of the person is newer. The right place is their section "Decided since 21 December", with the date, the source and the old words. The new words here are a proposal; no requirement or entry was changed.
+Provisional TEXTS1: Your texts now say what you decided
 
-| Text | Says today | Follows from the answer | Source |
-|---|---|---|---|
-| C1.a | the dispatcher, a part of SE, starts a worker for each ready package | the flow tool hands out the work, a fresh worker for each ready package | q39 |
-| C1.d, F57.c | SE keeps the number of workers by the buffer | the flow tool keeps it | q39 |
-| F7.c, F7.d | SE shows what waits for each role, from the flow where one runs | the flow tool shows it; SE names the step | q39 |
-| F56.a | SE lists the items that wait for the person | the flow tool lists them | q39 |
-| F57.d, F57.i | SE has one taker for each package, and sends dependants back | the flow tool does | q39, and q18: a changed requirement brings no blessed issue back |
-| IF4.c | SE's cockpit holds the plan, the queue and the gates | the cockpit of the flow tool holds them | q39 |
-| IF6.b, DEC18, DEC21 | SE's dispatcher reads the queue, and SE keeps the packages in issues | the flow tool does | q39, q38 |
-| F26.a | an error stops a push to the dev branch | an error stops each push, also the person's own | q5, q10 |
-| F26.e | SE refuses an agent's raw `git push` and names the tool | SE warns and names the tool, and its hook checks the push all the same | q25, q4, s5 |
-| DEC22 | a chat message never counts as a person | a clear yes in the chat counts for designs, results and a release; the agent writes it on the issue | q1, q21 |
-| F4.c | the last handover, on any machine | the state on any machine; the handover on the machine where it was written | HND1, 20 December |
-| F1.b | SE says that it is an SE agent and names its documentation | the status bar shows it; without a bar the agent says it once | word of 22 December |
-| F11, F64.a | only the person changes a project setting | an agent does too, and it can be taken back; the short list is still a question (GUARD1) | word of 28 December |
-| D1 | Windows is tested by a self-test after a release | the entry closes | word of 29 December |
+What the person sees: Fifteen of your texts still said the old thing after you had decided something new. We wrote in what you decided, and nothing more. Below each text stand the date and the old words. Say no to any one, and its old words come back. The first is the weightiest: a yes in the chat is enough to release a version.
 
-## Settled by a word of the person: 38
+Provisional decisions:
+- A yes in the chat is enough to release a version (F15.e, DEC22); instead of only the terminal or the button on the page; why: your answer of 24 December; if no: only those two count. SE cannot do it yet: today only your terminal releases
+- A yes in the chat counts for a design and a result, and the agent writes it on the issue (F56.e, DEC22); instead of a chat that never counts; why: your answer of 24 December; if no: only the page and the shell count
+- Your yes to a result stands after an agent solved a merge conflict in it, and a change that your yes did not cover goes in without a second one (F56.f, DEC21); instead of a yes that lapses when the result changes; why: your answers of 24 December; if no: such a result comes back to you
+- A changed requirement brings no blessed issue back: the design follows it, the agent leaves a note, and you see what you may not want (F57.i); instead of a note that asks you; why: your answers of 24 December; if no: you are asked each time a decision, a goal or a test of the design changes
+- Agents change every setting, and each change is logged (F11, F64.a, DEC22); instead of project settings that only you change; why: your word of 28 December; if no: only you change them. Today a short list still needs you; that is a question of its own (GUARD1)
+- An error stops each push, yours too (F26.a); instead of only a push into the shared branch; why: your answers of 24 December; if no: your own branch goes out with errors
+- An agent that pushes by hand, or does another step by hand that SE has a command for, gets a warning and goes on (F26.e, F8.b); instead of a refusal; why: your answer of 24 December; if no: SE stops it
+- The flow tool hands out the work, and the queue and the cockpit are its own (C1.a, F56.a, IF4.c, IF6.b, DEC18); instead of parts of SE; why: your word of 21 December and your answer of 24 December; if no: SE needs these parts again
+- The status bar shows that SE is there, and links the help (F1.b); instead of a sentence at the start; why: your word of 22 December; if no: SE names itself and its documentation in words
+- The handover note stays on the computer where it was written (F4.c); instead of a note that is there on any computer; why: your word of 20 December; if no: the note goes into the repository again
+
+Theme Look at these first: TEXTS1
+
+F1.e, C1.b, IF6.b and DEC26 got their new words earlier, and are not in this piece.
+
+## Settled by a word of the person: 34
 
 ### The flow tool does it, and no longer SE: 21
 
@@ -191,16 +193,6 @@ SE changed over to the flow tool on 21 December and dropped what that tool repla
 | 89 | WQ5.7 | ch6/i2/packages.md:763 | F57.i |
 | 112 | CP1 | ch7/i2/packages/CP1.md:10 | IF6.b |
 
-### Code that went out with it: 3
-
-The same word: the queue and the folders of the workers belong to the flow. This is our reading; no text of the person names these three.
-
-| No. | Place | File | Requirement | Reason |
-|---|---|---|---|---|
-| 6 | WE1.1 | ch6/i2/packages.md:68 | C1.a | A worktree for each worker is made where the flow starts the worker; SE's own code for it had no caller and is out |
-| 114 | WE1.2 | ch7/i2/packages/WE1.2.md:10 | F57.d | The check of that worktree went out with it |
-| 115 | WQ5.2 | ch7/i2/packages/WQ5.2.md:11 | F10.a | Two findings about SE's own queue. The queue is the flow's now, so they have nothing to report on |
-
 ### Agents change settings: 6
 
 Word of 28 December: no setting is stopped for agents. That a short list still needs the person is a choice of agents, and it is already a question on the page (GUARD1). q45 fits it: SE puts back a settings file that was changed past it, and does not only tell of it.
@@ -214,7 +206,9 @@ Word of 28 December: no setting is stopped for agents. That a short list still n
 | 113 | ST1.8 | ch7/i2/packages/ST1.8.md:11 | F11.e |
 | 129 | PS3 | prelim/design-input/PS3.md:10 | F64 |
 
-### One by one: 8
+36, 37, 43, 69 and 113 fit the new text and are closed. 129 is an old design that still refuses an agent; it stays in the list.
+
+### One by one: 7
 
 | No. | Place | File | Requirement | Reason |
 |---|---|---|---|---|
@@ -224,14 +218,33 @@ Word of 28 December: no setting is stopped for agents. That a short list still n
 | 42 | PS3.4 | ch6/i2/packages.md:399 | F8.b | An agent that does by hand what SE has a command for is warned, not stopped (q25). SE checks each push (q4), and Git itself checks what an agent commits (s5) |
 | 55 | AB1.3 | ch6/i2/packages.md:525 | F1.b | The status bar is the sign that SE is there: decision of 22 December |
 | 62 | AB6 | ch6/i2/packages.md:573 | DEC22 | A clear yes in the chat counts for designs and results (q1) and for a release (q21). DEC22 is older |
-| 49 | CK1.4 | ch6/i2/packages.md:448 | F10.b, F10.c | The text itself decides it: the check comes at the start and before each push, merge and release (F10.b). Nobody asked for less, no answer of 24 December changes it, and the plan line says the same. SE only does the half at the start, so this is work to build |
 | 147 | D1 | raid/D1.md:11 | F1 | Windows is dropped (29 December), so the entry speaks of a test that nobody needs. This is the look that is only about Windows |
+
+28, 41 and 62 fit the new text and are closed.
+
+## Settled by our reading: 3
+
+The queue and the folders of the workers belong to the flow since 21 December. No word of the person names these three.
+
+| No. | Place | File | Requirement | Reason |
+|---|---|---|---|---|
+| 6 | WE1.1 | ch6/i2/packages.md:68 | C1.a | A worktree for each worker is made where the flow starts the worker; SE's own code for it had no caller and is out |
+| 114 | WE1.2 | ch7/i2/packages/WE1.2.md:10 | F57.d | The check of that worktree went out with it |
+| 115 | WQ5.2 | ch7/i2/packages/WQ5.2.md:11 | F10.a | Two findings about SE's own queue. The queue is the flow's now, so they have nothing to report on |
+
+## The text holds, and SE is behind: 1
+
+Nobody asked for less, and no answer changes it. The writer has it as ordinary work (it was LOOK2).
+
+| No. | Place | File | Requirement | Reason |
+|---|---|---|---|---|
+| 49 | CK1.4 | ch6/i2/packages.md:448 | F10.b, F10.c | The check comes at the start and before each push, merge and release (F10.b). SE does the first half only |
 
 ## Fits: 35
 
 ### Closed with `se fits`: 7
 
-Each has a commit of its own on this branch.
+Each has a commit of its own on this branch. The entries 146, 150, 151 and 154 were read and closed once more after the texts changed.
 
 | No. | Place | File | Requirement | Reason |
 |---|---|---|---|---|
@@ -285,36 +298,35 @@ The 21 tests of the call tool (F60). The changed sentence says the same in other
 | 186 | TestPlan | tools/call-listener/tee_test.go:340 | F60 |
 | 187 | TestRefusalsOfADevice | tools/call-listener/tee_test.go:374 | F60 |
 
+## New looks from the changed texts
+
+The 15 texts, and F1.e, opened 23 looks at other places. 16 fit and are closed with a reason: A13, DEP4 (twice), SB1, SP4, CK1.2 (twice), CK5.4, PG1.1, PG1.4, PG2.3, PG4, PG14, PG15, AB4.3 and RG1. Seven do not fit, and stay open. They are plans and old designs that an answer overtook. By q11 the design follows the requirement, so agents can change these lines:
+
+| Place | File | Requirement | What does not fit |
+|---|---|---|---|
+| ST1.4 | ch6/i2/packages.md:361 | F11.c, F11.d, F11.i | It reserves changes of the project's settings |
+| PS3.4 | ch6/i2/packages.md:399 | F26.e | It refuses a raw push of an agent |
+| AB3.1 | ch6/i2/packages.md:545 | C1.a | It starts a session for SE's own dispatcher |
+| WQ5.5 | ch6/i2/packages.md:761 | F56.f | It lets a yes lapse when the result changed in the merge |
+| IN1.5 | ch6/i2/packages.md:816 | F1.e | It updates only when the person asks |
+| SP7 | ch7/i2/packages/SP7.md:10 | F11.d | A trial for a proof that a setting no longer needs |
+| PS3.8 | prelim/round/2730-result.md:17 | F11.d | Its test T5 refuses a change of settings by an agent |
+
 ## To build or to take out
 
-- 42: a raw push of an agent's own branch passes with no warning today. By q25 it should get one that names `se push`.
+- F15.e: `se release` takes a yes only in the person's own terminal. By q21 a yes in the chat is enough.
+- F26.e: a raw push of an agent's own branch passes with no warning, and one into the dev branch is refused. By q25 both get a warning that names `se push`.
+- F10.b: SE's check of its own parts before each push, merge and release, within one second.
 - 32: the code that opens a pull request, makes a release and sets up pages on GitHub has no caller. By q38 it can go. Then nothing in SE publishes a release's files and pages, which F15.f asks for.
-- 49: SE's check of its own parts before each push, merge and release, within one second (F10.b). It is built for the start of a session only.
-- 147: the entry D1 can go when the person says so, for Windows is dropped.
+- F51.c still says that only a person overrides a guard. The word of 28 December names settings, and a guard is a setting (F11.i). F51 was not changed.
 
-## Texts that do not name the difference below "Proposed, not decided"
+## What stands below "Proposed, not decided" now
 
-There the difference stands for F1.b, F4.f, F11, F64 and Q3.a. In these files it does not. No file was changed.
-
-| File | What is missing there | Question |
-|---|---|---|
-| C1, C13, DEC26 | The join goes through GitHub, nothing tests it, and an integrator starts it | LOOK1 |
-| DEC11, DEC15 | The same; these two have no such section at all | LOOK1 |
-| F10.b | SE checks itself only at the start | none: to build |
-| F15.a | The release runs in the person's folder | LOOK3 |
-| Q3.a | The section names SE's own folders, but not where agents write | LOOK5 |
-| F1.d | The warning is only in the status bar | LOOK6 |
-| F60 | The tool ends by itself | LOOK7 |
-| F10.a | A problem waits for the agent's next step | LOOK8 |
-| C1, F7, F56, F57, IF4, IF6, DEC18, DEC21 | The flow tool does it, not SE | none: answered |
-| F4.c | The handover note stays on one machine | none: answered |
-| F26.a, F26.e | An error also stops the push of the own branch; a raw push of an agent passes | none: answered |
-| DEC22 | A yes in the chat counts | none: answered |
-| D1 | Windows is dropped; no such section at all | none: answered |
+What SE does and nobody decided stands there in C1, C13, DEC11, DEC15 and DEC26 (LOOK1), F15 (LOOK3), Q3 (LOOK5), F1 (LOOK6), F60 (LOOK7) and F10 (LOOK8). F4.f had it before (LOOK4). F7, F8, F26, F56, F57, IF4, IF6, DEC18 and DEC22 have what is only our reading.
 
 ## What the next join brings
 
-`provisional/all` also changed stories 1 and 3 and the use case UC1. When it is joined with this branch, SE will ask for new looks at what rests on them. They are not counted here.
+`provisional/whole` also changed stories 1 and 3 and the use case UC1. When it is joined with this branch, SE will ask for new looks at what rests on them. They are not counted here.
 
 ## Draft of an issue: An open look is gone once its branch is in main
 
