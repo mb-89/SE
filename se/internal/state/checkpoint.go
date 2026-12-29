@@ -83,6 +83,10 @@ func CommitStep(x sio.IO, stepID string, ask ...func() *cli.Answer) cli.Answer {
 	if a := unknownCommit(x, step); a != nil {
 		return *a
 	}
+	unsure, a := offMain(x, step)
+	if a != nil {
+		return *a
+	}
 	ran, unseen, a := runTests(x, step, false)
 	if a != nil {
 		return *a
@@ -118,6 +122,9 @@ func CommitStep(x sio.IO, stepID string, ask ...func() *cli.Answer) cli.Answer {
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
 	done = warnUnseen(done, unseen)
+	if unsure != "" {
+		done = done.Warn(unsure, "look yourself, with git branch -a --contains <commit>")
+	}
 	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
 		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
 	}
@@ -241,6 +248,57 @@ func unknownCommit(x sio.IO, step Step) *cli.Answer {
 	return nil
 }
 
+// offMain refuses the end of a step whose output names a commit as merged that main does not have: main here, or that of the remote, which it fetches
+// when the ones that are here lack it. unsure says that nobody can tell, and why.
+func offMain(x sio.IO, step Step) (unsure string, a *cli.Answer) {
+	cs, err := wstate.Commits(step.Holds, x.Files)
+	if err != nil || len(cs) == 0 {
+		return "", nil // unknownCommit says why
+	}
+	to, err := Target(x, "")
+	if err != nil {
+		return "SE cannot tell what main is (" + err.Error() + "), so it did not look whether the packages are merged", nil
+	}
+	has := map[string]bool{}
+	read := func(ref string) bool {
+		log, err := x.VCS.Log(ref)
+		for _, c := range log {
+			has[c.ID] = true
+		}
+		return err == nil
+	}
+	known := read("refs/heads/" + to.Branch)
+	far := "refs/remotes/" + to.Remote + "/" + to.Branch
+	if to.Remote != "" {
+		known = read(far) || known
+	}
+	lacks := func() (out []string) {
+		for _, p := range slices.Sorted(maps.Keys(cs)) {
+			if !slices.ContainsFunc(cs[p], func(id string) bool { c, err := x.VCS.Head(id); return err == nil && has[c.ID] }) {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	left := lacks()
+	if len(left) > 0 && to.Remote != "" {
+		if err := x.VCS.Fetch(to.Remote, to.Branch); err != nil && !errors.Is(err, sio.ErrNotFound) {
+			return "SE cannot tell whether " + to.Branch + " has the commit that " + strings.Join(left, ", ") + " names: it is not in " + to.Branch + " here, and " + to.Remote + " cannot be read (" + vcs.Line(err) + ")", nil
+		}
+		known = read(far) || known
+		left = lacks()
+	}
+	switch {
+	case len(left) == 0:
+		return "", nil
+	case !known:
+		return "SE cannot tell whether the packages are merged: the history of " + to.Branch + " cannot be read here", nil
+	}
+	no := cli.Refuse(errid.StateStepIncomplete, "step "+step.ID+" is not done; nothing committed: "+left[0]+" names no commit that "+to.Branch+" has ("+strings.Join(cs[left[0]], ", ")+")",
+		"merge the package into "+to.Branch+", and name the commit there that brings it; then se "+step.ID)
+	return "", &no
+}
+
 // runTests runs the project's test command when the step asks for it: red must fail, and for the right reason; the
 // build must pass. It gives the trailer that records the run, or the refusal. unseen is the end of the output when SE saw no
 // sign in it that a test ran, as with a tool that it does not know. held says that the step was done before: tests that pass
@@ -250,49 +308,79 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 		a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+cause, remedy+", then se "+step.ID)
 		return nil, "", &a
 	}
-	want, command, err := wstate.TestCommand(step.Holds, x.Files)
+	want, runs, err := wstate.TestRuns(step.Holds, x.Files)
 	switch {
-	case want == "" && err == nil:
+	case err == nil && len(runs) == 0:
 		return nil, "", codeOfNone(x, step)
 	case err != nil:
 		return refuse("the test command cannot be read ("+err.Error()+")", "check the file that names it")
-	case command == "":
-		return refuse("no test command is written down", `write the line "Test command: ..." in `+wstate.CommandFile(step.Holds, x.Files))
 	}
+	var commands []string
+	for _, r := range runs { // before one runs: a command that is not there is quick to see
+		if r.Command == "" {
+			return refuse("no test command is written down in "+r.File, `write the line "Test command: ..." in `+r.File)
+		}
+	}
+	said := ""
+	for _, r := range runs {
+		if slices.Contains(commands, strings.Join(strings.Fields(r.Command), " ")) {
+			continue
+		}
+		commands = append(commands, strings.Join(strings.Fields(r.Command), " "))
+		exit, none, cause, remedy := runOne(x, want, r)
+		if cause != "" {
+			return refuse(cause, remedy)
+		}
+		said = fmt.Sprintf("%s, exit %d", want, exit)
+		if none != "" {
+			unseen = strings.TrimPrefix(unseen+"; "+none, "; ")
+		}
+		if want == "fail" && exit == 0 {
+			if st, err := ReadStatus(x); !held && (err != nil || st.Inputs[step.ID] == "") { // else red before: the code is there now
+				return refuse("the tests pass before the build, so they show nothing: "+r.Command,
+					"make each test check what the program does, with no code in place of the build")
+			}
+			if !held {
+				ran = append(ran, sio.Trailer{Key: trailerReason, Value: "the tests changed after the build and pass"})
+			}
+		}
+	}
+	if unseen != "" {
+		said += ", " + NoTestSeen
+	}
+	return append(sio.Trailers{{Key: "SE-Tests", Value: said + ": " + strings.Join(commands, "; ")}}, ran...), unseen, nil
+}
+
+// runOne runs one test command, which must do want. It gives the exit, the end of the output when SE saw no sign of a test in it, and why the step
+// cannot end, with what to do.
+func runOne(x sio.IO, want string, run wstate.Run) (exit int, unseen, cause, remedy string) {
+	command := run.Command
 	r, err := x.Programs.Run("sh", []string{"-c", command}, "")
 	if err != nil {
-		return refuse("the test command did not start ("+err.Error()+")", "repair the command "+command)
+		return 0, "", "the test command did not start (" + err.Error() + ")", "repair the command " + command + " in " + run.File
+	}
+	of := ""
+	if run.Item {
+		of = " of " + run.File
 	}
 	out := strings.TrimSpace(r.Stdout + "\n" + r.Stderr)
 	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
 	switch {
 	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
-		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
+		return 0, "", "the test command itself does not run: " + command + tail, "repair the command in " + run.File
 	case r.Exit != 0 && wrongCall.MatchString(out) && !someTests.MatchString(out):
-		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
+		return 0, "", "the test command is called wrongly, so no test ran: " + command + tail, "repair the command in " + run.File
 	case noTests.MatchString(out) && !someTests.MatchString(out):
-		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
+		return 0, "", "the test command" + of + " runs no test: " + command + tail, "make the command find the tests"
 	case want == "pass" && r.Exit != 0:
-		return refuse("the tests fail: "+command+tail, "repair the code")
+		return 0, "", "the tests" + of + " fail: " + command + tail, "repair the code"
 	case want == "fail" && r.Exit != 0 && brokenTest.MatchString(out):
-		return refuse("the tests fail for the wrong reason, an error in the test code itself: "+command+tail, "repair the test")
+		return 0, "", "the tests fail for the wrong reason, an error in the test code itself: " + command + tail, "repair the test"
 	}
-	said := fmt.Sprintf("%s, exit %d", want, r.Exit)
 	if !someTests.MatchString(out) && !missingCode.MatchString(out) {
-		said += ", " + NoTestSeen
-		unseen = "exit " + strconv.Itoa(r.Exit) + tail
+		unseen = command + ": exit " + strconv.Itoa(r.Exit) + tail
 	}
-	ran = sio.Trailers{{Key: "SE-Tests", Value: said + ": " + strings.Join(strings.Fields(command), " ")}}
-	if want == "fail" && r.Exit == 0 {
-		if st, err := ReadStatus(x); !held && (err != nil || st.Inputs[step.ID] == "") { // else red before: the code is there now
-			return refuse("the tests pass before the build, so they show nothing: "+command,
-				"make each test check what the program does, with no code in place of the build")
-		}
-		if !held {
-			ran = append(ran, sio.Trailer{Key: trailerReason, Value: "the tests changed after the build and pass"})
-		}
-	}
-	return ran, unseen, nil
+	return r.Exit, unseen, "", ""
 }
 
 // warnUnseen says to the end of a step that SE saw no test in the output of the test command.

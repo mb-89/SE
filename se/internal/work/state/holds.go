@@ -630,43 +630,62 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 	return out
 }
 
-// TestCommand gives what the project's tests must do at the end of the step ("fail" or "pass"), and the command that
-// the hold's file names; "" for a step that runs no test.
+// testCommandName is the line, or the heading in the file of an item, with the command that runs tests.
+const testCommandName = "Test command"
+
+// Run is a test command with the file that names it; the command is "" where the file names none.
+type Run struct {
+	Command, File string
+	Item          bool // it is the command of one item, in its own file
+}
+
+// TestCommand gives what the project's tests must do at the end of the step ("fail" or "pass"), and the command that runs them, those of several items
+// in one; "" for a step that runs no test.
 func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error) {
-	want, command, _, err = testCommand(holds, f)
-	return want, command, err
+	want, runs, err := TestRuns(holds, f)
+	var out []string
+	for _, r := range runs {
+		if r.Command == "" || slices.Contains(out, r.Command) {
+			continue
+		}
+		out = append(out, r.Command)
+	}
+	if len(out) > 1 { // each in a shell of its own: one may change the folder
+		return want, "(" + strings.Join(out, ") && (") + ")", err
+	}
+	return want, strings.Join(out, ""), err
 }
 
-// CommandFile gives the file that names the test command that counts now; "" for a step that runs no test.
-func CommandFile(holds []msg.Hold, f sio.Files) string {
-	_, _, file, _ := testCommand(holds, f)
-	return file
-}
-
-func testCommand(holds []msg.Hold, f sio.Files) (want, command, file string, err error) {
+// TestRuns gives what the tests must do at the end of the step ("fail" or "pass"), and each command that runs them: the one that the file of the hold
+// names, or, where the output has a file for each item, that of every item there that has code. want is "" for a step that runs no test.
+func TestRuns(holds []msg.Hold, f sio.Files) (want string, runs []Run, err error) {
 	for _, h := range holds {
 		if h.Tests == "" {
 			continue
 		}
 		if none, err := NothingDue(holds, h, f); err != nil || none {
-			return "", "", "", err
+			return "", nil, err
+		}
+		if i := slices.IndexFunc(holds, func(o msg.Hold) bool { return o.Files != nil && o.In == h.Command }); i >= 0 {
+			runs, err := itemRuns(holds[i], f)
+			return h.Tests, runs, err
 		}
 		if h.But != nil {
 			away, all, err := putOff(h.But, f)
 			if err != nil || all {
-				return "", "", "", err
+				return "", nil, err
 			}
 			if other, err := otherCommand(h, away, f); other != "" || err != nil {
-				return h.Tests, other, h.But.Command, err
+				return h.Tests, []Run{{Command: other, File: h.But.Command}}, err
 			}
 		}
 		text, err := textOf(f, h.Command)
 		if err != nil {
-			return "", "", h.Command, err
+			return "", nil, err
 		}
-		return h.Tests, commandIn(line(text, "Test command")), h.Command, nil
+		return h.Tests, []Run{{Command: commandIn(line(text, testCommandName)), File: h.Command}}, nil
 	}
-	return "", "", "", nil
+	return "", nil, nil
 }
 
 // endOfSentence is the full stop after a word. One after a space, a slash or a dot belongs to the command: it names a folder.
@@ -675,7 +694,7 @@ var endOfSentence = regexp.MustCompile("([^\\s./])\\.$")
 // commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value with no
 // marks around it and no full stop; "" for none.
 func commandIn(v string) string {
-	if isNone(v) {
+	if noneWhy(v) {
 		return ""
 	}
 	if _, after, ok := strings.Cut(v, "`"); ok {
@@ -1252,6 +1271,16 @@ func besideLines(body string, lines []msg.Named) string {
 func isNone(value string) bool { return saysNone.MatchString(value) }
 
 var saysNone = regexp.MustCompile(`(?i)^[\s.*]*(?:there (?:is|are) )?none[\s.*]*$`)
+
+// noneWhy says whether the value is none, or none with its reason: "None, the trial is thrown away". A value that names a file is no none.
+func noneWhy(value string) bool {
+	return isNone(value) || noneBecause.MatchString(value) && !aFile.MatchString(value)
+}
+
+var (
+	noneBecause = regexp.MustCompile(`(?i)^[\s*]*(?:there (?:is|are) )?none[\s*]*(?:[,.;:(\x{2013}\x{2014}-]|because\b|as\b|since\b|for\b)`)
+	aFile       = regexp.MustCompile("[\\pL\\pN_*]/|/[\\pL\\pN_*]|[\\pL\\pN_*]\\.[a-z][a-z0-9]{0,4}\\b|`")
+)
 
 // oneOf says whether the value has one of the words that the label asks for, or a word that begins so.
 func oneOf(l msg.Named, value string) bool {

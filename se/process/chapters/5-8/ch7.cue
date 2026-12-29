@@ -16,7 +16,7 @@ passes: "7": [
 	"every test passes on main (tool)",
 	"each outside thing is reached from its one module only; no code region that traces to nothing (tools)",
 	"no open error or critical finding (tool); every note has a disposition",
-	"every parked item and question is answered by the person, or stands as a named gap: an issue with the flow, an entry in docs/raid.md without it",
+	"no package is parked any more; every item and question that was parked is answered by the person, or stands as a named gap: an issue with the flow, an entry in docs/raid.md without it",
 	"the prose review read the texts of 7.2 and 7.3 together; each break is a finding at its rule's severity",
 	"no test or contract changed during the work except through a change request (tool: diff against the commit that passed gate 6)",
 ]
@@ -165,7 +165,7 @@ uses: {
 			process: [
 				"1. Name it (agent): a test that looks wrong; a contract that lacks something; a design input that does not say; a part of the outside world that does not answer as assumed.",
 				"2. Route it (agent): a choice for the person -> a question, with the options and a recommendation; a gap in an earlier chapter -> a change request; a test defect -> a finding on the package, with the evidence.",
-				"3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package. To free one, take its number out of the parked packages here.",
+				"3. Park it (tool): the package and what waits on it are parked; the work goes on with the next ready package. Its code goes out of src/ too, for the end of the next build takes all of src/ along: keep it on a branch of its own, and name that here. To free one, take its number out of the parked packages here. One that is still parked when no other is left is due again: it is merged, or the person puts it into the backlog of 6.7.",
 				"4. Stop (tool): the run stops when no ready package is left, at a cap (time, cost, tries), or when main cannot be made green. It never stops to wait for an answer.",
 			]
 			outputs: [

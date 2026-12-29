@@ -29,6 +29,10 @@ func Write(h msg.Hold, name string, seed func(p, text string)) {
 	}
 	var b strings.Builder
 	for i, s := range h.Files.Parts {
+		if s.Name == "Test command" {
+			b.WriteString("## Test command\n\n`make test`\n\n")
+			continue
+		}
 		b.WriteString("## " + s.Name + "\n\nThe family photos of number " + strings.Repeat("very ", i) + "old albums stand twice.")
 		if s.Commit {
 			b.WriteString(" The commit is " + Commit + ".")
