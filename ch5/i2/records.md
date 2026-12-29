@@ -424,6 +424,7 @@ P = how likely the choice proves wrong, I = impact if it does (1 to 5). A tripwi
   - 8.10 STE linter (-5 points): Lean output -1: stelint checks only against ASD-STE100 (F32.c). The foreshadowing and terms rules that the Vale style decides (probe P4) fall away.
   - 8.11 Review agent per rule (-13 points): Efficiency -2: Each prose check costs model calls, one criterion per rule, where Vale costs none.
 - **Binds:** Prose checks use Vale with SE's style; Vale must install cleanly on Windows and Linux.
+- **Decided on 29 December 2026:** on Linux. Nothing requires SE to run on Windows; this goes before the line above.
 - **Back-check:** Vale is used by GitLab and Datadog docs; its rule packages need upkeep as the style grows.
 - **Probability wrong:** 3
 - **Impact if wrong:** 1
@@ -902,7 +903,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
 - **Change:**
   - A worker environment enabler (WE1): a fresh worktree is ready in one step (dependencies, the project's own hooks,
     identity, nothing inherited), with a readiness check.
-  - The plan tools have their own tests, on Windows and Linux, before any worker uses them (PL1).
+  - The plan tools have their own tests, on Windows and Linux, before any worker uses them (PL1). Decided on 29 December 2026: on Linux.
   - The brief says: the person's current words beat stale text in a card. A rename the person orders covers every
     reference. Check evidence against the latest shared code. Run lint and type checks before the full gate (IS1).
   - A finding can go to a later work package as an open point instead of a send back. A send back also sends back the
@@ -1172,7 +1173,7 @@ The data are in `ch6/i2/contracts/`; `ch6/i2/contracts63.py` checks them and wri
   using a module, uninstall it. Each module has its own version, so a change to one module swaps only that module.
   Rejected: every module built into the one `se` program (a rebuild would swap all modules).
 - **Open:** Windows is not measured (process start, swap, lock, job object). Data a module carries in memory between
-  requests is caught by the test, not by the mechanism.
+  requests is caught by the test, not by the mechanism. Decided on 29 December 2026: Windows stays unmeasured, for nothing requires SE to run there.
 - **Applies to:** DEC-U41, DEC-U44, DEC-U11, HUB1.4, IT1 (the index), every element package.
 
 ### DEC-U47 One install path for every component, bus or not

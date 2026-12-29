@@ -150,13 +150,13 @@ func TestRealAPaidTestThatSkipsItselfFailsNoCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile("../../.github/workflows/check.yml")
+	b, err := os.ReadFile("../../.github/workflows/battery.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	line := regexp.MustCompile(`(?m)^ +(! grep .*skipped\.txt.*)$`).FindSubmatch(b)
 	if line == nil {
-		t.Fatal("check.yml looks no more for a test that wants SE_REAL=1")
+		t.Fatal("battery.yml looks no more for a test that wants SE_REAL=1")
 	}
 	dir := t.TempDir()
 	for _, c := range []struct {
