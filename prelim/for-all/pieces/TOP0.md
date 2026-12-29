@@ -1,6 +1,8 @@
 Provisional TOP0: One tap brings all this into main
 
-What the person sees: This comes before anything else, also before a Bless on a finished build and before a new agent. Open the pull request PULL_REQUEST_LINK and press GitHub's green button. Then everything in this list is in main. You can still say no to each row afterwards, here.
+What the person sees: This comes before anything else, also before a Bless on a finished build and before a new agent. Open the pull request https://github.com/mb-89/SE/pull/3047 and press GitHub's green button. Then everything in this list is in main. You can still say no to each row afterwards, here.
+
+Four finished builds still ask you for a Bless: #2760, #2914, #2904 and #3028. Leave them for now. They come again after the button. The issues that are overtaken and still wait need nothing from you; the next agent closes them.
 
 After the tap, a new agent goes on from one state, with "let's continue with SE and se-flow".
 

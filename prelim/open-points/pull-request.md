@@ -14,12 +14,12 @@
 
 ### After the merge, for the agent that comes next
 
-The same steps stand in the issue CLOSING_ISSUE, with all that they need.
+The same steps stand in the issue #3048, with all that they need.
 
 1. **The next session gets the new SE.** Propose the setup script of the environment anew, with the tool `update_environment`: only its line with the date changes, and the person allows it. A session that runs keeps the old SE.
 2. **Join `main` into `provisional/all` once, and leave that branch where it is.** The cockpit reads "Done without you" from it.
 3. **What the person said on the rows** comes before other work.
-4. **The finished builds that waited** are joined anew and tested: #2760, #2914, #2904, #3028, #2543, #2559, #2560, #2717.
+4. **The finished builds that waited** are joined anew and tested, and each result comes back to the person: #2760, #2914, #2904, #3028, #2543, #2559, #2560, #2717.
 5. **The overtaken issues close,** from a session with the new SE.
 6. **The rest,** in the order that the issue names.
 

@@ -29,7 +29,7 @@ estimate_min: 480
 
 ## Overview
 
-**What this is.** Decided on 29 December 2026. The code of SE runs on Linux, and holds nothing that is there for another system alone. A side tool may be made for one system. A requirement says it: C15.
+**What this is.** Decided on 29 December 2026. The code of SE runs on Linux, and holds nothing that is there for another system alone. A side tool may be made for one system. The requirement for it is new, C15, and stands in the project with the big merge.
 
 Counted at `provisional/no-windows` 5bf0118ad, by names and words; nothing was taken out to try it. The lines are of whole files where a file goes, and a guess where only a part goes.
 
@@ -88,7 +88,7 @@ Outcome: no file and no question in `se/` is there for one system alone, and the
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes |  | Code for one system goes. |
-| O2 | Which checks show it is done? | yes |  | Q12: a check finds no file with the ending or the build line of a system in `se/`, and no question for the system but the few that it names. Q12: SE installs and runs on the current Ubuntu LTS as before, and no package of `se/` imports a side tool. The requirement C15 says the same in words, and stands in the project since 29 December. |
+| O2 | Which checks show it is done? | yes |  | Q12: a check finds no file with the ending or the build line of a system in `se/`, and no question for the system but the few that it names. Q12: SE installs and runs on the current Ubuntu LTS as before, and no package of `se/` imports a side tool. |
 | O3 | Do the run flags follow the criteria? | yes |  | The design needs nobody. The implementation needs a person with a Windows machine for one step: the start of the call listener. Neither is trivial. |
 
 Bottom line: SE is smaller, and nothing in it is there for a system that nobody asks for.
