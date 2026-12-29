@@ -1,0 +1,341 @@
+# The 92 open looks: what is left for the person
+
+**Bottom line: 92 = 35 fit + 37 settled by the person's own words + 20 open for the person. The 20 are 8 questions, of which the page already asks 2 in full (LOOK3 and LOOK5).** Nothing here is decided for good; a no to a question changes what stands under it.
+
+An open look is a place whose requirement got another text since the place was last read. The numbers are those of `prelim/looks/list.md`, the answers q1 to q38 and s5 those of 24 December, both on `provisional/overview`. Files and lines are those of `provisional/home-looks` at `39d843f90`; the code was compared with `provisional/all` at `1c9f71fe5`.
+
+| What became of it | Looks | In SE's own list |
+|---|---|---|
+| Fits, and closed with a reason (`se fits`) | 7 | gone |
+| Fits: only the wording differs, but SE cannot close it alone | 28 | still open |
+| Settled by a word of the person | 37 | still open, for the texts do differ |
+| Open for the person, in 8 questions | 20 | still open |
+| **Together** | **92** | **85 open** |
+
+**After the join into main, SE lists none of the 85.** Then this file is the only place that names them. The issue at the end asks for the repair.
+
+## The 8 questions
+
+### LOOK1: May a session join, test and push the finished cards, one after the other?
+
+What the person sees: Work that is finished goes into main by a job on GitHub, and nothing tests the joined result before a release. An agent, the integrator, starts that job. Your text wants the worker's own SE to join, test and push, with no job on GitHub and no integrator.
+
+- **We hold for now:** yes. Your text holds for the test: joined work is tested before it is in main, and not on GitHub. The session that does it is the integrator's.
+- **The other reading:** your text holds in full: each worker joins and tests its own work, and there is no integrator.
+- **Why:** you want this test and no tests on GitHub, and the flow that you chose already has an integrator. It is planned and not built.
+- **If no:** each worker's SE joins and tests by itself, and the integrator only starts workers.
+- **On the page now:** the third decision of SE1. SE1 does not name the integrator; that half is new
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 83 | WQ4.2 | ch6/i2/packages.md:748 | C1.b |
+| 84 | WQ4.2 | ch6/i2/packages.md:748 | C13 |
+| 85 | WQ4.2 | ch6/i2/packages.md:748 | DEC26 |
+| 86 | WQ4.3 | ch6/i2/packages.md:749 | C1.b |
+| 148 | DEC11 | raid/DEC11.md:11 | C1 |
+| 152 | DEC15 | raid/DEC15.md:11 | C13 |
+
+### LOOK2: Shall SE check itself before each push too, and not only at the start of a session?
+
+What the person sees: SE looks whether its own parts are whole and in force only when a session starts. When somebody removes one of its Git hooks in the middle of a session, SE does not tell you before the next push. Your text wants the check before each push, merge and release too.
+
+- **We hold for now:** yes, your text holds. SE does not do it yet, so it is work to build.
+- **The other reading:** the check at the start is enough.
+- **Why:** nobody asked for less, and a push is the moment when a missing check does harm. Your text gives it one second.
+- **If no:** SE stays as it is, and your text says only the start.
+- **On the page now:** in no piece yet
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 49 | CK1.4 | ch6/i2/packages.md:448 | F10.b, F10.c |
+
+### LOOK3: May a release take over your working folder until it ends?
+
+What the person sees: A release takes over your working folder until it ends, and it refuses to start while you have uncommitted changes. Your text wants it in the background while you go on working.
+
+- **We hold for now:** yes, for now, for that is what is built and tested.
+- **The other reading:** your text holds, and the release runs in a folder of its own.
+- **Why:** nobody decided this. A version for the background exists, but nothing starts it and it has not run in a real release.
+- **If no:** we finish the version for the background, and you can go on working during a release.
+- **On the page now:** the first decision of SE1
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 111 | CK5.1 | ch7/i2/packages/CK5.1.md:15 | F15.a |
+
+### LOOK4: May SE keep one small file with the counts for the status bar?
+
+What the person sees: SE writes a small file into the project, outside of what Git tracks. The status bar reads the counts and the current step from it. SE never reads its own state back from this file. Your text says that SE never stores the state on disk.
+
+- **We hold for now:** yes. Nothing in that file says which steps are done, as you asked on 24 December (q13).
+- **The other reading:** your text holds word by word, and no such file exists.
+- **Why:** the program that draws the status bar only reads a file, so the bar costs no time of the agent. When you delete the file, nothing is lost.
+- **If no:** the file goes, and the status bar needs another way to get its counts, or shows none.
+- **On the page now:** in no piece yet
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 73 | WQ1.1 | ch6/i2/packages.md:713 | F4.f |
+| 122 | IT1 | prelim/design-input/IT1.md:10 | F4.f |
+
+### LOOK5: May SE and its agents write outside the project?
+
+What the person sees: SE keeps its log, notes and index in a folder of your user. An agent may also write into temporary folders and into other projects that are open in its session. Your text allows only the project and SE's own installation.
+
+- **We hold for now:** yes: SE into its own folder of your user, agents into temporary folders and into folders opened for their session.
+- **The other reading:** your text holds: only the project and SE's installation.
+- **Why:** the log and the index do not belong into your project, and agents need a place for drafts. Only agents allowed it.
+- **If no:** SE moves its files, and an agent gets a warning for each file outside the project.
+- **On the page now:** the second decision of SE1
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 7 | SH1.1 | ch6/i2/packages.md:77 | Q3.a |
+| 17 | RG1.7 | ch6/i2/packages.md:219 | Q3.a |
+| 40 | PS3.1 | ch6/i2/packages.md:396 | Q3.a |
+| 130 | PS3 | prelim/design-input/PS3.md:10 | Q3 |
+
+### LOOK6: Is a warning in the status bar enough on a system where SE was not tested?
+
+What the person sees: On a system on which no release of SE was tested, the start does not say so in words. The warning is one more in the count of the status bar and stands in the list of findings. Your text wants a warning at the start that names the system.
+
+- **We hold for now:** yes: one warning in the count, which names the system in the list, once and not at every start.
+- **The other reading:** your text holds, and the start says it in a sentence.
+- **Why:** the status bar is where you see SE at the start, by your word of 22 December, and work goes on in any case.
+- **If no:** the first message of a session names the system and that SE was not tested on it.
+- **On the page now:** IN1.4 says it in its text and not as a decision
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 119 | IN1 | prelim/design-input/IN1.md:10 | F1 |
+
+### LOOK7: May the tool for calls end by itself after five seconds of a loud echo?
+
+What the person sees: The tool that lets your dictation app hear a whole call ends by itself after five seconds of a loud echo. Your text knows only your own start and stop. You use the tool, so it stays; only this end is the question.
+
+- **We hold for now:** yes, and the tool says why it ended.
+- **The other reading:** your text holds: it goes on until you stop it.
+- **Why:** such an echo gets louder each time, until your microphone is at its limit and stays there. An agent chose the five seconds, and no computer with sound has tried it.
+- **If no:** it warns you and goes on.
+- **On the page now:** TL2.2 says it in its text and not as a decision
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 143 | TL2.2 | prelim/round/2627-result.md:19 | F60.a, F60.c |
+| 170 | TestStereoMixAndALostDevice | tools/call-listener/listener_test.go:265 | F60 |
+| 188 | TestAnEchoWithoutEndStops | tools/call-listener/tee_test.go:426 | F60 |
+| 189 | TestTheLimitOfAnEcho | tools/call-listener/tee_test.go:472 | F60 |
+
+### LOOK8: May a problem wait until the agent's next step, also when that takes more than a minute?
+
+What the person sees: SE hands a new problem to the agent at its next step or with your next message. While the agent runs one long command, that can take longer than the one minute of your text. Nobody has measured how long.
+
+- **We hold for now:** yes.
+- **The other reading:** your text holds, and SE breaks into the running step.
+- **Why:** your one minute is marked as a guess, and breaking into each step would cost the agent time and turns.
+- **If no:** SE needs a way to break into a running step.
+- **On the page now:** in no piece yet
+
+Places:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 117 | AB4 | prelim/design-input/AB4.md:10 | F10.a |
+
+## A ninth question, which joins the settled ones
+
+### LOOK9: May the agents write your later decisions into your older texts?
+
+What the person sees: 37 of the places are settled, for you said something later that is newer than the text. The texts still say the old thing. Only you change them, so we do not.
+
+- **We hold for now:** your later word counts, and the old text stays as it is, with a note below it.
+- **The other reading:** the old text counts until you change it yourself.
+- **Why:** the same question comes back each time an agent reads the old text.
+- **If yes:** agents write the new sentences, and you read them before they count.
+- **The texts:** C1, F1.b, F4.c, F7, F8.b, F10.a, F11, F15.f, F26.a and F26.e, F56, F57, F64, IF4, IF6.b, DEC18, DEC21, DEC22, D1.
+
+## Settled by a word of the person: 37
+
+### The flow tool does it, and no longer SE: 21
+
+SE changed over to the flow tool on 21 December and dropped what that tool replaces. The answer q39 of 24 December has the requirements say that the flow tool hands out the work. The plan, the queue, the cockpit of the cards, who takes a card, and the buffer are there now. Not checked: whether the flow tool does each part word by word as the requirement says. It names no green, unknown and out-of-date steps (68); `se status` still does.
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 8 | IS1.1 | ch6/i2/packages.md:114 | IF6.b |
+| 9 | IS1.2 | ch6/i2/packages.md:115 | C1.a |
+| 10 | IS1.2 | ch6/i2/packages.md:115 | F57.d |
+| 30 | VC3.1 | ch6/i2/packages.md:329 | IF6.b |
+| 31 | VC3.1 | ch6/i2/packages.md:329 | DEC18 |
+| 66 | PG5 | ch6/i2/packages.md:617 | IF4.c, IF4.e |
+| 67 | WQ6 | ch6/i2/packages.md:625 | F56.a |
+| 68 | PG8 | ch6/i2/packages.md:649 | F7.b |
+| 70 | PG11 | ch6/i2/packages.md:673 | F57.i |
+| 75 | WQ1.3 | ch6/i2/packages.md:715 | F7.c, F7.d |
+| 76 | WQ2.1 | ch6/i2/packages.md:725 | IF6.b |
+| 77 | WQ2.2 | ch6/i2/packages.md:726 | IF6.b |
+| 78 | WQ2.3 | ch6/i2/packages.md:727 | IF6.b |
+| 79 | WQ3.1 | ch6/i2/packages.md:735 | C1.a |
+| 80 | WQ3.2 | ch6/i2/packages.md:736 | C1.d |
+| 81 | WQ3.4 | ch6/i2/packages.md:738 | C1.d |
+| 82 | WQ3.5 | ch6/i2/packages.md:739 | F57.d |
+| 87 | WQ5.1 | ch6/i2/packages.md:757 | F56.a |
+| 88 | WQ5.1 | ch6/i2/packages.md:757 | DEC21 |
+| 89 | WQ5.7 | ch6/i2/packages.md:763 | F57.i |
+| 112 | CP1 | ch7/i2/packages/CP1.md:10 | IF6.b |
+
+### Code that went out with it: 3
+
+The same word: the queue and the folders of the workers belong to the flow. This is our reading; no text of the person names these three.
+
+| No. | Place | File | Requirement | Reason |
+|---|---|---|---|---|
+| 6 | WE1.1 | ch6/i2/packages.md:68 | C1.a | A worktree for each worker is made where the flow starts the worker; SE's own code for it had no caller and is out |
+| 114 | WE1.2 | ch7/i2/packages/WE1.2.md:10 | F57.d | The check of that worktree went out with it |
+| 115 | WQ5.2 | ch7/i2/packages/WQ5.2.md:11 | F10.a | Two findings about SE's own queue. The queue is the flow's now, so they have nothing to report on |
+
+### Agents change settings: 6
+
+Word of 28 December: no setting is stopped for agents. That a short list still needs the person is a choice of agents, and it is already a question on the page (GUARD1).
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 36 | ST1.1 | ch6/i2/packages.md:358 | F11.e |
+| 37 | ST1.2 | ch6/i2/packages.md:359 | F11.a, F11.f, F11.g |
+| 43 | PS3.5 | ch6/i2/packages.md:400 | F64.a, F64.b, F64.c, F64.d |
+| 69 | PG10 | ch6/i2/packages.md:665 | F11.a, F11.f |
+| 113 | ST1.8 | ch7/i2/packages/ST1.8.md:11 | F11.e |
+| 129 | PS3 | prelim/design-input/PS3.md:10 | F64 |
+
+### One by one: 7
+
+| No. | Place | File | Requirement | Reason |
+|---|---|---|---|---|
+| 28 | VC2.2 | ch6/i2/packages.md:319 | F4.c | The handover note stays on the one machine by the person's decision of 20 December (HND1; recorded in `se/tests/cases/RF.json`, `S2.json`, `S3.json`). The state itself comes from Git on any machine |
+| 32 | VC3.2 | ch6/i2/packages.md:330 | F15.f | SE's code that writes to GitHub stays out (q38). Its part that opens a pull request, with the closing line, has no caller and can go |
+| 41 | PS3.3 | ch6/i2/packages.md:398 | F26.a, F26.d | An error stops a push (q10), also a person's own (q5) |
+| 42 | PS3.4 | ch6/i2/packages.md:399 | F8.b | An agent that does by hand what SE has a command for is warned, not stopped (q25). SE checks each push (q4), and Git itself checks what an agent commits (s5) |
+| 55 | AB1.3 | ch6/i2/packages.md:525 | F1.b | The status bar is the sign that SE is there: decision of 22 December |
+| 62 | AB6 | ch6/i2/packages.md:573 | DEC22 | A clear yes in the chat counts for designs and results (q1) and for a release (q21). DEC22 is older |
+| 147 | D1 | raid/D1.md:11 | F1 | Windows is dropped (29 December), so the entry speaks of a test that nobody needs. This is the look that is only about Windows |
+
+## Fits: 35
+
+### Closed with `se fits`: 7
+
+Each has a commit of its own on this branch.
+
+| No. | Place | File | Requirement | Reason |
+|---|---|---|---|---|
+| 1 | UC11 | use-cases/UC11-feed-forward-a-late-idea.md:8 | Story 3.2 | The use case gives each gate that a late idea crosses a delta review. F37.e asks for it, and the story now says the same (q36) |
+| 2 | UC16 | use-cases/UC16-run-streams-and-backlog-work.md:8 | Story 12 | The gate shows each backlogged item with its reason and asks about it, as use case and story say (q28, q36) |
+| 29 | VC2.3 | ch6/i2/packages.md:320 | F4.b | The plan line pushes at every gate, and F4.b still asks for it. The code does it now: a gate passed in the shell pushes (provisional/all, `se/internal/app/handin.go`); with the flow, the merge has it on the server |
+| 146 | A14 | raid/A14.md:11 | F11 | The entry says that a chat keeps its session id. Who changes a setting does not touch it |
+| 150 | DEC14 | raid/DEC14.md:11 | F4 | The entry says where projects, plan and designs live. The status bar's file is no part of it; that question stays open at 73 and 122 |
+| 151 | DEC14 | raid/DEC14.md:11 | IF6 | The same entry: plan in issues, designs in the repository. IF6 still says so |
+| 154 | DEP3 | raid/DEP3.md:11 | F1 | The entry says that GitHub hosts SE. How SE shows itself at the start does not touch it |
+
+When UC16 was closed, SE asked for F53, F58 and Q18, which rest on it. They were read, they fit, and they are closed too. They are not among the 92.
+
+### Fits, not closed: 28
+
+Only punctuation, order or small words differ. `se fits` closes all looks of a place at once, so a word here would also hide a real difference at the same place. For a test it closes all tests of the requirement, and would hide 170, 188 and 189.
+
+| No. | Place | File | Requirement | Reason |
+|---|---|---|---|---|
+| 74 | WQ1.1 | ch6/i2/packages.md:713 | F7.b | WQ1.1 also has 73, which is open |
+| 118 | AB4 | prelim/design-input/AB4.md:10 | F4.c | AB4 also has 117, which is open |
+| 120 | IN1 | prelim/design-input/IN1.md:10 | IF10 | IN1 also has 119, which is open |
+| 121 | IT1 | prelim/design-input/IT1.md:10 | C11 | IT1 also has 122, which is open |
+| 123 | IT1 | prelim/design-input/IT1.md:10 | Q21 | IT1 also has 122, which is open |
+| 124 | IT1 | prelim/design-input/IT1.md:10 | DEC29 | IT1 also has 122, which is open |
+| 131 | PS3 | prelim/design-input/PS3.md:10 | Q9 | PS3 also has 130, which is open |
+
+The 21 tests of the call tool (F60). The changed sentence says the same in other words:
+
+| No. | Place | File | Requirement |
+|---|---|---|---|
+| 166 | TestOtherSystemSaysWindowsOnly | tools/call-listener/listener_test.go:128 | F60 |
+| 167 | TestCheckNamesRoutes | tools/call-listener/listener_test.go:157 | F60 |
+| 168 | TestErrors | tools/call-listener/listener_test.go:196 | F60 |
+| 169 | TestACall | tools/call-listener/listener_test.go:222 | F60 |
+| 171 | TestWritesAndSendsNothing | tools/call-listener/listener_test.go:315 | F60 |
+| 172 | TestSetsNothing | tools/call-listener/listener_test.go:344 | F60 |
+| 173 | TestToolIDsWrittenOnce | tools/call-listener/listener_test.go:472 | F60 |
+| 174 | TestRealBothSides | tools/call-listener/real_windows_test.go:94 | F60 |
+| 175 | TestRealAfterStopAndKill | tools/call-listener/real_windows_test.go:148 | F60 |
+| 176 | TestMixHoldsBoth | tools/call-listener/tee_test.go:106 | F60 |
+| 177 | TestTheMixKeepsSpeech | tools/call-listener/tee_test.go:121 | F60 |
+| 178 | TestLateSideIsSilence | tools/call-listener/tee_test.go:141 | F60 |
+| 179 | TestClocksDriftApart | tools/call-listener/tee_test.go:163 | F60 |
+| 180 | TestLateSoundGoes | tools/call-listener/tee_test.go:193 | F60 |
+| 181 | TestLoudVoicesStayOnTheScale | tools/call-listener/tee_test.go:206 | F60 |
+| 182 | TestPairByCard | tools/call-listener/tee_test.go:230 | F60 |
+| 183 | TestTwoCables | tools/call-listener/tee_test.go:268 | F60 |
+| 184 | TestAHalfCableIsNoWay | tools/call-listener/tee_test.go:303 | F60 |
+| 185 | TestYourVoiceStaysInTheHeadphones | tools/call-listener/tee_test.go:327 | F60 |
+| 186 | TestPlan | tools/call-listener/tee_test.go:340 | F60 |
+| 187 | TestRefusalsOfADevice | tools/call-listener/tee_test.go:374 | F60 |
+
+## To build or to take out
+
+- 42: a raw push of an agent's own branch passes with no warning today. By q25 it should get one that names `se push`.
+- 32: the code that opens a pull request, makes a release and sets up pages on GitHub has no caller. By q38 it can go. Then nothing in SE publishes a release's files and pages, which F15.f asks for.
+- 49: the check before each push, merge and release, unless LOOK2 gets a no.
+- 147: the entry D1 can go when the person says so, for Windows is dropped.
+
+## Texts that do not name the difference below "Proposed, not decided"
+
+There the difference stands for F1.b, F4.f, F11, F64 and Q3.a. In these files it does not. No file was changed.
+
+| File | What is missing there | Question |
+|---|---|---|
+| C1, C13, DEC26 | The join goes through GitHub, nothing tests it, and an integrator starts it | LOOK1 |
+| DEC11, DEC15 | The same; these two have no such section at all | LOOK1 |
+| F10.b | SE checks itself only at the start | LOOK2 |
+| F15.a | The release runs in the person's folder | LOOK3 |
+| Q3.a | The section names SE's own folders, but not where agents write | LOOK5 |
+| F1.d | The warning is only in the status bar | LOOK6 |
+| F60 | The tool ends by itself | LOOK7 |
+| F10.a | A problem waits for the agent's next step | LOOK8 |
+| C1, F7, F56, F57, IF4, IF6, DEC18, DEC21 | The flow tool does it, not SE | LOOK9 |
+| F4.c | The handover note stays on one machine | LOOK9 |
+| F26.a, F26.e | An error also stops the push of the own branch; a raw push of an agent passes | LOOK9 |
+| DEC22 | A yes in the chat counts | LOOK9 |
+| D1 | Windows is dropped; no such section at all | LOOK9 |
+
+## What the next join brings
+
+`provisional/all` also changed stories 1 and 3 and the use case UC1. When it is joined with this branch, SE will ask for new looks at what rests on them. They are not counted here.
+
+## Draft of an issue: An open look is gone once its branch is in main
+
+**What happens.** A requirement changes on a branch, and SE lists each place that rests on it as an open look. After the branch is joined into main, SE lists none of them, read or not.
+
+**Seen.** In a throwaway copy with this branch as its main, `se check --trace` showed no open look and no word of an agent. Before the join there were 92.
+
+**Why.** SE compares with the last push, and after the join that is main itself. So the change is no longer a change.
+
+**What it should do.**
+
+1. `se fits <place> --open "<the reading we hold for now>"` records an open look in a commit line, with the place, the text it was read against, and the reading.
+2. Such a look stays open. `se check --trace`, the status and the cockpit name it with its reading. It never counts as done or as fitting.
+3. It lasts after the join, for SE reads it from the whole history.
+4. It ends when the place changes or when `se fits` says that it fits. When the text changes again, the reading no longer counts and the look is an error again.
+5. A push does not stop for such a look, but names it each time. A look that nobody read stays an error. A release stops for both.
+
+**Also.** `se fits` closes all looks of a place at once, and for a test all tests of its requirement. It should take one requirement or one test, so that a real difference at the same place stays open.
