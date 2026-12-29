@@ -199,3 +199,13 @@ They say how something was repaired, or what only an agent notices. Each holds u
 - WALK8 (The status shows the right next step): The earliest open step counts as the next one; instead of the first step with changed files; why: code from before SE made a late step look like the current one; if no: the status can again name a step far ahead
 
 What no test proves any more since each project walks the chapters (it stood in the row of chapter 1): the way from a wish to a program that runs, in one session; the steps red, build and acceptance in a walk; the warning of story 3 for a requirement with no example; a push that passes with the release rule at off.
+
+## The cockpit's page can stop too early in the list "Done without you"
+
+**What happened.** On 28 December the page showed only a part of the provisional work, at one time 6 pieces, and 14 of 46 after the last push of the night.
+
+**Why.** The page reads 100 commits at a time. The line `Provisional list starts after ...` stood further down, so the first read did not have it. Without that line, the list ends at the first commit that is no word of the list, and the page asks for no more.
+
+**Until it is mended in se-flow:** the newest commit of each push to `provisional/all` holds that line again, with the same start. `prelim/list-cuts/page-reads.js` reads the list as the page does, and says when the page shows less than the branch holds. Run it after each push, beside `rows.js`.
+
+**For se-flow** (`pieces()` in `src/provisional.js`): as long as no start was read, a commit that is no word of the list is no end. The page reads on until it finds the start, or until the history or its ten reads end.
