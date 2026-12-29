@@ -12,7 +12,8 @@ uses: {
 			{name: "Checklist answers", says: "the nine items, each with its answer: (Class or case); (Is the problem real); (Keep what we have); (A named loser); (Fair criteria); (Right before cheap); (What if); (Undo cost); (Consistency)"},
 			{name: "Losing options", says: "Each losing option with its reason", none: true, none_if: {prefix: "O", from: "ch4/option-search/", per: "Cluster"}},
 			{name: "For the spikes", says: "Close calls and feasibility doubts for 5.2: (a close call that rests only on weights is named as one, for no spike tests it: the yes to this step decides it)", none: true},
-			{name: "Marked by", says: "the fresh agents that marked the facets, one per module, and the lines as wholes: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences", fresh: "the box, the option descriptions and the criteria"},
+			{name: "Marked by", says: "the fresh agents that marked the facets, one per module: each had the box, the option descriptions and the criteria, not the lines, the composer's reasoning or the person's preferences", fresh: "the box, the option descriptions and the criteria"},
+			{name: "Lines marked by", says: "the fresh agent that marked the optimal line, the datum and the lines of 4.4 as wholes: it had these lines, not the composer's reasoning or the person's preferences", fresh: "the optimal line, the datum, the lines of 4.4, the option descriptions and the criteria"},
 		]
 		names: [{prefix: "CD", from: "ch4/morphological-box/"}]
 		titles: [{by: "Definition", from: "ch4/decision-criteria/"}]
@@ -48,11 +49,12 @@ uses: {
 		]
 		person: [
 			"a call that rests on a weight and came up only with the spikes, so that your yes to 5.1 did not decide it: a weight is a value, and no spike tests it",
-			"the budget of the spikes",
+			"what the spikes cost, beside the budget that each wrote down first",
 			"a choice that is still close with nothing cheap left to test: you decide, with a tripwire",
 		]
 		open: ["what the card for spike and tracer bullet says: the step names it, and nobody has given it. Until then its own lines are all there is",
-			"when the person decides a close call that rests only on weights, where this step is left out for it. Until then in 5.1, which names the call before their yes"]
+			"when the person decides a close call that rests only on weights, where this step is left out for it. Until then in 5.1, which names the call before their yes",
+			"when the person gives the budget of a spike: the step takes it from them before the run, and this step asks them only at its end, when the results stand here. Until then the agent writes the budget down before the run and keeps to it, and it asks the person before it starts a spike that costs money or takes more than a day. Their yes at the end is on what was spent"]
 		skip: ["Skip when the choice holds and no candidate that can win is in doubt, or when the close call rests only on weights. Record why."]
 	}]
 	"5.3": holds: [{
@@ -120,7 +122,7 @@ uses: {
 		person: ["the choice among the groupings, and each move that trades one number for another"]
 		open: [
 			"who says that a change is small, for the rule of this step: \"Never in a new architecture. In a small change, new functions go into the existing elements. Wanting a new element means the architecture moves.\" Until then the step is done in full",
-			"what stands for the functions and the clusters where 4.1 was left out by its rule. Until then the requirements do: each is a row of the box, and sits on an element",
+			"what stands for the functions and the clusters where 4.1 was left out by its rule. Until then the requirements do, those of 3.2 and 3.3, which this step then reads too: each is a row of the box, and sits on an element",
 			"by which tool the groupings are proposed and scored, where the project has none. Until there is one, by hand",
 		]
 	}]
