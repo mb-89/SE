@@ -1,19 +1,19 @@
 # Windows goes out of what SE asks for
 
-Decided on 29 December 2026: nothing requires SE to run on Windows. The code for Windows that works stays. `RUNME.cmd` stays as it is.
+Decided on 29 December 2026: nothing requires SE to run on Windows. SE holds no code that is made for one system, except in side tools: that code goes out later, with a work item of its own ([one-system.md](one-system.md)). Until then it stays, and so does `RUNME.cmd`.
 
 Each changed text keeps its old words beside it, with the date.
 
 ## 1. Requirements and register: the proposal
 
-They change after they stand in files of their own (`provisional/whole`). Places are those of `board-export/work.md` at `1c9f71fe5`.
+They are changed on `provisional/no-windows-texts`, in the files of `provisional/whole`. A new requirement, C15, says that SE holds no code made for one system.
 
 | Place | Words now | Words proposed |
 | --- | --- | --- |
 | F1.a, how it is verified | Demonstration on a clean Linux machine and a clean Windows 11 machine: a session starts | Demonstration on a clean Linux machine: a session starts |
 | F1.d | On an operating system its release was not tested on, SE warns at start | no change: this is what somebody on Windows sees |
 | F17.a, b, how verified | Demonstration on Linux, and on Windows through F1.d: nothing of SE remains | Demonstration on Linux: nothing of SE remains |
-| F60, title | Call listener (side tool, Windows) | **open**, see 4 |
+| F60, title | Call listener (side tool, Windows) | no change, see 4 |
 | IF2 | SE shall need on the machine only winget on Windows or the system package manager on Linux | SE shall need on the machine only the system package manager on Linux |
 | IF2, how verified | Demonstration on a clean Linux machine that has only apt; on Windows (only winget) through F1.d | Demonstration on a clean Linux machine that has only apt |
 | IF2, in short | Only winget or the system package manager is needed | Only the system package manager is needed |
@@ -23,7 +23,7 @@ They change after they stand in files of their own (`provisional/whole`). Places
 | Q7 | the system package manager (winget, apt) | the system package manager (apt) |
 | Q12 | SE shall install on Windows 11 and on the current Ubuntu LTS* | SE shall install on the current Ubuntu LTS* |
 | Q12, how verified | Demonstration on the current Ubuntu LTS; on Windows 11 through F1.d | Demonstration on the current Ubuntu LTS |
-| Q12, why and in short | Both systems you use. The two supported systems | **the reason is to be written anew**, for it says that both systems are used. Proposed: SE is tested where it promises to run. The supported system |
+| Q12, why and in short | Both systems you use. The two supported systems | written anew, in our words: SE promises to run only where it is tested. The supported system |
 | DEP2 | winget and the Linux package managers install SE's dependencies | The Linux package managers install SE's dependencies |
 | R12, tripwire | a tool has no Windows or Ubuntu build ... or the self-test fails on Windows | a tool has no Ubuntu build |
 | R12.a, b | a tool fails on one system; a tool has no official package source on one system | a tool fails on Ubuntu; a tool has no official package source there |
@@ -58,9 +58,9 @@ Not changed: `patterns.md` and the research of chapters 5 to 8 tell what exists 
 | --- | --- | --- |
 | #2918 | but for one small part | The runs on Windows that it was to save are gone altogether. The small part has nothing to do with Windows, see 5. It stands in group A already |
 | #2031 | yes, what is left of it | Both faults that are left are of a test run or a checkout on Windows. It is of the old SE |
-| #2626 | yes | The call listener runs on Windows only. See 4 |
-| #2627 | yes | The call microphone runs on Windows only, and its last checks need such a computer. See 4 |
-| #2628 | one half | The control in the editor is for the call listener. The other half works on any text of a call. See 4 |
+| #2626 | yes | The call listener runs on Windows only. It stays, see 4 |
+| #2627 | yes | The call microphone runs on Windows only, and its last checks need such a computer. It stays, see 4 |
+| #2628 | one half | The control in the editor is for the call listener. The other half works on any text of a call. It stays, see 4 |
 | #2618 | no | New in it for a person is only PowerShell 7 on Windows, and that goes. The official sources and the clean Ubuntu machine stay. Its text asks for a yes to something else now, so it is written anew first |
 | #2916 | no | Its reason is that Windows gives a normal user no right to make a link. The rule against links in tests stands on its own, and it is built |
 | #2760 | no | Its text says "do not press Bless", for a fault on Windows alone. That holds no more, see 5 |
@@ -68,9 +68,9 @@ Not changed: `patterns.md` and the research of chapters 5 to 8 tell what exists 
 
 The other open issues name Windows in passing, in a command, a measurement or a report.
 
-## 4. One question for the person: the call listener
+## 4. The call listener stays
 
-It is a tool beside SE, and it runs on Windows only. "Nothing requires SE to run on Windows" does not say what becomes of it. Kept: F60, story 15 and #2626 to #2628 stay as they are, and nobody on Linux can use it. Dropped: these go out, and the tool, which is on `provisional/all`, stays there unused or goes too. Until the answer nothing of it changes.
+It is a side tool for Windows, and it is used. F60, story 15 and #2626 to #2628 stay as they are. The battery runs its tests on Linux and builds it for Windows there. For SE itself nothing builds for Windows any more.
 
 ## 5. Two issues, looked at in the code
 
