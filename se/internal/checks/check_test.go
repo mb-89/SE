@@ -148,4 +148,8 @@ func TestStoredFileAgainstItsTemplate(t *testing.T) {
 			t.Errorf("open: %+v; want them to follow the file", o.Findings)
 		}
 	}
+	_ = tree.Seed("raid/R3.md", []byte("---\nid: R3\ntype: risk\nprobability: 2\nimpact: 9\n---\n\nBig\n"))
+	if a := Check(x, []string{"raid/R3.md"}); !strings.Contains(a.Result, "raid/R3.md:5: chk-104 error") {
+		t.Errorf("the file of an entry: %+v", a)
+	}
 }

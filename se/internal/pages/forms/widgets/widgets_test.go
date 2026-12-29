@@ -168,8 +168,9 @@ func holds(t *testing.T, what, html string, want ...string) {
 
 // W-1 (IF4.c): each field of each template that SE ships has a widget. The open structs here have none.
 func TestEveryTemplateHasWidgets(t *testing.T) {
-	const risk = "se-std/item/raid/body/sections" // the headings of a file of its own; each example has it, empty
-	open := regexp.MustCompile(`^(Part/sections|` + risk + `|DesignInput/body(/sections/[^/]+)*/sections|DesignOutput(/sections/[^/]+)*/sections)$`)
+	const item = `se-std/item/(?:raid/body|requirement/body/sections/[^/]+)/sections` // the headings of a file of its own; each example has it, empty
+	inFile := regexp.MustCompile("^" + item + "$")
+	open := regexp.MustCompile(`^(Part/sections|` + item + `|DesignInput/body(/sections/[^/]+)*/sections|DesignOutput(/sections/[^/]+)*/sections)$`)
 	all := shipped(t)
 	if len(all) < 8 {
 		t.Fatalf("only %d templates", len(all))
@@ -192,7 +193,7 @@ func TestEveryTemplateHasWidgets(t *testing.T) {
 		for ex, doc := range e.docs {
 			walk(fields(t, e.schema, doc))
 			d := form(t, e.schema, doc)
-			d.ReadOnly = slices.DeleteFunc(d.ReadOnly, func(p string) bool { return name+p == risk })
+			d.ReadOnly = slices.DeleteFunc(d.ReadOnly, func(p string) bool { return inFile.MatchString(name + p) })
 			if len(d.ReadOnly) > 0 || strings.Contains(d.HTML, `data-k="gone"`) {
 				t.Errorf("%s: %s: a value has no control: %v", name, ex, d.ReadOnly)
 			}

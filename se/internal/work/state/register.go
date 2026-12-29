@@ -3,14 +3,17 @@ package state
 import (
 	"errors"
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
-	"se/internal/msg"
+	"go.yaml.in/yaml/v3"
 
 	sio "se/internal/io"
+	"se/internal/keep"
+	"se/internal/msg"
 )
 
 // registerPath is the RAID register.
@@ -39,12 +42,12 @@ func registerFaults(h msg.Hold, text string, f sio.Files) ([]string, error) {
 	for _, r := range h.Register {
 		ids := entriesIn(text, r.Prefix, rows)
 		if len(ids) == 0 && !r.Optional && !(r.None && noEntry.MatchString(text)) {
-			out = append(out, fmt.Sprintf("%s names no entry of %s: write the ID of %s, such as %s1; se raid add makes the entry", h.In, registerPath, r.Says, r.Prefix))
+			out = append(out, fmt.Sprintf("%s names no entry of the register: write the ID of %s, such as %s1; se raid add makes the entry", h.In, r.Says, r.Prefix))
 		}
 		for _, id := range ids {
 			out = append(out, entryFaults(h.In, id, rows)...)
 			if row, ok := rows[id]; ok && r.High && high(row) && (row[5] == "" || row[6] == "") {
-				out = append(out, fmt.Sprintf("%s in %s has the probability %s and the impact %s, and no tripwire or no fallback: se raid change %s --tripwire \"<sign>\" --fallback \"<plan>\"", id, registerPath, row[3], row[4], id))
+				out = append(out, fmt.Sprintf("%s of the register has the probability %s and the impact %s, and no tripwire or no fallback: se raid change %s --tripwire \"<sign>\" --fallback \"<plan>\"", id, row[3], row[4], id))
 			}
 		}
 	}
@@ -94,18 +97,28 @@ func entriesIn(text, prefix string, rows map[string][]string) (ids []string) {
 func entryFaults(where, id string, rows map[string][]string) (out []string) {
 	row, ok := rows[id]
 	if !ok {
-		return []string{fmt.Sprintf("%s names %s, and %s has no such entry: add it with se raid add", where, id, registerPath)}
+		return []string{fmt.Sprintf("%s names %s, and the register has no such entry: add it with se raid add", where, id)}
 	}
 	for _, c := range registerFields() {
 		if row[c.column] == "" || c.column == 7 && madeBy.MatchString(row[c.column]) {
-			out = append(out, fmt.Sprintf("%s in %s has no %s: se raid change %s %s", id, registerPath, c.name, id, c.option))
+			out = append(out, fmt.Sprintf("%s of the register has no %s: se raid change %s %s", id, c.name, id, c.option))
 		}
 	}
 	return out
 }
 
+// registerDir is the folder of a register that has a file for each entry, <ID>.md; a project has it or registerPath.
+const registerDir = "raid/"
+
+// registerFile is the name of the file of an entry.
+var registerFile = regexp.MustCompile(`^[A-Z]+[0-9]+\.md$`)
+
 // registerRows gives the entries of the register by their IDs, each as its cells; no register: none.
 func registerRows(f sio.Files) (map[string][]string, error) {
+	files, err := registerFiles(f)
+	if err != nil || len(files) > 0 {
+		return files, err
+	}
 	b, err := f.Read(registerPath)
 	if err != nil && !errors.Is(err, sio.ErrNotFound) {
 		return nil, err
@@ -115,6 +128,49 @@ func registerRows(f sio.Files) (map[string][]string, error) {
 		if cells := rowCells(l); len(cells) > 7 {
 			rows[cells[0]] = cells
 		}
+	}
+	return rows, nil
+}
+
+// registerPlace names the register of the project, for a reader.
+func registerPlace(f sio.Files) (string, error) {
+	files, err := registerFiles(f)
+	if err != nil || len(files) == 0 {
+		return registerPath, err
+	}
+	return registerDir, nil
+}
+
+// registerFiles gives the entries that have a file each, with the cells of a row that a step asks for.
+func registerFiles(f sio.Files) (map[string][]string, error) {
+	names, err := f.List(strings.TrimSuffix(registerDir, "/"))
+	if err != nil && !errors.Is(err, sio.ErrNotFound) {
+		return nil, err
+	}
+	rows := map[string][]string{}
+	for _, n := range names {
+		if n = path.Base(n); !registerFile.MatchString(n) {
+			continue
+		}
+		b, err := f.Read(registerDir + n)
+		if err != nil {
+			return nil, err
+		}
+		var head struct {
+			From, Tripwire, Fallback, Check string
+			Probability, Impact             any
+		}
+		front, _ := keep.Cut(b)
+		_ = yaml.Unmarshal([]byte(front.Head), &head) // a file that cannot be read has no field: the step names each
+		cells := make([]string, 9)
+		cells[0], cells[2], cells[5], cells[6], cells[7], cells[8] = strings.TrimSuffix(n, ".md"), firstWords(front.Body), head.Tripwire, head.Fallback, head.From, head.Check
+		if head.Probability != nil {
+			cells[3] = fmt.Sprint(head.Probability)
+		}
+		if head.Impact != nil {
+			cells[4] = fmt.Sprint(head.Impact)
+		}
+		rows[cells[0]] = cells
 	}
 	return rows, nil
 }

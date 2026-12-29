@@ -101,7 +101,14 @@ func Raid(x sio.IO, args []string, foreign string) cli.Answer {
 	if a.Kind != cli.Done {
 		return a
 	}
-	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
+	names, err := raidFiles(x.Files)
+	if err != nil {
+		return cli.Refuse(errid.LearnRaidEntry, err.Error(), "keep one of the two, then se raid again")
+	}
+	if len(names) > 0 {
+		return addFile(x, names, e)
+	}
+	err = x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
 		rows, _, err := readRaid(old)
 		if err != nil {
 			return nil, err
@@ -207,6 +214,16 @@ func changeRaid(x sio.IO, args []string) cli.Answer {
 	if err != nil {
 		return cli.Fail(errid.DocTemplate, "cannot read the template of a RAID entry ("+err.Error()+")", "RUNME setup repair")
 	}
+	names, err := raidFiles(x.Files)
+	if err != nil {
+		return cli.Refuse(errid.LearnRaidEntry, err.Error(), "keep one of the two, then se raid again")
+	}
+	if len(names) > 0 {
+		return updateFile(x, names, id, "change", id+" changed", func(e entry, _ string) (entry, string, *cli.Answer) {
+			now, no := changed(e, args[1:], form)
+			return now, "", no
+		})
+	}
 	var refusal cli.Answer
 	err = x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
 		refusal = cli.Answer{}
@@ -217,28 +234,12 @@ func changeRaid(x sio.IO, args []string) cli.Answer {
 			}
 			return nil, err
 		}
-		was := *e
-		cause := options(e, args[1:])
-		if text := strings.HasPrefix(args[1], "--"); cause == "" && e[2] != was[2] && (text || e[2] != strings.Join(strings.Fields(args[1]), " ")) {
-			cause = "a word stands beside the options, and it would become the text of " + id + ": " + e[2] + "; put each value in quotes"
-		}
-		if cause == "" && e[2] == "" {
-			cause = "the entry has no text"
-		}
-		if cause != "" {
-			refusal = cli.Refuse(errid.LearnRaidEntry, cause, changeUsage)
+		now, no := changed(*e, args[1:], form)
+		if no != nil {
+			refusal = *no
 			return nil, nil
 		}
-		if wrong := form.Check(e.instance(""), sedoc.Complete); len(wrong) > 0 {
-			refusal = refusedRaid(*e, wrong)
-			refusal.Note.Remedy = changeUsage
-			return nil, nil
-		}
-		if *e == was {
-			refusal = cli.Refuse(errid.LearnRaidEntry, id+" has these values already", "nothing to do")
-			return nil, nil
-		}
-		return replaceRow(old, id, e.row()), nil
+		return replaceRow(old, id, now.row()), nil
 	})
 	if id, cause, remedy, ok := api.AsRefusal(err); ok {
 		return cli.Refuse(id, cause, remedy)
@@ -254,13 +255,19 @@ func changeRaid(x sio.IO, args []string) cli.Answer {
 
 // openEntry gives the entry id of the register old, or the refusal: no such entry, or one that is closed.
 func openEntry(old []byte, id string) (e *entry, no *cli.Answer, err error) {
-	refuse := func(x errid.ID, cause, remedy string) (*entry, *cli.Answer, error) {
-		a := cli.Refuse(x, cause, remedy)
-		return nil, &a, nil
-	}
 	rows, closed, err := readRaid(old)
 	if err != nil {
 		return nil, nil, err
+	}
+	e, no = open(rows, closed, id, raidPath)
+	return e, no, nil
+}
+
+// open gives the entry id of the rows, or the refusal: no such entry in the register at place, or one that is closed.
+func open(rows []entry, closed map[string]bool, id, place string) (*entry, *cli.Answer) {
+	refuse := func(x errid.ID, cause, remedy string) (*entry, *cli.Answer) {
+		a := cli.Refuse(x, cause, remedy)
+		return nil, &a
 	}
 	ids := make([]string, len(rows))
 	for i, r := range rows {
@@ -269,13 +276,13 @@ func openEntry(old []byte, id string) (e *entry, no *cli.Answer, err error) {
 	at := slices.Index(ids, id)
 	switch {
 	case at < 0 && len(ids) == 0:
-		return refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "add it with se raid add")
+		return refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+place, "add it with se raid add")
 	case at < 0:
-		return refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+raidPath, "use "+strings.Join(cli.Closest(id, ids), " or "))
+		return refuse(errid.LearnRaidUnknown, "no entry "+id+" in "+place, "use "+strings.Join(cli.Closest(id, ids), " or "))
 	case closed[id]:
 		return refuse(errid.LearnRaidClosed, id+" is closed already", "nothing to do")
 	}
-	return &rows[at], nil, nil
+	return &rows[at], nil
 }
 
 // replaceRow puts the row in the place of the one of the entry id. Every other byte stays.
@@ -370,8 +377,15 @@ func endRaid(x sio.IO, args []string, state, head, usage string) cli.Answer {
 		return cli.Refuse(errid.CliUsage, "se raid "+map[bool]string{true: "close", false: "accept"}[state == "closed"]+" takes an id and a reason", usage)
 	}
 	id, why := args[0], strings.Join(strings.Fields(args[2]), " ")
+	names, err := raidFiles(x.Files)
+	if err != nil {
+		return cli.Refuse(errid.LearnRaidEntry, err.Error(), "keep one of the two, then se raid again")
+	}
+	if len(names) > 0 {
+		return endFile(x, names, id, state, why)
+	}
 	var refusal cli.Answer
-	err := x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
+	err = x.Files.Update(raidPath, owner, func(old []byte) ([]byte, error) {
 		if _, no, err := openEntry(old, id); err != nil || no != nil {
 			if no != nil {
 				refusal = *no
@@ -471,6 +485,12 @@ func isClosedHead(l string) bool {
 
 // loadRaid reads the register from f; no register: no rows.
 func loadRaid(f sio.Files) ([]entry, map[string]bool, error) {
+	if names, err := raidFiles(f); err != nil || len(names) > 0 {
+		if err != nil {
+			return nil, nil, err
+		}
+		return loadFiles(f, names)
+	}
 	b, err := f.Read(raidPath)
 	if errors.Is(err, sio.ErrNotFound) {
 		return nil, nil, nil

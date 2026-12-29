@@ -131,6 +131,46 @@ a change touches: nothing`,
 	}
 }
 
+// A facet is a question of its own (F31.a): what names another facet does not hang on it, and what names the whole does.
+func TestTraceOfAFacet(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"reqs/F1.md": "---\nid: F1\ntemplate: se-std/item/requirement\nkind: requirement\ntype: functional\nfrom: [UC1]\n---\n\nSE shall trace:\n\na. Design: each element.\n\n" +
+			"b. Tests: each test.\n\nc. Gaps: each gap.\n\n## Verification\n\na. Test\n\n## Proposed, not decided\n\nd. Later: nobody decided it.\n",
+		"design/D1.md": "---\nid: D1\nkind: element\ntraces: [F1.a, F1.b]\n---\n",
+		"design/D2.md": "---\nid: D2\nkind: element\ntraces: [F1.b]\n---\n",
+		"src/a.go":     "// traces: D1\npackage src\n",
+	})
+	for id, want := range map[string]string{
+		"F1.a": "a change touches 2, in the order of work:\n  element     D1 (design/D1.md:6): serves F1.a, F1.b\n  code        src/a.go: serves D1",
+		"F1.c": "a change touches: nothing (a gap: nothing serves it)",
+	} {
+		want = id + " of F1 SE shall trace: a. Design: each element. b. Tests: each test. c. Ga... (requirement, reqs/F1.md:9)\nrests on: nothing\n" + want
+		if a := Trace(x, []string{id}); a.Result != want {
+			t.Errorf("got\n%s\nwant\n%s", a.Result, want)
+		}
+	}
+	if a := Trace(x, []string{"F1.d"}); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "F1 has no facet d") || a.Note.Remedy != "se trace F1" {
+		t.Errorf("a facet that is not there: %+v", a)
+	}
+}
+
+// A page with a table of questions F1, F2 takes no place of a requirement: F1 is the file of the requirement, whatever page
+// comes before it, and F2 is a row of a table and no requirement (F31.e).
+func TestAQuestionIsNoRequirement(t *testing.T) {
+	x := ruleWorld(t, map[string]string{
+		"prelim/round/1-result.md":  "---\nid: X1\nkind: work-item\n---\n\n## Closing questions\n\n| ID | Question | ! | Answer |\n|---|---|---|---|\n| F1 | Where did your time go? |  | b. Work. |\n| F2 | What was unclear? |  | None. |\n",
+		"prelim/design-input/X2.md": "# X2 A design input\n\n| ID | Question |\n|---|---|\n| F1 | Is it one thing? |\n",
+		"requirements/F1.md":        "---\nid: F1\ntemplate: se-std/item/requirement\nkind: requirement\ntype: functional\nfrom: [UC1]\n---\n\nSE shall start.\n",
+		"src/a.go":                  "// serves: F1\npackage src\n",
+	})
+	if a := Trace(x, []string{"F1"}); !strings.HasPrefix(a.Result, "F1 SE shall start. (requirement, requirements/F1.md:9)") {
+		t.Errorf("F1 is %s", a.Result)
+	}
+	if a := Trace(x, []string{"F2"}); !strings.HasPrefix(a.Result, "F2 What was unclear? None. (item, prelim/round/1-result.md:11)") {
+		t.Errorf("F2 is %s", a.Result)
+	}
+}
+
 // The question goes over the items of a project as they are: an item in front matter, a gap, a loop, a file that is gone and
 // what no other item needs (F37.d).
 func TestTraceOfItems(t *testing.T) {

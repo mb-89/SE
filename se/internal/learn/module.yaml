@@ -100,7 +100,7 @@ errors:
   - id: lrn-014
     name: learn.raid.unknown
     description: The list of risks has no entry of this number.
-    remedy: use the number that the line proposes; docs/raid.md has the list
+    remedy: use the number that the line proposes; docs/raid.md or the folder raid/ has the list
     level: error
     fixed: what the command needs is not there
   - id: lrn-015
@@ -163,6 +163,7 @@ owns:
   - {path: ".se/bench/", format: bench/1, local: true}
   - {path: ".se/op.log", format: op-log/1, local: true}
   - {path: "docs/raid.md", format: raid/1}
+  - {path: "raid/"} # the register of a project that has a file for each entry
   - {path: ".se/retros/", format: retro/1, local: true}
   - {path: ".se/retros/", items: true} # what the retro says of the notes
   - {path: ".se/scratch/", local: true}

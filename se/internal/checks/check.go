@@ -524,7 +524,7 @@ func fileRules(formats map[string]string) []rule {
 		{id: string(errid.ContractUnused), reads: contracts, find: noUsers, places: byCause},
 		{id: string(errid.FormatMissing), reads: func(p string) bool { return formatOf(formats, p) != "" },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return noFormat(formats, p, b) }, places: byCause},
-		{id: string(errid.StoredEntry), reads: func(p string) bool { return stored()[p] != nil },
+		{id: string(errid.StoredEntry), reads: func(p string) bool { return stored(p) != nil },
 			find: func(_ sio.IO, _ *checkRun, p string, b []byte) []Finding { return wrongStored(formats, p, b) }, places: byText},
 		{id: string(errid.LinkBroken), reads: md, find: brokenLinks},
 		{id: string(errid.StepHeading), reads: md, find: templateGap},

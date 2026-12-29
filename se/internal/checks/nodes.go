@@ -28,6 +28,7 @@ type Node struct {
 	On    []Link `json:"on,omitempty"`
 	Name  string `json:"name,omitempty"` // of a test: its name in its file
 	List  bool   `json:"list,omitempty"` // its place says what it is: it wins from another place that names its ID
+	Own   bool   `json:"own,omitempty"`  // it is an item in a file of its own: it wins from every row and line with its ID
 	part  string // of a node that another rests on: the facets that this one names (R1.a), "" for the whole
 }
 
@@ -57,12 +58,7 @@ func facets(text, part string) string {
 	if part == "" {
 		return text
 	}
-	next, begin := byte('a'), []int{} // the facets follow each other: "e. g." is none
-	for _, m := range facetMark.FindAllStringSubmatchIndex(text, -1) {
-		if text[m[4]] == next {
-			next, begin = next+1, append(begin, m[4])
-		}
-	}
+	begin := facetsAt(text)
 	if len(begin) == 0 {
 		return text
 	}
@@ -77,6 +73,20 @@ func facets(text, part string) string {
 	}
 	return out
 }
+
+// facetsAt gives where each facet of the text begins. They follow each other, so the "e. g." of a sentence is none.
+func facetsAt(text string) (begin []int) {
+	next := byte('a')
+	for _, m := range facetMark.FindAllStringSubmatchIndex(text, -1) {
+		if text[m[4]] == next {
+			next, begin = next+1, append(begin, m[4])
+		}
+	}
+	return begin
+}
+
+// hasFacet says whether the text has the facet of the letter part.
+func hasFacet(text, part string) bool { return int(part[0]-'a') < len(facetsAt(text)) }
 
 // noWord are the marks around a word that say nothing of a value.
 const noWord = ".,;:!?()[]{}\"'`*_|–—-…"
@@ -174,7 +184,7 @@ func nodesOf(p string, b []byte, needs []string) []Node {
 			if r.Later {
 				continue // in the backlog: no part of the trace, as an item with state: backlogged
 			}
-			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own}
+			n := Node{ID: r.ID, Kind: r.Kind, Path: p, Line: r.Line, Title: r.Title, Text: r.Text, List: r.Listed || r.Own, Own: r.Own}
 			for _, id := range r.On {
 				n.rests(id, whyServes)
 			}
@@ -262,8 +272,8 @@ type edge struct {
 	why, part string
 }
 
-// newGraph gives the graph of the nodes. An ID that stands at two places is the one whose place says what it is, then the
-// first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
+// newGraph gives the graph of the nodes. An ID that stands at two places is the item with a file of its own, then the one
+// whose place says what it is, then the first by its path. A link to a facet that is no node of its own (R1.a) reaches the whole; one that reaches nothing is
 // left out: chk-028 tells it.
 func newGraph(all []Node) *graph {
 	all = slices.Clone(all)
@@ -274,7 +284,7 @@ func newGraph(all []Node) *graph {
 		switch {
 		case !ok:
 			g.at[n.ID], g.nodes = len(g.nodes), append(g.nodes, n)
-		case n.List && !g.nodes[i].List:
+		case n.Own && !g.nodes[i].Own, n.List && !g.nodes[i].List:
 			g.nodes[i] = n
 		}
 	}

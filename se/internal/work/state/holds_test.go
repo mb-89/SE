@@ -153,10 +153,10 @@ func TestHoldOfTheRegister(t *testing.T) {
 	}{
 		"right":                 {"R1 and R2.", `| R1 | risk | a \| b | 2 | 3 |  |  | step 1.5 |  |` + "\n| R2 | risk | c | 1 | 1 |  |  | story 2 |  |\n", nil},
 		"an older row":          {"R1", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |\n", nil},
-		"no ID":                 {"The rain gets in.", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |  |\n", []string{"names no entry of docs/raid.md"}},
-		"no such entry":         {"R1 and R7", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |  |\n", []string{"names R7, and docs/raid.md has no such entry"}},
-		"no register":           {"R1", "", []string{"names R1, and docs/raid.md has no such entry"}},
-		"no numbers":            {"R1", "| R1 | risk | a |  |  |  |  | step 1.5 |  |\n", []string{"R1 in docs/raid.md has no probability", "has no impact"}},
+		"no ID":                 {"The rain gets in.", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |  |\n", []string{"names no entry of the register"}},
+		"no such entry":         {"R1 and R7", "| R1 | risk | a | 2 | 3 |  |  | step 1.5 |  |\n", []string{"names R7, and the register has no such entry"}},
+		"no register":           {"R1", "", []string{"names R1, and the register has no such entry"}},
+		"no numbers":            {"R1", "| R1 | risk | a |  |  |  |  | step 1.5 |  |\n", []string{"R1 of the register has no probability", "has no impact"}},
 		"only who wrote it":     {"R1", "| R1 | risk | a | 2 | 3 |  |  | chat s-1 |  |\n", []string{"no word on where it comes from"}},
 		"an entry nobody names": {"R1", "| R1 | risk | a | 2 | 3 |  |  | x |  |\n| R2 | risk | b |  |  |  |  |  |  |\n", nil},
 	} {
@@ -276,8 +276,8 @@ func TestLabelsOfFacetsAndOfTheRegister(t *testing.T) {
 		facets + "  Verification: Demonstration with a boat; a tool decides b. Relies on: A1.\n": "",
 		facets + "  c. Backlogged: it sings.\n  Verification: a, b. Test. Relies on: A1.\n":      "",
 		facets + "  Verification: a. a test of a pump. Relies on: A1.\n":                         `does not name the facet b`,
-		"- F1: The pump shall start at once. Verification: test. Relies on: A1, A7.\n":           `names A7, and docs/raid.md has no such entry`,
-		"- F1: The pump shall start at once. Verification: test. Relies on: A2.\n":               `A2 in docs/raid.md has no word on where it comes from`,
+		"- F1: The pump shall start at once. Verification: test. Relies on: A1, A7.\n":           `names A7, and the register has no such entry`,
+		"- F1: The pump shall start at once. Verification: test. Relies on: A2.\n":               `A2 of the register has no word on where it comes from`,
 	} {
 		f := files.NewFake(files.Rules{})
 		_ = f.Seed("r/a.md", []byte("## People\n\nKim (S1)\n\n## Rest\n\n"+text))
@@ -444,9 +444,9 @@ func TestARangeOfEntries(t *testing.T) {
 	for text, want := range map[string]string{
 		"# Assumptions\n\nnone\n\nDEC1 and DEC4.\n":              "",
 		"# Assumptions\n\nAssumptions: none.\n":                  "",
-		"# Assumptions\n\nnone\n\nDEC1 to DEC4.\n":               "DEC2 in docs/raid.md has no probability",
-		"# Assumptions\n\nnone\n\nDEC4 to DEC6.\n":               "names DEC6, and docs/raid.md has no such entry",
-		"# Assumptions\n\nWe looked, and none of them is new.\n": "names no entry of docs/raid.md",
+		"# Assumptions\n\nnone\n\nDEC1 to DEC4.\n":               "DEC2 of the register has no probability",
+		"# Assumptions\n\nnone\n\nDEC4 to DEC6.\n":               "names DEC6, and the register has no such entry",
+		"# Assumptions\n\nWe looked, and none of them is new.\n": "names no entry of the register",
 	} {
 		f := files.NewFake(files.Rules{})
 		_ = f.Seed("a/a.md", []byte(text))
@@ -455,5 +455,43 @@ func TestARangeOfEntries(t *testing.T) {
 		if err != nil || (want == "") != (len(got) == 0) || want != "" && (len(got) != 1 || !strings.Contains(got[0], want)) {
 			t.Errorf("%q: %q %v; want %q", text, got, err, want)
 		}
+	}
+}
+
+// The register may have a file for each entry: a step finds its entries there too.
+func TestHoldOfARegisterInFiles(t *testing.T) {
+	hold := []msg.Hold{{In: "a/", Register: []msg.HoldEntry{{Prefix: "R", Says: "each top risk"}}}}
+	f := files.NewFake(files.Rules{})
+	_ = f.Seed("raid/R1.md", []byte("---\nid: R1\ntype: risk\nprobability: 4\nimpact: 5\nfrom: \"1.6 Top risks; L2\"\n---\n\nIt costs too much\n"))
+	_ = f.Seed("raid/R2.md", []byte("---\nid: R2\ntype: risk\nimpact: 5\nfrom: person\n---\n\nIt grows back\n"))
+	for text, want := range map[string][]string{"R1.": nil, "R1, R2.": {"R2 of the register has no probability", "R2 of the register has no word on where it comes from"}, "R1, R3.": {"names R3, and the register has no such entry"}} {
+		_ = f.Seed("a/a.md", []byte(text))
+		got, err := Missing(hold, f)
+		if err != nil || len(got) != len(want) {
+			t.Errorf("%q: %q %v; want %q", text, got, err, want)
+			continue
+		}
+		for i, w := range want {
+			if !strings.Contains(got[i], w) {
+				t.Errorf("%q: %q; want %q", text, got[i], w)
+			}
+		}
+	}
+}
+
+// An entry with a file of its own has a tripwire and a fallback too: a high one needs both, and the question to the person shows them.
+func TestAHighEntryInAFile(t *testing.T) {
+	hold := []msg.Hold{{In: "a/", Person: []string{"Is each rating right?"}, Register: []msg.HoldEntry{{Prefix: "DEC", Says: "each decision", High: true}}}}
+	f := files.NewFake(files.Rules{})
+	_ = f.Seed("a/a.md", []byte("DEC1, DEC2.\n"))
+	_ = f.Seed("raid/DEC1.md", []byte("---\nid: DEC1\ntype: decision\nprobability: 2\nimpact: 5\nfrom: 5.4\ntripwire: it is silent\nfallback: a lamp\n---\n\nRing with the bell.\n\nWhy: it is loud.\n"))
+	_ = f.Seed("raid/DEC2.md", []byte("---\nid: DEC2\ntype: decision\nprobability: 2\nimpact: 5\nfrom: 5.4\n---\n\nPaint it red.\n"))
+	if got, err := Missing(hold, f); err != nil || len(got) != 1 || !strings.Contains(got[0], "DEC2 of the register has the probability 2 and the impact 5, and no tripwire") {
+		t.Errorf("%q %v", got, err)
+	}
+	lines, where, err := Ratings(hold, f)
+	want := []string{"DEC1 Ring with the bell: probability 2, impact 5, tripwire: it is silent, fallback: a lamp", "DEC2 Paint it red: probability 2, impact 5"}
+	if err != nil || where != "raid/" || !slices.Equal(lines, want) {
+		t.Errorf("%q in %q, %v; want %q", lines, where, err, want)
 	}
 }

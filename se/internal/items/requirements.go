@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"se/internal/keep"
+	"se/internal/sedoc"
+	"se/internal/templates"
 	"se/internal/vc"
 )
 
@@ -63,8 +65,9 @@ var (
 	headingAt = regexp.MustCompile(`^(#+)\s+(.*)$`)
 	listAt    = regexp.MustCompile(`^(\s*)(?:[-*+]|\d+[.)])\s+`)
 	ruleRow   = regexp.MustCompile(`^\s*\|?[\s:|-]*-[\s:|-]*$`)
-	// asideName are the names of a column, or of a line below a requirement, that is about it and not its text.
-	asideName = regexp.MustCompile(`(?i)^(?:status|state|tests?|tested by|verified by|verification|priority|prio|owner|source|traces?|serves)$`)
+	// asideName are the names of a column, or of a line below a requirement, that is about it and not its text. A file of its own
+	// has them in fields and sections (said), so a row that becomes a file has the same text.
+	asideName = regexp.MustCompile(`(?i)^(?:status|state|type|(?:kind|quality)(?:, phases?)?|tests?|tested by|verified by|verification(?:, pass)?|why|adds|p|i|probability|impact|priority|prio|owner|source|traces?|serves)$`)
 	asideLine = regexp.MustCompile(`(?i)^\s*(?:[-*+]\s+)?[*_]*(?:status|state|tests?|tested by|verified by|priority|prio|owner|source|traces?|serves)[*_]*\s*:`)
 	// reqColumn is the head of the IDs of a table of requirements; isIDColumn is the one of any table.
 	reqColumn = regexp.MustCompile(`(?i)^(?:req(?:uirement)?(?: ?id)?|nr|no\.?|#|key)$`)
@@ -117,7 +120,7 @@ func restsOn(s string) []string {
 // sections of it. A row of any table headed ID and a section with an ID of two parts are in it too, with no kind. needs are
 // the places where the process of the project keeps the requirements: a page there lists them, whatever its name.
 func Definitions(p string, b []byte, needs ...string) []Requirement {
-	b = []byte(keep.Plain(string(b)))
+	b = said([]byte(keep.Plain(string(b))))
 	lines := strings.Split(strings.ReplaceAll(string(b), "\r\n", "\n"), "\n")
 	var out []Requirement
 	first := 0 // the first line below the front matter
@@ -333,11 +336,52 @@ func headKind(title string) string {
 	return ""
 }
 
+// The templates of an item that has a file of its own in a list of the project: a requirement, and an entry of the RAID
+// register. Such an item says in its field from what it comes from, and its text ends at its first heading: a section
+// below it is about the item, such as its verification or a change that nobody decided yet.
+const (
+	requirementTemplate = sedoc.Module + "/item/requirement"
+	raidTemplate        = sedoc.Module + "/item/raid"
+)
+
+// Lists says whether the reference of an item to its template names the one of a requirement or of an entry of the register.
+func Lists(ref string) bool {
+	return slices.Contains([]string{requirementTemplate, raidTemplate}, templates.NameOf(ref))
+}
+
+// said gives the page without the sections that are no text of its item; every page of another template as it is.
+func said(b []byte) []byte {
+	f, ok := keep.Cut(b)
+	if !ok || !Lists(fieldOf(f.Head, "template")) {
+		return b
+	}
+	fence, n := keep.Fence{}, 0
+	for l := range strings.Lines(f.Body) {
+		if !fence.In(l) && headingAt.MatchString(strings.TrimRight(l, "\r\n")) && !strings.HasPrefix(l, "# ") {
+			f.Body = f.Body[:n]
+			return f.Bytes()
+		}
+		n += len(l)
+	}
+	return b
+}
+
+// fieldOf gives the text of a field of the front matter head that stands on one line; "" for none.
+func fieldOf(head, name string) string {
+	for l := range strings.Lines(head) {
+		if v, ok := strings.CutPrefix(l, name+":"); ok {
+			return strings.Trim(strings.TrimSpace(v), `"'`)
+		}
+	}
+	return ""
+}
+
 // itemHead gives the ID, the kind, the state and the title that the front matter of a page names, and the IDs that it
-// serves or traces to. The kind is that of the template when the item names none.
+// serves or traces to. The kind is that of the template when the item names none; an entry of the register is what its type says.
 func itemHead(b []byte) (id, kind, state, title string, on []string) {
 	head, _, _ := fenced(string(b))
 	template := ""
+	listed := Lists(fieldOf(head, "template"))
 	for l := range strings.Lines(head) {
 		k, v, _ := strings.Cut(l, ":")
 		switch v = strings.Trim(strings.TrimSpace(v), `"'`); k {
@@ -351,6 +395,14 @@ func itemHead(b []byte) (id, kind, state, title string, on []string) {
 			template, _, _ = strings.Cut(v, "/")
 		case "serves", "traces":
 			on = append(on, restsOn(v)...)
+		case "type":
+			if listed && kind == "" {
+				kind = v
+			}
+		case "from":
+			if listed {
+				on = append(on, restsOn(v)...)
+			}
 		}
 	}
 	return vc.ItemID(b), cmp.Or(kind, template), state, title, on

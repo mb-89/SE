@@ -215,6 +215,126 @@ func TestRaidStates(t *testing.T) {
 	}
 }
 
+// A register with a file for each entry stays one: each act reads and writes the file of the entry, and nothing else of it. A project
+// with docs/raid.md keeps that, and one with both is told.
+func TestRaidInFiles(t *testing.T) {
+	x, tree := project()
+	const r2 = "---\nid: R2\ntemplate: se-std/item/raid\ntype: risk\nprobability: 3 # a guess\nimpact: 4\nstate: open\nfrom: \"1.6 Top risks\"\n---\n\nGuardrails grow back\ninto scar tissue\n\n## Notes\n\nMine.\n"
+	_ = tree.Seed("raid/R2.md", []byte(r2))
+	_ = tree.Seed("raid/README.md", []byte("# The register\n"))
+	raid := func(args ...string) cli.Answer { return Raid(x, args, "") }
+	read := func(id string) string { b, _ := tree.Read("raid/" + id + ".md"); return string(b) }
+	if a := raid("add", "risk", "Rain: gets in", "--p", "3", "--i", "5", "--source", "1.4", "--check", "true"); a.Result != "R3 added" {
+		t.Fatalf("%+v", a)
+	}
+	if got, want := read("R3"), "---\nid: R3\ntemplate: se-std/item/raid\ntype: risk\nprobability: 3\nimpact: 5\nfrom: \"1.4\"\ncheck: \"true\"\nstate: open\n---\n\nRain: gets in\n"; got != want {
+		t.Errorf("%q\nwant %q", got, want)
+	}
+	if a := raid("add", "decision", "One pump"); a.Result != "DEC1 added" {
+		t.Errorf("%+v", a)
+	}
+	if a := raid("change", "R2", "--p", "2", "--tripwire", "a guard that nobody asked for"); a.Result != "R2 changed" {
+		t.Fatalf("%+v", a)
+	}
+	if got, want := read("R2"), strings.Replace(strings.Replace(r2, "probability: 3 # a guess", "probability: 2 # a guess", 1), "Top risks\"\n", "Top risks\"\ntripwire: a guard that nobody asked for\n", 1); got != want {
+		t.Errorf("%q\nwant %q", got, want)
+	}
+	if a := raid("change", "R2", "Guards grow back"); a.Result != "R2 changed" || !strings.HasSuffix(read("R2"), "---\n\nGuards grow back\n\n## Notes\n\nMine.\n") {
+		t.Errorf("%+v %q", a, read("R2"))
+	}
+	if high, err := HighRisks(tree); err != nil || len(high) != 2 || !strings.HasPrefix(high[0], "R2 Guards grow back (P2 I4") {
+		t.Errorf("%q %v", high, err)
+	}
+	for _, c := range []struct {
+		args        []string
+		want, state string
+	}{
+		{[]string{"change", "R9", "--p", "1"}, "no entry R9 in raid/", ""},
+		{[]string{"change", "R2", "--i", "9"}, "not 1 to 5", ""},
+		{[]string{"accept", "R2", "--reason", "we live with it"}, "R2 accepted; its file has no field for the reason, so write it into the commit: we live with it", "R2 state: accepted"},
+		{[]string{"accept", "R2", "--reason", "again"}, "accepted already", ""},
+		{[]string{"close", "DEC1", "--reason", "merged into R9"}, "no other open entry R9", ""},
+		{[]string{"close", "DEC1", "--reason", "merged into R2: the same"}, "no room for more words: the same", ""},
+		{[]string{"close", "DEC1", "--reason", "superseded by R2: the same"}, "DEC1 closed", "DEC1 state: 'superseded by R2: the same'"},
+		{[]string{"close", "R3", "--reason", "it is dry"}, "R3 closed", "R3 state: 'closed: it is dry'"},
+		{[]string{"close", "R3", "--reason", "it is dry"}, "closed already", ""},
+	} {
+		if a := raid(c.args...); a.Result != c.want && !strings.Contains(a.Note.Cause, c.want) {
+			t.Errorf("%v: %+v; want %q", c.args, a, c.want)
+		}
+		if id, state, ok := strings.Cut(c.state, " "); ok && !strings.Contains(strings.ReplaceAll(read(id), `"`, "'"), "\n"+state+"\n") {
+			t.Errorf("%v: %q; want %q", c.args, read(id), state)
+		}
+	}
+	progs := programs.NewFake()
+	x.Programs = progs
+	if came, err := cameTrue(x); err != nil || len(came) != 0 { // the one with a check is closed
+		t.Errorf("%q %v", came, err)
+	}
+	if _, err := tree.Read(raidPath); err == nil {
+		t.Error("the project got a second register")
+	}
+	_ = tree.Seed(raidPath, register("", ""))
+	was := read("R2")
+	for _, args := range [][]string{{"add", "issue", "x"}, {"change", "R2", "--p", "1"}, {"close", "R2", "--reason", "x"}} {
+		if a := raid(args...); a.Kind != cli.Refusal || !strings.Contains(a.Note.Cause, "two registers") {
+			t.Errorf("%v with both: %+v", args, a)
+		}
+	}
+	if read("R2") != was {
+		t.Error("a refusal changed the entry")
+	}
+}
+
+// An ID is never given twice, also when the file of its entry is gone.
+func TestRaidGivesNoIDTwice(t *testing.T) {
+	x, tree := project()
+	for _, id := range []string{"R1", "R7"} {
+		_ = tree.Seed("raid/"+id+".md", []byte("---\nid: "+id+"\ntype: risk\nprobability: 1\nimpact: 1\n---\n\nx\n"))
+	}
+	if _, err := x.VCS.Commit("entries", nil, []string{"raid/R1.md", "raid/R7.md"}); err != nil {
+		t.Fatal(err)
+	}
+	tree.Delete("raid/R7.md")
+	if _, err := x.VCS.Commit("one goes", nil, []string{"raid/R7.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if a := Raid(x, []string{"add", "risk", "y", "--p", "1", "--i", "1"}, ""); a.Result != "R8 added" {
+		t.Errorf("%+v", a)
+	}
+}
+
+// Each wrong thing that somebody typed into the file of an entry gives one problem, with its line.
+func TestRaidEntryEditedByHand(t *testing.T) {
+	const right = "---\nid: R1\ntemplate: se-std/item/raid\ntype: risk\nprobability: 2\nimpact: 5\nstate: open\nfrom: \"1.6\"\n---\n\nRain gets in\n"
+	for what, c := range map[string]struct {
+		path, old, new, cause string
+		line                  int
+	}{
+		"right":            {"raid/R1.md", "", "", "", 0},
+		"merged":           {"raid/R1.md", "state: open", "state: merged into R2", "", 0},
+		"another ID":       {"raid/R2.md", "", "", `the file R2.md has the ID "R1"`, 2},
+		"a wrong type":     {"raid/R1.md", "type: risk", "type: rsk", `the type "rsk"`, 4},
+		"another letter":   {"raid/R1.md", "type: risk", "type: issue", "R1 is no I and a number", 4},
+		"out of the scale": {"raid/R1.md", "impact: 5", "impact: 9", "the field impact is 9", 6},
+		"no probability":   {"raid/R1.md", "probability: 2\n", "", "the field probability is nothing", 1},
+		"an unknown state": {"raid/R1.md", "state: open", "state: done", `the field state is "done"`, 7},
+		"no text":          {"raid/R1.md", "Rain gets in\n", "", "R1 has no text", 1},
+		"no front matter":  {"raid/R1.md", "---\nid", "id", "SE cannot read the entry", 1},
+		"no YAML":          {"raid/R1.md", "type: risk", "type: [risk", "SE cannot read the entry", 1},
+	} {
+		ps, err := EntryProblems(c.path, []byte(strings.Replace(right, c.old, c.new, 1)))
+		if err != nil || (c.cause == "") != (len(ps) == 0) || c.cause != "" && (len(ps) != 1 || ps[0].Line != c.line || !strings.Contains(ps[0].Cause, c.cause) || ps[0].Remedy == "") {
+			t.Errorf("%s: %+v %v; want %q on line %d", what, ps, err, c.cause, c.line)
+		}
+	}
+	for p, want := range map[string]bool{"raid/R1.md": true, "raid/README.md": false, "raid/old/R1.md": false, "docs/raid.md": false} {
+		if IsEntry(p) != want {
+			t.Errorf("%s: %v", p, !want)
+		}
+	}
+}
+
 // An entry names who made it: the session when a script of a session made it with no chat, and the person only in a terminal of
 // their own.
 func TestRaidSource(t *testing.T) {

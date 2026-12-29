@@ -116,6 +116,9 @@ func (t *Template) unknown(v, clean any, p []any, add func([]any, Error)) {
 					Remedy: "remove " + pointer(kp) + ", or use one of the fields " + t.Ref() + " has there: " + allowed})
 				continue
 			}
+			if other := parent.LookupPath(cue.MakePath(cue.AnyString)); !slices.Contains(fieldNames(parent), k) && (!other.Exists() || other.IncompleteKind() == cue.TopKind) {
+				continue // the template says "..." there, so it has no word on what stands below, such as a section of an own heading
+			}
 			t.unknown(x[k], clean, kp, add)
 		}
 	case []any:

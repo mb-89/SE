@@ -331,13 +331,14 @@ func readProject(x sio.IO, ask Ask, r *retro.Report) {
 	not := func(what, why, remedy string) {
 		r.NotChecked = append(r.NotChecked, retro.Missing{What: what, Why: why, Remedy: remedy})
 	}
-	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) {
+	place := raidPlace(x.Files)
+	if _, err := x.Files.Read(raidPath); errors.Is(err, sio.ErrNotFound) && place == raidPath {
 		not("the risks that came true", "there is no "+raidPath, "se raid add makes it")
 	} else {
 		came, err := cameTrue(x)
 		r.CameTrue = came
 		if err != nil {
-			not("some risks of "+raidPath, err.Error(), "fix the check of the entry")
+			not("some risks of "+place, err.Error(), "fix the check of the entry")
 		}
 	}
 	r.MissedTests = missed(x)

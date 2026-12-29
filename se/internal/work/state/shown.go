@@ -83,9 +83,12 @@ func Ratings(holds []msg.Hold, f sio.Files) (lines []string, where string, err e
 						l += ", " + name + ": " + row[5+i]
 					}
 				}
-				lines, where = append(lines, l), registerPath
+				lines = append(lines, l)
 			}
 		}
 	}
-	return lines, where, nil
+	if len(lines) > 0 {
+		where, err = registerPlace(f)
+	}
+	return lines, where, err
 }
