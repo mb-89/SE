@@ -2,21 +2,21 @@
 
 So that nothing is known only to a session, a branch or a page in `prelim/`. Read on 29 December: all of `prelim/` on `provisional/overview` 98de151f3 and `provisional/all` 1c9f71fe5, and the open issues of that hour (283). Nothing is written on GitHub yet.
 
-"Settled" says where. The texts stand in `prelim/open-points/`: `issues/` for new issues, `comments.md` for words on issues that exist, `pieces/` for rows of "Done without you". Its page README.md has the order, and what each waits for.
+"Settled" says where. The texts stand in `prelim/open-points/`: `issues/` for new issues, `comments.md` for words on issues that exist, `prelim/for-all/pieces/` for rows of "Done without you". Its page README.md has the order, and what each waits for.
 
 ## The large ones
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
 | 1 | Chapter 8 | The canvas has a chapter 8, verification and validation. SE has no steps for it, so nobody checks each requirement on the finished program | provisional/all, all.md; #2503, which closes; question 19 | new issue | `issues/chapter-8.md` |
-| 2 | The branch goes into main | 49 pieces stand only on provisional/all; what stays outside; what "done" in close.md means | all.md, close.md, provisional.md | new issue | `issues/all-into-main.md` |
+| 2 | The branch goes into main | 49 pieces stand only on provisional/all; what stays outside; what "done" in close.md means | all.md, close.md, provisional.md | new issue | `pull-request.md` |
 | 3 | A walk of chapters 2 to 7 | Nobody walked them with real gates, a real agent and a person. With it: the page of a document in obs, the release up to a real yes, and what no test proves since the small process is gone | list.md, all.md, walk.md, walk-ends.md, message-newcomer | new issue | `issues/walk-2-to-7.md` |
 | 4 | The joined state is tested | Nothing tests a join before it is in main. A build stands on provisional/merge-test-on-package | provisional.md, all.md, SE1, causes 5 | new issue; the decision stays in SE1 | `issues/joined-state-test.md` |
 | 5 | The canvas export | 74 requirements, 86 entries of the register, vision, glossary and context have no other home; three test files and one script read it | board-homes.md; #2635, #2636, #2637, #2643 have parts, the rest has none | new issue for what is left: vision, terms, context, and what reads the export | `issues/vision-and-terms.md` |
 | 6 | Which text of the requirements holds | Three texts exist: 21 December, today, and the one in single files | board-homes.md, canvas-source.md | settled: that of 21 December, with later words below as proposed (provisional/whole) | - |
 | 7 | Closing the overtaken issues | 103: groups A, B and C, and two on Windows; 8 doubtful ones stay | close.md | new issue | `issues/close-overtaken.md` |
 | 8 | What the open issues still lack | For about 60 issues that stay: what is missing, or which branch has the work | close.md "Nearly"; branch names nowhere on the issues | word on each of them, by the same new issue | `issues/close-overtaken.md` |
-| 9 | No update of SE inside a running session | The permission check of auto mode refuses "se update" and an install there. A new session installs by the setup script | only in messages of 29 December | word on #2995, and one sentence in the row UPD1 | `comments.md`, `pieces/UPD1.md` |
+| 9 | No update of SE inside a running session | The permission check of auto mode refuses "se update" and an install there. A new session installs by the setup script | only in messages of 29 December | word on #2995, and one sentence in the row UPD1 | `comments.md`, `prelim/for-all/pieces/UPD1.md` |
 | 10 | Agents may close issues, the installed SE refuses | Only an SE without the old rule closes them | the rule is gone on provisional/all (ba6f4577f) | word on #2512, and a condition in the closing issue | `comments.md` |
 
 ## What the canvas leaves open, and what went out
@@ -42,9 +42,9 @@ So that nothing is known only to a session, a branch or a page in `prelim/`. Rea
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
 | 24 | 55 decisions in 49 pieces | - | provisional/all | settled: they stand in "Done without you" | - |
-| 25 | 31 smaller decisions | Each with its "if no" | list.md | "Done without you", three new pieces in a theme of their own, at the end | `pieces/SMALL1.md`, `SMALL2.md`, `SMALL3.md` |
+| 25 | 31 smaller decisions | Each with its "if no" | list.md | "Done without you", three new pieces in a theme of their own, at the end | `prelim/for-all/pieces/SMALL1.md`, `SMALL2.md`, `SMALL3.md` |
 | 26 | The 21 questions for the phone | 10 stand first on the page, the others in the rows of their chapters | questions.md | settled: each is a row: 1 TOP8, 2 and 3 CH3, 4 CH4, 5 TOP4, 6 TOP5, 7 CH5, 8 TOP7, 9 TOP1, 10 to 12 CH7, 13 TOP6, 14 to 16 SE1, 17 TOP3, 18 CH5, 19 CH7, 20 TOP2, 21 GATES1 | - |
-| 27 | Three faults in the texts of the page | No question mark, "this page" with a path, three long rows | list.md | "Done without you", the rows written anew | `pieces/TOP1.md` to `TOP8.md`, `CH5.md`, `CH7.md`, `GATES1.md` |
+| 27 | Three faults in the texts of the page | No question mark, "this page" with a path, three long rows | list.md | "Done without you", the rows written anew | `prelim/for-all/pieces/TOP1.md` to `TOP8.md`, `CH5.md`, `CH7.md`, `GATES1.md` |
 | 28 | Use case 16: may an agent sign off a gate | The use case says yes at the top level; F64 and story 12 say no | canvas-questions/gates.md, list.md | the same new issue as the questions | `issues/canvas-open.md` |
 | 29 | Use case 11: a full review after a change | A passed gate stays passed now, and a change gets a small review | list.md | the same new issue as the questions | `issues/canvas-open.md` |
 | 30 | IN1.6: does an update need a yes to replay the forms | An agent takes an update by itself now | list.md; cards-27 row 20 | word on #2622 | `comments.md` |
@@ -54,7 +54,7 @@ So that nothing is known only to a session, a branch or a page in `prelim/`. Rea
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
-| 32 | 63 places where the text differs, by 20 causes | Your text, or what SE does. Three are settled | whole-looks.md | "Done without you", SE1 and LOOKS1: 20 places in 8 questions; 37 are settled, 28 fit | `pieces/SE1.md`, `LOOKS1.md` |
+| 32 | 63 places where the text differs, by 20 causes | Your text, or what SE does. Three are settled | whole-looks.md | "Done without you", SE1 and LOOKS1: 20 places in 8 questions; 37 are settled, 28 fit | `prelim/for-all/pieces/SE1.md`, `LOOKS1.md` |
 | 33 | SE forgets open looks once their branch is in main | 85 are open now | whole-looks.md | new issue, the same as the closed looks of one word | `issues/looks.md` |
 | 34 | To build or take out, found with the looks | A check before each push; a warning for a push by hand; code for GitHub that nothing calls | whole-looks.md | the issue on the guards; #2541 decides the last | `issues/guards-warn.md` |
 | 35 | Causes that a row has already | 5, 7, 11 are SE1; 8 and 9 PUSH1; 12 and 13 LOOKS1; 18 GUARD1 | looks/causes.md | settled: the rows; the decided texts are written now, with a piece that lists them | - |
@@ -72,7 +72,7 @@ So that nothing is known only to a session, a branch or a page in `prelim/`. Rea
 | 42 | A warning for a long sentence at each item in the printed form | 7 and 12 false warnings in two small projects | readers/walk-ends.md, point 6 | new issue | `issues/right-words.md` |
 | 43 | "No test command is written down", though the line says none | The message sends an agent the wrong way | readers/walk-ends.md | settled: the message names the file since the night; the rest goes with the row above | `issues/right-words.md` |
 | 44 | The other points of the first reader and of the two walks | M1 to M12, L1 to L8, faults 1 to 5 | readers/ch4-7-fresh.md, walk-ends.md | settled: repaired; L1 is question 11 of chapters 4 and 5 | - |
-| 45 | An item that says "Backlogged:" only further down counts as active | Left on purpose: the other way could hide a requirement | list.md | "Done without you", SMALL1, as a decision | `pieces/SMALL1.md` |
+| 45 | An item that says "Backlogged:" only further down counts as active | Left on purpose: the other way could hide a requirement | list.md | "Done without you", SMALL1, as a decision | `prelim/for-all/pieces/SMALL1.md` |
 | 46 | A small project gets 55 files for 28 lines of code | The rules of the canvas let only four parts go | list.md, message-newcomer | the walk, as its question | `issues/walk-2-to-7.md` |
 | 47 | The yes without the flow: seven rare cases | A rating changes after the yes; a yes before a cut history; and others | list.md | new issue | `issues/yes-without-the-flow.md` |
 | 48 | 27 stops of the first walk | - | walk.md on provisional/all | settled: mended; 23 went out again with the port, for the canvas has it in chapter 8 | - |
@@ -122,9 +122,9 @@ So that nothing is known only to a session, a branch or a page in `prelim/`. Rea
 | 77 | Quotes of the person in a public file | cards-27.md has several, word for word, and has been on GitHub since 28 December | cards-27.md | settled: the words are out of the file since 29 December; the history keeps them | - |
 | 78 | May an agent switch off a guard that protects the outside | - | provisional.md | settled: GUARD1, the first decision | - |
 | 79 | Does a release need a pressed yes | A yes in the chat is enough | provisional.md | settled: answer q21 of 24 December | - |
-| 80 | The 65 answers of 24 December | They stood only on an old branch | claude/elegant-cerf-hx6mrg | a file for provisional/all | `decisions-2026-12-24.md` |
+| 80 | The 65 answers of 24 December | They stood only on an old branch | claude/elegant-cerf-hx6mrg | stays at ch5/i2/decisions-2026-12-24.md | - |
 | 81 | Does "se services" stay | - | provisional.md | word on #2651 | `comments.md` |
-| 82 | Not tested | macOS; the real programs in one wide run; obs | all.md | the walk, and the issue that brings the branch to main | `issues/all-into-main.md` |
+| 82 | Not tested | macOS; the real programs in one wide run; obs | all.md | the walk, and the issue that brings the branch to main | `pull-request.md` |
 | 83 | Windows | Nothing requires SE to run there. The call listener stays | no-windows.md | an issue of the guard worker; #2031 and #2362 close | the guard worker has the draft |
 | 84 | RULES.md names Windows in two lines | Only the person changes that file | no-windows.md | the issue of the guard worker names it | - |
 

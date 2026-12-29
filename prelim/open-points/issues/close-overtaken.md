@@ -19,7 +19,7 @@ design_model:
 implementation_model:
 estimate_min: 120
 ---
-# The overtaken issues close, each with its reason
+# First after the big merge: the new SE, the builds that waited, and the overtaken issues close
 
 ## Versions
 
@@ -29,11 +29,32 @@ estimate_min: 120
 
 ## Overview
 
+### First, once, after the merge
+
+**Do nothing here while the pull request that brings `provisional/all` into `main` is open.** It is the first row of "Done without you". When it is merged, this is the first work of the next agent, in this order:
+
+1. **The next session gets the new SE.** Propose the setup script of the environment anew, with the tool `update_environment`: only its line with the date changes. The person allows it in the prompt. A session that runs keeps the old SE.
+2. **Join `main` into `provisional/all` once, and leave that branch where it is.** The cockpit reads "Done without you" from it.
+3. **What the person said on the rows** comes before other work. A no is changed as the row itself says after "if no".
+4. **The finished builds that waited** are joined anew, each tested, and then each result goes to the person: #2760, #2914, #2904, #3028, #2543, then #2559, #2560 and #2717. What to take from each stands below.
+5. **The overtaken issues close,** as the rest of this text says, from a session with the new SE.
+6. **Then the other issues of 29 December,** in this order: the joined state is tested before each merge; SE says the right thing; the running program; the looks; the yes without the flow; the guards that warn; vision and terms; no code for one system. Chapter 8, the walk with the person and the open places of the canvas come after these.
+
+**What to take from the builds that waited:**
+
+- **#2760:** the version that waits. Its text still asks to send it back for a fault on Windows; that is overtaken. It clashes in 15 files.
+- **#2914:** `provisional/2914-repair` (222c08d62), and not the version that was handed in. It clashes in 2 files. #2521 and #2579 go in with it.
+- **#2904:** `provisional/2904-repair` (5b1722eda), 1 file. The test needs a new sample project, for the old one was made with the small process.
+- **#3028:** `work/CK5.9` (c249b007c), 1 file. **#2543:** `work/CK6.2`, no clash; nobody tried it in a real editor.
+- **#2559** and **#2560:** `work/PG2.2` and `work/PG2.3` clash in 9 and 26 files; the second needs the first, and another example, for the forms of the steps are gone. **#2717:** build it anew; the trial `provisional/dev-next` shows how.
+
+### Why the list is so long
+
 **What this is.** 283 issues are open, and 103 of them are done or overtaken. As long as they stand there, you and each agent read past them. Each closes with one sentence that says why.
 
 **What must be true first.**
 
-1. `provisional/all` is in `main`. Then each "not yet in main" below is "in main".
+1. The pull request is merged. Then each "not yet in main" below is "in main".
 2. The SE that is installed is the new one. The old one refuses an agent that closes an issue; that rule is gone on the branch, and nobody goes round it before.
 3. The first group closes before the second, and the second before the third.
 4. #2644 closes only when the requirements and the register stand in single files on that line.
@@ -43,7 +64,7 @@ estimate_min: 120
 
 **What closing sets free.** #2636, #3039, #3040, #2527, #2601, #2717 and #2617 waited for one of these. A worker that starts on them from `main` needs the branch in `main`. #2718 needs new words: only #2643, #2714 and #2717 are left of its forms.
 
-**A word on the others.** About 60 issues stay, though much of them is built. What each lacks, and which branch has its work, is a comment on each of them.
+**A word on the others.** About 60 issues stay, though much of them is built. What each lacks, and which branch has its work, stands on it as a find. For those that take no find the word stands at the end of this text.
 
 ### First group: sure
 
@@ -127,6 +148,32 @@ Proof for all: `main` has no `scripts/` and no `components/`, and no common ance
 - **#1701**, overtaken: An unfilled draft of an overhaul of the old SE, the same text as #1700; an overhaul runs with se retro today and needs no such issue.
 - **#2031**, overtaken: The two faults that are left are of a run on Windows, and nothing requires SE to run there since 29 December.
 - **#2362**, overtaken: It is about the virus scanner of Windows, and nothing requires SE to run there since 29 December.
+
+### A word on issues that stay and take no find
+
+- **#2651:** The finished work stands on a branch and not on `provisional/all`: `provisional/HUB1.6-next`, its text on `provisional/2651-text`. Held until the person says otherwise: the command `se services` stays.
+- **#2512:** Built on `provisional/all`, the branch that goes into `main` next: agents change settings with a reason, and a short list needs the person to become weaker; agents may close issues (ba6f4577f). So nothing is asked of the person here any more. What is left, as ordinary work: GitHub's second door, GraphQL, for the calls that need it. Two texts say the old thing: the plan of the cockpit (CP1) says that only SE closes an issue, and so do C1.b and IF6.b. The last version of this issue clashes with that branch in 8 files. Build what is left anew on the merged state, and do not join the old version.
+- **#2384:** The text of five rules, this one among them, was written and never joined. It is kept under the tag `archive/provisional/2382`. They belong into the rules for the agent, together with #2914.
+- **#2383:** The text of five rules, this one among them, was written and never joined. It is kept under the tag `archive/provisional/2382`. They belong into the rules for the agent, together with #2914.
+- **#2382:** The text of five rules, this one among them, was written and never joined. It is kept under the tag `archive/provisional/2382`. They belong into the rules for the agent, together with #2914.
+- **#2373:** The text of five rules, this one among them, was written and never joined. It is kept under the tag `archive/provisional/2382`. They belong into the rules for the agent, together with #2914.
+- **#2369:** The text of five rules, this one among them, was written and never joined. It is kept under the tag `archive/provisional/2382`. They belong into the rules for the agent, together with #2914.
+- **#2368:** A try exists and was never joined. It is kept under the tag `archive/provisional/2368`. The wish still stands; look first whether the try fits today's SE.
+- **#2359:** A try exists and was never joined. It is kept under the tag `archive/provisional/2359`. The wish still stands; look first whether the try fits today's SE.
+- **#2356:** A try exists and was never joined. It is kept under the tag `archive/provisional/2356`. The wish still stands; look first whether the try fits today's SE.
+- **#2352:** The log has a time for each step. How long each step took is #3014; what is left here is to see whether anything more is wanted.
+- **#2351:** The guard has tests on the real hook. A session with a model never tried it; that is what is left here.
+- **#2329:** The retro names the branches that are left over. It removes none and closes no session. That part of this issue is still open.
+- **#2226:** The old commands are gone. Workers still write the field report by hand; #2905 takes a part of it.
+- **#2216:** The new retro does not say whether the changes of the last one had an effect. That is what is left here.
+- **#2096:** The steps of the process cover much of this since 28 December. Whether that is enough is looked at when a person walks chapters 1 to 3.
+- **#2024:** A try exists and was never joined. It is kept under the tag `archive/provisional/2024`. The wish still stands; look first whether the try fits today's SE.
+- **#1990:** A try exists and was never joined. It is kept under the tag `archive/provisional/1990`. The wish still stands; look first whether the try fits today's SE.
+- **#1833:** A try exists and was never joined. It is kept under the tag `archive/provisional/1833`. The wish still stands; look first whether the try fits today's SE.
+- **#1823:** A try exists and was never joined. It is kept under the tag `archive/provisional/1823`. The wish still stands; look first whether the try fits today's SE.
+- **#1820:** The old landing is gone. Two builds that want the same file are #2815 and #3006; neither is built. This can close when they are taken.
+- **#1808:** The steps of the process cover much of this since 28 December. Whether that is enough is looked at when a person walks chapters 1 to 3.
+- **#1668:** A try exists and was never joined. It is kept under the tag `archive/provisional/1668`. The wish still stands; look first whether the try fits today's SE.
 
 Outcome: each of the 103 issues is closed with its sentence, and each issue that stays says what it lacks.
 

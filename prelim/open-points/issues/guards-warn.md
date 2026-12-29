@@ -44,7 +44,7 @@ estimate_min: 300
 2. The log says which guard warned and what for; the retro says "overrode 0 times" today, whatever happened.
 3. The texts: the rules of the agent, and the requirements F11, F51 and F64. Their new words stand below the old ones as proposed.
 4. SE looks at its own guards also before each push, merge and release, and not only when a session starts. F10.b asks for it, and nothing does it.
-5. An agent that pushes its own branch by hand gets a warning that names `se push` (answer q25). Today it hears nothing.
+5. An agent that pushes by hand gets a warning that names `se push` and goes on, on its own branch and into the main one (F26.e, answer q25). Today the first passes with no word and the second is refused.
 
 **Limits, to know before a yes.** It stops a mistake and no fraud: who writes the records by hand is believed. The first push of a project runs no tests.
 

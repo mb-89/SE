@@ -6,7 +6,7 @@ element: Checks
 serves: [F31.a, F37.c]
 blocked_by: 
 where: ["se/internal/checks/ripple.go", "se/internal/checks/ripple_test.go", "se/internal/state/"]
-refs: ["whole-looks.md: the 85 looks, their places and their readings", "#2996: an agent does the look"]
+refs: ["whole-looks.md: the 84 looks, their places and their readings", "#2996: an agent does the look"]
 corrects:
 inherited:
 guidance: [work agent, Go code]
@@ -43,7 +43,13 @@ estimate_min: 180
 4. It ends when the place changes, or when somebody says that it fits. When the text changes again, the look is an error again.
 5. A push names such looks and goes on. A look that nobody read stays an error. A release stops for both.
 
-**Then the 85 looks go back in.** They were open when `provisional/all` was joined, and the file `whole-looks.md` has each with its reading. 28 fit and close with the words that stand there; 37 are settled by later decisions, which stand below the older texts now: read those places again. 20 are recorded as open.
+**Then the 84 looks go back in.** They were open when `provisional/all` was joined, and the file `whole-looks.md` has each with its place and its reading:
+
+- 28 fit, and close with the words that stand there.
+- 29 are settled, 26 by a word of the person and 3 by our reading: close each with that word.
+- 1 is a place where SE is behind its text, and has work of its own.
+- 19 are open for the person in 7 questions, and are recorded as open.
+- 7 are lines of plans and old designs that an answer overtook: ST1.4, PS3.4, AB3.1, WQ5.5, IN1.5, SP7 and PS3.8. Change these lines; by answer q11 the design follows the requirement.
 
 Outcome: a look stays until somebody took it, also after a join, and a word closes only its own.
 

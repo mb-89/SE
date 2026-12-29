@@ -44,14 +44,18 @@ estimate_min: 240
 8. A no in a terminal keeps no reason. You have to tell the agent why.
 9. SE gives the task for a small review of a late change, and does not see whether somebody did it.
 
-**The order.** 3 first: there a step counts as if you had said yes. Then 1. A changed rating does not open step 5.4 again: a changed requirement brings nothing back that has a yes (answer q18 of 24 December). The next gate names the rating that changed.
+**One more, that SE cannot do yet:**
+
+10. A yes in the chat is enough to release a version (F15.e, answer q21). `se release` takes a yes only in your own terminal today.
+
+**The order.** 10 and 3 first: in 10 your word is not heard, and in 3 a step counts as if you had said yes. Then 1. A changed rating does not open step 5.4 again: a changed requirement brings nothing back that has a yes (answer q18 of 24 December). The next gate names the rating that changed.
 
 Outcome: each case is repaired with a test, or a sentence in the help says that it stays and why.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes |  | SE finds each yes again. |
-| O2 | Which checks show it is done? | yes |  | F61.d: for each of the nine a test that is red today, or the sentence that says why it stays. F64.c: a step that an older SE ended without asking is named at the gate. Q9.b: the reason of a no stands in the record. |
+| O2 | Which checks show it is done? | yes |  | F61.d: for each of the ten a test that is red today, or the sentence that says why it stays. F64.c: a step that an older SE ended without asking is named at the gate. Q9.b: the reason of a no stands in the record. |
 | O3 | Do the run flags follow the criteria? | yes |  | The design needs nothing from the person while it runs. Nor does the implementation. Not trivial: each case is its own. |
 
 Bottom line: a yes that you gave is never asked for twice, and one that you did not give never counts.
