@@ -35,10 +35,11 @@ Together about 1,200 lines of code and 700 of tests. `go.mod` loses what only th
 ## The order
 
 1. The requirement and the register say it (`provisional/no-windows-texts`).
-2. The doors in `se/internal/io`, one package at a time: `watch`, `programs`, `files`, `osdoor`, then the small ones. Each keeps its contract tests; only cases for Windows go.
-3. The install, then the three programs.
-4. The guard, by itself, with its test first.
-5. A check that keeps it so: no file with the ending or the build line of a system, and no question for the system, in `se/`. It names the few places that need one, if any is left.
+2. The call listener starts by its own start file, shown on a Windows machine with no SE. **Until that is shown, nobody removes a part of SE for Windows.**
+3. The doors in `se/internal/io`, one package at a time: `watch`, `programs`, `files`, `osdoor`, then the small ones. Each keeps its contract tests; only cases for Windows go.
+4. The install, then the three programs.
+5. The guard, by itself, with its test first.
+6. A check that keeps it so: no file with the ending or the build line of a system, and no question for the system, in `se/`. It names the few places that need one, if any is left.
 
 Each step is a commit that is green by itself.
 
@@ -50,7 +51,7 @@ Each step is a commit that is green by itself.
 - `release/tested-on` and the warning on a system that nobody tested stay: they are what somebody on another system sees. The comment on the numbers of Windows goes.
 - The finding `system.untested` needs the name of the system, so that one question stays.
 
-## Open, for the person
+## Held
 
-1. **macOS.** `terminal_darwin.go` (13 lines), a folder in `localdoor.go` and brew in `RUNME.cmd` are made for macOS alone. By the words of the decision they go too. Until now the order was: no change for macOS. Proposed: they go with the same item.
-2. **How the call listener starts.** Story 15 and the hints of the tool itself say `se tool call-listener start`. That needs SE on Windows, and from this item on there is none. Then the built program is started directly, with the same words behind it. Proposed: this item changes the hints, the README of the tool and Story 15 so, before `tools/launch.go` loses Windows.
+1. **What is made for macOS alone goes too:** `terminal_darwin.go` (13 lines), a folder in `localdoor.go` and brew in `RUNME.cmd`. The reason: the decision says no code for one system, except in side tools, and names no system that is spared.
+2. **The call listener starts without SE.** It starts on a Windows machine by a start file in its own folder, with no SE installed. How that file works is design work of this item. The hints of the tool, its README and Story 15 now say `se tool call-listener start`, and they change with it.
