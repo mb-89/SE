@@ -38,7 +38,7 @@ package model
 			"2. Run the gate's review rounds on the own work, and fix each finding.",
 			"3. Prune: remove what no consumer needs, and each repeated fact. No drafts stay.",
 			"4. Check the handover: a fresh agent can go on from the written outputs alone. Nothing lives only in the context.",
-			"5. List each Passes-when item with a link to its evidence.",
+			"5. List each Passes-when item with a link to its evidence. Of what the person decided or blessed in a step the evidence is: with the flow its issue; without it the commit of that step, which SE makes only after they typed yes in a terminal of their own. A step that is left out by its rule, and one that says none where it would ask them, ends without their yes: say so there, and claim none." + [if with.chapter == 7 {" For the packages of 7.1 and 7.3 there is no such commit: SE does not see their yes without the flow, so say which of them had it, and which not."}, ""][0],
 			"Then the gate starts outside reviewers, each with a fresh context.",
 		]
 		outputs: [
@@ -66,11 +66,21 @@ package model
 		sections: [
 			{name: "Passes when", says: (#Asked & {chapter: with.chapter, lead: "each item with a link to its evidence", none: "each item of the chapter's list, with a link to its evidence"}).says},
 		]
-		lines: [{name: "The chapter's outputs, cleaned", says: "what you pruned in them, or that nothing had to go"}]
+		lines: [
+			{name: "The chapter's outputs, cleaned", says: "what you pruned in them, or that nothing had to go"},
+			if with.chapter == 7 {name: "Test command", says: "none; only where the backlog has a package, the one command that runs every test but those of such packages", none: true},
+			if with.chapter == 7 {name: "Left out", says: "each test that this command leaves out, with the number of its package in the backlog; or none", none: true},
+		]
 		open: [
 			"what the chapter's level of the trace is, above all in chapters 1 and 2, which have no requirements yet. Until then the end of this step runs SE's checks on every file of the chapter, its links and traces too, and an error stops it",
 			"which words say the state of an old point. Until then any words do, and SE asks again for a point that is neither done nor dropped",
+			if with.chapter == 7 {"what comes after gate 7: chapter 8, the proof that {project} meets its requirements, is not there. Until then the work ends with gate 7, and a named gap is an issue with the flow, and an entry in docs/raid.md without it"},
 		]
+		if with.chapter == 7 { // the tests of the plan, which chapter 6 saw red
+			tests:   "pass"
+			command: "ch6/package-verification/"
+			but: {prefix: "W", of: "ch6/work-packages/", later: "ch6/work-plan/#Backlog", command: "ch7/gate-prep/", names: "Left out"}
+		}
 	}]
 }
 
@@ -127,7 +137,7 @@ uses: {
 	"6.9":    #GatePrep & {with: chapter: 6, inputs: ["6.0", "6.1", "6.2", "6.3", "6.4", "6.5", "6.6", "6.7", "6.8"]}
 	"gate-6": #Gate & {with: chapter: 6, inputs: ["6.9"]}
 	"prose-7": #ProseReview & {with: {chapter: 7, reads: ["7.2", "7.3"]}}
-	"7.5":    #GatePrep & {with: chapter: 7, inputs: ["7.0", "7.1", "7.2", "7.3", "7.4", "prose-7"]}
+	"7.5":    #GatePrep & {with: chapter: 7, inputs: ["7.0", "7.1", "7.2", "7.3", "7.4", "prose-7", "6.7", "6.8"]}
 	"gate-7": #Gate & {with: chapter: 7, inputs: ["7.5"]}
 
 	// Each chapter starts from the gate before it: nothing in it ends before that gate has passed.

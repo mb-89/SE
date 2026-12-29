@@ -71,12 +71,20 @@ func Missing(holds []msg.Hold, f sio.Files) ([]string, error) {
 			case !ok:
 				out = append(out, fmt.Sprintf("%s has no heading %q: %s", h.In, s.Name, s.Says))
 			case s.None && isNone(besideLines(body, h.Lines)):
+				if several, err := severalOf(holds, s.NoneIf, f); err != nil {
+					return nil, err
+				} else if several != "" {
+					out = append(out, fmt.Sprintf("%s says none below %q, and %s: %s", h.In, s.Name, several, s.Says))
+				}
 			case s.Short && !tells(body), !s.Short && !says(body), squeeze(body) == squeeze(s.Says):
 				out = append(out, fmt.Sprintf("%s says nothing below %q: %s", h.In, s.Name, s.Says))
 			case twice && len(words(body)) > shortSay:
 				out = append(out, fmt.Sprintf("%s says the same below %q as below %q: %s", h.In, s.Name, first, s.Says))
 			default:
 				seen[squeeze(body)] = s.Name
+				if lack := notFresh(h.In, s, body); lack != "" {
+					out = append(out, lack)
+				}
 			}
 		}
 		for _, l := range h.Lines {
@@ -257,6 +265,13 @@ func Strange(holds []msg.Hold, f sio.Files) ([]string, error) {
 				return nil, err
 			}
 			has := itemIDs(from, n.Prefix)
+			if n.Files { // a list beside the files names some of them
+				at, err := fileNames(f, n.From, n.Prefix)
+				if err != nil {
+					return nil, err
+				}
+				has = inOrder(at, n.Prefix)
+			}
 			if len(has) == 0 {
 				continue
 			}
@@ -324,12 +339,23 @@ func backlog(f sio.Files, p, prefix string) (map[string]bool, error) {
 	return out, nil
 }
 
-// orNone gives what a part says, with the word none where that is an answer.
-func orNone(l msg.Named) string {
-	if l.None && !strings.Contains(l.Says, "none") {
-		return l.Says + "; or none"
+// orNone gives what a part says, with the word none where that is an answer, and when it is one.
+func orNone(l msg.Named) string { return l.Says + noneSays(l) }
+
+// noneSays is what orNone adds to the words of the part.
+func noneSays(l msg.Named) string {
+	switch r := l.NoneIf; {
+	case !l.None || r == nil && strings.Contains(l.Says, "none"):
+		return ""
+	case r == nil:
+		return "; or none"
+	case r.Per != "":
+		return fmt.Sprintf("; or none, when no two %s<number> of %s have the same %q", r.Prefix, r.From, r.Per)
+	case r.One:
+		return fmt.Sprintf("; or none, when %s has no %s<number>", r.From, r.Prefix)
+	default:
+		return fmt.Sprintf("; or none, when %s has fewer than two %s<number>", r.From, r.Prefix)
 	}
-	return l.Says
 }
 
 // Asks gives what a hold asks for, in words, for the person or the agent who writes the output.
@@ -339,7 +365,7 @@ func Asks(h msg.Hold) string { return strings.Join(AsksEach(h), "; ") }
 func AsksEach(h msg.Hold) []string {
 	var parts []string
 	for _, s := range h.Sections {
-		parts = append(parts, fmt.Sprintf(`a heading %q: %s`, s.Name, orNone(s)))
+		parts = append(parts, fmt.Sprintf(`a heading %q: %s%s`, s.Name, s.Says+freshSays(s), noneSays(s)))
 	}
 	if h.Files != nil {
 		parts = append(parts, asksFiles(h))
@@ -449,12 +475,17 @@ func noRule(h msg.Hold) string {
 // leftOut says whether the output is left out by a rule of the hold: a paragraph "Skipped: ..." has the words of the rule and
 // more, which say why it holds here.
 func leftOut(h msg.Hold, text string) bool {
+	return byRule(h.Skip, skipPara(text))
+}
+
+// skipPara gives the paragraph after the first "Skipped:" of the text, "" for none.
+func skipPara(text string) string {
 	at := beganSkip.FindStringIndex(text)
 	if at == nil {
-		return false
+		return ""
 	}
 	para, _, _ := strings.Cut(strings.TrimSpace(text[at[1]:]), "\n\n")
-	return byRule(h.Skip, para)
+	return para
 }
 
 // itemFaults gives the faults of the items a hold defines, without those of the backlog in later.
@@ -504,7 +535,7 @@ func faultsOf(h msg.Hold, id, body string) (out []string) {
 		case labelAt(body, l.Name) < 0:
 			out = append(out, fmt.Sprintf(`%s of %s has no "%s: ...": %s`, id, h.In, l.Name, l.Says))
 		case l.None && isNone(value):
-		case l.Short && !tells(value), !l.Short && !says(value):
+		case l.Two && len(words(value)) < 2, !l.Two && l.Short && !tells(value), !l.Two && !l.Short && !says(value):
 			out = append(out, fmt.Sprintf(`%s of %s: "%s:" says too little; write %s`, id, h.In, l.Name, l.Says))
 		case !oneOf(l, value):
 			out = append(out, fmt.Sprintf(`%s of %s: "%s:" has none of %s: %s`, id, h.In, l.Name, strings.Join(l.OneOf, ", "), l.Says))
@@ -531,9 +562,9 @@ func faultsOf(h msg.Hold, id, body string) (out []string) {
 }
 
 // SavedFaults gives what the items of the output of h lack, in the words of the end of the step, by the file that defines the item. It
-// reads the output as the step does: all of it, where the first definition of an item counts and any later line with its ID is a
-// mention. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for it, and an output
-// that is left out, have none. A line counts from the start of the part of the file that is the output.
+// reads the output as the step does: all of it, where an item stands at the line that has its labels (definedAt) and any other
+// line with its ID is a mention. It says nothing of what the output as a whole lacks: the work goes on there. A hold that does not ask for it,
+// and an output that is left out, have none. A line counts from the start of the part of the file that is the output.
 func SavedFaults(holds []msg.Hold, h msg.Hold, f sio.Files) (map[string][]Lack, error) {
 	if h.Items == nil || !h.Items.Saved {
 		return nil, nil
@@ -542,33 +573,28 @@ func SavedFaults(holds []msg.Hold, h msg.Hold, f sio.Files) (map[string][]Lack, 
 	if err != nil {
 		return nil, err
 	}
-	text := joined(parts)
+	starts := make([]int, len(parts)) // the line of the output on which each file begins
+	for i := 1; i < len(parts); i++ {
+		starts[i] = starts[i-1] + strings.Count(parts[i-1].text, "\n") + 2 // and fileEnd
+	}
+	text, from := itemText(h, joined(parts))
 	if leftOut(h, text) {
 		return nil, nil
 	}
 	out := map[string][]Lack{}
 	for _, l := range eachFault(holds, h, text, nil) {
-		at := slices.IndexFunc(parts, func(p part) bool { return slices.Contains(itemIDs(p.text, h.Items.Prefix), l.ID) })
-		if at < 0 {
-			continue // no file defines it alone: the end of the step still says it
+		stands := from[strings.Count(text[:definedAt(holds, h, text, l.ID).text], "\n")]
+		at := len(parts) - 1
+		for at > 0 && starts[at] > stands {
+			at--
 		}
 		l.Line = 1 // a file that is one item
 		if !parts[at].item {
-			l.Line = lineOf(parts[at].text, h.Items.Prefix, l.ID)
+			l.Line += stands - starts[at]
 		}
 		out[parts[at].path] = append(out[parts[at].path], l)
 	}
 	return out, nil
-}
-
-// lineOf gives the line on which the item id begins, from 1; 0 for none.
-func lineOf(text, prefix, id string) int {
-	for _, m := range itemStart(prefix).FindAllStringSubmatchIndex(text, -1) {
-		if n, _ := strconv.Atoi(text[m[2]:m[3]]); prefix+strconv.Itoa(n) == id {
-			return 1 + strings.Count(text[:m[2]], "\n")
-		}
-	}
-	return 0
 }
 
 // resultOpen is the result of a check that only the person can do.
@@ -596,6 +622,7 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 		if err != nil {
 			continue
 		}
+		text, _ = itemText(h, text)
 		for _, id := range openIn(holds, h, text) {
 			out = append(out, id+" of "+h.In)
 		}
@@ -606,28 +633,51 @@ func Open(holds []msg.Hold, f sio.Files) []string {
 // TestCommand gives what the project's tests must do at the end of the step ("fail" or "pass"), and the command that
 // the hold's file names; "" for a step that runs no test.
 func TestCommand(holds []msg.Hold, f sio.Files) (want, command string, err error) {
+	want, command, _, err = testCommand(holds, f)
+	return want, command, err
+}
+
+// CommandFile gives the file that names the test command that counts now; "" for a step that runs no test.
+func CommandFile(holds []msg.Hold, f sio.Files) string {
+	_, _, file, _ := testCommand(holds, f)
+	return file
+}
+
+func testCommand(holds []msg.Hold, f sio.Files) (want, command, file string, err error) {
 	for _, h := range holds {
 		if h.Tests == "" {
 			continue
 		}
 		if none, err := NothingDue(holds, h, f); err != nil || none {
-			return "", "", err
+			return "", "", "", err
+		}
+		if h.But != nil {
+			away, all, err := putOff(h.But, f)
+			if err != nil || all {
+				return "", "", "", err
+			}
+			if other, err := otherCommand(h, away, f); other != "" || err != nil {
+				return h.Tests, other, h.But.Command, err
+			}
 		}
 		text, err := textOf(f, h.Command)
 		if err != nil {
-			return "", "", err
+			return "", "", h.Command, err
 		}
-		return h.Tests, commandIn(line(text, "Test command")), nil
+		return h.Tests, commandIn(line(text, "Test command")), h.Command, nil
 	}
-	return "", "", nil
+	return "", "", "", nil
 }
 
 // endOfSentence is the full stop after a word. One after a space, a slash or a dot belongs to the command: it names a folder.
 var endOfSentence = regexp.MustCompile("([^\\s./])\\.$")
 
 // commandIn gives the command of a line's value: what stands between the first two backquotes, else the whole value with no
-// marks around it and no full stop.
+// marks around it and no full stop; "" for none.
 func commandIn(v string) string {
+	if isNone(v) {
+		return ""
+	}
 	if _, after, ok := strings.Cut(v, "`"); ok {
 		if in, _, ok := strings.Cut(after, "`"); ok && strings.TrimSpace(in) != "" {
 			return strings.TrimSpace(in)
@@ -915,12 +965,44 @@ func idsIn(holds []msg.Hold, h msg.Hold, text string) []string {
 
 // itemIn gives the text of the item id of the hold h in the text of its output. An item of another hold ends it too.
 func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
-	others := beside(holds, h)
-	if len(others) == 0 {
-		return item(text, h.Items.Prefix, id)
+	return definedAt(holds, h, text, id).body
+}
+
+// stand is where an item stands in the text of its output: the place behind its id, and its text.
+type stand struct {
+	text int
+	body string
+}
+
+// definedAt finds the item id of the hold h among the lines that begin with its ID: the one with the most of its labels, the first of these. An
+// output can name its items before it says what they are, as an allocation above the elements does. With no label anywhere the first counts.
+func definedAt(holds []msg.Hold, h msg.Hold, text, id string) (out stand) {
+	most := -1
+	for _, s := range standsOf(holds, h, text, id) {
+		n := 0
+		for _, l := range h.Items.Labels {
+			if labelAt(s.body, l.Name) >= 0 {
+				n++
+			}
+		}
+		if h.Items.Results && labelAt(s.body, "Result") >= 0 {
+			n++
+		}
+		if n > most {
+			out, most = s, n
+		}
 	}
-	all := begins(text, append(others, h.Items.Prefix))
-	if !h.IfAny || !answers(h) { // the items of h begin as in any output
+	return out
+}
+
+// standsOf gives each place where a line begins with the ID of the item, in their order.
+func standsOf(holds []msg.Hold, h msg.Hold, text, id string) (out []stand) {
+	others := beside(holds, h)
+	var all []begun
+	if len(others) > 0 {
+		all = begins(text, append(others, h.Items.Prefix))
+	}
+	if len(others) == 0 || !h.IfAny || !answers(h) { // the items of h begin as in any output
 		for _, m := range itemStart(h.Items.Prefix).FindAllStringSubmatchIndex(text, -1) {
 			n, _ := strconv.Atoi(text[m[2]:m[3]])
 			all = append(all, begun{h.Items.Prefix, h.Items.Prefix + strconv.Itoa(n), m[0], m[3]})
@@ -936,9 +1018,9 @@ func itemIn(holds []msg.Hold, h msg.Hold, text, id string) string {
 		if i+1 < len(all) {
 			end = max(b.text, all[i+1].line)
 		}
-		return toHeading(text[b.text:end])
+		out = append(out, stand{b.text, toHeading(text[b.text:end])})
 	}
-	return ""
+	return out
 }
 
 // facetBefore ends with the mark of a facet at the start of a line: "d. ".
@@ -959,7 +1041,7 @@ func labelAt(text, name string) int {
 	return -1
 }
 
-// label gives the text after the label "<name>:" up to the next label.
+// label gives the text after the label "<name>:" up to the next label, without the marks that begin the line of that one.
 func label(text, name string, all []msg.Named) string {
 	at := labelAt(text, name)
 	if at < 0 {
@@ -972,7 +1054,10 @@ func label(text, name string, all []msg.Named) string {
 			end = min(end, i)
 		}
 	}
-	return rest[:end]
+	if end < len(rest) {
+		return rest[:end-len(marksBefore.FindString(rest[:end]))]
+	}
+	return rest
 }
 
 // Needs gives the places where a process keeps the requirements of its project, a file or a folder with "/": what its tests
@@ -1042,15 +1127,17 @@ func NoExample(h msg.Hold, text string) []Lack {
 		return nil
 	}
 	var out []Lack
+	text, from := itemText(h, text)
 	for _, l := range h.Items.Labels {
 		if !l.Example {
 			continue
 		}
 		for _, id := range itemIDs(text, h.Items.Prefix) {
-			if concrete.MatchString(anID.ReplaceAllString(label(item(text, h.Items.Prefix, id), l.Name, h.Items.Labels), "$1")) {
+			at := definedAt([]msg.Hold{h}, h, text, id)
+			if concrete.MatchString(anID.ReplaceAllString(label(at.body, l.Name, h.Items.Labels), "$1")) {
 				continue
 			}
-			out = append(out, Lack{ID: id, Line: lineOf(text, h.Items.Prefix, id)})
+			out = append(out, Lack{ID: id, Line: 1 + from[strings.Count(text[:at.text], "\n")]})
 		}
 	}
 	return out
@@ -1093,6 +1180,65 @@ func FilesBelow(f sio.Files, p string) []string {
 // shortSay is how many words a true answer may have that stands below two headings, such as "Nothing changed, there is one part." A longer one is a
 // copied block, which shows that nobody answered the second heading.
 const shortSay = 12
+
+// paragraph gives the text after "<name>:" up to the next empty line, so that a list below the name counts too; "" for no name.
+func paragraph(text, name string) string {
+	at := regexp.MustCompile(`(?im)^[\s>#*-]*` + regexp.QuoteMeta(name) + `\**\s*:`).FindStringIndex(text)
+	if name == "" || at == nil {
+		return ""
+	}
+	out, _, _ := strings.Cut(strings.TrimLeft(text[at[1]:], " \t\n"), "\n\n")
+	return out
+}
+
+// groupEnds is where the value of a label ends, when nobody knows the labels after it.
+var groupEnds = regexp.MustCompile(`[.;|\n]|\s\**[A-Z][\pL -]*\**:`)
+
+// groupOf gives what the value of a label groups by: its number or ID when it begins with one, "C1 Light" as "C1", else its words.
+func groupOf(value string) string {
+	if at := groupEnds.FindStringIndex(value); at != nil {
+		value = value[:at[0]]
+	}
+	parts := strings.Fields(strings.ToLower(strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return r
+		}
+		return ' '
+	}, value)))
+	if len(parts) > 0 && strings.IndexFunc(parts[0], unicode.IsDigit) >= 0 {
+		return parts[0]
+	}
+	return strings.Join(parts, " ")
+}
+
+// severalOf names the items of r where the project has so many of them that none is no answer: two or more, two or more with the same value of the
+// label r.Per, or one; "" for less, and for no r.
+func severalOf(holds []msg.Hold, r *msg.HoldRef, f sio.Files) (string, error) {
+	if r == nil {
+		return "", nil
+	}
+	text, err := textOf(f, r.From)
+	ids := itemIDs(text, r.Prefix)
+	if err != nil {
+		return "", err
+	}
+	if r.Per != "" {
+		h := msg.Hold{In: r.From, Items: &msg.HoldItems{Prefix: r.Prefix, Labels: []msg.Named{{Name: r.Per}}}}
+		text = fromRows(text, h.Items.Labels)
+		in := map[string][]string{} // the value of the label -> its items
+		for _, id := range ids {
+			v := groupOf(label(itemIn(holds, h, text, id), r.Per, nil))
+			if in[v] = append(in[v], id); v != "" && len(in[v]) == 2 {
+				return r.From + " has " + strings.Join(in[v], " and ") + " with the same " + strconv.Quote(r.Per), nil
+			}
+		}
+		return "", nil
+	}
+	if len(ids) == 0 || len(ids) == 1 && !r.One {
+		return "", nil
+	}
+	return r.From + " has " + strings.Join(ids, ", "), nil
+}
 
 // besideLines gives the text below a heading without the lines that the hold asks for by name: each can stand below any heading.
 func besideLines(body string, lines []msg.Named) string {
@@ -1223,8 +1369,9 @@ func tableFaults(h msg.Hold, body string) []string {
 		first = append(first, r[0])
 		marked = marked || strings.Join(r[1:], "") != ""
 	}
+	never := " " + squeeze(paragraph(body, h.Table.Settled)) + " " // the rows that never apply may be left out
 	for _, n := range h.Table.Rows {
-		if !begins(first, n) {
+		if !begins(first, n) && !strings.Contains(never, " "+squeeze(n)+" ") {
 			noRow = append(noRow, n)
 		}
 	}

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -23,6 +24,7 @@ type page struct {
 	is      string      // what it is
 	changes []string    // what changes for the person
 	unmet   []string    // what the chapter has to show and does not, with the words of the reviewers
+	alone   []string    // the parts that somebody with a fresh context had to do and nobody did, with the reason of the agent
 	decide  string      // what they decide
 	open    string      // what stays open, in one sentence
 	outcome string      // what is true after the yes
@@ -88,6 +90,19 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		p.changes = append(p.changes, l)
 	}
 	p.changes = append(p.changes, fixesSay(said))
+	left, err := leftOf(x, s)
+	if err != nil {
+		return page{}, err
+	}
+	p.changes = append(p.changes, left...)
+	if p.alone, err = aloneIn(x, s); err != nil {
+		return page{}, err
+	}
+	if l, err := testsLeftOut(x, s); err != nil {
+		return page{}, err
+	} else if l != "" {
+		p.changes = append(p.changes, l)
+	}
 	p.fixes = said.Fixes
 	p.decide = "Is this right? Your yes passes " + name
 	if len(said.Fixes) > 0 {
@@ -103,6 +118,9 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 	if n := len(p.unmet); n > 0 {
 		p.bottom = "Not met: " + strconv.Itoa(n) + " of the " + strconv.Itoa(len(asked)) + " things that " + name + " has to show. " + p.bottom
 	}
+	if n := len(p.alone); n > 0 {
+		p.bottom = "Nobody with a fresh context looked at " + count(n, "part") + " of " + name + ". " + p.bottom
+	}
 	for _, q := range points {
 		p.choices = append(p.choices, [3]string{"impact " + q.Impact + ", difficulty " + q.Difficulty + ", " + q.ID + ": " + cut(q.Point, lineMost) + " To " + placeName(q), "settle it before this gate",
 			cmp.Or(q.Fix, "it does not stop the pass")})
@@ -111,6 +129,87 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		p.asks = append(p.asks, [4]string{backlogAsk + it.says(), it.stands(), "`keep it backlogged` or `work on it`", "keep it backlogged"})
 	}
 	return p.scrubbed(x)
+}
+
+// leftOf names where the steps of the chapter ended with no question to the person, though they would have decided something in them: a step that
+// was left out by its rule, and a line that says none. Whether that is right is for them to see. With the flow tool the issue of the step waited
+// for them, so there is nothing to name.
+func leftOf(x sio.IO, gate state.Step) (out []string, err error) {
+	remotes, err := x.VCS.Remotes()
+	if err != nil || wstate.NoIssue(x.Files, remotes) == "" {
+		return nil, err
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range state.ChapterSteps(model, gate) {
+		left, err := wstate.Unasked(s.Holds, x.Files)
+		if err != nil {
+			return nil, err
+		}
+		for _, l := range left {
+			asks := strings.TrimSuffix(strings.Join(l.Asks, "; "), "?") + "?"
+			if l.Line != "" {
+				out = append(out, s.Label()+" says \""+l.Line+": none\", so nobody asks you there. Else you would decide: "+asks)
+				continue
+			}
+			why, err := learn.Scrubbed(x, l.Why)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, s.Label()+" is left out. In it you would decide: "+asks+" The reason of the agent: "+forPerson(why))
+		}
+	}
+	return out, nil
+}
+
+// aloneIn names the parts of the chapter that somebody with a fresh context had to do and nobody did, with the reason of the agent. The end of the
+// step took that reason, so the person hears it here.
+func aloneIn(x sio.IO, gate state.Step) (out []string, err error) {
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, err
+	}
+	for _, s := range state.ChapterSteps(model, gate) {
+		parts, whys, err := wstate.NotFresh(s.Holds, x.Files)
+		if err != nil {
+			return nil, err
+		}
+		for i, part := range parts {
+			why, err := learn.Scrubbed(x, whys[i])
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, s.Label()+", "+strconv.Quote(part)+". The reason of the agent: "+forPerson(why))
+		}
+	}
+	return out, nil
+}
+
+// testsLeftOut says which tests of the plan did not run at the end of the chapter, and with which command the others did: SE cannot judge a command,
+// so the person sees it. "" where all ran.
+func testsLeftOut(x sio.IO, gate state.Step) (string, error) {
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return "", err
+	}
+	for _, s := range model {
+		if !slices.Contains(gate.Inputs, s.ID) { // the preparation runs them
+			continue
+		}
+		command, left, all, err := wstate.LeftOut(s.Holds, x.Files)
+		switch {
+		case err != nil:
+			return "", err
+		case all:
+			return "No test of the plan ran, for every package is in the backlog.", nil
+		case command != "":
+			said, err := learn.Scrubbed(x, "Not all tests of the plan ran. The command was `"+command+"`, and it left out: "+strings.TrimRight(left, ". ")+".")
+			return said, err
+		}
+	}
+	return "", nil
 }
 
 // scrubbed gives the page with each text that the report does not hold clean too: the backlog has texts of the project.
@@ -278,6 +377,9 @@ func (p page) opening() string {
 	out := ""
 	if len(p.unmet) > 0 { // before all else: a yes over a thing that they were not told is what the gate is there to stop
 		out = "**Not met.** " + upper(chapterThings(len(p.unmet))) + ", and got no clear yes from the reviewers:\n\n- " + strings.Join(p.unmet, "\n- ") + "\n\n"
+	}
+	if len(p.alone) > 0 {
+		out += "**Not met.** The process wants somebody with a fresh context here, and the agent that wrote the chapter did it alone:\n\n- " + strings.Join(p.alone, "\n- ") + "\n\n"
 	}
 	out += "**What it is.** " + p.is + "\n\n**What changes for you.**\n\n- " + strings.Join(p.changes, "\n- ") + "\n\n**What you decide.** " + p.decide +
 		"\n\n**What stays open.** " + p.open

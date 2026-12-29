@@ -29,7 +29,10 @@ const Version = releases.This
 // docs/decisions/), and only them. Any other changed file stays, and the answer names it. It adds the `SE-Step:`,
 // `SE-Version:` and `SE-Inputs:` trailers (the hash of the step's inputs, C42). Only E2 commits, on the work branch. A
 // step commits and never pushes, a gate step neither: the gate's bless pushes (DEC-U82, VC2.3).
-func CommitStep(x sio.IO, stepID string) cli.Answer {
+//
+// It calls each of ask once it takes the output and its tests, before anything is written: what the person decides in the step is for an
+// output that ends it. An answer of ask ends the step here, with nothing committed; nil goes on.
+func CommitStep(x sio.IO, stepID string, ask ...func() *cli.Answer) cli.Answer {
 	model, step, refused := stepFor(x, stepID, "se "+stepID)
 	if refused != nil {
 		return *refused
@@ -63,11 +66,13 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 		switch {
 		case err != nil:
 			return cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		case held && workStep(step).Judged(): // no other command ends a gate, so this end takes the report that Git has already
 		case held:
 			return cli.Refuse(errid.StateStepHeld, "nothing to commit: the output of step "+step.ID+" is committed already",
 				`if it holds: se step done `+step.ID+` --reason "<why>"`)
+		default:
+			return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 		}
-		return cli.Refuse(errid.StateStepEmpty, "step "+step.ID+" has no output; nothing committed", "write the step's output in "+Places(step))
 	}
 	if a := says(x, step); a != nil {
 		return *a
@@ -81,6 +86,11 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	ran, unseen, a := runTests(x, step, false)
 	if a != nil {
 		return *a
+	}
+	for _, q := range ask {
+		if a := q(); a != nil {
+			return *a
+		}
 	}
 	page, err := list(x, model, step, left)
 	if err != nil {
@@ -108,10 +118,6 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 	}
 	done := cli.Result(strings.Join(append([]string{fmt.Sprintf("committed %.6s: step %s (%s)", id, step.ID, n) + notMine(model, left)}, after(x)...), "\n"))
 	done = warnUnseen(done, unseen)
-	if ps, of, beside := amongOthers(model, step, left); len(ps) > 0 {
-		done = done.Warn(strings.Join(ps, ", ")+" is in the place of step "+of+": this step does not commit it, and step "+of+" counts as changed",
-			"a test of a package stands beside its code, in "+beside+": move it there, then se "+step.ID+" again; a test of step "+of+" changes only by a change request")
-	}
 	if strange, err := wstate.Strange(step.Holds, x.Files); err == nil && len(strange) > 0 {
 		done = done.Warn("names that nothing has: "+strings.Join(strange, "; "), "write the name that you mean, or add the item to the step that defines it; then se "+step.ID+" again")
 	}
@@ -123,22 +129,6 @@ func CommitStep(x sio.IO, stepID string) cli.Answer {
 			"tell the person what to do there, as its Seen says; then write the result that they give and run se "+step.ID+" again")
 	}
 	return done
-}
-
-// amongOthers gives the files of left that lie among the tests of an earlier step, which must fail there, at the end of a step that goes package by
-// package and whose own tests must pass; of is that step, and beside the place of the code.
-func amongOthers(model []Step, step Step, left []string) (ps []string, of, beside string) {
-	i := slices.IndexFunc(step.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
-	if i < 0 || !wstate.OneByOne(step.Holds) {
-		return nil, "", ""
-	}
-	for _, p := range left {
-		s, ok := Owner(model, p)
-		if ok && slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "fail" && wstate.OwnerOf([]string{h.In}, p) != "" }) {
-			ps, of = append(ps, p), s.ID
-		}
-	}
-	return ps, of, step.Holds[i].In
 }
 
 // notMine names the changed files that a checkpoint left, with what commits them: their own step, or git.
@@ -193,6 +183,47 @@ const NoTestSeen = "no test seen"
 // testLines is how many lines of a test run's output an answer shows.
 const testLines = 12
 
+// codeOfNone refuses the end of a step at which no test runs because no item so far has code, when code changed all the same: it would go in with no
+// test asked for it.
+func codeOfNone(x sio.IO, step Step) *cli.Answer {
+	_, headings, every, ok, err := wstate.NoCode(step.Holds, x.Files)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the output of step "+step.ID+" ("+err.Error()+")", "run se "+step.ID+" again")
+		return &a
+	}
+	if !ok || !every {
+		return nil
+	}
+	code, err := CodeChanged(x, step)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se "+step.ID)
+		return &a
+	}
+	if len(code) == 0 {
+		return nil
+	}
+	of := strings.ToLower(strings.Join(headings, " and its "))
+	a := cli.Refuse(errid.StateStepTests, "step "+step.ID+" is not done; nothing committed: "+strings.Join(code, ", ")+" is there, and each package built so far says none for its "+of,
+		"take out what was only tried, or say on the card of the package what it has, and then its tests run; then se "+step.ID)
+	return &a
+}
+
+// CodeChanged gives the files of code of the step that changed since its last end and are there: all that it owns but its own texts and other pages.
+func CodeChanged(x sio.IO, step Step) ([]string, error) {
+	in, _, _, ok, err := wstate.NoCode(step.Holds, x.Files)
+	if err != nil || !ok {
+		return nil, err
+	}
+	st, err := ReadStatus(x)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(st.Changed[step.ID]), func(p string) bool {
+		_, err := x.Files.Read(p)
+		return err != nil || strings.HasPrefix(p, in) || strings.HasSuffix(p, ".md") || p == "LICENSE"
+	}), nil
+}
+
 // unknownCommit refuses the end of a step whose output names a commit that Git does not have here.
 func unknownCommit(x sio.IO, step Step) *cli.Answer {
 	cs, err := wstate.Commits(step.Holds, x.Files)
@@ -222,11 +253,11 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	want, command, err := wstate.TestCommand(step.Holds, x.Files)
 	switch {
 	case want == "" && err == nil:
-		return nil, "", nil
+		return nil, "", codeOfNone(x, step)
 	case err != nil:
 		return refuse("the test command cannot be read ("+err.Error()+")", "check the file that names it")
 	case command == "":
-		return refuse("no test command is written down", `write the line "Test command: ..." in `+commandFile(step))
+		return refuse("no test command is written down", `write the line "Test command: ..." in `+wstate.CommandFile(step.Holds, x.Files))
 	}
 	r, err := x.Programs.Run("sh", []string{"-c", command}, "")
 	if err != nil {
@@ -236,9 +267,9 @@ func runTests(x sio.IO, step Step, held bool) (ran sio.Trailers, unseen string, 
 	tail := " (its last lines: " + strings.ReplaceAll(lastLines(out, testLines), "\n", " | ") + ")" // a refusal is one line
 	switch {
 	case r.Exit == 126 || r.Exit == 127 || brokenShell.MatchString(out):
-		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+commandFile(step))
+		return refuse("the test command itself does not run: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
 	case r.Exit != 0 && wrongCall.MatchString(out) && !someTests.MatchString(out):
-		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+commandFile(step))
+		return refuse("the test command is called wrongly, so no test ran: "+command+tail, "repair the command in "+wstate.CommandFile(step.Holds, x.Files))
 	case noTests.MatchString(out) && !someTests.MatchString(out):
 		return refuse("the test command runs no test: "+command+tail, "make the command find the tests")
 	case want == "pass" && r.Exit != 0:
@@ -285,16 +316,6 @@ var (
 	brokenShell = regexp.MustCompile(`(?m)^\S*\bsh: .*[Ss]yntax error`)
 	brokenTest  = regexp.MustCompile(`SyntaxError|IndentationError|syntax error`)
 )
-
-// commandFile gives the file that names the test command of a step.
-func commandFile(step Step) string {
-	for _, h := range step.Holds {
-		if h.Tests != "" {
-			return h.Command
-		}
-	}
-	return ""
-}
 
 func lastLines(s string, n int) string {
 	ls := strings.Split(s, "\n")
@@ -381,6 +402,74 @@ func changes(g sio.VersionControl) ([]string, error) {
 	}
 	ps, err := read()
 	return slices.DeleteFunc(ps, func(p string) bool { return strings.HasSuffix(p, "/") || wstate.InJunk(p) }), err
+}
+
+// uncommitted gives a file of the output of the step that is in no commit as it is now, "" for none. Of a file that several steps share only the
+// part of this step counts.
+func uncommitted(x sio.IO, s Step) (string, error) {
+	ps, err := changes(x.VCS)
+	if err != nil {
+		return "", err
+	}
+	i := slices.IndexFunc(ps, s.owned)
+	if i < 0 {
+		return "", nil
+	}
+	if !workStep(s).Parted() {
+		return ps[i], nil
+	}
+	there, err := wstate.AtCommit(x.VCS, "HEAD")
+	if err != nil {
+		return "", err
+	}
+	had, err := wstate.OutputHash(workStep(s), there)
+	if err != nil {
+		return "", err
+	}
+	if now, err := wstate.OutputHash(workStep(s), wstate.InGit(x.VCS, x.Files)); err != nil || now == had {
+		return "", err
+	}
+	return ps[i], nil
+}
+
+// inMessage finds a trailer line anywhere in the message of a commit, also behind the blanks that git merge --squash puts before it, or the ">" of SE.
+var inMessage = regexp.MustCompile(`(?m)^[ \t>]*([A-Za-z]+(?:-[A-Za-z]+)*): (.+?)\r?$`)
+
+// CanHaveYes says whether the person can have said yes to an output of the step before: asks says whether a text of it asks them. Two things tell it.
+// Each end of the step in the history: a squash holds the ends of many steps and only its own text, so an end that was of another text counts too. Git
+// takes only the last lines of a message for trailers, and a squash of GitHub has each end below the one before, so the whole message is read.
+// And each commit of the output whose text asks them, for its end can be lost. All that cannot be read counts as well.
+func CanHaveYes(x sio.IO, s Step, asks func(there sio.Files) (bool, error)) bool {
+	log, err := x.VCS.Log("HEAD")
+	if errors.Is(err, sio.ErrNotFound) { // no commit yet
+		return false
+	}
+	return err != nil || slices.ContainsFunc(log, func(c sio.Commit) bool {
+		var all sio.Trailers
+		for _, m := range inMessage.FindAllStringSubmatch(c.Message, -1) {
+			all = append(all, sio.Trailer{Key: m[1], Value: strings.TrimSpace(m[2])})
+		}
+		ends := slices.DeleteFunc(vc.Marks([]sio.Commit{{Trailers: all}, {Trailers: c.Trailers}}), func(e sio.Commit) bool {
+			id := e.Trailers.Get(vc.TrailerStep)
+			return id != s.ID && !slices.Contains(s.RenamedFrom, id)
+		})
+		if len(ends) == 0 && !slices.ContainsFunc(c.Files, s.owned) {
+			return false
+		}
+		there, err := wstate.AtCommit(x.VCS, c.ID)
+		if err != nil {
+			return true
+		}
+		text, err := wstate.OutputHash(workStep(s), there)
+		if err != nil || slices.ContainsFunc(ends, func(e sio.Commit) bool { return e.Trailers.Get(vc.TrailerOutput) != text }) {
+			return true
+		}
+		if wstate.Files(there, s.Owns[0]) == 0 { // the commit took it away
+			return false
+		}
+		asked, err := asks(there)
+		return err != nil || asked
+	})
 }
 
 // trailers are the trailers of a checkpoint of the step s now (C02, C42): the hash of its inputs, and that of its output, by
@@ -499,7 +588,7 @@ const trailerReason = "SE-Reason"
 // StepCmd is `se step done <id> --reason <why>` (C42 error 4): it marks a step done whose trailer a squash or a rebase
 // removed, with an empty checkpoint that carries the trailers and the reason. The step's output must be there, and the
 // tests that the step asks for run again. It gives no word of the person: it takes no gate.
-func StepCmd(x sio.IO, args []string) cli.Answer {
+func StepCmd(x sio.IO, args []string, ask ...func() *cli.Answer) cli.Answer {
 	if len(args) != 4 || args[0] != "done" || args[2] != "--reason" || strings.TrimSpace(args[3]) == "" {
 		return cli.Refuse(errid.CliUsage, "se step takes done <id> --reason <why>", `se step done <id> --reason "<why>"`)
 	}
@@ -522,9 +611,19 @@ func StepCmd(x sio.IO, args []string) cli.Answer {
 		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has no committed output; nothing committed",
 			"write the step's output in "+strings.Join(step.Owns, ", ")+" and commit it with se "+id)
 	}
+	if p, err := uncommitted(x, step); err != nil {
+		return cli.Fail(errid.StateRead, "cannot read the output of step "+id+" ("+err.Error()+")", "run se step done "+id+" again")
+	} else if p != "" {
+		return cli.Refuse(errid.StateStepEmpty, "step "+id+" has an output that is in no commit: "+p+"; nothing committed", "se "+id+" commits it and ends the step")
+	}
 	ran, unseen, a := runTests(x, step, true)
 	if a != nil {
 		return *a
+	}
+	for _, q := range ask {
+		if a := q(); a != nil {
+			return *a
+		}
 	}
 	ts, err := trailers(x, model, step)
 	if err != nil {

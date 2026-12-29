@@ -1,7 +1,10 @@
 package app
 
 import (
+	"errors"
 	"fmt"
+	"io"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -233,11 +236,521 @@ func TestAStepWhereThePersonDecides(t *testing.T) {
 		delete(x.Env, "SE_CHAT")
 		ends(t, x, "yes\n", "5.1", "committed")
 		// Where the question hangs on a line of the output, a line that says none asks nobody.
+		x, write = gates(t, nil, flow)
+		x.Programs = programs.NewFake()
 		write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", lines: [{name: "Changed line", says: "it", none: true}], person: ["Is it the right line?"], person_if: "Changed line"}], `, 1))
 		write("ch5/a/a.md", "the text\n\nChanged line: the second one\n")
 		ends(t, x, "", "5.1", "- Is it the right line?\n\nyes ends the step, and anything else leaves it open: 5.1 waits")
 		write("ch5/a/a.md", "the text\n\nChanged line: none\n")
 		ends(t, x, "", "5.1", "committed")
+	}
+}
+
+// serves: F61.d, Q20
+// The person is asked last, for an output that SE takes: else they would say yes, SE would refuse the step, and their word would be lost. That holds
+// at the first end of a step too, and for its tests. Their yes is for what they read: an output that changes while they answer waits for a new one.
+func TestThePersonIsAskedLast(t *testing.T) {
+	x, write := gates(t, nil, false)
+	p := programs.NewFake()
+	x.Programs = p
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", sections: [{name: "Lights", says: "each light with its price"}], person: ["Which light is it?"]}, {in: "ch5/a/", tests: "pass", command: "ch5/a/"}], `, 1))
+	try := func(want string, asked bool, meanwhile func()) {
+		t.Helper()
+		var out, errs strings.Builder
+		person := &atTheirs{Reader: strings.NewReader("yes\n"), meanwhile: meanwhile}
+		code := Run([]string{"5.1"}, person, &out, &errs, x)
+		if said := out.String() + errs.String(); !strings.Contains(said, want) || person.asked != asked || (code == 0) != (want == "committed") {
+			t.Errorf("%d %q, asked: %v; want %q, asked: %v", code, said, person.asked, want, asked)
+		}
+	}
+	const whole = "## Lights\n\nThe red light costs 3, the blue one 4.\n\nTest command: run-tests\n"
+	write("ch5/a/a.md", "The red light and the blue one.\n")
+	try(`has no heading "Lights"`, false, nil)
+	write("ch5/a/a.md", whole)
+	p.Teach("sh -c run-tests", sio.Result{Exit: 1, Stdout: "1 failed"})
+	try("the tests fail", false, nil)
+	p.Teach("sh -c run-tests", sio.Result{Stdout: "1 passed"})
+	try("changed while you answered", true, func() { write("ch5/a/a.md", whole+"\nThe green light costs 9.\n") })
+	try("committed", true, nil)
+}
+
+// skipping is a hold on 5.1 with a question for the person, and a rule that lets the output go.
+const skipping = `"5.1": #Step & {holds: [{in: "ch5/a/", sections: [{name: "The lights", says: "each light with its price"}], person: ["Which light is it?"], skip: ["one row has more than one option"]}], `
+
+// aSkip leaves the output of 5.1 out by that rule.
+const aSkip = "Skipped: one row has more than one option. Here: the light has only one lamp.\n"
+
+// serves: F61.d, Q20
+// SE asks nothing at a skipped step only while the gate of its chapter waits, which then names the skip to the person, and only where no end of the
+// step went before: else an agent could take back what the person said yes to, with nobody asked.
+func TestASkipTakesNoYesBack(t *testing.T) {
+	agent := func(x sio.IO, on bool) {
+		delete(x.Env, "SE_CHAT")
+		if on {
+			x.Env["SE_CHAT"] = "c1"
+		}
+	}
+	start := func() (sio.IO, func(p, text string)) {
+		x, write := gates(t, nil, false)
+		x.Programs = programs.NewFake()
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, skipping, 1))
+		return x, write
+	}
+	const asks = "the person decides here: Which light is it?"
+	x, write := start() // they said yes, and the gate still waits
+	write("ch5/a/a.md", "## The lights\n\nThe red light costs 3, the blue one 4.\n")
+	ends(t, x, "yes\n", "5.1", "committed")
+	agent(x, true)
+	write("ch5/a/a.md", aSkip)
+	refuses(t, x, "", "5.1", asks)
+	if _, err := x.VCS.Commit("by hand", nil, []string{"ch5/a/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, errs := run(x, "", "step", "done", "5.1", "--reason", "it holds"); code != 2 || !strings.Contains(errs, asks) {
+		t.Errorf("a mark on the skip: %d %q", code, errs)
+	}
+	x, write = start() // the gate has passed: it names nothing any more
+	agent(x, true)
+	write("ch5/a/a.md", aSkip)
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review())
+	agent(x, false)
+	ends(t, x, "yes\n", "gate-5", "gate-5: passed, by Kim Lee")
+	agent(x, true)
+	write("ch5/a/a.md", strings.Replace(aSkip, "only one lamp", "no lamp at all", 1))
+	refuses(t, x, "", "5.1", asks)
+}
+
+// serves: F61.d, Q20
+// The same holds for a line that says "none" where the person is asked by what it says. An end that asked them nothing is no yes, so a repair after it
+// asks nothing either, neither there nor at a skip.
+func TestANoneTakesNoYesBack(t *testing.T) {
+	const asks = "the person decides here: Is it the right line?"
+	const none, other = "the text\n\nChanged line: none\n", "the text\n\nChanged line: the second one\n"
+	start := func(hold string) (sio.IO, func(p, text string)) {
+		x, write := gates(t, nil, false)
+		x.Programs = programs.NewFake()
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, hold, 1))
+		return x, write
+	}
+	const line = `"5.1": #Step & {holds: [{in: "ch5/a/", lines: [{name: "Changed line", says: "it", none: true}], person: ["Is it the right line?"], person_if: "Changed line"}], `
+	x, write := start(line) // nobody was ever asked, and the gate waits
+	x.Env["SE_CHAT"] = "c1"
+	write("ch5/a/a.md", none)
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/a/a.md", "Better: "+none)
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review())
+	delete(x.Env, "SE_CHAT")
+	ends(t, x, "yes\n", "gate-5", "gate-5: passed, by Kim Lee")
+	x.Env["SE_CHAT"] = "c1" // the gate has passed
+	write("ch5/a/a.md", "Later: "+none)
+	refuses(t, x, "", "5.1", asks)
+
+	x, write = start(line) // they said yes to another line, and an end after it does not hide that
+	write("ch5/a/a.md", other)
+	ends(t, x, "yes\n", "5.1", "committed")
+	x.Env["SE_CHAT"] = "c1"
+	write("ch5/a/a.md", none)
+	refuses(t, x, "", "5.1", asks)
+	delete(x.Env, "SE_CHAT")
+	ends(t, x, "yes\n", "5.1", "committed")
+	x.Env["SE_CHAT"] = "c1"
+	write("ch5/a/a.md", "Again: "+none)
+	refuses(t, x, "", "5.1", asks)
+
+	x, write = start(skipping) // a skip that nobody was asked about gets a better reason
+	x.Env["SE_CHAT"] = "c1"
+	write("ch5/a/a.md", aSkip)
+	ends(t, x, "", "5.1", "committed")
+	write("ch5/a/a.md", strings.Replace(aSkip, "only one lamp", "one lamp alone", 1))
+	ends(t, x, "", "5.1", "committed")
+}
+
+// serves: F61.d, Q20
+// A squash holds the ends of several steps, and only its last text. A yes that it can hide asks again; a skip alone in it does not.
+func TestAYesInASquashIsSeen(t *testing.T) {
+	const full = "## The lights\n\nThe red light costs 3, the blue one 4.\n"
+	for name, c := range map[string]struct {
+		texts []string // of 5.1, one after the other, each with its end
+		asks  bool
+	}{"the text they said yes to": {[]string{full}, true}, "a skip after it": {[]string{full, aSkip}, true}, "a skip alone": {[]string{aSkip}, false}} {
+		t.Run(name, func(t *testing.T) {
+			x, write := gates(t, nil, false)
+			x.Programs = programs.NewFake()
+			write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, skipping, 1))
+			if _, err := x.VCS.Commit("process", nil, []string{fivesteps.Path}); err != nil {
+				t.Fatal(err)
+			}
+			into, err := x.VCS.Branch()
+			if err == nil {
+				err = x.VCS.CheckoutNew("work/1")
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			ts := sio.Trailers{{Key: vc.TrailerStep, Value: "6.1"}, {Key: vc.TrailerVersion, Value: "1"}, {Key: vc.TrailerInputs, Value: "x"}, {Key: vc.TrailerOutput, Value: "x"}} // of another step, first
+			for _, text := range c.texts {
+				write("ch5/a/a.md", text)
+				ends(t, x, "yes\n", "5.1", "committed")
+				end, err := x.VCS.Head("HEAD")
+				if err != nil {
+					t.Fatal(err)
+				}
+				ts = append(ts, end.Trailers...)
+			}
+			if err := x.VCS.Checkout(into); err != nil {
+				t.Fatal(err)
+			}
+			write("ch5/a/a.md", c.texts[len(c.texts)-1])
+			if _, err := x.VCS.Commit("the branch in one", ts, []string{"ch5/a/a.md"}); err != nil {
+				t.Fatal(err)
+			}
+			x.Env["SE_CHAT"] = "c1"
+			write("ch5/a/a.md", strings.Replace(aSkip, "only one lamp", "one lamp alone", 1))
+			if c.asks {
+				refuses(t, x, "", "5.1", "the person decides here: Which light is it?")
+			} else {
+				ends(t, x, "", "5.1", "committed")
+			}
+		})
+	}
+}
+
+// serves: F61.d, Q20
+// GitHub lists the messages of a branch one below the other in its squash, and Git reads only the last block as trailers. The ends above it, and the
+// text that they left, still say whether the person was asked. Where nobody ever asked them, nobody does now.
+func TestAYesWhoseEndASquashLostIsSeen(t *testing.T) {
+	const line = `"5.1": #Step & {holds: [{in: "ch5/a/", lines: [{name: "Changed line", says: "it", none: true}], person: ["Is it the right line?"], person_if: "Changed line"}], `
+	const none, other = "the text\n\nChanged line: none\n", "the text\n\nChanged line: the second one\n"
+	const full = "## The lights\n\nThe red light costs 3, the blue one 4.\n"
+	const theLine, theLight = "the person decides here: Is it the right line?", "the person decides here: Which light is it?"
+	better := strings.Replace(aSkip, "only one lamp", "one lamp alone", 1)
+	for name, c := range map[string]struct {
+		hold  string
+		texts []string // of 5.1 on the branch, each with its end
+		now   string
+		asks  string
+		plain bool // the message of the squash has nothing of the ends
+	}{
+		"none after a yes":               {line, []string{other}, none, theLine, false},
+		"a skip after a yes":             {skipping, []string{full}, aSkip, theLight, false},
+		"none after a yes, no word":      {line, []string{other}, none, theLine, true},
+		"a skip after a yes, no word":    {skipping, []string{full}, aSkip, theLight, true},
+		"the branch had the none":        {line, []string{other, none}, "Better: " + none, theLine, false},
+		"the branch had the skip":        {skipping, []string{full, aSkip}, better, theLight, false},
+		"none before and now":            {line, []string{none}, "Better: " + none, "", false},
+		"a skip before and now":          {skipping, []string{aSkip}, better, "", false},
+		"a skip before and now, no word": {skipping, []string{aSkip}, better, "", true},
+	} {
+		for _, byHand := range []bool{false, true} { // plain Git commits the text of now before SE sees it
+			t.Run(fmt.Sprintf("%s, by hand %v", name, byHand), func(t *testing.T) {
+				x, write := gates(t, nil, false)
+				x.Programs = programs.NewFake()
+				write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, c.hold, 1))
+				_, err := x.VCS.Commit("process", nil, []string{fivesteps.Path})
+				into, berr := x.VCS.Branch()
+				if err := errors.Join(err, berr, x.VCS.CheckoutNew("work/1")); err != nil {
+					t.Fatal(err)
+				}
+				message := "The branch (#7)"
+				for _, text := range c.texts {
+					write("ch5/a/a.md", text)
+					ends(t, x, "yes\n", "5.1", "committed")
+					end, err := x.VCS.Head("HEAD")
+					if err != nil {
+						t.Fatal(err)
+					}
+					if !c.plain {
+						message += "\n\n* " + end.Message
+					}
+				}
+				if err := x.VCS.Checkout(into); err != nil {
+					t.Fatal(err)
+				}
+				write("ch5/a/a.md", c.texts[len(c.texts)-1])
+				var last sio.Trailers
+				if !c.plain {
+					message += "\n\n* step 6.1"
+					last = sio.Trailers{{Key: vc.TrailerStep, Value: "6.1"}, {Key: vc.TrailerVersion, Value: "1"}, {Key: vc.TrailerInputs, Value: "x"}, {Key: vc.TrailerOutput, Value: "x"}}
+				}
+				if _, err := x.VCS.Commit(message, last, []string{"ch5/a/a.md"}); err != nil {
+					t.Fatal(err)
+				}
+				if head, err := x.VCS.Head("HEAD"); err != nil || len(head.Trailers) != len(last) {
+					t.Fatalf("the squash has the trailers %v, %v; want only the last block", head.Trailers, err)
+				}
+				x.Env["SE_CHAT"] = "c1"
+				write("ch5/a/a.md", c.now)
+				end := []string{"5.1"}
+				if byHand {
+					x.VCS = asGitHub{x.VCS}
+					if _, err := x.VCS.Commit("by hand", nil, []string{"ch5/a/a.md"}); err != nil {
+						t.Fatal(err)
+					}
+					end = []string{"step", "done", "5.1", "--reason", "it holds"}
+				}
+				code, out, errs := run(x, "", end...)
+				if c.asks != "" && (code != 2 || !strings.Contains(errs, c.asks)) || c.asks == "" && code != 0 {
+					t.Errorf("%d %q %q; want asked: %q", code, out, errs, c.asks)
+				}
+			})
+		}
+	}
+}
+
+// asGitHub is a Git whose messages have the ends of a squash as GitHub writes them: SE itself puts a ">" before such a line.
+type asGitHub struct{ sio.VersionControl }
+
+func (g asGitHub) Log(ref string) ([]sio.Commit, error) {
+	cs, err := g.VersionControl.Log(ref)
+	for i := range cs {
+		cs[i].Message = strings.ReplaceAll(cs[i].Message, "\n> ", "\n")
+	}
+	return cs, err
+}
+
+// serves: F61.d, Q20
+// The gate names a line that says none, where the person would have decided something else, as it names a step that is left out.
+func TestTheGateNamesANone(t *testing.T) {
+	const says = "5.1 says \"Changed line: none\", so nobody asks you there. Else you would decide: Is it the right line?"
+	for _, flow := range []bool{false, true} {
+		x, write := gates(t, nil, flow)
+		x.Programs = programs.NewFake()
+		write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", lines: [{name: "Changed line", says: "it", none: true}], person: ["Is it the right line?"], person_if: "Changed line"}], `, 1))
+		write("ch5/a/a.md", "the text\n\nChanged line: none\n")
+		ends(t, x, "", "5.1", "committed")
+		write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+		ends(t, x, "", "5.2", "committed")
+		write("ch5/gate/r.md", review())
+		_, out, _ := run(x, "", "gate-5")
+		if b, err := x.Files.Read(".se/issues/gate-5.md"); err == nil {
+			out += string(b)
+		}
+		if strings.Contains(out, says) == flow { // with the flow the issue of the step waited for them
+			t.Errorf("flow: %v: %q", flow, out)
+		}
+		if flow {
+			continue
+		}
+		write("ch5/a/a.md", "the text\n\nChanged line: the second one\n")
+		ends(t, x, "yes\n", "5.1", "committed")
+		if _, out, _ := run(x, "", "gate-5"); strings.Contains(out, "Else you would decide") {
+			t.Errorf("a line that asked them: %q", out)
+		}
+	}
+}
+
+// serves: F61.d, Q20
+// A report that plain Git committed is the end of the gate as one that SE commits, and goes to the person.
+func TestAReportThatGitCommittedGoesToThePerson(t *testing.T) {
+	for _, before := range []bool{true, false} { // whether SE ended the gate before with another report
+		x, write := gates(t, nil, false)
+		x.Programs = programs.NewFake()
+		if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+			t.Fatal(err)
+		}
+		if before {
+			overTheGate(t, x, write)
+		} else {
+			write("ch5/a/a.md", "the text of the chapter")
+			ends(t, x, "", "5.1", "committed")
+			write("ch5/gate-prep/p.md", "the chapter is handed over")
+			ends(t, x, "", "5.2", "committed")
+		}
+		write("ch5/gate/r.md", review("the bell is silent", "chapter 6"))
+		if _, err := x.VCS.Commit("by hand", nil, []string{"ch5/gate/r.md"}); err != nil {
+			t.Fatal(err)
+		}
+		x.Env["SE_CHAT"] = "c1"
+		if code, out, errs := run(x, "", "gate-5"); code != 0 || !strings.Contains(out, "the bell is silent") || !strings.Contains(errs, "only the person passes gate-5") {
+			t.Errorf("before: %v; for the agent: %d %q %q", before, code, out, errs)
+		}
+		delete(x.Env, "SE_CHAT")
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] == "passed" {
+			t.Errorf("before: %v; it has passed: %v", before, err)
+		}
+		ends(t, x, "yes\n", "gate-5", "gate-5: passed, by Kim Lee")
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "passed" {
+			t.Errorf("before: %v; the gate is %q, %v", before, st.Gate["gate-5"], err)
+		}
+	}
+}
+
+// serves: F61.d, Q20
+// The yes at a gate is for the text and the report that the person saw. Where one of them changes while they answer, or is in no commit, nothing
+// passes, and SE shows what is there now.
+func TestAYesAtTheGateIsForWhatWasShown(t *testing.T) {
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	if err := x.VCS.(*vcs.Fake).SetIdentity("Kim Lee", "kim@example.com"); err != nil {
+		t.Fatal(err)
+	}
+	overTheGate(t, x, write)
+	try := func(name, want string, meanwhile func()) {
+		t.Helper()
+		var out, errs strings.Builder
+		code := Run([]string{"gate-5"}, &atTheirs{Reader: strings.NewReader("yes\n"), meanwhile: meanwhile}, &out, &errs, x)
+		if said := out.String() + errs.String(); !strings.Contains(said, want) || code == 0 {
+			t.Errorf("%s: %d %q; want %q", name, code, said, want)
+		}
+		if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] == "passed" || len(st.Blessed) > 0 {
+			t.Errorf("%s: the gate is %q, blessed %v, %v", name, st.Gate["gate-5"], st.Blessed, err)
+		}
+	}
+	worse := review("the bell is silent", "chapter 6")
+	try("the report changes", "changed while you answered", func() { write("ch5/gate/r.md", worse) })
+	try("and is in no commit", "the bell is silent", func() { write("ch5/gate/r.md", worse+"\n") })
+	write("ch5/gate/r.md", review())
+	try("an agent commits another report", "changed while you answered", func() {
+		write("ch5/gate/r.md", worse)
+		if _, err := x.VCS.Commit("by hand", nil, []string{"ch5/gate/r.md"}); err != nil {
+			t.Error(err)
+		}
+	})
+	write("ch5/gate/r.md", review()) // as at its last end, but the last commit has the other one
+	try("in no commit from the start", "ch5/gate/r.md changed and is in no commit", nil)
+	if _, err := x.VCS.Commit("by hand again", nil, []string{"ch5/gate/r.md"}); err != nil {
+		t.Fatal(err)
+	}
+	ends(t, x, "yes\n", "gate-5", "gate-5: passed, by Kim Lee")
+	if st, err := state.ReadStatus(x); err != nil || st.Gate["gate-5"] != "passed" {
+		t.Errorf("the same yes with nothing changed: %q, %v", st.Gate["gate-5"], err)
+	}
+}
+
+// serves: F61.d, Q20
+// The same holds for a step that is marked done: SE looks at its output, at the commit and at its tests before it asks.
+func TestThePersonIsAskedLastForAMark(t *testing.T) {
+	x, write := gates(t, nil, false)
+	p := programs.NewFake()
+	x.Programs = p
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", sections: [{name: "Lights", says: "each light with its price"}], person: ["Which light is it?"]}, {in: "ch5/a/", tests: "pass", command: "ch5/a/"}], `, 1))
+	byHand := func(text string) {
+		t.Helper()
+		write("ch5/a/a.md", text)
+		if _, err := x.VCS.Commit("by hand", nil, []string{fivesteps.Path, "ch5/a/a.md"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	try := func(want string, asked bool, meanwhile func()) {
+		t.Helper()
+		var out, errs strings.Builder
+		person := &atTheirs{Reader: strings.NewReader("yes\n"), meanwhile: meanwhile}
+		code := Run([]string{"step", "done", "5.1", "--reason", "it holds"}, person, &out, &errs, x)
+		if said := out.String() + errs.String(); !strings.Contains(said, want) || person.asked != asked || (code == 0) != (want == "marked done") {
+			t.Errorf("%d %q, asked: %v; want %q, asked: %v", code, said, person.asked, want, asked)
+		}
+	}
+	const whole = "## Lights\n\nThe red light costs 3, the blue one 4.\n\nTest command: run-tests\n"
+	byHand("The red light and the blue one.\n")
+	try(`has no heading "Lights"`, false, nil)
+	write("ch5/a/a.md", whole)
+	p.Teach("sh -c run-tests", sio.Result{Stdout: "1 passed"})
+	try("is in no commit", false, nil)
+	byHand(whole)
+	p.Teach("sh -c run-tests", sio.Result{Exit: 1, Stdout: "1 failed"})
+	try("the tests fail", false, nil)
+	p.Teach("sh -c run-tests", sio.Result{Stdout: "1 passed"})
+	try("changed while you answered", true, func() { write("ch5/a/a.md", whole+"\nThe green light costs 9.\n") })
+	byHand(whole + "\n")
+	git := x.VCS
+	x.VCS = noState{git} // when SE cannot see what went before, it does not go on without them
+	try("cannot read the state", false, nil)
+	x.VCS = git
+	try("marked done", true, nil)
+}
+
+// noState is a Git that does not give its checkpoints.
+type noState struct{ sio.VersionControl }
+
+func (noState) Trailed(string, string) ([]sio.Commit, []string, error) {
+	return nil, nil, errors.New("the history is broken")
+}
+
+// atTheirs is a person at their terminal; meanwhile runs once they are asked.
+type atTheirs struct {
+	io.Reader
+	asked     bool
+	meanwhile func()
+}
+
+func (a *atTheirs) Read(b []byte) (int, error) {
+	if !a.asked && a.meanwhile != nil {
+		a.meanwhile()
+	}
+	a.asked = true
+	return a.Reader.Read(b)
+}
+
+// serves: F61.d, Q20
+// A step that is left out by its rule has nothing to decide, so SE asks nothing there. That is no yes: the gate names it to the person, with the
+// reason of the agent. Where the skip has no rule or no reason, or where the output says more beside it, the way is the one of any output.
+func TestASkippedStepAsksForNothing(t *testing.T) {
+	const skip = "Skipped: one row has more than one option. Here: the light has only one lamp.\n"
+	const reason = "5.1 is left out. In it you would decide: Which light is it? The reason of the agent: one row has more than one option. Here: the light has only one lamp."
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	hold := `holds: [{in: "ch5/a/", sections: [{name: "The lights", says: "each light with its price"}], items: {prefix: "L", says: "a light", labels: [{name: "Costs", says: "its price", short: true}]}, person: ["Which light is it?"], skip: ["one row has more than one option"]}]`
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {`+hold+`, `, 1))
+	x.Env["SE_CHAT"] = "c1"
+	for _, bad := range []string{"Skipped: we need no light.\n", "Skipped: one row has more than one option.\n"} {
+		write("ch5/a/a.md", bad)
+		refuses(t, x, "", "5.1", "with no rule of the process that lets it go")
+	}
+	for _, more := range []string{skip + "\nWe take L1, the red one.\n", "# The red light\n\n" + skip, skip + "\n## The lights\n\nThe red one and the blue one.\n", skip + "\n- L1: The red one. Costs: 3\n"} {
+		write("ch5/a/a.md", more)
+		refuses(t, x, "", "5.1", "the person decides here: Which light is it?")
+	}
+	write("ch5/a/a.md", "# 5.1 A\n\n"+skip) // its title says nothing of its own
+	ends(t, x, "", "5.1", "committed")
+	if st, err := state.ReadStatus(x); err != nil || len(st.Blessed) > 0 {
+		t.Errorf("a skip is no yes: %v %v", st.Blessed, err)
+	}
+	write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review())
+	delete(x.Env, "SE_CHAT")
+	ends(t, x, "", "gate-5", reason)
+	ends(t, x, "", "gate-5", "no verdict: gate-5 waits")
+}
+
+// serves: F61.b, F61.i
+// An agent that can start no other one says so with its reason, and goes on: the end of the step warns, and the gate names the part to the person as
+// not met. A part that somebody fresh did is not named, and a no without a reason ends nothing.
+func TestTheGateNamesWhatNobodyFreshDid(t *testing.T) {
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	hold := `holds: [{in: "ch5/a/", sections: [{name: "Walked by", says: "who walked it", fresh: "the scenarios"}, {name: "Checked by", says: "who checked it", fresh: "the decisions"}]}]`
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {`+hold+`, `, 1))
+	x.Env["SE_CHAT"] = "c1"
+	text := func(line string) string {
+		return "## Walked by\n\nThe writer walked all three.\n" + line + "\n\n## Checked by\n\nA subagent checked both.\nFresh context: yes, it got the two decisions.\n"
+	}
+	write("ch5/a/a.md", text("Fresh context: no"))
+	refuses(t, x, "", "5.1", "the line does not say why")
+	write("ch5/a/a.md", text("Fresh context: no, this program can start no other agent."))
+	if code, out, errs := run(x, "", "5.1"); code != 0 || !strings.Contains(out+errs, "nobody with a fresh context did Walked by of 5.1, and the gate of the chapter tells the person so") {
+		t.Errorf("the end of the step does not warn: %d %q %q", code, out, errs)
+	}
+	write("ch5/gate-prep/p.md", "The chapter is handed over.\n")
+	ends(t, x, "", "5.2", "committed")
+	write("ch5/gate/r.md", review())
+	delete(x.Env, "SE_CHAT")
+	code, out, errs := run(x, "", "gate-5")
+	if begin := "**Not met.** The process wants somebody with a fresh context here"; code != 0 || !strings.Contains(out, begin) || strings.Index(out, begin) > strings.Index(out, "**What it is.**") ||
+		!strings.Contains(out, `"Walked by". The reason of the agent: this program can start no other agent`) || strings.Contains(out, `"Checked by"`) {
+		t.Errorf("the gate does not name it: %d %q %q", code, out, errs)
 	}
 }
 
@@ -590,4 +1103,43 @@ func fixing(fix string, points ...string) string {
 		fix = "none"
 	}
 	return "The review.\n\n## Listed fixes\n\n" + fix + "\n\n## Open points\n\n" + table
+}
+
+// serves: F61.d, Q20
+// The commit of a step where the person decides stands for their yes where no issue does: so no other command makes it without asking them.
+func TestNoCommandEndsAStepOfThePersonUnasked(t *testing.T) {
+	x, write := gates(t, nil, false)
+	x.Programs = programs.NewFake()
+	write(fivesteps.Path, strings.Replace(twoGates, `"5.1": #Step & {`, `"5.1": #Step & {holds: [{in: "ch5/a/", person: ["Which light is it?"]}], `, 1))
+	write("ch5/a/a.md", "the text of the chapter")
+	if _, err := x.VCS.Commit("by hand", nil, []string{fivesteps.Path, "ch5/a/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	x.Env["SE_CHAT"] = "c1"
+	mark := []string{"step", "done", "5.1", "--reason", "it holds"}
+	if code, _, errs := run(x, "yes\n", mark...); code != 2 || !strings.Contains(errs, "the person decides here: Which light is it?") || !strings.Contains(errs, "they type se step done 5.1") {
+		t.Errorf("an agent marks it done: %d %q", code, errs)
+	}
+	delete(x.Env, "SE_CHAT")
+	if st, err := state.ReadStatus(x); err != nil || slices.Contains(st.Done, "5.1") {
+		t.Errorf("5.1 is done with no yes: %v, %v", st.Done, err)
+	}
+	if code, out, _ := run(x, "no\n", mark...); code != 0 || !strings.Contains(out, "5.1 waits") {
+		t.Errorf("a no: %d %q", code, out)
+	}
+	if code, out, errs := run(x, "yes\n", mark...); code != 0 || !strings.Contains(out, "marked done") {
+		t.Errorf("their yes: %d %q %q", code, out, errs)
+	}
+	x.Env["SE_CHAT"] = "c1" // the text is the one that they said yes to: nobody asks them twice
+	if code, out, errs := run(x, "", mark...); code != 0 || !strings.Contains(out, "marked done") {
+		t.Errorf("once more, with nothing changed: %d %q %q", code, out, errs)
+	}
+	// Another text needs another yes, also when plain Git took it.
+	write("ch5/a/a.md", "the text of the chapter, with another light")
+	if _, err := x.VCS.Commit("by hand again", nil, []string{"ch5/a/a.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, errs := run(x, "", mark...); code != 2 || !strings.Contains(errs, "the person decides here: Which light is it?") {
+		t.Errorf("an agent marks another text done: %d %q %q", code, out, errs)
+	}
 }

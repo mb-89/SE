@@ -257,6 +257,16 @@ func TestStepsInPartsOfOneFile(t *testing.T) {
 	is("after the vision", "1.0", "1.1")
 	spec(goals, vision, today)
 	is("the third part is written", "1.0", "1.1")
+	mark := func(step string) (int, string) { // the unfinished third part is no matter of another step
+		code, out, errs := run(x, "", "step", "done", step, "--reason", "it holds")
+		return code, out + errs
+	}
+	if code, said := mark("1.1"); code != 0 || !strings.Contains(said, "marked done") {
+		t.Errorf("1.1 marked beside an open part: %d %q", code, said)
+	}
+	if code, said := mark("1.2"); code != 2 || !strings.Contains(said, "is in no commit") {
+		t.Errorf("1.2 marked with its part in no commit: %d %q", code, said)
+	}
 	ends("1.2")
 	is("at the end", "1.0", "1.1", "1.2")
 	spec(goals, vision+"\nOne word more.\n", today)
@@ -677,6 +687,19 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 		if err != nil || st.Next == nil || st.Next.ID != s.ID {
 			t.Fatalf("before %s: next is %+v, %v", s.ID, st.Next, err)
 		}
+		if s.ID == "gate-7" { // the preparation says that the tests of the plan are green: a change of them, or of the plan, asks for that again
+			for _, p := range []string{"tests/out-more.md", "ch6/work-plan/out.md"} {
+				was, err := x.Files.Read(p)
+				if err != nil {
+					t.Fatal(err)
+				}
+				_ = tree.Seed(p, append(slices.Clone(was), "\nAnother line.\n"...))
+				if st, err := state.ReadStatus(x); err != nil || st.Is("7.5", "green") {
+					t.Errorf("7.5 stays green after a change of %s (%v)", p, err)
+				}
+				_ = tree.Seed(p, was)
+			}
+		}
 		if s.Gate { // the reviewer gets the chapter and the method, and nothing else (F61.b)
 			code, out, _ := run(x, "", s.ID)
 			_, brief, ok := strings.Cut(out, "start a reviewer with a fresh context for round 1, and give it only this:")
@@ -697,6 +720,11 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 				t.Errorf("se %s: %q; want %q", s.ID, out, want)
 			}
 		}
+		if s.ID == "7.5" {
+			if _, out, _ := run(x, "", s.ID); !strings.Contains(out, "se 7.5 runs the test command of ch6/package-verification/, not the one here") {
+				t.Errorf("se 7.5 does not say which command it runs: %q", out)
+			}
+		}
 		exit := 0
 		for n, h := range s.Holds { // a folder can hold the answers to several
 			head, _ := x.VCS.Head("")
@@ -708,6 +736,16 @@ func TestFullProcessFromVisionToTheLastGate(t *testing.T) {
 			if h.Tests == "fail" {
 				exit = 1
 			}
+		}
+		if s.ID == "7.5" { // the tests of chapter 6 are still red: chapter 7 does not end, whatever the line here says
+			text, _ := x.Files.Read("ch7/gate-prep/out.md")
+			if err := tree.Seed("ch7/gate-prep/out.md", []byte(strings.NewReplacer("Test command: `make test`", "Test command: none", "Left out: `make test`", "Left out: none").Replace(string(text)))); err != nil {
+				t.Fatal(err)
+			}
+			p.Teach("sh -c make test", sio.Result{Exit: 1, Stdout: "FAILED tests/out_test.py::test_all\n1 failed, 1 passed"})
+			refuses(t, x, "", s.ID, "nothing committed: the tests fail: make test")
+			p.Teach("sh -c make test", sio.Result{Exit: 127, Stderr: "sh: make: not found"})
+			refuses(t, x, "", s.ID, "repair the command in ch6/package-verification/")
 		}
 		p.Teach("sh -c make test", sio.Result{Exit: exit, Stdout: "Ran 2 tests"})
 		says := ""

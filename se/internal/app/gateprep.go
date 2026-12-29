@@ -254,16 +254,34 @@ func stepDone(x sio.IO, args []string, t cli.Term) cli.Answer {
 	if len(args) == 4 && args[0] == "done" && state.Mode(x) == "SE" {
 		model, err := state.Model(x.Files, x.VCS) // one that does not load is refused below
 		if i := slices.IndexFunc(model, func(s state.Step) bool { return s.ID == args[1] }); err == nil && i >= 0 {
-			if st, err := state.ReadStatus(x); err == nil && !model[i].Gate { // the end of a gate is refused below
-				if a := behind(st, model[i], model); a != nil {
+			s, asked := model[i], false // whether the person has to say yes: a done step has it to this text already
+			if !s.Gate {                // the end of a gate is refused below
+				st, err := state.ReadStatus(x)
+				if err != nil {
+					return cli.Fail(errid.StateRead, "cannot read the state ("+err.Error()+")", "se state, then se step done "+s.ID+" again")
+				}
+				if a := behind(st, s, model); a != nil {
 					return *a
 				}
+				asked = !slices.Contains(st.Done, s.ID)
 			}
 			var refused *cli.Answer
 			if done, refused = prepared(x, model[i], model, t); refused != nil {
 				return *refused
 			}
-			a := done(passed(x, model[i], state.StepCmd(x, args)))
+			waits := false
+			a := state.StepCmd(x, args, func() *cli.Answer {
+				if !asked {
+					return nil
+				}
+				a := askHere(x, s, t, "se step done "+s.ID+` --reason "`+args[3]+`"`)
+				waits = a != nil
+				return a
+			})
+			if waits {
+				return a
+			}
+			a = done(passed(x, model[i], a))
 			if st, err := state.ReadStatus(x); err == nil {
 				a = withLate(st, model[i], a)
 			}

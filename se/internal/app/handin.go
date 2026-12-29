@@ -2,6 +2,7 @@ package app
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -186,9 +187,26 @@ func blessHere(x sio.IO, s state.Step, p page, none string, t cli.Term) cli.Answ
 			"Nothing after this gate starts before they passed it.").
 			Warn("only the person passes "+s.ID, "the person types se "+s.ID+" in a terminal of their own and answers yes or no"+state.Caller(x).Below())
 	}
+	shown, a := state.Evidence(x, s.ID)
+	if a != nil {
+		return *a
+	}
+	if now, err := pageOf(x, s); err != nil || now.text() != p.text() { // it changed since the text was made
+		return cli.Refuse(errid.StateStepIncomplete, s.ID+" has not passed: what it decides on changes at this moment", "se "+s.ID+" again")
+	}
 	switch strings.ToLower(t.Ask(p.text() + "\n\nyes passes it, no says that it is done again, and anything else leaves it open:")) {
 	case "y", "yes":
-		return pushGate(x, state.BlessStep(x, s.ID))
+		now, err := pageOf(x, s)
+		if err == nil && now.text() == p.text() {
+			a := state.BlessStep(x, s.ID, shown)
+			if a.Kind != cli.Refusal || a.Note.ID != errid.StateStepIncomplete {
+				return pushGate(x, a)
+			}
+		} else if err == nil {
+			fmt.Fprintln(t.Out, "\n"+now.text())
+		}
+		return cli.Refuse(errid.StateStepIncomplete, s.ID+" has not passed: its report or its text changed while you answered, so your yes does not count for it",
+			"read "+state.Places(s)+" again, then se "+s.ID)
 	case "n", "no":
 		return cli.Result(s.ID + " has not passed: it is done again, with a new preparation and then the rounds; tell the agent what is wrong")
 	}
@@ -215,13 +233,21 @@ func pushGate(x sio.IO, a cli.Answer) cli.Answer {
 	for _, n := range p.Each {
 		why = append(why, n.Cause)
 	}
+	if p.Note.ID == errid.LandRemoteSilent { // nobody knows whether it is there
+		return a.Warn("the gate has passed; whether the work is on the remote is not known: "+strings.Join(why, "; "), p.Note.Remedy)
+	}
 	return a.Warn("the gate has passed, and it is not pushed: "+strings.Join(why, "; "), p.Note.Remedy+"; se push is the way on")
 }
 
 // askHere asks the person for their word on a step that holds something they decide (hold.person), in a project without issues: in a terminal of
-// their own, as at a gate. With issues SE only says so, and the issue of the step waits for them. nil: the step goes on to its end.
-func askHere(x sio.IO, s state.Step, t cli.Term) *cli.Answer {
-	asks, err := wstate.Decides(s.Holds, x.Files)
+// their own, as at a gate. With issues SE only says so, and the issue of the step waits for them. command is what they type. nil: the step
+// goes on to its end.
+func askHere(x sio.IO, s state.Step, t cli.Term, command string) *cli.Answer {
+	asks, err := wstate.Decides(s.Holds, x.Files, false)
+	left := asks
+	if err == nil {
+		left, err = wstate.Decides(s.Holds, x.Files, true)
+	}
 	if err != nil {
 		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 		return &a
@@ -235,17 +261,62 @@ func askHere(x sio.IO, s state.Step, t cli.Term) *cli.Answer {
 		wstate.NoIssue(x.Files, remotes) == "" {
 		return nil
 	}
+	why := ""
+	if len(left) < len(asks) {
+		if noYesBefore(x, s) {
+			asks = left
+		} else {
+			why = " (the output leaves this out now, and they can have answered it before, or the gate of the chapter has passed)"
+		}
+	}
+	if len(asks) == 0 {
+		return nil
+	}
 	if !ownTerminal(x, t) {
-		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: the person decides here: "+strings.Join(asks, "; "),
-			"send them what "+state.Places(s)+" says; then they type se "+s.ID+" in a terminal of their own and answer yes"+state.Caller(x).Below())
+		a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: the person decides here: "+strings.Join(asks, "; ")+why,
+			"send them what "+state.Places(s)+" says; then they type "+command+" in a terminal of their own and answer yes"+state.Caller(x).Below())
 		return &a
 	}
-	switch strings.ToLower(t.Ask("**You decide in " + s.Label() + ".** Read " + state.Places(s) + ".\n\n- " + strings.Join(asks, "\n- ") + "\n\nyes ends the step, and anything else leaves it open:")) {
+	read, err := outputOf(x, s)
+	if err != nil {
+		a := cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
+		return &a
+	}
+	switch strings.ToLower(t.Ask("**You decide in " + s.Label() + ".** Read " + state.Places(s) + ".\n\n- " + strings.Join(asks, "\n- ") + strings.ReplaceAll(why, "they", "you") + "\n\nyes ends the step, and anything else leaves it open:")) {
 	case "y", "yes":
+		if now, err := outputOf(x, s); err != nil || now != read { // their yes is for what they read
+			a := cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+state.Places(s)+" changed while you answered",
+				"read it again, then se "+s.ID)
+			return &a
+		}
 		return nil
 	}
 	a := cli.Result(s.ID + " waits; tell the agent what you want instead")
 	return &a
+}
+
+// noYesBefore says whether the output of the step s can take a question from the person, as a skip or a line that says none does: the gate of its
+// chapter has not passed yet, so they still look at the chapter, and no end of the step before asked them. An end that did can have their yes.
+// When SE cannot tell, they are asked.
+func noYesBefore(x sio.IO, s state.Step) bool {
+	st, err := state.ReadStatus(x)
+	if err != nil {
+		return false
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return false
+	}
+	if !slices.ContainsFunc(model, func(g state.Step) bool {
+		return g.Gate && chapterOf(g) != "" && st.Gate[g.ID] != wstate.GatePassed &&
+			slices.ContainsFunc(state.ChapterSteps(model, g), func(c state.Step) bool { return c.ID == s.ID })
+	}) {
+		return false
+	}
+	return !state.CanHaveYes(x, s, func(there sio.Files) (bool, error) {
+		asked, err := wstate.Decides(s.Holds, there, true)
+		return len(asked) > 0, err
+	})
 }
 
 // outputOf gives the text of what the step wrote.

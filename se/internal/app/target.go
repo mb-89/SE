@@ -60,12 +60,20 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 		if cause, remedy := unanswered(x, s, model); cause != "" {
 			return cli.Refuse(errid.StateStepIncomplete, "step "+s.ID+" is not done; nothing committed: "+cause, remedy)
 		}
-		if len(st.Missing[s.ID]) == 0 { // else the end is refused below, and their word would be lost
-			if a := askHere(x, s, t); a != nil {
-				return *a
-			}
+		tried, err := triedBeside(x, s, st.Changed[s.ID]) // read before the end, which takes them in
+		if err != nil {
+			return cli.Fail(errid.StateRead, "cannot read the output of "+s.ID+" ("+err.Error()+")", "se "+s.ID+" again")
 		}
-		a := done(checked(x, passed(x, s, state.CommitStep(x, s.ID))))
+		waits := false
+		a := state.CommitStep(x, s.ID, func() *cli.Answer {
+			a := askHere(x, s, t, "se "+s.ID)
+			waits = a != nil
+			return a
+		})
+		if waits {
+			return a
+		}
+		a = done(checked(x, passed(x, s, a)))
 		if early := slices.DeleteFunc(notDone(st, s, model), func(in string) bool { return slices.Contains(st.Done, in) }); a.Kind == cli.Done && len(early) > 0 {
 			a = a.Warn(s.ID+" is done before "+strings.Join(early, ", ")+", which it reads from", "do "+early[0]+" first; then look at "+s.ID+" again")
 		}
@@ -74,9 +82,20 @@ func target(x sio.IO, s state.Step, model []state.Step, args []string, t cli.Ter
 				a = a.Warn("the report of "+s.ID+" does not say to the person what the chapter says, so their text only says that it ends", "ask the reviewer for the line "+wstate.ShortSay+", then se "+s.ID)
 			}
 		}
+		if parts, _, err := wstate.NotFresh(s.Holds, x.Files); a.Kind == cli.Done && err == nil && len(parts) > 0 {
+			a = a.Warn("nobody with a fresh context did "+strings.Join(parts, ", ")+" of "+s.ID+", and the gate of the chapter tells the person so",
+				"where a subagent can be started after all: let it do that, write what it found, then se "+s.ID)
+		}
 		now, err := state.ReadStatus(x)
 		if a.Kind == cli.Done && err == nil {
 			a = withLate(now, s, a)
+			if ps, of, beside := amongOthers(now, model, s); len(ps) > 0 {
+				a = a.Warn(strings.Join(ps, ", ")+" is in the place of step "+of+", which counts as changed now",
+					"a test of a package stands beside its code, in "+beside+": move it there, then se "+s.ID+" again; a test of step "+of+" changes only by a change request")
+			}
+			if tried != "" {
+				a = a.Warn(tried, "take out what was only tried; code that stays belongs to a package that names its files and its tests")
+			}
 			a.Result += fixesBefore(x, s, model)
 		}
 		if a.Kind == cli.Done && err == nil && s.Gate && strings.HasPrefix(now.Waits[s.ID], wstate.WaitsForYou) {
@@ -292,13 +311,45 @@ func passed(x sio.IO, s state.Step, a cli.Answer) cli.Answer {
 	if a.Kind != cli.Done || !slices.ContainsFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" }) {
 		return a
 	}
-	if c, err := x.VCS.Head("HEAD"); err != nil || strings.Contains(c.Trailers.Get("SE-Tests"), state.NoTestSeen) { // exit 0 alone shows no test
+	c, err := x.VCS.Head("HEAD")
+	if ran := c.Trailers.Get("SE-Tests"); err != nil || ran == "" || strings.Contains(ran, state.NoTestSeen) { // no run shows nothing, and exit 0 alone shows no test
 		return a
 	}
 	if err := testsel.AllPass(x); err != nil {
 		return a.Warn("cannot close the findings of the tests ("+err.Error()+")", "se test")
 	}
 	return a
+}
+
+// triedBeside says which code goes in with packages whose cards say that they have none, where no package with code goes in with them; "" for none.
+func triedBeside(x sio.IO, s state.Step, changed []string) (string, error) {
+	bare, code, err := wstate.Bare(s.Holds, x.Files, changed)
+	if err != nil || code || len(bare) == 0 {
+		return "", err
+	}
+	files, err := state.CodeChanged(x, s)
+	if err != nil || len(files) == 0 {
+		return "", err
+	}
+	_, headings, _, _, _ := wstate.NoCode(s.Holds, x.Files)
+	return strings.Join(files, ", ") + " goes in with " + strings.Join(bare, ", ") + ", whose card says none for its " + strings.ToLower(strings.Join(headings, " and its ")), nil
+}
+
+// amongOthers gives the files that changed among the tests of an earlier step, which must fail there, whoever committed them, at the end of a step that
+// goes package by package and whose own tests must pass; of is that step, and beside the place of the code.
+func amongOthers(st state.Status, model []state.Step, s state.Step) (ps []string, of, beside string) {
+	i := slices.IndexFunc(s.Holds, func(h msg.Hold) bool { return h.Tests == "pass" })
+	if i < 0 || !wstate.OneByOne(s.Holds) {
+		return nil, "", ""
+	}
+	for _, o := range model {
+		for _, p := range st.Changed[o.ID] {
+			if slices.ContainsFunc(o.Holds, func(h msg.Hold) bool { return h.Tests == "fail" && wstate.OwnerOf([]string{h.In}, p) != "" }) {
+				ps, of = append(ps, p), o.ID
+			}
+		}
+	}
+	return ps, of, s.Holds[i].In
 }
 
 // namedFindings is how many findings the answer of a step names.
