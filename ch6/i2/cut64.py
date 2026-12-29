@@ -96,12 +96,16 @@ for u in missing_units:
     errors.append(f'{u}: served by no package')
 known_units = {u for u, _ in units} | {u.split('.')[0] for u, _ in units}
 records = open(os.path.join(R, 'ch5', 'i2', 'records.md')).read()
-work = open(os.path.join(R, 'board-export', 'work.md')).read()
+sys.path.insert(0, os.path.join(R, 'tools'))
+import raid  # noqa: E402
+register = {e['file'] for e in raid.load(os.path.join(R, 'raid')) if e['type'] == 'decision'}
+if not register:
+    sys.exit('error: no decision found in raid/; nothing was written')
 decisions = sorted(set(re.findall(r'\bDEC-\d+[a-z]\b', records)))
 missing_decs = [d for d in decisions if d not in served]
 for d in missing_decs:
     errors.append(f'{d}: decision served by no package')
-known_decs = set(decisions) | set(re.findall(r'\bDEC-U\d+\b', records)) | set(re.findall(r'\| (DEC\d+) \|', work))
+known_decs = set(decisions) | set(re.findall(r'\bDEC-U\d+\b', records)) | register
 for s, ps in served.items():
     if s.startswith('DEC'):
         if s not in known_decs:
@@ -147,7 +151,9 @@ for p in P.values():
 # interfaces: reviewed by the person, no page or spike, no person channel, no command or page action, no spike input
 FACING = tuple(Y.get('person_facing') or [])
 tool_elements = set()   # side tools the person runs as `se tool <name>` in a story: a command outside the hub
-for f in os.listdir(os.path.join(R, 'stories')):
+for f in sorted(os.listdir(os.path.join(R, 'stories'))):
+    if not f.endswith('.md'):
+        continue
     for t in re.findall(r'se tool ([a-z][a-z-]*)', open(os.path.join(R, 'stories', f)).read()):
         tool_elements.add(t.replace('-', ' ').capitalize())
 facing_names = {n for sec in ('values', 'requests') for n, s in (names_y.get(sec) or {}).items()

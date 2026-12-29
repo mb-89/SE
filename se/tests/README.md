@@ -127,7 +127,7 @@ of skip by name (todo, real-mode only, memory only, release tier, overhaul tier)
 
 | Unit | Is |
 |---|---|
-| `S<story>.r<n>` | A story row, numbered as `ch7/board-export.json` lists the rows of each story, from 1 (`S3.1.r2`) |
+| `S<story>.r<n>` | A story row, numbered from 1 as the table of the story had it when the case was written (`S3.1.r2`). Rows came in since, so in stories 3 and 3.1 the numbers no longer fit the table: the `text` of the case says which row it is |
 | `<req>.v` | The verification sentence of a requirement verified by test or demonstration (`F16.v`) |
 | `<C..>.u<n>`, `<C..>.e<n>` | A use or an error of a contract (`C18.u1`) |
 | `<E..>.b<n>` | A behaviour of a design (`E8.b3`) |

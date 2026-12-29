@@ -2,7 +2,7 @@
 
 **Bottom line: 92 = 35 fit + 34 settled by the person's own words + 3 settled by our reading + 1 where the text holds and SE is behind + 19 open for the person.** The 19 are 7 questions, and the page already asks 2 of them in full (LOOK3 and LOOK5). What the person decided is now written into 15 texts; the piece TEXTS1 below lists them.
 
-An open look is a place whose requirement got another text since the place was last read. The numbers are those of `prelim/looks/list.md` on `provisional/overview`. The IDs such as q25 are those of the 65 answers of 24 December (`ch5/i2/decisions-2026-12-24.md`). Each open look was held against all 65; those that are left are covered by none. Files and lines are those of this branch; the code was compared with `provisional/all` at `1c9f71fe5`.
+An open look is a place whose requirement got another text since the place was last read. The numbers are those of the list from which the looks were read. The IDs such as q25 are those of the 65 answers of 24 December (`ch5/i2/decisions-2026-12-24.md`). Each open look was held against all 65; those that are left are covered by none. Files and lines are those of this branch; the code was compared with `provisional/all` at `1c9f71fe5`.
 
 | What became of it | Looks | Closed with `se fits` | Still in SE's list |
 |---|---|---|---|
