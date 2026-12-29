@@ -29,21 +29,21 @@ estimate_min: 120
 
 ## Overview
 
-**What this is.** 283 issues are open, and 101 of them are done or overtaken. As long as they stand there, you and each agent read past them. Each closes with one sentence that says why.
+**What this is.** 283 issues are open, and 103 of them are done or overtaken. As long as they stand there, you and each agent read past them. Each closes with one sentence that says why.
 
 **What must be true first.**
 
-1. `provisional/all` is in `main`, or you say that "done on the branch" is enough.
-2. The SE that is installed lets an agent close an issue. The one of today refuses it, and nobody goes round that.
+1. `provisional/all` is in `main`. Then each "not yet in main" below is "in main".
+2. The SE that is installed is the new one. The old one refuses an agent that closes an issue; that rule is gone on the branch, and nobody goes round it before.
 3. The first group closes before the second, and the second before the third.
 4. #2644 closes only when the requirements and the register stand in single files on that line.
-5. The 33 forms for the steps close in one go. They lose nothing that is in the process now; nobody compared each draft with the new chapters, so read each once before.
+5. The 33 forms for the steps close in one go. They lose nothing that is in the process now; nobody compared each draft with the new chapters, so the agent reads each once before.
 
 **What stays open on purpose:** #2903, #2516, and the doubtful ones: #2903, #3029, #2593, #1801, #1803, #1851, #2363, #1898.
 
 **What closing sets free.** #2636, #3039, #3040, #2527, #2601, #2717 and #2617 waited for one of these. A worker that starts on them from `main` needs the branch in `main`. #2718 needs new words: only #2643, #2714 and #2717 are left of its forms.
 
-**A word on the others.** About 60 issues stay, though much of them is built. What each lacks, and which branch has its work, is a comment for each of them. This issue writes it where it is missing.
+**A word on the others.** About 60 issues stay, though much of them is built. What each lacks, and which branch has its work, is a comment on each of them.
 
 ### First group: sure
 
@@ -125,13 +125,15 @@ Proof for all: `main` has no `scripts/` and no `components/`, and no common ance
 - **#2029**, overtaken: All six named outputs are gone with the old SE; that nothing is built which no program reaches is held by a test (TestEveryPartIsReached) and by #3025 and #3026.
 - **#1700**, overtaken: An unfilled draft of an overhaul of the old SE; an overhaul runs with se retro today and needs no such issue.
 - **#1701**, overtaken: An unfilled draft of an overhaul of the old SE, the same text as #1700; an overhaul runs with se retro today and needs no such issue.
+- **#2031**, overtaken: The two faults that are left are of a run on Windows, and nothing requires SE to run there since 29 December.
+- **#2362**, overtaken: It is about the virus scanner of Windows, and nothing requires SE to run there since 29 December.
 
-Outcome: each of the 101 issues is closed with its sentence, and each issue that stays says what it lacks.
+Outcome: each of the 103 issues is closed with its sentence, and each issue that stays says what it lacks.
 
 | ID | Question | Met | ! | Evidence |
 | --- | --- | --- | --- | --- |
 | O1 | Is it one thing? | yes |  | The overtaken issues close. |
-| O2 | Which checks show it is done? | yes |  | F56.a: a list of the open issues after it shows none of the 101. C1.b: each closed one has its sentence as its last comment, and a check of ten by a second agent finds each sentence true on `main`. |
-| O3 | Do the run flags follow the criteria? | yes |  | Neither phase runs without a session: closing needs the new SE. The design is trivial, for the list stands here; the implementation is not, for each sentence is looked up once more. |
+| O2 | Which checks show it is done? | yes |  | F56.a: a list of the open issues after it shows none of the 103. C1.b: each closed one has its sentence as its last comment, and a check of ten by a second agent finds each sentence true on `main`. |
+| O3 | Do the run flags follow the criteria? | yes |  | Neither phase runs without a session: closing needs the new SE and the right to write on issues. The design is trivial, for the list stands here; the implementation is not, for each sentence is looked up once more. |
 
 Bottom line: the list of open issues holds only work that is still to do.

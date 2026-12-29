@@ -13,7 +13,7 @@
 
 ## Agreed with the dispatcher, 28 December, 17:20
 
-A, then B, then C; D stays open. #2644 closes only when the requirements and the register are on provisional/all. #2903 and #2516 stay open. The 33 forms close by groups, each when the chapters that take their place are on provisional/all; until then their sentence would be untrue. Then one new issue, "provisional/all goes into main", with the count of what it brings. Nothing is closed before an SE is installed that allows it, and nobody goes round the one that refuses.
+A, then B, then C; D stays open. #2644 closes only when the requirements and the register are on provisional/all. #2903 and #2516 stay open. The 33 forms close by groups, each when the chapters that take their place are on provisional/all; until then their sentence would be untrue. Then one new issue, "provisional/all goes into main", with the count of what it brings. The rule that refused it is gone on provisional/all (ba6f4577f), so the closing needs only the new SE; nobody goes round the old one.
 
 ## Before you close
 
@@ -167,7 +167,7 @@ Proof for all: `git ls-tree origin/main` shows no `scripts/`, `components/` or `
 | --- | --- |
 | #2516 | The gate stands on provisional/all (ef6e73d61, f0837e453), but with its own mechanism. Decided since: a gate is one ordinary issue. That is not built there. |
 | #2985 | Its core holds: every step goes through an issue. It needs a new text; not built. |
-| #2512 | Settings are no longer closed to agents (0764149d2). Still missing: the block on agents closing issues is there. |
+| #2512 | Settings are no longer closed to agents (0764149d2), and agents may close issues (ba6f4577f), both on provisional/all. Left: GitHub's GraphQL through the door. |
 | #2618 | Built (cd753a27f), but it still asks whether the install brings Claude Code. TestCleanUbuntuSession is missing. |
 | #2627, #2626 | Built (b77a1d03f), but #2627 still asks "new code or your own file". The other answer takes the frame (#2626) out too. |
 | #2620 | Built in part (3df2ad670). The start of a session says nothing, and the report of a release names no version of the system. |

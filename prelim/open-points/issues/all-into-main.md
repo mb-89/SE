@@ -41,7 +41,7 @@ estimate_min: 180
 
 **What it does not bring.** These stand on branches of their own, and each has an issue: the hook door (#2760), the help that lists hidden commands (#2864), the speed test (#2904), the rules of the agent (#2914), the list of services (#2651), #2543, #2614, #2902, #3028. The requirements and the register in single files are #2635 to #2637.
 
-**After it.** A new session installs the new SE by its setup script. A running session cannot: the permission check refuses an install there. Only then can an agent close issues, for the SE of today refuses that.
+**After it.** A new session installs the new SE by its setup script; a running session keeps the old one. Only with the new SE can an agent close issues, for the one of today refuses that.
 
 **Not tested at all:** macOS, a real agent through all chapters, and a yes that you typed.
 
