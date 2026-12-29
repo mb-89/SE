@@ -43,7 +43,7 @@ estimate_min: 180
 4. It ends when the place changes, or when somebody says that it fits. When the text changes again, the look is an error again.
 5. A push names such looks and goes on. A look that nobody read stays an error. A release stops for both.
 
-**Then the 85 looks go back in.** They were open when `provisional/all` was joined, and the file `whole-looks.md` has each with its reading. 28 fit and close with the words that stand there; 57 are recorded as open.
+**Then the 85 looks go back in.** They were open when `provisional/all` was joined, and the file `whole-looks.md` has each with its reading. 28 fit and close with the words that stand there; 37 are settled by later decisions, which stand below the older texts now: read those places again. 20 are recorded as open.
 
 Outcome: a look stays until somebody took it, also after a join, and a word closes only its own.
 

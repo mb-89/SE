@@ -66,7 +66,7 @@ The places where SE already chose stand in "Done without you" in the cockpit, an
 
 ## D. The gates
 
-- **D1.** **How many reviewers?** "outside reviewers, each with a fresh context", "Rounds 2 to 6 run as a goldfish: a fresh session", "Round 1 has its own goldfish check". "a reviewer". One for round 1 and one for rounds 2 to 6; or a fresh one for each round; or one for all? *Held:* one for round 1 and one for the others.
+- **D1.** **How many reviewers?** "outside reviewers, each with a fresh context", "Rounds 2 to 6 run as a goldfish: a fresh session", "Round 1 has its own goldfish check". "a reviewer". One for round 1 and one for rounds 2 to 6; or a fresh one for each round; or one for all? *Held:* one for round 1 and one for the others. Answer q16 of 24 December wants one small issue for a gate, with the report of a reviewer in it; it does not say how many read.
 - **D2.** **What is "the chapter's level" of the trace?** "every requirement reaches the chapter's level, checked both ways". In chapters 1 and 2 there are no requirements yet. What does the trace tool check there? *Held:* the checks of SE on every file of the chapter.
 - **D3.** **Who sees that the listed fixes were made?** "after the gate, with no second review". Does a tool, the next chapter's agent, or nobody look at it? *Held:* with the flow the issue of the fixes; without it the next gate names them until a preparation says that they are made.
 - **D4.** **Who writes the short text that you read?** The canvas gives you the report. You asked for a short text. Does the reviewer write its first sentence, or the author? *Held:* the reviewer writes the first sentence, and SE the rest.

@@ -14,7 +14,6 @@ Nothing here is on GitHub yet. None of the new issues asks the person anything t
 | 4 | `running-program` | four small faults: leftovers, a folder that comes back, a damaged SE, copies on the hub | ready after 1 | 1 |
 | 5 | `right-words` | four small faults: false messages, mentions, three remedies, the name of the project | ready after 1 | 1 |
 | 6 | `looks` | a look that nobody took stays open, also after a join | ready after 1 | 1, and `whole-looks.md` on provisional/all |
-| 6a | `older-texts` | the older texts name what was decided later | ready after 1 | 1, and the two files below |
 | 7 | `yes-without-the-flow` | nine rare cases of a yes in a terminal | ready after 1 | 1 |
 | 8 | `guards-warn` | SE warns an agent, and refuses only what goes outside | ready after 1 | 1; then #2902 and #2734 |
 | 9 | `vision-and-terms` | vision, terms and context leave the export | ready after 1 | 1 and #2635, #2636 |
@@ -37,9 +36,9 @@ New ones for the person today: none. Each of the 26 others: `waiting-27.md`.
 
 ## Rows of "Done without you"
 
-`pieces/` has 19 rows. In a better text: TOP1 to TOP8, SE1, GATES1, CH5, CH7, UPD1, IN1.4 and TL2.2. New: LOOKS1, and SMALL1 to SMALL3 in a theme "Smaller decisions of agents" that stands last. Then the page has 53 pieces with 89 decisions: 58 as before or from the looks, and 31 small ones that nobody has to answer.
+`pieces/` has 21 rows. In a better text: TOP1 to TOP8, SE1, GATES1, CH5, CH7, UPD1, IN1.2, IN1.4, CK3.6 and TL2.2. New: LOOKS1, and SMALL1 to SMALL3 in a theme "Smaller decisions of agents" that stands last. Then the page has 53 pieces with 89 decisions, 31 of them small ones that nobody has to answer.
 
-The eight questions of `whole-looks.md` are there: LOOK1, 3 and 5 in SE1, 4 and 8 in LOOKS1, 6 in IN1.4, 7 in TL2.2. LOOK2 asks nothing: the text holds, and the work stands in `guards-warn`. LOOK9 is not asked: nobody changes a word of the person, and the later decision goes below it (`older-texts`).
+The eight questions of `whole-looks.md` are there: LOOK1, 3 and 5 in SE1, the other five in LOOKS1. LOOK9 is no question: the decided texts are written by another worker, with a piece that lists them.
 
 ## Files that go to provisional/all
 

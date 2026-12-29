@@ -37,9 +37,9 @@ estimate_min: 120
 2. The SE that is installed is the new one. The old one refuses an agent that closes an issue; that rule is gone on the branch, and nobody goes round it before.
 3. The first group closes before the second, and the second before the third.
 4. #2644 closes only when the requirements and the register stand in single files on that line.
-5. The 33 forms for the steps close in one go. They lose nothing that is in the process now; nobody compared each draft with the new chapters, so the agent reads each once before.
+5. The 33 forms for the steps close in one go. They lose nothing that is in the process now; nobody compared each draft with the new chapters. That is a part of this work: read each of the 33 once, and carry a good rule that would be lost into an issue.
 
-**What stays open on purpose:** #2903, #2516, and the doubtful ones: #2903, #3029, #2593, #1801, #1803, #1851, #2363, #1898.
+**What stays open on purpose:** #2516, and the doubtful ones: #2903, #3029, #2593, #1801, #1803, #1851, #2363, #1898.
 
 **What closing sets free.** #2636, #3039, #3040, #2527, #2601, #2717 and #2617 waited for one of these. A worker that starts on them from `main` needs the branch in `main`. #2718 needs new words: only #2643, #2714 and #2717 are left of its forms.
 

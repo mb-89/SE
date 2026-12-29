@@ -33,14 +33,13 @@ estimate_min: 180
 
 **What this is.** The work of the last week stands on one branch, `provisional/all`, and not in `main`. Its pieces are the rows of "Done without you" in the cockpit. Your yes brings the whole branch into `main`.
 
-**What it does not take from you.** You can still say no to each row afterwards, there where it stands. What you say is then changed in `main`.
+**One yes, and not issue by issue.** On 24 December you wanted it the other way: a trial branch does not become `main` in one piece (answer t1). That was said of an earlier branch. Now it is one yes, for you want one state from which a fresh agent goes on. Each piece keeps its name in "Done without you", and a no to one takes that one out afterwards. If you want it by parts after all, send this back with one sentence.
 
-**What was not tried:** a real agent through all chapters, a yes that you typed, a system other than Linux.
+**What is in it:** SE's process in all seven chapters, word for word from your canvas; SE's own requirements and its register, one file for each; and what the rows say.
 
-### Before it goes in
+**What is done.** The branch is joined with the newest `main`, and SE's tests of the joined state passed; the result names the run.
 
-1. The branch is joined with the newest `main`, and exactly that state is tested by SE itself, with the real programs too. One of these tests is red on purpose: it wants a line in a workflow of GitHub that was left out (#3030).
-2. The number of the run and what did not run stand in the result.
+**What is not done.** No wide run with the real programs: named tests ran with them, and one is red, for it wants a line in a workflow of GitHub that was left out (#3030). No real agent went through all chapters, and nobody typed a yes.
 
 ### After the merge, for the agent that comes next
 
@@ -53,7 +52,7 @@ estimate_min: 180
 
 ### Looks that are still open
 
-A look is a place whose requirement got another text since somebody read the place. 85 are open on this branch: 28 fit, and SE cannot close them one by one; 37 are settled by a later decision, and the older text still says the old thing; 20 are open for the person, in rows of "Done without you" and one issue. **After the merge SE lists none of them,** for it compares with `main`. The file `whole-looks.md` of the project names each with its place. An issue of its own repairs this.
+A look is a place whose requirement got another text since somebody read the place. SE lists 85 as open on this branch: 28 fit, and SE cannot close them one by one; 37 are settled by a later decision; 20 are open for the person, in 8 questions, and stand in the rows SE1 and LOOKS1 of "Done without you". **After the merge SE lists none of them,** for it compares with `main`. The file `whole-looks.md` of the project names each with its place. An issue of its own repairs this.
 
 Outcome: `main` holds what `provisional/all` holds, and the tests of the joined state are green.
 

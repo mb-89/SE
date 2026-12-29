@@ -54,10 +54,10 @@ So that nothing is known only to a session, a branch or a page in `prelim/`. Rea
 
 | No. | Point | What it is | Where it stands now | Where it goes | Text |
 |---|---|---|---|---|---|
-| 32 | 63 places where the text differs, by 20 causes | Your text, or what SE does. Three are settled | whole-looks.md | "Done without you", SE1, LOOKS1, IN1.4, TL2.2: 20 places in 8 questions; 37 are settled, 28 fit | `pieces/`, `issues/older-texts.md` |
-| 33 | SE forgets open looks once their branch is in main | 85 are open now | whole-looks.md | new issue, with the next row but one | `issues/looks.md` |
+| 32 | 63 places where the text differs, by 20 causes | Your text, or what SE does. Three are settled | whole-looks.md | "Done without you", SE1 and LOOKS1: 20 places in 8 questions; 37 are settled, 28 fit | `pieces/SE1.md`, `LOOKS1.md` |
+| 33 | SE forgets open looks once their branch is in main | 85 are open now | whole-looks.md | new issue, the same as the closed looks of one word | `issues/looks.md` |
 | 34 | To build or take out, found with the looks | A check before each push; a warning for a push by hand; code for GitHub that nothing calls | whole-looks.md | the issue on the guards; #2541 decides the last | `issues/guards-warn.md` |
-| 35 | Causes that a row has already | 5, 7, 11 are SE1; 8 and 9 PUSH1; 12 IN1.4; 13 SMALL3; 18 GUARD1 | looks/causes.md | settled: the rows; the words of the requirements are the next issue | `issues/older-texts.md` |
+| 35 | Causes that a row has already | 5, 7, 11 are SE1; 8 and 9 PUSH1; 12 and 13 LOOKS1; 18 GUARD1 | looks/causes.md | settled: the rows; the decided texts are written now, with a piece that lists them | - |
 | 36 | 21 looks at the call listener fit and cannot be closed | A word for one test closes the looks of all tests of the same requirement | looks/prepared.md | new issue | `issues/looks.md` |
 | 37 | 104 places of group A, 67 of them to be opened first | 87 are closed since | looks/prepared.md | settled: list.md of the looks, head | - |
 | 38 | Plan lines that are not built | CK5.6, WQ7.2, LN2.4, PG12, PS2.3, LN1.2, IN1.2 | looks/prepared.md | word on #2541, #2601, #2614, #2572, #2505, #2662, #2618 | `comments.md` |
