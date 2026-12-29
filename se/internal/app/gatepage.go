@@ -95,6 +95,10 @@ func pageOf(x sio.IO, s state.Step) (page, error) {
 		return page{}, err
 	}
 	p.changes = append(p.changes, left...)
+	if left, err = fixesLeft(x, s); err != nil {
+		return page{}, err
+	}
+	p.changes = append(p.changes, left...)
 	if p.alone, err = aloneIn(x, s); err != nil {
 		return page{}, err
 	}
@@ -159,6 +163,46 @@ func leftOf(x sio.IO, gate state.Step) (out []string, err error) {
 				return nil, err
 			}
 			out = append(out, s.Label()+" is left out. In it you would decide: "+asks+" The reason of the agent: "+forPerson(why))
+		}
+	}
+	return out, nil
+}
+
+// fixesLeft names the listed fixes of the gates before this one that no preparation since says are made. Without the flow no issue holds them and
+// nothing waits for them, so this is where the person hears of it. SE takes the word of the preparation; it does not look at the fixes.
+func fixesLeft(x sio.IO, gate state.Step) (out []string, err error) {
+	remotes, err := x.VCS.Remotes()
+	if err != nil || wstate.NoIssue(x.Files, remotes) == "" {
+		return nil, err
+	}
+	model, err := state.Model(x.Files, x.VCS)
+	if err != nil {
+		return nil, err
+	}
+	for _, g := range model {
+		if !g.Gate || chapterNumber(g) == 0 || chapterNumber(g) >= chapterNumber(gate) {
+			continue
+		}
+		said, err := wstate.SaidOf(g.Holds, x.Files)
+		if err != nil {
+			return nil, err
+		}
+		since := "" // what the preparations after that gate say
+		for _, s := range model {
+			if e, ok := gateOf(model, s); ok && chapterNumber(e) > chapterNumber(g) && chapterNumber(e) <= chapterNumber(gate) {
+				text, err := outputOf(x, s)
+				if err != nil {
+					return nil, err
+				}
+				since += text + "\n"
+			}
+		}
+		if w, _ := became(since, g.ID+" fixes"); len(said.Fixes) > 0 && w != "done" {
+			fixes, err := learn.Scrubbed(x, strings.Join(said.Fixes, "; "))
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, "The listed fixes of "+g.ID+", which passed: no preparation says that they are made: "+cut(fixes, lineMost))
 		}
 	}
 	return out, nil
